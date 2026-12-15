@@ -192,7 +192,9 @@ function awsHome(home, { profile, region }) {
    given stands on Windows for the profile folders too, which Node's os.homedir() and the AppData lookups read there. */
 function cleanEnv(home, extra) {
   const env = { ...process.env };
-  for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_)/.test(k) || k === 'LD_LIBRARY_PATH') delete env[k];
+  /* AGENT_WORK_PLAN_HOME and the like would point the window's work plan folders, its supervisors among them, at the
+     ones of the shell this runs in, as test/vscode/run.js keeps them out too. */
+  for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_|AGENT_WORK_PLAN_)/.test(k) || k === 'LD_LIBRARY_PATH') delete env[k];
   /* With a home of its own the window keeps Claude Code's folder in it too. */
   if (home) delete env.CLAUDE_CONFIG_DIR;
   const homes = !home ? {} : process.platform === 'win32'

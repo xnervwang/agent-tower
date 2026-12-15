@@ -9,15 +9,18 @@
  * and its text taking comments that the conversation's request card lists, numbered; the conversation shows the plan
  * only as one line naming it, which opens the tab again once it is closed, the comments still on it. No, keep planning
  * leaves the tab with its banner's room and no more comments, the next plan takes it over, and an accepted plan closes
- * it. Ctrl+F in the tab opens Find in plan, which counts and lights the matches and goes from one to the next; a link to
- * a file in the plan opens the file in the editor at its line when clicked with Ctrl (Cmd on a Mac), while a plain click
- * opens nothing and a drag over its words selects them for a comment. The fake backend makes no plan request, so the step gives
- * the conversation's page one (api.test.dispatchTo) as Claude Code's engine would, with no call before it, so that the
- * request keeps the plan's line itself.
+ * it. Ctrl+F (Cmd+F on macOS) in the tab opens Find in plan, which counts and lights the matches and goes from one to the
+ * next; a link to a file in the plan opens the file in the editor at its line when clicked with Ctrl (Cmd on a Mac), while
+ * a plain click opens nothing and a drag over its words selects them for a comment. The fake backend makes no plan request,
+ * so the step gives the conversation's page one (api.test.dispatchTo) as Claude Code's engine would, with no call before
+ * it, so that the request keeps the plan's line itself.
  */
 const LINKED = 'plan-link.txt';
 const PLAN = `# Add CSV export\n\nStep one: read the exporter and note what it writes.\n\nStep two: write the rows, as [the notes](${LINKED}:3) say.\n`;
 const NEXT = '# Second plan\n\nOne step only.\n';
+/* VS Code's Find key, which the plan tab takes: Cmd+F on macOS, Ctrl+F elsewhere (chat/media/plan-preview.js). */
+const FIND_KEY = process.platform === 'darwin' ? 'Meta+F' : 'Control+F';
+const FIND_NAME = process.platform === 'darwin' ? 'Cmd+F' : 'Ctrl+F';
 const CHOICES = [{ id: 'acceptEdits', label: 'Yes, and auto-accept edits' }, { id: 'acceptManual', label: 'Yes, and manually approve edits' },
   { id: 'deny', label: 'No, keep planning' }];
 
@@ -117,7 +120,7 @@ async function run(t) {
   await f.press('textarea.plan-note-input', 'Enter');
   check(!!await until(async () => ((await marks(f, '#content')).join('') === '①' ? true : null), 5000), 'Enter adds a comment in the tab');
 
-  // P3b. Find in plan: Ctrl+F in the tab, the matches counted and lit, Enter and Shift+Enter, Esc.
+  // P3b. Find in plan: VS Code's Find key in the tab, the matches counted and lit, Enter and Shift+Enter, Esc.
   const findState = () => f.evaluate(() => {
     const bar = document.getElementById('find');
     const lit = (name) => (window.CSS.highlights.get(name) ? window.CSS.highlights.get(name).size : 0);
@@ -127,9 +130,9 @@ async function run(t) {
   });
   await f.evaluate(() => window.getSelection().removeAllRanges());
   await f.click('#content h1');
-  await page.keyboard.press('Control+F');
+  await page.keyboard.press(FIND_KEY);
   const opened = await until(async () => { const s = await findState(); return s.open && s.focused ? s : null; }, 5000);
-  check(!!opened && opened.count === '', 'Ctrl+F in the tab opens Find in plan with its field focused and nothing counted yet', opened || await findState());
+  check(!!opened && opened.count === '', `${FIND_NAME} in the tab opens Find in plan with its field focused and nothing counted yet`, opened || await findState());
   await page.keyboard.type('step');
   const two = await until(async () => { const s = await findState(); return s.count === '1 of 2' ? s : null; }, 5000);
   check(!!two && two.found === 2 && two.now === 1 && two.arrows.join() === 'false,false', 'typing "step" finds both steps whatever their case, lights them and the first one most', two || await findState());
@@ -142,7 +145,7 @@ async function run(t) {
   await page.keyboard.press('Escape');
   const closed = await until(async () => { const s = await findState(); return !s.open ? s : null; }, 3000);
   check(!!closed && closed.found === 0 && closed.now === 0 && closed.selected === 'Step', 'Esc closes it, the matches no longer lit and the current one selected', closed || await findState());
-  await page.keyboard.press('Control+F');
+  await page.keyboard.press(FIND_KEY);
   await until(async () => ((await findState()).open ? true : null), 3000);
   await page.keyboard.type('nothing like this');
   check(!!await until(async () => { const s = await findState(); return s.count === 'No results' && s.arrows.join() === 'true,true' ? true : null; }, 3000), 'words that are not in the plan: No results, the arrows dimmed', await findState());
