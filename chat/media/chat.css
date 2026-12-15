@@ -5825,6 +5825,17 @@ body.vscode-high-contrast:not([data-agent="Codex"])[data-off~="userMessageEdge"]
   border-radius: 6px;
   cursor: pointer;
 }
+/* Open artifact ↗ at the end of an Artifact call's row, a link in the row's small type. */
+.tool-head .tool-artifact {
+  flex: none;
+  margin-left: 6px;
+  font-size: var(--small);
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+.tool-head .tool-artifact[hidden] {
+  display: none;
+}
 .tool-head .tool-act[hidden] {
   display: none;
 }
