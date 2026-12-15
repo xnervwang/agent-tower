@@ -2509,8 +2509,10 @@
   /* A message is folded once it is laid out; a page drawn again from scratch folds all of its messages here, after
      one layout. */
   const foldWatch = new ResizeObserver((list) => paintFolds(list.map((r) => foldOf.get(r.target)).filter(Boolean)));
+  /* Show more or Show less, its words and a down arrow, which only a Codex page shows, for Codex Plus's fold (chat.css). */
   function foldButton(entry, cls, text) {
-    const b = el('button', cls, text);
+    const b = el('button', cls);
+    b.append(document.createTextNode(text), icon('chevron-down'));
     b.type = 'button';
     b.hidden = true;
     b.addEventListener('click', (e) => {

@@ -53,3 +53,10 @@ test("on a Codex page a wake-up's badge heads the message on a line of its own, 
   assert.match(light, /border-color: #9ca3af;[\s\S]*background: #eef0f3;[\s\S]*color: #374151;/);
   assert.match(CSS, /body\.vscode-high-contrast\[data-agent="Codex"\] \.msg\.user \.bubble > \.wake-badge,\nbody\.vscode-high-contrast-light\[data-agent="Codex"\] \.msg\.user \.bubble > \.wake-badge \{\n\s*border-color: var\(--vscode-contrastBorder\);\n\s*background: transparent;\n\s*color: var\(--vscode-foreground\);/);
 });
+
+test("Show more and Show less end with a down arrow on a Codex page, turned over on Show less, for Codex Plus's fold; other pages draw none", () => {
+  assert.match(PAGE, /const b = el\('button', cls\);\n\s*b\.append\(document\.createTextNode\(text\), icon\('chevron-down'\)\);/, 'the words, then the arrow');
+  assert.match(rule('.msg.user .fold-more .codicon, .msg.user .fold-less .codicon'), /display: none;/);
+  assert.match(rule('body[data-agent="Codex"] .msg.user .fold-more .codicon, body[data-agent="Codex"] .msg.user .fold-less .codicon'), /display: inline-block;/);
+  assert.match(rule('body[data-agent="Codex"] .msg.user .fold-less .codicon'), /transform: rotate\(180deg\);/);
+});

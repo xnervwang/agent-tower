@@ -396,6 +396,19 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
 .msg.user .fold-more[hidden], .msg.user .fold-less[hidden] {
   display: none;
 }
+/* The arrow after the words, which only a Codex page shows, turned over on Show less, as Codex Plus's fold has it; the
+   rest of a Codex page's fold is codex-messages.css's. */
+.msg.user .fold-more .codicon, .msg.user .fold-less .codicon {
+  display: none;
+}
+body[data-agent="Codex"] .msg.user .fold-more .codicon, body[data-agent="Codex"] .msg.user .fold-less .codicon {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 12px;
+}
+body[data-agent="Codex"] .msg.user .fold-less .codicon {
+  transform: rotate(180deg);
+}
 .msg.user .meta {
   float: left;
   margin-right: 6px;
