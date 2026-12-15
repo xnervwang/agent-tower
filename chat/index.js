@@ -825,7 +825,9 @@ function start(context, log, gate, channel, core) {
     /* A Claude Code page's session changes, prompt cache, /status, /sandbox, /skills and /plugin dialogs and auto mode
        cards (src/host/claude-extras.js). */
     const clExtras = conv.engine === 'claude' ? require('./src/host/claude-extras').createClaudeExtras({ vscode, conversation: conv,
-      engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log }) : null;
+      engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log,
+      /* /plan <description> and the words a command hands to the program go out as this tab's message box sends one. */
+      send: (text) => deliverHere(entry.id, text), passesWords: true }) : null;
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
@@ -878,7 +880,7 @@ function start(context, log, gate, channel, core) {
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
         if (name === 'mcp') return showMcp(entry.id);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
-        if (clExtras && clExtras.runs(name)) return clExtras.run(name);
+        if (clExtras && clExtras.runs(name)) return clExtras.run(name, text);
         if (cxComposer && name === 'settings') return vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: entry.id });
         if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
         if (name === 'extension-settings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension ? context.extension.id : 'xnervwang.agent-tower'}`);
