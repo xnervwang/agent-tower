@@ -11,7 +11,8 @@
 # Each platform's results folder is kept as an artifact, passed or not: a screenshot of each step, of any step that
 # failed, VS Code's logs, and for a failed step the window's HTML and text at that point (its state/ folder; the chat
 # job's failures/ folder). The FAIL lines, and the step a run that never reached its summary stopped in, also become the
-# job's annotations (test/vscode/annotate.js), which anyone can read without signing in.
+# job's annotations (test/vscode/annotate.js), which anyone can read without signing in; so do those of the checks the
+# package job's build/pack.sh runs (test/annotate.js).
 #
 # A full run happens daily, and by hand on main before a release is tagged. Pushes to main run check.yml instead.
 name: vscode
@@ -51,11 +52,18 @@ jobs:
       # The chat pages' libraries (markdown-it, highlight.js, the codicons), which the package and its checks read.
       - name: Install the page libraries
         run: npm ci --ignore-scripts
+      # build/pack.sh runs test/check.js before it packs; PACK_CHECK_OUTPUT keeps that output in check.txt, for the
+      # annotations below.
       - name: Build the .vsix
         shell: bash
         run: |
-          vsix=$(bash build/pack.sh | tail -n 1)
+          vsix=$(PACK_CHECK_OUTPUT="$RUNNER_TEMP/check.txt" bash build/pack.sh | tail -n 1)
           mv "$vsix" core.vsix
+      # As in check.yml: the first ten FAIL lines under the part they came in, and the part a run cut short stopped in.
+      - name: Annotate the failures
+        if: always()
+        shell: bash
+        run: node test/annotate.js "$RUNNER_TEMP/check.txt"
       - uses: actions/upload-artifact@v7
         with:
           name: vsix
