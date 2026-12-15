@@ -174,7 +174,7 @@
   /* The words of a turn's change card, as Codex's own page writes them: `title` (Edited budget.py, Edited 3 files), the
      counts of lines added and removed in all, and the files a row each in the order Codex gives them, of which the first
      FILES_SHOWN show until Show N more files; `list` is false for one file, which the title names. */
-  const FILES_SHOWN = 5;
+  const FILES_SHOWN = 3;
   function changesCard(item, whole) {
     const files = (item && Array.isArray(item.files) ? item.files : []).filter((f) => f && typeof f.path === 'string' && f.path);
     const base = (p) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop();

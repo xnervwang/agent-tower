@@ -2322,7 +2322,7 @@ body.cx-tl #log .permission.settled {
   gap: 8px;
   width: 100%;
   padding: 0 12px;
-  line-height: 24px;
+  line-height: 36px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -2345,8 +2345,11 @@ body.cx-tl #log .permission.settled {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: var(--small);
-  color: var(--muted);
+  color: var(--vscode-descriptionForeground, var(--muted));
+}
+/* The folder runs into the name, with no room between them. */
+.changes-dir + .changes-name {
+  margin-left: -8px;
 }
 .changes-n {
   margin-left: auto;
@@ -2354,7 +2357,10 @@ body.cx-tl #log .permission.settled {
   font-size: var(--small);
 }
 .changes-more {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
   margin: 0 auto 8px;
   padding: 0 8px;
   line-height: 24px;

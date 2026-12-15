@@ -2926,12 +2926,15 @@
       row.type = 'button';
       row.title = `Open ${r.path}`;
       row.dataset.path = r.path;
-      row.append(el('span', 'changes-name', r.name), ...(r.dir ? [el('span', 'changes-dir', r.dir)] : []), el('span', 'changes-n', ''));
+      row.dataset.item = item.id || '';
+      /* Its folder first, lighter, then its name, as Codex's page lists a turn's files. */
+      row.append(...(r.dir ? [el('span', 'changes-dir', `${r.dir}/`)] : []), el('span', 'changes-name', r.name), el('span', 'changes-n', ''));
       row.lastChild.replaceChildren(...countsOf(r.added, r.removed));
       return row;
     }) : []));
     entry.moreBtn.hidden = !c.list || (!c.more && !entry.filesWhole);
-    put(entry.moreBtn, entry.filesWhole ? 'Show fewer files' : `Show ${c.more} more file${c.more === 1 ? '' : 's'}`);
+    entry.moreBtn.replaceChildren(document.createTextNode(entry.filesWhole ? 'Collapse files' : `Show ${c.more} more file${c.more === 1 ? '' : 's'}`),
+      icon(entry.filesWhole ? 'chevron-up' : 'chevron-down'));
     const change = item.change || null;
     entry.viewBtn.hidden = !change;
     put(entry.viewBtn, entry.diffShown ? 'Hide changes' : 'View changes');
@@ -8653,9 +8656,11 @@
       if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
       if (att.dataset.path) { api.postMessage({ type: 'openFile', path: att.dataset.path, line: Number(att.dataset.line) || 0, col: 0 }); return; }
     }
+    /* A file of a turn's changes opens the turn's diff, as on Codex's page; with Ctrl or Cmd, the file itself. */
     const changed = target.closest('button.changes-file');
     if (changed && changed.dataset.path) {
-      api.postMessage({ type: 'openFile', path: changed.dataset.path, line: 0, col: 0 });
+      if (AGENT === 'Codex' && changed.dataset.item && !e.ctrlKey && !e.metaKey) api.postMessage({ type: 'openChanges', itemId: changed.dataset.item });
+      else api.postMessage({ type: 'openFile', path: changed.dataset.path, line: 0, col: 0 });
       return;
     }
     /* A plan's title opens its tab again, or brings it to the front (ChatPanel.showPlan). */

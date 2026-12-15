@@ -108,13 +108,13 @@ test('a turn\'s changes are a card of its files, their counts and View changes',
   assert.equal(many.removed, 7);
   assert.equal(many.list, true);
   assert.equal(many.rows.length, O.FILES_SHOWN);
-  assert.equal(many.more, 2);
-  assert.equal(O.changesCard({ files }, true).rows.length, 7, 'Show 2 more files shows them all');
+  assert.equal(many.more, 4);
+  assert.equal(O.changesCard({ files }, true).rows.length, 7, 'Show 4 more files shows them all');
   assert.equal(O.otherStyle({ otherKind: 'turn/diff/updated', files: [{ path: 'a' }] }), 'changes');
   assert.equal(O.otherStyle({ otherKind: 'turn/diff/updated' }), 'row', 'a diff that names no files stays a row');
   assert.match(PAGE, /if \(style === 'changes'\) \{ createChanges\(entry\); return; \}/);
   assert.match(PAGE, /if \(entry\.changes\) \{ fillChanges\(entry, item\); return; \}/);
-  assert.match(PAGE, /const changed = target\.closest\('button\.changes-file'\);\n\s*if \(changed && changed\.dataset\.path\) \{\n\s*api\.postMessage\(\{ type: 'openFile', path: changed\.dataset\.path, line: 0, col: 0 \}\);/, 'a file\'s row opens it');
+  assert.match(PAGE, /const changed = target\.closest\('button\.changes-file'\);\n\s*if \(changed && changed\.dataset\.path\) \{\n\s*if \(AGENT === 'Codex'[^\n]*\n\s*else api\.postMessage\(\{ type: 'openFile', path: changed\.dataset\.path, line: 0, col: 0 \}\);/, 'a file\'s row opens the turn\'s diff on Codex\'s page, else the file');
   assert.match(PAGE, /entry\.diffBox\.hidden = !\(change && entry\.diffShown\);/, 'the diff shows on View changes');
   assert.match(CSS, /\.changes-box \{[^}]*border-radius: 8px;/);
   assert.match(CSS, /\.changes-icon \{[^}]*border-radius: 6px;/);
@@ -143,4 +143,19 @@ test('once its turn has ended, a turn\'s change card goes after the turn\'s last
   assert.match(PAGE, /placeFigures\(entry, item\);\n\s*endedTurns\.add\(item\.turn\);\n\s*placeChanges\(\);/, 'when the turn\'s figures come');
   assert.match(PAGE, /entry\.diffBox\.hidden = !\(change && entry\.diffShown\);\n\s*placeChanges\(\);/, 'and when the card is drawn after its turn ended, as on reopening');
   assert.match(PAGE, /if \(host && host\.el && host\.el\.parentNode && host\.el\.nextElementSibling !== c\.el\) host\.el\.after\(c\.el\);/);
+});
+
+test('a turn\'s change card lists three files, each its folder then its name, 36px high, and a click opens the turn\'s diff', () => {
+  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  assert.equal(O.FILES_SHOWN, 3);
+  const c = O.changesCard({ files: ['src/a/x.js', 'y.md', 'b.py', 'c.py', 'd.py'].map((p) => ({ path: p, added: 1, removed: 0 })) }, false);
+  assert.deepEqual([c.rows.length, c.more], [3, 2], 'three, and Show 2 more files');
+  assert.equal(c.rows[0].dir, 'src/a');
+  assert.match(PAGE, /row\.append\(\.\.\.\(r\.dir \? \[el\('span', 'changes-dir', `\$\{r\.dir\}\/`\)\] : \[\]\), el\('span', 'changes-name', r\.name\), el\('span', 'changes-n', ''\)\);/,
+    'src/a/ first, then x.js');
+  assert.match(CSS, /\.changes-file \{[^}]*line-height: 36px;/);
+  assert.match(PAGE, /entry\.filesWhole \? 'Collapse files' : `Show \$\{c\.more\} more file\$\{c\.more === 1 \? '' : 's'\}`\),\n\s+icon\(entry\.filesWhole \? 'chevron-up' : 'chevron-down'\)\);/, 'Collapse files once open, each with its chevron');
+  assert.match(PAGE, /if \(AGENT === 'Codex' && changed\.dataset\.item && !e\.ctrlKey && !e\.metaKey\) api\.postMessage\(\{ type: 'openChanges', itemId: changed\.dataset\.item \}\);\n\s+else api\.postMessage\(\{ type: 'openFile', path: changed\.dataset\.path, line: 0, col: 0 \}\);/,
+    'a click opens the turn\'s diff, Ctrl or Cmd the file');
 });
