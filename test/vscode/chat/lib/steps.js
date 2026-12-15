@@ -57,6 +57,7 @@ const NEEDS = {
   'host-detach': [],
   sidebar: [],
   'codex-own': [],
+  'group-chat': [],
   'codex-route': [],
   'plan-preview': [],
   'first-turn': [],
