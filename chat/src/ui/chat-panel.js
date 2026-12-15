@@ -1753,6 +1753,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     return !!this.conversation && DENY_MESSAGE_ENGINES.has(this.conversation.engine);
   }
 
+  /* Writes `text` to the clipboard and tells the page whether it could (fromPage 'copy' and 'copyCwd'). */
+  copyAnswered(text, tag) {
+    Promise.resolve().then(() => this.vscode.env.clipboard.writeText(text))
+      .then(() => this.post({ type: 'copied', tag, ok: true }),
+        (e) => this.post({ type: 'copied', tag, ok: false, error: String((e && e.message) || e).slice(0, 300) }));
+  }
   /* Compacts the conversation now, for a click on the page's context ring. It is no message: nothing leaves the box and
      nothing is queued. While one request is out a second click asks nothing; the agent's refusal, such as Codex's while
      a turn runs, is shown under the box. */
@@ -2434,13 +2440,16 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (name && this.runPageCommand) Promise.resolve().then(() => (words === undefined ? this.runPageCommand(name) : this.runPageCommand(name, words))).catch((err) => this.showError(err));
         break;
       }
+      /* Each copy is answered with whether the clipboard took it, { type: 'copied', tag, ok, error? }, `tag` being the
+         page's own name for what it copied ('cwd' for Copy working directory), so that the page can say so. */
       case 'copy':
-        Promise.resolve(this.vscode.env.clipboard.writeText(String(msg.text || ''))).catch(() => {});
+        this.copyAnswered(String(msg.text || ''), typeof msg.tag === 'string' ? msg.tag.slice(0, 40) : '');
         break;
       /* Copy working directory, from the Copy menu under a reply. */
       case 'copyCwd': {
         const cwd = (this.conversation && typeof this.conversation.cwd === 'string' && this.conversation.cwd) || '';
-        if (cwd) Promise.resolve(this.vscode.env.clipboard.writeText(cwd)).catch(() => {});
+        if (cwd) this.copyAnswered(cwd, 'cwd');
+        else this.post({ type: 'copied', tag: 'cwd', ok: false, error: 'the conversation has no folder' });
         break;
       }
       /* A comment on the plan of an open plan request, from the chat page's plan card or from the plan's tab. */

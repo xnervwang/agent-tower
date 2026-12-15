@@ -70,6 +70,19 @@ test('the extension says whether it knows the folder, and copies it for Copy wor
     panel.fromPage({ type: 'copyCwd' });
     await settle();
     assert.deepEqual(copied, ['/w/app']);
+    const answers = () => panel.posted.filter((m) => m.type === 'copied');
+    assert.deepEqual(answers().pop(), { type: 'copied', tag: 'cwd', ok: true }, 'the page is told it went');
+    vscode.env.clipboard = { writeText: async () => { throw new Error('no clipboard'); } };
+    panel.fromPage({ type: 'copyCwd' });
+    await settle();
+    assert.deepEqual(answers().pop(), { type: 'copied', tag: 'cwd', ok: false, error: 'no clipboard' }, 'and that it did not');
+    panel.fromPage({ type: 'copy', text: '# T', tag: 'markdown' });
+    await settle();
+    assert.deepEqual(answers().pop(), { type: 'copied', tag: 'markdown', ok: false, error: 'no clipboard' }, 'a copy of the page\'s text is answered under its tag');
+    conversation.cwd = '';
+    panel.fromPage({ type: 'copyCwd' });
+    await settle();
+    assert.deepEqual(answers().pop(), { type: 'copied', tag: 'cwd', ok: false, error: 'the conversation has no folder' });
   } finally { chat.dispose(); }
 });
 
