@@ -191,7 +191,7 @@ const { stopWork } = require('./stop');
 const sessions = require('./sessions');
 const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./history');
 const { switchedWords } = require('./program-dialogs');
-const { imageAttachmentsOf, mentions, withoutNamedFiles } = require('./attachments');
+const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, mentions, withoutNamedFiles } = require('./attachments');
 
 const INIT_TIMEOUT_MS = 60000;
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
@@ -341,16 +341,18 @@ function readFromText(text, f, cwd) {
 }
 
 /*
- * The content blocks of a message: its text, its images, and for each file the text does not name for the program to
- * read (readFromText()) a line the program reads it from: its mention (mentionOf()), or its path alone when no mention
- * can name it; lines of a file go as their text. As in Claude Code's own panel, a file the text names goes with the
- * words alone. A file marked `opened` is the editor's, which went with the message without the user adding it (the file
- * open in the editor, or with `text` the lines selected there): as in Claude Code's own panel it is a block of its own
- * before the text, which says only where it is, and the program does not read it. The blocks go in the panel's order:
- * the editor's, then the images, then the text.
+ * The content blocks of a message: its text, its images, its documents (extra.documents, a PDF or a text file each,
+ * as a document block of Claude Code's panel: attachments.js documentBlockOf()), and for each file the text does not
+ * name for the program to read (readFromText()) a line the program reads it from: its mention (mentionOf()), or its
+ * path alone when no mention can name it; lines of a file go as their text. As in Claude Code's own panel, a file the
+ * text names goes with the words alone. A file marked `opened` is the editor's, which went with the message without the
+ * user adding it (the file open in the editor, or with `text` the lines selected there): as in Claude Code's own panel
+ * it is a block of its own before the text, which says only where it is, and the program does not read it. The blocks
+ * go in the panel's order: the editor's, then the images, then the documents in the order given, then the text.
  *
- * `attachments` are what a page draws for the message: an image with its media type and data (attachments.js), and a
- * file, or lines of one with the lines they are, unless the text mentions it, which then shows in the words. `shown` is the message's words as a page shows them,
+ * `attachments` are what a page draws for the message: an image with its media type and data (attachments.js), a
+ * document with its name, media type and size and none of the file, and a file, or lines of one with the lines they
+ * are, unless the text mentions it, which then shows in the words. `shown` is the message's words as a page shows them,
  * without the line of a file the text mentions (withoutNamedFiles()), as a replay shows them.
  */
 function contentOf(text, extra, { cwd = '' } = {}) {
@@ -368,13 +370,19 @@ function contentOf(text, extra, { cwd = '' } = {}) {
     } else parts.push(`\n\n${mentionOf(f.path) || f.path}`);
   }
   const imageBlocks = images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }));
-  const blocks = [...opened.map(ideBlockOf), ...imageBlocks, { type: 'text', text: parts.join('') }];
+  const documents = (Array.isArray(ex.documents) ? ex.documents : []).map((d) => ({ d, block: documentBlockOf(d) })).filter((x) => x.block);
+  const before = [...opened.map(ideBlockOf), ...imageBlocks, ...documents.map((x) => x.block)];
+  /* The words go last; as Claude Code's panel sends a message, a message of only images or documents has no empty text
+     block after them. */
+  const words = parts.join('');
+  const blocks = words.trim() !== '' || !before.length || before.some((b) => b.type === 'text') ? [...before, { type: 'text', text: words }] : before;
   const nameOf = (f) => f.name || f.path.split(/[\\/]/).pop();
   const attachments = [
     ...opened.map((f) => (typeof f.text === 'string'
       ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}), opened: true }
       : { kind: 'file', name: nameOf(f), path: f.path, opened: true })),
     ...imageAttachmentsOf(imageBlocks, images.map((i) => i.name)),
+    ...documents.map((x) => documentAttachmentOf(x.d, x.block)),
     ...files.filter((f) => !mentions(text, f.path, linesOf(f))).map((f) => (typeof f.text === 'string'
       ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}) }
       : { kind: 'file', name: nameOf(f), path: f.path })),
@@ -1705,11 +1713,13 @@ function createConversation(opts) {
   conv.send = (text, extra) => new Promise((finish) => {
     const { extra: ex, ide } = withIde(text, extra);
     const { blocks, attachments, shown } = contentOf(text, ex, { cwd });
-    if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) modelCommand = true;
+    /* `/model` and `/effort` are read as the command only when no image, file or document goes with them. */
+    const alone = !((ex.images && ex.images.length) || (ex.files && ex.files.length) || (ex.documents && ex.documents.length));
+    if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && alone) modelCommand = true;
     const e = { uuid: crypto.randomUUID(), blocks, text: shown, attachments, finish, taken: false, shown: false, sent: { text, extra } };
     /* `/effort <words>`: the turn that takes it reads back the effort it leaves (afterEffortCommand()). */
     const effortTyped = /^\s*\/effort\s+(\S[^\n]*?)\s*$/.exec(String(text || ''));
-    if (effortTyped && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) e.effortCommand = effortTyped[1];
+    if (effortTyped && alone) e.effortCommand = effortTyped[1];
     if (ide) ideCarrier = e;
     deliver(e);
   });
@@ -1957,7 +1967,7 @@ function createConversation(opts) {
   };
 
   conv.commands = () => commands.slice();
-  conv.attachments = () => ({ images: true, files: true, selection: true });
+  conv.attachments = () => ({ images: true, files: true, selection: true, pdf: true, text: true });
 
   /*
    * What the slash commands Claude Code's panel runs itself ask the program, over its control channel, started first

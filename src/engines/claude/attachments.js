@@ -5,8 +5,10 @@
 'use strict';
 /*
  * What a user message of Claude Code's carries besides its words, as a chat page draws it: its images, each with the
- * media type and base64 data its card is drawn from (imageAttachmentsOf()), and the files its words mention with @,
- * which the program reads itself and which the words show as typed (mentions(), withoutNamedFiles()).
+ * media type and base64 data its card is drawn from (imageAttachmentsOf()), its PDFs and text files, each a document
+ * block as Claude Code's panel sends it and an attachment with its name, media type and size (documentBlockOf(),
+ * documentAttachmentsOf()), and the files its words mention with @, which the program reads itself and which the words
+ * show as typed (mentions(), withoutNamedFiles()).
  */
 const path = require('path');
 
@@ -29,6 +31,68 @@ function imageAttachmentsOf(content, names = []) {
   const blocks = Array.isArray(content) ? content.filter((b) => b && b.type === 'image') : [];
   return blocks.map((b, i) => {
     return { kind: 'image', name: String(names[i] || `image ${i + 1}`), ...imageFieldsOf(b.source) };
+  });
+}
+
+/* The media type of a document block of each kind of DocumentAttachment (src/engines/contract.js). */
+const DOCUMENT_TYPES = Object.freeze({ pdf: 'application/pdf', text: 'text/plain' });
+
+/* Runs of bytes, read as latin1, that make one UTF-8 character of two to four bytes; and the bytes windows-1252 leaves
+   unused, or four high bytes in a row, which a single-byte text seldom has. Claude Code's panel decides with them. */
+const UTF8_SEQUENCE = /[\xc2-\xf4][\x80-\xbf]{1,3}/g;
+const NOT_SINGLE_BYTE = /[\x81-\x83\x86-\x90\x98\x9b\x9d\x9f]|[\xa0-\xff]{4}/;
+
+/*
+ * The text of a text file's bytes `buf`, decoded as Claude Code's panel decodes an attached one: UTF-16BE after the
+ * byte order mark FE FF, UTF-16LE after FF FE, else UTF-8, unless more high bytes stand alone than make UTF-8
+ * characters and none of NOT_SINGLE_BYTE is there, when it is windows-1252. A byte order mark is not part of the text,
+ * and bytes that are not of the encoding become U+FFFD.
+ */
+function textOfBytes(buf) {
+  let encoding = buf[0] === 0xfe && buf[1] === 0xff ? 'utf-16be' : buf[0] === 0xff && buf[1] === 0xfe ? 'utf-16le' : 'utf-8';
+  if (encoding === 'utf-8') {
+    const v = buf.toString('latin1');
+    const sequences = (v.match(UTF8_SEQUENCE) || []).length;
+    if ((v.replace(UTF8_SEQUENCE, '').match(/[\x80-\xff]/g) || []).length > sequences && !NOT_SINGLE_BYTE.test(v)) encoding = 'windows-1252';
+  }
+  /* A Node built without full ICU has no UTF-16BE or windows-1252 decoder; UTF-8 then, as the other bytes would be. */
+  try { return new TextDecoder(encoding).decode(buf); } catch (_) { return new TextDecoder('utf-8').decode(buf); }
+}
+
+/* The bytes of base64 `data`. */
+const base64Size = (data) => Buffer.byteLength(String(data || '').replace(/\s+/g, ''), 'base64');
+
+/*
+ * The document block Claude Code's panel sends for DocumentAttachment `d`: a PDF as its base64, a text file as the
+ * text its bytes decode to (textOfBytes()), titled with the file's name (untitled for none); null for a document of
+ * another kind, or with no data.
+ */
+function documentBlockOf(d) {
+  const media = d && typeof d.data === 'string' && d.data && Object.prototype.hasOwnProperty.call(DOCUMENT_TYPES, d.kind) ? DOCUMENT_TYPES[d.kind] : '';
+  if (!media) return null;
+  const title = typeof d.name === 'string' && d.name ? { title: d.name } : {};
+  if (d.kind === 'pdf') return { type: 'document', source: { type: 'base64', media_type: media, data: d.data }, ...title };
+  return { type: 'document', source: { type: 'text', media_type: media, data: textOfBytes(Buffer.from(d.data, 'base64')) }, ...title };
+}
+
+/* The 'document' attachment of DocumentAttachment `d`, whose block is `block` (documentBlockOf()): its name, the
+   block's media type and the size of the file as sent, in bytes. */
+function documentAttachmentOf(d, block) {
+  return { kind: 'document', name: String(d.name || 'Document'), mediaType: block.source.media_type, size: base64Size(d.data) };
+}
+
+/*
+ * The document blocks of a message's content as its 'document' attachments, as a replay gives them: named by the
+ * block's title, else 'Document', with its media type, and its size: the bytes of a base64 one, the UTF-8 bytes of a
+ * text one.
+ */
+function documentAttachmentsOf(content) {
+  const blocks = Array.isArray(content) ? content.filter((b) => b && b.type === 'document' && b.source && typeof b.source === 'object') : [];
+  return blocks.map((b) => {
+    const s = b.source;
+    const data = typeof s.data === 'string' ? s.data : '';
+    const size = s.type === 'base64' ? base64Size(data) : s.type === 'text' ? Buffer.byteLength(data, 'utf8') : 0;
+    return { kind: 'document', name: String(b.title || 'Document'), mediaType: String(s.media_type || ''), size };
   });
 }
 
@@ -93,4 +157,5 @@ function withoutNamedFiles(text) {
   }
 }
 
-module.exports = { imageAttachmentsOf, imageFieldsOf, mentionsIn, mentions, withoutNamedFiles, IMAGE_DATA_MAX };
+module.exports = { imageAttachmentsOf, imageFieldsOf, textOfBytes, documentBlockOf, documentAttachmentOf, documentAttachmentsOf, mentionsIn, mentions,
+  withoutNamedFiles, IMAGE_DATA_MAX };
