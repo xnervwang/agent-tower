@@ -944,9 +944,12 @@ function endTurn(s, ev, at) {
   if (s.sending && s.sending.length) s = { ...s, sending: [] };
   if (ev.reason === 'error') {
     /* Codex's page tells of its usage limit as information, not as an error. `turnError`: an error's notice has Copy
-       error, Try again and Show Logs drawn under it, as the Claude Code panel does. */
+       error, Try again and Show Logs drawn under it, as the Claude Code panel does. A failure because the server was
+       busy (the error's `busy`, which Codex's engine sets) is of kind serverBusy, under which Codex's page offers Retry. */
     const limit = !!ev.error && ev.error.kind === 'usageLimit';
-    s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine), ...(limit ? { errorKind: 'usageLimit' } : { turnError: true }) }).s;
+    const busy = !limit && !!ev.error && ev.error.busy === true;
+    s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
+      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : {}) }) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;

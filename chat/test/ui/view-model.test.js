@@ -725,6 +725,22 @@ test('a turn that failed with an error Codex offers to resume has resumable on i
   assert.equal('resumable' in end(null, 'aborted'), false, 'nor for a stopped turn, which the page tells by its reason');
 });
 
+test('the error of a turn the busy server failed is a notice of kind serverBusy, for the Retry under it on Codex\'s page', () => {
+  const notice = (error) => {
+    let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+    s = vm.reduce(s, { type: 'turnStart', turnId: 't', at: 1000 }, 1000);
+    s = vm.reduce(s, { type: 'turnEnd', turnId: 't', reason: 'error', at: 2000, error }, 2000);
+    return s.items.find((i) => i.kind === 'notice');
+  };
+  const busy = notice({ kind: 'provider', message: 'Selected model is at capacity', busy: true });
+  assert.equal(busy.errorKind, 'serverBusy');
+  assert.equal(busy.turnError, true, 'it keeps the actions of an error');
+  assert.equal(busy.level, 'error');
+  assert.equal('errorKind' in notice({ kind: 'provider', message: 'bad request' }), false, 'not for another error');
+  assert.equal('errorKind' in notice({ kind: 'provider', message: 'x', busy: 'yes' }), false, 'only for true');
+  assert.equal(notice({ kind: 'usageLimit', message: 'limit', busy: true }).errorKind, 'usageLimit', 'a usage limit stays one');
+});
+
 test('a new Codex conversation\'s first message shows as it is sent, and Codex\'s message takes its place', () => {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
   s = vm.reduce(s, { type: 'ui.sending', text: 'Add a test' }, 1000);
