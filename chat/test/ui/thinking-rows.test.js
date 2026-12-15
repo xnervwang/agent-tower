@@ -63,3 +63,15 @@ test('the page writes a row again when the next row of its turn comes or the tur
     'the time the agent gives comes first');
   assert.match(PAGE, /put\(entry\.label, P\.thoughtLabel\(running, ms\)\);/);
 });
+
+test('a reasoning event that says how long the model thought gives its row that time', () => {
+  const vm = require('../../src/ui/view-model');
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
+  for (const ev of [{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'reasoning', delta: 'Let me see.' }, { type: 'reasoning', delta: ' Done.', durationMs: 4200 }]) s = vm.reduce(s, ev, 2);
+  const r = s.items.find((i) => i.kind === 'reasoning');
+  assert.deepEqual([r.text, r.durationMs], ['Let me see. Done.', 4200]);
+  let t = vm.reduce(vm.initialState(), { type: 'turnStart', turnId: 't1', at: 1 });
+  t = vm.reduce(t, { type: 'reasoning', delta: 'Hm.' }, 2);
+  assert.equal(t.items.find((i) => i.kind === 'reasoning').durationMs, undefined, 'none given: none kept');
+  assert.equal(P.thoughtLabel(false, r.durationMs), 'Thought for 4s');
+});

@@ -1576,8 +1576,14 @@ function reduce(s, ev, now) {
     case 'text':
       return { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev)), retry: null };
 
-    case 'reasoning':
-      return { ...addDelta(s, 'reasoning', ev.delta, at), retry: null };
+    case 'reasoning': {
+      s = { ...addDelta(s, 'reasoning', ev.delta, at), retry: null };
+      /* How long the model thought, where the engine says (Claude Code's thinking_duration_ms): the page writes
+         "Thought for Ns" from it. */
+      const last = s.items[s.items.length - 1];
+      if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
+      return s;
+    }
 
     case 'toolCall': {
       s = ensureTurn(s, at);
