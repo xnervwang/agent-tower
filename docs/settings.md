@@ -145,7 +145,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **New Chat in ChatGPT Sidebar** | yes | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Chat pages](chat.md#commands) |
 | **Open Codex** | yes | | [Chat pages](chat.md#commands) |
 | **Open Codex Sidebar** | yes, once Codex's program has been found | The button with the Codex mark in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
-| **Add File to Conversation** | yes, with an editor open | A file tab's right-click menu | [Chat pages](chat.md#commands) |
+| **Add File to Codex Chat** | yes, with an editor open and a Codex chat page used last | A file tab's right-click menu, while the chat page used last is a Codex conversation's | [Chat pages](chat.md#commands) |
 | **Implement with Codex** | no | The link above a TODO comment in a file | [Chat pages](chat.md#commands) |
 | **Show Conversation History** | yes | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
@@ -201,7 +201,8 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Focus Last Message** | yes | | [Chat pages](chat.md#commands) |
 | **Find in Conversation** | no | Ctrl+F (Cmd+F on macOS) in a Codex chat tab whose page has a find bar of its own | [Chat pages](chat.md#commands) |
 | **Insert @-Mention Reference** | yes, with an editor open | Alt+K in an editor | [Chat pages](chat.md#commands) |
-| **Add to Conversation** | yes, with an editor open | The right-click menus of the editor, of a file or folder in the Explorer and of a changed file in the Source Control view | [Chat pages](chat.md#commands) |
+| **Add to Conversation** | yes, with an editor open | The right-click menus of a file or folder in the Explorer and of a changed file in the Source Control view | [Chat pages](chat.md#commands) |
+| **Add to Codex Chat** | yes, with an editor open and a Codex chat page used last | The editor's right-click menu, while the chat page used last is a Codex conversation's | [Chat pages](chat.md#commands) |
 | **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning; a failed test's message | [Chat pages](chat.md#commands) |
 | **Add Cell to Conversation** | yes, in a notebook | A notebook cell's title bar | [Chat pages](chat.md#commands) |
 | **Resolve Merge Conflicts** | yes | The title bar of a file with merge conflicts; the Merge Changes group of the Source Control view | [Chat pages](chat.md#commands) |

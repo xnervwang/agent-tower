@@ -21,6 +21,10 @@
  * before the turn ended still go from the card, as a turn of their own. A failure to send is said in the card
  * ('codexAnswerFailed' { itemId }), and the answers can go again.
  *
+ * While the card is open the message box folds to one row, as Codex's composer does then (codex-ask.css): "+", the
+ * box, Composer options and the stop or send button. Composer options gives the box its other controls back until the
+ * card goes.
+ *
  * The first part is logic only, no DOM: the tests require it. The page loads the file as window.CodexAsk before
  * codex-composer.js, which creates the page part (create) for a Codex page and paints it as the log changes.
  */
@@ -30,7 +34,8 @@
   else root.CodexAsk = api;
 }(typeof self !== 'undefined' ? self : this, () => {
   const WORDS = Object.freeze({ header: 'Question', other: 'Or write your own response', reply: 'Reply…', skip: 'Skip', send: 'Send', next: 'Next',
-    answer: 'Answer question', failed: 'Couldn’t send response', dismiss: 'Skip question', prev: 'Previous question', nextPage: 'Next question' });
+    answer: 'Answer question', failed: 'Couldn’t send response', dismiss: 'Skip question', prev: 'Previous question', nextPage: 'Next question',
+    options: 'Composer options' });
   const PICK_MS = 180;
   const MAX_OPTIONS = 9;
 
@@ -98,10 +103,30 @@
     };
     const typedIn = (st) => st.drafts.some((d) => str(d).trim());
 
+    /* The message box folded to one row while a card is open (`open`), or as it was. */
+    let more = null;
+    function foldBox(open) {
+      const dock = deps.dock;
+      if (!dock || !dock.classList) return;
+      if (!open) { dock.classList.remove('cx-ask-open', 'cx-ask-full'); return; }
+      dock.classList.add('cx-ask-open');
+      if (more || !deps.form) return;
+      const tools = Array.from(deps.form.children || []).find((x) => x && x.id === 'tools');
+      if (!tools) return;
+      more = el('button', 'tool-btn cx-ask-more');
+      more.type = 'button';
+      more.title = WORDS.options;
+      more.setAttribute('aria-label', WORDS.options);
+      more.append(icon('settings'));
+      more.addEventListener('click', () => { dock.classList.add('cx-ask-full'); if (deps.input && typeof deps.input.focus === 'function') deps.input.focus(); });
+      const group = typeof tools.querySelector === 'function' ? tools.querySelector('.send-group') : null;
+      if (group && group.parentNode === tools) group.before(more); else tools.append(more);
+    }
+
     function remove() {
       if (card) card.box.remove();
       card = null;
-      if (deps.dock && deps.dock.classList) deps.dock.classList.remove('cx-ask-open');
+      foldBox(false);
     }
 
     function build(open) {
@@ -171,7 +196,7 @@
       });
       const where = deps.dock && typeof deps.dock.querySelector === 'function' ? deps.dock.querySelector('.cx-where') : null;
       if (deps.dock) deps.dock.insertBefore(box, where && where.parentNode === deps.dock ? where : deps.form);
-      if (deps.dock && deps.dock.classList) deps.dock.classList.add('cx-ask-open');
+      foldBox(true);
       card = { id: open.ask.itemId, ask: open.ask, box, pages, prev, of, next, title, options, own, skipBtn, send, note, optionRows: [] };
     }
 

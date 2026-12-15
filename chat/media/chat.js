@@ -8879,8 +8879,9 @@
     if (CX) CX.tickTimeline();
     if (CT) CT.tick();
     if (!head || head.status === 'idle') {
-      /* Questions the agent left in its reply wait for the next message once the turn is over. */
-      const asked = !!head && head.asking > 0;
+      /* Questions the agent left in its reply wait for the next message once the turn is over; Codex's page says
+         nothing of them under the conversation. */
+      const asked = !!head && head.asking > 0 && AGENT !== 'Codex';
       statusEl.hidden = !asked;
       if (asked) {
         statusEl.className = 'waiting';
@@ -11286,6 +11287,7 @@
     } else if (m.type === 'options') {
       modePolicy = m.policy && typeof m.policy === 'object' ? m.policy : null;
       applyOptions(CX ? CX.namedOptions(m.options) : m.options);
+      if (CH) CH.channelMoving(m.moving);
       if (CL) CL.modeChanged();
       /* A switch flipped in the open / list shows its new state there. */
       if (keepSlashOpen && menu && menu.kind === 'slash') updateMenu();

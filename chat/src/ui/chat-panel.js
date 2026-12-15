@@ -1109,6 +1109,8 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Applies one AgentEvent or ui.* action and schedules a post. */
   dispatch(ev) {
     if (this.disposed) return;
+    /* Each turn that ended in error is a row of the log (view-model endTurn), which send below counts. */
+    if (ev && ev.type === 'turnEnd' && ev.reason === 'error') this.errorEnds = (this.errorEnds || 0) + 1;
     if (this.claudeExtras && ev && typeof ev.type === 'string' && !ev.type.startsWith('ui.')) {
       try { this.claudeExtras.onEvent(ev); } catch (_) { /* the page's extras only */ }
     }
@@ -1860,7 +1862,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     /* With them, for the mode's tooltip, the approval policy and sandbox of a conversation whose engine says them
        (`policy`, src/host/codex-policy.js: null while Codex has reported none). */
     const policy = codexPolicy.policyOf(this.conversation);
-    this.post({ type: 'options', options: this.options, ...(policy === undefined ? {} : { policy }) });
+    this.post({ type: 'options', options: this.options, ...(policy === undefined ? {} : { policy }),
+      ...(this.movingTo ? { moving: { id: 'channel', value: this.movingTo } } : {}) });
   }
 
   /* Calls the conversation's optional method `name`; `fallback` if it is missing, throws or returns null. */
@@ -2429,16 +2432,17 @@ ${hl}<script src="${media('kit.js')}"></script>
           /* In the conversation at once (view-model ui.sending), until the agent gives it back. */
           this.dispatch({ type: 'ui.sending', text });
         }
-        /* A send the agent refuses comes back as a turn that ended in error (as a Codex sub-agent's does), which a Codex
-           conversation also shows in a notification. The others say it in the log alone, as the Claude Code panel
-           does: the turn's error is the turn's last row there. */
+        /* A turn that ended in error says so in the log alone, as the Claude Code panel does: the turn's error is the
+           turn's last row there. A send a Codex conversation refuses with no turn of the log's (a sub-agent's, one
+           closed) comes back as a turn that ended in error with no row for it, and that one is a notification. */
+        const errorsBefore = this.errorEnds || 0;
         Promise.resolve().then(() => (this.beforeSend ? this.beforeSend() : undefined)).catch(() => {})
           .then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, ide ? { ...extra, ideContext: ide } : extra) : this.conversation.send(text)))
           .then((r) => {
             /* Refused for want of a folder: the page's dialog, with the words back in the box (src/host/send-blocked.js). */
             const blocked = sendBlocked.refusedOf(r);
             if (blocked) { this.dispatch({ type: 'ui.unsent', text }); this.post({ type: 'sendBlocked', ...blocked }); this.post({ type: 'draft', text }); return; }
-            if (r && r.type === 'turnEnd' && r.error && r.error.message && this.conversation.engine === 'codex') this.showError(new Error(String(r.error.message)));
+            if (r && r.type === 'turnEnd' && r.error && r.error.message && this.conversation.engine === 'codex' && (this.errorEnds || 0) === errorsBefore) this.showError(new Error(String(r.error.message)));
           })
           .catch((err) => this.showError(err));
         break;
@@ -2740,9 +2744,17 @@ ${hl}<script src="${media('kit.js')}"></script>
         const value = String(msg.value || '');
         const opt = this.options.find((o) => o && o.id === id);
         if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) break;
-        Promise.resolve().then(() => this.confirmOption(opt, value)).then((go) => (go ? this.conversation.setOption(id, value) : undefined)).then(
-          () => { this.options = this.readOptions(); this.postOptions(); },
+        /* A Codex conversation changing channel waits, up to about a minute, for Codex on the old one to let go of it:
+           meanwhile the options the page is given say where it is going (`moving`). */
+        const moves = id === 'channel' && this.conversation.engine === 'codex';
+        Promise.resolve().then(() => this.confirmOption(opt, value)).then((go) => {
+          if (!go) return undefined;
+          if (moves) { this.movingTo = value; this.postOptions(); }
+          return this.conversation.setOption(id, value);
+        }).then(
+          () => { if (moves) this.movingTo = ''; this.options = this.readOptions(); this.postOptions(); },
           (err) => {
+            if (moves) this.movingTo = '';
             this.showError(this.conversation.engine === 'codex' && id === 'mode' ? new Error(PERMISSIONS_FAILED) : err);
             this.options = this.readOptions();
             this.postOptions();

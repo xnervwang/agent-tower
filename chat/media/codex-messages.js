@@ -97,6 +97,22 @@
     return objective ? { ...item, text: objective, goal: true } : item;
   }
 
+  /* The parts of a message that answers the model's questions (`questionReply`, [{ question, answer }]), as Codex's
+     page draws it: each question on a line of its own in a quieter colour (`question` true), its answer under it, and a
+     blank line before the next question; the parts read as the message's text. Null for a message with no answers. */
+  function replyParts(reply) {
+    const list = Array.isArray(reply) ? reply.filter((a) => a && typeof a.answer === 'string') : [];
+    if (!list.length) return null;
+    const out = [];
+    list.forEach((a, i) => {
+      if (i) out.push({ text: '\n\n' });
+      const q = String(a.question || '');
+      if (q) out.push({ text: q, question: true }, { text: '\n' });
+      out.push({ text: a.answer });
+    });
+    return out;
+  }
+
   const extOf = (name) => {
     const m = /(?:^|[\\/])[^\\/]+\.(?!\d+$)([^\\/.]+)$/i.exec(String(name || ''));
     return m ? m[1] : '';
@@ -422,6 +438,8 @@
       if (!entry || !entry.el || !entry.box) return;
       roleHeading(entry.el, 'user', entry.box);
       entry.el.classList.toggle('cx-implement', !!(entry.item && entry.item.implementPlan));
+      const parts = entry.item && entry.body ? replyParts(entry.item.questionReply) : null;
+      if (parts) entry.body.replaceChildren(...parts.map((x) => el('span', x.question ? 'cx-reply-q' : 'cx-reply-a', x.text)));
     }
     /* A card in the message box for a selection that goes with the message, as Codex's panel draws one: the file's icon
        in a square, its name, and its type and lines; × removes it. `remove` is the page's own removal: a button with
@@ -720,7 +738,7 @@
       viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent, fileTile };
   }
 
-  return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, implementsPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
+  return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, replyParts, implementsPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
     viewerArrows, viewerZoomKey, resourceParts, pasteAttaches, pastePreview, codeCommentOf, takeCodeComments, create,
     CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_ATTACH_CHARS, PASTE_RESTORE_MAX, PASTE_NAME, PASTE_SHOW };
 }));

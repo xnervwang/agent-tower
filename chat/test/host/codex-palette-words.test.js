@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Tests for the commands and the setting Codex Plus shows as Codex's own extension does: New Codex Conversation in a
- * Tab; Open Codex Sidebar, Add to Conversation and Add File to Conversation in the Command Palette; a Codex
+ * Tab; Open Codex Sidebar, Add to Conversation, Add to Codex Chat and Add File to Codex Chat in the Command Palette; a Codex
  * conversation's rename box; and the reply images setting kept for the whole machine.
  */
 const test = require('node:test');
@@ -27,10 +27,11 @@ test('New Codex Conversation in a Tab names its command and the editor title bar
   assert.match(SETTINGS_DOC, /\| \*\*New Codex Conversation in a Tab\*\* \|/);
 });
 
-test('Open Codex Sidebar, Add to Conversation and Add File to Conversation are in the Command Palette', () => {
+test('Open Codex Sidebar, Add to Conversation, Add to Codex Chat and Add File to Codex Chat are in the Command Palette', () => {
   assert.equal(palette('agentTower.chat.openCodexSidebar').when, 'agentTower.chat.codexFound && isWorkspaceTrusted');
   assert.equal(palette('agentTower.chat.addToConversation').when, 'editorIsOpen && isWorkspaceTrusted');
-  assert.equal(palette('agentTower.chat.addFileToConversation').when, 'editorIsOpen && isWorkspaceTrusted');
+  assert.equal(palette('agentTower.chat.addToCodexChat').when, 'editorIsOpen && agentTower.chat.codexChatLast && isWorkspaceTrusted');
+  assert.equal(palette('agentTower.chat.addFileToConversation').when, 'editorIsOpen && agentTower.chat.codexChatLast && isWorkspaceTrusted');
 });
 
 test('a Codex conversation\'s rename box asks for a new title for this Codex conversation', () => {

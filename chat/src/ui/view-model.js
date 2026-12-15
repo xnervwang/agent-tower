@@ -818,15 +818,27 @@ function waitingIds(s) {
 
 /* Questions an agent puts in its reply for the user's next message to answer: an `other` row of kind agentMessage, as
    Codex's asynchronous questions come (src/engines/codex/native.js), which media/asks.js draws as a question card. The
-   user's next message marks each one still open `answered`, with that message as `answerText`. */
+   user's next message marks each one still open `answered`, with that message as `answerText`; while the turn that
+   asked runs, only a message that answers them (`reply`, its questionReply) does, as on Codex's page, where a message
+   written meanwhile leaves the card open. */
 const ASK_KIND = 'agentMessage';
 function askIds(s) {
   return Object.values(s.others || {}).filter((id) => { const it = s.items[indexOf(id)]; return it && it.kind === 'other' && it.otherKind === ASK_KIND; });
 }
 const openAsks = (s) => askIds(s).filter((id) => s.items[indexOf(id)].answered !== true).length;
-function answerAsks(s, text, at) {
-  for (const id of askIds(s)) if (s.items[indexOf(id)].answered !== true) s = replace(s, id, { answered: true, answerText: clip(text, 4000), answeredAt: at });
+function answerAsks(s, text, at, reply = false) {
+  for (const id of askIds(s)) {
+    const it = s.items[indexOf(id)];
+    if (it.answered === true || (!reply && s.turn && it.turn === s.turn.id)) continue;
+    s = replace(s, id, { answered: true, answerText: clip(text, 4000), answeredAt: at });
+  }
   return s;
+}
+
+/* A Codex message's answers to the model's questions ([{ question, answer }], src/engines/contract.js), or null. */
+function questionReplyOf(ev) {
+  const list = Array.isArray(ev.questionReply) ? ev.questionReply.slice(0, 20).filter((a) => a && typeof a === 'object' && typeof a.answer === 'string') : [];
+  return list.length ? list.map((a) => ({ question: clip(String(a.question || ''), 2000), answer: clip(a.answer, 4000) })) : null;
 }
 
 /* What a question event says of how it waits (src/engines/contract.js): `blocking: false`, with `autoResolveMs` when
@@ -1925,6 +1937,9 @@ function reduce(s, ev, now) {
       if (ev.review === true) item.review = true;
       /* The objective of a Codex goal the user set, which Codex's page marks "Sent as goal". */
       if (ev.goal === true) item.goal = true;
+      /* Codex's answers to its model's questions, whose question lines Codex's page draws in a quieter colour. */
+      const reply = questionReplyOf(ev);
+      if (reply) item.questionReply = reply;
       const shown = attachmentsOf(ev.attachments);
       if (shown.length) item.attachments = shown;
       /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
@@ -1932,7 +1947,7 @@ function reduce(s, ev, now) {
       /* A wake-up's message is not the user's: the turn it starts ends without a chime unless the user also wrote in it. */
       const by = (woke || peer || (!from && isNotice(text))) && before !== 'user' ? 'message' : 'user';
       /* A message the user wrote, or a supervisor sent for them, answers the questions the agent left in its reply. */
-      if (!woke && !peer && (from || !isNotice(text))) s = answerAsks(s, text, at);
+      if (!woke && !peer && (from || !isNotice(text))) s = answerAsks(s, text, at, !!reply);
       /* A hand-off is a message of the conversation that handed it on; any other notice an extension sent is not the
          user's either, and the page draws it as a line of the program's (`system`, with the notice as `raw`). */
       const handed = !woke && !from && !peer ? handoffOf(text) : null;

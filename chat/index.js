@@ -101,7 +101,7 @@ const { createCodexWorkPlan, KEYS: CODEX_PLAN_KEYS } = require('./src/host/codex
 const newEnginePick = require('./src/host/new-engine');
 const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
-const { urisOf, cellDraft, testFixDraft, mergeDraft } = require('./src/host/editor-entries');
+const { urisOf, cellDraft, testFixDraft, mergeDraft, codexLines } = require('./src/host/editor-entries');
 const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
 const { copyPick, exportPath } = require('./src/host/transcript');
 /* The chat page's pure part, for /export's Markdown (P.conversationMarkdown). */
@@ -177,6 +177,10 @@ const CONTEXT_FORK = `${brand.prefix}.canFork`;
 const CONTEXT_RENAME_TABS = `${brand.prefix}.renamableTabs`;
 const CONTEXT_CODEX_TABS = `${brand.prefix}.codexTabs`;
 const CONTEXT_CODEX_FRONT = `${brand.prefix}.codexInFront`;
+/* True while the chat page the editor's commands add to (the one used last) is a Codex conversation's: the editor's and
+   a file tab's right-click menus then have Codex's own Add to Codex Chat and Add File to Codex Chat, which the Claude
+   Code panel has no counterpart of (package.json menus). */
+const CONTEXT_CODEX_ADDS = `${brand.prefix}.codexChatLast`;
 /* True while the Claude Code panel was in front after this extension's chat tab, so that Cmd+Esc and Alt+K in an
    editor go to that panel and not here (package.json keybindings). */
 const CONTEXT_OTHER_CHAT = `${brand.prefix}.otherChatLast`;
@@ -1130,7 +1134,7 @@ function start(context, log, gate, channel, core) {
        progress from them (media/codex-chrome.js). */
     const historyPage = history.attach(panel.webview, { where: () => (panel.inSidebar === true ? 'sidebar' : 'tab'), self: () => entry.id, always: conv.engine === 'codex' });
     /* The chat tab in front is the one the editor's commands add to. */
-    const noteFront = () => { if (panel.active) { frontId = entry.id; otherChatLast(false); } };
+    const noteFront = () => { if (panel.active) { frontId = entry.id; otherChatLast(false); noteAddTarget(); } };
     noteFront();
     const offFront = panel.onDidChangeViewState(noteFront);
     const draft = drafts.get(entry.id);
@@ -1158,7 +1162,7 @@ function start(context, log, gate, channel, core) {
         claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || ''), conv).catch((e) => log(`Claude Code trust: ${e.message}`));
       }
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine })); chats.delete(chat); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
+    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine })); chats.delete(chat); noteAddTarget(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
     return chat;
   }
 
@@ -1218,6 +1222,14 @@ function start(context, log, gate, channel, core) {
     const list = [...chats];
     return list.find((c) => c.conversation && c.conversation.id === frontId) || list[list.length - 1] || null;
   };
+  let addsToCodex = null;
+  function noteAddTarget() {
+    const c = frontChat();
+    const on = !!(c && c.conversation && c.conversation.engine === 'codex');
+    if (on === addsToCodex) return;
+    addsToCodex = on;
+    Promise.resolve(vscode.commands.executeCommand('setContext', CONTEXT_CODEX_ADDS, on)).catch(() => { addsToCodex = null; });
+  }
   /* The chat page a key or the Command Palette means: the chat sidebar's when the key was pressed there (`where`
      'sidebar'), else the active chat tab's, else the chat tab used last. */
   /* Whether a Codex page has said it has a find bar of its own, which the Ctrl+F of Codex tabs opens. */
@@ -2678,8 +2690,17 @@ function start(context, log, gate, channel, core) {
       const ref = refOf(uri.fsPath, ed);
       return ref ? toFrontChat((c) => c.compose({ refs: [ref] })) : false;
     }),
-    /* Called from an editor's context menu with that editor's file and selection, or from the Explorer's with the
-       files selected there. */
+    /* Add to Codex Chat, the editor's right-click menu while the chat page the editor's commands add to is a Codex
+       conversation's: the lines selected, or the cursor's line, as Codex's own command adds them. */
+    vscode.commands.registerCommand(`${brand.prefix}.addToCodexChat`, () => {
+      const ed = vscode.window.activeTextEditor;
+      const uri = ed && ed.document && ed.document.uri;
+      if (!uri || uri.scheme !== 'file') { tell('Open a file in the editor first.'); return false; }
+      const ref = mentions.refFor(uri.fsPath, { folders: folderPaths(), ...codexLines(ed.selection) });
+      return ref ? toFrontChat((c) => c.compose({ refs: [ref] })) : false;
+    }),
+    /* Called from the Explorer's context menu with the files selected there, or the Source Control view's, or from the
+       Command Palette with the editor's file and selection. */
     vscode.commands.registerCommand(`${brand.prefix}.addToConversation`, (...args) => {
       const ed = vscode.window.activeTextEditor;
       /* The Explorer's files and folders, the Source Control view's changed files (src/host/editor-entries.js), or the

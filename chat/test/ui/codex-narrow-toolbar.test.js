@@ -65,7 +65,7 @@ test("a conversation's page shows only IDE context's icon at the width where Cod
   assert.ok(!css.includes('cx-model-ico'), 'no icon of the model in place of its name');
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /modeBtn\.replaceChildren\(icon\(MODE_ICONS\[now \? now\.value : ''\] \|\| KIND_ICONS\[kind\] \|\| 'circle-outline'\), el\('span', 'cx-mode-words', word\)\);/);
-  assert.match(own, /tip\(modeBtn, \(\) => \(modeSel && autoCustom\(modeSel\.value\) \? MODE_HOVER_AUTO : MODE_HOVER\), \{ around: true \}\);/);
+  assert.match(own, /tip\(modeBtn, \(\) => MODE_HOVER, \{ around: true \}\);/);
   assert.ok(!own.includes('cx-model-ico'), 'the pill has no icon of its own');
   assert.match(own, /\/\* The hover is Codex's \(modelTip\) rather than the page's title\. \*\/\n\s+btn\.removeAttribute\('title'\);/, "Codex's hover in place of the title");
   assert.match(own, /if \(\$\('model'\)\) tip\(\$\('model'\), modelTip, \{ around: true \}\);/);

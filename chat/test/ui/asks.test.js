@@ -271,7 +271,7 @@ test('the page draws questions left in a reply as a question card, sends a pick 
   assert.match(PAGE, /const text = A\.askAnswer\(entry\.asks, entry\.values\(\)\);[\s\S]{0,200}api\.postMessage\(\{ type: 'send', text \}\);/);
   assert.match(PAGE, /if \(entry\.oneClick\) entry\.form\.addEventListener\('change', \(\) => sendAsk\(entry\)\);/, 'one pick sends a lone question');
   assert.match(PAGE, /entry\.el\.className = `question q-async\$\{answered \? ' settled tl decision-answered' : ''\}/, 'answered, it shows only the pick');
-  assert.match(PAGE, /const asked = !!head && head\.asking > 0;\n\s+statusEl\.hidden = !asked;/);
+  assert.match(PAGE, /const asked = !!head && head\.asking > 0 && AGENT !== 'Codex';\n\s+statusEl\.hidden = !asked;/, 'on every page but Codex\'s');
   assert.match(PAGE, /statusEl\.textContent = 'Waiting for your answer';\n\s+\}\n\s+return;/);
   assert.match(PAGE, /it\.kind === 'other' && it\.otherKind === 'agentMessage' && it\.answered !== true\) continue;/, 'Focus view keeps open ones');
   assert.doesNotMatch(PAGE, /'primary q-send q-submit'|'q-submit q-send'/, 'not the ordinary question\'s Submit, which answers a request');

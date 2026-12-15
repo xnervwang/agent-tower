@@ -405,28 +405,24 @@ test('Work locally: Codex\'s hover, Work in over a conversation that has not sta
   });
 });
 
-test('the approval mode: a named profile, Managed, a mode the requirements or config.toml leave out, and Custom · Auto-review', () => withPage({}, (p) => {
+test('the approval mode: a named profile, a mode the requirements leave out, and Custom', () => withPage({}, (p) => {
   const rows = CH.approvalRows([{ value: 'ask', name: 'Ask for approval', description: 'Always ask' }, { value: 'full-access', name: 'Full access', disabledBy: 'requirements' },
-    { value: 'auto-review', name: 'Approve for me', disabledBy: 'config' }, { value: 'profile:locked', name: 'locked', kind: 'profile' },
-    { value: 'profile:team', name: 'team', kind: 'profile', description: 'Team rules' }, { value: 'managed', name: 'Managed', kind: 'managed', description: 'Uses permissions resolved from your configuration' }], 'ask');
+    { value: 'profile:locked', name: 'locked', kind: 'profile' }, { value: 'profile:team', name: 'team', kind: 'profile', description: 'Team rules' }], 'ask');
   assert.deepEqual(rows.map((r) => [r.value, r.description, r.icon, r.disabled]), [
-    ['ask', 'Always ask', 'person', false], ['full-access', 'Disabled by requirements.toml', 'warning', true], ['auto-review', 'Disabled in config.toml', 'shield', true],
-    ['profile:locked', 'Uses the permissions defined by this profile', 'workspace-trusted', false], ['profile:team', 'Team rules', 'workspace-trusted', false],
-    ['managed', 'Uses permissions resolved from your configuration', 'lock', false]]);
-  assert.equal(CH.approvalWord('Custom (config.toml)', { autoReview: true }), 'Custom · Auto-review');
+    ['ask', 'Always ask', 'person', false], ['full-access', 'Disabled by requirements.toml', 'warning', true],
+    ['profile:locked', 'Uses the permissions defined by this profile', 'workspace-trusted', false], ['profile:team', 'Team rules', 'workspace-trusted', false]]);
+  assert.deepEqual([Object.keys(CH.DISABLED_WORDS).sort(), Object.keys(CH.KIND_ICONS), CH.AUTO_REVIEW_WORD, CH.MODE_HOVER_AUTO],
+    [['required', 'requirements', 'sandbox'], ['profile'], undefined, undefined], 'only the reasons and kinds the engine gives, with no Managed row and no Auto-review word');
   for (const [v, n] of [['ask', 'Ask for approval'], ['full-access', 'Full access'], ['custom', 'Custom (config.toml)']]) { const o = p.el('option'); o.value = v; o.textContent = n; p.mode.append(o); }
   p.mode.value = 'custom';
-  p.hear({ type: 'options', options: [{ id: 'mode', value: 'custom', values: [{ value: 'ask' }, { value: 'full-access', disabledBy: 'requirements' }, { value: 'custom', autoReview: true }] }] });
+  p.hear({ type: 'options', options: [{ id: 'mode', value: 'custom', values: [{ value: 'ask' }, { value: 'full-access', disabledBy: 'requirements' }, { value: 'custom' }] }] });
   p.chrome.paint();
   const btn = p.doc.body.querySelector('.cx-mode');
-  assert.deepEqual([btn.querySelector('.cx-mode-words').textContent, btn.getAttribute('aria-label')], ['Custom · Auto-review', 'Change permissions, automatic review enabled']);
+  assert.deepEqual([btn.querySelector('.cx-mode-words').textContent, btn.getAttribute('aria-label')], ['Custom', 'Approval mode: Custom (config.toml)']);
   btn.click();
   const items = p.pops()[0].querySelectorAll('.cx-pop-item');
   assert.deepEqual(items.map((b) => [b.querySelector('.cx-pop-name').textContent, b.disabled]), [['Ask for approval', false], ['Full access', true], ['Custom (config.toml)', false]]);
   assert.equal(items[1].querySelector('.cx-pop-desc').textContent, 'Disabled by requirements.toml');
-  p.hear({ type: 'options', options: [{ id: 'mode', value: 'custom', values: [{ value: 'custom' }] }] });
-  p.chrome.paint();
-  assert.equal(btn.querySelector('.cx-mode-words').textContent, 'Custom');
 }));
 
 test('the approval mode: the conversation\'s own mode that the menu has no row for, and the reasons Codex\'s menu gives', () => withPage({}, (p) => {
