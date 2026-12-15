@@ -429,6 +429,25 @@ test('the approval mode: a named profile, Managed, a mode the requirements or co
   assert.equal(btn.querySelector('.cx-mode-words').textContent, 'Custom');
 }));
 
+test('the approval mode: the conversation\'s own mode that the menu has no row for, and the reasons Codex\'s menu gives', () => withPage({}, (p) => {
+  const rows = CH.approvalRows([{ value: 'ask', name: 'Ask for approval', description: 'Always ask', disabledBy: 'required' },
+    { value: 'auto-review', name: 'Approve for me', description: 'Only ask', disabledBy: 'sandbox' }, { value: 'full-access', name: 'Full access', description: 'Unrestricted' },
+    { value: 'custom', name: 'Custom (config.toml)', description: 'Uses permissions defined in config.toml', listed: false }], 'custom');
+  assert.deepEqual(rows.map((r) => [r.value, r.description, r.disabled, r.current]), [['ask', 'Always ask', true, false],
+    ['auto-review', 'Requires default sandboxed permissions in this workspace', true, false], ['full-access', 'Unrestricted', false, false]],
+  'a mode the required automatic review rules out is greyed with its own line; one the sandbox rules out says so; the conversation\'s own Custom has no row');
+  for (const [v, n] of [['ask', 'Ask for approval'], ['auto-review', 'Approve for me'], ['full-access', 'Full access'], ['custom', 'Custom (config.toml)']]) { const o = p.el('option'); o.value = v; o.textContent = n; p.mode.append(o); }
+  p.mode.value = 'custom';
+  p.hear({ type: 'options', options: [{ id: 'mode', value: 'custom', values: [{ value: 'ask' }, { value: 'auto-review' }, { value: 'full-access' }, { value: 'custom', listed: false }] }] });
+  p.chrome.paint();
+  const btn = p.doc.body.querySelector('.cx-mode');
+  assert.equal(btn.querySelector('.cx-mode-words').textContent, 'Custom', 'the button names the conversation\'s own mode');
+  btn.click();
+  const items = p.pops()[0].querySelectorAll('.cx-pop-item');
+  assert.deepEqual(items.map((b) => [b.querySelector('.cx-pop-name').textContent, / current\b/.test(b.className)]), [['Ask for approval', false], ['Approve for me', false], ['Full access', false]],
+    'and the menu lists Codex\'s three modes with none lit, as Codex\'s menu has them for settings of no mode');
+}));
+
 test('Ctrl+Shift+M is Codex\'s with Ctrl itself, also on a Mac, on both pages', () => {
   assert.equal(CH.modelKey({ key: 'M', shiftKey: true, ctrlKey: true }), true);
   assert.equal(CH.modelKey({ key: 'M', shiftKey: true, metaKey: true }), false, 'Cmd+Shift+M stays VS Code\'s');

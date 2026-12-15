@@ -69,8 +69,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const sandbox = { type: 'readOnly', networkAccess: false };
       eq(conv.policy(), { approvalPolicy: 'on-request', sandbox, approvalsReviewer: 'user' }, 'policy() is the approval policy, sandbox and reviewer Codex reported when the conversation started');
       const mode = conv.options().find((o) => o.id === 'mode');
-      eq([mode.value, /read only now/.test(mode.values.find((v) => v.value === 'ask').description)], ['ask', true],
-        'a read-only sandbox is Ask for approval, which says so');
+      eq([mode.value, mode.values.find((v) => v.value === 'ask').description], ['ask', 'Always ask to edit external files and use the internet'],
+        'a read-only sandbox is Ask for approval, described as Codex\'s menu describes it');
       await conv.setOption('mode', 'full-access');
       eq(conv.policy(), { approvalPolicy: 'never', sandbox: { type: 'dangerFullAccess' }, approvalsReviewer: 'user', profile: ':danger-full-access' }, 'a mode gives its own policy, sandbox and reviewer');
       eq(conv.remoteFields.includes('policy'), true, 'and a window reads it through the conversation host, as it reads runsUnasked');

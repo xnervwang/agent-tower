@@ -713,7 +713,9 @@
    * `before` the id of its first row, `ids` the rows it holds, `durationMs` how long the turn took, `denied` how many
    * actions automatic review denied. A turn is ended once its figures came; one whose rows are all kept, or not drawn
    * (unshown), has none, as Codex's page draws no Worked for over nothing (a turn that only slept, for one). Nor has a
-   * turn the user stopped: Codex's page writes nothing under it, its rows standing as they are.
+   * turn the user stopped: Codex's page writes nothing under it, its rows standing as they are. Nor has a turn whose
+   * only rows to fold are the model's questions the user answered: Codex's page leaves them standing in the log then,
+   * and folds them only with the turn's other work.
    */
   function workFolds(items) {
     const list = Array.isArray(items) ? items.filter((it) => it && it.id) : [];
@@ -728,6 +730,9 @@
       f.ids.push(it.id);
       if (it.kind === 'other' && REVIEW_KIND.test(String(it.otherKind || '')) && it.state === 'error' && DENIED_TITLE.test(String(it.title || ''))) f.denied += 1;
     }
+    const byId = new Map(list.map((it) => [it.id, it]));
+    const answeredAsk = (id) => { const it = byId.get(id); return !!it && it.kind === 'other' && String(it.otherKind || '') === 'agentMessage' && it.answered === true; };
+    for (const [turn, f] of [...out]) if (f.ids.every(answeredAsk)) out.delete(turn);
     return out;
   }
   /* A turn's time as the line over its reply writes it on Codex's page when the turn has no Worked for line (Codex

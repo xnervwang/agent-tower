@@ -535,23 +535,27 @@
   }
 
   /*
-   * The approval mode's menu from the mode select's options ({ value, name, description, kind?, disabledBy? }), the one
-   * in use first lit, with the icon of each as Codex's menu draws it: a named permission profile of config.toml's
-   * (`kind` 'profile') with the description Codex gives one without its own, the one row that stands for a managed
-   * policy (`kind` 'managed'), and a mode Codex's requirements.toml or config.toml leave out (`disabledBy`) greyed, with
-   * the reason in place of its description, as Codex's menu has them.
+   * The approval mode's menu from the mode select's options ({ value, name, description, kind?, disabledBy?, listed? }),
+   * the one in use first lit, with the icon of each as Codex's menu draws it: a named permission profile of
+   * config.toml's (`kind` 'profile') with the description Codex gives one without its own, the one row that stands for
+   * a managed policy (`kind` 'managed'), and a mode Codex's requirements.toml or config.toml leave out (`disabledBy`)
+   * greyed, with the reason in place of its description where there is one, as Codex's menu has them. An option
+   * `listed: false` is the conversation's own mode where Codex's menu has no row for it: the button names it, the menu
+   * leaves it out.
    */
   const MODE_ICONS = Object.freeze({ ask: 'person', 'auto-review': 'shield', 'full-access': 'warning', custom: 'settings-gear' });
   const KIND_ICONS = Object.freeze({ profile: 'workspace-trusted', managed: 'lock' });
   const PROFILE_LINE = 'Uses the permissions defined by this profile';
-  const DISABLED_WORDS = Object.freeze({ requirements: 'Disabled by requirements.toml', config: 'Disabled in config.toml' });
+  const DISABLED_WORDS = Object.freeze({ requirements: 'Disabled by requirements.toml', config: 'Disabled in config.toml',
+    sandbox: 'Requires default sandboxed permissions in this workspace', required: '' });
   function approvalRows(options, current) {
-    return (Array.isArray(options) ? options : []).filter((o) => o && o.value).map((o) => {
+    return (Array.isArray(options) ? options : []).filter((o) => o && o.value && o.listed !== false).map((o) => {
       const kind = o.kind === 'profile' || o.kind === 'managed' ? o.kind : '';
-      const off = Object.prototype.hasOwnProperty.call(DISABLED_WORDS, o.disabledBy) ? DISABLED_WORDS[o.disabledBy] : '';
+      const off = Object.prototype.hasOwnProperty.call(DISABLED_WORDS, o.disabledBy);
+      const why = off ? DISABLED_WORDS[o.disabledBy] : '';
       const own = String(o.description || '');
-      return { value: o.value, name: String(o.name || o.value), description: off || own || (kind === 'profile' ? PROFILE_LINE : ''),
-        icon: MODE_ICONS[o.value] || KIND_ICONS[kind] || 'circle-outline', current: o.value === current, warn: o.value === 'full-access', disabled: !!off };
+      return { value: o.value, name: String(o.name || o.value), description: why || own || (kind === 'profile' ? PROFILE_LINE : ''),
+        icon: MODE_ICONS[o.value] || KIND_ICONS[kind] || 'circle-outline', current: o.value === current, warn: o.value === 'full-access', disabled: off };
     });
   }
   /* The button's word: the mode's name, Custom for config.toml's, and Custom · Auto-review while config.toml's settings
@@ -2023,7 +2027,7 @@
     modeBtn.setAttribute('aria-haspopup', 'menu');
     modeBtn.hidden = true;
     /* The mode's values as the host last sent them ('options'), with what the select the page draws from them does not
-       keep: a named profile's or a managed policy's `kind`, `disabledBy`, and Custom's `autoReview`. */
+       keep: a named profile's or a managed policy's `kind`, `disabledBy`, `listed`, and Custom's `autoReview`. */
     let modeValues = [];
     window.addEventListener('message', (ev) => {
       const m = ev && ev.data;
@@ -2040,7 +2044,8 @@
     function modeOptions() {
       return modeSel ? [...modeSel.options].map((o) => {
         const x = extraOf(o.value);
-        return { value: o.value, name: o.textContent, description: o.title || '', ...(x.kind ? { kind: x.kind } : {}), ...(x.disabledBy ? { disabledBy: x.disabledBy } : {}) };
+        return { value: o.value, name: o.textContent, description: o.title || '', ...(x.kind ? { kind: x.kind } : {}), ...(x.disabledBy ? { disabledBy: x.disabledBy } : {}),
+          ...(x.listed === false ? { listed: false } : {}) };
       }) : [];
     }
     function paintMode() {

@@ -144,16 +144,17 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await next.send('count');
       await next.setOption('mode', 'full-access');
       eq([keys(sent('thread/settings/update').pop() || {}), next.runsUnasked()], [[':danger-full-access', 'never', 'user', undefined, undefined], true], 'Full access never asks');
-      eq(JSON.parse(fs.readFileSync(path.join(storageDir, 'codex-mode.json'), 'utf8')), { mode: 'auto-review' }, 'a pick in a conversation already under way is that conversation\'s alone');
+      eq(JSON.parse(fs.readFileSync(path.join(storageDir, 'codex-mode.json'), 'utf8')), { mode: 'full-access' }, 'a pick in a conversation already under way is kept too, as Codex\'s composer keeps the mode picked last');
       eq(sent('turn/start').map((x) => x.permissions || x.approvalPolicy || x.sandboxPolicy || null), [null], 'a turn carries no approval settings, which Codex keeps with the conversation');
       id = next.id;
 
       const turning = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      eq(keys(sent('thread/start').pop() || {}).slice(0, 3), [':danger-full-access', 'never', 'user'], 'so the next new conversation starts in it');
       const running = turning.send('wait');
       await until(() => turning.status === 'working');
-      await turning.setOption('mode', 'ask');
+      await turning.setOption('mode', 'auto-review');
       const turnId = sent('turn/settings/update').pop() || null;
-      eq(turnId && [turnId.threadId === turning.id, turnId.approvalsReviewer, typeof turnId.turnId], [true, 'user', 'string'], 'a change of reviewer during a turn reaches that turn too');
+      eq(turnId && [turnId.threadId === turning.id, turnId.approvalsReviewer, typeof turnId.turnId], [true, 'auto_review', 'string'], 'a change of reviewer during a turn reaches that turn too');
       turning.abort();
       await running;
       turning.dispose();
@@ -170,22 +171,23 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(keys(sent('thread/fork').pop() || {}).slice(0, 3), [':danger-full-access', 'never', 'user'], 'a fork takes the mode of the conversation it comes from');
       again.dispose();
 
-      /* One started with a legacy sandbox, which Codex does not keep: it opens read only, under Ask for approval. */
+      /* One started with a legacy sandbox, which Codex does not keep: it opens read only, under Ask for approval, which
+         Codex's menu describes as it always does. */
       const s = JSON.parse(fs.readFileSync(state, 'utf8'));
       s['01a2bbbb-0000-7000-8000-0000000000b1'] = { turns: [], settings: null };
       s['01a2bbbb-0000-7000-8000-0000000000b2'] = { turns: [], settings: { approvalPolicy: 'untrusted', sandbox: { type: 'workspaceWrite', networkAccess: true }, approvalsReviewer: 'user', activePermissionProfile: null } };
       fs.writeFileSync(state, JSON.stringify(s));
       const legacy = await engine.session('01a2bbbb-0000-7000-8000-0000000000b1', { cwd: '/w' });
       const lm = modeOf(legacy);
-      eq([lm.value, /read only now/.test(lm.values.find((v) => v.value === 'ask').description)], ['ask', true], 'Ask for approval says Codex runs it read only now');
+      eq([lm.value, lm.values.find((v) => v.value === 'ask').description], ['ask', 'Always ask to edit external files and use the internet'], 'it is in Ask for approval, with Codex\'s description of it');
       const before = sent('thread/settings/update').length;
       await legacy.setOption('mode', 'ask');
       eq([sent('thread/settings/update').length - before, legacy.policy().sandbox.type], [1, 'workspaceWrite'], 'and choosing it lets Codex edit the workspace');
       legacy.dispose();
       const custom = await engine.session('01a2bbbb-0000-7000-8000-0000000000b2', { cwd: '/w' });
       const cm = modeOf(custom);
-      eq([cm.value, (cm.values.find((v) => v.value === 'custom') || {}).description], ['custom', 'Uses permissions defined in config.toml: untrusted, workspace write, network on'],
-        'settings of none of the modes are Custom, saying what they are');
+      eq([cm.value, (cm.values.find((v) => v.value === 'custom') || {}).description], ['custom', 'Uses permissions defined in config.toml'],
+        'settings of none of the modes are Custom, with Codex\'s description of it');
       const n = sent('thread/settings/update').length;
       await custom.setOption('mode', 'custom');
       eq([sent('thread/settings/update').length - n, custom.runsUnasked()], [0, false], 'which asks nothing of Codex when picked again');
