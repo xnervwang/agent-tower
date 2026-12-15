@@ -992,11 +992,11 @@
   }
 
   const TITLES = Object.freeze({ status: 'Status', sandbox: 'Sandbox', skills: 'Skills', plugins: 'Plugins', rewind: 'Rewind to before\u2026',
-    hooks: 'Hooks', permissions: 'Permission rules', memory: 'Memory' });
+    hooks: 'Hooks', permissions: 'Permission rules', memory: 'Memory', usage: 'Account and usage', feedback: 'Feedback' });
   const LOADING = Object.freeze({ status: 'Loading status…', sandbox: 'Loading…', skills: 'Loading skills…', plugins: 'Loading plugins…',
-    hooks: 'Waiting for settings from Claude Code…', permissions: 'Loading permission rules…', memory: 'Loading…' });
+    hooks: 'Waiting for settings from Claude Code…', permissions: 'Loading permission rules…', memory: 'Loading…', usage: 'Loading usage data\u2026' });
   const FAILED = Object.freeze({ status: 'Couldn’t load status:', sandbox: 'Couldn’t load the sandbox settings:', skills: 'Couldn’t load the skills:', plugins: 'Your plugins and marketplaces couldn’t be loaded:',
-    hooks: 'Couldn’t load hooks from this session.', permissions: 'Couldn’t load permission rules from this session:', memory: '' });
+    hooks: 'Couldn’t load hooks from this session.', permissions: 'Couldn’t load permission rules from this session:', memory: '', usage: 'Couldn’t load usage data:' });
   const INSTALL_CAUTION = "Plugins can run code on your computer, with access to your files and shell. Make sure you trust a plugin before installing, updating, or using it. Anthropic does not control what MCP servers, files, or other software are included in plugins and cannot verify that they will work as intended or that they won't change.";
   const INSTALL_SCOPES = Object.freeze([
     { scope: 'user', label: 'Install for you', description: 'Available in all your projects' },
@@ -1119,6 +1119,127 @@
     if (status === 'disabled') return [{ action: 'enable', label: 'Enable', busyLabel: 'Enabling…', primary: true }];
     return [];
   }
+
+  /* ---------- Account and usage, in the words and figures of Claude Code's panel ---------- */
+
+  /* A span of time as the panel writes it: 0s, 42s, 3m 5s, 1h 2m 3s, 2d 4h 5m. */
+  function durationText(ms) {
+    const e = Number(ms) || 0;
+    if (e < 60000) {
+      if (e <= 0) return '0s';
+      if (e < 1) return `${(e / 1000).toFixed(1)}s`;
+      return `${Math.floor(e / 1000)}s`;
+    }
+    let d = Math.floor(e / 86400000), h = Math.floor((e % 86400000) / 3600000), m = Math.floor((e % 3600000) / 60000), sec = Math.round((e % 60000) / 1000);
+    if (sec === 60) { sec = 0; m++; }
+    if (m === 60) { m = 0; h++; }
+    if (h === 24) { h = 0; d++; }
+    if (d > 0) return `${d}d ${h}h ${m}m`;
+    if (h > 0) return `${h}h ${m}m ${sec}s`;
+    if (m > 0) return `${m}m ${sec}s`;
+    return `${sec}s`;
+  }
+  /* An amount in dollars: two decimals over half a dollar, else `digits`. */
+  function costText(usd, digits = 4) {
+    const v = Number(usd) || 0;
+    return `$${v > 0.5 ? (Math.round(v * 100) / 100).toFixed(2) : v.toFixed(digits)}`;
+  }
+  /* A count as the panel shortens it: 950, 1.2k, 3.4m. */
+  function countText(n) {
+    const t = Number(n);
+    if (Number.isInteger(t) && 1 / t > 0 && t < 1000) return String(t);
+    if (Number.isInteger(t) && t >= 1000 && t < 1e14) {
+      let unit = 1000;
+      for (const r of 'kmbt') {
+        const a = Math.floor((t * 10 + unit / 2) / unit);
+        if (a < 1e4) return `${Math.floor(a / 10)}.${a % 10}${r}`;
+        unit *= 1000;
+      }
+    }
+    return Number.isFinite(t) ? t.toLocaleString('en-US', { maximumFractionDigits: 1 }) : '0';
+  }
+  /* A model's tokens: "1.2k input, 340 output, 12.0k cache read, 0 cache write[, 2 web search]". */
+  function tokensLine(m) {
+    const x = m && typeof m === 'object' ? m : {};
+    return `${countText(x.inputTokens || 0)} input, ${countText(x.outputTokens || 0)} output, ${countText(x.cacheReadInputTokens || 0)} cache read, `
+      + `${countText(x.cacheCreationInputTokens || 0)} cache write${Number(x.webSearchRequests) > 0 ? `, ${countText(x.webSearchRequests)} web search` : ''}`;
+  }
+  /* A plan's name: as given when it has capitals or spaces, else each word of max_5x capitalized ("Max 5x"). */
+  function planName(p) {
+    const v = String(p || '');
+    if (/[A-Z\s]/.test(v)) return v;
+    return v.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+  }
+  /* The Sign-in row's words for each way the engine finds a sign-in (src/engines/claude/account.js). */
+  const SIGN_IN_WORDS = Object.freeze({ claudeAi: 'Claude AI', apiKey: 'API key', authToken: 'Auth token', bedrock: 'Amazon Bedrock', vertex: 'Google Vertex AI',
+    foundry: 'Microsoft Foundry', none: 'Not signed in' });
+  const DAY_MS = 86400000;
+  /* When a usage window resets, as the panel says it: soon, at 3:00 PM, or Mon, Dec 21 at 3:00 PM (`showDay`, or more
+     than a day away). */
+  function resetText(at, showDay, now) {
+    const t = Number(at);
+    if (!(t > 0)) return '';
+    const left = t - now;
+    if (left < 60000) return 'soon';
+    const time = new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    if (left < DAY_MS && !showDay) return `at ${time}`;
+    const sameYear = new Date(t).getFullYear() === new Date(now).getFullYear();
+    const day = new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+    return `${day} at ${time}`;
+  }
+  const USAGE_NONE = 'Plan limits aren’t available for this sign-in method.';
+  const USAGE_NOT_YET = 'Claude Code reports this session’s usage after its first turn.';
+  const MANAGE_USAGE = 'https://claude.ai/settings/usage';
+  /*
+   * What the Account and usage dialog shows of the engine's `details` (src/engines/claude/account.js detailsOf), as the
+   * panel lays it out: { account: [[label, value]], usage, manage }. `usage` is { kind: 'limits', bars: [{ label,
+   * percent, reset }] } with a plan's limits, { kind: 'session', rows, models: [{ label, cost, tokens }] } for a sign-in
+   * that pays by use, or { kind: 'none' | 'notYet', text }. `manage` says to link Manage usage on claude.ai.
+   */
+  function usageView(d, now) {
+    const sign = d && d.signIn && typeof d.signIn === 'object' ? d.signIn : {};
+    const acct = d && d.account && typeof d.account === 'object' ? d.account : {};
+    const claudeAi = sign.method === 'claudeAi';
+    const sub = String((d && d.subscription) || '');
+    const account = [];
+    if (claudeAi) {
+      if (acct.email) account.push(['Email', String(acct.email)]);
+      const plan = acct.subscriptionType ? String(acct.subscriptionType) : sub ? `Claude ${planName(sub)}` : '';
+      if (plan) account.push(['Plan', plan]);
+      const p = String(acct.subscriptionType || sub).toLowerCase();
+      if (acct.organization && p !== 'pro' && p !== 'max') account.push(['Organization', String(acct.organization)]);
+    } else {
+      account.push(['Sign-in', SIGN_IN_WORDS[sign.method] || String(sign.label || '') || 'Not signed in']);
+      if (acct.email) account.push(['Email', String(acct.email)]);
+      if (acct.organization) account.push(['Organization', String(acct.organization)]);
+      if (acct.subscriptionType) account.push(['Plan', planName(acct.subscriptionType)]);
+    }
+    const limits = d && Array.isArray(d.limits) ? d.limits.filter((l) => l && typeof l.label === 'string' && Number.isFinite(Number(l.percent))) : [];
+    const f = d && d.figures && typeof d.figures === 'object' ? d.figures : null;
+    let usage;
+    if (limits.length) {
+      usage = { kind: 'limits', bars: limits.map((l) => ({ label: l.label, percent: Math.max(0, Math.min(100, Number(l.percent))), reset: resetText(l.resetsAt, l.label !== 'Session (5hr)', now) })) };
+    } else if (f && !claudeAi) {
+      const total = Number(f.costUsd) || 0;
+      const n = (v) => (Number(v) || 0).toLocaleString('en-US');
+      const rows = [...(f.costUsd == null ? [] : [['Estimated cost', costText(total)]]), ['API time', durationText(f.apiMs)], ['Elapsed time', durationText(f.wallMs)],
+        ['Lines changed', `${n(f.added)} added, ${n(f.removed)} removed`]];
+      const models = (d && Array.isArray(d.models) ? d.models : []).filter((m) => m && typeof m.model === 'string').map((m) => {
+        const c = Number(m.costUsd);
+        return { label: m.model, cost: m.costUsd == null ? '' : costText(c, total > 0.5 && (c === 0 || c >= 0.005) ? 2 : 4), tokens: tokensLine(m) };
+      });
+      usage = { kind: 'session', rows, models };
+    } else usage = d && Number(d.at) > 0 ? { kind: 'none', text: USAGE_NONE } : { kind: 'notYet', text: USAGE_NOT_YET };
+    return { account, usage, manage: claudeAi };
+  }
+
+  /* ---------- the sign-in card ---------- */
+
+  /* The card's words: none found, or a turn Claude Code ended for want of one. */
+  const SIGN_IN_TEXT = Object.freeze({
+    missing: 'Claude Code found no sign-in on this computer. Sign in in a terminal, then send your message.',
+    failed: 'Claude Code couldn’t sign in for this turn. Sign in again in a terminal, then send your message again.',
+  });
 
   /* ---------- the page ---------- */
 
@@ -1595,12 +1716,14 @@
     function closeDialog() {
       if (!dialog) return;
       if (dialog.plugins && dialog.plugins.pendingTimer) clearInterval(dialog.plugins.pendingTimer);
+      /* Report a problem keeps what was typed and not sent, for the next time it opens. */
+      if (dialog.feedback) feedbackDraft = dialog.feedback.text;
       dialog.cover.remove();
       dialog = null;
       document.removeEventListener('keydown', onKey, true);
       if (deps.input) deps.input.focus();
     }
-    function openDialog(kind, page) {
+    function openDialog(kind, page, m = {}) {
       if (!TITLES[kind]) return;
       closeDialog();
       const cover = el('div', 'cl-cover');
@@ -1634,7 +1757,149 @@
       dialog = { kind, seq: ++seq, cover, box, content, slot, step, titleEl, data: null, query: '', tab: 'plugins', ...(kind === 'memory' ? { memory: { view: page === 'instructions' ? 'instructions' : 'list' } } : {}) };
       box.focus();
       if (kind === 'rewind') { box.classList.add('cl-rewind-box'); drawRewind(); return; }
+      if (kind === 'feedback') {
+        const info = m.feedback && typeof m.feedback === 'object' ? m.feedback : {};
+        if (info.title) { titleEl.textContent = String(info.title); box.setAttribute('aria-label', String(info.title)); }
+        const typed = typeof m.text === 'string' ? m.text.trim() : '';
+        dialog.feedback = { info, text: typed || feedbackDraft, busy: false, error: '' };
+        drawFeedback();
+        return;
+      }
+      if (kind === 'usage') box.classList.add('cl-usage-box');
       post({ type: 'claudeDialog', kind, seq: dialog.seq });
+    }
+
+    /* ---------- Account and usage ---------- */
+
+    /* The dialog as Claude Code's panel draws it: the account, then the plan's usage bars, or this session's cost, time
+       and changes by model, or why there are none; Manage usage on claude.ai with a claude.ai sign-in. */
+    function drawUsage(d) {
+      const v = usageView(d, at());
+      const acct = section('Account');
+      acct.append(rowsOf(v.account.map(([label, value]) => ({ label, value }))));
+      const use = section('Usage');
+      if (v.usage.kind === 'limits') {
+        for (const b of v.usage.bars) {
+          const bar = el('div', `cl-usage-bar${b.percent >= 100 ? ' full' : ''}`);
+          const head = el('div', 'cl-usage-head');
+          head.append(el('span', 'cl-usage-label', b.label), el('span', 'cl-usage-pct', `${Math.floor(b.percent)}%`));
+          const track = el('div', 'cl-usage-track');
+          const fill = el('div', 'cl-usage-fill');
+          fill.style.width = `${b.percent}%`;
+          track.setAttribute('role', 'progressbar');
+          track.setAttribute('aria-label', b.label);
+          track.setAttribute('aria-valuenow', String(Math.floor(b.percent)));
+          track.append(fill);
+          bar.append(head, track);
+          if (b.reset) bar.append(el('span', 'cl-usage-reset', `Resets ${b.reset}`));
+          use.append(bar);
+        }
+      } else if (v.usage.kind === 'session') {
+        use.append(el('h4', 'cl-usage-sub', 'Session'), rowsOf(v.usage.rows.map(([label, value]) => ({ label, value }))));
+        if (v.usage.models.length) {
+          const list = el('div', 'cl-usage-models');
+          list.append(el('span', 'cl-label', 'Usage by model'));
+          for (const m of v.usage.models) {
+            const row = el('div', 'cl-usage-model');
+            row.append(el('span', 'cl-value', m.label));
+            if (m.cost) row.append(el('span', 'cl-value', m.cost));
+            row.append(el('span', 'cl-help', m.tokens));
+            list.append(row);
+          }
+          use.append(list);
+        }
+      } else use.append(el('p', 'cl-help', v.usage.text));
+      if (v.manage) {
+        const a = webLink(el('a', 'cl-link', 'Manage usage on claude.ai'), MANAGE_USAGE);
+        use.append(a);
+      }
+      return [acct, use];
+    }
+
+    /* ---------- Report a problem ---------- */
+
+    /* What was typed in the box and not sent, kept while the page is open. */
+    let feedbackDraft = '';
+    /* The box as Claude Code's panel draws it: what to report, what happens to it, Cancel and Send (or Save report when it
+       stays on this computer). Ctrl+Enter or Cmd+Enter sends; Esc closes and keeps the words. */
+    function drawFeedback() {
+      const f = dialog.feedback;
+      const info = f.info;
+      const area = el('textarea', 'cl-input cl-feedback-text');
+      area.value = f.text;
+      area.rows = 6;
+      area.placeholder = String(info.placeholder || 'Describe a problem or an idea (optional)');
+      area.setAttribute('aria-label', String(info.title || 'Feedback'));
+      area.disabled = f.busy;
+      area.addEventListener('input', () => { f.text = area.value; });
+      area.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); sendFeedback(); }
+      });
+      const out = [area];
+      if (info.hint) {
+        const hint = el('p', 'cl-help', String(info.hint));
+        if (typeof info.learnMoreUrl === 'string' && /^https:\/\//.test(info.learnMoreUrl)) { hint.append(' '); hint.append(webLink(el('a', 'cl-link', 'Learn more'), info.learnMoreUrl)); }
+        out.push(hint);
+      }
+      if (f.error) out.push(statusLine(f.error, 'cl-done warn'));
+      const acts = el('div', 'cl-feedback-actions');
+      const cancel = button('cl-action', 'Cancel', closeDialog);
+      cancel.disabled = f.busy;
+      const send = button('cl-action primary', f.busy ? (info.savesLocally ? 'Saving\u2026' : 'Sending\u2026') : String(info.button || 'Send feedback'), sendFeedback);
+      send.disabled = f.busy;
+      acts.append(cancel, send);
+      out.push(acts);
+      dialog.content.replaceChildren(...out);
+      if (!f.busy) area.focus();
+    }
+    function sendFeedback() {
+      const f = dialog && dialog.feedback;
+      if (!f || f.busy) return;
+      f.busy = true;
+      f.error = '';
+      drawFeedback();
+      change('feedbackSubmit', { text: f.text }).then((r) => {
+        if (!dialog || dialog.feedback !== f) return;
+        f.busy = false;
+        if (r && r.error) { f.error = String(r.error); drawFeedback(); return; }
+        f.text = '';
+        closeDialog();
+      }, (err) => {
+        if (!dialog || dialog.feedback !== f) return;
+        f.busy = false;
+        f.error = String((err && err.message) || 'failed').split('\n')[0];
+        drawFeedback();
+      });
+    }
+
+    /* ---------- the sign-in card ---------- */
+
+    let signInBox = null;
+    /* The card over the message box while Claude Code has no sign-in ('claudeSignIn' { needed, failed }): Sign in opens
+       Claude Code's sign-in in a terminal; the close button puts the card away until the host shows it again. */
+    function paintSignIn(m) {
+      if (signInBox) { signInBox.remove(); signInBox = null; }
+      if (!m || m.needed !== true) return;
+      const title = 'Sign in to Claude Code';
+      const box = el('div', 'cl-offer cl-sign-in');
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', title);
+      const head = el('div', 'cl-offer-head');
+      const x = el('button', 'cl-icon-btn');
+      x.type = 'button';
+      x.title = 'Close';
+      x.setAttribute('aria-label', 'Close');
+      x.append(icon('close'));
+      x.addEventListener('click', () => paintSignIn(null));
+      head.append(icon('account'), el('span', 'cl-offer-title', title), el('span', 'cl-grow'), x);
+      const actions = el('div', 'perm-actions');
+      const go = el('button', 'primary', 'Sign in');
+      go.type = 'button';
+      go.addEventListener('click', () => post({ type: 'claudeSignIn' }));
+      actions.append(go);
+      box.append(head, el('p', 'cl-offer-text', m.failed === true ? SIGN_IN_TEXT.failed : SIGN_IN_TEXT.missing), actions);
+      if (deps.dock && deps.form) deps.dock.insertBefore(box, deps.form);
+      signInBox = box;
     }
 
     /* ---------- Rewind to before… ---------- */
@@ -3206,6 +3471,7 @@
     }
     function paintDialog() {
       if (!dialog) return;
+      if (dialog.feedback) { drawFeedback(); return; }
       const { kind, data, error } = dialog;
       if (dialog.slot) dialog.slot.replaceChildren();
       if (dialog.step) { dialog.step.replaceChildren(); dialog.titleEl.hidden = false; }
@@ -3219,6 +3485,7 @@
       else if (kind === 'permissions') parts = drawPermissions(data);
       else if (kind === 'memory') parts = drawMemory(data);
       else if (kind === 'hooks') parts = drawHooks(data);
+      else if (kind === 'usage') parts = drawUsage(data);
       else parts = drawPlugins(data);
       const focused = document.activeElement;
       const keep = focused && focused.classList && focused.classList.contains('cl-input') ? { cls: 'cl-input', at: focused.selectionStart } : null;
@@ -3257,7 +3524,7 @@
       paintDialog();
     }
 
-    const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone', 'claudeHeld', 'claudeHeldDone', 'claudeAlways']);
+    const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone', 'claudeHeld', 'claudeHeldDone', 'claudeAlways', 'claudeSignIn']);
     post({ type: 'claudeReady' });
     return {
       handles: (type) => TYPES.has(type),
@@ -3276,7 +3543,8 @@
           auto = m.auto && typeof m.auto === 'object' ? m.auto : null;
           if (m.answered === true) answering = false;
           paintOffer();
-        } else if (m.type === 'claudeOpenDialog') openDialog(String(m.kind || ''), typeof m.page === 'string' ? m.page : '');
+        } else if (m.type === 'claudeOpenDialog') openDialog(String(m.kind || ''), typeof m.page === 'string' ? m.page : '', m);
+        else if (m.type === 'claudeSignIn') paintSignIn(m);
         else if (m.type === 'claudeDialog') onDialogData(m);
         else if (m.type === 'claudeOpDone') changed(m);
         else if (m.type === 'claudeHeld') {
@@ -3310,5 +3578,6 @@
     autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
     heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions,
-    memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
+    memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
+    durationText, costText, countText, tokensLine, planName, resetText, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, SIGN_IN_TEXT, create };
 }));

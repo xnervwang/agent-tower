@@ -2321,6 +2321,29 @@ function start(context, log, gate, channel, core) {
     front: () => conversationOf(undefined) || frontId, folder: () => folderPaths()[0] || '', extensionUri: context.extensionUri, log, tell });
   subs.push(...codexCommands.register());
 
+  /* Account and usage for Claude Code conversation `id`: its chat page in front, with the dialog open there. */
+  async function openClaudeUsage(id) {
+    const chatOf = () => { const e = manager.get(id); return e ? [...chats].find((c) => !c.disposed && c.conversation === e.conversation) : null; };
+    if (!chatOf() && !(await openSession(id))) return false;
+    for (let i = 0; i < 50; i++) {
+      const c = chatOf();
+      if (c && c.ready) {
+        const p = manager.panelOf(id);
+        if (p && typeof p.reveal === 'function') p.reveal(p.viewColumn);
+        c.post({ type: 'claudeOpenDialog', kind: 'usage' });
+        return true;
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return false;
+  }
+  /* The View details and Log out links of Claude Code's part of Account & usage (src/host/claude-account.js). */
+  const claudeAccount = require('./src/host/claude-account').createClaudeAccount({ vscode, log, engines: () => backend.engines(),
+    openUsage: (id) => openClaudeUsage(id), showLogs: () => vscode.commands.executeCommand(`${brand.prefix}.showLogs`),
+    front: () => { const e = frontId ? manager.get(frontId) : null; return e && e.conversation && e.conversation.engine === 'claude' ? frontId : ''; },
+    accountChanged: () => { if (engineSources && typeof engineSources.accountChanged === 'function') engineSources.accountChanged(); } });
+  subs.push(...claudeAccount.register());
+
   /* `opencode mcp list` in an output channel of its own; servers are added and removed in OpenCode's configuration. For a
      Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js). */
   let mcpChannel = null;

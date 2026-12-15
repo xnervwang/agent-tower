@@ -182,6 +182,8 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Codex Settings** | yes | `/settings` in a Codex conversation; **Settings** in Codex's part of Account & usage in the session list | [Chat pages](chat.md#commands) |
 | **Open Codex config.toml** | yes | **Open config.toml** in Codex Settings | [Chat pages](chat.md#commands) |
 | **Log Out of Codex** | yes | **Log out** in Codex's part of Account & usage, while Codex is signed in | [Chat pages](chat.md#commands) |
+| **Log Out of Claude Code** | yes | **Log out** in Claude Code's part of Account & usage, with a claude.ai account or a Console account | [Chat pages](chat.md#commands) |
+| **Claude Code Account and Usage** | yes | **View details** in Claude Code's part of Account & usage; `/usage` in a Claude Code conversation | [Chat pages](chat.md#commands) |
 | **Cycle Codex Speed** | yes | The **Speed** rows of a Codex conversation's model list; `/fast` and the other speeds in a Codex conversation | [Chat pages](chat.md#commands) |
 | **Focus the Message Box** | yes | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in an editor | [Chat pages](chat.md#commands) |
 | **Back to the Editor** | no | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in a chat tab | [Chat pages](chat.md#commands) |

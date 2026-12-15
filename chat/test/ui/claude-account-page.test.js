@@ -1,0 +1,240 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What a Claude Code page shows of its account, as Claude Code's panel does (media/claude-extras.js): the Account and
+ * usage dialog with the panel's figures and words, the Report a problem box, and the card that signs in to Claude Code
+ * when it has no sign-in.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const X = require('../../media/claude-extras.js');
+
+/* ---------- a document just large enough for the part ---------- */
+
+function makeDocument() {
+  const docListeners = { capture: {}, bubble: {} };
+  class Node {
+    constructor(tag) {
+      this.tagName = String(tag).toUpperCase();
+      this.childNodes = [];
+      this.parentNode = null;
+      this.attrs = {};
+      this.dataset = {};
+      this.listeners = {};
+      this.className = '';
+      this.hidden = false;
+      this.title = '';
+      this.disabled = false;
+      this.value = '';
+      this.style = {};
+      this._text = '';
+      const self = this;
+      this.classList = {
+        contains: (c) => self.className.split(/\s+/).includes(c),
+        add: (c) => { if (!self.classList.contains(c)) self.className = `${self.className} ${c}`.trim(); },
+        remove: (c) => { self.className = self.className.split(/\s+/).filter((x) => x && x !== c).join(' '); },
+        toggle: (c, on) => { const want = on === undefined ? !self.classList.contains(c) : !!on; if (want) self.classList.add(c); else self.classList.remove(c); return want; },
+      };
+    }
+    get textContent() { return this.tagName === '#TEXT' ? this._text : this._text + this.childNodes.map((c) => c.textContent).join(''); }
+    set textContent(v) { this.childNodes = []; this._text = String(v); }
+    append(...nodes) { for (const n of nodes) { const c = typeof n === 'string' ? doc.createTextNode(n) : n; if (c.parentNode) c.remove(); c.parentNode = this; this.childNodes.push(c); } }
+    insertBefore(n, ref) { if (n.parentNode) n.remove(); const i = this.childNodes.indexOf(ref); n.parentNode = this; this.childNodes.splice(i < 0 ? this.childNodes.length : i, 0, n); return n; }
+    after(...nodes) { const p = this.parentNode; let i = p.childNodes.indexOf(this) + 1; for (const n of nodes) { if (n.parentNode) n.remove(); n.parentNode = p; p.childNodes.splice(i++, 0, n); } }
+    remove() { if (!this.parentNode) return; const p = this.parentNode; p.childNodes.splice(p.childNodes.indexOf(this), 1); this.parentNode = null; }
+    replaceChildren(...nodes) { for (const c of this.childNodes) c.parentNode = null; this.childNodes = []; this._text = ''; this.append(...nodes); }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+    addEventListener(k, fn) { (this.listeners[k] = this.listeners[k] || []).push(fn); }
+    focus() { doc.activeElement = this; }
+    contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
+    all(t, out = []) { for (const c of this.childNodes) { if (t(c)) out.push(c); c.all(t, out); } return out; }
+    querySelectorAll(sel) { return this.all(sel.startsWith('.') ? (n) => n.classList && n.classList.contains(sel.slice(1)) : (n) => n.tagName === sel.toUpperCase()); }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    fire(type, extra = {}) {
+      const ev = Object.assign({ type, target: this, stopped: false, defaultPrevented: false, stopPropagation() { this.stopped = true; }, preventDefault() { this.defaultPrevented = true; } }, extra);
+      for (const fn of docListeners.capture[type] || []) fn(ev);
+      for (let n = this; n && !ev.stopped; n = n.parentNode) for (const fn of n.listeners[type] || []) fn(ev);
+      if (!ev.stopped) for (const fn of docListeners.bubble[type] || []) fn(ev);
+      return ev;
+    }
+  }
+  const doc = {
+    createElement: (t) => new Node(t),
+    createTextNode: (t) => { const n = new Node('#text'); n._text = String(t); return n; },
+    addEventListener: (k, fn, capture) => { const m = capture ? docListeners.capture : docListeners.bubble; (m[k] = m[k] || []).push(fn); },
+    removeEventListener: (k, fn, capture) => { const m = capture ? docListeners.capture : docListeners.bubble; m[k] = (m[k] || []).filter((x) => x !== fn); },
+    activeElement: null,
+  };
+  doc.body = new Node('body');
+  return doc;
+}
+
+function page({ now = () => Date.parse('2026-12-15T12:00:00Z') } = {}) {
+  const doc = makeDocument();
+  global.document = doc;
+  const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const icon = (name) => el('i', `codicon codicon-${name}`);
+  const tools = el('div');
+  const spacer = el('span', 'spacer');
+  tools.append(spacer);
+  const dock = el('div');
+  const form = el('form');
+  dock.append(form);
+  doc.body.append(dock);
+  const input = el('textarea');
+  const posted = [];
+  const links = [];
+  const cl = X.create({ api: { postMessage: (x) => posted.push(x) }, el, icon, tools, spacer, dock, form, input, modelBtn: el('button'), now,
+    mode: () => 'default', openLink: (u) => links.push(u), notice: () => {} });
+  return { doc, cl, dock, form, input, posted, links };
+}
+const byClass = (root, cls) => root.querySelector(`.${cls}`);
+const texts = (root, cls) => root.querySelectorAll(`.${cls}`).map((n) => n.textContent);
+const NOW = Date.parse('2026-12-15T12:00:00Z');
+
+/* ---------- the panel's figures ---------- */
+
+test('times, amounts and counts are written as Claude Code\'s panel writes them', () => {
+  assert.deepEqual([0, 42000, 185000, 3723000, 2 * 86400000 + 4 * 3600000 + 5 * 60000].map(X.durationText), ['0s', '42s', '3m 5s', '1h 2m 3s', '2d 4h 5m']);
+  assert.deepEqual([X.costText(0.1234), X.costText(1.234), X.costText(0.5, 2), X.costText(0)], ['$0.1234', '$1.23', '$0.50', '$0.0000']);
+  assert.deepEqual([999, 1000, 1234, 99999, 1234567].map(X.countText), ['999', '1.0k', '1.2k', '100.0k', '1.2m']);
+  assert.equal(X.tokensLine({ inputTokens: 12345, outputTokens: 340, cacheReadInputTokens: 0, cacheCreationInputTokens: 1000, webSearchRequests: 2 }),
+    '12.3k input, 340 output, 0 cache read, 1.0k cache write, 2 web search');
+  assert.deepEqual([X.planName('max_5x'), X.planName('Claude Max'), X.planName('pro')], ['Max 5x', 'Claude Max', 'Pro']);
+  assert.equal(X.resetText(NOW + 30000, false, NOW), 'soon');
+  assert.match(X.resetText(NOW + 3 * 3600000, false, NOW), /^at \d{1,2}:\d{2} [AP]M$/);
+  assert.match(X.resetText(NOW + 3 * 3600000, true, NOW), /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2} at \d{1,2}:\d{2} [AP]M$/, 'a weekly window names its day');
+});
+
+/* The engine's details for a Bedrock conversation after a turn (src/engines/claude/account.js detailsOf). */
+const BEDROCK = { sessionId: 's1', title: 'Fix the build', signIn: { method: 'bedrock', label: 'Amazon Bedrock', plan: '' },
+  account: { email: '', organization: '', subscriptionType: '' }, figures: { costUsd: 1.5, apiMs: 65000, wallMs: 3723000, added: 1200, removed: 3 },
+  models: [{ model: 'claude-opus-4-7', inputTokens: 1234, outputTokens: 50, cacheReadInputTokens: 100000, cacheCreationInputTokens: 0, webSearchRequests: 0, costUsd: 1.4 },
+    { model: 'claude-haiku-4-5', inputTokens: 10, outputTokens: 2, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, webSearchRequests: 0, costUsd: 0.001 }],
+  subscription: '', limits: [], at: NOW - 1000 };
+
+test('a sign-in that pays by use shows the session\'s cost, times, lines and models', () => {
+  const v = X.usageView(BEDROCK, NOW);
+  assert.deepEqual(v.account, [['Sign-in', 'Amazon Bedrock']]);
+  assert.equal(v.usage.kind, 'session');
+  assert.deepEqual(v.usage.rows, [['Estimated cost', '$1.50'], ['API time', '1m 5s'], ['Elapsed time', '1h 2m 3s'], ['Lines changed', '1,200 added, 3 removed']]);
+  assert.deepEqual(v.usage.models.map((m) => [m.label, m.cost]), [['claude-opus-4-7', '$1.40'], ['claude-haiku-4-5', '$0.0010']], 'two decimals over half a dollar in all, else four');
+  assert.equal(v.manage, false);
+});
+
+test('a claude.ai sign-in shows its plan and its usage bars, with Manage usage on claude.ai', () => {
+  const v = X.usageView({ ...BEDROCK, signIn: { method: 'claudeAi', label: 'claude.ai', plan: 'max' }, account: { email: 'a@example.com', organization: 'Org', subscriptionType: '' },
+    figures: { ...BEDROCK.figures, costUsd: null }, subscription: 'max', limits: [{ label: 'Session (5hr)', percent: 42.7, resetsAt: NOW + 3600000 }, { label: 'Weekly (7 day)', percent: 100, resetsAt: NOW + 3 * 86400000 }] }, NOW);
+  assert.deepEqual(v.account, [['Email', 'a@example.com'], ['Plan', 'Claude Max']], 'no Organization for a Max plan');
+  assert.equal(v.usage.kind, 'limits');
+  assert.deepEqual(v.usage.bars.map((b) => [b.label, b.percent]), [['Session (5hr)', 42.7], ['Weekly (7 day)', 100]]);
+  assert.match(v.usage.bars[0].reset, /^at /);
+  assert.match(v.usage.bars[1].reset, / at /);
+  assert.equal(v.manage, true);
+  const none = X.usageView({ ...BEDROCK, signIn: { method: 'claudeAi', label: 'claude.ai', plan: '' }, figures: null, limits: [] }, NOW);
+  assert.deepEqual(none.usage, { kind: 'none', text: 'Plan limits aren’t available for this sign-in method.' });
+  assert.equal(X.usageView({ ...BEDROCK, figures: null, at: 0 }, NOW).usage.kind, 'notYet', 'before the program reported any usage');
+});
+
+test('/usage opens the Account and usage dialog, which asks for the details and draws them', () => {
+  const p = page();
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'usage' });
+  const cover = byClass(p.doc.body, 'cl-cover');
+  assert.equal(byClass(cover, 'cl-dialog-title').textContent, 'Account and usage');
+  assert.equal(byClass(cover, 'cl-dialog-message').textContent, 'Loading usage data…');
+  assert.deepEqual(p.posted.find((m) => m.type === 'claudeDialog'), { type: 'claudeDialog', kind: 'usage', seq: 1 });
+  p.cl.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 1, state: 'ready', data: BEDROCK });
+  assert.deepEqual(texts(cover, 'cl-section-title'), ['Account', 'Usage']);
+  assert.deepEqual(texts(cover, 'cl-label').slice(0, 5), ['Sign-in', 'Estimated cost', 'API time', 'Elapsed time', 'Lines changed']);
+  assert.equal(byClass(cover, 'cl-usage-sub').textContent, 'Session');
+  assert.equal(cover.querySelectorAll('.cl-usage-model').length, 2);
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'usage' });
+  p.cl.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 2, state: 'ready', data: null, error: 'Claude Code has not started yet.' });
+  assert.equal(byClass(p.doc.body, 'cl-dialog-message').textContent, 'Couldn’t load usage data: Claude Code has not started yet.');
+});
+
+test('a claude.ai sign-in\'s bars show the percent used and when they reset, and Manage usage opens claude.ai', () => {
+  const p = page();
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'usage' });
+  p.cl.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 1, state: 'ready', data: { ...BEDROCK, signIn: { method: 'claudeAi', label: 'claude.ai', plan: '' },
+    subscription: 'pro', limits: [{ label: 'Session (5hr)', percent: 42.7, resetsAt: NOW + 3600000 }] } });
+  const cover = byClass(p.doc.body, 'cl-cover');
+  assert.deepEqual([texts(cover, 'cl-usage-label'), texts(cover, 'cl-usage-pct')], [['Session (5hr)'], ['42%']]);
+  assert.equal(byClass(cover, 'cl-usage-fill').style.width, '42.7%');
+  assert.match(byClass(cover, 'cl-usage-reset').textContent, /^Resets at /);
+  const manage = cover.querySelectorAll('.cl-link').find((a) => a.textContent === 'Manage usage on claude.ai');
+  manage.fire('click');
+  assert.deepEqual(p.links, ['https://claude.ai/settings/usage']);
+});
+
+/* ---------- Report a problem ---------- */
+
+const FEEDBACK = { offered: true, savesLocally: true, title: 'Feedback', placeholder: 'Describe a problem or an idea (optional)',
+  hint: 'Nothing is sent. Your feedback is saved on this computer as one file.', button: 'Save report' };
+
+test('/feedback opens the box with the words typed after it; Ctrl+Enter sends them, and the box closes once they went', async () => {
+  const p = page();
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'feedback', text: 'the diff is empty', feedback: FEEDBACK });
+  const cover = byClass(p.doc.body, 'cl-cover');
+  assert.equal(byClass(cover, 'cl-dialog-title').textContent, 'Feedback');
+  const area = byClass(cover, 'cl-feedback-text');
+  assert.deepEqual([area.value, area.placeholder], ['the diff is empty', 'Describe a problem or an idea (optional)']);
+  assert.equal(p.posted.filter((m) => m.type === 'claudeDialog').length, 0, 'the box needs nothing from the host to open');
+  assert.equal(byClass(cover, 'cl-help').textContent, FEEDBACK.hint);
+  assert.deepEqual(cover.querySelectorAll('.cl-action').map((b) => b.textContent), ['Cancel', 'Save report']);
+  area.value = 'the diff is empty after a rename';
+  area.fire('input');
+  area.fire('keydown', { key: 'Enter', ctrlKey: true });
+  const op = p.posted.find((m) => m.type === 'claudeOp');
+  assert.deepEqual([op.kind, op.text], ['feedbackSubmit', 'the diff is empty after a rename']);
+  assert.equal(cover.querySelectorAll('.cl-action')[1].textContent, 'Saving…');
+  p.cl.onMessage({ type: 'claudeOpDone', seq: op.seq, kind: 'feedbackSubmit', ok: true, data: { feedbackId: 'f1', notice: 'Saved', bundlePath: '/h/.claude/feedback-bundles/f1.zip' } });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(byClass(p.doc.body, 'cl-cover'), null);
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'feedback', text: '', feedback: FEEDBACK });
+  assert.equal(byClass(p.doc.body, 'cl-feedback-text').value, '', 'what was sent is not kept');
+});
+
+test('a report that fails says why and keeps its words; Esc closes the box and keeps them for the next time', async () => {
+  const p = page();
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'feedback', text: 'slow', feedback: { ...FEEDBACK, learnMoreUrl: 'https://example.com/privacy' } });
+  let cover = byClass(p.doc.body, 'cl-cover');
+  assert.ok(cover.querySelectorAll('.cl-link').some((a) => a.textContent === 'Learn more'));
+  cover.querySelectorAll('.cl-action')[1].fire('click');
+  const op = p.posted.find((m) => m.type === 'claudeOp');
+  p.cl.onMessage({ type: 'claudeOpDone', seq: op.seq, kind: 'feedbackSubmit', ok: true, data: { error: 'your organization does not accept feedback' } });
+  await new Promise((r) => setTimeout(r, 0));
+  cover = byClass(p.doc.body, 'cl-cover');
+  assert.equal(byClass(cover, 'cl-done').textContent, 'your organization does not accept feedback');
+  assert.equal(byClass(cover, 'cl-feedback-text').value, 'slow');
+  p.input.fire('keydown', { key: 'Escape' });
+  assert.equal(byClass(p.doc.body, 'cl-cover'), null);
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'feedback', text: '', feedback: FEEDBACK });
+  assert.equal(byClass(p.doc.body, 'cl-feedback-text').value, 'slow');
+});
+
+/* ---------- the sign-in card ---------- */
+
+test('with no sign-in the page shows a card over the message box whose Sign in goes to the host; it goes when the host says so', () => {
+  const p = page();
+  p.cl.onMessage({ type: 'claudeSignIn', needed: true });
+  const card = byClass(p.dock, 'cl-sign-in');
+  assert.ok(card);
+  assert.equal(p.dock.childNodes.indexOf(card), p.dock.childNodes.indexOf(p.form) - 1, 'above the message box');
+  assert.equal(byClass(card, 'cl-offer-title').textContent, 'Sign in to Claude Code');
+  assert.equal(byClass(card, 'cl-offer-text').textContent, X.SIGN_IN_TEXT.missing);
+  card.querySelector('.primary').fire('click');
+  assert.deepEqual(p.posted.filter((m) => m.type === 'claudeSignIn'), [{ type: 'claudeSignIn' }]);
+  p.cl.onMessage({ type: 'claudeSignIn', needed: true, failed: true });
+  assert.equal(p.dock.querySelectorAll('.cl-sign-in').length, 1, 'one card');
+  assert.equal(byClass(p.dock, 'cl-offer-text').textContent, X.SIGN_IN_TEXT.failed);
+  p.cl.onMessage({ type: 'claudeSignIn', needed: false });
+  assert.equal(byClass(p.dock, 'cl-sign-in'), null);
+  p.cl.onMessage({ type: 'claudeSignIn', needed: true });
+  byClass(p.dock, 'cl-icon-btn').fire('click');
+  assert.equal(byClass(p.dock, 'cl-sign-in'), null, 'the close button puts it away');
+});

@@ -1,0 +1,211 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Claude Code's account from the host (src/host/claude-account.js, src/host/claude-extras.js): Log out with
+ * `claude auth logout` in Claude Code's words, View details opening the Account and usage dialog, /usage and its data,
+ * Report a problem and its notifications, and the sign-in card a page shows while Claude Code has no sign-in; and how
+ * chat/index.js and package.json take the two commands.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const A = require('../../src/host/claude-account');
+const X = require('../../src/host/claude-extras');
+const { createFakeVscode } = require('../ui/fake-vscode');
+const { createFakeConversation } = require('../ui/fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
+const settle = () => new Promise((r) => setTimeout(r, 10));
+
+/* ---------- Log out ---------- */
+
+test('claude auth logout\'s answer is read as Claude Code\'s panel reads it', () => {
+  assert.deepEqual(A.logoutResult({ code: 0, stdout: '{"message":"Successfully logged out"}\n' }), { ok: true });
+  assert.deepEqual(A.logoutResult({ code: 0, stdout: 'noise\n{"message":"Logged out, but the revoke was not confirmed","revokeUrl":"https://claude.ai/settings"}' }),
+    { ok: true, unconfirmed: { message: 'Logged out, but the revoke was not confirmed', url: 'https://claude.ai/settings' } });
+  assert.deepEqual(A.logoutResult({ code: 0, stdout: '{"message":"Some credentials were left","left":["keychain"]}' }), { ok: false, remains: 'Some credentials were left' });
+  assert.deepEqual(A.logoutResult({ code: 1, stdout: '' }), { ok: false });
+  assert.deepEqual(A.logoutResult({ code: 0, stdout: '' }), { ok: true }, 'a program that ends well without a readable answer');
+  assert.deepEqual(A.logoutNotice({ ok: true }, null), { level: 'info', text: 'Signed out of Claude', buttons: [], url: '' });
+  const still = { name: 'ANTHROPIC_API_KEY', from: 'the environment VS Code runs in', note: 'Signed out, but ANTHROPIC_API_KEY is still set in the environment VS Code runs in. Claude Code may use it until it is unset.' };
+  assert.equal(A.logoutNotice({ ok: true }, still).text, still.note);
+  assert.deepEqual(A.logoutNotice({ ok: false }, still), { level: 'error', text: A.NOT_FINISHED, buttons: ['Show logs'], url: '' });
+  assert.equal(A.logoutNotice({ ok: false, remains: 'Left one', revokeUrl: 'https://claude.ai/r' }, null).text, 'Left one A Claude account sign-in may still work until you revoke it at https://claude.ai/r');
+});
+
+function account(over = {}) {
+  const vscode = createFakeVscode({ warning: over.answer === undefined ? 'Log out' : over.answer });
+  vscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: '/w' } }];
+  const runs = [];
+  const changed = [];
+  const channels = over.channels || [{ name: 'Claude Code', program: '', args: [], env: { CLAUDE_CONFIG_DIR: '/cfg' } }];
+  const engines = () => [{ id: 'claude', label: 'Claude Code', channels: () => channels, program: async () => '/bin/claude', loginArgs: ['auth', 'login'] }];
+  const opened = [];
+  const a = A.createClaudeAccount({ vscode, engines, openUsage: async (id) => { opened.push(id); return true; }, front: () => over.front || '',
+    accountChanged: () => changed.push(1), run: async (command, args, opts) => { runs.push({ command, args, opts }); return over.result || { code: 0, stdout: '{"message":"ok"}', stderr: '' }; } });
+  return { vscode, a, runs, changed, opened };
+}
+
+test('Log out asks first, runs claude auth logout --json with the channel\'s program and environment, says so and has Account & usage read again', async () => {
+  const t = account();
+  assert.equal(await t.a.logOut({ stillSet: { note: 'Signed out, but X is still set.' } }), true);
+  assert.equal(t.vscode.rec.warnings[0][0], 'Log out?');
+  assert.deepEqual(t.vscode.rec.warnings[0][1], { modal: true, detail: 'You’ll need to sign in again to keep using Claude Code.' });
+  assert.deepEqual([t.runs[0].command, t.runs[0].args, t.runs[0].opts.env.CLAUDE_CONFIG_DIR, t.runs[0].opts.cwd, t.runs[0].opts.timeout],
+    ['/bin/claude', ['auth', 'logout', '--json'], '/cfg', '/w', 60000]);
+  await settle();
+  assert.deepEqual(t.vscode.rec.infos, ['Signed out, but X is still set.']);
+  assert.equal(t.changed.length, 1);
+});
+
+test('Log out does nothing when the question is not answered, and a failure says so with Show logs', async () => {
+  const no = account({ answer: undefined });
+  no.vscode.window.showWarningMessage = async (m, ...rest) => { no.vscode.rec.warnings.push([m, ...rest]); return undefined; };
+  assert.equal(await no.a.logOut({}), false);
+  assert.deepEqual(no.runs, []);
+  const bad = account({ result: { code: 1, stdout: '', stderr: 'boom' } });
+  let shownWith = null;
+  bad.vscode.window.showErrorMessage = async (m, ...items) => { shownWith = [m, ...items]; return 'Show logs'; };
+  let logs = 0;
+  const a = A.createClaudeAccount({ vscode: bad.vscode, engines: () => [{ id: 'claude', label: 'Claude Code', channels: () => [{ name: 'C', program: '', args: [], env: {} }], program: async () => '/bin/claude' }],
+    openUsage: async () => true, showLogs: () => { logs++; }, run: async () => ({ code: 1, stdout: '', stderr: 'boom' }) });
+  assert.equal(await a.logOut({}), false);
+  await settle();
+  assert.match(shownWith[0], /Couldn’t finish signing out, so some credentials may remain on this computer\. Try again\.$/);
+  assert.deepEqual(shownWith.slice(1), ['Show logs']);
+  assert.equal(logs, 1);
+});
+
+test('with several channels Log out uses the one the link names, else asks which', async () => {
+  const two = [{ name: 'Work', program: '/opt/work-claude', args: ['--x'], env: {} }, { name: 'Home', program: '', args: [], env: {} }];
+  const named = account({ channels: two });
+  await named.a.logOut({ channel: 'Work' });
+  assert.deepEqual([named.runs[0].command, named.runs[0].args], ['/opt/work-claude', ['--x', 'auth', 'logout', '--json']]);
+  assert.equal(named.vscode.rec.warnings[0][1].detail, 'You’ll need to sign in again to keep using Claude Code on the channel Work.');
+  const asked = account({ channels: two });
+  asked.vscode.window.showQuickPick = async (names) => names[1];
+  await asked.a.logOut({});
+  assert.equal(asked.runs[0].command, '/bin/claude', 'the channel picked, Home, uses the program found');
+});
+
+test('View details opens the dialog for the conversation it names, else for the Claude Code tab in front', async () => {
+  const t = account({ front: 'front-1' });
+  assert.equal(await t.a.openDetails({ sessionId: 's1' }), true);
+  assert.equal(await t.a.openDetails(), true);
+  assert.deepEqual(t.opened, ['s1', 'front-1']);
+  const none = account();
+  assert.equal(await none.a.openDetails(), false);
+  assert.deepEqual(none.vscode.rec.infos, ['Open a Claude Code conversation to see its account and usage.']);
+});
+
+test('the two commands are registered, in package.json and by chat/index.js', () => {
+  const ids = PKG.contributes.commands.map((c) => c.command);
+  for (const id of ['agentTower.chat.logOutOfClaude', 'agentTower.chat.openClaudeAccountUsage']) {
+    assert.ok(ids.includes(id), id);
+    assert.equal((PKG.contributes.menus.commandPalette.find((m) => m.command === id) || {}).when, 'isWorkspaceTrusted', `${id} in the palette`);
+  }
+  const t = account();
+  t.a.register();
+  assert.ok(t.vscode.rec.registered.has('agentTower.chat.logOutOfClaude') && t.vscode.rec.registered.has('agentTower.chat.openClaudeAccountUsage'));
+  assert.match(INDEX, /require\('\.\/src\/host\/claude-account'\)\.createClaudeAccount\(/);
+  assert.match(INDEX, /subs\.push\(\.\.\.claudeAccount\.register\(\)\);/);
+  assert.match(INDEX, /c\.post\(\{ type: 'claudeOpenDialog', kind: 'usage' \}\);/);
+});
+
+/* ---------- /usage, Report a problem and the sign-in card, from the page's host part ---------- */
+
+const DETAILS = { sessionId: 'conv-1', title: 't', signIn: { method: 'bedrock', label: 'Amazon Bedrock', plan: '' }, account: { email: '', organization: '', subscriptionType: '' },
+  figures: { costUsd: 0.5, apiMs: 1, wallMs: 2, added: 3, removed: 4 }, models: [], subscription: '', limits: [], at: 5 };
+
+function extras(over = {}) {
+  const vscode = createFakeVscode();
+  const c = createFakeConversation();
+  c.engine = 'claude';
+  c.id = 'conv-1';
+  c.cwd = '/w';
+  c.readSessionChanges = async () => ({ files: [] });
+  c.options = () => [{ id: 'mode', value: 'default' }, { id: 'channel', value: 'Work' }];
+  Object.assign(c, over.conv || {});
+  const listeners = new Set();
+  const e = over.engine === null ? null : { accountInfo: over.accountInfo || (() => ({ rows: [], links: [], details: DETAILS })),
+    onDidChangeAccountInfo: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; } };
+  const posted = [];
+  const x = X.createClaudeExtras({ vscode, conversation: c, engine: () => e, post: (m) => posted.push(m), passesWords: true });
+  return { vscode, c, e, x, posted, listeners, of: (type) => posted.filter((m) => m.type === type) };
+}
+
+test('/usage is offered while the engine gives Account & usage, opens the dialog, and fills it with the engine\'s details', async () => {
+  const t = extras();
+  const usage = t.x.pageCommands().find((c) => c.name === 'usage');
+  assert.deepEqual(usage, { name: 'usage', description: 'View account info and usage', icon: 'graph', over: true, bare: true });
+  assert.equal(t.x.run('usage', ''), true);
+  assert.deepEqual(t.of('claudeOpenDialog').pop(), { type: 'claudeOpenDialog', kind: 'usage' });
+  t.x.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 3 });
+  await settle();
+  assert.deepEqual(t.of('claudeDialog').pop(), { type: 'claudeDialog', kind: 'usage', seq: 3, state: 'ready', data: DETAILS });
+  const early = extras({ accountInfo: () => ({ rows: [], links: [] }) });
+  early.x.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 1 });
+  await settle();
+  assert.equal(early.of('claudeDialog').pop().error, 'Claude Code has not reported this session’s account yet.');
+  assert.equal(extras({ engine: null }).x.pageCommands().some((c) => c.name === 'usage'), false, 'not before the engine is there');
+});
+
+test('/feedback and /bug are offered only while Claude Code offers Report a problem, and open its box with the words typed after them', () => {
+  const box = { offered: true, savesLocally: true, title: 'Feedback', button: 'Save report' };
+  const t = extras({ conv: { feedback: () => box, submitFeedback: async () => ({}) } });
+  assert.deepEqual(t.x.pageCommands().find((c) => c.name === 'feedback'),
+    { name: 'feedback', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, aliases: ['bug'], args: true });
+  assert.equal(t.x.runs('bug'), true);
+  t.x.run('bug', '  the diff is empty ');
+  assert.deepEqual(t.of('claudeOpenDialog').pop(), { type: 'claudeOpenDialog', kind: 'feedback', text: 'the diff is empty', feedback: box });
+  const off = extras({ conv: { feedback: () => ({ offered: false }), submitFeedback: async () => ({}) } });
+  assert.equal(off.x.runs('feedback'), false, '/feedback goes to the program');
+  assert.equal(extras({ conv: { feedback: () => box } }).x.runs('feedback'), false, 'nor without the engine\'s call');
+});
+
+test('a report goes to the engine; one saved here says where with Show folder, which shows it in the file manager', async () => {
+  const calls = [];
+  const t = extras({ conv: { feedback: () => ({ offered: true }), submitFeedback: async (text) => { calls.push(['submit', text]); return { feedbackId: 'f1', notice: 'Report saved.', bundlePath: '/h/.claude/feedback-bundles/f1.zip' }; },
+    feedbackFolder: async (file) => { calls.push(['folder', file]); return { folder: '/h/.claude/feedback-bundles', file }; } } });
+  t.vscode.window.showInformationMessage = async (m, ...items) => { t.vscode.rec.infos.push([m.replace(/^\[[^\]]*\] /, ''), ...items]); return 'Show folder'; };
+  t.x.onMessage({ type: 'claudeOp', seq: 7, kind: 'feedbackSubmit', text: 'slow' });
+  await settle();
+  assert.deepEqual(t.of('claudeOpDone').pop(), { type: 'claudeOpDone', seq: 7, kind: 'feedbackSubmit', ok: true, data: { feedbackId: 'f1', notice: 'Report saved.', bundlePath: '/h/.claude/feedback-bundles/f1.zip' } });
+  assert.deepEqual(t.vscode.rec.infos, [['Report saved.', 'Show folder']]);
+  assert.deepEqual(calls, [['submit', 'slow'], ['folder', '/h/.claude/feedback-bundles/f1.zip']]);
+  const shown = t.vscode.rec.commands.find((c) => c[0] === 'revealFileInOS');
+  assert.equal(shown && shown[1].fsPath, '/h/.claude/feedback-bundles/f1.zip');
+  const failed = extras({ conv: { feedback: () => ({ offered: true }), submitFeedback: async () => ({ error: 'your organization does not accept feedback' }) } });
+  failed.x.onMessage({ type: 'claudeOp', seq: 1, kind: 'feedbackSubmit', text: 'x' });
+  await settle();
+  assert.deepEqual(failed.of('claudeOpDone').pop().data, { error: 'your organization does not accept feedback' });
+  assert.deepEqual(failed.vscode.rec.errors, ['your organization does not accept feedback']);
+});
+
+test('the sign-in card shows while the engine finds no sign-in or a turn failed for want of one, and its Sign in signs in on the channel', async () => {
+  let links = [{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['claude'] }];
+  const t = extras({ accountInfo: () => ({ rows: [], links }) });
+  t.x.onMessage({ type: 'claudeReady' });
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true });
+  links = [];
+  for (const fn of t.listeners) fn();
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: false }, 'a sign-in found takes it away');
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'Invalid API key · Please run /login' } });
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true, failed: true });
+  const n = t.of('claudeSignIn').length;
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'again' } });
+  assert.equal(t.of('claudeSignIn').length, n, 'said once');
+  t.x.onEvent({ type: 'turnEnd', reason: 'end' });
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: false });
+  t.x.onMessage({ type: 'claudeSignIn' });
+  await settle();
+  assert.deepEqual(t.vscode.rec.commands.find((c) => c[0] === 'agentTower.chat.signIn'), ['agentTower.chat.signIn', 'claude', 'Work']);
+  t.x.dispose();
+  assert.equal(t.listeners.size, 0);
+});
