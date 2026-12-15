@@ -78,6 +78,9 @@ function create(deps) {
   const pathsOf = (list) => { const out = {}; for (const k of list) { const c = byKey.get(k); if (c && keys.planFileOk(k, c.plan)) out[k] = c.plan; } return out; };
   const openNow = (k) => { const c = byKey.get(k); return !!c && c.open === true; };
 
+  /* A supervisor is alive while it is open: a window shows it or its agent goes on in the conversation host
+     (src/host.js openAnywhere, which a window's session table and the host's both give as `open`); one that is not
+     gives up its leads once DEAD_AFTER_MS has passed. */
   table.setLiveness({
     alive: (s) => openNow(s),
     gone: (s) => {
