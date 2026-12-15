@@ -601,6 +601,9 @@
  *                    `goal: true` (Codex) marks the objective of a goal the user set with words of its own,
  *                    sent when the goal is set and before the turn Codex starts toward it, which Codex's page marks
  *                    "Sent as goal"; Codex does not record it, so a replay has no such message.
+ *                    A Codex subagent's report, its last answer when a wait call finds it completed, is a synthetic
+ *                    userMessage of `origin` 'subagent-report', `from` the subagent's name as its subagent events name
+ *                    it and `fromTool` the call that spawned it, once per completion, live and replayed.
  *   goal             (Codex) the conversation's goal changed: `goal` is the Goal, or null once it is cleared. When the
  *                    model marks the goal complete, the event carries `achieved`, an Achievement, and the goal is then
  *                    cleared, as Codex's panel clears it; the page writes "Goal achieved in <time>" under the turn it
@@ -615,7 +618,8 @@
  *                    `permissionSettled.backToPlan`, from Claude Code, says that a plan the user kept planning on
  *                    brought the conversation back to plan mode, which a page may tell a screen reader.
  *   usage            when the agent reports `contextWindow`, the share in use can be shown before the model list knows
- *                    the window. Codex also gives `reasoning`, the part of the last call's output spent reasoning;
+ *                    the window. Codex also gives `lastTotal`, the last call's whole token count, its output too, from
+ *                    which Codex's page reckons the context share /compact names; `reasoning`, the part of the last call's output spent reasoning;
  *                    `totals`, the conversation's tokens so far; and `compactAt`, the tokens in context at which the
  *                    agent compacts, with `compactSource` 'limit' when config.toml's model_auto_compact_token_limit sets
  *                    it and 'window' when it is the share of the model's window Codex compacts at. After a compaction,
@@ -628,7 +632,9 @@
  *                    with the newest reply's context and the window learned after that reply, which gives it its share.
  *                    Claude Code's `fast` is true when the reply was made in fast mode, and absent otherwise or when it
  *                    is not known.
- *   toolCall         Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool
+ *   toolCall         Codex's file change (apply_patch) gives `input.offset`, the line its first file opens at: the first
+ *                    line it added, else the first it removed, else 1, as Codex's page opens it from the row.
+ *                    Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
  *   toolResult       Claude Code's `outcome` says what the user's answer did to the call: 'declined' (denied),
@@ -641,6 +647,10 @@
  *                    Claude Code's Edit and MultiEdit give `display.patch`, { path, rows: [{ k, t, o?, n? }], added,
  *                    removed, more? }: the lines changed (`k` ' ', '-' or '+'), numbered in the old file (`o`) and the new
  *                    (`n`), { k: '@', t: '' } between two runs; a declined edit and an older transcript give none.
+ *                    A Codex command gives `display.durationMs` and `display.processId`, how long it ran and its process
+ *                    as Codex gives them (null when not). A Codex MCP call that did not fail gives `display.mcp`,
+ *                    { content: its result's content blocks as the tool gave them, a block too large marked
+ *                    `truncated`, structuredContent? }, for a page to draw each kind of block its own way.
  *                    A Codex command gives `display.exitCode`, its exit code (null when none), by which a page folds the
  *                    runs of a command that ended with 0; a declined one's `content` ends with the line "The command was
  *                    declined.", by which a page names it Declined. Its toolCall's `input.commandActions` are what Codex
@@ -660,7 +670,10 @@
  *                    A turn that ran names itself (`turnId`); the turnEnd a refused send resolves with has '', and only
  *                    the first is a turn's end to the conversation host's supervisor notices (src/supervisors/turn-ends.js).
  *                    Claude Code's turnEnd carries `effort`, the effort its reply ran at, when the program says it.
- *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
+ *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started. Codex's
+ *                    says which reconnect of how many as its page reads them from the message (`attempt`,
+ *                    `maxAttempts`, null when the message says none), `serverBusy` when the server is overloaded or out
+ *                    of capacity, Codex's own `message` and `details`, and `errorInfo`, its error kind as given.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
  *   compaction       the agent compacting the conversation: 'running', then 'completed' with the summary it wrote,
@@ -674,7 +687,9 @@
  *                    conversation that started it. `noLine`: an end the agent's own page draws no line for (Codex: a
  *                    subagent a stop interrupted once its parent's turn was over, which Codex reports no item of;
  *                    src/engines/codex/subagent-stop.js), so the subagent's line keeps its words while it counts as
- *                    ended. Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
+ *                    ended. Codex's `status` is also 'interrupted' or 'unavailable' (one Codex cannot find), each an end,
+ *                    and one with `sent: true` and no status is a message the conversation sent the subagent (to the
+ *                    parent when `title` is ''), which leaves its state as it was. Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
  *                    path of its own transcript, `model`, the model it runs on, `startedAt`, when its call was made, and
  *                    `at`, when the message the event comes from was written, live and replayed.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
@@ -761,7 +776,8 @@
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true,
  *     origin?: 'task-notification' | 'subagent-report' | 'peer' | 'scheduled' | 'event' } |
- *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string, goal?: true } |
+ *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string,
+ *     origin?: 'subagent-report', from?: string, fromTool?: string, goal?: true } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number } |
@@ -782,12 +798,13 @@
  *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number, effort?: string,
  *     autoReviewStats?: object, memoryCitations?: object[], skills?: Array<{ name: string, path: string }> } |
  *   { type: 'title', title: string } |
- *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
+ *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number, maxAttempts?: number | null, serverBusy?: boolean, message?: string,
+ *     details?: string, errorInfo?: any } |
  *   { type: 'options', options: ConfigOption[] } |
  *   { type: 'commands', commands: Array<{ name: string, description: string, aliases?: string[] }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,
  *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number } |
- *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent, noLine?: true,
+ *   { type: 'subagent', childId: string, title: string, status?: 'running' | 'done' | 'stopped' | 'failed' | 'interrupted' | 'unavailable', sent?: true, toolId?: string, error?: string, event?: AgentEvent, noLine?: true,
  *     tokens?: number, transcript?: string, model?: string, startedAt?: number, at?: number } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
  *     subagent?: { childId: string, title: string } } |
@@ -834,8 +851,10 @@
  * Something sent along with a message's text, as the chat page names it: an image, a file the agent reads itself,
  * or a selection. An image carries what the page draws it from, when the agent says: `path`, a file on the machine
  * the agent runs on (absolute, unless the agent was given a relative one), or `url`, the image itself as a data: URL,
- * or the web address it was sent as, which the page does not fetch. Codex's carry them live and replayed.
- * @typedef {{ kind: 'image' | 'file' | 'selection', name: string, path?: string, url?: string }} Attachment
+ * or the web address it was sent as, which the page does not fetch. Codex's carry them live and replayed. Codex's long
+ * paste is a 'paste' named by its start, and the first message of a Codex subagent that took over its parent's turns
+ * carries a 'parent-context' first, named "Parent chat" (src/engines/codex/subagent-open.js).
+ * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context', name: string, path?: string, url?: string }} Attachment
  */
 
 /**
@@ -868,7 +887,7 @@
  *                    files and selections under "# Files mentioned by the user:", then a long paste the page wrote
  *                    ("Pasted text.txt" in an attachments/<new id>/ folder, src/engines/codex/pasted.js) under "# Files
  *                    pasted by the user:", named by the start of its words; the userMessage's Attachment for such a
- *                    paste is a 'file' with that start as its name, live and replayed. The first message of a
+ *                    paste is a 'paste' with that start as its name, live and replayed. The first message of a
  *                    conversation Codex has not named names it before its turn starts, as Codex's page names one
  *                    (src/engines/codex/first-title.js: the words, then the start of each paste, one line of 60
  *                    characters at most), asked for before the turn starts without waiting for the answer: Codex keeps

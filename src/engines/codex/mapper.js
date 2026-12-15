@@ -69,6 +69,24 @@ function errorOf(err) {
   return { kind, message };
 }
 
+/*
+ * A retry Codex says it makes (an error with willRetry), as Codex's page reads it: which reconnect of how many, from a
+ * message that is only "Reconnecting… N/M" (else the first, of none known), whether the server is busy (overloaded,
+ * out of capacity, or a stream cut with a 429), and its message and details as Codex gave them.
+ */
+const RECONNECTING = /^Reconnecting(?:\.\.\.)?\s+(\d+)\/(\d+)$/;
+const BUSY = new Set(['serverOverloaded', 'policyCapacityUnavailable']);
+function retryOf(err, at) {
+  const e = err && typeof err === 'object' ? err : { message: String(err || '') };
+  const message = String(e.message == null ? '' : e.message);
+  const n = RECONNECTING.exec(message.trim());
+  const info = e.codexErrorInfo == null ? null : e.codexErrorInfo;
+  const cut = info && typeof info === 'object' ? info.responseStreamDisconnected : null;
+  const busy = BUSY.has(errorCode(info)) || !!(cut && typeof cut === 'object' && Number(cut.httpStatusCode) === 429);
+  return { type: 'retry', attempt: n ? Number(n[1]) : 1, maxAttempts: n ? Number(n[2]) : null, serverBusy: busy,
+    details: typeof e.additionalDetails === 'string' ? clip(e.additionalDetails, 4000) : '', message: clip(message, 4000), errorInfo: info, error: errorOf(e), at };
+}
+
 function stopReasonOf(turn) {
   const st = turn && turn.status;
   if (st === 'interrupted') return 'aborted';
@@ -93,6 +111,26 @@ function patchTextOf(changes) {
   }
   out.push('*** End Patch');
   return out.join('\n');
+}
+
+/* The line Codex's page opens a changed file at: the first line the change added, in the new file, else the first it
+   removed, in the old one, else 1. Codex gives an added or deleted file's text without hunks. */
+function firstLineOf(change) {
+  const lines = String((change && change.diff) || '').split('\n');
+  let removedAt = 0;
+  let oldAt = 0;
+  let newAt = 0;
+  let inHunk = false;
+  for (const l of lines) {
+    const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(l);
+    if (m) { oldAt = Number(m[1]); newAt = Number(m[2]); inHunk = true; continue; }
+    if (!inHunk || l.startsWith('\\')) continue;
+    if (l.startsWith('+')) return Math.max(1, newAt);
+    if (l.startsWith('-')) { if (!removedAt) removedAt = Math.max(1, oldAt); oldAt++; continue; }
+    oldAt++;
+    newAt++;
+  }
+  return removedAt || 1;
 }
 
 /* Codex's diff for an updated file has no file header lines. */
@@ -161,6 +199,28 @@ function contentText(parts) {
 /* The largest image, decoded, that an attachment carries as its data: URL: as much as the chat page's host reads of an
    image file it shows, and more than the page sends with a message. */
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
+/* An MCP result's content blocks as the page draws them, each kind its own way as Codex's page does: { content,
+   structuredContent? }, the blocks as the tool gave them, at most MCP_BLOCKS of them. A block's text past TEXT_MAX is
+   cut, and an image's or a sound's data past MAX_IMAGE_BYTES left out, each such block marked `truncated`; structured
+   content past TEXT_MAX as JSON is left out. Null for a result with no content list. */
+const MCP_BLOCKS = 100;
+function mcpDisplayOf(result) {
+  if (!result || typeof result !== 'object' || !Array.isArray(result.content)) return null;
+  const content = result.content.filter((b) => b && typeof b === 'object' && typeof b.type === 'string').slice(0, MCP_BLOCKS).map((b) => {
+    const one = { ...b };
+    if (typeof one.text === 'string' && one.text.length > TEXT_MAX) { one.text = one.text.slice(0, TEXT_MAX); one.truncated = true; }
+    if (typeof one.data === 'string' && Buffer.byteLength(one.data, 'base64') > MAX_IMAGE_BYTES) { delete one.data; one.truncated = true; }
+    const r = one.resource && typeof one.resource === 'object' ? { ...one.resource } : null;
+    if (r && typeof r.text === 'string' && r.text.length > TEXT_MAX) { r.text = r.text.slice(0, TEXT_MAX); one.truncated = true; }
+    if (r && typeof r.blob === 'string' && Buffer.byteLength(r.blob, 'base64') > MAX_IMAGE_BYTES) { delete r.blob; one.truncated = true; }
+    if (r) one.resource = r;
+    return one;
+  });
+  let structured;
+  try { structured = result.structuredContent != null ? JSON.stringify(result.structuredContent) : ''; } catch (_) { structured = ''; }
+  return { content, ...(structured && structured.length <= TEXT_MAX ? { structuredContent: result.structuredContent } : {}) };
+}
 const DATA_IMAGE = /^data:image\/[\w.+-]+((?:;[^,;]*)*),/i;
 
 /*
@@ -248,10 +308,11 @@ function requestOf(text) {
   const parts = t.split(REQUEST_HEADS);
   return parts.length <= 1 ? t : parts[parts.length - 1].trim();
 }
-/* A file a message named, as the card the chat page draws for it: a selection named with its lines. */
+/* A file a message named, as the card the chat page draws for it: a selection named with its lines, and a long paste
+   as a paste named by its start, as Codex's page draws it on the message. */
 const fileCardOf = (f) => (f.startLine
   ? { kind: 'selection', name: `${f.name}:${f.startLine}${f.endLine && f.endLine !== f.startLine ? `-${f.endLine}` : ''}`, path: f.path }
-  : { kind: 'file', name: f.name, path: f.path });
+  : { kind: f.pasted ? 'paste' : 'file', name: f.name, path: f.path });
 
 function userInputOf(content) {
   const text = [];
@@ -292,8 +353,9 @@ function toolCallOf(item) {
       return { id, name: 'shell', input: { command: String(item.command || ''), ...(item.cwd ? { cwd: String(item.cwd) } : {}), ...(actions.length ? { commandActions: actions } : {}) } };
     }
     case 'fileChange': {
+      /* `offset`: the line its first file opens at from its row (firstLineOf), which the page reads as a call's line. */
       const changes = Array.isArray(item.changes) ? item.changes : [];
-      return { id, name: 'apply_patch', input: { patchText: patchTextOf(changes), ...(changes[0] ? { path: changes[0].path } : {}) } };
+      return { id, name: 'apply_patch', input: { patchText: patchTextOf(changes), ...(changes[0] ? { path: changes[0].path, offset: firstLineOf(changes[0]) } : {}) } };
     }
     case 'mcpToolCall':
       /* `mcp` names the server and the tool apart, with the titles the page shows for them when Codex listed them. */
@@ -318,14 +380,17 @@ function toolCallOf(item) {
   }
 }
 
-/* A sub-agent's state as Codex reports it, and as a subagent event gives it. */
-const AGENT_STATUS = Object.freeze({ pendingInit: 'running', running: 'running', completed: 'done', errored: 'failed', interrupted: 'stopped', shutdown: 'stopped', notFound: 'stopped' });
-const ACTIVITY_STATUS = Object.freeze({ started: 'running', interacted: 'running', completed: 'done', interrupted: 'stopped' });
+/* A sub-agent's state as Codex reports it, and as a subagent event gives it: Codex's page tells one interrupted and one
+   it cannot find (notFound) from one that stopped, and so does the event. */
+const AGENT_STATUS = Object.freeze({ pendingInit: 'running', running: 'running', completed: 'done', errored: 'failed', interrupted: 'interrupted', shutdown: 'stopped', notFound: 'unavailable' });
+const ACTIVITY_STATUS = Object.freeze({ started: 'running', completed: 'done', interrupted: 'interrupted' });
 
 /*
  * The subagent events an item gives: a collabAgentToolCall names the sub-agents it started or acted on, with each one's
- * state, and a subAgentActivity says one started, was given input, was interrupted or finished. The spawning call is the
- * sub-agent's toolId, so the page puts the sub-agent under it.
+ * state, and a subAgentActivity says one started, was interrupted or finished. The spawning call is the sub-agent's
+ * toolId, so the page puts the sub-agent under it. A message the conversation sent a sub-agent (an interacted
+ * activity) is a step of its own, `sent`, with no status: Codex's page draws it as a line of its own and leaves the
+ * sub-agent's state as it was; one sent to the parent names no sub-agent.
  */
 /* A sub-agent's name from its agent path, as Codex's panel names it: the last part that is not the root, dashes and
    underscores as spaces, the first letter capital ('/root/verify_totals' is 'Verify totals'); '' for none. */
@@ -353,11 +418,47 @@ function subagentEventsOf(item) {
     return out;
   }
   if (item.type === 'subAgentActivity') {
+    if (!item.agentThreadId) return [];
+    if (item.kind === 'interacted') return [{ type: 'subagent', childId: String(item.agentThreadId), title: agentNameOf(item.agentPath), sent: true }];
     const status = ACTIVITY_STATUS[item.kind];
-    if (!status || !item.agentThreadId) return [];
+    if (!status) return [];
     return [{ type: 'subagent', childId: String(item.agentThreadId), title: agentNameOf(item.agentPath), status }];
   }
   return [];
+}
+
+/*
+ * The reports sub-agents give back: a wait call whose sub-agent completed carries that sub-agent's last answer as its
+ * state's message, which comes as a synthetic userMessage of origin 'subagent-report', `from` the sub-agent's name as
+ * the subagent events last gave it and `fromTool` the call that spawned it. One per completion: a later wait that finds
+ * the sub-agent still completed gives none, and one after it ran again gives its new report. A failed one gives its
+ * message as the subagent event's error and no report. `note(ev)` hears each subagent event given, for the names.
+ */
+function createReports() {
+  const known = new Map();
+  const given = new Map();
+  return {
+    note(ev) {
+      if (!ev || ev.type !== 'subagent' || !ev.childId) return;
+      const k = known.get(ev.childId) || { title: '', toolId: '' };
+      if (ev.title) k.title = String(ev.title);
+      if (ev.toolId) k.toolId = String(ev.toolId);
+      known.set(ev.childId, k);
+      if (ev.status === 'running') given.delete(ev.childId);
+    },
+    of(item, at) {
+      if (!item || item.type !== 'collabAgentToolCall' || item.tool !== 'wait') return [];
+      const states = item.agentsStates && typeof item.agentsStates === 'object' ? item.agentsStates : {};
+      const out = [];
+      for (const [childId, st] of Object.entries(states)) {
+        if (!st || st.status !== 'completed' || typeof st.message !== 'string' || !st.message.trim() || given.get(childId) === st.message) continue;
+        given.set(childId, st.message);
+        const k = known.get(childId) || { title: '', toolId: '' };
+        out.push({ type: 'userMessage', text: clip(st.message), at, synthetic: true, origin: 'subagent-report', from: k.title, fromTool: k.toolId });
+      }
+      return out;
+    },
+  };
 }
 
 function toolResultOf(item) {
@@ -368,8 +469,12 @@ function toolResultOf(item) {
       const failed = item.status === 'failed' || item.status === 'declined' || (Number.isInteger(item.exitCode) && item.exitCode !== 0);
       const out = item.aggregatedOutput == null ? '' : String(item.aggregatedOutput);
       const note = item.status === 'declined' ? 'The command was declined.' : Number.isInteger(item.exitCode) && item.exitCode !== 0 ? `Exit code ${item.exitCode}` : '';
-      /* The exit code as Codex gives it, null when it gives none: Codex's own page says a command succeeded only for 0. */
-      return { id: call.id, content: clip([out, note].filter(Boolean).join('\n')), isError: failed, display: { exitCode: Number.isInteger(item.exitCode) ? item.exitCode : null } };
+      /* The exit code as Codex gives it, null when it gives none: Codex's own page says a command succeeded only for 0.
+         How long it ran and its process, null when Codex gives none: that page says how long one ran, and names one of
+         a turn that ended with a process as a background terminal. */
+      return { id: call.id, content: clip([out, note].filter(Boolean).join('\n')), isError: failed, display: { exitCode: Number.isInteger(item.exitCode) ? item.exitCode : null,
+        durationMs: Number.isFinite(Number(item.durationMs)) && item.durationMs !== null && Number(item.durationMs) >= 0 ? Math.round(Number(item.durationMs)) : null,
+        processId: item.processId != null && String(item.processId) ? String(item.processId) : null } };
     }
     case 'fileChange': {
       const failed = item.status === 'failed' || item.status === 'declined';
@@ -381,7 +486,8 @@ function toolResultOf(item) {
       /* A tool that answers with structured content alone leaves `content` empty. */
       const said = contentText(item.result && item.result.content);
       const structured = item.result && item.result.structuredContent != null ? JSON.stringify(item.result.structuredContent) : '';
-      return { id: call.id, content: clip(said || structured), isError: item.status === 'failed' };
+      const blocks = mcpDisplayOf(item.result);
+      return { id: call.id, content: clip(said || structured), isError: item.status === 'failed', ...(blocks ? { display: { mcp: blocks } } : {}) };
     }
     /* The content names the file Codex saved the image to, as the page draws it; `display.image` is the image as Codex's
        own page shows it, the file or else the data the item carries inline (items.js generatedImageOf). */
@@ -407,7 +513,8 @@ function reasoningTextOf(item) {
   return parts.filter((p) => typeof p === 'string' && p).join('\n\n');
 }
 
-/* The input of the last model call is what the context holds. */
+/* The input of the last model call is what the context holds. `lastTotal` is that call's whole count, its output too,
+   from which Codex's page reckons the share of the context /compact names. */
 function usageOf(tokenUsage) {
   const last = (tokenUsage && tokenUsage.last) || {};
   const ev = {
@@ -417,6 +524,7 @@ function usageOf(tokenUsage) {
     cacheRead: ms(last.cachedInputTokens),
     cacheWrite: ms(last.cacheWriteInputTokens),
     contextUsed: ms(last.inputTokens),
+    lastTotal: ms(last.totalTokens),
   };
   if (tokenUsage && ms(tokenUsage.modelContextWindow)) ev.contextWindow = ms(tokenUsage.modelContextWindow);
   return ev;
@@ -454,6 +562,9 @@ const innerTurn = (turn) => !!(turn && turn.rootTurnId && turn.id && String(turn
 function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '', solicited = null, userMessage = null, shownMessage = null, cwd = () => '' } = {}) {
   const tracker = native.createTracker();
   const turnChanges = createTurnChanges();
+  /* The reports the sub-agents give back, and the names they go by. */
+  const reports = createReports();
+  const subagent = (ev, at) => { reports.note(ev); emit({ ...ev, at }); };
   const streamed = new Set();
   /* Reasoning items whose summary is streaming, and those whose own text streamed as the reasoning for want of one. */
   const summarized = new Set();
@@ -523,7 +634,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         emit({ type: 'compaction', status: phase === 'started' ? 'running' : 'completed', id });
         return;
       case 'subAgentActivity':
-        for (const ev of subagentEventsOf(item)) emit({ ...ev, at });
+        for (const ev of subagentEventsOf(item)) subagent(ev, at);
         return;
       /* The user's own message is the conversation's to give; the one of a review's own turn is the prompt Codex wrote
          for the review. Codex names the turn that asked for the review on that turn's items, so the turn running is
@@ -552,10 +663,11 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         /* An item type nothing here knows is still a row, naming it. */
         if (!toolCallOf(item)) { for (const ev of tracker.item(item, phase, at)) emit(ev); return; }
         startTool(item, at);
-        for (const ev of subagentEventsOf(item)) emit({ ...ev, at });
+        for (const ev of subagentEventsOf(item)) subagent(ev, at);
         if (phase === 'completed') {
           const r = toolResultOf(item);
           if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at, ...(r.display ? { display: r.display } : {}) });
+          for (const ev of reports.of(item, at)) emit(ev);
           called.delete(id);
         }
     }
@@ -628,7 +740,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         if (typeof p.threadName === 'string' && p.threadName) emit({ type: 'title', title: p.threadName });
         return true;
       case 'error':
-        if (p.willRetry) emit({ type: 'retry', attempt: 1, error: errorOf(p.error), at });
+        if (p.willRetry) emit(retryOf(p.error, at));
         return true;
       case 'thread/compacted':
         if (!compactedItem) emit({ type: 'compaction', status: 'completed' });
@@ -643,7 +755,10 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
     }
   }
 
-  return { handle, get turnId() { return turnId; } };
+  /* `reports` is the record of the sub-agents' reports this mapper gave, for an item that comes after its turn ended,
+     which the conversation maps itself (conversation.js lateItem): its subagent events go through note() and its
+     reports come from of(), so that each completion still gives one. */
+  return { handle, get turnId() { return turnId; }, reports };
 }
 
 /*
@@ -670,6 +785,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
 function historyEvents(thread) {
   const out = [];
   const tracker = native.createTracker();
+  const reports = createReports();
+  const subagent = (ev, at) => { reports.note(ev); out.push({ ...ev, at }); };
   const turns = thread && Array.isArray(thread.turns) ? thread.turns : [];
   const figures = turns.length ? page.turnFiguresOf(thread) : new Map();
   const plans = turns.length ? items.planUpdatesOf(thread && thread.path) : new Map();
@@ -715,7 +832,7 @@ function historyEvents(thread) {
         out.push({ type: 'compaction', status: 'completed', id: String(item.id) });
         break;
       case 'subAgentActivity':
-        for (const ev of subagentEventsOf(item)) out.push({ ...ev, at });
+        for (const ev of subagentEventsOf(item)) subagent(ev, at);
         break;
       case 'plan':
       case 'enteredReviewMode':
@@ -727,9 +844,10 @@ function historyEvents(thread) {
         const call = toolCallOf(item);
         if (!call) { out.push(...tracker.item(item, 'completed', ms(item.completedAtMs) || at)); break; }
         out.push({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at, ...(call.mcp ? { mcp: call.mcp } : {}), ...(call.namespace ? { namespace: call.namespace } : {}) });
-        for (const ev of subagentEventsOf(item)) out.push({ ...ev, at });
+        for (const ev of subagentEventsOf(item)) subagent(ev, at);
         const r = toolResultOf(item);
         if (r) out.push({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: ms(item.completedAtMs), ...(r.display ? { display: r.display } : {}) });
+        out.push(...reports.of(item, ms(item.completedAtMs) || at));
       }
     }
   }
@@ -839,8 +957,10 @@ function originOf(t) {
 
 /*
  * A thread of thread/list as a row of the session list. `lastUserAt` is when its last turn started, which Codex keeps as
- * recencyAt; when that turn's reply landed takes a request of its own (src/engines/codex/session-list.js fills
- * `lastReplyAt`). `branch` is the one Codex recorded when the conversation started.
+ * recencyAt; when the user last wrote and when the last reply landed take a request of their own
+ * (src/engines/codex/session-list.js fills `lastUserAt` and `lastReplyAt` for the rows it reads them for). `branch` is
+ * the one Codex recorded when the conversation started. A thread whose status is 'notLoaded' (Codex keeps it on disk only)
+ * is idle, as is every status but active.
  */
 function sessionInfoOf(t) {
   if (!t || !t.id) return null;
@@ -870,7 +990,7 @@ function sessionInfoOf(t) {
   return info;
 }
 
-module.exports = { filesHead, mentionsOf, requestOf, subagentEventsOf, agentNameOf,
+module.exports = { filesHead, mentionsOf, requestOf, subagentEventsOf, agentNameOf, createReports, retryOf, firstLineOf, mcpDisplayOf,
   errorOf, stopReasonOf, patchTextOf, applyUnifiedDiff, diffOfChange, todosOf, userInputOf, toolCallOf, toolResultOf, reasoningTextOf, usageOf,
   createLiveMapper, historyEvents, sessionInfoOf, secondsToMs,
 };

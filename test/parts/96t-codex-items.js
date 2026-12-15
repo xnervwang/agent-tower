@@ -84,8 +84,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const mcp = (server, tool, appContext = null) => mapper.toolCallOf({ type: 'mcpToolCall', id: 'm1', server, tool, arguments: { q: 1 }, appContext });
     eq([mcp('pure_srv', 'a').mcp, mcp('pure_srv', 'b').mcp, mcp('pure_srv', 'c').mcp, mcp('pure_srv', 'd').mcp, mcp('pure_none', 'e').mcp], [
       { server: 'pure_srv', tool: 'a', serverTitle: 'Pure Srv', toolTitle: 'Tool A' }, { server: 'pure_srv', tool: 'b', serverTitle: 'Pure Srv', toolTitle: 'Tool B' },
-      { server: 'pure_srv', tool: 'c', serverTitle: 'Pure Srv' }, { server: 'pure_srv', tool: 'd', serverTitle: 'Pure Srv', toolTitle: 'Look up', invoking: 'Looking it up', invoked: 'Looked it up' },
-      { server: 'pure_none', tool: 'e', serverTitle: 'Pure None' }],
+      { server: 'pure_srv', tool: 'c', serverTitle: 'Pure Srv', toolTitle: 'C' }, { server: 'pure_srv', tool: 'd', serverTitle: 'Pure Srv', toolTitle: 'Look up', invoking: 'Looking it up', invoked: 'Looked it up' },
+      { server: 'pure_none', tool: 'e', serverTitle: 'Pure None', toolTitle: 'E' }],
     'an MCP call names its server and tool apart, with the tool\'s title or else its annotations\' title, none that repeats its name, and the words its _meta gives for a call running and done');
     eq(['work_plan', 'github-mcp', 'openai_docs', 'gh_prs', 'set_up_and_go', 'ci'].map(items.titleOf), ['Work Plan', 'GitHub MCP', 'OpenAI Docs', 'GH PRs', 'Set up and Go', 'CI'],
       'the server is titled as Codex\'s own page writes its name');
@@ -96,7 +96,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     eq([mapper.toolResultOf({ type: 'commandExecution', id: 'c1', command: 'true', status: 'completed', aggregatedOutput: null, exitCode: 0 }).display,
       mapper.toolResultOf({ type: 'commandExecution', id: 'c2', command: 'false', status: 'failed', aggregatedOutput: '', exitCode: 1 }).display,
       mapper.toolResultOf({ type: 'commandExecution', id: 'c3', command: 'x', status: 'completed', aggregatedOutput: 'x', exitCode: null }).display],
-    [{ exitCode: 0 }, { exitCode: 1 }, { exitCode: null }], 'a command\'s result gives its exit code, null when Codex gives none, for the page to say it succeeded only for 0');
+    [{ exitCode: 0, durationMs: null, processId: null }, { exitCode: 1, durationMs: null, processId: null }, { exitCode: null, durationMs: null, processId: null }], 'a command\'s result gives its exit code, null when Codex gives none, for the page to say it succeeded only for 0');
   });
 
   await section('the reasoning summary as Codex streams it', async () => {
@@ -216,7 +216,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(named && named.mcp, { server: 'docs', tool: 'search', serverTitle: 'Docs', toolTitle: 'Search the docs', invoking: 'Searching the docs', invoked: 'Searched the docs' },
         'and a replayed MCP call is named as Codex lists its tool');
       const ran = evs.find((e) => e.type === 'toolResult' && e.id === 'c1');
-      eq(ran && ran.display, { exitCode: 0 }, 'and a replayed command\'s result gives its exit code');
+      eq(ran && ran.display, { exitCode: 0, durationMs: 3, processId: null }, 'and a replayed command\'s result gives its exit code');
       conv.dispose();
       eq(shape(await engine.readHistory(F.REPLAY)).filter((s) => s.startsWith('plan')), ['plan ip', 'plan ci', 'plan p', 'plan c'],
         'a conversation read without opening it, as for a tab another process holds, has them too');
@@ -233,11 +233,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([call('lc1').input && call('lc1').input.commandActions, call('li1').input], [[{ type: 'search', command: 'rg -n total src', path: 'src', query: 'total' }], { path: '/w/chart.png' }],
         'a live command says what Codex read it as, and an image view gives its path');
       eq(['lm1', 'lm2', 'lm3', 'lm4'].map((id) => call(id).mcp), [{ server: 'docs', tool: 'search', serverTitle: 'Docs', toolTitle: 'Search the docs', invoking: 'Searching the docs', invoked: 'Searched the docs' },
-        { server: 'docs', tool: 'raw', serverTitle: 'Docs', toolTitle: 'Raw access' }, { server: 'work_plan', tool: 'set_row', serverTitle: 'Work Plan' },
-        { server: 'codex_apps', tool: 'create_issue', serverTitle: 'Linear' }],
+        { server: 'docs', tool: 'raw', serverTitle: 'Docs', toolTitle: 'Raw access' }, { server: 'work_plan', tool: 'set_row', serverTitle: 'Work Plan', toolTitle: 'Set row' },
+        { server: 'codex_apps', tool: 'create_issue', serverTitle: 'Linear', toolTitle: 'Create issue' }],
       'live MCP calls are named the same way, one made through an app by the app');
       const res = evs.find((e) => e.type === 'toolResult' && e.id === 'lc1');
-      eq(res && res.display, { exitCode: 0 }, 'and a live command\'s result gives its exit code');
+      eq(res && res.display, { exitCode: 0, durationMs: 1, processId: null }, 'and a live command\'s result gives its exit code');
       const lists = () => readJsonLines(log)
         .filter((r) => r.method === 'mcpServerStatus/list' && r.params.threadId === conv.id);
       for (let i = 0; i < 300 && lists().length < 2; i++) await wait(10);

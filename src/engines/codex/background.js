@@ -618,7 +618,7 @@ function create(api) {
           if (!children.has(id)) children.set(id, new Map());
           const kids = children.get(id);
           if (ev.status === 'running') kids.set(String(ev.childId), String(ev.title || kids.get(String(ev.childId)) || ''));
-          else kids.delete(String(ev.childId));
+          else if (ev.status) kids.delete(String(ev.childId));
         }
         if (ev.type === 'turnStart') stateOf(id).ran = false;
         else if (ev.type === 'toolCall' && ev.name === 'shell') stateOf(id).ran = true;

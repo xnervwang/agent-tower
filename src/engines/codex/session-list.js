@@ -35,7 +35,9 @@
  * listing answers, newest first, and the list is told to read again once the rest are.
  *
  * lastReplyAt is when the last turn that ended did so, read with thread/turns/list for each conversation of the window's
- * folders (not for the approval reviews and other runs Codex starts on its own). Codex's updatedAt is the end of a
+ * folders (not for the approval reviews and other runs Codex starts on its own). The same reading gives lastUserAt,
+ * when the user last wrote (userAtOf): the turns an active goal goes on with, and those a notice, a wake-up or another
+ * conversation's message began, are not the user's; a row not read keeps its last turn's start. Codex's updatedAt is the end of a
  * thread's last write, which a rename, a read mark or archiving does not move, so a reading is kept until updatedAt
  * changes. Up to SYNC_READS conversations are read before the listing answers, newest first; the rest are read after it,
  * and the list is told to read again once they are.
@@ -68,7 +70,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { realPath } = require('../../folders');
-const { sessionInfoOf, secondsToMs } = require('./mapper');
+const { sessionInfoOf, secondsToMs, userInputOf } = require('./mapper');
 const stateDb = require('./state-db');
 
 const LIST_LIMIT = 100;
@@ -204,6 +206,41 @@ function lastEndOf(r) {
     if (turn && turn.status !== 'inProgress' && turn.completedAt) return secondsToMs(turn.completedAt);
   }
   return 0;
+}
+
+/* Turns read for when the user last wrote: USER_TURNS first, then pages of MORE_USER_TURNS, USER_PAGES pages in all. */
+const USER_TURNS = 4;
+const MORE_USER_TURNS = 25;
+const USER_PAGES = 3;
+/* Whether a message the user's turn began with is the user's own: not one of Agent Tower's notices, one another
+   conversation sent, or one a wake-up sent. Required here, not at the top: conversation.js and wakeup.js require
+   modules that require this one. */
+function ownWords(text) {
+  const t = String(text || '');
+  const { NOTICE_HEAD } = require('./conversation');
+  const { wakeupMessage } = require('./wakeup');
+  const { isMessage } = require('../../message-line');
+  return !t.startsWith(NOTICE_HEAD) && !isMessage(t) && !wakeupMessage(t);
+}
+/*
+ * When the user last wrote, from thread/turns/list's summary turns `r` (each with its user messages and its last reply,
+ * newest first): the time of the newest message the user wrote (the turn's start when Codex gives the message none), 0
+ * past it. A turn whose messages are all from elsewhere, or that has none and goes on from another (an active goal's
+ * next turn), is not the user's; a turn Codex gives no items of at all, and that goes on from none, is taken as the
+ * user's. null when no turn read is the user's.
+ */
+function userAtOf(r) {
+  const turns = ((r && r.data) || []).filter(Boolean).slice().sort((a, b) => (Number(b.startedAt) || 0) - (Number(a.startedAt) || 0));
+  for (const turn of turns) {
+    const its = Array.isArray(turn.items) ? turn.items : [];
+    const said = its.filter((i) => i && i.type === 'userMessage');
+    for (let k = said.length - 1; k >= 0; k--) {
+      if (ownWords(userInputOf(said[k].content).text)) return Number(said[k].startedAtMs) > 0 ? Number(said[k].startedAtMs) : secondsToMs(turn.startedAt);
+    }
+    const goesOn = !!(turn.rootTurnId && turn.id && String(turn.rootTurnId) !== String(turn.id));
+    if (!said.length && !its.length && !goesOn && turn.startedAt) return secondsToMs(turn.startedAt);
+  }
+  return null;
 }
 
 /* The import from the threads of the window's folders (docs/protocol.md importSessions). `sections` is Codex's
@@ -346,11 +383,21 @@ function create(api) {
         const id = String(t.id);
         reading.add(id);
         let at = 0;
+        let userAt = null;
+        let failed = false;
         try {
-          at = lastEndOf(await s.request('thread/turns/list', { threadId: id, limit: 2, itemsView: 'notLoaded' }));
-        } catch (e) { log(`thread/turns/list ${id}: ${e.message}`); }
+          let cursor = null;
+          for (let page = 0; page < USER_PAGES && userAt === null; page++) {
+            const r = await s.request('thread/turns/list', { threadId: id, limit: page ? MORE_USER_TURNS : USER_TURNS, itemsView: 'summary', ...(cursor ? { cursor } : {}) });
+            if (!page) at = lastEndOf(r);
+            userAt = userAtOf(r);
+            cursor = r && r.nextCursor;
+            if (!cursor) break;
+          }
+        } catch (e) { failed = true; log(`thread/turns/list ${id}: ${e.message}`); }
         reading.delete(id);
-        replies.set(id, { updatedAt: t.updatedAt, at });
+        /* A reading that failed leaves the row's start of its last turn as when the user last wrote. */
+        replies.set(id, { updatedAt: t.updatedAt, at, userAt: failed ? null : userAt === null ? 0 : userAt });
       }
     };
     await Promise.all(Array.from({ length: Math.min(READS_AT_ONCE, queue.length) }, one));
@@ -447,6 +494,7 @@ function create(api) {
         info.lastReplyAt = r.at;
         info.lastActiveAt = Math.max(info.lastActiveAt || 0, r.at);
       }
+      if (r && typeof r.userAt === 'number') info.lastUserAt = r.userAt;
       const tree = info.cwd ? treeOf(info.cwd, scope.trees) : null;
       if (tree) info.worktree = tree.name.slice(0, 100);
       const rs = receipts.get(info.id);
