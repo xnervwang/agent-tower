@@ -1949,8 +1949,13 @@ function reduce(s, ev, now) {
       if (ev.synthetic === true) {
         if (ev.hook === true && ev.origin === 'stop-hook') return hookWentOn(s, at);
         if (typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin]) return originMessage(s, ev, at);
-        /* Without the end line it was sent with (chat/src/notices.js withEnd), which the page does not draw. */
-        if (String(ev.text || '').startsWith(NOTICE_HEAD)) return agentTowerNotice(noticeBegan(s), splitEnd(String(ev.text))[0], at);
+        if (String(ev.text || '').startsWith(NOTICE_HEAD)) {
+          /* Drawn without its end line; words after it are a message the program joined to the notice, the user's
+             unless they begin as something else, under the record's id. */
+          const [said, after] = splitEnd(String(ev.text));
+          const told = agentTowerNotice(noticeBegan(s), said, at);
+          return after ? reduce(told, { type: 'userMessage', text: after, at, messageId: ev.messageId, attachments: ev.attachments }, now) : told;
+        }
         return addAside(s, asideOf(ev), at);
       }
       /* A notice and the message after it, which Claude Code gives the model as one once both waited for a turn to end, as
