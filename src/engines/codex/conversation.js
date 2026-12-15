@@ -2071,7 +2071,10 @@ function createConversation(opts) {
       if (disposed) return;
       disposed = true;
       settleAll('cancel');
+      /* The messages waiting for their turn, in Codex's queue or this conversation's own, were not taken: each send()
+         resolves with null. */
       for (const [c, entry] of [...mine]) { mine.delete(c); entry.resolve(null); }
+      for (const q of queued.splice(0)) q.resolve(null);
       listeners.clear();
       if (typeof opts.onDispose === 'function') opts.onDispose(id);
     },
