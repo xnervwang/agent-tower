@@ -99,3 +99,9 @@ test('a pasted image is named Image, or Image N among several; another by its fi
   assert.deepEqual(label('Codex', [pasted]), ['image.png'], 'Codex\'s own card names it by its file');
   assert.match(PAGE, /if \(AGENT !== 'Codex'\) chip\.title = img\.name;/);
 });
+
+test('an idle OpenCode box reads Ask OpenCode, as a Claude Code one reads Ask Claude, the hints in its tooltip', () => {
+  assert.match(PAGE, /if \(!busy && AGENT !== 'Codex'\) input\.placeholder = AGENT === 'Claude Code' \? 'Ask Claude' : `Ask \$\{AGENT\}`;/);
+  assert.match(PAGE, /if \(caps\.files\) more\.push\('@ for workspace files'\);/);
+  assert.match(PAGE, /input\.title = \[sendKey, \.\.\.more\]\.join\('; '\);/);
+});

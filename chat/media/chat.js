@@ -9065,8 +9065,9 @@
     if (caps.files) hints.push('@ for files');
     const busy = !!head && head.status !== 'idle';
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
-    /* A Claude Code page's idle box reads as Claude Code's panel has it; the hints stay in the tooltip. */
-    if (!busy && AGENT === 'Claude Code') input.placeholder = 'Ask Claude';
+    /* The idle box of a Claude Code or OpenCode page reads as Claude Code's panel has it, Ask and the agent's name; the
+       hints stay in the tooltip. */
+    if (!busy && AGENT !== 'Codex') input.placeholder = AGENT === 'Claude Code' ? 'Ask Claude' : `Ask ${AGENT}`;
     /* Claude Code's prompt suggestion stands in the empty, idle box; Tab takes it. */
     if (!busy && suggestion) input.placeholder = suggestion;
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;

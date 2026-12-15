@@ -272,7 +272,8 @@ async function run(ctx) {
   // 11e. The file open in the editor and the selection go with a message unless removed (where the page takes files).
   //      As in the Claude Code panel, they are those of the file editor the user was in last, so the user goes into the
   //      file and back to the message box each time; a file only opened beside the chat, never in front, does not go.
-  const takesFiles = await f.evaluate(() => /@ for files/.test(document.getElementById('input').placeholder));
+  /* The box's tooltip names what it takes: "@ for workspace files" where it takes files. */
+  const takesFiles = await f.evaluate(() => /@ for workspace files/.test(document.getElementById('input').title));
   const codeword = path.join(folder, 'codeword.txt');
   /* The file of the text editor VS Code reports in front, '' for none. */
   const editorNow = () => call('const e = vscode.window.activeTextEditor; return e ? e.document.uri.fsPath : "";');
