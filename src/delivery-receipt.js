@@ -25,15 +25,17 @@
  *   held      a userMessage of the text marked `held`, from Claude Code or OpenCode: Claude Code's engine gives it as it
  *             writes the message to the program while a turn runs, and hands it to the next program when that one exits
  *             before taking it; OpenCode's as it queues a message behind the running turn
+ *   written   a userMessage of the text not marked `held`, from Claude Code: its engine gives it as it writes a message
+ *             that begins a turn to the program, writes it again to the next process when that one exits before taking
+ *             it, and leaves it to the program when the host hands over
  *   steered   a userMessage of the text from a Codex conversation that was working when it was sent: Codex steers it
  *             into the running turn, and queues it where it cannot
  *   started   a userMessage of the text, then a turnStart, from a Codex conversation that was not working: Codex began
  *             the turn
  *   answered  a userMessage of the text, then an event of the agent's in that turn (text, a tool call, ...): it got the
  *             prompt
- *   quiet     a userMessage of the text and nothing against it for graceMs, from an OpenCode conversation or from a
- *             Claude Code one whose message began a turn: the engine shows the message as it hands it on, and the turn of
- *             a program that has gone by then fails soon
+ *   quiet     a userMessage of the text and nothing against it for graceMs, from an OpenCode conversation: the engine
+ *             shows the message as it hands it on, and the turn of a program that has gone by then fails soon
  *   queued    a `queue` event that lists the text: the program keeps it for its next turn; or a message to an OpenCode
  *             conversation whose turn runs, with nothing against it for graceMs, where the conversation gives no held
  *             userMessage for it
@@ -42,9 +44,12 @@
  *   handed    a Codex conversation let go of after it showed the message (cancel)
  * Not taken: send() ended with null or a turnEnd of reason 'error' or 'aborted' before it was taken (for Claude Code,
  * also in the same pass as the userMessage of the text when the turn's error says the program did not start: the
- * engine shows the message itself then); a userMessageWithdrawn of that message's messageId; a Claude Code
+ * engine shows the message itself then; and for one `written`, any turnEnd of an error or a stop in that pass); a
+ * userMessageWithdrawn of that message's messageId; a Claude Code
  * conversation let go of before it gave the userMessage, and an OpenCode one let go of with nothing else known (cancel). Neither (`unsure`, the answer 'uncertain'): another conversation let go of
- * with nothing known by closeMs after, or a window's view of a conversation the conversation host runs (`unsure`).
+ * with nothing known by closeMs after, or a window's view of a conversation the conversation host runs (`unsure`),
+ * unless its send() then ends in an error: one that ends with nothing then ended so as the window closed its connection,
+ * which says nothing of whether the host had the message.
  *
  * The text is compared without its white space, as Claude Code's engine matches a replayed message. A synthetic
  * userMessage (a line a plugin added) is not the message. Its timers keep the process up until it answers: none runs
@@ -104,13 +109,15 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
   };
   const taken = (how) => decide({ taken: true, how });
   const notTaken = (reason) => decide({ taken: false, reason });
-  /* Taken unless send() turns out, in this same pass, to have ended without the program ever getting it. */
-  const takenSoon = (how) => {
+  /* Taken unless send() turns out, in this same pass, to have ended without the program ever getting it: with an
+     error that says the program did not start, or, `strict`, with any error or stop. */
+  const takenSoon = (how, strict = false) => {
     if (decided || soon) return;
     soon = setImmediate(() => {
       soon = null;
       if (decided) return;
-      if (ended && ended.type === 'turnEnd' && ended.reason === 'error' && ended.error && NOT_STARTED.has(ended.error.kind)) { notTaken(reasonOf(ended)); return; }
+      const failed = !!ended && ended.type === 'turnEnd' && (ended.reason === 'error' || ended.reason === 'aborted');
+      if (failed && (strict || (ended.reason === 'error' && ended.error && NOT_STARTED.has(ended.error.kind)))) { notTaken(reasonOf(ended)); return; }
       taken(how);
     });
   };
@@ -128,6 +135,8 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
       if (typeof ev.messageId === 'string' && ev.messageId) messageId = ev.messageId;
       if (ev.held === true) { takenSoon('held'); return; }
       if (steering) { takenSoon('steered'); return; }
+      /* Claude Code's engine keeps a message that begins a turn for the program from the moment it writes it. */
+      if (kind === 'claude') { takenSoon('written', true); return; }
       if (kind !== 'codex' && !grace) {
         grace = setTimeout(() => { grace = null; if (!decided && !over) taken('quiet'); }, graceMs);
       }
@@ -159,14 +168,16 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     if (log) { try { log(`sending failed: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } }
     return { type: 'turnEnd', turnId: '', reason: 'error', error: { kind: 'failed', message: String((e && e.message) || e) } };
   });
-  /* Set by cancel(): why the conversation was let go. */
+  /* Set by cancel(): why the conversation was let go, and whether it goes on where this one does not see it. */
   let letGo = null;
+  let elsewhere = false;
   end.then((ev) => {
     ended = ev;
     over = true;
     if (decided || soon) return;
     if (ev === undefined) { taken('sent'); return; }
     if (ev && ev.type === 'turnEnd' && ev.reason !== 'error' && ev.reason !== 'aborted') taken('ran');
+    else if (ev === null && letGo !== null && elsewhere) decide({ taken: false, unsure: true, reason: letGo });
     else notTaken(letGo !== null ? letGo : reasonOf(ev));
   });
 
@@ -199,6 +210,7 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     cancel(reason, { unsure = false, stopping = false, now = false } = {}) {
       if (decided || closeTimer) return;
       letGo = String(reason || 'the conversation was let go before it started on the message');
+      elsewhere = unsure;
       try { off(); } catch (_) { /* gone */ }
       off = () => {};
       if (soon) return;

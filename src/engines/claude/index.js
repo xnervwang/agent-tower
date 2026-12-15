@@ -97,6 +97,16 @@
  * (trust.js), of the engine and of each conversation; in a folder it does not trust, a conversation's program reads the
  * user's settings alone (trust.js startOf()).
  *
+ * A conversation host that hands over calls suspend(): each program that runs a turn, or has messages it was sent and
+ * has not started on, is left to finish them (conversation.js leaveRunning()): its input closed, it is kept in its
+ * runner with the checkpoint { engine: 'claude', sessionId, finishing: true }, and its runner let go of, the send() of
+ * each message it has resolving with nothing; the other programs stop, and the engine lets go of the rest of what it
+ * runs, as dispose() does, without disposing the conversations, whose unsent() then lists what each never wrote, its
+ * send() unresolved. The next host offers those runners to adopt(), which
+ * takes on each one so kept and lets it run to its end, reading none of its output: the conversation opens there from
+ * its transcript, a message sent to it waits for that program to exit (processes.js settle()), and the turns it added
+ * show once it has (catchUp()). adopt() gives back no conversation, and stops a runner kept otherwise.
+ *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
  * program's aliases (default, opus, sonnet, haiku), marked as not known.
@@ -1210,6 +1220,41 @@ function createEngine(ctx = {}) {
       watchers.clear();
       account.dispose();
       editor.dispose();
+    },
+    /* The conversation host hands over: the programs that have something to finish go on for the next host to take
+       on, and the engine lets go of the rest as dispose() does, the conversations left as they are. */
+    suspend: async () => {
+      let kept = 0;
+      for (const c of open.values()) {
+        try { if (typeof c.leaveRunning === 'function' && await c.leaveRunning()) kept += 1; } catch (e) { log(`leaving ${c.id} to the next host: ${(e && e.message) || e}`); }
+      }
+      log(`left ${kept} program(s) running for the next conversation host`);
+      /* What the send() of their messages resolved with reaches whoever waits on it, a window through the host, before
+         this resolves and the host goes on to close what it has open: one pass of the event loop. */
+      await new Promise((resolve) => setImmediate(resolve));
+      if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
+      if (tableSub) tableSub.dispose();
+      listeners.clear();
+      for (const w of watchers.values()) { try { w.dispose(); } catch (_) { /* gone */ } }
+      watchers.clear();
+      account.dispose();
+      editor.dispose();
+    },
+    /* The runners an earlier host left: one it kept finishing (suspend()) runs to its end, read from the end of its
+       output so that its exit comes; any other is stopped. No conversation comes back with them. */
+    adopt: async (children) => {
+      let n = 0;
+      for (const child of Array.isArray(children) ? children : []) {
+        const k = child && child.kept;
+        if (k && k.engine === PROVIDER && k.finishing === true && typeof child.follow === 'function') {
+          n += 1;
+          log(`claude (pid ${child.pid}), which an earlier host left finishing ${k.sessionId || 'a conversation'}, goes on until it exits`);
+          if (typeof child.on === 'function') child.on('exit', () => { try { processes.ended(child.pid); } catch (_) { /* pruned later */ } });
+          child.follow(Number.MAX_SAFE_INTEGER);
+        } else if (child && typeof child.stop === 'function') child.stop(3000);
+      }
+      if (n) log(`took on ${n} program(s) an earlier host left finishing a turn`);
+      return { conversations: [], start: () => {} };
     },
   };
   /* A window reaches the rewinds and the copy from before a message with all their arguments through the conversation

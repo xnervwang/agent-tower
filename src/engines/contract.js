@@ -501,7 +501,12 @@
  *                                first event before the output is read on, and the host drops what it had logged of it
  *     suspend()                  a last checkpoint, then the runners are let go of without stopping the programs
  *   An engine without them has its programs stopped when the host goes, and its conversations open again from its
- *   records.
+ *   records. Claude Code's engine has both and keeps only the programs that have something to finish: one that runs a
+ *   turn, or has messages it was sent and has not started on, gets its input closed and finishes them, the send() of
+ *   each such message resolving with null as it is let go of, while the others stop. Its adopt() takes those programs
+ *   on and lets them run to their end, reading none of their output, and gives back no conversation: each opens again
+ *   from its transcript, a message sent to it waits until that program has exited, and the turns the program added
+ *   show once it has.
  *
  *   Beyond the calls the window's proxies make for every engine, an engine may list remoteCalls (names of its own
  *   async methods a window may call: each goes to the host and its answer comes back) and remoteEvents (names of its

@@ -145,6 +145,9 @@ const MAX_ENDED_WORK = 20;
 const MAX_OVER = 200;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
+/* How long a host handing over waits, once its engines let go of their conversations, for the answers to windows' sends
+   that they ended to be written, before it closes its connections. */
+const ANSWERS_WAIT_MS = 3000;
 /* How long a host stopped by stop() waits for the turns and the background commands it stopped to end before it
    closes. */
 const STOP_TURNS_MS = 5000;
@@ -251,6 +254,8 @@ function createHost(deps) {
   let adoptedDone = () => {};
   /* Requests being answered, `send` aside (a turn that runs keeps its conversation busy instead). */
   let inflight = 0;
+  /* The windows' sends being answered, each { c } until its answer is written (answer()). */
+  const owing = new Set();
   /* When the newest window of this host's build loaded. */
   let buildAt = 0;
   const handoff = createHandoff({
@@ -1008,8 +1013,12 @@ function createHost(deps) {
       if (counted) { inflight -= 1; setImmediate(() => handoff.review()); }
       if (CONVERSATION_OPS.has(method)) { const rec = records.get(String((params && params.key) || '')); if (rec) pushSnap(rec); } else pushMeta();
     };
-    if (r && typeof r.then === 'function') r.then((result) => { after(); send(c, { id, result }); }, (e) => { after(); send(c, { id, error: errorOut(e) }); });
-    else { after(); send(c, { id, result: r }); }
+    if (r && typeof r.then === 'function') {
+      const owed = method === 'send' ? { c } : null;
+      if (owed) owing.add(owed);
+      const paid = () => { if (owed) owing.delete(owed); };
+      r.then((result) => { after(); send(c, { id, result }); paid(); }, (e) => { after(); send(c, { id, error: errorOut(e) }); paid(); });
+    } else { after(); send(c, { id, result: r }); }
   }
 
   function onHello(c, msg) {
@@ -1270,6 +1279,16 @@ function createHost(deps) {
       if (runners) await runners.stopAll({ waitMs: RUNNERS_STOP_MS });
       leases.releaseAll();
       state.close();
+      /* Handing over, the sends the engines ended as they let go of their conversations (a program left to finish the
+         message) are answered before the connections close, so that a window neither counts such a message as dropped
+         nor sends it again to the next host; for at most ANSWERS_WAIT_MS. */
+      if (handingOver) {
+        const open = () => [...owing].filter((o) => !o.c.sock.destroyed).length;
+        if (open()) log(`writing the answers to ${open()} send(s) of the windows before closing their connections`);
+        const until = now() + ANSWERS_WAIT_MS;
+        while (open() && now() < until) await new Promise((r) => setTimeout(r, 10));
+        if (open()) log(`closing the connections with ${open()} send(s) unanswered`);
+      }
       for (const c of conns) { try { c.sock.end(); } catch (_) { /* gone */ } }
       if (server) await new Promise((r) => { const t = setTimeout(r, 2000); server.close(() => { clearTimeout(t); r(); }); });
       if (checkTimer) clearInterval(checkTimer);
