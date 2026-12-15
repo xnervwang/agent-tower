@@ -217,6 +217,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.useCtrlEnterToSend` | `false` | Sends with Ctrl+Enter (Cmd+Enter on macOS), and Enter starts a new line |
 | `agentTower.chat.contextUsageThreshold` | `0` | The context meter shows once more than this percentage of the context window is in use; `0` shows it from the first reply |
 | `agentTower.chat.escapeStops` | `true` | Esc stops the turn while the agent works. Off, only the Stop button stops it. Either way, Esc closes menus and boxes, and declines a permission request or question waiting for an answer |
+| `agentTower.chat.hideOnboarding` | `false` | Hides Learn Claude Code, the checklist of things to try on a new Claude Code conversation's page |
 | `agentTower.chat.respectGitIgnore` | `true` | Leaves the files git ignores out of the @ list. Files git tracks are listed either way |
 | `agentTower.chat.showFixActions` | `true` | Shows **Fix with Agent Tower** among the quick fixes on an error or a warning |
 | `agentTower.chat.foldedMessageLines` | `8` | How many lines of your messages, and of those a [supervisor](supervisor.md) sends for you, show before the rest folds behind **Show more** |

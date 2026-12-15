@@ -781,7 +781,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>Ask ${agent} about this project, or tell it what to change.</p><div id="recent" hidden></div></div>
+<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>Ask ${agent} about this project, or tell it what to change.</p><div id="recent" hidden></div><div id="learn" hidden></div></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -839,6 +839,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('codex-timeline.js')}"></script>
 <script src="${media('claude-extras.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
+<script src="${media('learn.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
 <script src="${media('view-state.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
@@ -1403,7 +1404,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     let c = {};
     try { c = this.composer ? this.composer() || {} : {}; } catch (_) { c = {}; }
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
-    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false });
+    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
+      hideOnboarding: c.hideOnboarding === true });
   }
 
   /* Called when a message box setting changes: sends the page the new settings and selection. */

@@ -4289,6 +4289,7 @@
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered);
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT);
+        if (learn()) learn().noteCall(item);
         if (entry.bgBtn) {
           entry.bgBtn.hidden = !(item.movable && item.state === 'running');
           if (entry.bgBtn.hidden) entry.bgBtn.disabled = false;
@@ -5694,6 +5695,20 @@
     stopBtn.hidden = !busy;
     sendBtn.hidden = busy && !typed;
     sendBtn.classList.toggle('empty', !typed);
+  }
+
+  /* Learn Claude Code on a Claude Code page's empty page (learn.js), made the first time it is asked for. */
+  let learnt = null;
+  const learnStart = Date.now();
+  function learn() {
+    if (learnt || AGENT !== 'Claude Code' || !NEW_LOOK || !window.Learn || !$('learn')) return learnt;
+    let store = null;
+    try { store = window.localStorage; } catch (_) { store = null; }
+    if (!store) return null;
+    learnt = window.Learn.mount($('learn'), { el, icon, store, since: learnStart + skew, hidden: () => composerSet.hideOnboarding === true,
+      put: (text) => { input.value = text; input.dispatchEvent(new Event('input')); input.focus(); input.setSelectionRange(text.length, text.length); },
+      open: (href) => api.postMessage({ type: 'openLink', href }) });
+    return learnt;
   }
 
   function paintRecent(items) {
@@ -8285,6 +8300,8 @@
     if (files.length) msg.files = files;
     if (ranges.length) msg.ranges = ranges;
     if (auto) msg.context = { kind: auto.kind, key: auto.key };
+    const lp = learn();
+    if (lp) lp.noteSent(ranges.length > 0 || selections.length > 0 || (!!auto && auto.kind === 'selection'));
     if (selections.length) msg.selections = selections.map((s) => ({ path: s.path, name: s.name, text: s.text, startLine: s.startLine, endLine: s.endLine }));
     const mentions = CX ? CX.take(text) : [];
     if (mentions.length) msg.mentions = mentions;
@@ -8868,11 +8885,16 @@
       modePolicy = m.policy && typeof m.policy === 'object' ? m.policy : null;
       applyOptions(CX ? CX.namedOptions(m.options) : m.options);
       if (CL) CL.modeChanged();
+      const mode = (lastOptions || []).find((o) => o && o.id === 'mode');
+      const lp = learn();
+      if (lp && mode) lp.noteMode(mode.value);
     } else if (m.type === 'permissionMode') {
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
       applyOptions(lastOptions);
     } else if (m.type === 'composer') {
-      composerSet = { ctrlEnter: m.ctrlEnter === true, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false };
+      composerSet = { ctrlEnter: m.ctrlEnter === true, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false,
+        hideOnboarding: m.hideOnboarding === true };
+      if (learn()) learn().paint();
       paintThreshold();
       placeholder();
       renderAttachments();

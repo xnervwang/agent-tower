@@ -5346,6 +5346,76 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: 760px;
 }
+/* Learn Claude Code on a Claude Code conversation's empty page (learn.js): its rows, each ticked once done, with Show me. */
+#learn {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(440px, calc(100% - 40px));
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  border-radius: 6px;
+  text-align: left;
+  color: var(--vscode-foreground);
+}
+#learn .learn-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+#learn .learn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+#learn .learn-text {
+  flex: 1;
+  min-width: 0;
+}
+#learn .learn-row.next:not(.done) .learn-text {
+  font-weight: 600;
+}
+#learn .learn-row.done .learn-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+#learn .learn-show, #learn .learn-link, #learn .learn-try {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+#learn .learn-more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 2px 0 6px 24px;
+  font-size: var(--small);
+}
+#learn .learn-desc, #learn .learn-foot {
+  margin: 0;
+  color: var(--muted);
+}
+#learn .learn-finish {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+#learn .learn-links {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--muted);
+}
+
 /* The empty page's latest conversations. #welcome lets the pointer through; this list takes clicks. */
 #recent {
   pointer-events: auto;

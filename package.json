@@ -1444,6 +1444,11 @@
           "default": true,
           "description": "Press Esc to stop the agent while it works. When off, use the Stop button. Either way, Esc closes menus and boxes, and declines permission requests and questions."
         },
+        "agentTower.chat.hideOnboarding": {
+          "type": "boolean",
+          "default": false,
+          "description": "Hide the Learn Claude Code checklist on a new Claude Code conversation's page."
+        },
         "agentTower.chat.respectGitIgnore": {
           "type": "boolean",
           "default": true,
