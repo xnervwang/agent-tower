@@ -855,6 +855,12 @@ const UNWATCHED_WAYS = 'For each of these: if a command can tell when the wait i
   + 'person to act, leave it.';
 const turnLines = (c) => (c.status ? `\n  Its plan says: ${['doing', 'progress', 'next'].filter((k) => c.status[k]).map((k) => `${k}: ${c.status[k]}`).join('; ')}`
   : c.reply && c.reply.length ? `\n  Its reply began: ${c.reply.map((l) => `"${l}"`).join(' / ')}` : '');
+/* How a notice to a supervisor ends. A supervisor of another agent peeks with its supervise_peek tool, and its agent hides
+   no [[quiet]]; a Claude Code supervisor peeks with its skill's script. */
+const PEEK_TOOLS = '\nRead one with supervise_peek only if you need its latest reply. If none of it needs the user, reply with a single dash.';
+const PEEK_SKILL = '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the'
+  + ' user, reply with exactly [[quiet]] or a single dash.';
+
 function noticeText(list, names, details = {}, { tools = false } = {}) {
   const said = new Set();
   const line = (c) => {
@@ -900,12 +906,9 @@ function noticeText(list, names, details = {}, { tools = false } = {}) {
   return NOTICE_HEAD + ', not a message from the user. Conversations you manage changed:\n'
     + list.map(line).join('\n')
     + (list.some((c) => c.what === 'unwatched') ? `\n${UNWATCHED_WAYS}` : '')
-    /* A supervisor of another agent peeks with its supervise_peek tool, and its agent hides no [[quiet]]. */
-    + (tools ? '\nRead one with supervise_peek only if you need its latest reply. If none of it needs the user, reply with a single dash.'
-      : '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the'
-      + ' user, reply with exactly [[quiet]] or a single dash.');
+    + (tools ? PEEK_TOOLS : PEEK_SKILL);
 }
 
-module.exports = { FROM_HEAD, read, state, former, forget, rekey, update, takeLead, transfer, claim, unmarkNew, AUTO_REFUSED, setManaged, tick,
+module.exports = { FROM_HEAD, PEEK_TOOLS, PEEK_SKILL, read, state, former, forget, rekey, update, takeLead, transfer, claim, unmarkNew, AUTO_REFUSED, setManaged, tick,
   fullReason, ROOMLESS, rename, migrate, newer, settle, entriesOf, isSteward, manages, stewardsOf, byUser, changes, noticeText, setLiveness,
   onLeadChange, NOTICE_HEAD, isNotice, fromLine, senderOf, withFrom, withoutFrom, textHash, FILE, VERSION, MAX_MANAGED, HAND_OVER_MS, TICKET_MS };

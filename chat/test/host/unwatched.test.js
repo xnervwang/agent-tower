@@ -310,3 +310,27 @@ test('a second check while one runs gets the same result, and a store that canno
     assert.ok(logs.some((l) => /saving the unwatched waits of .* failed/.test(l)), logs.join('\n'));
   } finally { h.done(); }
 });
+
+test('a Codex conversation\'s line names codex exec runs, not opencode runs, and a Codex lead is told to peek with supervise_peek and answer with a dash', async () => {
+  const CX = '019a2b3c-0000-7000-8000-0000000c0de1';
+  const CODEX_LEAD = { sourceId: 'codex', sessionId: '019a2b3c-0000-7000-8000-0000000c0de2', title: 'Codex lead', open: true };
+  for (const [platform, sees] of [['linux', true], ['darwin', false]]) {
+    const h = harness({ platform, sees });
+    try {
+      h.lead(CX, CODEX_LEAD);
+      h.plan(CX, [{ title: 'Port the reader', state: 'done' }, BUILD]);
+      h.snap(CX);
+      h.titles.set(CX, 'Two');
+      const u = h.make({ engineOf: () => 'codex', sourceOf: () => 'codex' });
+      await u.check(T0 + 31 * MIN);
+      assert.strictEqual(h.sent.length, 1, 'the Codex lead is told');
+      const text = h.sent[0].text;
+      assert.ok(text.includes(`"Two" (codex:${CX})`), text);
+      assert.ok(sees ? text.includes('No background command, subagent, codex exec run or detached command of its own is running to wake it.')
+        : text.includes('Agent Tower cannot see detached commands or codex exec runs on macOS'), text);
+      assert.ok(!text.includes('opencode run'), text);
+      assert.ok(text.endsWith('\nRead one with supervise_peek only if you need its latest reply. If none of it needs the user, reply with a single dash.'), text);
+      assert.ok(!text.includes('steward-peek.py') && !text.includes('[[quiet]]'), text);
+    } finally { h.done(); }
+  }
+});
