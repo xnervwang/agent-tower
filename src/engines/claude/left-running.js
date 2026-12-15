@@ -36,10 +36,18 @@
  * reading of a Claude Code folder among its callers for KEEP_MS, and a process's verdict is kept while it keeps its
  * start time, name and session. createTracker() is one conversation's side of it: it turns the scans into `background`
  * events (kind 'detached' and 'worker'), PendingItems, and what stopping one stops (stop.js stopProcess).
+ *
+ * Other systems have no /proc, so there only workers are found, and only those whose session ids the conversation's
+ * Bash commands gave (background.js workerIdsIn(), passed to the tracker's named()): namedSnapshot() reads their
+ * session records and lists a worker while its process runs with the record's start time. On macOS the start comes
+ * from ps (processes.js startOf); on Windows a PowerShell run gives the process's creation time and command line
+ * (winprocs.js), and a process created after the record was written is a later one with the same pid.
  */
 const fs = require('fs');
 const path = require('path');
 const { claudeRecordElsewhere } = require('./machine');
+const { startOf, sameStart, argsOf } = require('./processes');
+const { windowsTable } = require('./winprocs');
 
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SESSION_KEY = Buffer.from('CLAUDE_CODE_SESSION_ID=', 'latin1');
@@ -451,11 +459,90 @@ let shared = null;
 /* The one scanner of this process. */
 const scanner = () => shared || (shared = createScanner());
 
+/* ---------- workers by their session ids, off Linux ---------- */
+
+/* ps -o lstart in the C locale and UTC, the form a start time may be kept in on macOS: "Sun Dec 13 21:25:44 2026". */
+const LSTART = /^\s*[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})\s+(\d{4})\s*$/;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const START_SLACK_S = 2;
+/* A Windows process created this long after its session record says the session started is a later process. */
+const CREATED_AFTER_MS = 60000;
+
+/*
+ * Whether `now`, a start time processes.js startOf() read, and `kept`, a session record's procStart, are those of the
+ * same process: processes.js sameStart(), which also reads a `kept` in ps's lstart form on macOS. true, false, or null
+ * when it cannot be told.
+ */
+function startsMatch(now, kept, platform = process.platform) {
+  const same = sameStart(now, kept, platform);
+  if (same !== null || platform !== 'darwin') return same;
+  const m = LSTART.exec(String(kept || ''));
+  const month = m ? MONTHS.indexOf(m[1].toLowerCase()) : -1;
+  const a = Number(now);
+  if (month < 0 || !Number.isFinite(a) || !String(now).trim()) return null;
+  return Math.abs(a - Date.UTC(Number(m[6]), month, Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])) / 1000) <= START_SLACK_S;
+}
+
+const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
+/* Command lines read with ps, by pid and start: a worker's does not change. */
+const commands = new Map();
+
+/*
+ * The live workers among the session records of Claude Code folder `home` whose session ids are `ids`, as snapshot()
+ * gives workers, with `launcher` the conversation that named them; `jobs` is empty. `alive`, `start`, `table` and
+ * `args` are for the checks.
+ */
+async function namedSnapshot({ home = '', ids = [], launcher = '', platform = process.platform, alive = pidAlive, start = startOf,
+  table = platform === 'win32' ? windowsTable() : null, args = (pid) => argsOf(pid, { platform }), now = Date.now } = {}) {
+  const out = { at: now(), jobs: [], workers: [] };
+  const want = new Set((ids || []).map((x) => String(x).toLowerCase()).filter((x) => SESSION.test(x)));
+  if (!home || !want.size) return out;
+  let names = [];
+  try { names = fs.readdirSync(path.join(home, 'sessions')).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return out; }
+  const found = [];
+  for (const n of names) {
+    let d;
+    try { d = JSON.parse(fs.readFileSync(path.join(home, 'sessions', n), 'utf8')); } catch (_) { continue; }
+    if (!isWorkerRecord(d) || !want.has(d.sessionId.toLowerCase()) || !Number.isInteger(d.pid) || d.pid <= 1) continue;
+    if (claudeRecordElsewhere(d.pidDomain, { platform }) || !alive(d.pid)) continue;
+    found.push(d);
+  }
+  if (table && found.length) { try { await table.fetch(found.map((d) => d.pid)); } catch (_) { /* told by peek() */ } }
+  for (const d of found) {
+    let st = '', command = '';
+    if (platform === 'win32') {
+      const info = table ? table.peek(d.pid) : undefined;
+      if (info === null) continue;
+      if (info) {
+        if (Number(info.created) > 0 && Number(d.startedAt) > 0 && Number(info.created) > Number(d.startedAt) + CREATED_AFTER_MS) continue;
+        st = String(info.created || '');
+        command = String(info.args || '').replace(/\s+/g, ' ').trim().slice(0, MAX_COMMAND);
+      }
+    } else {
+      st = String(start(d.pid, { platform }) || '');
+      if (startsMatch(st, d.procStart, platform) === false) continue;
+      const key = `${d.pid}:${st}`;
+      if (!commands.has(key)) {
+        if (commands.size > 64) commands.clear();
+        commands.set(key, String(args(d.pid) || '').replace(/\s+/g, ' ').trim().slice(0, MAX_COMMAND));
+      }
+      command = commands.get(key);
+    }
+    out.workers.push({ id: d.sessionId.toLowerCase(), pid: d.pid, start: st, startedAt: Number(d.startedAt) > 0 ? Number(d.startedAt) : 0, launcher: String(launcher || '').toLowerCase(),
+      name: typeof d.name === 'string' ? d.name : '', status: typeof d.status === 'string' ? d.status : '', procStart: String(d.procStart || ''), command });
+  }
+  out.workers.sort((a, b) => a.startedAt - b.startedAt || a.pid - b.pid);
+  return out;
+}
+
 /* ---------- one conversation's side ---------- */
 
 /* How soon after a Bash call a scan is due, and how often one is made while anything is listed. */
 const SOON_MS = 1500;
 const RECHECK_MS = 12000;
+/* Off Linux, how long after a worker's session id was named its record is looked for while none is listed. */
+const NAMED_WAIT_MS = 60000;
+const MAX_NAMED = 50;
 
 /*
  * The detached commands and workers of conversation `sessionId` (its folder `cwd`, Claude Code folder `home()`).
@@ -470,8 +557,13 @@ const RECHECK_MS = 12000;
  *
  * `status` is 'running' and then 'done', with `outcome` 'ended' (its exit code cannot be known) or 'stopped' when
  * stopped() said this extension stopped it.
+ *
+ * Off Linux only workers are listed, those whose session ids named(ids) was given (`needsNames` is true there), read by
+ * `scanNamed(home, ids, launcher)` (namedSnapshot()) soon after each new id and every RECHECK_MS while one is listed or
+ * NAMED_WAIT_MS after the last new id.
  */
-function createTracker({ sessionId, home, transcript = () => '', now = Date.now, scan = (h) => scanner().scan(h), judge = namedBy, platform = process.platform, proc = '/proc' } = {}) {
+function createTracker({ sessionId, home, transcript = () => '', now = Date.now, scan = (h) => scanner().scan(h), judge = namedBy, platform = process.platform, proc = '/proc',
+  scanNamed = (h, ids, launcher) => namedSnapshot({ home: h, ids, launcher, platform, now }) } = {}) {
   const own = String(sessionId || '').toLowerCase();
   const homeOf = typeof home === 'function' ? home : () => home;
   const listed = new Map();
@@ -480,7 +572,11 @@ function createTracker({ sessionId, home, transcript = () => '', now = Date.now,
   /* The conversation's workers seen so far: a command one left detached stays the conversation's after it ends. */
   const workersSeen = new Set();
   let dueAt = 0, lastAt = 0, inFlight = null, fresh = null;
-  const enabled = platform === 'linux' && SESSION.test(own);
+  const linux = platform === 'linux';
+  /* Off Linux: the session ids of the workers the conversation's Bash commands started, and until when one is looked for. */
+  const names = new Set();
+  let namedUntil = 0;
+  const on = () => SESSION.test(own) && (linux || names.size > 0);
 
   const eventOf = (e, status) => {
     const ev = { type: 'background', id: e.id, kind: e.kind, title: e.title, status, at: now(), pid: e.pid, startedAt: e.startedAt, command: e.command };
@@ -530,7 +626,7 @@ function createTracker({ sessionId, home, transcript = () => '', now = Date.now,
     for (const [id, e] of listed) {
       if (next.has(id)) continue;
       /* A process the scan missed but that still runs with its start time has not ended. */
-      const st = statNow(e.pid, proc);
+      const st = linux ? statNow(e.pid, proc) : null;
       if (st && String(st.start) === String(e.start)) { next.set(id, e); continue; }
       evs.push(eventOf(e, 'done'));
       stoppedHere.delete(id);
@@ -546,24 +642,43 @@ function createTracker({ sessionId, home, transcript = () => '', now = Date.now,
   };
 
   const start = () => {
-    if (inFlight || !enabled) return;
+    if (inFlight || !on()) return;
     lastAt = now();
     dueAt = 0;
-    inFlight = Promise.resolve().then(() => scan(homeOf())).then((snap) => { fresh = snap; }, () => {}).then(() => { inFlight = null; });
+    inFlight = Promise.resolve().then(() => (linux ? scan(homeOf()) : scanNamed(homeOf(), [...names], own))).then((snap) => { fresh = snap; }, () => {})
+      .then(() => { inFlight = null; });
   };
+  const looking = () => !linux && now() < namedUntil;
 
   return {
     /* Asks for a scan within `ms`. */
-    kick(ms = SOON_MS) { if (!enabled) return; const at = now() + ms; if (!dueAt || at < dueAt) dueAt = at; },
+    kick(ms = SOON_MS) { if (!on()) return; const at = now() + ms; if (!dueAt || at < dueAt) dueAt = at; },
+    /* Whether the workers are found by their session ids (named()): everywhere but Linux. */
+    needsNames: !linux,
+    /* The session ids of workers a Bash command of the conversation started; off Linux their records are looked for. */
+    named(ids) {
+      if (linux) return;
+      let added = false;
+      for (const x of Array.isArray(ids) ? ids : []) {
+        const id = String(x || '').toLowerCase();
+        if (!SESSION.test(id) || id === own || names.has(id)) continue;
+        names.add(id);
+        added = true;
+        if (names.size > MAX_NAMED) names.delete(names.values().next().value);
+      }
+      if (!added) return;
+      namedUntil = now() + NAMED_WAIT_MS;
+      this.kick();
+    },
     /* The events of the last scan, and a new scan when one is due. */
     check() {
       const evs = fresh ? apply(fresh) : [];
       fresh = null;
-      if (enabled && !inFlight && ((dueAt && now() >= dueAt) || (listed.size && now() - lastAt >= RECHECK_MS))) start();
+      if (on() && !inFlight && ((dueAt && now() >= dueAt) || ((listed.size || looking()) && now() - lastAt >= RECHECK_MS))) start();
       return evs;
     },
     /* Whether check() can still learn something. */
-    watching: () => enabled && (!!inFlight || !!fresh || !!dueAt || listed.size > 0),
+    watching: () => on() && (!!inFlight || !!fresh || !!dueAt || listed.size > 0 || looking()),
     /* Waits for the scan in progress, for the checks. */
     settled: () => inFlight || Promise.resolve(),
     /* The PendingItems of what is listed: a detached command is a command, a worker a subagent. */
@@ -585,4 +700,5 @@ function createTracker({ sessionId, home, transcript = () => '', now = Date.now,
 module.exports = {
   snapshot, createScanner, scanner, createTracker, processes, parseStat, statNow, liveRecords, envValue, sameHome, titleOf, commandOf, argvOf,
   namedBy, programNames, internal, isWorkerRecord, KEEP_MS, RECHECK_MS, SOON_MS, RAN_BEFORE_MS, RAN_SLACK_MS, MAX_LISTED,
+  namedSnapshot, startsMatch, NAMED_WAIT_MS,
 };
