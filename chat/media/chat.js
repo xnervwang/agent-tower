@@ -1986,7 +1986,7 @@
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
   let menu = null;
   /* A Codex page's log in Codex's words, with its Worked for lines and groups of calls (codex-timeline.js). */
-  const CT = AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.create({ el, icon, api, entries: () => ordered, head: () => head, now: () => hostNow(), inFolder: (t) => inFolder(t), menuOpen: () => !!menu }) : null;
+  const CT = AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.create({ el, icon, api, entries: () => ordered, head: () => head, now: () => hostNow(), inFolder: (t) => inFolder(t), menuOpen: () => !!menu, lines: () => markLines() }) : null;
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp, ownFolds: () => !!CT,
@@ -1995,7 +1995,7 @@
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } },
     adds: () => ({ files: caps.files === true, goal: caps.goal === true, plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions) }),
     pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => setGoalMode(true), togglePlan: () => planBtn.click(),
-    pickFile: (f) => { if (!picked.some((p) => p.path === f.path)) picked.push(f); } }) : null;
+    pickFile: (f) => { if (!picked.some((p) => p.path === f.path)) picked.push(f); }, lines: () => markLines() }) : null;
   /* As Codex's own + button, whose key is @. */
   if (CX) { attachBtn.title = 'Add files and more (@)'; attachBtn.setAttribute('aria-label', 'Add files and more'); }
   else attachBtn.title = 'Add';
@@ -2546,7 +2546,8 @@
     const b = document.body.classList;
     const shown = (n) => !n.hidden && !(b.contains('hide-subagents') && n.classList.contains('sub-hide'))
       && !(b.contains('one-subagent') && n.classList.contains('sub-out'))
-      && !(b.contains('focus-view') && n.classList.contains('focus-out'));
+      && !(b.contains('focus-view') && n.classList.contains('focus-out'))
+      && !(b.contains('cx-tl') && n.classList.contains('cx-unshown')) && !n.classList.contains('cx-in-banner');
     const next = (n, v) => {
       if (v) { if (n.dataset.next !== v) n.dataset.next = v; } else if (n.dataset.next !== undefined) delete n.dataset.next;
     };
@@ -6787,10 +6788,11 @@
       for (const e of entries) if (e.item) e.el.classList.toggle('focus-out', !!out && out.has(e.item.id) && !focusOpen.has(e.item.turn));
       focusMarked = view.focus;
     }
-    markLines();
     if (CX) CX.paintTimeline();
     schedulePin();
     if (CT) CT.paintTimeline();
+    /* After a Codex page's parts, which put rows away (cx-unshown, cx-in-banner) that the line passes over. */
+    markLines();
   }
   /* Focus view's line for each turn whose calls it hides (P.focusLines), by turn: in front of the first row it hides,
      where the Claude Code panel puts the row of a turn's folded calls. A click on it shows that turn's rows under it,
