@@ -661,10 +661,17 @@ function connectHost(options = {}) {
       return r;
     }, (e) => {
       /* No host runs since the user stopped it: what this window last heard stays the answer, with the conversations
-         the session list had as running stopped, as they are. */
+         the session list had as running stopped, as they are, and none live, as no program of the host runs. */
       if (!(e && e.code === 'notRunning' && lastAnswers.has(k))) throw e;
       const was = lastAnswers.get(k);
-      return method === 'listSessions' && Array.isArray(was) ? was.map((r) => (r && r.status && r.status !== 'idle' ? { ...r, status: 'idle' } : r)) : was;
+      const stopped = (r) => {
+        if (!r || typeof r !== 'object' || (!(r.status && r.status !== 'idle') && !('live' in r))) return r;
+        const out = { ...r };
+        delete out.live;
+        if (out.status && out.status !== 'idle') out.status = 'idle';
+        return out;
+      };
+      return method === 'listSessions' && Array.isArray(was) ? was.map(stopped) : was;
     });
   };
 
