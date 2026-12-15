@@ -477,3 +477,8 @@ body[data-agent="Codex"] .msg.user .att-card.cx-sent-paste .cx-paste-sub {
   user-select: none;
   pointer-events: none;
 }
+
+/* A message that answers the model's questions: each question's line in the quieter colour Codex's page gives it. */
+body[data-agent="Codex"] .msg.user .cx-reply-q {
+  color: var(--vscode-descriptionForeground, var(--muted));
+}

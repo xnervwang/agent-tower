@@ -8880,8 +8880,9 @@
     if (CX) CX.tickTimeline();
     if (CT) CT.tick();
     if (!head || head.status === 'idle') {
-      /* Questions the agent left in its reply wait for the next message once the turn is over. */
-      const asked = !!head && head.asking > 0;
+      /* Questions the agent left in its reply wait for the next message once the turn is over; Codex's page says
+         nothing of them under the conversation. */
+      const asked = !!head && head.asking > 0 && AGENT !== 'Codex';
       statusEl.hidden = !asked;
       if (asked) {
         statusEl.className = 'waiting';
