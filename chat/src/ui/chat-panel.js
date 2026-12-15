@@ -601,6 +601,8 @@ class ChatPanel {
     this.modelsError = '';
     this.loadingModels = null;
     this.ready = false;
+    /* Those waiting for the page to say it is ready (whenReady). */
+    this.readyWaiters = [];
     this.posted = null;
     this.timer = null;
     this.disposed = false;
@@ -1812,6 +1814,19 @@ ${hl}<script src="${media('kit.js')}"></script>
     });
   }
 
+  /* True once the page has said it is ready, at once when it has; false when it has not within `ms`, or the panel goes
+     first. What the page reports with 'ready' (its bookmarks) is the panel's only after that. */
+  whenReady(ms) {
+    if (this.disposed) return Promise.resolve(false);
+    if (this.ready) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      let timer = null;
+      const wake = (ok) => { clearTimeout(timer); this.readyWaiters = this.readyWaiters.filter((f) => f !== wake); resolve(ok); };
+      timer = setTimeout(() => wake(false), Math.max(0, ms));
+      this.readyWaiters.push(wake);
+    });
+  }
+
   /* The text in the page's message box, or '' when the page does not answer within `ms`. */
   draftText(ms) {
     if (this.disposed || !this.ready) return Promise.resolve('');
@@ -2338,6 +2353,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'ready':
         this.ready = true;
         this.pageMarks = pageMarksOf(msg.bookmarks);
+        for (const wake of this.readyWaiters.slice()) wake(true);
         /* The page runs on the user's machine, so this is the user's time zone even over Remote-SSH. */
         if (this.onTimeZone && typeof msg.tz === 'string' && msg.tz.length <= 64 && /^[A-Za-z0-9_+\-/]+$/.test(msg.tz)) {
           try { this.onTimeZone(msg.tz); } catch (_) { /* the caller's */ }
@@ -3174,6 +3190,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    for (const wake of this.readyWaiters.slice()) wake(false);
     if (this.trustSub) { try { this.trustSub.dispose(); } catch (_) { /* gone */ } this.trustSub = null; }
     this.rebuild.dispose();
     if (this.timer) clearTimeout(this.timer);

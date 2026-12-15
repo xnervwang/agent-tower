@@ -1884,6 +1884,7 @@ function start(context, log, gate, channel, core) {
    * where they check it, since it replaces the page the other steps hold.
    */
   let retitling = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
+  const READY_WAIT_MS = 5000;
   const renaming = new Set();
   const tabsShowPanelTitles = () => {
     const [major, minor] = String(vscode.version || '').split('.').map(Number);
@@ -1899,6 +1900,11 @@ function start(context, log, gate, channel, core) {
     if (chat && tabsShowPanelTitles() && Math.max(s.lastUserAt || 0, s.lastReplyAt || 0) >= (chat.builtAt || 0)) return;
     renaming.add(id);
     try {
+      /* A tab restored after a reload has a page that reports its bookmarks and keeps its draft only once it is ready;
+         taken before that, the new tab would get neither. It is opened again on a later change if the page is not
+         ready by then. */
+      if (chat && !(await chat.whenReady(READY_WAIT_MS))) { log(`the tab of ${id} is not opened again under its title yet: its page is not ready`); return; }
+      if (!chatTabs(id).some((t) => t.isActive && t.group.isActive)) return;
       const draft = chat ? await chat.draftText(1500) : '';
       if (draft) drafts.set(id, draft);
       /* So do its bookmarks, which the new page takes by the records they follow (src/ui/fork-marks.js). */

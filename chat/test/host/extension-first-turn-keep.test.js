@@ -156,6 +156,53 @@ test('from VS Code 1.106 a page built after the last message and reply is opened
   assert.ok(await until(() => control.state.closedTabs.length === 1), 'and the tab with the older name closes');
 });
 
+/* The id of the reply a page can bookmark in the items it was last given (src/ui/fork-marks.js bookmarkable). */
+function bookmarkableReply(panel) {
+  const items = new Map();
+  for (const m of panel.webview.posted) {
+    if (m && m.type === 'reset') { items.clear(); for (const it of m.items || []) items.set(it.id, it); }
+    if (m && m.type === 'update') for (const it of m.items || []) items.set(it.id, it);
+  }
+  const last = new Map(), ended = new Set();
+  for (const it of items.values()) {
+    if (it.turn === null || it.turn === undefined) continue;
+    if (it.kind === 'figures') ended.add(it.turn);
+    else if (!['user', 'figures', 'other', 'aside'].includes(it.kind)) last.set(it.turn, it);
+  }
+  for (const [turn, it] of last) if (ended.has(turn) && it.kind === 'text') return it.id;
+  return '';
+}
+
+test('a restored tab is opened again under its title only once its page is ready, with the bookmarks the page reports', async () => {
+  const t = await setUp();
+  vscode.version = '1.150.0';
+  control.state.closedTabs.length = 0;
+  t.api.test.retitleTabs(false);
+  const first = await show(t);
+  const title = await firstTurn(t, first.id);
+  assert.ok(title, 'the first turn ends with a title');
+  /* The page is given what changed at most once a frame, later while hidden. */
+  const reply = await until(() => bookmarkableReply(first.panel), 20000);
+  assert.ok(reply, 'the first turn has a reply a bookmark can be on');
+  control.setTabs([], -1);
+  first.panel.dispose();
+  assert.ok(await until(() => !t.api.test.snapshot(first.id)), 'the window lets go of the conversation with its page');
+  /* As after a reload: the tab comes back in front with a new page that has not said it is ready yet. */
+  const panel = countedPanel();
+  await t.provider.resolveCustomEditor(t.provider.openCustomDocument(first.uri), panel);
+  control.setTabs([{ label: panel.title, input: new vscode.TabInputCustom(first.uri, 'agentTower.chat.chat') }]);
+  assert.ok(await until(() => t.api.test.snapshot(first.id)), 'the conversation is open in the new page');
+  const since = t.opened.length;
+  t.api.test.retitleTabs(true);
+  await sleep(RETITLE_MS);
+  assert.strictEqual(reopenedUnder(t, since, title), undefined, 'not opened again while the page is not ready');
+  panel.fromPage({ type: 'ready', bookmarks: [reply] });
+  assert.ok(await until(() => reopenedUnder(t, since, title)), 'opened again under its title once the page is ready');
+  const held = require('../../src/ui/fork-marks').take(first.id);
+  assert.strictEqual((held || []).length, 1, `the new tab takes the bookmark the restored page reported: ${JSON.stringify(held)}`);
+  assert.ok(await until(() => control.state.closedTabs.length === 1), 'and the tab with the older name closes');
+});
+
 test('before VS Code 1.106 the tab is opened again under its title when the first turn ends', async () => {
   const t = await setUp();
   vscode.version = '1.105.0';
