@@ -703,6 +703,8 @@
  *                    `questionReply` (Codex), [{ question, answer }], marks the answers to the model's questions in a
  *                    reply (answerQuestions), live and replayed: `text` is then each question over its answer, not the
  *                    reply Codex keeps.
+ *                    `clientId` (Codex) on a message this conversation sent is the id it went to Codex under; the
+ *                    message's own `messageId` comes after it in a userMessageRecorded, not in a second userMessage.
  *                    A Codex subagent's report, its last answer when a wait call finds it completed, is a synthetic
  *                    userMessage of `origin` 'subagent-report', `from` the subagent's name as its subagent events name
  *                    it and `fromTool` the call that spawned it, once per completion, live and replayed.
@@ -727,6 +729,9 @@
  *                    (src/delivery-receipt.js): once, after its userMessage, from the process that takes it; none when
  *                    every process the engine wrote it to exited before taking it. A held message has its userMessage
  *                    without `held` instead. The page draws nothing for it. Live only.
+ *   userMessageRecorded   (Codex) { clientId, messageId }: Codex recorded the message sent under `clientId` as
+ *                    `messageId`, once for each. The page gives that id to the message's row (bookmarks and rewinding
+ *                    go by it) and adds no row. Live only.
  *   userMessageWithdrawn   the message `messageId` will not be taken up, and its row goes, once for each: `reason`
  *                    'takenBack' after takeBack() (Remove from queue, and Edit, whose words the page puts back in the
  *                    message box) or when the program cancelled it, 'discarded' when the program dropped it after an
@@ -1046,6 +1051,9 @@
  *                    with no folder resolves at once with a turnEnd whose reason is 'error' and whose error is
  *                    { kind: 'unavailable', message: sendBlocked(), noFolder: true }; nothing reaches Codex or the
  *                    page's log, and its sendNotice() resolves with null.
+ *                    Codex's first message of a conversation takes `extra.threadName`, the name given to it before it
+ *                    had a thread (a renamed standby conversation): the engine names the thread with it, and gives the
+ *                    title, before the message shows.
  *                    Codex's lists `extra.files` before the words as Codex's own page does (mapper.js filesHead):
  *                    files and selections under "# Files mentioned by the user:", then a long paste the page wrote
  *                    ("Pasted text.txt" in an attachments/<new id>/ folder, src/engines/codex/pasted.js) under "# Files
