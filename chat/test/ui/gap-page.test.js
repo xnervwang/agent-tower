@@ -568,6 +568,8 @@ test('in high contrast the context ring and a supervisor\'s marked sentences sta
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned \{\s*border-width: 1px 1px 1px 3px;/,
     'your pinned message keeps its frame, as your messages in the log keep theirs');
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::before \{\s*top: -9px;/, 'the strip over it starts above the frame');
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #pinned \{\n\s*box-shadow: 0 2px 8px var\(--vscode-widget-shadow, rgba\(0, 0, 0, 0\.3\)\), 0 0 0 5px var\(--page-bg\);/,
+    'no row scrolling under the pinned message shows past its round corners');
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::after \{\s*top: calc\(100% \+ 1px\);/, 'the band under it below the frame');
   assert.match(PANEL, /<button id="send" class="send-btn empty" type="submit"/, 'dimmed before the page script has run');
   assert.match(PAGE, /sendBtn\.classList\.toggle\('empty', !typed\);/);

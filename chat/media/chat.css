@@ -6827,6 +6827,11 @@ body:not([data-agent="Codex"]) #pinned {
   border-bottom-width: 0;
   border-radius: var(--at-radius);
 }
+/* Nor do the rows scrolling under it show past its round corners: under its shadow, a ring of the page's background
+   as wide as the corners leave room (a 12px corner leaves at most 5px). */
+body:not([data-agent="Codex"]) #pinned {
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3)), 0 0 0 5px var(--page-bg);
+}
 /* A high contrast theme keeps its frame, as your messages in the log keep theirs, and the strip over it and the band
    under it start outside the frame again. */
 body.vscode-high-contrast:not([data-agent="Codex"]) #pinned {
