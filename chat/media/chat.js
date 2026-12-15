@@ -3284,6 +3284,15 @@
     c.append(el('span', 'diff-sign', r.k === ' ' ? '' : r.k), el('span', 'diff-text', r.t));
     return c;
   }
+  /* The row naming a file of a change of several files ("Update <path>"), its path written as the Claude Code panel
+     writes a file it edits: relative to the conversation's folder when it is in it, else in full; the hover shows the
+     whole path. */
+  function fileHead(r) {
+    const text = String(r.t || '');
+    const row = el('div', 'diff-row d-file', inFolder(text));
+    if (row.textContent !== text) row.title = text;
+    return row;
+  }
   function splitRows(change, numbered) {
     const out = [];
     const pair = (left, right) => { const row = el('div', 'diff-split'); row.append(diffCell(left, 'left', numbered), diffCell(right, 'right', numbered)); out.push(row); };
@@ -3300,7 +3309,7 @@
       }
       i++;
       if (r.k === '~') out.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`));
-      else if (r.k === 'f') out.push(el('div', 'diff-row d-file', r.t));
+      else if (r.k === 'f') out.push(fileHead(r));
       else if (r.k === '@') out.push(el('div', 'diff-row d-hunk', r.t || ''));
       else pair(r, r);
     }
@@ -3313,7 +3322,7 @@
     if (split) rows.push(...splitRows(change, numbered));
     else for (const r of change.rows) {
       if (r.k === '~') { rows.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`)); continue; }
-      if (r.k === 'f') { rows.push(el('div', 'diff-row d-file', r.t)); continue; }
+      if (r.k === 'f') { rows.push(fileHead(r)); continue; }
       if (r.k === '@') { rows.push(el('div', 'diff-row d-hunk', r.t || '')); continue; }
       const row = el('div', `diff-row ${r.k === '+' ? 'd-add' : r.k === '-' ? 'd-del' : 'd-ctx'}`);
       if (numbered) row.append(el('span', 'diff-n', String((r.k === '-' ? r.o : r.n) || '')));
