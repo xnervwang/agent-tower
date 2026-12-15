@@ -150,7 +150,8 @@ function noteSent(dir, key, now) {
     });
   } catch (_) { /* a repeat is then not caught */ }
 }
-/* Records a message sent for the user, which steward-relay.py shows another supervisor about to send one. */
+/* Records a message sent for the user, kept SENDS_KEEP_MS, as Claude Code Plus records them. Only a conversation's lead
+   sends it messages, so no other supervisor's message is held back for one. */
 function noteSend(dir, to, steward, title, text, now) {
   try {
     withLock(path.join(dir, SENDS_FILE), () => {
