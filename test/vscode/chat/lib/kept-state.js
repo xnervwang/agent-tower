@@ -18,28 +18,51 @@ const PARTS = { [VIEWS[0]]: '#workbench\\.parts\\.sidebar', [VIEWS[1]]: '#workbe
 const TAB_WORDS = 'Words in a tab, kept across a restart.';
 const SIDE_WORDS = 'Words in the sidebar, kept across a restart.';
 
-/* What a page shows of the list of the user's messages, and whether it is the page marked before the restart. */
+/*
+ * What a page shows of the list of the user's messages, and whether it is the page marked before the restart. The
+ * page's HTML has the box and the conversation's id before its scripts have run, and a key pressed in the box then
+ * does nothing; `status` is set once they have run and the host has answered the page's 'ready' with the conversation
+ * (media/chat.js applyHead). `saved` is whether the page's saved state has its list open (media/view-state.js), read
+ * only from a page whose scripts have run, which take the VS Code API object first.
+ */
 function look() {
   const o = document.getElementById('outline');
   const b = document.getElementById('navBtn');
+  const conversation = document.body.dataset.conversation || '';
+  const status = document.body.dataset.status || '';
+  const own = status && window.ViewState && typeof window.ChatVsCodeApi === 'function'
+    ? window.ViewState.own(window.ChatVsCodeApi().getState(), conversation, document.body.dataset.agent || 'OpenCode') : {};
   return { open: !!o && !o.hidden, button: !!b && !b.hidden, pressed: b ? b.getAttribute('aria-pressed') : null,
-    box: (document.getElementById('input') || {}).value, conversation: document.body.dataset.conversation || '', marked: window.__keptMark === true };
+    box: (document.getElementById('input') || {}).value, conversation, status, saved: own.outline === true,
+    users: document.querySelectorAll('#log .msg.user').length, replies: document.querySelectorAll('#log .msg.reply').length,
+    marked: window.__keptMark === true };
 }
 
-/* t: { page, call, ext, check, shot, until, sleep, hostUp } */
+/* t: { page, call, ext, check, shot, until, hostUp } */
 async function run(t) {
-  const { page, call, ext, check, shot, until, sleep, hostUp } = t;
+  const { page, call, ext, check, shot, until, hostUp } = t;
   const state = () => ext('return api.test.sidebar();').catch(() => null);
-  /* The chat page of conversation `id`, whichever frame it is in. */
+  /* The chat page of conversation `id`, whichever frame it is in, once its scripts have run (look). */
   const pageOf = async (id) => {
     for (const f of page.frames()) {
-      try { if (await f.evaluate((x) => !!document.getElementById('input') && document.body.dataset.conversation === x, id)) return f; } catch (_) { /* not ready */ }
+      try { if (await f.evaluate((x) => !!document.getElementById('input') && document.body.dataset.conversation === x && !!document.body.dataset.status, id)) return f; } catch (_) { /* not ready */ }
     }
     return null;
   };
   const shown = (id, ms = 30000) => until(() => pageOf(id), ms);
-  const answered = (f, word) => until(() => f.evaluate((w) => (document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .msg')].some((m) => m.innerText.includes(w))) || null, word).catch(() => null), 30000);
-  const sendIn = async (f, word) => { await f.fill('#input', `Reply with only the word ${word}.`); await f.press('#input', 'Enter'); return answered(f, word); };
+  /* The fake backend answers "Reply with only the word <word>." with the word alone. The user's own message holds the
+     word too, so only a reply counts: the turn has run once a reply with the word is there and the page is idle. */
+  const answered = (f, word) => until(() => f.evaluate((w) => (document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .msg.reply')].some((m) => m.innerText.includes(w))) || null, word).catch(() => null), 30000);
+  const sendIn = async (f, word) => {
+    await f.fill('#input', `Reply with only the word ${word}.`);
+    await f.press('#input', 'Enter');
+    const ran = await answered(f, word);
+    check(!!ran, 'its turn runs', ran || await f.evaluate(look).catch(() => null));
+    return !!ran;
+  };
+  /* What the page shows once it has drawn its rows: the button comes with the first one, in the same pass that opens
+     the list or leaves it closed as the page's saved state has it (media/chat.js renderSide). */
+  const drawn = (f) => until(async () => { const l = await f.evaluate(look); return l.button ? l : null; }, 10000);
   const inSidebar = async (other) => {
     await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
     return until(async () => { const s = (await state()) || {}; return s.current && s.current !== other ? s.current : null; }, 20000);
@@ -53,20 +76,19 @@ async function run(t) {
   const fa = a ? await shown(a) : null;
   check(!!fa, 'a conversation starts in the sidebar', await state());
   if (!fa) return;
-  check(!!(await sendIn(fa, 'alpha')), 'its turn runs');
+  await sendIn(fa, 'alpha');
   await fa.click('#navBtn');
-  const openA = await until(async () => { const l = await fa.evaluate(look); return l.open ? l : null; }, 5000);
-  check(!!openA, 'the list of your messages opens in it', openA);
-  /* The next conversation comes by a command, so nothing is clicked in this page, which keeps its list open. */
-  await sleep(800);
+  /* The page saves its list open as it opens it (media/chat.js keep). The next conversation comes by a command, so
+     nothing is clicked in this page, which keeps its list open. */
+  const openA = await until(async () => { const l = await fa.evaluate(look); return l.open && l.saved ? l : null; }, 5000);
+  check(!!openA, 'the list of your messages opens in it', openA || await fa.evaluate(look).catch(() => null));
   const b = await inSidebar(a);
   const fb = b ? await shown(b) : null;
   check(!!fb, 'another conversation takes the sidebar', await state());
   if (!fb) return;
-  check(!!(await sendIn(fb, 'beta')), 'its turn runs');
-  await sleep(1000);
-  const inB = await fb.evaluate(look);
-  check(inB.button && !inB.open && inB.pressed === 'false', 'its list of your messages is not open: the one the conversation before left open stays with that one', inB);
+  await sendIn(fb, 'beta');
+  const inB = await drawn(fb);
+  check(!!inB && !inB.open && inB.pressed === 'false', 'its list of your messages is not open: the one the conversation before left open stays with that one', inB || await fb.evaluate(look).catch(() => null));
   await shot('kept-01-sidebar-next', { features: ['sidebar state per conversation'], part,
     expect: 'The side bar shows a conversation with the user\'s message "Reply with only the word beta." and the reply "beta"; no list of the user\'s messages is open over the page.' });
   await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
@@ -76,26 +98,31 @@ async function run(t) {
   if (!row) return;
   await row.click();
   const fa2 = await until(async () => (((await state()) || {}).current === a ? pageOf(a) : null), 20000);
-  await sleep(1500);
-  const backA = fa2 ? await fa2.evaluate(look) : null;
-  check(!!backA && backA.open, 'back in the first conversation, its own list is open again', backA);
+  const backA = fa2 ? await drawn(fa2) : null;
+  check(!!backA && backA.open, 'back in the first conversation, its own list is open again', backA || (fa2 ? await fa2.evaluate(look).catch(() => null) : null));
   await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
 
   // K2. Words not sent in a tab and in the sidebar, then the extension host alone restarts.
   await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
-  const tabPage = await until(async () => { for (const f of page.frames()) { try { const l = await f.evaluate(look); if (l.conversation && l.box !== undefined && l.conversation !== a && l.conversation !== b) return { f, id: l.conversation }; } catch (_) { /* not ready */ } } return null; }, 30000);
+  const tabPage = await until(async () => { for (const f of page.frames()) { try { const l = await f.evaluate(look); if (l.conversation && l.status && l.conversation !== a && l.conversation !== b) return { f, id: l.conversation }; } catch (_) { /* not ready */ } } return null; }, 30000);
   check(!!tabPage, 'a new conversation opens in a tab');
   if (!tabPage) return;
-  check(!!(await sendIn(tabPage.f, 'restart')), 'its turn runs');
+  await sendIn(tabPage.f, 'restart');
   await tabPage.f.fill('#input', TAB_WORDS);
   const s = await inSidebar('');
   const fside = s ? await shown(s) : null;
   check(!!fside, 'and another in the sidebar beside it', await state());
   if (!fside) return;
-  check(!!(await sendIn(fside, 'side')), 'its turn runs');
+  await sendIn(fside, 'side');
   await fside.fill('#input', SIDE_WORDS);
-  /* Each page saves its draft a moment after the last key; the pages from before the restart are marked. */
-  await sleep(1500);
+  /* Each page saves its draft 300 ms after the last key and tells its panel, which puts it in the window's record of
+     drafts in the extension's global state (chat/src/host/kept-drafts.js); the pages after the restart take theirs
+     from there. The extension host hands a change of its global state to the window at once, ahead of the restart
+     asked for below. The pages from before the restart are marked. */
+  await until(async () => {
+    const d = await ext('return [api.test.keptDraft(arg[0]), api.test.keptDraft(arg[1])];', [tabPage.id, s]).catch(() => null);
+    return d && d[0] === TAB_WORDS && d[1] === SIDE_WORDS ? d : null;
+  }, 10000);
   for (const f of [tabPage.f, fside]) await f.evaluate(() => { window.__keptMark = true; }).catch(() => {});
   const t0 = Date.now();
   await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.restartExtensionHost"), 200); return true;').catch(() => {});
