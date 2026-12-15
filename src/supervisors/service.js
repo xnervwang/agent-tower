@@ -13,9 +13,10 @@
  * deps:
  *   dir                  the folder of the supervisors' table
  *   sessions()           the session table: [{ key, sourceId, sessionId, label, title, cwd, activity, running, waitingFor,
- *                        lastUserAt, lastActiveAt, plan, open, supervises }], `key` as src/supervisors/keys.js makes it,
- *                        `activity` working, background, waiting or stopped, `plan` the plan file, `open` whether a
- *                        window shows it, `supervises` whether its source gives it the supervisor's tools
+ *                        lastUserAt, lastActiveAt, createdAt, plan, open, supervises }], `key` as src/supervisors/keys.js
+ *                        makes it, `activity` working, background, waiting or stopped, `createdAt` when it started as its
+ *                        source lists it (0 when not known), `plan` the plan file, `open` whether a window shows it,
+ *                        `supervises` whether its source gives it the supervisor's tools
  *   actsFor(key)         whether this place acts for supervisor `key`: takes its requests, sends its notices and keeps
  *                        its switches; in a window, whether the window shows it
  *   deliver(key, text, opts), rename(key, title, by), close(key, confirmed), resume(key, text), open(asker, folder, text, opts),
@@ -36,6 +37,7 @@ const leads = require('./leads');
 const keys = require('./keys');
 const relay = require('./relay');
 const notices = require('./notices');
+const { withEnd } = require('../../chat/src/notices');
 
 /* How long a supervisor no window shows keeps its leads. */
 const DEAD_AFTER_MS = 10 * 60000;
@@ -133,9 +135,9 @@ function create(deps) {
   const visible = () => sessions.filter((c) => c.open);
 
   /* Keeps the switches of the supervisors this place acts for: All manages every conversation a window shows, and New
-     conversations takes in each one that was not listed when it was turned on. Under All a conversation no window has
-     shown for GONE_MS leaves the list, whoever put it there before All was on; one not seen since this place started
-     has that long from the start, while the sources list theirs. */
+     conversations takes in each one that started after it was turned on (`createdAt`) and was not listed then. Under
+     All a conversation no window has shown for GONE_MS leaves the list, whoever put it there before All was on; one not
+     seen since this place started has that long from the start, while the sources list theirs. */
   const syncSwitches = () => {
     const at = now();
     for (const [s, t] of Object.entries(table.read(dir))) {
@@ -156,6 +158,9 @@ function create(deps) {
         for (const c of visible()) {
           const k = c.key;
           if (k === s || before.has(k) || skip.has(k) || former.has(k) || t.manages.includes(k)) continue;
+          /* New means started since the switch was turned on, as its source says: an older one first shown now is not,
+             nor one whose start is not known yet. */
+          if (!(Number(c.createdAt) >= t.newSince)) continue;
           const r = tick(s, k, { byNew: true });
           if (r.outcome === 'ticked') say(`supervisor ${s}: New conversations added ${who(k)}`);
         }
@@ -223,8 +228,8 @@ function create(deps) {
     return r.outcome === 'ticked' ? true : (r.outcome === 'full' && table.manages(table.read(dir), s, key)) || r.reason || false;
   };
 
-  /* The notice text for supervisor `s`. */
-  const notice = (s, text) => Promise.resolve(deps.deliver(s, text)).catch(() => ({ outcome: 'notReceived', reason: 'it could not be delivered' }));
+  /* The notice text for supervisor `s`, or for a conversation `s`, ending with the line that says where it stops. */
+  const notice = (s, text) => Promise.resolve(deps.deliver(s, withEnd(text))).catch(() => ({ outcome: 'notReceived', reason: 'it could not be delivered' }));
   /* A supervisor is told when it takes a conversation over from another lead, or as the user chose; not for the first
      lead a conversation is given. */
   const TOLD_WHY = new Set(['takeover', 'panel', 'handover', 'dead', 'dropped', 'archived']);

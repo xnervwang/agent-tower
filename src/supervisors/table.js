@@ -59,9 +59,9 @@
  * for a supervisor with "all" on, since every other supervisor's list is all ticked.
  *
  * "newSince" is there while "New conversations" is on: the supervisor's window adds to its list each conversation that
- * starts after that time, except supervisors and the ones in "newSkip", which were unticked while the switch was on.
- * Another agent's conversation has no start time this extension can read, so one counts as new when it was not among
- * "newBefore", that agent's conversations listed when the switch was turned on.
+ * starts after that time, as its source lists it, except supervisors and the ones in "newSkip", which were unticked
+ * while the switch was on, and those in "newBefore", the conversations listed when the switch was turned on. Claude
+ * Code Plus puts only other agents' conversations there and reads a Claude Code conversation's start from its transcript.
  *
  * "byNew" holds the conversations that "New conversations" put on the list. They are the only ones the supervisor may
  * move to another supervisor without the user's request (steward-relay.py --transfer --auto). A

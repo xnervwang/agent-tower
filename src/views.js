@@ -1668,7 +1668,8 @@ function create(host, opts = {}) {
         view: opts.supervisorPanel !== false, front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
         procsOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.procs) ? r.procs : []; },
         workOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.work) ? r.work : undefined; },
-        archivedOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return !!(r && r.archived); } }));
+        archivedOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return !!(r && r.archived); },
+        createdOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && r.createdAt) || 0; } }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
   claimTab(true);

@@ -21,8 +21,10 @@ const H = 60 * MIN;
 const T0 = Date.UTC(2026, 0, 15, 9, 0, 0);
 const BUILD = { title: 'Wait for the nightly build', state: 'waiting', waitingOn: 'build', note: 'CI run on main' };
 const HEAD = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n';
+const { NOTICE_END, splitEnd } = require('../../src/notices');
 const TAIL = '\nFor each of these: if a command can tell when the wait is over, ask the conversation to start one background command that exits then. If none can, ask it to check once now. If the row waits for a person to act, leave it.'
-  + '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the user, reply with exactly [[quiet]] or a single dash.';
+  + '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the user, reply with exactly [[quiet]] or a single dash.'
+  + `\n${NOTICE_END}`;
 
 const FIRST_A = `- "Two" (opencode:${A}) has been idle for 31 minutes, since 09:00 UTC, and row 2 of its plan, "Wait for the nightly build", `
   + 'waits on the build: "CI run on main". No background command, subagent, opencode run or detached command of its own is running to wake it.';
@@ -313,7 +315,8 @@ test('a second check while one runs gets the same result, and a store that canno
 
 test('the notice ends in its lead\'s own words: steward-peek.py and [[quiet]] for a Claude Code lead, supervise_peek and a dash for another', () => {
   const { noticeText: text } = require('../../src/host/unwatched');
-  const claude = text(['- a line']), other = text(['- a line'], true);
+  const claude = splitEnd(text(['- a line']))[0], other = splitEnd(text(['- a line'], true))[0];
+  assert.ok(text(['- a line']).endsWith(`\n${NOTICE_END}`), 'and its last line says where it stops');
   assert.match(claude, /steward-peek\.py only if you need its latest reply\. If none of it needs the user, reply with exactly \[\[quiet\]\] or a single dash\.$/);
   assert.match(other, /Read one with supervise_peek only if you need its latest reply\. If none of it needs the user, reply with a single dash\.$/);
   assert.equal(/steward-peek|\[\[quiet\]\]/.test(other), false);
@@ -337,7 +340,7 @@ test('a Codex conversation\'s line names codex exec runs, not opencode runs, and
       assert.ok(sees ? text.includes('No background command, subagent, codex exec run or detached command of its own is running to wake it.')
         : text.includes('Agent Tower cannot see detached commands or codex exec runs on macOS'), text);
       assert.ok(!text.includes('opencode run'), text);
-      assert.ok(text.endsWith('\nRead one with supervise_peek only if you need its latest reply. If none of it needs the user, reply with a single dash.'), text);
+      assert.ok(text.endsWith(`\nRead one with supervise_peek only if you need its latest reply. If none of it needs the user, reply with a single dash.\n${NOTICE_END}`), text);
       assert.ok(!text.includes('steward-peek.py') && !text.includes('[[quiet]]'), text);
     } finally { h.done(); }
   }

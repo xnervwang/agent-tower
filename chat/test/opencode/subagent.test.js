@@ -29,7 +29,8 @@ function setup(t, script, version, more = {}) {
   if (!more.root) t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const starter = fakeStarter(script, more.extra || []);
   const calls = [];
-  const execFile = more.execFile || ((file, args, opts, cb) => { calls.push(args); cb(new Error('not expected')); });
+  /* `opencode debug paths` names OpenCode's database, for when the user last wrote (user-times.js): not a question about sessions. */
+  const execFile = more.execFile || ((file, args, opts, cb) => { if (!(args[0] === 'debug' && args[1] === 'paths')) calls.push(args); cb(new Error('not expected')); });
   const oc = createOpenCode({
     root,
     findOpenCode: () => ({ path: '/fake/bin/opencode', version }),
@@ -137,6 +138,7 @@ test('2.x: sessions nobody here has seen are looked up once with `opencode api -
   const B = 'ses_df3c4ce95ffeUPMXgrnL6AjyQW';
   const calls = [];
   const execFile = (file, args, opts, cb) => {
+    if (args[0] === 'debug' && args[1] === 'paths') { cb(new Error('not here')); return; }
     calls.push({ file, args, env: opts.env });
     cb(null, JSON.stringify({ data: [{ id: A }, { id: B, parentID: A }], cursor: {} }), '');
   };
@@ -157,7 +159,7 @@ test('a subagent session another window recorded stays out of the list; 1.x is n
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-sub-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, 'opencode-sessions.json'), JSON.stringify({ format: 1, parents: { ses_df3c4ce95ffeUPMXgrnL6AjyQW: 'ses_df3c3e455ffe3KZVShQ00LZ15D' } }));
-  const v2 = setup(t, 'v2-load.jsonl', V2, { root, execFile: (f, a, o, cb) => { v2calls.push(a); cb(new Error('boom')); } });
+  const v2 = setup(t, 'v2-load.jsonl', V2, { root, execFile: (f, a, o, cb) => { if (!(a[0] === 'debug' && a[1] === 'paths')) v2calls.push(a); cb(new Error('boom')); } });
   const v2calls = [];
   const list = await v2.oc.listSessions();
   assert.equal(list.length, 2, 'the child another window recorded is hidden; the failed lookup leaves the rest');

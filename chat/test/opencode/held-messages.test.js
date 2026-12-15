@@ -126,7 +126,9 @@ test('a message sent while a turn runs is held at once, and its turn takes it up
   await until(() => agents[0].texts(s.id).length === 2, 'the second prompt');
   agents[0].finish(s.id);
   await second;
-  assert.deepEqual(shown(events), [['message', 'First.', ''], ['held', 'Second.', held.messageId], ['queue', held.messageId], ['end', 'endTurn'],
+  const firstId = events.find((e) => e.type === 'userMessage' && e.text === 'First.').messageId;
+  assert.match(firstId, /^sent:/, 'the first, which begins its turn at once, has an id of the engine\'s own as well');
+  assert.deepEqual(shown(events), [['message', 'First.', firstId], ['held', 'Second.', held.messageId], ['queue', held.messageId], ['end', 'endTurn'],
     ['message', 'Second.', held.messageId], ['queue'], ['end', 'endTurn']]);
   assert.deepEqual(view().held, []);
   assert.deepEqual(view().items.filter((it) => it.kind === 'user').map((it) => [it.text, it.messageId]), [['First.', undefined], ['Second.', undefined]],

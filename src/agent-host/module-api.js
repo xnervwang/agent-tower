@@ -8,8 +8,9 @@
  * send(), onEvent(), windows() and log():
  *
  *   sessions()             the session table of src/supervisors/service.js: [{ key, sourceId, sessionId, engine, label,
- *                          title, cwd, activity, running, waitingFor, lastUserAt, lastActiveAt, plan, open, shown,
- *                          supervises }]. `key` as src/supervisors/keys.js makes it, OpenCode's with the source id in
+ *                          title, cwd, activity, running, waitingFor, lastUserAt, lastActiveAt, createdAt, plan, open,
+ *                          shown, supervises }], `createdAt` as the engine's list has it, 0 until it lists the
+ *                          conversation. `key` as src/supervisors/keys.js makes it, OpenCode's with the source id in
  *                          use (src/source-ids.js). The conversations the host has open come first, `open` and
  *                          `running`: a message reaches them whether or not a window shows them (`shown`). The others
  *                          come from the engines' lists as stopped; that list is read again in the background once it
@@ -163,6 +164,7 @@ function createModuleApi(inner) {
     const child = (id) => { try { return !!b && typeof b.isChild === 'function' && b.isChild(id) === true; } catch (_) { return false; } };
     const out = [];
     const seen = new Set();
+    const createdOf = new Map(listed.map((r) => [r.id, Number(r.createdAt) || 0]));
     for (const rec of inner.records.values()) {
       const key = keyOf(rec);
       if (!key || child(rec.id)) continue;
@@ -170,8 +172,8 @@ function createModuleApi(inner) {
       const c = rec.conv;
       out.push({ key, sourceId: sourceIdOf(rec.engine), sessionId: rec.id, engine: rec.engine, label: LABELS[rec.engine] || rec.engine,
         title: String(c.title || ''), cwd: String(c.cwd || ''), activity: inner.stateOf(rec), running: true, waitingFor: waitingFor(c),
-        lastUserAt: Number(c.lastUserAt) || 0, lastActiveAt: Number(rec.lastActiveAt) || 0, plan: planOf(rec.engine, rec.id),
-        open: true, shown: rec.clients.size > 0, supervises: true });
+        lastUserAt: Number(c.lastUserAt) || 0, lastActiveAt: Number(rec.lastActiveAt) || 0, createdAt: createdOf.get(rec.id) || 0,
+        plan: planOf(rec.engine, rec.id), open: true, shown: rec.clients.size > 0, supervises: true });
     }
     for (const r of listed) {
       if (seen.has(r.id) || child(r.id)) continue;
@@ -182,7 +184,8 @@ function createModuleApi(inner) {
       const a = (engine === 'codex' && require('../../chat/src/host/codex-listed').activityOfRow(r, now())) || { running: false, activity: 'stopped' };
       out.push({ key, sourceId: sourceIdOf(engine), sessionId: r.id, engine, label: LABELS[engine] || engine, title: String(r.title || ''),
         cwd: String(r.cwd || ''), activity: a.activity, running: a.running, waitingFor: a.waitingFor || null, lastUserAt: Number(r.lastUserAt) || 0,
-        lastActiveAt: Number(r.lastActiveAt) || 0, plan: planOf(engine, r.id), open: false, shown: false, supervises: true });
+        lastActiveAt: Number(r.lastActiveAt) || 0, createdAt: Number(r.createdAt) || 0, plan: planOf(engine, r.id), open: false, shown: false,
+        supervises: true });
     }
     return out;
   }
