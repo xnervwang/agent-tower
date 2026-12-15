@@ -6,11 +6,11 @@
 /*
  * A tool call's input or output opened in an editor, as the Claude Code panel opens one: a read-only document named
  * after the call, with a few letters that tell two apart, its text as the page has it. One of a single line, or a
- * command, is in WRAPPED_TEXT, a plain text whose lines wrap (package.json configurationDefaults), as the panel's
- * claude-wrapped-text is.
+ * command, opens with its lines wrapped, as the panel's claude-wrapped-text does: the editor's word wrap is turned on
+ * for it when the setting has it off. A language with configurationDefaults of its own would do the same for every
+ * such editor, but VS Code then registers none of this extension's settings.
  */
 const SCHEME = 'agent-tower-content';
-const WRAPPED_TEXT = 'agentTower.wrappedText';
 /* The documents kept to open again, the latest first out. */
 const KEPT = 200;
 const MAX = 2000000;
@@ -36,12 +36,13 @@ async function openContent(vscode, { title, text, command = false, subscriptions
   texts.set(id, body);
   while (texts.size > KEPT) texts.delete(texts.keys().next().value);
   const name = `${String(title || 'Agent Tower').replace(/[\\/]/g, ' ').slice(0, 80)} (${id})`;
-  let doc = await ws.openTextDocument(vscode.Uri.from({ scheme: SCHEME, path: `/${name}`, query: id }));
-  if (doc.languageId === 'plaintext' && wraps(body, command) && vscode.languages && typeof vscode.languages.setTextDocumentLanguage === 'function') {
-    doc = await vscode.languages.setTextDocumentLanguage(doc, WRAPPED_TEXT);
-  }
+  const doc = await ws.openTextDocument(vscode.Uri.from({ scheme: SCHEME, path: `/${name}`, query: id }));
   await w.showTextDocument(doc, { preview: true });
+  if (wraps(body, command) && typeof ws.getConfiguration === 'function' && vscode.commands && typeof vscode.commands.executeCommand === 'function') {
+    const wrap = ws.getConfiguration('editor', doc.uri).get('wordWrap', 'off');
+    if (wrap === 'off') await Promise.resolve(vscode.commands.executeCommand('editor.action.toggleWordWrap')).catch(() => {});
+  }
   return true;
 }
 
-module.exports = { openContent, wraps, SCHEME, WRAPPED_TEXT };
+module.exports = { openContent, wraps, SCHEME };
