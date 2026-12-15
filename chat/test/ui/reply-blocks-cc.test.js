@@ -103,3 +103,9 @@ test('a message waiting in the queue on a Claude Code or OpenCode page is a shad
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\):not\(\.vscode-high-contrast\):not\(\[data-off~="userMessageEdge"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer, \.supervisor\) \{\n\s*--own-bg: color-mix\(in srgb, var\(--own\) 18%, var\(--page-bg\)\);\n\}/);
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer\) > \.queued-state \{\n\s*top: 8px;\n\s*right: 12px;\n\s*line-height: 18px;\n\}/);
 });
+
+test("a running call on a Claude Code or OpenCode page has no word, Run in background is link-coloured words at the row's end, and on a Claude Code page the dot is orange", () => {
+  assert.match(PAGE, /else if \(item\.state === 'running' && AGENT !== 'Codex'\) entry\.state\.textContent = '';/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tool-head \.tool-act\.tool-bg \{\n\s*order: 9;\n\s*padding: 0 4px;\n\s*font-size: 12px;\n\s*color: var\(--vscode-textLink-foreground\);\n\s*border: none;\n\}/);
+  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.tool\.tl\.state-running:not\(\.waiting, \.asking\)::before \{\n\s*background: #d97757;\n\s*box-shadow: 0 0 0 2\.5px rgb\(217 119 87 \/ 0\.35\);/);
+});
