@@ -281,6 +281,6 @@ test('a Codex conversation\'s claude -p workers and claude --bg sessions go into
     claudeBg: [{ pid: 8, command: 'claude --bg run', startedAt: 6, name: '', job: 'job42' }] }, { engine: true });
   assert.deepEqual(m.claudeWorkers.map((e) => [e.kind, e.pid, e.title, e.command, e.stop]), [['claudeWorker', 7, 'Fix tests', 'claude -p hi', 'engine']]);
   assert.deepEqual(m.claudeBg.map((e) => [e.kind, e.pid, e.job, e.stop]), [['claudeBg', 8, 'job42', 'engine']]);
-  const sub = mapOf({ title: 'c', background: [] }, null, { subagents: [{ id: 's1', title: 'worker', threadTitle: 'Look into the parser', dot: 'waiting' }] });
+  const sub = mapOf({ title: 'c', background: [] }, null, { subagents: [{ id: 's1', title: 'worker', name: 'Look into the parser', dot: 'waiting' }] });
   assert.equal(sub.subagents[0].threadTitle, 'Look into the parser');
 });

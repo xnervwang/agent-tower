@@ -143,9 +143,8 @@ test('a queued Codex message\'s Steer is in words, its Edit message and Turn off
   assert.match(PAGE, /const steer = queueButton\('queue-steer', 'arrow-up', W\.steer, [^\n]*\n\s*steer\.append\(el\('span', 'queue-steer-text', 'Steer'\)\);\n\s*steer\.setAttribute\('aria-label', 'Steer'\);/);
   assert.doesNotMatch(PAGE, /queueButton\('queue-edit'/, 'no Edit button on the row');
   assert.match(PAGE, /edit\.append\(icon\('edit'\), el\('span', 'menu-name', T\.QUEUE_WORDS\.edit\)\);/);
-  assert.match(PAGE, /mode\.querySelector\('\.menu-name'\)\.textContent = steering \? 'Turn on queueing' : T\.QUEUE_WORDS\.turnOff;/);
-  assert.match(PAGE, /const follow = busy && typed \? \(composerSet\.followUp === 'steer' \? 'Steer' : 'Queue'\) : '';/);
-  assert.match(PAGE, /sendBtn\.title = follow;\n\s*sendBtn\.setAttribute\('aria-label', follow\);/);
+  assert.match(PAGE, /mode\.querySelector\('\.menu-name'\)\.textContent = steering \? T\.QUEUE_WORDS\.turnOn \|\| 'Turn on queueing' : T\.QUEUE_WORDS\.turnOff;/);
+  assert.match(PAGE, /if \(AGENT === 'Codex' && caps\.queue\) sendBtn\.setAttribute\('aria-label', busy && typed \? \(composerSet\.followUp === 'steer' \? 'Steer' : 'Queue'\) : 'Send'\);/, 'its name, not its hover');
   assert.match(PAGE, /followUp: m\.followUp === 'steer' \? 'steer' : 'queue' \};/);
   assert.match(CSS, /\.chip-act\.queue-steer \{\n\s*width: auto;/);
 });

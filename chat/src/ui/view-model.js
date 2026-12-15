@@ -714,9 +714,9 @@ function questionWait(ev) {
   }
   if (typeof ev.server === 'string' && ev.server.trim()) out.server = ev.server.trim().slice(0, 200);
   if (out.server && typeof ev.serverTitle === 'string' && ev.serverTitle.trim()) out.serverTitle = ev.serverTitle.trim().slice(0, 200);
-  /* `method`: the request of the agent's program the question came from (Codex's item/tool/requestUserInput or
-     mcpServer/elicitation/request), which picks its chime (chimeOf). */
-  if (typeof ev.method === 'string' && ev.method.trim()) out.method = ev.method.trim().slice(0, 100);
+  /* `source`: the request of Codex's program the question came from, 'requestUserInput' or 'elicitation' (an MCP
+     server's form), which picks its chime (chimeOf). */
+  if (ev.source === 'requestUserInput' || ev.source === 'elicitation') out.source = ev.source;
   return out;
 }
 
@@ -2181,7 +2181,7 @@ function head(s) {
    question that asks to approve an MCP tool's call too, is a question, and an MCP server's form or an approval is not. */
 function chimeOf(it, engine) {
   if (it.kind !== 'question') return 'permission';
-  if (engine === 'codex' && it.method) return it.method === 'item/tool/requestUserInput' ? 'question' : 'permission';
+  if (engine === 'codex' && it.source) return it.source === 'requestUserInput' ? 'question' : 'permission';
   return it.approval ? 'permission' : 'question';
 }
 

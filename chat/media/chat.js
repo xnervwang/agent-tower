@@ -5792,20 +5792,9 @@
     stopBtn.hidden = !busy;
     sendBtn.hidden = busy && !typed;
     sendBtn.classList.toggle('empty', !typed);
-    /* While a Codex turn runs, the send button says what a message does then, as Codex's own names it: Queue, or Steer
-       when messages join the turn in progress. */
-    if (AGENT === 'Codex' && caps.queue) {
-      const follow = busy && typed ? (composerSet.followUp === 'steer' ? 'Steer' : 'Queue') : '';
-      if (follow) {
-        if (!sendBtn.dataset.idleTitle) sendBtn.dataset.idleTitle = sendBtn.title;
-        sendBtn.title = follow;
-        sendBtn.setAttribute('aria-label', follow);
-      } else if (sendBtn.dataset.idleTitle) {
-        sendBtn.title = sendBtn.dataset.idleTitle;
-        delete sendBtn.dataset.idleTitle;
-        sendBtn.setAttribute('aria-label', 'Send');
-      }
-    }
+    /* While a Codex turn runs, the send button is named for what a message does then, as Codex's own names it: Queue,
+       or Steer when messages join the turn in progress; its hover stays. */
+    if (AGENT === 'Codex' && caps.queue) sendBtn.setAttribute('aria-label', busy && typed ? (composerSet.followUp === 'steer' ? 'Steer' : 'Queue') : 'Send');
   }
 
   /* A WebSearch call's pages in its row's body (P.searchHits): a link by its title and the site beside it, the first
@@ -5955,7 +5944,7 @@
     }
     const steering = composerSet.followUp === 'steer';
     const mode = queueMenu.querySelector('.queue-menu-mode');
-    mode.querySelector('.menu-name').textContent = steering ? 'Turn on queueing' : T.QUEUE_WORDS.turnOff;
+    mode.querySelector('.menu-name').textContent = steering ? T.QUEUE_WORDS.turnOn || 'Turn on queueing' : T.QUEUE_WORDS.turnOff;
     mode.title = steering ? 'Messages sent while Codex works wait for the turn to end (agentTower.chat.codex.followUpQueueMode: queue)'
       : 'Messages sent while Codex works join the turn in progress (agentTower.chat.codex.followUpQueueMode: steer)';
     queueMenu.hidden = false;

@@ -280,9 +280,9 @@ test('the page draws questions left in a reply as a question card, sends a pick 
 
 test('a Codex conversation chimes for its new requests alone, by the request they came from, as Codex Plus does', () => {
   const codex = [{ type: 'ui.agent', engine: 'codex' }, ...begin];
-  const form = { type: 'question', requestId: 'f1', message: 'docs: Fill in the form', schema: PICK, server: 'docs', method: 'mcpServer/elicitation/request', at: 50 };
-  const asksApproval = { ...mcpApproval, requestId: 'u1', method: 'item/tool/requestUserInput', at: 60 };
-  const ask = { ...plain, requestId: 'u2', method: 'item/tool/requestUserInput', at: 70 };
+  const form = { type: 'question', requestId: 'f1', message: 'docs: Fill in the form', schema: PICK, server: 'docs', source: 'elicitation', at: 50 };
+  const asksApproval = { ...mcpApproval, requestId: 'u1', source: 'requestUserInput', at: 60 };
+  const ask = { ...plain, requestId: 'u2', source: 'requestUserInput', at: 70 };
   const cmd = { type: 'permission', requestId: 'p1', request: { tool: 'Bash', title: 'Run ls' }, at: 80 };
   const before = headAt(codex);
   assert.equal(C.chimeKind(before, headAt([...codex, form]), 'Codex'), 'permission', 'an MCP server\'s form chimes as an approval');

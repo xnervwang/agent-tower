@@ -1613,10 +1613,11 @@ ${hl}<script src="${media('kit.js')}"></script>
           .map((r) => ({ pid: Number(r.pid), command: String(r.command || ''), startedAt: Number(r.startedAt) || 0, sessionId: String(r.sessionId || ''), title: String(r.title || '') }));
         const codexExec = (found && Array.isArray(found.codexExec) ? found.codexExec : []).filter(valid)
           .map((d) => ({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0 }));
-        /* A Codex conversation's claude -p workers and claude --bg sessions, with their names and a session's job id. */
+        /* A Codex conversation's claude -p workers and claude --bg sessions (its engine's `workers` and `sessions`),
+           with their names and a session's job id; the map keeps them apart from a Claude Code conversation's own. */
         const claudeOf = (k) => (found && Array.isArray(found[k]) ? found[k] : []).filter(valid)
           .map((d) => ({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0, name: String(d.name || ''), job: String(d.job || '') }));
-        const claudeWorkers = claudeOf('claudeWorkers'), claudeBg = claudeOf('claudeBg');
+        const claudeWorkers = claudeOf('workers'), claudeBg = claudeOf('sessions');
         this.found = { detached: list, runs, codexExec, claudeWorkers, claudeBg };
         this.postMap();
         const count = list.length + runs.length + codexExec.length + claudeWorkers.length + claudeBg.length;

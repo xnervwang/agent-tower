@@ -130,9 +130,10 @@ function sessionOf(b, stops, ended) {
    agent whose conversation it is, which the dialog opens in a tab as Codex Plus does. */
 function codexSubOf(x, stops) {
   const e = entryOf('subagent', { id: x.id, title: x.title, startMs: x.createdMs }, stops);
-  /* `threadTitle`: the thread's own title, which its card's hover starts with where it is not the name. */
+  /* `threadTitle`: the thread's own name (the engine's `name`), which its card's hover starts with where it is not the
+     card's title. */
   return { ...e, dot: SUB_DOTS.includes(x.dot) ? x.dot : 'stopped', lastActiveMs: num(x.lastActiveMs), unseen: x.unseen === true, source: 'codex',
-    ...(str(x.threadTitle, MAX_NAME) ? { threadTitle: str(x.threadTitle, MAX_NAME) } : {}) };
+    ...(str(x.name, MAX_NAME) ? { threadTitle: str(x.name, MAX_NAME) } : {}) };
 }
 const withPid = (v) => objects(v).filter((x) => num(x.pid) > 0);
 
