@@ -3588,8 +3588,23 @@
         entry.menuBtn.setAttribute('aria-haspopup', 'menu');
         entry.menuBtn.setAttribute('aria-expanded', 'false');
         entry.menuBtn.hidden = true;
+        /* Copy message, as Codex's own page has it on your messages, on a Codex page only: its icon, and a check with
+           Copied for a moment once the words are copied. */
+        entry.copyMsgBtn = el('button', 'fork copy-msg');
+        entry.copyMsgBtn.type = 'button';
+        entry.copyMsgBtn.append(icon('copy'));
+        entry.copyMsgBtn.hidden = AGENT !== 'Codex';
+        const copyWords = (words) => { entry.copyMsgBtn.title = words; entry.copyMsgBtn.setAttribute('aria-label', words); };
+        copyWords('Copy message');
+        entry.copyMsgBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          api.postMessage({ type: 'copy', text: (entry.item && entry.item.text) || '' });
+          copyWords('Copied');
+          entry.copyMsgBtn.replaceChildren(icon('check'));
+          setTimeout(() => { copyWords('Copy message'); entry.copyMsgBtn.replaceChildren(icon('copy')); }, 1500);
+        });
         const actions = el('div', 'user-actions');
-        actions.append(entry.editBtn, entry.forkBtn, entry.rewindBtn, entry.menuBtn);
+        actions.append(entry.copyMsgBtn, entry.editBtn, entry.forkBtn, entry.rewindBtn, entry.menuBtn);
         const box = el('div', 'user-box');
         entry.box = box;
         entry.body = el('div', 'bubble');

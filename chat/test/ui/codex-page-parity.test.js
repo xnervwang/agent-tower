@@ -60,3 +60,10 @@ test("Show more and Show less end with a down arrow on a Codex page, turned over
   assert.match(rule('body[data-agent="Codex"] .msg.user .fold-more .codicon, body[data-agent="Codex"] .msg.user .fold-less .codicon'), /display: inline-block;/);
   assert.match(rule('body[data-agent="Codex"] .msg.user .fold-less .codicon'), /transform: rotate\(180deg\);/);
 });
+
+test("on a Codex page your messages have Copy message, its icon alone, which copies the message's words and says Copied, as Codex's own page has it", () => {
+  assert.match(PAGE, /entry\.copyMsgBtn = el\('button', 'fork copy-msg'\);\n\s*entry\.copyMsgBtn\.type = 'button';\n\s*entry\.copyMsgBtn\.append\(icon\('copy'\)\);\n\s*entry\.copyMsgBtn\.hidden = AGENT !== 'Codex';/);
+  assert.match(PAGE, /const copyWords = \(words\) => \{ entry\.copyMsgBtn\.title = words; entry\.copyMsgBtn\.setAttribute\('aria-label', words\); \};\n\s*copyWords\('Copy message'\);/);
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: \(entry\.item && entry\.item\.text\) \|\| '' \}\);\n\s*copyWords\('Copied'\);/);
+  assert.match(PAGE, /actions\.append\(entry\.copyMsgBtn, entry\.editBtn, entry\.forkBtn, entry\.rewindBtn, entry\.menuBtn\);/, 'before Edit message, as there');
+});
