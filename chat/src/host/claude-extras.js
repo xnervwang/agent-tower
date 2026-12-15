@@ -44,7 +44,8 @@
  *     the conversation, whose program's MCP statuses the lists they read come with. `data` is what the call read back;
  *     `error` is { message, code, failure, detail, result } as the engine gave it;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes; the page's answer to the offer
- *     ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog'). Each page that loads tells the engine
+ *     ('claudeAutoAnswer'), to a Continue / Stop card ('claudeRespondDialog') and to "Switch to bypass permissions?"
+ *     ('claudeBypassSwitch', the conversation's answerBypassSwitch()). Each page that loads tells the engine
  *     that pages draw that card (setUserDialogs), so that the programs started after it put it to the user.
  */
 const crypto = require('crypto');
@@ -619,6 +620,14 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         const done = (fields) => { if (!disposed) say({ type: 'claudeOpDone', seq, kind, ...fields }); };
         Promise.resolve().then(() => change(kind, msg)).then((data) => done({ ok: true, data: data === undefined ? null : data }),
           (err) => { log(`a Claude Code dialog's ${kind || 'change'} failed: ${messageOf(err)}`); done({ ok: false, error: errorFor(err) }); });
+        return true;
+      }
+      /* The answer to "Switch to bypass permissions?" (the page's askBypassSwitch). */
+      if (msg.type === 'claudeBypassSwitch') {
+        const answer = typeof msg.answer === 'string' ? msg.answer.slice(0, 40) : '';
+        if (answer && has('answerBypassSwitch')) {
+          Promise.resolve().then(() => conv.answerBypassSwitch(answer)).catch((e) => say({ type: 'note', text: `Couldn't answer Switch to bypass permissions?: ${messageOf(e)}` }));
+        }
         return true;
       }
       if (msg.type === 'claudeRespondDialog') {

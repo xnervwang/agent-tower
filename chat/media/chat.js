@@ -7593,6 +7593,8 @@
     if (!row || row.classList.contains('off')) return;
     closeModeMenu(true);
     if (row.dataset.mode === modeSelect.value) return;
+    /* Claude Code's "Switch to bypass permissions?" comes first while it has that question (claude-extras.js). */
+    if (row.dataset.mode === 'bypassPermissions' && CL && CL.askBypassSwitch(false)) return;
     modeSelect.value = row.dataset.mode;
     modeSelect.dispatchEvent(new Event('change'));
   });
@@ -8337,6 +8339,7 @@
     if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)) {
       const sel = optionSels.mode;
       const next = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
+      if (next === 'bypassPermissions' && CL && CL.askBypassSwitch(true)) { e.preventDefault(); return; }
       if (next) {
         e.preventDefault();
         sel.value = next;
