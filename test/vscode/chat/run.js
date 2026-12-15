@@ -2718,8 +2718,8 @@ async function main() {
         return t ? { label: t.label, name: t.input.uri.path.split("/").slice(2).join("/"), active: t.isActive, column: t.group.viewColumn } : null;`, sessionId);
       const kept = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText }).catch(() => null);
       const pageNow = kept ? await kept.evaluate(() => ({ origin: performance.timeOrigin, box: document.getElementById('input').value })).catch(() => null) : null;
-      check(!!titled && !!named && named.active && named.column === 1 && named.label.includes(titled) && !!pageNow && pageNow.origin === originBefore && pageNow.box === DRAFT,
-        "once its conversation has a title, the tab in front shows it on the page it had: the same performance.timeOrigin, and the draft in its message box", { titled, named, originBefore, pageNow });
+      check(!!titled && !!named && named.active && named.column === 1 && named.label.includes(titled.length > 25 ? `${titled.slice(0, 24)}\u2026` : titled) && !!pageNow && pageNow.origin === originBefore && pageNow.box === DRAFT,
+        "once its conversation has a title, the tab in front shows it, shortened as Claude Code's panel shortens a title, on the page it had: the same performance.timeOrigin, and the draft in its message box", { titled, named, originBefore, pageNow });
       if (kept) await kept.fill('#input', '');
       await ext('return api.test.retitleTabs(false);');
       const reloadTabs = await gapCi.openTabs(reloadCtx, { id: sessionId, text: firstText });

@@ -518,8 +518,6 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 
 ## Limits
 
-When a chat tab's full title does not fit in the tab bar, VS Code cuts off the end of the title and the envelope that follows it and marks a reply you have not read. You can still see the envelope in the **Conversations** sidebar.
-
 ### OpenCode
 
 - With OpenCode 2, you can stop one subagent from its details in the Agent map with **Stop agent**, and stopping the turn leaves its subagents running. With OpenCode 1, a subagent stops only with its turn.

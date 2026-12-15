@@ -13,6 +13,8 @@
  */
 const WORDS = 'Words typed while the first turn runs.';
 const ASK = 'Reply with only the word delta.';
+/* A title as its tab shows it, shortened as Claude Code's panel shortens one (chat/src/host/chat-editor.js tabTitle). */
+const onTab = (t) => (t.length > 25 ? `${t.slice(0, 24)}\u2026` : t);
 
 /* What the page shows of itself: when its document began, the text in its box, and whether it is the page marked. */
 function look() {
@@ -58,7 +60,7 @@ async function run(t) {
     await ext('await api.test.send(arg.id, arg.text); return true;', { id, text: ASK });
     const title = await until(() => ext('const s = api.test.snapshot(arg); return s && s.activity === "stopped" && s.lastReplyAt && s.named ? s.title : null;', id), 60000);
     check(!!title, 'the turn ends and the conversation has a title', await ext('return api.test.snapshot(arg);', id));
-    const labelled = title ? await until(async () => { const x = await tabOf(id); return x && x.label.includes(title) ? x : null; }, 10000) : null;
+    const labelled = title ? await until(async () => { const x = await tabOf(id); return x && x.label.includes(onTab(title)) ? x : null; }, 10000) : null;
     /* The tab would be opened again 300 ms after the conversation changed; a new page has loaded well within this. */
     await sleep(3000);
     const g = await until(() => pageOf(id), 10000);
@@ -69,7 +71,7 @@ async function run(t) {
       "once the first turn ends, the tab shows the conversation's title on the page it had: the same performance.timeOrigin, and the words typed in its box are still there",
       { title, labelled, before, after, builds, opened, now: await tabOf(id) });
     await shot('first-turn-01-titled', { features: ['first turn keeps the page'], part: '#workbench\\.parts\\.editor',
-      expect: `A chat tab named "${ASK}" in front; its page shows that message and the fake reply under it, and the message box at the bottom holds "${WORDS}".` });
+      expect: `A chat tab named "${onTab(ASK)}" in front; its page shows that message and the fake reply under it, and the message box at the bottom holds "${WORDS}".` });
     await g.fill('#input', '').catch(() => {});
 
     // F2. Behind another tab across a reload, then shown: opened again under its title.
@@ -89,7 +91,7 @@ async function run(t) {
     check(!!restored && restored.name === behind.name, 'after a reload the tab is back behind the other one, under the resource it was opened with', { before: behind, after: restored });
     await ext('return api.test.retitleTabs(true);');
     await call('const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg); await vscode.commands.executeCommand("vscode.openWith", x.input.uri, "agentTower.chat.chat", { viewColumn: x.group.viewColumn, preview: false }); return true;', id);
-    const renamed = await until(async () => { const x = await tabOf(id); return x && x.active && x.name === title && x.label.includes(title) ? x : null; }, 30000);
+    const renamed = await until(async () => { const x = await tabOf(id); return x && x.active && x.name === title && x.label.includes(onTab(title)) ? x : null; }, 30000);
     const back = renamed ? await until(async () => { const h = await pageOf(id); return h && await h.evaluate((w) => document.getElementById('log').textContent.includes(w), ASK).catch(() => false) ? h : null; }, 30000) : null;
     check(!!renamed && !!back, "shown, its new page has the conversation so far, and the tab is opened again under the conversation's title, which its resource now carries",
       { renamed, now: await tabOf(id), page: !!back });

@@ -27,6 +27,7 @@ process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
+const { tabTitle } = require('../../src/host/chat-editor');
 test.after(() => extension.deactivate());
 
 const core = {
@@ -117,7 +118,7 @@ test('from VS Code 1.106 the first turn and a rename leave the tab and its page 
   assert.strictEqual(reopenedUnder(t, kept.openedAt, title), undefined, 'the tab is not opened again under its title');
   assert.deepStrictEqual(control.state.closedTabs, [], 'and is not closed');
   assert.strictEqual(kept.panel.htmlSets, 1, "its page's HTML was not set again");
-  assert.ok(kept.panel.title.includes(title), `the tab shows the title: ${kept.panel.title}`);
+  assert.ok(kept.panel.title.includes(tabTitle(title)), `the tab shows the title, shortened as Claude Code's panel shortens it: ${kept.panel.title}`);
   assert.ok(heardTitles(kept.panel).includes(title), 'the page heard the title in an update message');
   await t.api.test.rename(kept.id, 'Renamed in place');
   await until(() => kept.panel.title.includes('Renamed in place'));
