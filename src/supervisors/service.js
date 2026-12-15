@@ -253,6 +253,7 @@ function create(deps) {
   });
   const noticer = notices.create({
     dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
+    latestOf: (k, before) => (deps.latestOf ? deps.latestOf(k, before) : null),
     /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
        turn it started is not taken for one the user started by typing after it. */
     started: (k) => {

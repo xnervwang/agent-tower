@@ -20,6 +20,10 @@
  *   unwoken    the same, when only its background work had been running: that work ended and no turn ran since
  *   stalled    stopped for STALL_MS with plan rows in progress, no question for the user and no background work: its
  *              lead only, once per stop
+ *   closed     once it has stopped, the top-level rows of its plan it closed in turns that neither a supervisor nor the
+ *              user started (closedOf): its lead only, each row once
+ *   ended      a claude --bg session or claude -p worker it started ended without finishing, as its row's `work` says:
+ *              its lead only, each once
  *
  * A change of state counts once it has held for STABLE_MS, since a queued or relayed message starts the next turn right
  * away. A turn that starts and ends between two passes is never seen working: a newer `endedAt` than the last pass had,
@@ -34,10 +38,14 @@
  *
  * deps:
  *   dir                the folder of the supervisors' table
- *   sessions()         the session table: [{ key, title, activity, running, waitingFor, lastActiveAt, endedAt, plan, open }],
- *                      `activity` one of working, background, waiting, stopped; `endedAt` when its latest turn ended as
- *                      far as this place knows, 0 when it does not; `plan` the plan file, `open` whether a window shows
- *                      the conversation
+ *   sessions()         the session table: [{ key, title, activity, running, waitingFor, lastActiveAt, endedAt, plan, open,
+ *                      work }], `activity` one of working, background, waiting, stopped; `endedAt` when its latest turn
+ *                      ended as far as this place knows, 0 when it does not; `plan` the plan file, `open` whether a window
+ *                      shows the conversation; `work`, optional, the background jobs it started as its engine reports
+ *                      them, [{ key, running, why }], `why` saying how one that is no longer running ended without
+ *                      finishing ("claude --bg session "<title>" stopped before it finished"), '' when it finished
+ *   latestOf(key, before) optional, as typed.js createLastTyped gives it: the latest message before a time, and why it
+ *                      does not count as typed by the user
  *   actsFor(key)       whether this place sends supervisor `key`'s notices
  *   started(key)       { s, at }: the supervisor whose message reached the conversation last and when, or ''
  *   send(key, text)    -> Promise<boolean>: the notice reached the supervisor
@@ -69,6 +77,11 @@ const MAX_WAIT_WORDS = 200;
 const BUSY = new Set(['working', 'background']);
 /* The states of a plan row that is not closed (src/workplan.js). */
 const OPEN_STATES = ['discussing', 'todo', 'doing', 'waiting', 'parked'];
+/* The states of a closed plan row, how far back a lead's first look reaches for rows closed before it, and how many
+   ended jobs of a conversation the told record keeps. */
+const CLOSED_STATES = new Set(['done', 'dropped']);
+const CLOSED_LOOK_MS = 60000;
+const MAX_ENDED = 50;
 const STATE_WORDS = { working: 'working', background: 'its turn ended; background work runs', waiting: 'waiting for the user', stopped: 'idle' };
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
@@ -188,7 +201,8 @@ function create(deps) {
   const toldOf = (s) => {
     if (!told.has(s)) {
       const d = readJson(toldFile(s)) || {};
-      told.set(s, { asked: d.asked && typeof d.asked === 'object' ? d.asked : {}, stalled: d.stalled && typeof d.stalled === 'object' ? d.stalled : {} });
+      const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+      told.set(s, { asked: obj(d.asked), stalled: obj(d.stalled), closed: obj(d.closed), ended: obj(d.ended) });
     }
     return told.get(s);
   };
@@ -230,6 +244,33 @@ function create(deps) {
     for (const k of busyAt.keys()) if (!ends.has(k)) busyAt.delete(k);
     endedSeen = ends;
     return { after, ran };
+  };
+
+  /*
+   * The top-level rows of conversation `k`'s plan (file `planFile`) closed, done or dropped, after `mark` ({ at, titles },
+   * the told record's) in turns that neither a supervisor nor the user started: { rows, upTo }, rows as { num, title,
+   * state } and upTo the mark with every row closed so far accounted for. A row counts in the turn whose message came
+   * last before it was closed (deps.latestOf, typed.js): one the user typed, a supervisor's included, is not news; a
+   * notice, another conversation's message, a scheduled prompt or a task notification is. The plan stamps a close to
+   * the second, so `titles` holds the rows closed in the second of mark.at already accounted for. A row whose message
+   * this place has not seen is accounted for without a notice, as Claude Code Plus does with one whose turn it cannot
+   * read.
+   */
+  const closedOf = (k, planFile, mark) => {
+    const d = planFile ? readJson(planFile) : null;
+    const seen = [];
+    (Array.isArray(d && d.nodes) ? d.nodes : []).forEach((n, i) => {
+      if (!n || !CLOSED_STATES.has(n.state)) return;
+      const when = typeof n.closed === 'number' ? n.closed : Date.parse(n.closed) || 0, title = String(n.title || '');
+      if (!when || when < mark.at || (when === mark.at && mark.titles.includes(title))) return;
+      seen.push({ num: String(i + 1), title, state: n.state, at: when });
+    });
+    if (!seen.length) return { rows: [], upTo: mark };
+    const top = Math.max(mark.at, ...seen.map((r) => r.at));
+    const upTo = { at: top, titles: (top === mark.at ? mark.titles : []).concat(seen.filter((r) => r.at === top).map((r) => r.title)) };
+    const by = (when) => { try { return deps.latestOf ? deps.latestOf(k, when + 999) : null; } catch (_) { return null; } };
+    const rows = seen.filter((r) => { const m = by(r.at); return !!m && !!m.why; }).map(({ num, title, state }) => ({ num, title, state }));
+    return { rows, upTo };
   };
 
   /* One pass: works out what changed and sends the notices that are due. Resolves to the supervisors it sent to. */
@@ -284,6 +325,28 @@ function create(deps) {
           mine.stalled[k] = since;
           saveTold(s);
         }
+        /* Top-level rows it closed in turns that neither a supervisor nor the user started, looked for once it has
+           stopped; the record moves on once the notice is sent, so one that reaches no inbox is made again. */
+        if (!mine.closed[k] || !Number.isFinite(mine.closed[k].at)) {
+          const from = Math.max(Number((st.leads[k] || {}).at) || 0, at - 2 * CLOSED_LOOK_MS);
+          mine.closed[k] = { at: Math.floor(from / 1000) * 1000, titles: [] };
+          saveTold(s);
+        }
+        if (cur === 'stopped' || cur === 'background') {
+          const r = closedOf(k, c.plan, mine.closed[k]);
+          if (r.rows.length) out.push({ id: k, what: 'closed', rows: r.rows, upTo: r.upTo });
+          else if (r.upTo !== mine.closed[k]) { mine.closed[k] = r.upTo; saveTold(s); }
+        }
+        /* Its claude --bg sessions and claude -p workers that ended without finishing (`work`, as its engine reports
+           them), each told once. */
+        for (const w of Array.isArray(c.work) ? c.work : []) {
+          if (!w || typeof w.key !== 'string' || w.running !== false || !w.why) continue;
+          const seen = Array.isArray(mine.ended[k]) ? mine.ended[k] : [];
+          if (seen.includes(w.key)) continue;
+          mine.ended[k] = seen.concat(w.key).slice(-MAX_ENDED);
+          saveTold(s);
+          out.push({ id: k, what: 'ended', why: String(w.why).slice(0, 300) });
+        }
       }
       if (out.length) {
         const kept = (pending.get(s) || []).filter((x) => !out.some((y) => y.id === x.id && (y.what === x.what || (STATE.has(y.what) && STATE.has(x.what)))));
@@ -334,6 +397,7 @@ function create(deps) {
       say(`supervisor ${s}: ${shown.length} change(s) ${ok ? 'sent' : 'not sent'}`);
       if (!ok) continue;
       sent.push(s);
+      for (const c of shown) if (c.what === 'closed' && c.upTo) mine.closed[c.id] = c.upTo;
       Object.assign(mine.asked, asks);
       for (const k of Object.keys(mine.asked)) if (!t[s].manages.includes(k)) delete mine.asked[k];
       saveTold(s);
