@@ -183,7 +183,7 @@ function create(host, opts = {}) {
 
   /* The first-install notice, shown once. When several windows start together, only the one that creates this client's
      marker file in the shared folder asks. The marker names this extension too: other extensions that share the folder
-     (Agent Plus) ask for their own setting under the same machine id. */
+     ask for their own setting under the same machine id. */
   const ask = async () => {
     if (closed || start !== 'new' || !memento || memento.get(START_KEY) !== 'new' || !host.trusted()) return '';
     if (!users().length) return '';

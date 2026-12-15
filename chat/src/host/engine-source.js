@@ -222,8 +222,8 @@ function toConversation(s) {
   return out;
 }
 
-/* Why a message cannot go to conversation `s` of `engine` now, or '': in the words Codex Plus, OpenCode Agent Plus
-   and Claude Code Plus give for one of their conversations. A question its plan put to the user (`planQuestion`)
+/* Why a message cannot go to conversation `s` of `engine` now, or '': in the words each agent's own extension gives for
+   one of its conversations, Codex Plus and Claude Code Plus among them. A question its plan put to the user (`planQuestion`)
    counts as well. */
 function busyReason(s, engine) {
   if (!s || s.activity !== 'waiting') return '';

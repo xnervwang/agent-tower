@@ -167,15 +167,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     return { vscode, control, memento, api, close() { for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } } undo(); } };
   };
 
-  /* Agent Plus marks the same shared folder for its own setting under the same machine id; Agent Tower still asks. */
+  /* Another extension marks the same shared folder for its own setting under the same machine id; Agent Tower still asks. */
   {
-    const home = tmp('shared-agent-plus');
+    const home = tmp('shared-other-extension');
     fs.mkdirSync(path.join(home, 'asked'), { recursive: true });
     fs.writeFileSync(path.join(home, 'asked', encodeURIComponent('token-mode:test-machine')), '');
     const a = host({ home, answers: [[choice.ASK_HEAD, 'Learn More']] });
     await wait(20);
     eq(a.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length, 1,
-      'a first install asks though Agent Plus has asked for its own token mode on this machine');
+      'a first install asks though another extension has asked for its own token mode on this machine');
     a.close();
   }
 
