@@ -256,6 +256,18 @@ test("a message from another conversation stays out of what the user said in the
   assert.equal(body.reply, 'second', 'the reply is the one after the latest message');
 });
 
+test("a prompt a wake-up sent stays out of what the user said in the latest-reply file, as Codex Plus counts it", () => {
+  const { createReplyState } = require('../../src/host/reply-file');
+  const r = createReplyState();
+  r.take({ type: 'userMessage', text: 'Mine.', at: 10 });
+  r.take({ type: 'turnEnd', at: 11 });
+  r.take({ type: 'userMessage', text: '[Wake-up set in this conversation: check the build]\nIs the build done?', at: 20 });
+  r.take({ type: 'text', delta: 'Still running.' });
+  r.take({ type: 'turnEnd', at: 21 });
+  const body = r.body();
+  assert.deepEqual([body.said.map((x) => x.text), body.lastUserAt, body.reply], [['Mine.'], 10, 'Still running.']);
+});
+
 test("a rename the user just asked for does not count a message from another conversation as the user's", async () => {
   const fs = require('fs');
   const os = require('os');

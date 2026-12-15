@@ -2259,6 +2259,7 @@ function changedItems(prev, next) {
 const isQuietReply = (text) => QUIET.test(String(text == null ? '' : text));
 
 module.exports = {
+  WAKEUP_LINE,
   isQuietReply,
   initialState,
   reduce,
