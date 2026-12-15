@@ -1995,6 +1995,11 @@
           "default": true,
           "markdownDescription": "Reopen the chat tabs that were open when the window closed but that VS Code did not restore, as can happen after the window lost its remote connection; the status bar says how many for ten seconds. Tabs you closed stay closed."
         },
+        "agentTower.chat.enableNewConversationShortcut": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view starts a conversation with the agent shown there. Off, the key is VS Code's New File there too."
+        },
         "agentTower.chat.reopenClosedSessionShortcut": {
           "type": "boolean",
           "default": true,
@@ -2076,14 +2081,14 @@
         "key": "ctrl+n",
         "mac": "cmd+n",
         "args": { "where": "tab" },
-        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus && !agentTower.chat.codexTabInFront"
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus && !agentTower.chat.codexTabInFront && config.agentTower.chat.enableNewConversationShortcut"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",
         "key": "ctrl+n",
         "mac": "cmd+n",
         "args": { "where": "sidebar" },
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && !agentTower.chat.sidebarCodex"
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && !agentTower.chat.sidebarCodex && config.agentTower.chat.enableNewConversationShortcut"
       },
       {
         "command": "agentTower.chat.newCodexConversationInSidebar",

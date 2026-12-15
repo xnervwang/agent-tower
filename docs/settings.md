@@ -91,6 +91,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.chime` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chimeButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.reopenDroppedTabs` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.enableNewConversationShortcut` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.commentCodeLens` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
