@@ -49,7 +49,9 @@
  *
  * page(composer, { panel, post }) wraps a Codex page's part of src/host/codex-composer.js: the page says
  * 'codexCmdsReady' once loaded and 'codexComposerFocus' { on } as its message box gains or loses the focus; it hears
- * 'codexEnter' { behavior } and 'codexPlace' { where: 'tab' | 'sidebar' }, where the page is, whose background it takes.
+ * 'codexEnter' { behavior, followUp } and 'codexPlace' { where: 'tab' | 'sidebar' }, where the page is, whose background it takes.
+ * followUp is 'queue' or 'steer', agentTower.chat.codex.followUpQueueMode as Codex's page reads it ('interrupt' is 'steer'),
+ * by which the page names its send button while a turn runs; the page hears 'codexEnter' again when that setting changes.
  */
 const fs = require('fs');
 const os = require('os');
@@ -58,6 +60,7 @@ const brand = require('../brand');
 const { pluginsForPage, mentionsOf, statusForPage, feedbackOf, FEEDBACK_KINDS, SEND } = require('./codex-composer');
 const { serverForPage } = require('./codex-chrome');
 const { createCodexMcpReauth } = require('./codex-mcp-reauth');
+const { followUpModeOf } = require('./codex-settings');
 
 /* The home page's MCP rows, as Codex's home page lists them: only the servers Codex's status list has (`listed`), by
    name, a server whose sign-in Codex does not know said to support none, as Codex's list says it. */
@@ -711,12 +714,14 @@ function createCodexCmds(deps) {
   /* ── the pages' Enter ── */
   const pages = new Set();
   const behaviorNow = () => { try { return enterBehavior(config()); } catch (_) { return 'enter'; } };
-  const tellEnter = (p) => { try { p.post({ type: 'codexEnter', behavior: behaviorNow() }); } catch (_) { /* the page is gone */ } };
+  const followUpNow = () => { try { return followUpModeOf(config().get('codex.followUpQueueMode')); } catch (_) { return 'queue'; } };
+  const tellEnter = (p) => { try { p.post({ type: 'codexEnter', behavior: behaviorNow(), followUp: followUpNow() }); } catch (_) { /* the page is gone */ } };
 
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (!e || typeof e.affectsConfiguration !== 'function') return;
     if (e.affectsConfiguration(`${brand.prefix}.codex.commentCodeLens`)) lensChanged.fire();
-    if (e.affectsConfiguration(`${brand.prefix}.codex.composerEnterBehavior`) || e.affectsConfiguration(`${brand.prefix}.useCtrlEnterToSend`)) for (const p of pages) tellEnter(p);
+    if (e.affectsConfiguration(`${brand.prefix}.codex.composerEnterBehavior`) || e.affectsConfiguration(`${brand.prefix}.useCtrlEnterToSend`)
+      || e.affectsConfiguration(`${brand.prefix}.codex.followUpQueueMode`)) for (const p of pages) tellEnter(p);
     if (['engine', 'model'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) wantedChanged.fire();
   }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => lensChanged.fire()));
