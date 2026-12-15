@@ -894,10 +894,13 @@ function createConversation(opts) {
     return { additionalContext: { ...out, ...(time || {}) } };
   }
 
-  /* A message's text documents (send's extra.documents) written for Codex to read (documents.js): [{ path, name }],
-     [] for none. A PDF among them is not sent: attachments() takes none. */
-  async function writeDocuments(extra) {
-    const list = extra && !Array.isArray(extra) && Array.isArray(extra.documents) ? extra.documents.filter((d) => d && d.kind === 'text') : [];
+  /* A message's text documents (send's extra.documents), [] for none. A PDF among them is not sent: attachments()
+     takes none. */
+  const textDocumentsOf = (extra) => (extra && !Array.isArray(extra) && Array.isArray(extra.documents) ? extra.documents.filter((d) => d && d.kind === 'text') : []);
+  /* How many messages are having their documents written now. */
+  let writing = 0;
+  /* Writes `list` (textDocumentsOf) for Codex to read (documents.js): [{ path, name }]. */
+  async function writeDocuments(list) {
     if (!list.length) return [];
     let home = '';
     try { home = typeof opts.codexHome === 'function' ? String(opts.codexHome() || '') : ''; } catch (_) { home = ''; }
@@ -1223,11 +1226,16 @@ function createConversation(opts) {
     if (command && command[1] === 'review' && review.inRepository(thread.cwd)) return runReview(command[2] || '');
     if (command && command[1] === 'init' && !command[2] && commandList().some((c) => c.name === 'init')) return runInit();
     /* The text documents go as files of the conversation's own (documents.js), named in the message's list of files
-       after the files it names; none is sent when one cannot be written. */
+       after the files it names; the message is not sent when one cannot be written. A message with none goes on at
+       once, as before; while one's files are written, no notice of the engine's starts ahead of it (sendNotice). */
     let docs = [];
-    try { docs = await writeDocuments(extra); } catch (e) {
-      log(`codex could not write a document of a message to ${id}: ${e.message}`);
-      return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'badRequest', message: `The attached file could not be kept for Codex to read: ${e.message}` } };
+    const texts = textDocumentsOf(extra);
+    if (texts.length) {
+      writing++;
+      try { docs = await writeDocuments(texts); } catch (e) {
+        log(`codex could not write a document of a message to ${id}: ${e.message}`);
+        return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'badRequest', message: `The attached file could not be kept for Codex to read: ${e.message}` } };
+      } finally { writing--; }
     }
     const input = inputOf(text, docs.length ? { ...extra, files: [...(Array.isArray(extra.files) ? extra.files : []), ...docs] } : extra);
     const more = contextOf(extra);
@@ -1482,10 +1490,10 @@ function createConversation(opts) {
     return startTurn(input, { turnTrigger: 'edit_user_message' }, clientId);
   }
 
-  /* Starts a turn with `text`, which begins with NOTICE_HEAD, when no turn runs and nothing waits: resolves with the
-     turn's turnEnd, or with null when the notice was not sent. */
+  /* Starts a turn with `text`, which begins with NOTICE_HEAD, when no turn runs, nothing waits and no message is having
+     its documents written: resolves with the turn's turnEnd, or with null when the notice was not sent. */
   async function sendNotice(text) {
-    if (disposed || opts.noFolder || opts.standby || turnId || starting || pending.size || queued.length || noticeText !== null || nudgeOpen) return null;
+    if (disposed || opts.noFolder || opts.standby || turnId || starting || writing || pending.size || queued.length || noticeText !== null || nudgeOpen) return null;
     const body = String(text || '');
     noticeText = body;
     /* The notice's line is given as its turn starts, so its message is one this conversation gave. */
