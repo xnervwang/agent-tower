@@ -155,6 +155,8 @@ test('on a Claude Code or OpenCode page the queue is the log\'s last row, each m
 test('on a Claude Code or OpenCode page the working line is in the log, after its rows and over the queue; a Codex page keeps it over the message box', () => {
   assert.ok(PAGE.includes("if (QUEUE_IN_LOG) { statusEl.setAttribute('aria-live', 'off'); keepQueuedLast(); }"), 'moved there once the page starts, and quiet to a screen reader as it ticks');
   assert.ok(PAGE.includes('if (QUEUE_IN_LOG) sized.observe(statusEl);'), 'a log at its end stays there as the line shows, hides or wraps');
+  assert.ok(PAGE.includes('if (stick && endTop >= 0 && log.scrollTop > endTop) { scheduleEnd(); return; }'),
+    'nor does the browser moving it down as the line hides and a request comes in make it leave its end');
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #log > #status \{\n\s*min-height: 24px;\n\s*margin: 4px 0 0;\n\}/, "at the column's left edge, a row's height");
   assert.match(CSS, /\n#status \{\n\s*display: flex;[^}]*margin: 0 0 29px 6px;/, "a Codex page's line keeps its place over the message box");
 });

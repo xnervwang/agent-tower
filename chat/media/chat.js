@@ -10407,6 +10407,9 @@
   log.addEventListener('scroll', () => paintToBottom(), { passive: true });
   log.addEventListener('scroll', () => {
     if (stick && log.scrollTop === endTop) return;
+    /* A log following its end that the browser moved down, keeping a row in place as the rows at the end changed (the
+       working line hidden as a request came in, say), still follows it: only a scroll up leaves the end. */
+    if (stick && endTop >= 0 && log.scrollTop > endTop) { scheduleEnd(); return; }
     if (!observed || `${log.clientWidth}x${log.clientHeight}` === seenSize) stick = atBottom();
     /* At the top of the log the browser keeps no row in place as a slice goes in above it, so it would show each new
        slice in turn: the rest go in at once and the log stays at the first message, as with the top button. A row held
