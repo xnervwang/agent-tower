@@ -1075,6 +1075,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!idle, 'with no question waiting it counts the running conversations instead, on no background', idle || await entry('conversations'));
     await look('status-entry', { expect: 'The status bar at the bottom right has a speech-bubble entry Conversations 2 on the plain status bar colour, beside the token mode entry All; the Conversations view is open in the panel.' },
       page.locator('#workbench\\.parts\\.statusbar'));
+    const idleTip = await hoverText(entryLoc('conversations'));
+    check(idleTip === 'Agent Tower: show the conversations of this workspace', 'hovering it then names Agent Tower, as another extension\'s entry may also read Conversations', idleTip);
+    await unhover();
   });
 
   /* ── the Work plan view ── */
