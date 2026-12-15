@@ -585,6 +585,18 @@ function create(api) {
         await load(name, { detail: true });
         return { outcome: String((r && r.outcome) || 'unknown') };
       },
+      /* What a turn stopped at the usage limit is worded from (usage-limit.js): channel `name`'s plan, who reached a
+         workspace's limit, and its windows while the reading says the limit is reached; null before a reading. */
+      _usageLimitHint(name) {
+        const st = states.get(typeof name === 'string' && name ? name : api.pick().name);
+        if (!st || !st.read) return null;
+        const l = st.limits || {};
+        const a = st.account && st.account.type === 'chatgpt' ? st.account : null;
+        const windows = [l.primary, l.secondary].filter((w) => w && Number.isFinite(Number(w.usedPercent)));
+        const reached = st.allowed === false || !!l.rateLimitReachedType || windows.some((w) => Number(w.usedPercent) >= 100);
+        return { planType: (a && a.planType) || l.planType || null, reachedType: l.rateLimitReachedType || null,
+          windows: reached ? windows.map((w) => ({ usedPercent: Number(w.usedPercent), resetsAt: Number(w.resetsAt) || 0 })) : [] };
+      },
       onDidChangeAccountInfo(fn) {
         if (typeof fn !== 'function') return { dispose() {} };
         listeners.add(fn);

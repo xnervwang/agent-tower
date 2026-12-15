@@ -71,6 +71,40 @@ function questionsOf(item) {
   return qs.filter((q) => q && typeof q.title === 'string' && q.title.trim())
     .map((q) => ({ title: q.title, options: Array.isArray(q.options) ? q.options.filter((o) => o != null && String(o).trim()).map(String) : [] }));
 }
+/* A question's own-answer box sits in the form as a string property named after the question with this suffix, the
+   way the page draws a choice's box of the user's own (chat/src/ui/view-model.js formFields). Its description is the
+   box's placeholder, Codex's panel's words for an answer of the user's own. */
+const OWN_ANSWER = '_custom';
+const OWN_ANSWER_WORDS = 'No, and tell Codex what to do differently';
+
+/* The form of request_user_input's questions, as item/tool/requestUserInput gives them ([{ id, header, question,
+   options, isOther }]): { questions (those with an id), schema, message (the questions, a line each), own (a Map of a
+   question's id to its own-answer box) }. A question's options, each with its description, as Codex's panel lists them;
+   with isOther (Codex sets it by default) a box for an answer of the user's own as well, as that panel draws one under
+   the options. */
+function userInputFormOf(list) {
+  const questions = (Array.isArray(list) ? list : []).filter((q) => q && q.id);
+  const properties = {};
+  for (const q of questions) {
+    const options = Array.isArray(q.options) ? q.options.filter((o) => o && o.label) : [];
+    const title = q.header || q.question;
+    properties[q.id] = options.length
+      ? { type: 'string', title, description: q.question, oneOf: options.map((o) => ({ const: String(o.label), title: String(o.label),
+        ...(typeof o.description === 'string' && o.description.trim() ? { description: o.description } : {}) })) }
+      : { type: 'string', title, description: q.question };
+  }
+  const own = new Map();
+  for (const q of questions) {
+    const box = `${q.id}${OWN_ANSWER}`;
+    if (!q.isOther || !properties[q.id].oneOf || properties[box]) continue;
+    properties[box] = { type: 'string', title: properties[q.id].title, description: OWN_ANSWER_WORDS };
+    own.set(q.id, box);
+  }
+  const schema = { type: 'object', properties, required: questions.map((q) => String(q.id)) };
+  const message = questions.map((q) => q.question).filter(Boolean).join('\n');
+  return { questions, schema, message, own };
+}
+
 /* Questions as Codex lists them in the text it gives their message: each title with its options under it. */
 const listingOf = (qs) => qs.map((q) => [q.title, ...q.options.map((o) => `- ${o}`)].join('\n')).join('\n\n');
 /* Whether an agent message's text is only Codex's listing of its questions, which their row shows. */
@@ -171,8 +205,6 @@ const QUIET_NOTICES = new Set([
  */
 function createTracker() {
   let review = null;
-  /* The model the last rerouted request went to. */
-  let rerouted = '';
   const exited = new Set();
   const warned = new Set();
   const diffs = new Map();
@@ -299,7 +331,6 @@ function createTracker() {
       /* As Codex's panel says it, with its warning for a request routed away from cyber-abuse risk; the warning Codex
          sends with it says the same and is not shown again. */
       case 'model/rerouted':
-        rerouted = String(p.toModel || '');
         return [other(method, `Your request was routed to ${modelLabel(p.toModel)}.`, at,
           { id: `rerouted:${turnId}`, status: 'done', ...(p.reason === 'highRiskCyberActivity' ? { text: REROUTED_WARNING } : {}),
             detail: { fromModel: String(p.fromModel || ''), toModel: String(p.toModel || ''), reason: String(p.reason || '') } })];
@@ -318,11 +349,14 @@ function createTracker() {
         const b = approvals.bufferingOf(p);
         return [other(method, b.title, at, { id, status: b.status, text: b.text, detail: detailOf(b.detail) })];
       }
+      /* Codex's panel takes none of Codex's warnings about a conversation (the warning notification), such as the one
+         about under-development features turned on in config.toml, or the one sent with a rerouted request, whose row
+         says it already: it draws nothing for them, in the conversation or elsewhere. */
       case 'warning':
+        return [];
       case 'guardianWarning':
-        if (method === 'warning' && rerouted && (String(p.message || '').includes(`routed to ${rerouted}`) || REROUTED_CODEX_WARNING.test(String(p.message || '')))) return [];
         /* Automatic review's own warnings repeat what its rows say (src/engines/codex/approvals.js). */
-        if (method === 'guardianWarning' && /^Automatic approval review\b/.test(String(p.message || ''))) return [];
+        if (/^Automatic approval review\b/.test(String(p.message || ''))) return [];
         return p.message ? onceFor(`${method}:${p.message}`, other(method, p.message, at, { id: `${method}:${warned.size}`, status: 'done', text: clip(p.message) })) : [];
       /* Codex starts the conversation's MCP servers itself. Codex's page draws nothing in the conversation for one
          starting, ready or failing; only the MCP lists follow it (settings.js, items.js). */
@@ -568,10 +602,7 @@ function modelLabel(name) {
   const rest = parts.slice(2).filter(Boolean).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
   return `GPT${parts[1] ? `-${parts[1]}` : ''}${rest.length ? ` ${rest.join(' ')}` : ''}`;
 }
-/* The warning Codex sends with a request it routed away from cyber-abuse risk, in its own words: it names Codex's own
-   fallback model, not always the one the request went to. */
-const REROUTED_CODEX_WARNING = /^Your account was flagged for potentially high-risk cyber activity\b/;
 const REROUTED_WARNING = 'Heads up, your request was re-routed to reduce cyber-abuse risk.\nThink this is a mistake? Request a review at chatgpt.com/cyber or report via /feedback';
 
 module.exports = { modelLabel, create, createTracker, commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords,
-  questionWaitOf, INPUT_AUTO_MS, questionsOf, textListsQuestions, diffFiles, words, rawReasoningOf, other };
+  questionWaitOf, INPUT_AUTO_MS, questionsOf, textListsQuestions, userInputFormOf, diffFiles, words, rawReasoningOf, other };

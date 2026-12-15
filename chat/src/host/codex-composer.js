@@ -33,10 +33,11 @@
  * 'codexSpeed', 'codexOpenUrl', 'codexNudgeOff', 'codexApproveDenied' and 'codexStopAll', and hears 'codexSkills',
  * 'codexPlugins', 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone', 'codexStale' (Codex's skills or plugins
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexNudge', 'codexDenials' and
- * 'codexStopAllDone'.
+ * 'codexStopAllDone'; the prompt to reconnect an MCP server whose sign-in expired is src/host/codex-mcp-reauth.js's.
  */
 const brand = require('../brand');
 const { createCodexChrome } = require('./codex-chrome');
+const { createCodexMcpReauth } = require('./codex-mcp-reauth');
 
 const MAX_SKILLS = 500;
 const MAX_PLUGINS = 100;
@@ -179,6 +180,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   /* The header's Copy deeplink and Keyboard shortcuts, the "+" menu's Files and folders, the slash menu's MCP
      submenu (src/host/codex-chrome.js). */
   const chrome = createCodexChrome({ conversation, engine, post: say, vscode, log });
+  /* The prompt to reconnect an MCP server whose sign-in expired (src/host/codex-mcp-reauth.js). */
+  const reauth = createCodexMcpReauth({ conversation, engine, post: say, vscode, log });
   const nudgeOff = () => !!(memo && typeof memo.get === 'function' && memo.get(NUDGE_OFF_KEY, false) === true);
 
   /* Codex says its skills changed, or a plugin was switched: the page reads its list again when it next shows it. A
@@ -423,10 +426,11 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     onMessage(msg) {
       if (!msg || typeof msg.type !== 'string' || disposed) return false;
       if (undo && undo.onMessage(msg)) return true;
+      if (reauth.onMessage(msg)) return true;
       const seq = Number(msg.seq) || 0;
       /* The page has loaded: what the sign-in and the model offer is read, and sent to it. */
       if (msg.type === 'codexReady') {
-        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready();
+        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready(); reauth.ready();
         say({ type: 'codexNudge', off: nudgeOff() });
         readDenials();
         return true;
@@ -466,6 +470,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (off) { try { off.dispose(); } catch (_) { /* gone */ } off = null; }
       if (offAccount) { try { offAccount.dispose(); } catch (_) { /* gone */ } offAccount = null; }
       if (offConv) { try { offConv(); } catch (_) { /* gone */ } offConv = null; }
+      reauth.dispose();
       chrome.dispose();
     },
   };
