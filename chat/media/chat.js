@@ -9164,6 +9164,13 @@
     else selBtn.title = goes ? `${item.label} goes with your message (${what}). Click to leave it out.` : `Send ${item.label} with the message`;
   }
 
+  /* An image's name on its chip in the box. On a Claude Code or OpenCode page it is written as Claude Code's panel writes
+     it: a pasted one (image.png) is Image, or Image 2 when it is the second of the images; another goes by its file's
+     name. Codex's own card names each by its file. */
+  const imageLabel = (img) => {
+    if (AGENT === 'Codex' || img.name !== 'image.png') return img.name;
+    return images.length > 1 ? `Image ${images.indexOf(img) + 1}` : 'Image';
+  };
   function renderAttachments() {
     const chips = [];
     for (const img of images) {
@@ -9177,7 +9184,8 @@
       x.title = AGENT === 'Codex' ? `Remove ${img.name}` : 'Remove this image';
       if (AGENT === 'Codex') x.setAttribute('aria-label', `Remove ${img.name}`);
       x.dataset.remove = `img:${img.id}`;
-      chip.append(thumb, el('span', 'att-name', img.name), x);
+      chip.append(thumb, el('span', 'att-name', imageLabel(img)), x);
+      if (AGENT !== 'Codex') chip.title = img.name;
       if (CM) CM.imageChip(chip, img);
       chips.push(chip);
     }

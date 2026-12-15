@@ -72,3 +72,30 @@ test('a file in the @ list is followed by the folder it is in, nothing for one a
     ['expenses/', 'tests/', '', 'a/b/', 'win\\dir\\']);
   assert.match(PAGE, /el\('span', 'menu-desc', dir\)/);
 });
+
+test('an image in the box is a small chip: a thumbnail 24px by 18px, its name in small type and × at the end', () => {
+  const r = rule('body:not([data-agent="Codex"]) .att-chip.att-image');
+  assert.match(r, /height: 24px;/);
+  assert.match(r, /background: var\(--at-fill-control\);/);
+  const img = rule('body:not([data-agent="Codex"]) .att-chip.att-image img');
+  assert.match(img, /width: 24px;/);
+  assert.match(img, /height: 18px;/);
+  assert.match(rule('body:not([data-agent="Codex"]) .att-chip.att-image .att-name'), /font-size: 11px;/);
+  assert.match(rule('body:not([data-agent="Codex"]) .att-chip.att-image .att-remove'), /width: 24px;/);
+  assert.match(rule('body:not([data-agent="Codex"]) #attachments'), /padding: 11px 14px 5px;/, 'in line with the text under it');
+});
+
+test('a pasted image is named Image, or Image N among several; another by its file; its file name is the tooltip', () => {
+  const m = /const imageLabel = \(img\) => \{([\s\S]*?)\n {2}\};/.exec(PAGE);
+  assert.ok(m, 'chat.js names the images on their chips');
+  const label = (agent, images) => {
+    const of = new Function('AGENT', 'images', `return (img) => {${m[1]}\n};`)(agent, images);
+    return images.map(of);
+  };
+  const pasted = { name: 'image.png' };
+  const photo = { name: 'photo.jpg' };
+  assert.deepEqual(label('Claude Code', [pasted]), ['Image']);
+  assert.deepEqual(label('OpenCode', [photo, pasted, { name: 'image.png' }]), ['photo.jpg', 'Image 2', 'Image 3']);
+  assert.deepEqual(label('Codex', [pasted]), ['image.png'], 'Codex\'s own card names it by its file');
+  assert.match(PAGE, /if \(AGENT !== 'Codex'\) chip\.title = img\.name;/);
+});

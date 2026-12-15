@@ -4311,6 +4311,44 @@ body.vscode-high-contrast .menu-item.active {
 .att-remove:hover {
   color: var(--vscode-foreground);
 }
+/* On a Claude Code or OpenCode page what goes with the message sits 11px under the box's top edge, in line with the
+   text, and an image is a small chip as Claude Code's panel's new look draws it: a thumbnail 24px by 18px, its name in
+   small type and × at the right end, on a light fill. */
+body:not([data-agent="Codex"]) #attachments {
+  gap: 4px;
+  padding: 11px 14px 5px;
+}
+body:not([data-agent="Codex"]) .att-chip.att-image {
+  box-sizing: border-box;
+  height: 24px;
+  gap: 4px;
+  padding: 0 0 0 2px;
+  border-color: transparent;
+  border-radius: 4px;
+  background: var(--at-fill-control);
+}
+body:not([data-agent="Codex"]) .att-chip.att-image:hover {
+  background: var(--at-fill-hover);
+}
+body:not([data-agent="Codex"]) .att-chip.att-image img {
+  width: 24px;
+  height: 18px;
+  border-radius: 2px;
+  object-position: top;
+  outline: 1px solid var(--at-hairline-strong);
+  outline-offset: -1px;
+}
+body:not([data-agent="Codex"]) .att-chip.att-image .att-name {
+  font-size: 11px;
+}
+body:not([data-agent="Codex"]) .att-chip.att-image .att-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+}
 
 #infoBox {
   position: absolute;
