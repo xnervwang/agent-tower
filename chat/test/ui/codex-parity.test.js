@@ -83,10 +83,10 @@ test('a Codex conversation\'s meter box opens after the pointer rests 300 ms, en
   assert.match(PAGE, /const METER_INFO_MS = AGENT === 'Codex' \? 15000 : 30000;/);
 });
 
-test('a Codex conversation\'s / list has of the page\'s buttons only Plan mode and IDE context, with no group headings, and no / button', () => {
+test('a Codex conversation\'s / list has of the page\'s buttons only Plan mode and IDE context, with no group headings, and the / button as on the other pages', () => {
   assert.match(PAGE, /const button = \(name, description, iconName, btn, over\) => \{\n\s*if \(AGENT === 'Codex' && name !== 'plan' && name !== 'ide'\) return;/);
   assert.match(PAGE, /const grouped = menu\.kind === 'slash' && AGENT !== 'Codex' && menu\.items\.some/);
-  assert.match(PAGE, /slashBtn\.hidden = !anyCommand \|\| AGENT === 'Codex';/);
+  assert.match(PAGE, /slashBtn\.hidden = !anyCommand;/);
 });
 
 test('a failed file search reaches the @ list as its error, and a Codex $ list with no match stays open and says so', () => {
@@ -101,9 +101,9 @@ test('with Codex\'s IDE context switch off nothing of the editor goes with a mes
   assert.match(PAGE, /function ctxNow\(\) \{\n\s*if \(!caps\.selection && !caps\.files\) return null;\n(\s*\/\*[\s\S]*?\*\/\n)?\s*if \(ideState\.shown\) return null;/);
 });
 
-test('a Codex page\'s + says Add files and more with its key, and an image card\'s × names the image', () => {
+test('a Codex page\'s + says Add files and more with its key, and an image chip\'s × reads as on the other pages', () => {
   assert.match(PAGE, /if \(CX\) \{ attachBtn\.title = 'Add files and more \(@\)'; attachBtn\.setAttribute\('aria-label', 'Add files and more'\); \}/);
-  assert.match(PAGE, /x\.title = AGENT === 'Codex' \? `Remove \$\{img\.name\}` : 'Remove this image';\n\s*if \(AGENT === 'Codex'\) x\.setAttribute\('aria-label', `Remove \$\{img\.name\}`\);/);
+  assert.match(PAGE, /x\.title = 'Remove this image';\n\s*x\.dataset\.remove = `img:\$\{img\.id\}`;/);
 });
 
 test('a Codex page has ℹ and ♪ in the left group, before the / and the spacer; the other pages after the spacer', () => {

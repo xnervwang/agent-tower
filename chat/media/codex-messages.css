@@ -18,58 +18,6 @@ body[data-agent="Codex"] .md a.cx-file:hover .cx-file-name {
   text-decoration: underline;
 }
 
-/* A reply's images: at most 480px high and no higher than 70% of the panel, with a thin edge, in the line of text they
-   are in; one among words is at most 200px wide, so that two small ones stand side by side, and one alone in its
-   paragraph (codex-messages.js marks it cx-wide) at most 640px. A click on one shows it large. An image Codex looked
-   at keeps its own size under its row. */
-body[data-agent="Codex"] .md:not(.tool-image) img.reply-image {
-  display: inline-block;
-  vertical-align: top;
-  box-sizing: border-box;
-  max-width: min(100%, 200px);
-  max-height: min(480px, 70vh);
-  width: auto;
-  height: auto;
-  margin: 12px 0;
-  border: 1px solid var(--vscode-widget-border, var(--rule));
-  border-radius: 6px;
-  object-fit: contain;
-  cursor: zoom-in;
-}
-/* An image at a relative path, which Codex's panel cannot show: a 96px square in the hover fill with an image's icon,
-   in the line of text it is in, the text level with its icon. It is a disabled button, so a click does nothing. */
-body[data-agent="Codex"] .md button.cx-image-blank {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-width: 96px;
-  min-height: 96px;
-  max-width: 100%;
-  margin: 12px 0;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: var(--vscode-list-hoverBackground, color-mix(in srgb, var(--vscode-foreground) 8%, transparent));
-  color: var(--vscode-descriptionForeground, var(--muted));
-  cursor: default;
-  opacity: 1;
-}
-body[data-agent="Codex"] .md button.cx-image-blank .codicon {
-  font-size: 28px;
-}
-body[data-agent="Codex"] .md button.cx-image-blank .cx-image-icon {
-  display: block;
-  flex: 0 0 auto;
-}
-body[data-agent="Codex"] .md:not(.tool-image) img.reply-image.cx-wide {
-  max-width: min(100%, 640px);
-}
-/* An image with agentTower.chat.replyImages off: "[Image]" in the text, dimmed. */
-body[data-agent="Codex"] .cx-image-off {
-  opacity: 0.75;
-}
-
 /* The larger view of an image: over an almost black cover, with round buttons, the alt text and the zoom in pills. */
 body[data-agent="Codex"] #imageView {
   background: rgba(0, 0, 0, 0.88);
@@ -142,46 +90,7 @@ body[data-agent="Codex"][data-off~="userMessageEdge"] #pinned {
   background: color-mix(in oklab, var(--vscode-foreground) 5%, transparent);
 }
 
-/* What went with a message stands above it, at the right as the message does, as on Codex's panel (codex-messages.js
-   userAttachments): its pictures in a row, then a pill for each file and selection, 8px apart and 8px above the
-   message. */
-body[data-agent="Codex"] .msg.user > .user-att.cx-att {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  margin: 0 0 8px;
-}
-body[data-agent="Codex"] .msg.user > .user-att.cx-att[hidden] {
-  display: none;
-}
-body[data-agent="Codex"] .cx-att-pics,
-body[data-agent="Codex"] .cx-att-pills {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  max-width: 100%;
-}
-body[data-agent="Codex"] .cx-att-pics {
-  align-items: flex-end;
-}
-body[data-agent="Codex"] .cx-att-pills {
-  align-items: center;
-}
-/* A picture you sent: a 78px square of it inside a thin edge, without its name and type. */
-body[data-agent="Codex"] .msg.user .att-card.att-image {
-  padding: 0;
-  border: 1px solid color-mix(in oklab, var(--vscode-foreground) 12%, transparent);
-  border-radius: 10px;
-  background: transparent;
-}
-body[data-agent="Codex"] .msg.user .att-card.att-image .att-img {
-  width: 78px;
-  height: 78px;
-  border-radius: 8px;
-}
-/* A file or selection you sent: a pill with the file's icon, its name and the selection's lines in grey. */
+/* Parent chat among what went with a sub-agent's first message: a pill with its icon and its words. */
 body[data-agent="Codex"] .msg.user .att-card.cx-pill {
   gap: 4px;
   padding: 6px 8px;
@@ -209,14 +118,11 @@ body[data-agent="Codex"] .cx-pill-name {
   text-overflow: ellipsis;
   font-weight: 500;
 }
-body[data-agent="Codex"] .cx-pill-lines {
-  flex: 0 0 auto;
-  color: var(--vscode-descriptionForeground, var(--muted));
-}
 
-/* The message box's cards, as on Codex's panel: bottoms in line, 8px apart. A selection the editor added is a card
-   with the file's icon in a square, its name, and its type and lines (codex-messages.js resourceCard); a picture is a
-   122px square of it. Each card's × shows while the pointer is on it. */
+/* The message box's cards of Codex's own: bottoms in line, 8px apart. A file range an @ named, which Codex's panel
+   sends as a card rather than in the words, is a card with the file's icon in a square, its name, and its type and
+   lines (codex-messages.js resourceCard). Each card's × shows while the pointer is on it. A picture and a selection
+   the editor added are the page's own chips, as on the other agents' pages. */
 body[data-agent="Codex"] #attachments {
   align-items: flex-end;
   gap: 8px;
@@ -267,8 +173,7 @@ body[data-agent="Codex"] .cx-res-sub {
   line-height: 18px;
   color: var(--vscode-descriptionForeground, var(--muted));
 }
-body[data-agent="Codex"] #attachments .cx-res-remove,
-body[data-agent="Codex"] #attachments .att-chip.att-image .att-remove {
+body[data-agent="Codex"] #attachments .cx-res-remove {
   position: absolute;
   display: flex;
   align-items: center;
@@ -295,32 +200,8 @@ body[data-agent="Codex"] #attachments .cx-res-remove .codicon {
   color: inherit;
 }
 body[data-agent="Codex"] #attachments .att-card.cx-res:hover .cx-res-remove,
-body[data-agent="Codex"] #attachments .cx-res-remove:focus-visible,
-body[data-agent="Codex"] #attachments .att-chip.att-image:hover .att-remove,
-body[data-agent="Codex"] #attachments .att-chip.att-image .att-remove:focus-visible {
+body[data-agent="Codex"] #attachments .cx-res-remove:focus-visible {
   opacity: 1;
-}
-body[data-agent="Codex"] #attachments .att-chip.att-image {
-  position: relative;
-  width: 122px;
-  height: 122px;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 78%, #000);
-}
-body[data-agent="Codex"] #attachments .att-chip.att-image img {
-  width: 122px;
-  height: 122px;
-  object-fit: cover;
-  border-radius: 10px;
-}
-body[data-agent="Codex"] #attachments .att-chip.att-image .att-name {
-  display: none;
-}
-body[data-agent="Codex"] #attachments .att-chip.att-image .att-remove {
-  top: -2px;
-  right: -2px;
 }
 /* A whole file the editor added: a 122px square as Codex's panel draws a context file, in the colours of a picture's
    square, the file's glyph in its upper 90px and a 32px bar along its foot with the file's icon and its name in 11px
@@ -419,99 +300,8 @@ body[data-agent="Codex"] .att-paste .cx-paste-show .codicon {
   font-size: 10px;
 }
 
-/* ---------- your messages, a supervisor's and another conversation's, as Codex's panel draws its bubble ---------- */
+/* ---------- your messages, a supervisor's and another conversation's ---------- */
 
-/* A message's box is Codex's bubble: as wide as its words and at most 70% of the log, at the right, with 22px corners
-   and 10px above and below its words and 16px at their right; a 3px bar down its left edge 8px from its words where it
-   has one (your messages with agentTower.chat.userMessageEdge on, a supervisor's, another conversation's), and no other
-   edge. */
-body[data-agent="Codex"] .msg.user:not(.queued-msg) .user-box {
-  box-sizing: border-box;
-  width: fit-content;
-  min-width: 0;
-  max-width: 70%;
-  margin-left: auto;
-  padding: 10px 16px 10px 8px;
-  border-width: 0 0 0 3px;
-  border-radius: 22px;
-}
-/* Its words on Codex's relaxed lines, 1.625 of their size, which a folded message counts its lines in. */
-body[data-agent="Codex"] .msg.user:not(.queued-msg) .bubble {
-  line-height: 1.625;
-}
-/* Its time on a line of its own above it, at the right, in the editor's font at 0.8em and 60% of the text's colour
-   (codex-messages.js userEntry puts it there); your own messages' in the colour agentTower.chat.userMessageColor gives
-   their words. */
-body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta {
-  float: none;
-  display: block;
-  margin: 0;
-  text-align: end;
-  line-height: 1.4;
-}
-/* The time is the line itself, so that the bubble starts right under its words. */
-body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta .time {
-  display: block;
-  font-family: var(--vscode-editor-font-family, var(--mono));
-  font-size: 0.8em;
-  line-height: 1.4;
-  color: var(--vscode-foreground);
-  opacity: 0.6;
-}
-body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) > .meta .time {
-  color: var(--own-text, var(--vscode-foreground));
-}
-/* agentTower.chat.userMessageColor colours the whole of your message: what went with it too. */
-body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) .att-card.cx-pill,
-body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) .att-card.cx-sent-paste {
-  color: var(--own-text, var(--vscode-foreground));
-}
-body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) .att-card.cx-pill .codicon,
-body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) .att-card.cx-pill .cx-pill-lines {
-  color: var(--own-text, var(--vscode-descriptionForeground, var(--muted)));
-}
-/* A long message folds as Codex's panel folds it: cut after agentTower.chat.foldedMessageLines lines, the last of them
-   ending in an ellipsis, with no fade; Show more or Show less under its words at their left, in the message's colour,
-   with an arrow that turns over once it is open. */
-body[data-agent="Codex"] .msg.user:not(.peer) .fold-clip.folded {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-body[data-agent="Codex"] .msg.user:not(.peer) .fold-clip.folded > .bubble {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--fold-lines, 8);
-}
-body[data-agent="Codex"] .msg.user .fold-more,
-body[data-agent="Codex"] .msg.user .fold-less {
-  position: static;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: fit-content;
-  margin: 10px 0 0;
-  padding: 0;
-  border-radius: 0;
-  font-size: inherit;
-  color: var(--vscode-foreground);
-  background: transparent;
-}
-body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) .fold-more,
-body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) .fold-less {
-  color: var(--own-text, var(--vscode-foreground));
-}
-/* The arrow is the button's codicon (chat.js), turned over on Show less (chat.css), at Codex's 14px, the button's gap
-   apart from the words. */
-body[data-agent="Codex"] .msg.user .fold-more .codicon,
-body[data-agent="Codex"] .msg.user .fold-less .codicon {
-  margin-left: 0;
-  font-size: 14px;
-  line-height: 1;
-}
-body[data-agent="Codex"] .msg.user .fold-more[hidden],
-body[data-agent="Codex"] .msg.user .fold-less[hidden] {
-  display: none;
-}
 /* A message that carries out the plan offers no Edit message, as on Codex's panel. */
 body[data-agent="Codex"] .msg.user.cx-implement .edit-msg {
   display: none !important;

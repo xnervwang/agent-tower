@@ -131,7 +131,7 @@ test('the line of reconnects is drawn as each reconnect comes, with the signal b
   assert.equal(findIn(lines()[0], /\bcx-reconnect-words\b/).textContent, 'Reconnecting 2/5');
 });
 
-test('a turn that failed after reconnecting has its Worked for line, open, then the error as a card in place of the line, and no figures of its own', () => {
+test('a turn that failed after reconnecting has no Worked for line, its error the page\'s own row in place of the reconnects, and no figures of its own', () => {
   const u = user();
   let head = { status: 'working', retry: { attempt: 5, maxAttempts: 5, message: 'Reconnecting... 5/5', at: 2000 } };
   const list = [u];
@@ -145,25 +145,14 @@ test('a turn that failed after reconnecting has its Worked for line, open, then 
   p.paintItem(error, error.item);
   p.paintTimeline();
   assert.equal(allIn(log, /\bcx-reconnect\b(?!-)/).length, 0, "the error takes the reconnects' place");
-  const work = allIn(log, /\bcx-work-line\b/);
-  assert.equal(work.length, 1, 'a Worked for line for the turn');
-  assert.equal(findIn(work[0], /\bcx-line-label\b/).textContent, 'Worked for 24s');
-  assert.equal(work[0].getAttribute('aria-expanded'), 'true', "open, as Codex's page leaves a failed turn's work");
-  assert.equal(u.el.nextElementSibling, work[0], 'after your message');
-  assert.ok(error.el.classList.contains('cx-error-card'), 'the error is a card');
-  assert.ok(findIn(error.el, /\bcx-error-icon\b/), 'with an icon before its words');
-  assert.equal(error.el.children[0], findIn(error.el, /\bcx-error-icon\b/));
+  assert.equal(allIn(log, /\bcx-work-line\b/).length, 0, 'no Worked for line: the turn\'s rows stay in the log, as the Claude Code panel\'s new look draws a turn');
+  assert.ok(!error.el.classList.contains('cx-error-card'), 'the error is the page\'s own row (chat.js fillTurnError), not a card of Codex\'s');
+  assert.equal(findIn(error.el, /\bcx-error-icon\b/), null);
   assert.ok(end.row.classList.contains('cx-unshown'), 'no figures under it');
-  p.paintItem(error, error.item);
-  assert.equal(allIn(error.el, /\bcx-error-icon\b/).length, 1, 'drawn again, one icon');
-  const other = { el: el('div', 'notice level-error', 'x'), item: { kind: 'notice', id: 'n2', turn: 't2', level: 'error', text: 'x' } };
-  p.paintItem(other, other.item);
-  assert.ok(!other.el.classList.contains('cx-error-card'), 'not an error a turn failed with');
-  assert.match(CSS, /\.notice\.level-error\.cx-error-card \{[^}]*border: 1px solid[^}]*border-radius: 20px;/);
-  assert.match(CSS, /\.notice\.level-error\.cx-error-card \{[^}]*color: var\(--vscode-foreground\);/);
+  assert.ok(!CSS.includes('cx-error-card'));
 });
 
-test('reconnects before the rest of a turn that went on are folded under its Worked for line, which comes before them', () => {
+test('reconnects before the rest of a turn that went on stay where they came, no Worked for line folding them', () => {
   const u = user();
   let head = { status: 'working', retry: { attempt: 1, maxAttempts: 5, message: 'Reconnecting... 1/5', at: 2000 } };
   const list = [u];
@@ -176,16 +165,11 @@ test('reconnects before the rest of a turn that went on are folded under its Wor
   head = { status: 'idle', retry: null };
   p.paintTimeline();
   const line = allIn(log, /\bcx-reconnect\b(?!-)/)[0];
-  const work = allIn(log, /\bcx-work-line\b/)[0];
-  assert.ok(line && work);
-  assert.equal(u.el.nextElementSibling, work, 'the Worked for line after your message');
-  assert.equal(work.nextElementSibling, line, 'the reconnects under it');
-  assert.ok(line.classList.contains('cx-work-out'), 'folded while the line is closed');
-  assert.ok(!shown(run));
-  fire(work, 'click');
-  assert.ok(!line.classList.contains('cx-work-out'), 'shown once it is open');
+  assert.ok(line, 'the reconnects\' line stays');
+  assert.equal(allIn(log, /\bcx-work-line\b/).length, 0, 'no Worked for line');
+  assert.equal(u.el.nextElementSibling, line, 'after your message, where they came');
+  assert.ok(!line.classList.contains('cx-work-out'), 'in sight');
   assert.ok(shown(run));
-  assert.equal(work.nextElementSibling, line, 'in their place');
 });
 
 /* ---------- the agent map's cards ---------- */
@@ -216,7 +200,7 @@ test("a card of the agent map opens what holds the call it names folded, before 
   }
 });
 
-test('a call whose row is split into parts is shown by its parts', () => {
+test('a call whose row is split into parts is shown by its parts, nothing folding them once the turn is over', () => {
   const u = user();
   const two = { kind: 'tool', id: 'c2', turn: 't1', name: 'shell', at: 1000, state: 'done',
     input: JSON.stringify({ command: 'cat a.txt && cat b.txt', commandActions: [{ type: 'read', command: 'cat a.txt', name: 'a.txt', path: 'a.txt' }, { type: 'read', command: 'cat b.txt', name: 'b.txt', path: 'b.txt' }] }) };
@@ -226,7 +210,7 @@ test('a call whose row is split into parts is shown by its parts', () => {
   const { p, log } = page([u, run, r, end], () => ({ status: 'idle' }));
   p.paintTimeline();
   const hidden = () => allIn(log, /\btool\b/).filter((x) => x.classList.contains('cx-work-out')).length;
-  assert.ok(hidden() > 0, 'folded');
-  assert.equal(p.reveal('c2'), true);
+  assert.equal(hidden(), 0, 'no Worked for line folds them');
+  p.reveal('c2');
   assert.equal(hidden(), 0, 'every part in sight');
 });

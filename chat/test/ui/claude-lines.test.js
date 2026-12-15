@@ -200,15 +200,15 @@ test("a Claude Code turn in progress reads as one of Claude Code's verbs, or of 
   assert.ok(PAGE.includes('return listed ? `${word}…` : claudeVerb(head.turnStartedAt, slot);'), 'a host that sends the words only combined');
   assert.ok(PAGE.includes("const lead = compacting ? 'Compacting…' : AGENT === 'Claude Code' ? ccLead() : `${word}…`;\n      /* While Claude Code thinks without showing it, the panel adds \"thinking · N tokens\" after the time. */\n      const thinking = AGENT === 'Claude Code' && Number.isInteger(head.thinkingTokens) ? P.thinkingWords(head.thinkingTokens) : '';\n      paintWorking(lead, [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);"),
     'an OpenCode turn has its word with "…", and every such page the time it has worked');
-  assert.match(PAGE, /const compacting = NEW_LOOK \? lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'running'\) : null;/,
-    'while the conversation is compacted, the new look says "Compacting…"');
+  assert.match(PAGE, /const compacting = lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'running'\);/,
+    'while the conversation is compacted, the new look says "Compacting…", on every agent\'s page');
   assert.ok(PAGE.includes("const pool = only && extra.length ? extra : extra.length ? [...new Set([...CLAUDE_VERBS, ...extra])] : CLAUDE_VERBS;"));
   const verbs = /const CLAUDE_VERBS = \[([^\]]+)\]/.exec(PAGE)[1].split(',').map((v) => v.trim().replace(/^'|'$/g, '')).filter(Boolean);
   assert.equal(verbs.length, 82);
   assert.ok(verbs.includes('Pontificating') && verbs.includes('Clauding'));
   assert.ok(PAGE.includes('if (verbTurn !== turnAt || verbSlotNow !== slot || !verbWord) {'), 'a verb for each stretch of the turn');
-  assert.ok(PAGE.includes("if (AGENT === 'Codex') {\n        const lead = head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word;"),
-    "a Codex page's line keeps its word and how long the turn has run");
+  assert.ok(!PAGE.includes("const lead = head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word;"),
+    "a Codex page's line is the new look's too: no line of its own with the word and the turn's time after a dot");
 });
 
 test("the working line counts the turn's time as the new look does: its waits for you left out, written from 5 s on, the verb picked again 2 s, 5 s and every 5 s in", () => {
@@ -229,9 +229,9 @@ test("the working line counts the turn's time as the new look does: its waits fo
   assert.deepEqual([0, 1999, 2000, 4999, 5000, 9999, 10000, 15000].map(P.verbSlot), [0, 0, 1, 1, 2, 2, 3, 4]);
   assert.ok(PAGE.includes("worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow());"));
   assert.ok(PAGE.includes("if (w.dots.parentNode !== statusEl) statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);"), 'the dots are made once and swell on');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #status\.working::before \{\n\s*content: none;/, 'no spinner but the dots');
+  assert.match(CSS, /\nbody #status\.working::before \{\n\s*content: none;/, 'no spinner but the dots, on every agent\'s page');
   assert.match(CSS, /#status \.st-dots i \{[^}]*animation: st-dot 1\.44s ease-in-out infinite;/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #status\.working \{[^}]*--st-dots: #d97757;/, "in Claude's orange");
+  assert.match(CSS, /\nbody #status\.working \{[^}]*--st-dots: #d97757;/, "in Claude's orange");
 });
 
 test("once a Claude Code conversation's program runs, the model it applies names the pill before the first message; a described model has its line", async () => {

@@ -2,10 +2,11 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A Codex conversation's log as Codex's own page draws it (codex-timeline.js marks the page body.cx-tl): rows without
-   the line and dots down the left side, a call's row an icon and a sentence, a turn's work under its Worked for line,
-   calls next to each other under the line that says what they did, the line between messages far apart in time, and
-   the time under a reply while the pointer is over it. Nothing here reaches the other agents' pages. */
+/* A Codex conversation's log as Codex's own page draws its calls (codex-timeline.js marks the page body.cx-tl): rows
+   without the line and dots down the left side, a call's row an icon and a sentence, and calls next to each other under
+   the line that says what they did. Your messages, the thinking rows, the replies' times, the working line and the date
+   line are the Claude Code panel's new look, as on the other agents' pages (chat.css). Nothing here reaches the other
+   agents' pages. */
 
 body.cx-tl #log .tl::before,
 body.cx-tl #log .tl::after {
@@ -13,6 +14,13 @@ body.cx-tl #log .tl::after {
 }
 body.cx-tl #log .tl {
   padding-left: 0;
+}
+/* A thinking row has the new look's dot at its left and its words after it, as on the other agents' pages. */
+body.cx-tl #log details.reasoning.tl {
+  padding-left: 20px;
+}
+body.cx-tl #log details.reasoning.tl::before {
+  display: block;
 }
 body.cx-tl #log .tool.tl,
 body.cx-tl #log details.reasoning.tl {
@@ -27,13 +35,12 @@ body.cx-tl #log .tool.cx-call > .meta,
 body.cx-tl #log .tool.other > .meta,
 body.cx-tl #log .changes-card > .meta,
 body.cx-tl #log .plan-card > .meta,
-body.cx-tl #log details.reasoning .time,
-body.cx-tl #log .elapsed,
+body.cx-tl #log .tl:not(details.reasoning) .elapsed,
 body.cx-tl #log .figures:not(.cx-own-dur) .dur,
 body.cx-tl #log .figures:not(.cx-own-dur) .dur-sep {
   display: none;
 }
-/* Codex's page shows neither the reasoning's raw text nor a row for it. */
+/* Nor the reasoning's raw text, which Codex's page does not show. */
 body.cx-tl #log details.other-raw {
   display: none;
 }
@@ -303,12 +310,6 @@ body.cx-tl #log .cx-num .cx-place {
   0% { opacity: 0; }
 }
 
-/* Codex's page has no line over its message box saying a turn works, for how long, and which calls run out of view;
-   the log's Thinking line and running group's line say what the turn does. Sleeping, which it writes there, stays. */
-body.cx-tl[data-agent="Codex"] #status.working:not(.cx-sleeping) {
-  display: none;
-}
-
 /* A running line's words shimmer, as Codex's page has a running group's line (and a command running by itself, which
    heads a group of its own there): at once and then every 3 s a light band passes over them from left to right in 1 s,
    in 48 steps, the words grey under it and whiter where it is. The band is 0.5 of the words' width, whitest over its
@@ -417,17 +418,6 @@ body.cx-tl[data-agent="Codex"] #status.working:not(.cx-sleeping) {
 body.vscode-reduce-motion .cx-outgoing {
   visibility: hidden;
 }
-/* The line a running turn is on while nothing of it shows yet: Thinking, or the summary it is on, grey and
-   shimmering, where the turn's first group's line comes. */
-.cx-think-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 6px 0;
-  color: var(--muted);
-  user-select: none;
-}
 /* A command Codex read as doing several things is a row for each, the ones beyond chat.js's own row lines of this
    page's with nothing to open, laid out as a call's row. */
 .cx-part-head {
@@ -532,20 +522,6 @@ body.cx-tl #log .cx-unshown {
 /* Focus view folds the turns its own way. */
 body.focus-view .cx-work-line {
   display: none;
-}
-
-/* The line between messages far apart in time, centred, its day written heavier; it takes the place of the day line. */
-body.cx-tl #log .day-line {
-  display: none;
-}
-.cx-day {
-  padding: 16px 0;
-  text-align: center;
-  font-size: 0.92em;
-  color: var(--muted);
-}
-.cx-day-day {
-  font-weight: 500;
 }
 
 /* The time under a turn's reply, after its buttons, while the pointer is over the reply. */
@@ -1786,35 +1762,6 @@ body.cx-tl #log .tool.cx-explore > .tool-head .tool-copy {
   display: block;
   width: 100%;
   height: 100%;
-}
-/* The error a turn failed with, as Codex's page draws it (codex-timeline.js paintNotice): a card across the log on the
-   editor's background, a thin border and round corners, an ⓘ in the quiet colour 12px before its words, which are in
-   the text's colour; not a red line. Retry, under a busy server's, goes under the words. */
-body.cx-tl #log .notice.level-error.cx-error-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 12px;
-  margin: 8px 0;
-  padding: 16px 20px;
-  color: var(--vscode-foreground);
-  background: var(--vscode-editor-background);
-  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
-  border-radius: 20px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.cx-error-icon {
-  flex: none;
-  display: inline-flex;
-  color: var(--muted);
-}
-.cx-error-icon .codicon {
-  font-size: 16px;
-}
-body.cx-tl #log .notice.cx-error-card > .cx-retry {
-  flex-basis: 100%;
-  margin-left: 28px;
 }
 /* Retry under a turn the busy server failed. */
 .cx-retry {

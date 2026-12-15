@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * A Codex conversation's log as Codex's own page draws it (media/codex-timeline.js and the page around it): each
- * call's row in Codex's words, a turn's time as Worked for writes it, what a turn's Worked for holds, the groups of
- * calls next to each other and their words, the runs of calls to one MCP tool, the lines between messages far apart in
- * time and the time under a reply; and that the page loads the file and calls it on a Codex page only.
+ * A Codex conversation's log as Codex's own page draws its calls (media/codex-timeline.js and the page around it):
+ * each call's row in Codex's words, the groups of calls next to each other and their words, the runs of calls to one
+ * MCP tool and the time under a reply; that a turn's work stays in the log under no Worked for line and a reasoning
+ * summary is a thinking row, as the Claude Code panel's new look draws them; and that the page loads the file and
+ * calls it on a Codex page only.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -113,28 +114,24 @@ test('a turn a hook made go on keeps the reply before the hook\'s feedback out o
   assert.equal(f.ids.length, 2, 'the two commands');
 });
 
-test('an ended turn folds its work under Worked for, its reply and what it proposes or changed left out', () => {
+test('an ended turn leaves its work in the log, under no Worked for line, as the Claude Code panel\'s new look draws a turn', () => {
   const items = itemsOf(TURN);
-  const folds = CT.workFolds(items);
-  assert.equal(folds.size, 1);
-  const f = folds.get(items.find((it) => it.kind === 'figures').turn);
-  const names = f.ids.map((id) => items.find((it) => it.id === id).name);
-  assert.deepEqual(names, ['websearch', 'shell', 'apply_patch'],
-    "the calls; not your message, the reply or the figures, nor the reasoning summary and the plan update Codex's page does not draw");
-  assert.equal(f.before, items.find((it) => it.name === 'websearch').id, 'the line stands over the first row it holds that is drawn');
-  assert.equal(CT.workedWords(f).label, 'Worked for 2m 6s');
-  const running = itemsOf(TURN.slice(0, -1));
-  assert.equal(CT.workFolds(running).size, 0, 'a turn still running shows its rows');
-  const plan = itemsOf([...TURN.slice(0, -2), { type: 'other', kind: 'plan', title: 'Proposed plan', id: 'plan:1', status: 'done', text: '1. x', at: 1850 }, ...TURN.slice(-2)]);
-  const pf = [...CT.workFolds(plan).values()][0];
-  assert.ok(!pf.ids.some((id) => plan.find((it) => it.id === id).kind === 'other'), 'a proposed plan stays out of the fold');
-  const reviewed = itemsOf([...TURN.slice(0, -2), { type: 'other', kind: 'item/autoApprovalReview/completed', title: 'Command declined by auto-review: rm -rf build', id: 'rev:1', status: 'failed', detail: '{"action":"x"}', at: 1850 }, ...TURN.slice(-2)]);
-  const rf = [...CT.workFolds(reviewed).values()][0];
-  assert.equal(rf.denied, 1);
-  assert.equal(CT.workedWords(rf).denied, '1 denied action');
-  assert.ok(rf.ids.includes(reviewed.find((it) => it.kind === 'other').id), "automatic review's row folds into the turn's Worked for");
-  assert.equal(CT.otherDetailShown(reviewed.find((it) => it.kind === 'other')), false, "automatic review's record is not shown");
-  assert.equal(CT.otherDetailShown({ otherKind: 'warning' }), true);
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const log = el('div', 'log');
+  log.root = true;
+  const rows = items.map((it) => {
+    const r = { el: el('div', it.kind), item: it };
+    if (it.kind === 'tool') { r.head = el('div', 'tool-head'); r.name = el('span', 'tool-name'); r.summary = el('span', 'tool-summary'); r.dir = el('span', 'dir'); r.dir.hidden = true; r.head.append(r.name, r.summary, r.dir); r.el.append(r.head); }
+    log.append(r.el);
+    return r;
+  });
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => rows, head: () => null, now: () => 200000 });
+  for (const r of rows) if (r.item.kind === 'tool') page.paintTool(r, r.item);
+  page.paintTimeline();
+  assert.equal(log.children.find((c) => /\bcx-work-line\b/.test(c.className)), undefined, 'no Worked for line');
+  assert.equal(rows.filter((r) => r.el.classList.contains('cx-work-out')).length, 0, 'nothing folded under one');
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /const folds = new Map\(\);/, 'the page draws no fold of a turn\'s work');
 });
 
 test('calls next to each other are one group, named as Codex names what they did; a reasoning row or a plan update does not part them', () => {
@@ -348,25 +345,20 @@ test("the rows a Codex page draws in Codex's words have their tips drawn over th
   assert.match(PAGE, /parentBar\.querySelector\('\.parent-title'\)\.textContent = p\.title \|\| '';\n {4}if \(CT\) CT\.paintParent\(parentBar, p\);/, "a sub-agent's tab heads its log with its own name, as Codex's page");
 });
 
-test("Codex's page draws no plan update and no reasoning summary, but the one a running turn is on", () => {
+test('a Codex page draws no plan update and no sleep, and a reasoning summary as a thinking row, as the Claude Code panel\'s new look draws one', () => {
   const ended = itemsOf(TURN);
   const reasoning = ended.find((it) => it.kind === 'reasoning');
   const plan = ended.find((it) => it.name === 'todowrite');
   assert.equal(CT.liveReasoning(ended), '', 'an ended turn is on no summary');
-  assert.deepEqual([CT.unshown(reasoning), CT.unshown(plan)], [true, true], 'neither is drawn');
+  assert.deepEqual([CT.unshown(reasoning), CT.unshown(plan)], [false, true], 'the summary is drawn, the plan update is not');
   assert.equal(CT.unshown(ended.find((it) => it.name === 'websearch')), false, 'a call is');
   const thinking = itemsOf(TURN.slice(0, 5));
-  const live = CT.liveReasoning(thinking);
-  assert.equal(live, thinking.find((it) => it.kind === 'reasoning').id, "the summary a running turn is on, a plan update after it not counted");
-  assert.equal(CT.unshown(thinking.find((it) => it.kind === 'reasoning'), live), false, "which stays, its heading the working line's words");
+  assert.equal(CT.liveReasoning(thinking), thinking.find((it) => it.kind === 'reasoning').id, 'the summary a running turn is on, a plan update after it not counted');
   assert.equal(CT.liveReasoning(itemsOf(TURN.slice(0, 6))), '', 'once a call comes after it, it is done');
-  const quiet = itemsOf([{ type: 'userMessage', text: 'Hi', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'reasoning', delta: '**Greeting**', at: 2 },
-    { type: 'toolCall', id: 'u1', name: 'todowrite', input: { todos: [{ content: 'Say hello', status: 'completed' }] }, at: 3 }, done('u1', 3),
-    { type: 'text', delta: 'Hello.', at: 4 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 5 }]);
-  assert.equal(CT.workFolds(quiet).size, 0, "a turn whose only work Codex's page does not draw has no Worked for line");
   assert.match(CSS, /body\.cx-tl #log \.cx-unshown \{\n  display: none !important;/);
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.match(SRC, /mark\(e\.el, 'cx-unshown', unshown\(e\.item, kept\)\);/, 'the page hides them');
+  assert.match(SRC, /mark\(e\.el, 'cx-unshown', unshown\(e\.item\)\);/, 'the page hides what it does not draw');
+  assert.match(CSS, /body\.cx-tl #log details\.reasoning\.tl::before \{\n  display: block;/, 'a thinking row keeps the new look\'s dot');
 });
 
 test("a call still running alone is a group of one headed by its own words, folded, and once done it stands by itself, as on Codex's page", () => {
@@ -802,7 +794,7 @@ test("a turn the user stopped is drawn as Codex's page draws it: its rows as the
   assert.equal(log.children.find((c) => /cx-work-line/.test(c.className)), undefined, 'under no Worked for');
 });
 
-test("a turn without a Worked for line has its time over its reply, in the words of Codex's page", () => {
+test("every turn has its time over its reply, in the words of Codex's page, as no Worked for line says it", () => {
   assert.deepEqual([400, 4000, 59600, 126800, 120000, 3905000].map(CT.replyDuration), ['0s', '4s', '1m', '2m7s', '2m', '1h5m']);
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const log = el('div', 'log');
@@ -821,10 +813,9 @@ test("a turn without a Worked for line has its time over its reply, in the words
   });
   const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => rows, head: () => null, now: () => 200000 });
   page.paintTimeline();
-  const [first, second] = rows.filter((r) => r.item.kind === 'figures');
-  assert.ok(!first.el.classList.contains('cx-own-dur'), 'a turn with a Worked for line leaves its time to it');
-  assert.ok(second.el.classList.contains('cx-own-dur'), 'one without has it over its reply');
-  assert.equal(second.dur.textContent, '2m7s', "written as Codex's page writes it");
+  const figs = rows.filter((r) => r.item.kind === 'figures');
+  assert.deepEqual(figs.map((r) => r.el.classList.contains('cx-own-dur')), [true, true], 'a turn with calls and one without');
+  assert.deepEqual(figs.map((r) => r.dur.textContent), ['2m7s', '2m7s'], "written as Codex's page writes it");
   assert.match(CSS, /body\.cx-tl #log \.figures:not\(\.cx-own-dur\) \.dur,\nbody\.cx-tl #log \.figures:not\(\.cx-own-dur\) \.dur-sep \{/);
 });
 
@@ -918,7 +909,7 @@ test("calls fold under one line only in a group, only once each ended well; a co
   assert.match(SRC, /put\(r\.count, `\\u00b7 \$\{x\.count\} \$\{x\.unit \|\| 'calls'\}`\);/, 'the line says calls or runs');
 });
 
-test("a running turn's live line says Thinking, then what it is on, and its words come in from the left as on Codex's page", () => {
+test("a running turn has no Thinking line of Codex's; its running group's line says what it is on, and its words come in from the left as on Codex's page", () => {
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const log = el('div', 'log');
   log.root = true;
@@ -942,27 +933,16 @@ test("a running turn's live line says Thinking, then what it is on, and its word
   const think = () => log.children.find((c) => /\bcx-think-line\b/.test(c.className));
   const group = () => log.children.find((c) => /\bcx-group-line\b/.test(c.className));
   paint();
-  assert.ok(think(), 'at once, with your message');
-  assert.equal(findIn(think(), /cx-line-label/).textContent, 'Starting chat', "the conversation's first turn says Starting chat first");
-  assert.ok(findIn(think(), /cx-line-label/).classList.contains('cx-shimmer'), 'shimmering');
-  assert.equal(log.children[log.children.length - 1], think(), 'at the end of the log');
-  t = 300;
-  paint();
-  assert.equal(findIn(think(), /cx-line-label/).textContent, 'Starting chat', 'for about half a second');
+  assert.equal(think(), undefined, 'no Thinking line: the page\'s working line at the log\'s end says the turn works (chat.js paintWorking)');
   t = 500;
   paint();
-  assert.equal(findIn(think(), /cx-line-label/).textContent, 'Thinking', 'then Thinking');
-  assert.ok(!findIn(think(), /cx-slot/).classList.contains('cx-handoff'), 'in its place, with no handoff');
-  /* A web search starts: the group's line takes over from Thinking. */
+  assert.equal(think(), undefined, 'nor later');
+  /* A web search starts: its group's line comes. */
   t = 2000;
   evs = [...evs, { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'march grocery prices' }, at: 2000 }];
   paint();
-  assert.equal(think(), undefined, 'the Thinking line gives way');
   const line = group();
   assert.equal(findIn(line, /cx-line-label/).textContent, 'Searching the web for march grocery prices');
-  const out = findIn(line, /cx-outgoing/);
-  assert.deepEqual([out.hidden, out.textContent], [false, 'Thinking'], 'Thinking fading out under the new words');
-  assert.ok(findIn(line, /cx-slot/).classList.contains('cx-handoff'), 'which come in from the left');
   assert.ok(findIn(line, /cx-row-icon/).classList.contains('cx-receive'), 'its icon fading in');
   /* Done, the turn still running: the group stays, its words as they were. */
   t = 6000;
@@ -999,7 +979,7 @@ test("a running turn's live line says Thinking, then what it is on, and its word
   assert.ok(!findIn(group(), /cx-line-label/).classList.contains('cx-shimmer'), 'no longer shimmering');
 });
 
-test("the summary of reasoning a running turn is on is what its live line says, in place of the summary's row, as Codex's page heads it", () => {
+test("the summary of reasoning a running turn is on heads its running group's line, as Codex's page heads it, and is drawn as a thinking row", () => {
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const log = el('div', 'log');
   log.root = true;
@@ -1007,10 +987,8 @@ test("the summary of reasoning a running turn is on is what its live line says, 
   const rows = itemsOf(evs).map((it) => { const r = { el: el('div', it.kind), item: it }; log.append(r.el); return r; });
   const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => rows, head: () => ({ status: 'working' }), now: () => 300, clock: () => 300 });
   page.paintTimeline();
-  const think = log.children.find((c) => /\bcx-think-line\b/.test(c.className));
-  assert.ok(think, 'at once, with the summary to say');
-  assert.equal(findIn(think, /cx-line-label/).textContent, 'Checking the prices');
-  assert.ok(rows.find((r) => r.item.kind === 'reasoning').el.classList.contains('cx-unshown'), "the summary's row is not drawn as well");
+  assert.equal(log.children.find((c) => /\bcx-think-line\b/.test(c.className)), undefined, 'no Thinking line of Codex\'s');
+  assert.ok(!rows.find((r) => r.item.kind === 'reasoning').el.classList.contains('cx-unshown'), "the summary's row is drawn, a thinking row");
   const after = itemsOf([...evs, { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'may grocery prices' }, at: 300 }]);
   assert.equal(CT.liveHeading(after.slice(1)), 'Checking the prices', 'with a call after it, the summary still heads what the turn does now');
   assert.equal(CT.liveHeading([...after.slice(1), ...itemsOf([{ type: 'text', delta: 'Found it.', at: 400 }])]), '', 'until a message comes');
@@ -1053,183 +1031,6 @@ function fakeLog(itemsNow, { head = () => null, now = () => 0, clock = now } = {
   const paint = () => { for (const r of entries()) if (r.item.kind === 'tool') page.paintTool(r, r.item); page.paintTimeline(); };
   return { log, rows, entries, page, paint, line: (re) => log.children.find((c) => re.test(c.className)) };
 }
-
-test("only a conversation's first turn says Starting chat before Thinking, as Codex's page does while it creates the chat", () => {
-  let t = 5000;
-  const evs = [{ type: 'userMessage', text: 'First.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'text', delta: 'Done.', at: 2 },
-    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3 }, { type: 'userMessage', text: 'Again.', at: 5000 }, { type: 'turnStart', turnId: 't2', at: 5000 }];
-  const f = fakeLog(() => itemsOf(evs), { head: () => ({ status: 'working' }), now: () => t });
-  f.paint();
-  t = 6100;
-  f.paint();
-  const think = f.line(/\bcx-think-line\b/);
-  assert.equal(findIn(think, /cx-line-label/).textContent, 'Thinking', 'a later turn says Thinking at once');
-  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.match(SRC, /const STARTING_MS = 425;/, "Starting chat for about 425 ms, as Codex's page shows it");
-});
-
-test("a later turn says Thinking the moment it starts, with no time of its own, as Codex's page shows a turn in progress", () => {
-  let t = 5000;
-  let evs = [{ type: 'userMessage', text: 'First.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'text', delta: 'Done.', at: 2 },
-    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3 }, { type: 'userMessage', text: 'Again.', at: 5000 }];
-  const state = () => vm.reduceAll(evs, codex(), 1000);
-  const f = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
-  f.paint();
-  assert.equal(f.line(/\bcx-think-line\b/), undefined, 'not while the message waits for its turn to start');
-  t = 5040;
-  evs = [...evs, { type: 'turnStart', turnId: 't2', at: 5040 }];
-  f.paint();
-  const think = f.line(/\bcx-think-line\b/);
-  assert.ok(think, 'at once once the turn has started (its turnStart)');
-  assert.equal(findIn(think, /cx-line-label/).textContent, 'Thinking');
-  assert.ok(findIn(think, /cx-line-label/).classList.contains('cx-shimmer'), 'shimmering');
-  /* The conversation's first turn says Starting chat in its place. */
-  const first = fakeLog(() => itemsOf([{ type: 'userMessage', text: 'First.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }]), { head: () => ({ status: 'working' }), now: () => 100 });
-  first.paint();
-  assert.equal(findIn(first.line(/\bcx-think-line\b/), /cx-line-label/).textContent, 'Starting chat');
-});
-
-test("a conversation's first message says Starting chat the moment it shows, until its turn is in progress and 425 ms have passed, then Thinking, as Codex's page says it with the message while it creates the chat", () => {
-  let t = 1000;
-  let evs = [{ type: 'userMessage', text: 'First.', at: 1000 }];
-  const state = () => vm.reduceAll(evs, codex(), 1000);
-  const f = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
-  const label = (log) => { const l = log.line(/\bcx-think-line\b/); return l ? findIn(l, /cx-line-label/).textContent : null; };
-  f.paint();
-  assert.equal(vm.head(state()).status, 'idle', 'the message waits for its turn');
-  assert.equal(label(f), 'Starting chat', 'with the message, its turn not started yet');
-  assert.ok(findIn(f.line(/\bcx-think-line\b/), /cx-line-label/).classList.contains('cx-shimmer'), 'shimmering');
-  t = 1040;
-  evs = [...evs, { type: 'turnStart', turnId: 't1', at: 1040 }];
-  f.paint();
-  assert.equal(label(f), 'Starting chat', 'its turn started');
-  t = 1300;
-  f.paint();
-  assert.equal(label(f), 'Starting chat', 'for 425 ms from the message');
-  /* The log drawn again meanwhile keeps the time from the message. */
-  const again = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
-  again.paint();
-  assert.equal(label(again), 'Starting chat', 'drawn again, still Starting chat');
-  t = 1460;
-  f.paint();
-  again.paint();
-  assert.deepEqual([label(f), label(again)], ['Thinking', 'Thinking'], 'then Thinking in its place, in both');
-  t = 2000;
-  const late = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
-  late.paint();
-  assert.equal(label(late), 'Thinking', 'a log first drawn later says Thinking at once');
-  /* A turn slow to start: Starting chat until it is in progress, then Thinking at once. */
-  t = 5000;
-  let slow = [{ type: 'userMessage', text: 'First.', at: 5000 }];
-  const sState = () => vm.reduceAll(slow, codex(), 1000);
-  const s = fakeLog(() => sState().items, { head: () => vm.head(sState()), now: () => t });
-  s.paint();
-  t = 7000;
-  s.paint();
-  assert.equal(label(s), 'Starting chat', 'two seconds on, the turn not started');
-  slow = [...slow, { type: 'turnStart', turnId: 't1', at: 7000 }];
-  s.paint();
-  assert.equal(label(s), 'Thinking', 'started, Thinking at once');
-  /* A message whose turn ended before it began, with no error, stays the log's last row: not for good. */
-  t = 9000;
-  const stopped = [{ type: 'userMessage', text: 'First.', at: 9000 }, { type: 'turnEnd', reason: 'aborted', at: 9010 }];
-  const st = () => vm.reduceAll(stopped, codex(), 1000);
-  const k = fakeLog(() => st().items, { head: () => vm.head(st()), now: () => t });
-  k.paint();
-  assert.equal(label(k), 'Starting chat', 'the page cannot tell it from one waiting');
-  t = 9000 + 60000;
-  k.paint();
-  assert.equal(label(k), null, 'a minute on, the line goes');
-  /* A later message waiting for its turn has no line (Codex's page shows Thinking once that turn is in progress). */
-  const later = fakeLog(() => itemsOf([{ type: 'userMessage', text: 'First.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'text', delta: 'Done.', at: 2 },
-    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3 }, { type: 'userMessage', text: 'Again.', at: 5000 }]), { head: () => ({ status: 'idle' }), now: () => 5010 });
-  later.paint();
-  assert.equal(label(later), null);
-  /* The line taken away for a moment (a drawing that found the turn not running) and drawn again: it goes on counting
-     from when it first came. */
-  let gst = 'working';
-  let glt = 100;
-  const gone = fakeLog(() => vm.reduceAll([{ type: 'userMessage', text: 'First.', at: 30000 }, { type: 'turnStart', turnId: 't1', at: 30010 }], codex(), 1000).items,
-    { head: () => ({ status: gst }), now: () => 30000, clock: () => glt });
-  gone.paint();
-  assert.equal(label(gone), 'Starting chat');
-  glt = 300;
-  gst = 'idle';
-  gone.paint();
-  assert.equal(label(gone), null, 'taken away');
-  gst = 'working';
-  glt = 540;
-  gone.paint();
-  assert.equal(label(gone), 'Thinking', 'drawn again 440 ms on, Thinking, not Starting chat over again');
-  /* Its time up, each frame finds it so and draws the log again, with no other drawing and whatever its timer does: the
-     browser may hold a page's timers back to once a second while it still draws every frame. */
-  const frames = [];
-  const hadRaf = Object.prototype.hasOwnProperty.call(global, 'requestAnimationFrame');
-  const rafWas = global.requestAnimationFrame;
-  global.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
-  try {
-    let fc = 100;
-    const framed = fakeLog(() => vm.reduceAll([{ type: 'userMessage', text: 'First.', at: 40000 }, { type: 'turnStart', turnId: 't1', at: 40010 }], codex(), 1000).items,
-      { head: () => ({ status: 'working' }), now: () => 40000, clock: () => fc });
-    framed.paint();
-    assert.equal(label(framed), 'Starting chat');
-    fc = 300;
-    frames.splice(0).forEach((fn) => fn());
-    assert.equal(label(framed), 'Starting chat', 'a frame before its time, still Starting chat');
-    fc = 530;
-    frames.splice(0).forEach((fn) => fn());
-    assert.equal(label(framed), 'Thinking', 'the first frame after it, Thinking');
-    assert.equal(frames.length, 0, 'and no more frames asked for');
-  } finally { if (hadRaf) global.requestAnimationFrame = rafWas; else delete global.requestAnimationFrame; }
-  /* The host's time as the page reckons it falls back 700 ms meanwhile (it moves with each message the host sends): the
-     line counts on the page's own clock. */
-  let host = 20000;
-  let local = 100;
-  const lagged = fakeLog(() => vm.reduceAll([{ type: 'userMessage', text: 'First.', at: 20000 }, { type: 'turnStart', turnId: 't1', at: 20010 }], codex(), 1000).items,
-    { head: () => ({ status: 'working' }), now: () => host, clock: () => local });
-  lagged.paint();
-  assert.equal(label(lagged), 'Starting chat');
-  host = 20000 - 700 + 440;
-  local = 100 + 440;
-  lagged.paint();
-  assert.equal(label(lagged), 'Thinking', "425 ms on by the page, whatever the host's time says");
-  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.doesNotMatch(SRC, /FIRST_WAIT_MS/, 'no wait of its own before the line');
-  assert.match(SRC, /if \(waiting\) thinkTimer = later\(paintTimeline, \(clock\(\) - thinkLine\.since < STARTING_MS \? thinkLine\.since \+ STARTING_MS : thinkLine\.since \+ WAIT_MAX_MS\) - clock\(\) \+ 20\);/,
-    'while it waits, it looks again once Starting chat would give way, in case the turn started with nothing drawn since');
-});
-
-test("a new conversation's first message drawn as it is sent says Starting chat from that moment, Codex giving it back keeping the time; one that did not go says nothing", () => {
-  let t = 1000;
-  let evs = [{ type: 'ui.sending', text: 'First.', at: 1000 }];
-  const state = () => vm.reduceAll(evs, codex(), t);
-  const f = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
-  const label = (log) => { const l = log.line(/\bcx-think-line\b/); return l ? findIn(l, /cx-line-label/).textContent : null; };
-  f.paint();
-  assert.deepEqual(state().items.filter((it) => it.kind === 'user').map((it) => [it.text, it.sending]), [['First.', true]], 'the page shows it as it sends it');
-  assert.equal(label(f), 'Starting chat', 'with it, before Codex gives it back');
-  t = 1100;
-  evs = [...evs, { type: 'userMessage', text: 'First.', at: 1100 }];
-  f.paint();
-  assert.deepEqual(state().items.filter((it) => it.kind === 'user').map((it) => [it.text, !!it.sending, it.at]), [['First.', false, 1000]], 'given back in its row, at its time');
-  assert.equal(label(f), 'Starting chat');
-  t = 1300;
-  evs = [...evs, { type: 'turnStart', turnId: 't1', at: 1150 }];
-  f.paint();
-  const again = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
-  again.paint();
-  assert.deepEqual([label(f), label(again)], ['Starting chat', 'Starting chat'], 'its turn started, 300 ms from the sending');
-  t = 1430;
-  f.paint();
-  again.paint();
-  assert.deepEqual([label(f), label(again)], ['Thinking', 'Thinking'], '425 ms from when it was sent, not from when Codex gave it back');
-  /* One the page could not send goes back to the box, its row hidden: nothing waits. */
-  t = 2000;
-  const unsent = [{ type: 'ui.sending', text: 'First.', at: 2000 }, { type: 'ui.unsent', text: 'First.', at: 2010 }];
-  const u = fakeLog(() => vm.reduceAll(unsent, codex(), t).items, { head: () => vm.head(vm.reduceAll(unsent, codex(), t)), now: () => t });
-  u.paint();
-  assert.equal(label(u), null, 'no Starting chat for a message that did not go');
-});
 
 test("a row of images looked at has Codex's page's icon, a photo over a tilted card, for one image and several alike, drawn by this page", () => {
   const start = { type: 'turnStart', turnId: 't', at: 1 };
@@ -1549,31 +1350,12 @@ test("a skill is a folder under .codex/skills, .agents/skills or a plugin's, as 
   assert.equal(CT.rowIcon(tools(itemsOf([start, ...cat('k1', 'internal/.system/internal-knowledge/SKILL.md', 2)]))[0]), 'book', 'the knowledge skill only where Codex keeps it');
 });
 
-test("on a Codex page the line over the message box saying a turn works is put away but for Sleeping, as Codex's page has no such line", () => {
-  assert.match(CSS, /body\.cx-tl\[data-agent="Codex"\] #status\.working:not\(\.cx-sleeping\) \{\n  display: none;\n\}/);
-  const status = fakeEl('div');
-  const body = fakeEl('body');
-  let watch = null;
-  const saved = { document: global.document, MutationObserver: global.MutationObserver };
-  global.document = { body, getElementById: (id) => (id === 'status' ? status : null), addEventListener() {} };
-  global.MutationObserver = class { constructor(fn) { watch = fn; } observe() {} };
-  try {
-    CT.create({ el: (tag, cls) => { const e = fakeEl(tag); if (cls) e.className = cls; return e; }, icon: () => fakeEl('i'), entries: () => [], head: () => null });
-    status.className = 'working';
-    status.textContent = 'Working · 3s';
-    watch();
-    assert.ok(!status.classList.contains('cx-sleeping'), 'a working line is put away');
-    status.textContent = 'Sleeping 18s';
-    watch();
-    assert.ok(status.classList.contains('cx-sleeping'), "Sleeping stays, as Codex's page writes it there");
-    status.textContent = 'Working · 4s';
-    watch();
-    assert.ok(!status.classList.contains('cx-sleeping'));
-  } finally {
-    global.document = saved.document;
-    global.MutationObserver = saved.MutationObserver;
-  }
-  assert.match(PAGE, /statusEl\.className = 'working';/, "chat.js's working line has the class this puts away");
+test("a Codex page's working line is the page's own at the log's end, as on the other agents' pages: nothing puts it away", () => {
+  assert.ok(!CSS.includes('#status.working'), 'no rule of the Codex timeline over it');
+  assert.ok(!CSS.includes('cx-sleeping'));
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.ok(!SRC.includes('cx-sleeping'), 'nothing marks it');
+  assert.match(PAGE, /statusEl\.className = 'working';/);
 });
 
 /* ---------- the conversation detail mode ---------- */

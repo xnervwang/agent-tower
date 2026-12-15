@@ -78,9 +78,9 @@ test("a call's time line shows on Claude Code's and OpenCode's pages, its figure
   assert.match(CSS, /\n\.call-figures \{\n\s*font-family: var\(--mono\);\n\s*font-size: var\(--small\);\n\s*color: var\(--faint\);/, "in the times' ink");
   assert.match(CSS, /body:not\(\.cx-tl\):not\(\[data-off~="timestamps"\]\) \.elapsed \+ \.call-figures::before \{\n\s*content: ' \\00b7  ';/, '"3s · ctx 2%"');
   assert.match(CSS, /body\[data-off~="turnFigures"\] \.call-figures,/);
-  const hide = CSS.indexOf('body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta {\n  display: none;');
-  const show = CSS.indexOf('body:not([data-agent="Codex"]) .tool.tl:not(.msg.reply) > .meta {\n  display: block;');
-  assert.ok(hide > 0 && show > hide, "Claude Code's and OpenCode's pages keep the time line over a call, and only there");
+  const hide = CSS.indexOf('body .tl:not(.msg.reply) > .meta {\n  display: none;');
+  const show = CSS.indexOf('body .tool.tl:not(.msg.reply) > .meta {\n  display: block;');
+  assert.ok(hide > 0 && show > hide, 'the new look keeps the time line over a call, and only there; a Codex page hides it on its own call rows');
   /* Codex's page draws no line over a call, in any setting: its call figures included. */
   assert.match(CODEX_CSS, /body\.cx-tl #log \.tool\.cx-call > \.meta,/, "Codex's page hides the line over a call");
   const shown = /([^{}]*)\{[^}]*display:\s*(?:block|flex|inline)[^}]*\}/g;
