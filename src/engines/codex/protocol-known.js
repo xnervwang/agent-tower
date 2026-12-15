@@ -185,7 +185,7 @@ const QUESTION_TOOLS = Object.freeze({
   request_permissions: { via: 'item/permissions/requestApproval', in: 'conversation.js', handled: 'it asks through that server request, and its permission event is named after this tool, as Codex\'s hooks name it' },
   /* By the messages next to its handler in the codex program, it asks through an elicitation. */
   request_plugin_install: { via: 'mcpServer/elicitation/request', handled: 'it asks through an elicitation, which arrives as that server request' },
-  request_user_input_async: { in: 'async-answers.js', handled: 'its questions come on an agentMessage item with delivery "async" and questions, a row of kind agentMessage; answerQuestions() steers their answers into the turn as Codex\'s panel sends them' },
+  request_user_input_async: { in: 'async-answers.js', handled: 'its questions come on an agentMessage item with delivery "async" and questions, a row of kind agentMessage whose answer says whether they are asked of the running turn, answered, or left to the next message (turn-asks.js); answerQuestions() steers their answers into the turn as Codex\'s panel sends them' },
   send_message_to_user_async: { ignored: 'it tells the user something without waiting, on an agentMessage item drawn as reply text' },
 });
 

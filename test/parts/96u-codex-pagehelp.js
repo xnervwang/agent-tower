@@ -48,7 +48,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
       const evs = watch(conv);
       const end = await conv.send('questions');
-      const asked = asksOf(evs);
+      /* Each row as it stands last: it comes again, with its id, when how it is answered changes. */
+      const asked = [...new Map(asksOf(evs).map((e) => [e.id, e])).values()];
+      eq(asksOf(evs).map((e) => [e.answer, e.status]), [['turn', 'running'], ['message', 'done']],
+        'the questions are asked of the turn while it runs, and left to the next message once it has ended without an answer');
       const plain = ({ itemId, ...rest }) => rest;
       eq([asked.map((e) => plain(e.detail)), asked.map((e) => /^ask-turn-/.test(e.detail.itemId))], [[ASKS], [true]],
         'the questions Codex left in its reply come with an id, the title and the options of each one, and the id of their message');

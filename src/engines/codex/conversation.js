@@ -58,10 +58,12 @@
  * conversation whose history Codex cannot read gives a `historyFailed` event before history() or reload() rejects, for
  * the page's Couldn't load messages.
  *
- * Questions Codex leaves in a reply (request_user_input_async, an `other` event of kind agentMessage) are answered by
- * the user's next message, which may come long after the turn: from the turn's end until then the conversation waits
- * for a question with no turn running. Each turnEnd in that time carries `waitingFor: 'question'`, also that of a turn
- * Codex or this extension starts without a message of the user's, such as a goal's next turn or a notice; `status` is
+ * Questions Codex leaves in a reply (request_user_input_async, an `other` event of kind agentMessage) are answered into
+ * the turn that asked while it runs (their row's `answer` 'turn', src/engines/codex/turn-asks.js), and once it has
+ * ended with no answer to them ('message') by the user's next message, which may come long after the turn: from the
+ * turn's end until then the conversation waits for a question with no turn running. Each turnEnd in that time carries
+ * `waitingFor: 'question'`, also that of a turn Codex or this extension starts without a message of the user's, such
+ * as a goal's next turn or a notice; `status` is
  * 'waiting' and `waitingKind` 'question', and `turnRunning` says that no turn runs, so that nothing needs Codex to stay
  * up for it. A message of the user's ends the wait, sent here or in another client, as does reading the conversation
  * again to find that one has.
@@ -325,12 +327,13 @@ function markNotices(events) {
 /*
  * A replay's questions in a reply (see the head of this file): each turnEnd from questions until the user's next
  * message carries waitingFor 'question', a synthetic message (a notice, a hook's prompt) answering nothing. `open` says
- * whether the last ones still wait.
+ * whether the last ones still wait. Questions still asked of a turn in progress ('turn') do not wait on the user's
+ * next message.
  */
 function markAsks(events) {
   let open = false;
   const out = events.map((ev) => {
-    if (ev.type === 'other' && ev.kind === 'agentMessage' && ev.detail && Array.isArray(ev.detail.questions) && ev.detail.questions.length) open = true;
+    if (ev.type === 'other' && ev.kind === 'agentMessage' && ev.detail && Array.isArray(ev.detail.questions) && ev.detail.questions.length) open = ev.answer !== 'turn';
     else if (ev.type === 'userMessage' && !ev.synthetic) open = false;
     else if (ev.type === 'turnEnd' && open) return { ...ev, waitingFor: 'question' };
     return ev;
@@ -657,7 +660,8 @@ function createConversation(opts) {
       }
     }
     if (ev.type === 'title') title = ev.title;
-    if (ev.type === 'other' && ev.kind === 'agentMessage' && ev.detail && Array.isArray(ev.detail.questions) && ev.detail.questions.length) asksOpen = true;
+    /* Questions wait on the user's next message once the turn that asked ended with them unanswered. */
+    if (ev.type === 'other' && ev.kind === 'agentMessage' && ev.answer === 'message' && ev.detail && Array.isArray(ev.detail.questions) && ev.detail.questions.length) asksOpen = true;
     if (ev.type === 'usage' && ev.contextWindow && typeof opts.windowFrom === 'function') {
       const from = opts.windowFrom(ev.contextWindow);
       if (from) ev = { ...ev, contextWindowFrom: from };
@@ -697,6 +701,10 @@ function createConversation(opts) {
     /* Every message this conversation sends carries a clientUserMessageId, and one Codex reports with a clientId is
        given by queuedStarted when this conversation did not give it already; the mapper gives the others. */
     shownMessage: (item) => !!(item && item.clientId) });
+  /* The questions a replay leaves waiting go on live: a turn still in progress that asked them ends, or a reply
+     answers them, here (src/engines/codex/turn-asks.js). */
+  const noteReplayAsks = (events) => { for (const ev of events || []) mapper.asks.note(ev); };
+  if (replay) noteReplayAsks(replay);
 
   /* The commands Codex still runs, as listed now; the end of one it no longer lists. Without the list, what the items
      said stands. A conversation whose first turn has not started runs no command, and Codex is not asked: Codex's panel
@@ -2065,6 +2073,7 @@ function createConversation(opts) {
       const fork = await forkOf(s, t);
       const made = typeof opts.forkMade === 'function' && opts.forkMade();
       replay = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t)), t, made ? fork : null);
+      noteReplayAsks(replay);
       return replay.slice();
     },
     checkBackground: () => Promise.all([checkBackground(), family ? Promise.resolve().then(() => family.check()).catch((e) => log(`codex sub-agent commands of ${id}: ${e.message}`)) : null]).then(() => {}),

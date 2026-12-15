@@ -361,16 +361,18 @@ function createTracker() {
     return [reviewRow('enteredReviewMode', review, at, 'running')];
   }
 
-  /* An agent message's questions for the user, answered by writing the next message: `detail.questions` holds each
-     one as { id, title, options }, `id` being its place (q0, q1…, as the page keys its answers) since Codex gives none,
-     and `options` [] for one answered in words alone; `detail.itemId` is the message's, which their answers name
-     (async-answers.js). */
-  function questions(it, at) {
+  /* An agent message's questions for the user: `detail.questions` holds each one as { id, title, options }, `id`
+     being its place (q0, q1…, as the page keys its answers) since Codex gives none, and `options` [] for one answered in
+     words alone; `detail.itemId` is the message's, which their answers name (async-answers.js). `answer` says how they
+     are answered now, 'turn', 'answered' or 'message', with `status` 'running' for 'turn' and 'done' otherwise, and
+     `turnId` is the turn that asked (src/engines/codex/turn-asks.js). */
+  function questions(it, at, answer = 'message', turnId = '') {
     const qs = questionsOf(it);
     if (!qs.length) return [];
     const text = listingOf(qs);
     return [other('agentMessage', qs.length === 1 ? `Codex asks: ${qs[0].title}` : `Codex asks ${qs.length} questions`, at,
-      { id: `questions:${it.id}`, status: 'done', text, detail: { itemId: String(it.id), questions: qs.map((q, i) => ({ id: `q${i}`, title: q.title, options: q.options })) } })];
+      { id: `questions:${it.id}`, status: answer === 'turn' ? 'running' : 'done', answer, turnId: turnId ? String(turnId) : undefined, text,
+        detail: { itemId: String(it.id), questions: qs.map((q, i) => ({ id: `q${i}`, title: q.title, options: q.options })) } })];
   }
 
   function onceFor(key, ev) {

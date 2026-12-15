@@ -564,6 +564,8 @@ const hookTextOf = (item) => (item.fragments || []).map((f) => f && f.text).filt
 const native = require('./native');
 /* The row of a live turn's changes Codex sent none for (src/engines/codex/turn-changes.js). */
 const { createTurnChanges } = require('./turn-changes');
+/* How the model's questions in a reply are answered at each point (src/engines/codex/turn-asks.js). */
+const turnAsks = require('./turn-asks');
 
 /* A turn of a chain another turn began: a review's own turn, which runs inside the turn that asked for it, or the next
    turn of an active goal, which Codex starts after the turn before it has ended. */
@@ -582,6 +584,11 @@ const innerTurn = (turn) => !!(turn && turn.rootTurnId && turn.id && String(turn
  * output is no row of their own too: Codex's own page keeps them for the turn's Hook stats. A turn whose applied file
  * changes Codex sent no turn/diff/updated for ends with the row a replay gives it, its paths relative to `cwd()`, the
  * conversation's folder (turn-changes.js).
+ *
+ * The model's questions in a reply (request_user_input_async) come as their row with `answer` 'turn' while the turn
+ * that asked runs, again as 'answered' once a reply names them, and as 'answered' or 'message' just before the turnEnd
+ * of a turn that leaves them 'turn' (turn-asks.js); `asks` keeps those that wait, and takes those of a replay
+ * (asks.note).
  */
 /* `compactionAsked`, when given, answers once for each compaction the conversation asked Codex for, as it comes: such a
    compaction is the user's ('manual'), and one Codex begins itself is 'auto', as Codex's panel tells the two apart. */
@@ -589,6 +596,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   compactionAsked = null } = {}) {
   const tracker = native.createTracker();
   const turnChanges = createTurnChanges();
+  const asks = turnAsks.create();
   /* The reports the sub-agents give back, and the names they go by. */
   const reports = createReports();
   const subagent = (ev, at) => { reports.note(ev); emit({ ...ev, at }); };
@@ -641,7 +649,11 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         if (item.phase) phases.set(id, String(item.phase));
         if (phase === 'started' && !began.has(id)) began.set(id, at);
         if (phase === 'completed' && !streamed.has(id) && item.text && !native.textListsQuestions(item)) emit({ type: 'text', delta: String(item.text), at: began.get(id) || at, ...phaseOf(item.phase) });
-        if (phase === 'completed') { streamed.delete(id); phases.delete(id); began.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
+        if (phase === 'completed') {
+          streamed.delete(id); phases.delete(id); began.delete(id);
+          /* Asked in the turn under way: answered into it, not by the next message (turn-asks.js). */
+          for (const ev of tracker.questions(item, at, 'turn', itemTurn || turnId)) { asks.note(ev); emit(ev); }
+        }
         return;
       case 'reasoning': {
         if (phase !== 'completed') return;
@@ -676,8 +688,12 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
          for the review. Codex names the turn that asked for the review on that turn's items, so the turn running is
          the one that tells. */
       case 'userMessage': {
+        const inner = innerTurns.has(turnId) || innerTurns.has(String(itemTurn || ''));
+        /* A reply to the model's questions answers them as soon as Codex reports it; another message of the user's in
+           the turn that asked answers them once that turn ends (turn-asks.js). */
+        if (!inner) for (const ev of asks.message(userInputOf(item.content).text, String(itemTurn || turnId), at)) emit(ev);
         if (phase !== 'completed') return;
-        if (innerTurns.has(turnId) || innerTurns.has(String(itemTurn || ''))) {
+        if (inner) {
           for (const ev of tracker.reviewPrompt(userInputOf(item.content).text, at)) emit(ev);
           return;
         }
@@ -733,6 +749,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         Object.assign(ev, tracker.figures(ev.turnId));
         const changed = turnChanges.end(ev.turnId, cwd(), at);
         if (changed) emit(changed);
+        /* The questions still asked of the turn are left to the next message, before the turn's end says it waits. */
+        for (const row of asks.ended(ev.turnId, at, !innerTurns.has(ev.turnId))) emit(row);
         turnId = '';
         streamed.clear();
         phases.clear();
@@ -795,7 +813,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   /* `reports` is the record of the sub-agents' reports this mapper gave, for an item that comes after its turn ended,
      which the conversation maps itself (conversation.js lateItem): its subagent events go through note() and its
      reports come from of(), so that each completion still gives one. */
-  return { handle, get turnId() { return turnId; }, reports };
+  return { handle, get turnId() { return turnId; }, reports, asks };
 }
 
 /*
@@ -821,6 +839,10 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * model, as Codex's panel keeps a question it answered; one with none is left without, which that panel shows as "No
  * answer provided". Each is followed by its questionSettled at the time Codex gave the model those answers, when the
  * rollout has them, as a question answered live ends then.
+ *
+ * The model's questions in a reply (request_user_input_async) come with the `answer` the stored turns leave them at:
+ * 'answered' when a reply of the thread names them, 'turn' while the turn that asked is still in progress, 'answered'
+ * when a message of the user's came after them in that turn, 'message' otherwise (turn-asks.js).
  */
 function historyEvents(thread) {
   const out = [];
@@ -844,6 +866,10 @@ function historyEvents(thread) {
     inner.set(key, [...(inner.get(key) || []), t]);
   }
 
+  /* The messages of questions some reply of the thread answers, and the turn being replayed, whose questions are still
+     asked of it while it is in progress, with the questions of it a message of the user's came after (turn-asks.js). */
+  const replied = turnAsks.repliedIn(turns);
+  let current = { id: '', running: false, followed: new Set() };
   /* The times the rollout gives the model's messages of the turn being replayed, by item. */
   let replyAt = new Map();
   const replyTimesOf = (own, fig) => {
@@ -868,7 +894,7 @@ function historyEvents(thread) {
       }
       case 'agentMessage':
         if (item.text && !native.textListsQuestions(item)) out.push({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase) });
-        out.push(...tracker.questions(item, at));
+        out.push(...tracker.questions(item, at, turnAsks.replayAnswer(item.id, { replied, ...current }), current.id));
         break;
       case 'reasoning': {
         const t = reasoningTextOf(item);
@@ -929,6 +955,7 @@ function historyEvents(thread) {
     const fig = figures.get(String(turn.id || ''));
     const own = Array.isArray(turn.items) ? turn.items : [];
     replyAt = replyTimesOf(own, fig);
+    current = { id: String(turn.id || ''), running: turn.status === 'inProgress', followed: turnAsks.followedIn(own) };
     const nested = inner.get(String(turn.id || '')) || [];
     const nestedItems = [].concat(...nested.map((t) => (Array.isArray(t.items) ? t.items : [])));
     const unasked = own.length > 0 && !own.some((i) => i && (i.type === 'userMessage' || i.type === 'enteredReviewMode'))

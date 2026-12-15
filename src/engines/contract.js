@@ -901,7 +901,13 @@
  *                    sent no such row for ends with the one a replay gives it. Codex's `kind` 'agentMessage' with `detail.questions`, [{ id, title,
  *                    options }] (`id` 'q0', 'q1'... by position, `options` the answers it offers, [] for a free one), is
  *                    a reply's questions for the user, and `detail.itemId` the reply's, which answerQuestions names;
- *                    when the reply's text is only those questions, no `text` event comes for it. Codex's `kind` 'item/autoApprovalReview/started' and '…/completed' is one automatic
+ *                    when the reply's text is only those questions, no `text` event comes for it. `turnId` is the turn
+ *                    that asked, and `answer` how they are answered now, the row coming again each time it changes
+ *                    (src/engines/codex/turn-asks.js): 'turn' (`status` running) while that turn runs, answered into it
+ *                    with answerQuestions and not by a message written meanwhile; 'answered' (`status` done) once a
+ *                    reply names them, or once their turn ended after a message of the user's came into it; 'message'
+ *                    (`status` done) once their turn ended without an answer, for the user's next message to answer,
+ *                    given just before that turn's turnEnd. A replay gives each as its turns leave it. Codex's `kind` 'item/autoApprovalReview/started' and '…/completed' is one automatic
  *                    review's row: beside `title` and `text` it gives its parts as Codex's panel shows them, `action`
  *                    (what the action was), `verdict` (how the review went), `explain` (the reviewer's rationale, or
  *                    the outcome's sentence), `command` (the command reviewed) and, for a denied command or file
