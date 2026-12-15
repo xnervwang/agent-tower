@@ -14,6 +14,7 @@ body.cx-tl .question.q-async:has(> .cx-ask-text) {
 body.cx-tl .question.q-async:has(> .cx-ask-text) > .perm-title,
 body.cx-tl .question.q-async:has(> .cx-ask-text) > .perm-result,
 body.cx-tl .question.q-async:has(> .cx-ask-text) > .q-form,
+body.cx-tl .question.q-async:has(> .cx-ask-text) > .q-box,
 body.cx-tl .question.q-async:has(> .cx-ask-text) > .q-show-all,
 body.cx-tl .question.q-async:has(> .cx-ask-text) > .perm-actions,
 body.cx-tl .question.q-async:has(> .cx-ask-text) > .prompt-hint,
