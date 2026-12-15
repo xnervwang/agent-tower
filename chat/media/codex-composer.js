@@ -646,6 +646,8 @@
     const agentsPart = typeof self !== 'undefined' && self.CodexAgents ? self.CodexAgents.create(deps) : null;
     /* Review hooks in the message box's tools (codex-hooks.js). */
     const hooks = typeof self !== 'undefined' && self.CodexHooks ? self.CodexHooks.create(deps) : null;
+    /* The model's questions in a reply, answered in a card over the message box (codex-ask.js). */
+    const askPart = typeof self !== 'undefined' && self.CodexAsk ? self.CodexAsk.create(deps) : null;
     let skills = null;
     let skillsError = '';
     let skillsSeq = 0;
@@ -1405,6 +1407,7 @@
       placeFolds(typeof deps.ownFolds === 'function' && deps.ownFolds() ? [] : entries);
       /* The background agents panel follows the log: which sub-agents the latest turn started, and what waits. */
       if (agentsPart) agentsPart.paint(entries);
+      if (askPart) askPart.paint(entries);
     }
 
     /* ---- the agent map's Background processes ---- */
@@ -1594,6 +1597,7 @@
         if (reauth && reauth.onMessage(m)) return;
         if (agentsPart && agentsPart.onMessage(m)) { deps.refresh('at'); return; }
         if (hooks && hooks.onMessage(m)) return;
+        if (askPart && askPart.onMessage(m)) return;
         if (m.type === 'codexSkills') {
           if (m.seq !== skillsSeq) return;
           skills = Array.isArray(m.skills) ? m.skills.filter((s) => s && s.name && s.mention) : [];

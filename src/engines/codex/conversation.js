@@ -349,7 +349,7 @@ function markAsks(events) {
  * { approvalPolicy, sandbox } the same answer gave), existing (the thread was
  * resumed, so Codex has it on disk), model, effort, models() (the entries of model/list), channel and channels() (the
  * channel it runs on and every channel's name), moveTo(name, { persisted }) (resolves with the new channel's handle,
- * or rejects), reattach() (resolves with a new handle after the app-server exited), onDispose(id), readFile(path), now,
+ * or rejects; while it runs, the requests the conversation makes wait for it), reattach() (resolves with a new handle after the app-server exited), onDispose(id), readFile(path), now,
  * log; windowSent (the model_context_window given to Codex as it loaded the thread, 0 for none) and windowNow() (the
  * window Codex works with for it, 0 when not known: page-info.js); keepMode(mode) (the approval mode for the next new
  * conversation); collaborationModes() (Codex's presets, [{ name, mode }], [] for none) and collaborationMode (the one
@@ -875,7 +875,11 @@ function createConversation(opts) {
     return { promise, resolve };
   }
 
+  /* The move to another channel under way (setOption), or null: a request made meanwhile, a message's turn among them,
+     goes to the app-server the conversation is on once it ends, rather than to one that has let it go. */
+  let moving = null;
   async function live() {
+    while (moving) await moving.catch(() => {});
     if (!server.exited) return server;
     if (typeof opts.reattach !== 'function') throw new Error('Codex stopped (codex app-server exited)');
     server = await opts.reattach();
@@ -1665,6 +1669,8 @@ function createConversation(opts) {
 
   function onNotification(method, p) {
     if (method === 'thread/queue/changed') { refreshQueue(); return; }
+    /* The name a move to another channel gives a conversation sent no message yet is not its title (first-title.js). */
+    if (method === 'thread/name/updated' && !persisted && p && p.threadName === firstTitle.UNSENT_NAME) return;
     if ((method === 'item/started' || method === 'item/completed') && p.item && p.item.type === 'userMessage' && p.item.clientId) {
       queuedStarted(p.item, posMs(p.startedAtMs) || posMs(p.completedAtMs) || now());
       leftQueue(String(p.item.clientId));
@@ -1854,9 +1860,16 @@ function createConversation(opts) {
     if (optionId === 'channel') {
       if (!value || value === channel) return;
       if (typeof opts.moveTo !== 'function') throw new Error('The channel of this conversation cannot be changed');
-      if (turnId) throw new Error('Wait for the turn to end before changing the channel.');
-      server = await opts.moveTo(String(value), { persisted });
-      channel = String(value);
+      if (turnId || starting) throw new Error('Wait for the turn to end before changing the channel.');
+      if (moving) throw new Error('This conversation is already changing channel. Wait for that to end.');
+      const move = opts.moveTo(String(value), { persisted });
+      moving = move;
+      try {
+        server = await move;
+        channel = String(value);
+      } finally {
+        if (moving === move) moving = null;
+      }
     } else if (optionId === 'effort') {
       effort = String(value || '');
       keepSettings();

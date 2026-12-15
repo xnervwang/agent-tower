@@ -322,6 +322,65 @@ body[data-agent="Codex"] #attachments .att-chip.att-image .att-remove {
   top: -2px;
   right: -2px;
 }
+/* A whole file the editor added: a 122px square as Codex's panel draws a context file, in the colours of a picture's
+   square, the file's glyph in its upper 90px and a 32px bar along its foot with the file's icon and its name in 11px
+   type, a 1px line inside its edge. */
+body[data-agent="Codex"] #attachments .att-card.cx-file-tile {
+  position: relative;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 122px;
+  height: 122px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 16px;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 78%, #000);
+}
+body[data-agent="Codex"] #attachments .att-card.cx-file-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--vscode-foreground) 8%, transparent);
+  pointer-events: none;
+}
+body[data-agent="Codex"] .cx-tile-top {
+  display: flex;
+  flex: 0 0 90px;
+  align-items: center;
+  justify-content: center;
+}
+body[data-agent="Codex"] #attachments .cx-tile-top .codicon {
+  font-size: 24px;
+  color: var(--vscode-descriptionForeground, var(--muted));
+}
+body[data-agent="Codex"] .cx-tile-bar {
+  display: flex;
+  flex: 0 0 32px;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 8px;
+  background: var(--vscode-editor-background, var(--page-bg));
+}
+body[data-agent="Codex"] #attachments .cx-tile-bar .codicon {
+  flex: none;
+  font-size: 16px;
+}
+body[data-agent="Codex"] .cx-tile-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body[data-agent="Codex"] #attachments .att-card.cx-file-tile:hover .cx-res-remove {
+  opacity: 1;
+}
 body[data-agent="Codex"] .msg.user .att-card.att-image .att-name,
 body[data-agent="Codex"] .msg.user .att-card.att-image .att-type {
   display: none;
@@ -376,17 +435,23 @@ body[data-agent="Codex"] .msg.user:not(.queued-msg) .user-box {
   border-width: 0 0 0 3px;
   border-radius: 22px;
 }
+/* Its words on Codex's relaxed lines, 1.625 of their size, which a folded message counts its lines in. */
+body[data-agent="Codex"] .msg.user:not(.queued-msg) .bubble {
+  line-height: 1.625;
+}
 /* Its time on a line of its own above it, at the right, in the editor's font at 0.8em and 60% of the text's colour
    (codex-messages.js userEntry puts it there); your own messages' in the colour agentTower.chat.userMessageColor gives
    their words. */
 body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta {
   float: none;
   display: block;
-  margin: 0 0 2px;
+  margin: 0;
   text-align: end;
   line-height: 1.4;
 }
+/* The time is the line itself, so that the bubble starts right under its words. */
 body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta .time {
+  display: block;
   font-family: var(--vscode-editor-font-family, var(--mono));
   font-size: 0.8em;
   line-height: 1.4;
@@ -435,15 +500,13 @@ body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) .fold-more,
 body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) .fold-less {
   color: var(--own-text, var(--vscode-foreground));
 }
-body[data-agent="Codex"] .msg.user .fold-more::after,
-body[data-agent="Codex"] .msg.user .fold-less::after {
-  content: "\eab4";
-  font-family: codicon;
+/* The arrow is the button's codicon (chat.js), turned over on Show less (chat.css), at Codex's 14px, the button's gap
+   apart from the words. */
+body[data-agent="Codex"] .msg.user .fold-more .codicon,
+body[data-agent="Codex"] .msg.user .fold-less .codicon {
+  margin-left: 0;
   font-size: 14px;
   line-height: 1;
-}
-body[data-agent="Codex"] .msg.user .fold-less::after {
-  transform: rotate(180deg);
 }
 body[data-agent="Codex"] .msg.user .fold-more[hidden],
 body[data-agent="Codex"] .msg.user .fold-less[hidden] {

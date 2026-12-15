@@ -223,7 +223,9 @@ test('a selection the editor adds to a Codex message box is a card, not a token,
   assert.equal(M.resourceParts({ path: '/w/a.js', startLine: 4, endLine: 4 }).lines, '4', 'one line');
   const sel = { token: '@budget.py#L2-3', path: '/w/budget.py', rel: 'budget.py', name: 'budget.py', startLine: 2, endLine: 3 };
   const whole = { token: '@notes.md', path: '/w/notes.md', rel: 'notes.md', name: 'notes.md' };
-  assert.deepEqual(cm.takeRanges([sel, whole]), [whole], 'a whole file stays a token in the words');
+  assert.deepEqual(cm.takeRanges([sel, whole]), [], 'a whole file is a card too (codex-context-files.test.js)');
+  cm.sent();
+  cm.takeRanges([sel]);
   assert.equal(cm.hasCards(), true);
   assert.ok(drawn >= 1);
   cm.takeRanges([sel]);
@@ -572,8 +574,9 @@ test('a long Codex message is cut after its lines with an ellipsis, and Show mor
   assert.match(btn, /position: static;/);
   assert.match(btn, /margin: 10px 0 0;\n\s*padding: 0;/);
   assert.match(btn, /background: transparent;/);
-  assert.match(cssRule('body[data-agent="Codex"] .msg.user .fold-more::after,\nbody[data-agent="Codex"] .msg.user .fold-less::after'), /content: "\\eab4";\n\s*font-family: codicon;\n\s*font-size: 14px;/);
-  assert.match(cssRule('body[data-agent="Codex"] .msg.user .fold-less::after'), /transform: rotate\(180deg\);/);
+  /* One arrow: the button's codicon at 14px, the button's gap from the words, and no second one drawn after it. */
+  assert.match(cssRule('body[data-agent="Codex"] .msg.user .fold-more .codicon,\nbody[data-agent="Codex"] .msg.user .fold-less .codicon'), /margin-left: 0;\n\s*font-size: 14px;/);
+  assert.equal(/\.fold-(more|less)::after/.test(CSS), false, 'no arrow drawn after the button\'s own');
 });
 
 test('a Codex reply\'s image is up to 480px high; alone in its paragraph up to 640px wide, among words 200px', () => {

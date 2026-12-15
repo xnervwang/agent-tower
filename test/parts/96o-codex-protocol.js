@@ -53,7 +53,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
     for (const [key, label, list] of known.SECTIONS) {
       eq(Object.keys(list).filter((x) => !found[key].includes(x)), [], `the ${label} list has nothing that ${build} lacks`);
     }
-    eq(notes(r).filter((t) => /not handled yet/.test(t)).length > 0, true, 'what the engine does not handle yet is named in a note on every run');
+    const todo = known.SECTIONS.some(([key, , list]) => Object.keys(list).some((x) => list[x].todo && found[key].includes(x)));
+    eq(notes(r).filter((t) => /not handled yet/.test(t)).length > 0, todo, 'what the engine does not handle yet is named in a note on every run, and nothing is when it handles all of it');
   }
 
   /* ── each entry says what it is, and where the engine handles it ── */

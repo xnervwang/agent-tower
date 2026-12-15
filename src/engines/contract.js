@@ -654,6 +654,9 @@
  *                    `goal: true` (Codex) marks the objective of a goal the user set with words of its own,
  *                    sent when the goal is set and before the turn Codex starts toward it, which Codex's page marks
  *                    "Sent as goal"; Codex does not record it, so a replay has no such message.
+ *                    `questionReply` (Codex), [{ question, answer }], marks the answers to the model's questions in a
+ *                    reply (answerQuestions), live and replayed: `text` is then each question over its answer, not the
+ *                    reply Codex keeps.
  *                    A Codex subagent's report, its last answer when a wait call finds it completed, is a synthetic
  *                    userMessage of `origin` 'subagent-report', `from` the subagent's name as its subagent events name
  *                    it and `fromTool` the call that spawned it, once per completion, live and replayed.
@@ -806,8 +809,8 @@
  *                    `turnId`, the turn whose files changed, live and in a replay; a turn whose applied changes Codex
  *                    sent no such row for ends with the one a replay gives it. Codex's `kind` 'agentMessage' with `detail.questions`, [{ id, title,
  *                    options }] (`id` 'q0', 'q1'... by position, `options` the answers it offers, [] for a free one), is
- *                    a reply's questions for the user; when the reply's text is only those questions, no `text` event
- *                    comes for it. Codex's `kind` 'item/autoApprovalReview/started' and '…/completed' is one automatic
+ *                    a reply's questions for the user, and `detail.itemId` the reply's, which answerQuestions names;
+ *                    when the reply's text is only those questions, no `text` event comes for it. Codex's `kind` 'item/autoApprovalReview/started' and '…/completed' is one automatic
  *                    review's row: beside `title` and `text` it gives its parts as Codex's panel shows them, `action`
  *                    (what the action was), `verdict` (how the review went), `explain` (the reviewer's rationale, or
  *                    the outcome's sentence), `command` (the command reviewed) and, for a denied command or file
@@ -836,7 +839,7 @@
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event' } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string,
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string,
- *     fromTool?: string, goal?: true } |
+ *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, goal?: true } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number } |
@@ -1107,6 +1110,12 @@
  *                    itself. It keeps the ten latest, as that panel lists them. Promise of true, with nothing added to
  *                    the conversation (Codex's panel says so in a toast); rejects for a review it does not know or that
  *                    Codex could not record.
+ *   answerQuestions  optional (Codex, among its remoteCalls): answerQuestions(itemId, [{ index, question, answer }])
+ *                    answers the questions of the reply `itemId` (an `other` row's detail.itemId; `index` a question's
+ *                    place, `question` its title) as Codex's panel does: at once, steered into the running turn, or as a
+ *                    turn of trigger send_user_message_async_question once that turn is over, never queued; a question
+ *                    with no answer is left out. Promise of true once it is handed on, false for nothing to send
+ *                    (src/engines/codex/async-answers.js).
  *   resumeInterrupted, resumeTurn, resumable   optional (Codex, among its remoteCalls and remoteFields): a turn with
  *                    no input, of trigger resume_interrupted_task or the `turnTrigger` given, as Codex's panel's
  *                    Resume; Promise of its turnEnd, or null while a turn runs. resumable() says whether the last turn
@@ -1177,6 +1186,7 @@
  *   sendBlocked?(): string,
  *   resumeInterrupted?(): Promise<AgentEvent | null>,
  *   resumeTurn?(o?: { turnTrigger?: string }): Promise<AgentEvent | null>,
+ *   answerQuestions?(itemId: string, answers: Array<{ index: number, question: string, answer: string }>): Promise<boolean>,
  *   resumable?(): boolean,
  *   memories?(): { useMemories: boolean, generateMemories: boolean, started: boolean },
  *   setMemories?(m: { useMemories?: boolean, generateMemories?: boolean }): Promise<boolean>,

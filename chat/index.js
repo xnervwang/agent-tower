@@ -868,7 +868,7 @@ function start(context, log, gate, channel, core) {
   const selection = createSelectionTracker({ vscode });
   subs.push(selection);
   /* One IDE context toggle for every chat page; each page that shows it hears a change. */
-  const ideContext = createIdeContext({ vscode, memo, selection,
+  const ideContext = createIdeContext({ vscode, memo, section: brand.prefix,
     folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath) });
   subs.push(ideContext);
   /* Claude Code's trust in a conversation's folder, offered when a command stopped for want of it. The conversation is
@@ -945,6 +945,8 @@ function start(context, log, gate, channel, core) {
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m) });
     /* Its log's conversation detail mode, and Retry under a turn a busy server failed (src/host/codex-timeline.js). */
     if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv });
+    /* The answers to the model's questions in a reply, sent at once (src/host/codex-ask.js). */
+    if (cxComposer) require('./src/host/codex-ask').answerPage(cxComposer, { conversation: conv, post: (m) => chat.post(m), log });
     /* A Claude Code page's session changes, prompt cache, /status, /sandbox, /skills and /plugin dialogs and auto mode
        cards (src/host/claude-extras.js). */
     const clExtras = conv.engine === 'claude' ? require('./src/host/claude-extras').createClaudeExtras({ vscode, conversation: conv,
