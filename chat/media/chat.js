@@ -2172,6 +2172,20 @@
           box.append(other);
           inputs.push(other);
         }
+      } else if (f.type === 'boolean' && f.required && AGENT === 'Codex') {
+        /* A yes-or-no that must be answered is two choices on Codex's form, Yes and No, neither picked at first. */
+        for (const [word, value] of [['Yes', 'true'], ['No', 'false']]) {
+          const label = el('label', 'q-option');
+          const i = el('input');
+          i.type = 'radio';
+          i.name = name(f.key);
+          i.value = value;
+          i.checked = f.default === (value === 'true');
+          i.dataset.yesNo = '1';
+          label.append(i, el('span', null, word));
+          box.append(label);
+          inputs.push(i);
+        }
       } else if (f.type === 'boolean') {
         const label = el('label', 'q-option');
         const i = el('input');
@@ -2184,7 +2198,9 @@
         inputs.push(i);
       } else {
         const i = el('input', 'q-text');
-        i.type = f.type === 'number' || f.type === 'integer' ? 'number' : 'text';
+        /* Codex's form gives an email address, a URL and a date boxes of their own kind. */
+        const kind = AGENT === 'Codex' && { email: 'email', uri: 'url', date: 'date' }[f.format];
+        i.type = f.type === 'number' || f.type === 'integer' ? 'number' : kind || 'text';
         if (f.type === 'integer') i.step = '1';
         if (f.type === 'number') i.step = 'any';
         if (typeof f.minimum === 'number') i.min = String(f.minimum);
@@ -2212,6 +2228,7 @@
         const own = inputs.filter((i) => i.name === name(f.key));
         if (f.type === 'choice') out[f.key] = (own.find((i) => i.checked) || {}).value || '';
         else if (f.type === 'multi') out[f.key] = own.filter((i) => i.checked && i.value).map((i) => i.value);
+        else if (f.type === 'boolean' && own[0] && own[0].dataset.yesNo) out[f.key] = (own.find((i) => i.checked) || {}).value || '';
         else if (f.type === 'boolean') out[f.key] = !!(own[0] && own[0].checked);
         else out[f.key] = own[0] ? own[0].value : '';
         if (f.otherKey) {
@@ -2380,7 +2397,7 @@
       /* Claude Code's Other row is picked when the answer has words of the user's own. */
       const own = i.dataset.other ? item.answer[i.dataset.other] : undefined;
       if (i.dataset.other) i.checked = typeof own === 'string' && !!own.trim();
-      else if (i.type === 'radio' || i.type === 'checkbox') i.checked = i.dataset.bool ? v === true : Array.isArray(v) ? v.includes(i.value) : v === i.value;
+      else if (i.type === 'radio' || i.type === 'checkbox') i.checked = i.dataset.bool ? v === true : i.dataset.yesNo ? String(v) === i.value && typeof v === 'boolean' : Array.isArray(v) ? v.includes(i.value) : v === i.value;
       else i.value = v == null ? '' : String(v);
     }
   }
@@ -7113,6 +7130,8 @@
     }
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
+      /* Codex's approval card takes only Enter and Esc, as Codex's own does: no number answers it. */
+      if (entry && AGENT === 'Codex') return;
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
       if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); return; }

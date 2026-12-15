@@ -1941,7 +1941,8 @@ ${hl}<script src="${media('kit.js')}"></script>
        the question go unanswered. */
     let answer = { action: msg.action === 'decline' ? 'decline' : 'cancel' };
     if (msg.action === 'accept') {
-      const { content, errors } = vm.formContent(item.fields, msg.values);
+      /* A Codex form says what is wrong in the words of Codex's own. */
+      const { content, errors } = vm.formContent(item.fields, msg.values, { codex: !!this.conversation && this.conversation.engine === 'codex' });
       if (errors.length) { this.post({ type: 'questionErrors', requestId, errors }); return; }
       answer = { action: 'accept', content };
     }

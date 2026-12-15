@@ -1279,6 +1279,7 @@ function formFields(schema) {
       const f = { ...base, type: 'text' };
       if (typeof p.maxLength === 'number') f.maxLength = p.maxLength;
       if (typeof p.minLength === 'number') f.minLength = p.minLength;
+      if (['email', 'uri', 'date', 'date-time'].includes(p.format)) f.format = p.format;
       fields.push(f);
     }
   }
@@ -1290,13 +1291,52 @@ function formFields(schema) {
   return fields.filter((f) => !f.otherOf);
 }
 
+/* What a Codex form asks of a field, in the words of Codex's own form: "Choose at least 2 items", "Use up to 40
+   characters", "Enter a whole number from 1 to 9", "Use a valid email address"; '' when it asks nothing of the kind. */
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function boundsWords(min, max, one, many) {
+  const lo = Number(min) || 0, hi = Number(max) || 0;
+  if (lo && hi && lo === hi) return `exactly ${plural(lo, one, many)}`;
+  if (lo && hi) return `${lo}–${hi} ${many}`;
+  if (lo) return `at least ${plural(lo, one, many)}`;
+  if (hi) return `up to ${plural(hi, one, many)}`;
+  return '';
+}
+const FORMAT_WORDS = { email: 'email address', uri: 'URL', date: 'date', 'date-time': 'date and time, such as 2026-01-30T14:30:00Z' };
+function codexAsk(f) {
+  if (f.type === 'multi') { const b = boundsWords(f.minItems, f.maxItems, 'item', 'items'); return b ? `Choose ${b}` : ''; }
+  if (f.type === 'number' || f.type === 'integer') {
+    const lo = typeof f.minimum === 'number', hi = typeof f.maximum === 'number';
+    const range = lo && hi && f.minimum === f.maximum ? ` equal to ${f.minimum}` : lo && hi ? ` from ${f.minimum} to ${f.maximum}`
+      : lo ? ` of at least ${f.minimum}` : hi ? ` of at most ${f.maximum}` : '';
+    return `${f.type === 'integer' ? 'Enter a whole number' : 'Enter a number'}${range}`;
+  }
+  if (f.type === 'text') {
+    if (f.format) return `Use a valid ${FORMAT_WORDS[f.format]}`;
+    const b = boundsWords(f.minLength, f.maxLength, 'character', 'characters');
+    return b ? `Use ${b}` : '';
+  }
+  return '';
+}
+/* Whether `text` reads as a value of `format`. */
+function formatFits(format, text) {
+  if (format === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text);
+  if (format === 'uri') { try { return !!new URL(text).protocol; } catch { return false; } }
+  if (format === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`));
+  if (format === 'date-time') return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text) && !Number.isNaN(Date.parse(text));
+  return true;
+}
+
 /*
  * Builds the answer's content from the form values: values[key] is a string, an array of strings (multi) or a
  * boolean, and values[otherKey] is the own-answer text. Returns { content, errors }; each error is a sentence for the
- * user, such as "Count: enter a whole number."
+ * user, such as "Count: enter a whole number." With `opts.codex` the sentence after the field's title is the one
+ * Codex's own form shows (codexAsk), or "Check this answer and try again" for a field that asks nothing more than an
+ * answer, and a yes-or-no is answered only once Yes or No is picked (values[key] '' is neither).
  */
-function formContent(fields, values) {
+function formContent(fields, values, opts = {}) {
   const v = values && typeof values === 'object' ? values : {};
+  const codex = !!(opts && opts.codex);
   const content = {};
   const errors = [];
   for (const f of Array.isArray(fields) ? fields : []) {
@@ -1304,6 +1344,9 @@ function formContent(fields, values) {
     const other = f.otherKey && typeof v[f.otherKey] === 'string' ? v[f.otherKey].trim() : '';
     if (other) content[f.otherKey] = other;
     let answered = !!other;
+    const before = errors.length;
+    /* Codex's words for what is wrong with this field; the sentence Tower writes otherwise. */
+    const wrong = (own) => errors.push(`${f.title}: ${codex ? codexAsk(f) || 'Check this answer and try again' : own}`);
     if (f.type === 'choice') {
       const pick = typeof raw === 'string' && f.options.some((o) => o.value === raw) ? raw : '';
       if (pick) { content[f.key] = pick; answered = true; }
@@ -1311,28 +1354,32 @@ function formContent(fields, values) {
       const picks = (Array.isArray(raw) ? raw : []).map(String).filter((x) => f.options.some((o) => o.value === x));
       if (picks.length) { content[f.key] = picks; answered = true; }
       const n = picks.length + (other ? 1 : 0);
-      if (f.maxItems && n > f.maxItems) errors.push(`${f.title}: pick at most ${f.maxItems}.`);
-      if (f.minItems && n && n < f.minItems) errors.push(`${f.title}: pick at least ${f.minItems}.`);
+      if (f.maxItems && n > f.maxItems) wrong(`pick at most ${f.maxItems}.`);
+      else if (f.minItems && n && n < f.minItems) wrong(`pick at least ${f.minItems}.`);
     } else if (f.type === 'boolean') {
-      content[f.key] = raw === true || raw === 'true';
-      answered = true;
+      if (codex && f.required && raw !== true && raw !== false && raw !== 'true' && raw !== 'false') { /* not picked */ } else {
+        content[f.key] = raw === true || raw === 'true';
+        answered = true;
+      }
     } else if (f.type === 'number' || f.type === 'integer') {
       const text = raw == null ? '' : String(raw).trim();
       if (text) {
         const n = Number(text);
-        if (!Number.isFinite(n) || (f.type === 'integer' && !Number.isInteger(n))) errors.push(`${f.title}: enter ${f.type === 'integer' ? 'a whole number' : 'a number'}.`);
-        else if (typeof f.minimum === 'number' && n < f.minimum) errors.push(`${f.title}: at least ${f.minimum}.`);
-        else if (typeof f.maximum === 'number' && n > f.maximum) errors.push(`${f.title}: at most ${f.maximum}.`);
+        if (!Number.isFinite(n) || (f.type === 'integer' && !Number.isInteger(n))) wrong(`enter ${f.type === 'integer' ? 'a whole number' : 'a number'}.`);
+        else if (typeof f.minimum === 'number' && n < f.minimum) wrong(`at least ${f.minimum}.`);
+        else if (typeof f.maximum === 'number' && n > f.maximum) wrong(`at most ${f.maximum}.`);
         else { content[f.key] = n; answered = true; }
       }
     } else {
       const text = typeof raw === 'string' ? raw : '';
       if (text.trim()) {
-        if (f.maxLength && text.length > f.maxLength) errors.push(`${f.title}: at most ${f.maxLength} characters.`);
+        if (f.maxLength && text.length > f.maxLength) wrong(`at most ${f.maxLength} characters.`);
+        else if (f.minLength && text.length < f.minLength) wrong(`at least ${f.minLength} characters.`);
+        else if (f.format && !formatFits(f.format, text.trim())) wrong(`not a valid ${FORMAT_WORDS[f.format].replace(/,.*/, '')}.`);
         else { content[f.key] = text; answered = true; }
       }
     }
-    if (f.required && !answered && !errors.some((e) => e.startsWith(`${f.title}:`))) errors.push(`${f.title}: needs an answer.`);
+    if (f.required && !answered && errors.length === before) wrong('needs an answer.');
   }
   return { content, errors };
 }
