@@ -19,7 +19,7 @@
  *                                           the sidebar while it shows a Codex conversation, the key is VS Code's. The
  *                                           context keys TAB_IN_FRONT, COMPOSER_FOCUS and SIDEBAR_CODEX say so to the
  *                                           key bindings
- *   Add File to Conversation                a file tab's context menu: the whole file, as @-reference, in the chat in front
+ *   Add File to Codex Chat                  a file tab's context menu: the whole file, as @-reference, in the chat in front
  *   Implement with Codex                    a CodeLens over each TODO comment of a file of any length (agentTower.chat.
  *                                           codex.commentCodeLens, while Codex's program is found and the workspace
  *                                           trusted): a new Codex conversation in the sidebar, in the workspace folder
@@ -716,7 +716,7 @@ function createCodexCmds(deps) {
     return f && f.uri && typeof f.uri.fsPath === 'string' ? f.uri.fsPath : '';
   }
 
-  /* ── Add File to Conversation, from a file tab's context menu ── */
+  /* ── Add File to Codex Chat, from a file tab's context menu ── */
   function addFile(...args) {
     const uri = args.find((a) => a && typeof a === 'object' && typeof a.scheme === 'string' && typeof a.fsPath === 'string');
     const ed = vscode.window.activeTextEditor;

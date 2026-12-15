@@ -6,7 +6,7 @@
 /*
  * Codex's commands, keys and settings around its panel (src/host/codex-cmds.js), as Codex's own extension has them:
  * New Chat in ChatGPT Sidebar, Open Codex and Open Codex Sidebar by agentTower.chat.tabBarButton, Ctrl+N in a
- * Codex tab's message box, Add File to Conversation on a file tab, Implement with Codex over TODO comments, the three
+ * Codex tab's message box, Add File to Codex Chat on a file tab, Implement with Codex over TODO comments, the three
  * Enter behaviors, openOnStartup, the chat tabs reopened after VS Code dropped them, Persistent mode's Sleeping and the
  * sidebar's home page; and the package.json entries that hold them.
  */
@@ -274,7 +274,7 @@ test('enterBehavior: Codex\'s setting once the user set it, else agentTower.chat
   assert.equal(cmds.enterBehavior(conf({}, { 'codex.composerEnterBehavior': 'bogus' })), 'enter');
 });
 
-test('Add File to Conversation puts the file of the tab right-clicked in the chat page in front', async () => {
+test('Add File to Codex Chat puts the file of the tab right-clicked in the chat page in front', async () => {
   const { c, st, composed } = make();
   assert.equal(await st.commands['agentTower.chat.addFileToConversation']({ scheme: 'file', fsPath: '/w/b.py' }, { groupId: 1 }), true);
   assert.deepEqual(composed, [{ refs: [{ token: '@b.py', path: '/w/b.py' }] }]);
@@ -472,14 +472,14 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   const c = PKG.contributes;
   const command = (id) => c.commands.find((x) => x.command === id);
   for (const [id, title] of [['agentTower.chat.newCodexConversationInSidebar', 'New Chat in ChatGPT Sidebar'], ['agentTower.chat.openCodex', 'Open Codex'],
-    ['agentTower.chat.openCodexSidebar', 'Open Codex Sidebar'], ['agentTower.chat.addFileToConversation', 'Add File to Conversation'], ['agentTower.chat.implementTodo', 'Implement with Codex']]) {
+    ['agentTower.chat.openCodexSidebar', 'Open Codex Sidebar'], ['agentTower.chat.addFileToConversation', 'Add File to Codex Chat'], ['agentTower.chat.implementTodo', 'Implement with Codex']]) {
     assert.equal(command(id) && command(id).title, title, id);
   }
   const palette = (id) => c.menus.commandPalette.find((m) => m.command === id);
   assert.equal(palette('agentTower.chat.newCodexConversationInSidebar').when, 'isWorkspaceTrusted');
   assert.equal(palette('agentTower.chat.openCodex').when, 'isWorkspaceTrusted');
   assert.equal(palette('agentTower.chat.openCodexSidebar').when, 'agentTower.chat.codexFound && isWorkspaceTrusted', 'listed once Codex is found, as Codex\'s own');
-  assert.equal(palette('agentTower.chat.addFileToConversation').when, 'editorIsOpen && isWorkspaceTrusted', 'listed with a file open, as Codex\'s own');
+  assert.equal(palette('agentTower.chat.addFileToConversation').when, 'editorIsOpen && isWorkspaceTrusted && agentTower.chat.codexChatLast', 'listed with a file open, as Codex\'s own, while a Codex chat page was used last');
   assert.equal(palette('agentTower.chat.implementTodo').when, 'false');
   const tabMenu = c.menus['editor/title/context'].find((m) => m.command === 'agentTower.chat.addFileToConversation');
   assert.match(tabMenu.when, /resourceScheme == file/);

@@ -234,7 +234,7 @@
       },
       {
         "command": "agentTower.chat.addFileToConversation",
-        "title": "Add File to Conversation",
+        "title": "Add File to Codex Chat",
         "category": "Agent Tower"
       },
       {
@@ -530,6 +530,11 @@
       {
         "command": "agentTower.chat.addToConversation",
         "title": "Add to Conversation",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.addToCodexChat",
+        "title": "Add to Codex Chat",
         "category": "Agent Tower"
       },
       {
@@ -1094,6 +1099,10 @@
           "when": "editorIsOpen && isWorkspaceTrusted"
         },
         {
+          "command": "agentTower.chat.addToCodexChat",
+          "when": "editorIsOpen && isWorkspaceTrusted && agentTower.chat.codexChatLast"
+        },
+        {
           "command": "agentTower.chat.fixWithOpenCode",
           "when": "false"
         },
@@ -1123,7 +1132,7 @@
         },
         {
           "command": "agentTower.chat.addFileToConversation",
-          "when": "editorIsOpen && isWorkspaceTrusted"
+          "when": "editorIsOpen && isWorkspaceTrusted && agentTower.chat.codexChatLast"
         },
         {
           "command": "agentTower.chat.implementTodo",
@@ -1195,7 +1204,7 @@
         },
         {
           "command": "agentTower.chat.addFileToConversation",
-          "when": "isWorkspaceTrusted && (resourceScheme == file || resourceScheme == vscode-remote)",
+          "when": "isWorkspaceTrusted && (resourceScheme == file || resourceScheme == vscode-remote) && agentTower.chat.codexChatLast",
           "group": "2_chat@2"
         }
       ],
@@ -1324,9 +1333,9 @@
       ],
       "editor/context": [
         {
-          "command": "agentTower.chat.addToConversation",
-          "when": "isWorkspaceTrusted && (resourceScheme == file || resourceScheme == vscode-remote)",
-          "group": "5_chat@3"
+          "command": "agentTower.chat.addToCodexChat",
+          "when": "isWorkspaceTrusted && (resourceScheme == file || resourceScheme == vscode-remote) && agentTower.chat.codexChatLast",
+          "group": "codex"
         },
         {
           "command": "agentTower.chat.acceptChangeAtCursor",
@@ -1561,12 +1570,12 @@
         "agentTower.chat.attachOpenFile": {
           "type": "boolean",
           "default": true,
-          "description": "Send a reference to the file open in the editor with your messages, and show it in the message box. When off, only the lines you select in the file are sent automatically, if the Attach Selection setting is on."
+          "description": "Send a reference to the file open in the editor with your messages, and show it in the message box. When off, only the lines you select in the file are sent automatically, if the Attach Selection setting is on. In a Codex conversation this is its IDE context: when off, neither the file nor your open tabs are sent."
         },
         "agentTower.chat.attachSelection": {
           "type": "boolean",
           "default": true,
-          "description": "Send your editor selection with each message; the message box shows it. When off, click the pill under the input box or press Alt+K to add it."
+          "description": "Send your editor selection with each message; the message box shows it. When off, click the pill under the input box or press Alt+K to add it. In a Codex conversation the selection is part of its IDE context, and with Attach Open File also off no IDE context is sent and its button shows off; add a selection with Alt+K or the editor's Add to Codex Chat."
         },
         "agentTower.chat.contextUsageThreshold": {
           "type": "number",

@@ -14,6 +14,10 @@
  *   testFixDraft(ref, failure) Fix with Agent Tower on a failed test: the failure { label, at, message, expected,
  *                              actual } after "Fix this test failure in" the test's reference
  *   mergeDraft(refs)           Resolve Merge Conflicts: "Resolve the merge conflicts in" and each file's reference
+ *   codexLines(selection)      Add to Codex Chat: the lines it adds of an editor's selection { start, end, isEmpty }
+ *                              (0-based positions { line, character }), as Codex's own command takes them: the lines
+ *                              selected, without a last line the selection ends at the start of, or the cursor's line
+ *                              with nothing selected; { startLine, endLine } 1-based
  */
 const MAX_TEXT = 20000;
 const cut = (s) => { const t = String(s == null ? '' : s); return t.length > MAX_TEXT ? `${t.slice(0, MAX_TEXT)}\n…` : t; };
@@ -63,4 +67,13 @@ function mergeDraft(refs) {
   return `Resolve the merge conflicts in ${(Array.isArray(refs) ? refs : []).map((r) => r.token).join(' ')}`;
 }
 
-module.exports = { urisOf, cellDraft, testFixDraft, mergeDraft, MAX_TEXT };
+function codexLines(selection) {
+  const sel = selection || {};
+  const start = sel.start || { line: 0, character: 0 };
+  const end = sel.end || start;
+  if (sel.isEmpty || (start.line === end.line && start.character === end.character)) return { startLine: end.line + 1, endLine: end.line + 1 };
+  const last = end.line > start.line && end.character === 0 ? end.line - 1 : end.line;
+  return { startLine: start.line + 1, endLine: last + 1 };
+}
+
+module.exports = { urisOf, cellDraft, testFixDraft, mergeDraft, codexLines, MAX_TEXT };
