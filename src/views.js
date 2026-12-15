@@ -1625,6 +1625,16 @@ function create(host, opts = {}) {
     try { if (mailbox) mailbox.sweep(); } catch (e) { say('message: ' + ((e && e.message) || e)); }
   }, Number.isFinite(opts.refreshMs) ? opts.refreshMs : REFRESH_MS);
   if (opts.limit && trusted()) opts.limit.start();
+  /* vscode://xnervwang.agent-tower/open?session=<id>[&source=<source id>], the link a supervisor gives for a conversation
+     it names (src/conversation-uri.js): it opens where it is shown, as a row of the Conversations view does. */
+  if (vscode.window && typeof vscode.window.registerUriHandler === 'function') {
+    try {
+      keep(vscode.window.registerUriHandler({ handleUri: (uri) => {
+        const target = require('./conversation-uri').targetOf(uri && uri.path, uri && uri.query);
+        if (target) Promise.resolve(commands.openConversation(target)).catch((e) => say(`a conversation link: ${(e && e.message) || e}`));
+      } }));
+    } catch (e) { say(`conversation links: ${(e && e.message) || e}`); }
+  }
   /* The supervisors (src/supervisors/window.js) and the Supervisor panel; `supervisors: false`, for tests, leaves both
      out of this window. */
   let supervisorsHere = null;

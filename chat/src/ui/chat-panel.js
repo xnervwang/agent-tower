@@ -2335,7 +2335,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'openLink': {
         const href = String(msg.href || '');
-        if (/^https?:\/\//i.test(href)) Promise.resolve(this.vscode.env.openExternal(this.vscode.Uri.parse(href))).catch(() => {});
+        /* A supervisor's link to a conversation (src/conversation-uri.js) opens it as a row of the Conversations view does. */
+        const target = require('../../../src/conversation-uri').targetOfHref(href);
+        if (target) Promise.resolve(this.vscode.commands.executeCommand('agentTower.openConversation', target)).catch(() => {});
+        else if (/^https?:\/\//i.test(href)) Promise.resolve(this.vscode.env.openExternal(this.vscode.Uri.parse(href))).catch(() => {});
         break;
       }
       default:
