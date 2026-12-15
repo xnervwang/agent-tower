@@ -879,8 +879,10 @@ function createEngine(ctx = {}) {
       /* Codex's models are listed on the side: a conversation opens while they load, as on Codex's page, and has its
          efforts once they come (modelList). */
       modelList(s).catch((e) => log(`model/list: ${e.message}`));
-      /* Its memory switches as config.toml gives them: Codex reports neither for a conversation it opens. */
-      const [, , folderConf] = await Promise.all([collabList(s), opts.cwd ? prepareWindow(s, opts.cwd) : null, folderConfig(s, String(opts.cwd || ''))]);
+      await Promise.all([collabList(s), opts.cwd ? prepareWindow(s, opts.cwd) : null]);
+      /* Its memory switches as config.toml gives them, read while it opens: Codex reports neither for a conversation
+         it opens. */
+      const folderRead = folderConfig(s, String(opts.cwd || ''));
       const waitMs = h ? (Number.isFinite(ctx.leavingWaitMs) ? ctx.leavingWaitMs : LEAVING_WAIT_MS)
         : kept || seesLocks({ proc: ctx.proc || '/proc' }) ? (Number.isFinite(ctx.openWaitMs) ? ctx.openWaitMs : OPEN_WAIT_MS) : 0;
       if (h) log(`opening ${id}: still held by ${h.where}; waiting up to ${Math.round(waitMs / 1000)} s for it to let go`);
@@ -926,7 +928,7 @@ function createEngine(ctx = {}) {
       await missing.opened(s, id, thread, { folders: opts.folders, codexHome: codexHomeOf(s) });
       if (thread && thread.cwd && thread.cwd !== recorded) { folderNow.delete(String(id)); fireSessions({ sessionId: id }); }
       const conv = wrap(s, channel.name, thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null,
-        memories: memoriesOfConfig(folderConf) });
+        memories: memoriesOfConfig(await folderRead) });
       missing.attach(conv);
       conv.on((ev) => { if (ev && ev.type === 'other' && ev.kind === 'cwdMissing' && ev.detail && ev.detail.to) { folderNow.delete(String(id)); fireSessions({ sessionId: id }); } });
       return conv;
