@@ -235,7 +235,7 @@ test('the panel hands the part its page\'s messages and the conversation\'s even
 test('the extension makes the part for a Claude Code page, lists its commands, and registers the two commands and the window\'s dialog kinds', () => {
   assert.match(INDEX, /const clExtras = conv\.engine === 'claude' \? require\('\.\/src\/host\/claude-extras'\)\.createClaudeExtras\(/);
   assert.match(INDEX, /if \(clExtras\) list\.push\(\.\.\.clExtras\.pageCommands\(\)\);/);
-  assert.match(INDEX, /if \(clExtras && clExtras\.runs\(name\)\) return clExtras\.run\(name\);/);
+  assert.match(INDEX, /if \(clExtras && clExtras\.runs\(name\)\) return clExtras\.run\(name, text\);/);
   assert.match(INDEX, /claudeExtras: clExtras \|\| undefined,/);
   assert.match(INDEX, /if \(clExtras\) clExtras\.dispose\(\);/);
   assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.refreshSessionChanges`/);
