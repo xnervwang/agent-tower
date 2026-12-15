@@ -244,5 +244,5 @@ test('the sidebar\'s Codex page has New Chat in ChatGPT Sidebar in its right-cli
   const cmd = PKG.contributes.commands.find((c) => c.command === 'agentTower.chat.newCodexConversationInSidebar');
   assert.equal(cmd.title, 'New Chat in ChatGPT Sidebar', 'Codex\'s own title for it');
   const panel = read('src', 'ui', 'chat-panel.js');
-  assert.match(panel, /<html lang="en"\$\{engine === 'codex' \? ` data-vscode-context='\{"agentTowerCodexNewChatMenu":true\}'` : ''\}>/, 'a Codex conversation\'s page says so on its root, which the page\'s own menu context keeps');
+  assert.match(panel, /<html lang="en" data-place="[^"]*"\$\{engine === 'codex' \? ` data-vscode-context='\{"agentTowerCodexNewChatMenu":true\}'` : ''\}>/, 'a Codex conversation\'s page says so on its root, which the page\'s own menu context keeps');
 });
