@@ -266,6 +266,7 @@ const PAGE_DID_NOT_LOAD = 'The chat page couldn’t load. Reload the window to t
 const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
 const mentionRules = require('../host/mentions');
+const { toolDiffSides } = require('../host/tool-diff');
 const codexFiles = require('../host/codex-files');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
@@ -2323,6 +2324,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         }, (err) => this.showError(err));
         break;
       }
+      case 'openToolDiff':
+        this.openToolDiff(String(msg.itemId || '')).catch((err) => this.showError(err));
+        break;
       case 'viewDiff':
         this.openDiff(String(msg.requestId || '')).catch((err) => this.showError(err));
         break;
@@ -2593,6 +2597,29 @@ ${hl}<script src="${media('kit.js')}"></script>
 
   /* `focus`: the diff takes the focus, so that VS Code shows its title bar's actions, which it shows only in the editor
      group in front. */
+  /* Open diff on an edit's or a write's row: the change that call made (src/host/tool-diff.js), the whole file where it
+     can be worked out from the file as it is now, beside the conversation, as Claude Code's panel opens it. */
+  async openToolDiff(itemId) {
+    const item = itemId ? this.state.items.find((it) => it.id === itemId && it.kind === 'tool') : null;
+    if (!item) return;
+    const file = (item.file && item.file.path) || (item.change && item.change.path) || '';
+    let now = null;
+    if (file && path.isAbsolute(file)) { try { now = await fs.promises.readFile(file, 'utf8'); } catch (_) { now = null; } }
+    const sides = toolDiffSides(item, now);
+    if (!sides || this.disposed) return;
+    const { Uri, commands } = this.vscode;
+    const name = path.basename(file || 'file') || 'file';
+    const left = Uri.from({ scheme: DIFF_SCHEME, path: `/${itemId}/edit-before/${name}` });
+    const right = Uri.from({ scheme: DIFF_SCHEME, path: `/${itemId}/edit-after/${name}` });
+    putDiffDoc(left, sides.before);
+    putDiffDoc(right, sides.after);
+    const who = this.state.engine === 'claude' ? 'Claude' : AGENT_NAMES[this.state.engine] || 'Agent';
+    const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
+    await commands.executeCommand('vscode.diff', left, right, `${name} (${who}\u2019s edit${sides.whole ? '' : ', changed parts'})`,
+      { preview: true, ...(beside !== undefined ? { viewColumn: beside } : {}) });
+    await focusGroupOf(this.vscode, right);
+  }
+
   async openDiff(requestId, { focus = true } = {}) {
     const diff = this.state.diffs[requestId];
     if (!diff) return;
