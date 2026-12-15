@@ -40,13 +40,13 @@ test('with both settings on, the file, its selection and the open tabs go, as Co
   const { ide } = world({});
   assert.equal(ide.on(), true);
   assert.equal(ide.text('/w/app'),
-    '# Context from my IDE setup:\n\n## Active file: README.md\n\n## Active selection of the file:\nline two\nline three\n## Open tabs:\n- README.md: README.md');
+    '# Context from my IDE setup:\n\n## Active file: README.md\n\n## Active selection of the file:\nline two\nline three\n## Open tabs:\n- README.md: README.md\n');
 });
 
 test('attachSelection off alone keeps the selection out; the file and the open tabs still go', () => {
   const { ide } = world({ attachSelection: false });
   assert.equal(ide.on(), true);
-  assert.equal(ide.text('/w/app'), '# Context from my IDE setup:\n\n## Active file: README.md\n\n## Open tabs:\n- README.md: README.md');
+  assert.equal(ide.text('/w/app'), '# Context from my IDE setup:\n\n## Active file: README.md\n\n## Open tabs:\n- README.md: README.md\n');
 });
 
 test('attachOpenFile off alone sends only selected lines, named by their file, and no open tabs', () => {
@@ -91,7 +91,7 @@ test('a page in an editor tab, the active editor while you type in it, sends onl
   const ide = createIdeContext({ vscode, memo: null, selection: { lastEditor: () => readme }, folders: () => ['/w/app'] });
   vscode.window.activeTextEditor = undefined;
   onActive(undefined);
-  assert.equal(ide.text('/w/app'), '# Context from my IDE setup:\n\n## Open tabs:\n- README.md: README.md');
+  assert.equal(ide.text('/w/app'), '# Context from my IDE setup:\n\n## Open tabs:\n- README.md: README.md\n');
   vscode.window.activeTextEditor = readme;
   onActive(readme);
   assert.match(ide.text('/w/app'), /## Active file: README\.md\n\n## Active selection of the file:\nline two/, 'beside a page in the sidebar, the editor in front and its selection');

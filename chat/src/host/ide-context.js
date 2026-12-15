@@ -49,6 +49,8 @@ function ideContextText({ active = '', selection = '', tabs = [] } = {}) {
   if (list.length) {
     out.push('## Open tabs:');
     for (const t of list) out.push(`- ${t.label || path.basename(t.path)}: ${t.path}`);
+    /* Each tab's line ends with a line break, as Codex's panel writes them. */
+    out.push('');
   }
   return out.join('\n');
 }
