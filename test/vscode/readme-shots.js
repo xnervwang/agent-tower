@@ -7,11 +7,11 @@
  * Usage: xvfb-run -a -s "-screen 0 3200x2000x24" node test/vscode/readme-shots.js --pack <dir> --vsix <Agent Tower .vsix>
  *          [--claude-code <version>] [--out <dir>] [--cache <dir>] [<shot> ...]
  *
- * Takes the handbook's screenshots in a separate VS Code install: the current stable release, with Claude Code Plus and
- * Codex Plus from the marketplace (which bring Claude Code and Codex with them) and this extension from --vsix, so a
- * change shows before it is published. --claude-code picks the Claude Code build, which should be one Claude Code Plus
- * supports. With shot names it takes only those. Needs @vscode/test-electron and playwright-core where node finds them
- * (NODE_PATH), as run.js does, and a display (xvfb-run on Linux).
+ * Takes the handbook's screenshots in a separate VS Code install: the current stable release, with Claude Code's and
+ * Codex's extensions from the marketplace (Agent Tower runs the claude and codex programs they bring) and this extension
+ * from --vsix, so a change shows before it is published. --claude-code picks the Claude Code build. With shot names it
+ * takes only those. Needs @vscode/test-electron and playwright-core where node finds them (NODE_PATH), as run.js does,
+ * and a display (xvfb-run on Linux).
  *
  * The pack is a folder holding a demo project and demo conversations (its pack.json says which). Each run copies them
  * into a new HOME and workspace under ROOT and rewrites the records to match, so a picture shows only paths under ROOT.
@@ -118,11 +118,11 @@ function seed(pack, manifest, home, folder) {
     const rel = path.join('sessions', ...d.split('-'), `rollout-${d}T${t}-${c.id}.jsonl`);
     const file = path.join(home, '.codex', rel);
     write(file, shiftTimes(text, delta));
-    /* Codex Plus dates a conversation by its file. */
+    /* The conversations list dates a Codex conversation by its file. */
     const last = new Date(newest(text) + delta);
     fs.utimesSync(file, last, last);
     if (fs.existsSync(path.join(src, 'plan.json'))) {
-      write(path.join(home, '.codex', 'plugins', 'data', 'agent-work-plan-codex-plus', `${c.id}.json`), shiftTimes(fix(fs.readFileSync(path.join(src, 'plan.json'), 'utf8')), delta));
+      write(path.join(home, '.codex', 'plugins', 'data', 'agent-work-plan-agent-tower', `${c.id}.json`), shiftTimes(fix(fs.readFileSync(path.join(src, 'plan.json'), 'utf8')), delta));
     }
   }
   return { sid: ids[0][1], question: newestQuestion(path.join(pack, 'claude', ids[0][0], 'plan.json')) };
@@ -142,17 +142,15 @@ function newestQuestion(file) {
 }
 
 
-/* Sets up Claude Code Plus's data folder in the .claude folder of `home` as moved: under the new name, with the mark in
-   it, so that shared/plugin/hooks/claude_data.py takes it for the folder in use. */
+/* The folder of Claude Code's plans in the .claude folder of `home`: the work plan plugin's data folder, named NAME in
+   shared/plugin/hooks/claude_data.py. */
 function claudePlans(home) {
-  const rule = fs.readFileSync(path.join(__dirname, '..', '..', 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
-  const named = (constant) => rule.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];
-  const dir = path.join(home, '.claude', 'plugins', 'data', named('NAME'));
+  const rule = fs.readFileSync(path.join(REPO, 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
+  const dir = path.join(home, '.claude', 'plugins', 'data', rule.match(/^NAME = "([^"]+)"$/m)[1]);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, named('MARK')), '{}\n');
   return dir;
 }
-function writeSettings(user, model) {
+function writeSettings(user, model, programs) {
   fs.mkdirSync(path.join(user, 'User'), { recursive: true });
   fs.writeFileSync(path.join(user, 'User', 'settings.json'), JSON.stringify({
     'telemetry.telemetryLevel': 'off', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'update.mode': 'none',
@@ -160,12 +158,12 @@ function writeSettings(user, model) {
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
     'window.newWindowDimensions': 'maximized', 'window.dialogStyle': 'custom', 'workbench.secondarySideBar.defaultVisibility': 'hidden',
     'claudeCode.disableLoginPrompt': true, 'claudeCode.hideOnboarding': true,
-    'claudeCode.environmentVariables': [
-      { name: 'ANTHROPIC_BASE_URL', value: model }, { name: 'ANTHROPIC_API_KEY', value: KEY },
-      { name: 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC', value: '1' }, { name: 'DISABLE_AUTOUPDATER', value: '1' }],
+    'agentTower.chat.claude.channels': [{ name: 'Claude Code', program: programs.claude, env: { ANTHROPIC_BASE_URL: model,
+      ANTHROPIC_API_KEY: KEY, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1' } }],
+    'agentTower.chat.codex.channels': [{ name: 'Codex', program: programs.codex }],
+    /* Conversations run in the window's own extension host and stop with it; a background host would outlive the run. */
+    'agentTower.chat.runInBackground': false,
     'agentTower.webviewRequestLimit': 'leave', 'agentTower.tokenMode': 'all',
-    /* Answers Claude Code Plus's question above the Conversations list, which would cover part of it in every picture. */
-    'claudeCodePlus.hideOfficialSessionList': true,
   }, null, 2));
 }
 
@@ -175,6 +173,22 @@ function deadModel() {
     const server = http.createServer((req, res) => { res.writeHead(404, { 'content-type': 'application/json' }); res.end('{}'); });
     server.listen(0, '127.0.0.1', () => resolve({ url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((r) => server.close(r)) }));
   });
+}
+
+/*
+ * The claude and codex programs inside Claude Code's and Codex's extensions in `exts`. Agent Tower looks for Claude
+ * Code's extension only in the extension folders under the home folder, not in --extensions-dir, and would otherwise run
+ * whatever claude and codex come first on PATH. An empty program is the one on PATH.
+ */
+function bundledPrograms(exts) {
+  const exe = (name) => (process.platform === 'win32' ? `${name}.exe` : name);
+  const dirs = fs.readdirSync(exts);
+  const newest = (prefix) => dirs.filter((d) => d.startsWith(prefix)).sort().pop();
+  const claudeDir = newest('anthropic.claude-code-');
+  const codexBin = newest('openai.chatgpt-') ? path.join(exts, newest('openai.chatgpt-'), 'bin') : '';
+  const codex = codexBin && fs.existsSync(codexBin)
+    ? fs.readdirSync(codexBin).map((d) => path.join(codexBin, d, exe('codex'))).find((f) => fs.existsSync(f)) : '';
+  return { claude: claudeDir ? path.join(exts, claudeDir, 'resources', 'native-binary', exe('claude')) : '', codex: codex || '' };
 }
 
 /* Drags the side bar's sash until the side bar is `to` px wide. */
@@ -218,7 +232,7 @@ async function main() {
     return { status: r.status, out: `${r.stdout || ''}${r.stderr || ''}`.trim() };
   };
   const have = code(['--list-extensions', '--show-versions']).out.split('\n');
-  const wanted = [...(opt.claude ? [`anthropic.claude-code@${opt.claude}`] : []), 'xnervwang.claude-code-plus', 'xnervwang.codex-plus'];
+  const wanted = [opt.claude ? `anthropic.claude-code@${opt.claude}` : 'anthropic.claude-code', 'openai.chatgpt'];
   for (const ext of wanted) {
     if (have.some((l) => (ext.includes('@') ? l === ext : l.startsWith(`${ext}@`)))) continue;
     const r = code(['--install-extension', ext, '--force']);
@@ -231,14 +245,14 @@ async function main() {
   const { sid, question } = seed(opt.pack, manifest, p.home, p.folder);
   const ask = { sourceId: 'claude-code', sessionId: sid, ...(question ? { row: question } : {}) };
   const model = await deadModel();
-  writeSettings(p.user, model.url);
+  writeSettings(p.user, model.url, bundledPrograms(p.exts));
   let w = null;
   let trustTick = null;
   try {
     w = await win.open({ exe, profile: p, env, playwright, log: path.join(ROOT, 'vscode-window.log'), args: [`--force-device-scale-factor=${SCALE}`] });
     const { page, call } = w;
-    /* Codex Plus installs its work plan plugin into the run's own Codex folder and then asks, in a modal dialog that holds
-       every click, to trust the plugin's hooks; this clicks Trust them. */
+    /* Agent Tower installs its work plan plugin into the run's own Codex folder and may then ask, in a modal dialog that
+       holds every click, to trust the plugin's hooks; this clicks Trust them. */
     trustTick = setInterval(() => {
       page.evaluate(() => {
         const box = [...document.querySelectorAll('.monaco-dialog-box')].find((b) => b.textContent.includes('Trust the work plan hooks in Codex?'));
@@ -304,7 +318,7 @@ async function main() {
 
     await exec('workbench.action.closeAuxiliaryBar').catch(() => {});
     await exec('workbench.action.closePanel').catch(() => {});
-    await exec('claude-vscode.editor.open', sid);
+    await exec('agentTower.chat.openConversation', { id: sid, fromList: true });
     const conv = await frameWhere(() => !!document.querySelector('[data-agent-tower-plan-bar]'), 90000);
     if (!conv) log('the demo conversation showed no plan bar in 90 s');
     await exec('workbench.view.extension.agentTowerSessions');
@@ -369,7 +383,7 @@ async function main() {
       await away();
     }
     if (want('work-plan')) {
-      await exec('claude-vscode.editor.open', sid);
+      await exec('agentTower.chat.openConversation', { id: sid, fromList: true });
       await sleep(1500);
       await exec('workbench.view.extension.agentTower');
       await sleep(2000);
@@ -390,7 +404,7 @@ async function main() {
       await away();
     }
     if (want('plan-bar') && conv) {
-      await exec('claude-vscode.editor.open', sid);
+      await exec('agentTower.chat.openConversation', { id: sid, fromList: true });
       await sleep(1500);
       const bar = await conv.locator('[data-agent-tower-plan-bar]').first().boundingBox().catch(() => null);
       const cap = await conv.locator('[data-agent-tower-plan-bar] .apb-q').first().boundingBox().catch(() => null);
