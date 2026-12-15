@@ -212,6 +212,25 @@ test('the words of your held message the agent drops go back into the message bo
   } finally { chat.dispose(); }
 });
 
+test('the held messages stay when the view is built again from the history', async () => {
+  const conversation = holding();
+  const { chat } = setup(conversation);
+  try {
+    await settle();
+    conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conversation.emit({ type: 'userMessage', messageId: 'u1', text: 'second', at: 2, held: true });
+    conversation.emit({ type: 'queue', messageIds: ['u1'] });
+    await settle(40);
+    chat.replaceHistory([{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'userMessage', text: 'first', at: 1, messageId: 'u0' }]);
+    assert.deepEqual(chat.state.held.map((x) => x.messageId), ['u1']);
+    assert.deepEqual(chat.state.heldActions, { ids: ['u1'], sendNow: true });
+    conversation.emit({ type: 'userMessage', messageId: 'u1', text: 'second', at: 5 });
+    await settle(40);
+    assert.deepEqual(chat.state.held, []);
+    assert.deepEqual(chat.state.items.filter((it) => it.kind === 'user').map((it) => it.text), ['first', 'second']);
+  } finally { chat.dispose(); }
+});
+
 test('a conversation that takes nothing back offers no buttons and takes none to it', async () => {
   const conversation = createFakeConversation({ turns: [] });
   conversation.engine = 'claude';

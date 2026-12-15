@@ -1134,10 +1134,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     list.push(kept);
   }
 
-  /* The view built from `events` alone, with the agent and the model this one has. */
+  /* The view built from `events` alone, with the agent and the model this one has, and the messages held now. */
   rebuilt(events) {
     let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
     if (this.state.model) state = vm.reduce(state, { type: 'ui.model', model: this.state.model });
+    /* The messages the agent still holds are none of the history's. */
+    state = { ...state, held: this.state.held || [], heldActions: this.state.heldActions || null };
     return vm.reduceAll(events, state, this.now());
   }
 
@@ -1513,7 +1515,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     const figures = items.filter((it) => it.kind === 'figures').pop();
     this.state = {
       ...vm.initialState(), seq: items.length, qseq: this.state.qseq, title: this.state.title, model: this.state.model, engine: this.state.engine,
-      agentQueue: this.state.agentQueue || null,
+      agentQueue: this.state.agentQueue || null, held: this.state.held || [], heldActions: this.state.heldActions || null,
       ...(earlier ? { earlier } : {}),
       items, diffs, diffOrder, children: this.state.children, lastAt: typeof last === 'number' ? last : 0,
       others: Object.fromEntries(Object.entries(this.state.others || {}).filter(([, id]) => Number(String(id).slice(1)) <= items.length)),
