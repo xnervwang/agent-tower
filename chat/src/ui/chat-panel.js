@@ -446,6 +446,11 @@ async function focusGroupOf(vscode, right) {
   if (command) await Promise.resolve(vscode.commands.executeCommand(command)).catch(() => {});
 }
 
+/* The line under the mark of an empty page: a Claude Code or OpenCode page has the Claude Code panel's words. */
+function welcomeWords(engine, agent) {
+  return engine === 'codex' ? `Ask ${agent} about this project, or tell it what to change.` : 'What to do first? Ask about this codebase or we can start writing code.';
+}
+
 function putDiffDoc(uri, text) {
   const key = uri.toString();
   const had = diffDocs.get(key);
@@ -789,7 +794,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>Ask ${agent} about this project, or tell it what to change.</p><div id="recent" hidden></div></div>
+<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>

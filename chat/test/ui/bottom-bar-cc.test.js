@@ -310,3 +310,17 @@ test("a context event from the conversation reaches the page's head", async () =
     assert.equal(heads.pop().contextDetail.autoCompactAt, 367000);
   } finally { chat.dispose(); }
 });
+
+test("an empty Claude Code or OpenCode page says the Claude Code panel's words under its mark; a Codex one keeps its own", () => {
+  const words = (engine) => {
+    const vscode = createFakeVscode();
+    const panel = createFakePanel();
+    const conversation = createFakeConversation({ turns: [] });
+    conversation.engine = engine;
+    const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
+    try { return (/<div id="welcome">.*?<p>(.*?)<\/p>/.exec(panel.webview.html) || [])[1]; } finally { chat.dispose(); }
+  };
+  assert.equal(words('claude'), 'What to do first? Ask about this codebase or we can start writing code.');
+  assert.equal(words('opencode'), 'What to do first? Ask about this codebase or we can start writing code.');
+  assert.equal(words('codex'), 'Ask Codex about this project, or tell it what to change.');
+});
