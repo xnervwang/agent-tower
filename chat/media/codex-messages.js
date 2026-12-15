@@ -546,6 +546,27 @@
       card.append(box, words, x);
       return card;
     }
+    /* A card in the message box for a whole file that goes with the message, as Codex's panel draws a context file: a
+       122px square with the file's glyph in its upper part and, in a bar along its foot, the file's icon and its
+       name; × removes it (`remove` as for resourceCard). */
+    function fileTile(a, remove) {
+      const r = resourceParts(a);
+      const card = el('span', 'att-card cx-file-tile');
+      card.title = r.path || r.name;
+      const top = el('span', 'cx-tile-top');
+      top.append(icon('file'));
+      const bar = el('span', 'cx-tile-bar');
+      bar.append(icon(fileIcon(r.name)), el('span', 'cx-tile-name', r.name));
+      const x = el('button', 'cx-res-remove');
+      x.type = 'button';
+      x.title = `Remove ${r.name}`;
+      x.setAttribute('aria-label', `Remove ${r.name}`);
+      x.append(icon('close'));
+      if (typeof remove === 'string') x.dataset.remove = remove;
+      else if (typeof remove === 'function') x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); remove(); });
+      card.append(top, bar, x);
+      return card;
+    }
     /* Puts `text` back in the message box where its caret is, as if typed there. */
     function insertText(text) {
       if (!input) return;
@@ -733,7 +754,7 @@
       if (rest.length !== (Array.isArray(refs) ? refs.length : 0)) redraw();
       return rest;
     }
-    const rangeChips = () => ranges.map((r) => resourceCard(r, () => { const i = ranges.indexOf(r); if (i >= 0) ranges.splice(i, 1); redraw(); }));
+    const rangeChips = () => ranges.map((r) => (r.startLine ? resourceCard : fileTile)(r, () => { const i = ranges.indexOf(r); if (i >= 0) ranges.splice(i, 1); redraw(); }));
     const rangeFiles = () => ranges.filter((r) => r.startLine > 0).map((r) => ({ ...r }));
     const wholeFiles = () => ranges.filter((r) => !r.startLine).map((r) => ({ path: r.path, name: r.name }));
     function takeBack(p, restore) {
@@ -808,7 +829,7 @@
     /* The message went: its pastes, files and selections went with it. */
     const sent = () => { pastes.length = 0; ranges.length = 0; };
     return { userItem, userEntry, fileLinks, latestReplyHeading, takeComments, imageOff, imageBlankFor, imageBlank, imageChip, userAttachments, resourceCard, dressViewer, paintViewer,
-      viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent };
+      viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent, fileTile };
   }
 
   return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, implementsPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
