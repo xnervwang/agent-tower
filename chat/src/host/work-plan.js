@@ -158,7 +158,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e) || [...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) writeSettings();
     }),
-    tokenMode.warnOutsideCustom(vscode, Object.values(KEYS), { who: brand.displayName, log }),
+    tokenMode.warnOutsideCustom(vscode, Object.values(KEYS), { log }),
     vscode.commands.registerCommand(DOWNLOAD, async () => {
       /* python.org's embeddable build is for Windows only: elsewhere the command says how to get one instead. */
       if (!build()) {

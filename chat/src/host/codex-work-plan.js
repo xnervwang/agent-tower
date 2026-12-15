@@ -490,7 +490,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       if (!writable()) return;
       run(async (en) => { if (mode) await followMode(en); await writeSettingsIn(en); }).catch((err) => say(msgOf(err))).finally(note);
     }),
-    tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { who: brand.displayName, log }),
+    tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { log }),
   );
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
 

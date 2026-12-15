@@ -291,7 +291,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e)) writeSettings();
     if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (trusted()) followMode().catch(() => {}); }
-  }), tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { who: 'Agent Tower', log }));
+  }), tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { log }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
   /* An extension that keeps another copy installed or uninstalled here: the next pass need not wait ten minutes. */
   if (vscode.extensions && typeof vscode.extensions.onDidChange === 'function') subs.push(vscode.extensions.onDidChange(passSoon));

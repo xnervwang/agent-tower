@@ -365,7 +365,7 @@ test('outside Custom, a switch only Codex conversations have says once that it h
   await new Promise((r) => setImmediate(r));
   await t.plan.whenIdle();
   assert.deepEqual(said(t, 'has no effect until the mode is Custom').map((s) => [s.message, s.buttons]),
-    OWN_SWITCHES.map((k) => [`Agent Tower: the token mode is Essential features, so ${k} has no effect until the mode is Custom.`, ['Switch to Custom']]));
+    OWN_SWITCHES.map((k) => [`The token mode is Essential features, so ${k} has no effect until the mode is Custom.`, ['Switch to Custom']]));
   assert.deepEqual(t.control.state.configWrites.filter((w) => w[0] === 'agentTower.tokenMode').map((w) => w[1]), ['custom'], 'the button switches the mode to Custom');
   t.plan.dispose();
 });
