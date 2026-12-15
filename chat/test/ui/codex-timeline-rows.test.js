@@ -423,18 +423,13 @@ test('the time under a reply has the time in full in its tip, and your message h
   assert.match(CSS, /body:not\(\[data-off~="timestamps"\]\) \.cx-reply-time \{\n\s*display: none;/, 'and the reply\'s not drawn where the page writes its own over it');
 });
 
-test('the line between messages far apart is a separator named by its words, its time in a <time>, its day of medium weight', () => {
+test('a Codex page draws no separator of its own between messages far apart: the page\'s date line goes where the day changes', () => {
   const at = new Date(2026, 10, 10, 1, 45).getTime();
   const user = { el: el('div', 'msg user'), item: { kind: 'user', id: 'u1', turn: 't1', at } };
   const { p, log } = page(() => [user], { now: () => new Date(2026, 10, 30, 12, 0).getTime() });
   p.paintTimeline();
-  const day = findIn(log, /\bcx-day\b(?!-)/);
-  assert.equal(day.getAttribute('role'), 'separator');
-  assert.equal(day.getAttribute('aria-label'), 'Tue, Nov 10 at 1:45 AM');
-  const time = findIn(day, /\bcx-day-time\b/);
-  assert.equal(time.tagName, 'TIME');
-  assert.equal(time.getAttribute('datetime'), new Date(at).toISOString());
-  assert.match(CSS, /\.cx-day-day \{\n\s*font-weight: 500;/);
+  assert.equal(findIn(log, /\bcx-day\b/), null, 'no line of Codex\'s over the message');
+  assert.ok(!CSS.includes('.cx-day'));
 });
 
 /* ---------- a quiet reply ---------- */

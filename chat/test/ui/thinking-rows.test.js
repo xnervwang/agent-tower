@@ -43,9 +43,9 @@ test('Ctrl+O, with no other key and the focus out of a text field, opens every t
   assert.equal(P.thoughtsOpen([true, false, true]), true, 'one is closed: all open');
   assert.equal(P.thoughtsOpen([false, false]), true);
   assert.equal(P.thoughtsOpen([true, true]), false, 'all are open: all close');
-  assert.match(PAGE, /if \(NEW_LOOK && P\.thoughtsKey\(e, document\.activeElement\)\) \{\n\s*const rows = \[\.\.\.log\.querySelectorAll\('details\.reasoning:not\(\.aside\):not\(\.other-raw\)'\)\];\n\s*if \(rows\.length\) \{ e\.preventDefault\(\); const open = P\.thoughtsOpen\(rows\.map\(\(r\) => r\.open\)\); for \(const r of rows\) r\.open = open; \}/,
-    'the page sets every thinking row, and only those, from it');
-  assert.match(PAGE, /if \(NEW_LOOK\) summary\.title = 'Ctrl\+O opens or closes all thoughts\.';/, 'each row names the key over it');
+  assert.match(PAGE, /if \(P\.thoughtsKey\(e, document\.activeElement\)\) \{\n\s*const rows = \[\.\.\.log\.querySelectorAll\('details\.reasoning:not\(\.aside\):not\(\.other-raw\)'\)\];\n\s*if \(rows\.length\) \{ e\.preventDefault\(\); const open = P\.thoughtsOpen\(rows\.map\(\(r\) => r\.open\)\); for \(const r of rows\) r\.open = open; \}/,
+    'the page sets every thinking row, and only those, from it, on every agent\'s page');
+  assert.match(PAGE, /\n\s*summary\.title = 'Ctrl\+O opens or closes all thoughts\.';/, 'each row names the key over it');
 });
 
 test('a Claude Code page shows its thinking rows and its folded notice lines', () => {
@@ -82,12 +82,12 @@ test("a thinking row has its time, its delay after your message and the model be
     { type: 'reasoning', delta: 'Let me see', at: 1100 }, { type: 'reasoning', delta: ' more', at: 1200 }], vm.initialState(), 1300);
   const row = st.items.find((it) => it.kind === 'reasoning');
   assert.equal(row.rowModel, 'sonnet-5-5 medium', "the turn's model with its effort, taken once");
-  assert.ok(PAGE.includes("if (NEW_LOOK && item.kind === 'reasoning') thoughtModelInto(entry, item);"));
+  assert.ok(PAGE.includes("if (item.kind === 'reasoning') thoughtModelInto(entry, item);"), 'on every agent\'s page');
   assert.ok(PAGE.includes("entry.rowModel = el('span', 'call-figures');\n      entry.label.before(entry.rowModel);"), 'between the delay and the words');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) details\.reasoning > summary > \.call-figures \{\n\s*margin-right: 8px;/);
+  assert.match(CSS, /\nbody details\.reasoning > summary > \.call-figures \{\n\s*margin-right: 8px;/);
   assert.ok(!/body:not\(\[data-agent="Codex"\]\) \.msg\.user:not\(\.peer\) \.meta \.time/.test(CSS), "your messages' times are not hidden");
   assert.ok(!/details\.reasoning\.tl > summary > :is\(\.time, \.elapsed\)/.test(CSS), "nor a thinking row's");
   assert.ok(PAGE.includes('pinText.dataset.time = pinTime.textContent;'));
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\):not\(\[data-off~="timestamps"\]\) #pinned:not\(\.peer\) \.pinned-text::before \{\n\s*content: attr\(data-time\);/,
+  assert.match(CSS, /\nbody:not\(\[data-off~="timestamps"\]\) #pinned:not\(\.peer\) \.pinned-text::before \{\n\s*content: attr\(data-time\);/,
     "the pinned copy's time at the start of its first line, the words wrapping under it");
 });

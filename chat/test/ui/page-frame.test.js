@@ -51,19 +51,19 @@ test('a Claude Code or OpenCode page takes the background of where it is: the ed
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const HISTORY = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
 
-test('a Claude Code or OpenCode page in a tab has a header over the conversation with its title, Bookmarks, history and New conversation', () => {
-  for (const engine of ['claude', 'opencode']) {
+test('a page in a tab has a header over the conversation with its title, Bookmarks, history and New conversation', () => {
+  for (const engine of ['claude', 'opencode', 'codex']) {
     const { panel, chat } = setup({ engine });
     const html = panel.webview.html;
-    assert.match(html, /<body [^>]*>\n<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"><i class="codicon codicon-[\w-]+" aria-hidden="true"><\/i><\/button>){3}<\/div><\/header>\n<div id="worktreeBar"/,
+    assert.match(html, /<body [^>]*>\n<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"( hidden)?><i class="codicon codicon-[\w-]+" aria-hidden="true"><\/i><\/button>){3}<\/div><\/header>\n<div id="worktreeBar"/,
       `${engine}: first on the page, before the bar of another working tree`);
     const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"[^>]*><i class="codicon codicon-([\w-]+)"/g)].map((m) => [m[1], m[2], m[3]]);
     assert.deepEqual(buttons, [['headMarks', 'Bookmarks and your messages', 'bookmark'], ['headHistory', 'Open another conversation of this folder', 'history'], ['headNew', 'New conversation', 'add']]);
     chat.dispose();
   }
-  for (const [engine, inSidebar] of [['claude', true], ['opencode', true], ['codex', false], ['codex', true]]) {
-    const { panel, chat } = setup({ engine, inSidebar });
-    assert.doesNotMatch(panel.webview.html, /id="pageHead"/, `${engine}${inSidebar ? ' in the sidebar, whose title bar has those buttons' : ', which draws Codex\'s own'}`);
+  for (const engine of ['claude', 'opencode', 'codex']) {
+    const { panel, chat } = setup({ engine, inSidebar: true });
+    assert.doesNotMatch(panel.webview.html, /id="pageHead"/, `${engine} in the sidebar, whose title bar has those buttons${engine === 'codex' ? ', and where a Codex page draws Codex\'s own' : ''}`);
     chat.dispose();
   }
 });
@@ -97,9 +97,9 @@ test('the header is 34px over a hairline, its title in bold from the column\'s l
   assert.match(rule('#pageHead .head-btn'), /width: 24px;\n {2}height: 24px;/);
   assert.match(rule('body:has(> #pageHead) #tools #historyBtn'), /display: none;/, 'no history button under the message box then, as the Claude Code panel has none there');
   assert.match(CSS, /\n#pinned::before \{[^}]*top: -9px;\s*height: 8px;/, 'the strip over the pinned message is laid out for its 1px top border');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #pinned \{\n {2}border-top-width: 0;\n {2}border-right-width: 0;\n {2}border-bottom-width: 0;/, 'which a Claude Code or OpenCode page takes away');
-  assert.match(rule('body:not([data-agent="Codex"]) #pinned::before'), /top: -8px;/, 'so there it starts at the box\'s edge, under the header\'s hairline');
-  assert.match(rule('body:not([data-agent="Codex"]) #pinned::after'), /top: 100%;/);
+  assert.match(CSS, /\nbody #pinned \{\n {2}border-top-width: 0;\n {2}border-right-width: 0;\n {2}border-bottom-width: 0;/, 'which every agent\'s page takes away');
+  assert.match(CSS, /\n#pinned::before \{\n {2}top: -8px;\n\}/, 'so it starts at the box\'s edge, under the header\'s hairline');
+  assert.match(CSS, /\n#pinned::after \{\n {2}top: 100%;\n\}/);
   assert.match(CSS, /\nbody #log \{\n {2}padding-left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);/, 'the column\'s left edge, as the header\'s padding');
 });
 

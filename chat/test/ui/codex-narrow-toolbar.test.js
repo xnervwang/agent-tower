@@ -6,8 +6,8 @@
 /*
  * The toolbar under the message box on a narrow page, as Codex's composer has it, on the sidebar's home page (src/host/
  * chat-sidebar.js, media/codex-home.js) and on a conversation's page (media/codex-chrome.js and .css): the approval
- * mode shows only its icon while the page is no wider than 494px on a conversation's page and 472px on the home page,
- * where Codex's composer footer is 440px; the model
+ * mode shows only its icon while the home page is no wider than 472px, where Codex's composer footer is 440px (on a
+ * conversation's page it is drawn as the other pages' mode, codex-shared-chrome.test.js); the model
  * and IDE context show only theirs once the row has no room for their words; the approval mode's hover is "Change
  * permissions" and the model's "Select model" ("Select effort" while the choice is explicit) with Ctrl+Shift+M.
  */
@@ -53,20 +53,16 @@ test('the home page puts each button\'s icon before its words, keeps the boxes\'
   assert.match(own, /hover\(modeBtn, \(\) => MODE_HOVER, \{ center: true, gap: TIP_GAP_MENU \}\);/);
   assert.match(own, /const \[words, key\] = modelHover\(CH\.sliderOf\(\{ set, model: H\.model, effort: H\.effort, picked: H\.picked \|\| H\.explicit === true \}\)\.kind !== 'default'\);\n\s+return \[\[words, \{ kbd: key, variant: 'tooltip' \}\]\];\n\s+\}, \{ center: true, gap: TIP_GAP_MENU \}\);/);
   assert.match(own, /hover\(ideBtn, ideTip, \{ center: true, tight: true \}\);/);
-  assert.match(own, /if \(!H\.codex \|\| modelBtn\.hidden \|\| !CH\.modelKey\(e\)\) return;\n\s+e\.preventDefault\(\);\n\s+openModel\(\);/);
+  assert.match(own, /if \(!H\.codex \|\| modelBtn\.hidden \|\| !CH\.modelKey\(e\)\) return;\n\s+e\.preventDefault\(\);\n\s+e\.stopImmediatePropagation\(\);\n\s+openModel\(\);/);
 });
 
-test('a conversation\'s page shows only the icons at the widths where Codex\'s composer does', () => {
+test('a conversation\'s page shows only the model\'s and IDE context\'s icons at the width where Codex\'s composer does', () => {
   const css = read('media', 'codex-chrome.css');
   const at = (q) => { const i = css.indexOf(`@media (max-width: ${q}px) {`); assert.ok(i >= 0, `@media ${q}`); return css.slice(i, css.indexOf('\n}\n', i)); };
-  const mode = at(494);
-  assert.match(mode, /body\.cx-chrome \.cx-mode \.codicon \{\n\s+display: inline-flex;/);
-  assert.match(mode, /body\.cx-chrome \.cx-mode \.cx-mode-words \{\n\s+display: none;/);
-  assert.match(mode, /body\.cx-chrome \.cx-mode:not\(\[hidden\]\) \{/, 'a hidden mode button stays hidden');
   const both = at(302);
   assert.match(both, /body\.cx-chrome #model \.cx-model-ico \{\n\s+display: inline-flex;/);
   assert.match(both, /body\.cx-chrome #model \.model-name, body\.cx-chrome #model \.model-effort, body\.cx-chrome #ideCtx > span:not\(\.codicon\) \{\n\s+display: none;/);
-  assert.match(css, /body\.cx-chrome \.cx-mode \.codicon, body\.cx-chrome #model \.cx-model-ico \{\n\s+display: none;/, 'the icons only on a narrow page');
+  assert.match(css, /\nbody\.cx-chrome #model \.cx-model-ico \{\n\s+display: none;/, 'the model\'s icon only on a narrow page');
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /modeBtn\.replaceChildren\(icon\(MODE_ICONS\[now \? now\.value : ''\] \|\| KIND_ICONS\[kind\] \|\| 'circle-outline'\), el\('span', 'cx-mode-words', word\)\);/);
   assert.match(own, /tip\(modeBtn, \(\) => \(modeSel && autoCustom\(modeSel\.value\) \? MODE_HOVER_AUTO : MODE_HOVER\), \{ around: true \}\);/);

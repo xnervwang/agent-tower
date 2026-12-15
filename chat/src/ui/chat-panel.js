@@ -213,10 +213,11 @@ const MAX_DENY_MESSAGE = 4000;
 /* The places a page may ask an allowSession grant to be kept in (PermissionRequest.allowSession.places). */
 const GRANT_PLACES = Object.freeze(['localSettings', 'userSettings', 'projectSettings', 'session']);
 /* Each agent's mark on the empty page, as Agent Tower draws it beside the agent's conversations (images/sidebar.svg and
-   images/marks/), in the page's text colour; a Codex page's empty page has none. */
+   images/marks/), in the page's text colour. */
 const AGENT_MARKS = Object.freeze({
   opencode: '<path d="M16 10V18H8V10H16Z" fill="currentColor" fill-opacity="0.35"/><path fill-rule="evenodd" clip-rule="evenodd" d="M20 22H4V2H20V22ZM16 6H8V18H16V6Z" fill="currentColor"/>',
   claude: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="17" rx="3"/><path d="M6.5 9.5 L10 12 L6.5 14.5"/><path d="M12 15 H17"/></g>',
+  codex: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 C5.8 3.5 5.5 4.6 5.5 6.5 V9.6 C5.5 11 4.8 11.6 3.5 12 C4.8 12.4 5.5 13 5.5 14.4 V17.5 C5.5 19.4 5.8 20.5 8 20.5"/><path d="M16 3.5 C18.2 3.5 18.5 4.6 18.5 6.5 V9.6 C18.5 11 19.2 11.6 20.5 12 C19.2 12.4 18.5 13 18.5 14.4 V17.5 C18.5 19.4 18.2 20.5 16 20.5"/></g><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
 });
 /* A file found is trusted for FILE_OK_MS and a missing one for FILE_MISS_MS, as a reply may name a file about to be written. */
 const FILE_OK_MS = 60000;
@@ -476,7 +477,8 @@ async function focusGroupOf(vscode, right) {
   if (command) await Promise.resolve(vscode.commands.executeCommand(command)).catch(() => {});
 }
 
-/* The line under the mark of an empty page: a Claude Code or OpenCode page has the Claude Code panel's words. */
+/* The line under the mark of an empty page: a Claude Code or OpenCode page has the Claude Code panel's words, a Codex
+   page a line of the same kind naming Codex. */
 function welcomeWords(engine, agent) {
   return engine === 'codex' ? `Ask ${agent} about this project, or tell it what to change.` : 'What to do first? Ask about this codebase or we can start writing code.';
 }
@@ -806,21 +808,23 @@ class ChatPanel {
     const bar = (y) => `<path d="M1.6 ${y}h6.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none"/>`;
     const tri = (d) => `<path d="${d}" fill="currentColor"/>`;
     const chevron = (d) => `<path d="${d}" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
-    /* The context ring, the model button and IDE context: in the toolbar's left group, and on a Codex page at its right
-       end before the send button, in that order, where Codex's composer has them. */
+    /* The toolbar is the Claude Code panel's on every page: +, /, the context ring and the model at the left, then what
+       the editor offers with the message (the selection's pill, or a Codex page's IDE context in its place), ℹ and ♪
+       (chat.js puts Focus view between them) at the right, then the mode and the send button. A Codex page puts its
+       approval mode's button where the mode is (codex-chrome.js). */
     const ring = '<button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></button>';
     const modelPill = '<span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>';
-    /* ℹ and ♪: on a Codex page in the left group, after the approval mode's button, as Codex Plus places them. */
     const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const codex = engine === 'codex';
     const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
-    /* The header over the conversation of a Claude Code or OpenCode page in a tab, as the Claude Code panel's new look
-       has one: the conversation's title (chat.js paintPageHead), and Bookmarks, the folder's other conversations and a
-       new conversation. In the sidebar the view's title bar has those buttons; a Codex page draws Codex's own
-       (codex-chrome.js). */
-    const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
-    const pageHead = `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks and your messages')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
+    /* The header over the conversation of a page in a tab, as the Claude Code panel's new look has one: the
+       conversation's title (chat.js paintPageHead), and Bookmarks, the folder's other conversations and a new
+       conversation. In the sidebar the view's title bar has those buttons, and a Codex page there draws Codex's own
+       header (codex-chrome.js). A Codex conversation has no bookmarks, so its page keeps Bookmarks hidden; its header
+       takes Codex's own buttons beside the others (codex-chrome.js). */
+    const headBtn = (id, name, words, hidden = false) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}"${hidden ? ' hidden' : ''}>${icon(name)}</button>`;
+    const pageHead = `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks and your messages', codex)}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
@@ -847,11 +851,10 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
-${codex || place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
+${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-${engine === 'codex' ? '<div id="welcome" hidden><div id="recent" hidden></div><div id="learn" hidden></div></div>'
-    : `<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div><div id="learn" hidden></div></div>`}
+<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div><div id="learn" hidden></div></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -878,17 +881,17 @@ ${engine === 'codex' ? '<div id="welcome" hidden><div id="recent" hidden></div><
       <textarea id="input" rows="1" placeholder="Ask ${agent}…"></textarea>
       <div id="tools">
         <button id="attach" class="tool-btn" type="button" title="Add images" hidden>${icon('add')}</button>
-        <input id="attachFile" type="file" accept="image/*" multiple hidden>${codex ? infoSound : ''}
+        <input id="attachFile" type="file" accept="image/*" multiple hidden>
         <button id="slashBtn" class="tool-btn slash" type="button" title="Commands (/)" hidden><span>/</span></button>
-        ${codex ? '' : ring}
+        ${ring}
         <details id="background" class="pill" hidden><summary></summary><div class="bg-list"></div></details>
-        ${codex ? '' : modelPill}
+        ${modelPill}
         <button id="planToggle" class="pill turn-toggle" type="button" aria-pressed="false" hidden>${icon('checklist')}<span>Plan</span></button>
         <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Do not send this with the message" aria-label="Do not send this with the message" hidden>×</button></span>
-        ${codex ? '' : ideCtx}
-        <span class="spacer"></span>${codex ? '' : infoSound}
+        ${ideCtx}
+        <span class="spacer"></span>${infoSound}
         <button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
-        <label class="mode-pick channel-pick" title="Channel: how the agent's program is started">${icon('plug')}<select id="channel" class="option" hidden></select></label>${codex ? ring + modelPill + ideCtx : ''}<span class="send-group"><label class="mode-pick">${icon('robot')}<select id="mode" class="option" hidden></select></label>
+        <label class="mode-pick channel-pick" title="Channel: how the agent's program is started">${icon('plug')}<select id="channel" class="option" hidden></select></label><span class="send-group"><label class="mode-pick">${icon('robot')}<select id="mode" class="option" hidden></select></label>
         <button id="stop" class="send-btn" type="button" title="Stop (Esc)" aria-label="Stop" hidden><span class="stop-mark" aria-hidden="true"></span></button>
         <button id="send" class="send-btn empty" type="submit" title="Send (Enter)" aria-label="Send">${icon('arrow-up')}</button></span>
       </div>
@@ -1995,13 +1998,19 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'selection', label, context: { selection: pick(context.selection), file: pick(context.file) } });
   }
 
-  /* Posts the conversations a reply may link to, with this one as `self` so the page can leave it out. */
+  /* Posts the conversations a reply may link to, with this one as `self` so the page can leave it out: under the source
+     that lists it, a Claude Code or Codex conversation's own (src/agent-host/module-api.js sourceIdOf), as the list
+     names it. */
   postConversations() {
     if (!this.links) return;
     let got = null;
     try { got = this.links.current(); } catch (_) { got = null; }
     const id = typeof this.conversation.id === 'string' ? this.conversation.id : '';
-    this.post({ type: 'conversations', rev: got && Number(got.rev) || 0, list: got && Array.isArray(got.list) ? got.list : [], self: { sourceId: ownId.current(), sessionId: id } });
+    const engine = this.conversation.engine || 'opencode';
+    let sourceId = '';
+    try { sourceId = engine === 'opencode' ? '' : require('../../../src/agent-host/module-api').sourceIdOf(engine); } catch (_) { sourceId = ''; }
+    this.post({ type: 'conversations', rev: got && Number(got.rev) || 0, list: got && Array.isArray(got.list) ? got.list : [],
+      self: { sourceId: sourceId || ownId.current(), sessionId: id } });
   }
 
   postView() {
@@ -3050,9 +3059,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     }, () => {});
   }
 
-  /* The latest conversations under an empty page's mark; a Codex page, empty as Codex's own tab is, has none. */
+  /* The latest conversations under an empty page's mark. */
   postRecent() {
-    if (!this.recent || (this.conversation && this.conversation.engine === 'codex')) return;
+    if (!this.recent) return;
     Promise.resolve().then(() => this.recent()).then((items) => {
       if (!this.disposed && Array.isArray(items)) this.post({ type: 'recent', items: items.slice(0, 5) });
     }, () => {});

@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Where the context ring, the model button and IDE context stand in the message box's toolbar: on a Codex page at the
- * right end before the send button, in that order, where Codex's composer has them; on the other agents' pages in the
- * left group (src/ui/chat-panel.js).
+ * Where the context ring, the model button and IDE context stand in the message box's toolbar: in the left group on
+ * every agent's page, as the Claude Code panel has its ring and model there, IDE context where the other pages have
+ * the editor's selection (src/ui/chat-panel.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,17 +31,8 @@ function toolbar(engine) {
   } finally { chat.dispose(); }
 }
 
-test("on a Codex page the context ring, the model button and IDE context stand at the toolbar's right end, before the send button, as on Codex's composer", () => {
-  const t = toolbar('codex');
-  assert.deepEqual(t.counts, [1, 1, 1], 'each once');
-  assert.ok(t.ring > t.spacer && t.ring > t.channel, 'right of the gap');
-  assert.ok(t.ring < t.model && t.model < t.ide && t.ide < t.send, 'in that order, then the send button');
-  assert.match(t.tools.slice(t.ring), /^<button id="ring"[^>]*>[\s\S]*?<\/button><span class="pill model-pill">[\s\S]*?<\/select><\/span><button id="ideCtx"[\s\S]*?<\/button><span class="send-group">/,
-    'side by side');
-});
-
-test("on Claude Code's and OpenCode's pages they stay in the left group", () => {
-  for (const engine of ['claude', 'opencode']) {
+test("on every agent's page they stand in the left group, before the gap", () => {
+  for (const engine of ['claude', 'opencode', 'codex']) {
     const t = toolbar(engine);
     assert.deepEqual(t.counts, [1, 1, 1], engine);
     assert.ok(t.ring < t.model && t.model < t.ide && t.ide < t.spacer, engine);

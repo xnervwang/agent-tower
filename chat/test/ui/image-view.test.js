@@ -71,9 +71,9 @@ test('the view has Download image, the zoom, the alt text and Previous and Next 
   assert.doesNotMatch(PAGE, /image-view-close/, 'still no close button, as Claude Code Plus has none');
 });
 
-test('on a Claude Code or OpenCode page the view is Claude Code Plus\'s: an image drawn smaller opens, alone, on black', () => {
-  assert.match(PAGE, /box\.append\(stage, \.\.\.\(AGENT === 'Codex' \? \[tools, prev, next, foot\] : \[\]\)\);/, 'no buttons, alt text or zoom');
-  assert.match(PAGE, /function opensLarger\(img\) \{\n\s*return !!img\.getAttribute\('src'\) && \(AGENT === 'Codex' \|\| P\.imageShrunk\(img\)\);\n\s*\}/);
+test('on every agent\'s page an image drawn smaller opens larger, as the Claude Code panel opens it; on a Claude Code or OpenCode page alone on black', () => {
+  assert.match(PAGE, /box\.append\(stage, \.\.\.\(AGENT === 'Codex' \? \[tools, prev, next, foot\] : \[\]\)\);/, 'no buttons, alt text or zoom but on a Codex page, whose view keeps its own');
+  assert.match(PAGE, /function opensLarger\(img\) \{\n\s*return !!img\.getAttribute\('src'\) && P\.imageShrunk\(img\);\n\s*\}/, 'one at its own size stays on a Codex page too');
   assert.match(PAGE, /const shown = target\.closest\('\.md img'\);\n\s*if \(shown && !shown\.hidden && opensLarger\(shown\)\) \{/, 'a click opens only such an image');
   assert.match(PAGE, /if \(img\) img\.classList\.toggle\('zoomable', opensLarger\(img\)\);/, 'and only such an image has the zoom-in pointer');
   assert.equal(P.imageShrunk({ naturalWidth: 1382, naturalHeight: 832, clientWidth: 640, clientHeight: 385 }), true);
@@ -126,9 +126,9 @@ test('the extension saves the image the view shows where the user picks, checked
   }
 });
 
-test('an image a Codex page cannot show is a grey block; the other pages say why; a Codex page reads images up to 32 MB', async () => {
-  assert.match(PAGE, /else img\.replaceWith\(AGENT === 'Codex' \? imageBlank\(src\) : imageNote\(src, got\.reason\)\);/);
-  assert.match(CSS, /\.image-blank \{[^}]*height: 120px;[^}]*border-radius: 8px;[^}]*background: var\(--vscode-textCodeBlock-background, var\(--pill\)\);/);
+test('an image a page cannot show says why on every agent\'s page, a Codex page\'s too; a Codex page reads images up to 32 MB', async () => {
+  assert.match(PAGE, /else img\.replaceWith\(imageNote\(src, got\.reason\)\);/);
+  assert.ok(!CSS.includes('.image-blank'), 'no grey block');
   const { MAX_BYTES, CODEX_MAX_BYTES, loadImage } = require('../../src/host/reply-images');
   assert.equal(MAX_BYTES, 8 * 1024 * 1024, "Claude Code Plus's limit for the other pages");
   assert.equal(CODEX_MAX_BYTES, 32 * 1024 * 1024);

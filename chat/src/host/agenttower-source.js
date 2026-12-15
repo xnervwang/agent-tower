@@ -74,21 +74,14 @@ function sessionOfUri(uri) {
  */
 const NO_TITLE = 'New conversation';
 /* A tab's title as Claude Code's panel shortens its own: over 25 characters, the first 24 and an ellipsis. The marks
-   (src/shared/title-marks.js) go around what is left. A Codex conversation's tab keeps its whole title, as Codex's own
-   tab does: the window says which conversations those are (showWholeTitle). */
+   (src/shared/title-marks.js) go around what is left. */
 const TAB_TITLE_MAX = 25;
 const tabTitle = (title) => {
   const t = String(title == null ? '' : title);
   return t.length > TAB_TITLE_MAX ? `${t.substring(0, TAB_TITLE_MAX - 1)}\u2026` : t;
 };
-let wholeTitle = () => false;
-const showWholeTitle = (fn) => { wholeTitle = typeof fn === 'function' ? fn : () => false; };
-const keepsWholeTitle = (sessionId) => { try { return !!sessionId && wholeTitle(sessionId) === true; } catch (_) { return false; } };
-const tabName = (title, sessionId) => {
-  const t = String(title || '').replace(/[\\/]/g, '\u2215').replace(/[\u0000-\u001f]/g, ' ').trim();
-  return keepsWholeTitle(sessionId) ? t.slice(0, 120) : tabTitle(t);
-};
-const uriOf = (sessionId, title) => vscode.Uri.from({ scheme: SCHEME, path: `/${sessionId}/${tabName(title, sessionId) || NO_TITLE}` });
+const tabName = (title) => tabTitle(String(title || '').replace(/[\\/]/g, '\u2215').replace(/[\u0000-\u001f]/g, ' ').trim());
+const uriOf = (sessionId, title) => vscode.Uri.from({ scheme: SCHEME, path: `/${sessionId}/${tabName(title) || NO_TITLE}` });
 const nameOfUri = (uri) => String((uri && uri.path) || '').split('/').slice(2).join('/');
 
 const isChatTab = (tab) => !!tab && tab.input instanceof vscode.TabInputCustom && String(tab.input.viewType).endsWith(VIEW_TYPE);
@@ -514,7 +507,7 @@ function accept(core, source, log) {
   return { accepted: false, code, reason, registration: null };
 }
 
-module.exports = { createAgentTowerSource, register, toConversation, stateOf, waitReason, sessionOfUri, uriOf, tabName, tabTitle, showWholeTitle, keepsWholeTitle, nameOfUri, isChatTab, PROTOCOL, CORE_ID, VIEW_TYPE, SCHEME, EXTENSION_ID, DRAFT_MS };
+module.exports = { createAgentTowerSource, register, toConversation, stateOf, waitReason, sessionOfUri, uriOf, tabName, tabTitle, nameOfUri, isChatTab, PROTOCOL, CORE_ID, VIEW_TYPE, SCHEME, EXTENSION_ID, DRAFT_MS };
 
 /* Read when asked: the id is picked at activation, after this module has loaded (src/host/source-id.js). */
 Object.defineProperty(module.exports, 'ID', { enumerable: true, get: () => ownId.current() });

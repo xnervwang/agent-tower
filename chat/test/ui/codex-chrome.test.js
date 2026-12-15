@@ -110,12 +110,12 @@ test('the header\'s Chat actions and Settings menus have Codex\'s rows', () => {
   for (const name of ['Chat actions', 'Recent chats', 'Settings', 'New chat']) assert.ok(OWN.includes(`'${name}'`), name);
 });
 
-test('the placeholder is Codex\'s', () => {
-  assert.equal(CH.placeholderOf({ started: true }), 'Ask for follow-up changes');
-  assert.equal(CH.placeholderOf({ started: false }), 'Ask Codex anything. @ to use plugins or mention files');
+test('the box keeps Codex\'s own placeholder only for what is Codex\'s own: plan mode, and tagging an agent', () => {
   assert.equal(CH.placeholderOf({ plan: true, started: true }), 'Describe your task to generate a plan...', 'three full stops, as Codex writes it');
   assert.equal(CH.placeholderOf({ goal: true }), 'Describe your goal, define measurable outcomes for best results');
-  assert.match(PAGE, /if \(CH\) input\.placeholder = CH\.placeholder\(\{ plan: T\.planOn\(lastOptions\), started: userEntries\.length > 0 \}\);\n\s*if \(goalMode\)/);
+  assert.equal(CH.placeholderOf({ started: true, agents: true }), 'Ask for follow up changes or @ to tag an agent');
+  assert.match(PAGE, /if \(CH && !busy && \(T\.planOn\(lastOptions\) \|\| window\.CodexChrome\.agentsShown\(ordered\.map\(\(e\) => e\.item\)\)\)\) \{\n\s*input\.placeholder = CH\.placeholder\(\{ plan: T\.planOn\(lastOptions\), started: userEntries\.length > 0 \}\);\n\s*\}\n\s*if \(goalMode\)/,
+    'otherwise the box reads Ask Codex, as the Claude Code panel reads Ask Claude');
 });
 
 test('the model pill names the model and the effort as Codex does', () => {
@@ -128,7 +128,12 @@ test('the model pill names the model and the effort as Codex does', () => {
   assert.deepEqual(['low', 'medium', 'high', 'xhigh', 'minimal', 'none'].map(CH.effortName), ['Light', 'Medium', 'High', 'Extra High', 'Minimal', 'None']);
   assert.match(OWN, /Use Left and Right arrow keys to adjust power/, 'the slider reads out as Codex\'s');
   assert.equal(CH.modelKey({ key: 'M', shiftKey: true, ctrlKey: true }), true, 'Ctrl+Shift+M opens the model popup');
-  assert.match(OWN, /if \(modelKey\(e\)\) \{\n\s*const m = \$\('model'\);/);
+  assert.match(OWN, /window\.addEventListener\('keydown', \(e\) => \{\n\s*if \(modelKey\(e\)\) \{\n\s*const m = \$\('model'\);\n\s*if \(m && !m\.hidden\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); m\.click\(\); \}/,
+    'the key is taken on the window before it bubbles there, where VS Code would also open its Problems panel');
+  assert.match(OWN, /openRecentModels\(deps\.form\);\n\s*\}\n\s*\}, true\);/, 'in the capture phase');
+  const HOME = fs.readFileSync(path.join(ROOT, 'media', 'codex-home.js'), 'utf8');
+  assert.match(HOME, /window\.addEventListener\('keydown', \(e\) => \{\n\s*if \(!H\.codex \|\| modelBtn\.hidden \|\| !CH\.modelKey\(e\)\) return;\n\s*e\.preventDefault\(\);\n\s*e\.stopImmediatePropagation\(\);\n\s*openModel\(\);\n\s*\}, true\);/,
+    'and so on the home page');
 });
 
 test('the approval mode is a menu under Codex\'s question, Custom for config.toml\'s', () => {

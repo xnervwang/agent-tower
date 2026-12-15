@@ -417,18 +417,9 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
 .msg.user .fold-more[hidden], .msg.user .fold-less[hidden] {
   display: none;
 }
-/* The arrow after the words, which only a Codex page shows, turned over on Show less, as Codex Plus's fold has it; the
-   rest of a Codex page's fold is codex-messages.css's. */
+/* Show more and Show less have no arrow, as on the Claude Code panel. */
 .msg.user .fold-more .codicon, .msg.user .fold-less .codicon {
   display: none;
-}
-body[data-agent="Codex"] .msg.user .fold-more .codicon, body[data-agent="Codex"] .msg.user .fold-less .codicon {
-  display: inline-block;
-  margin-left: 4px;
-  font-size: 12px;
-}
-body[data-agent="Codex"] .msg.user .fold-less .codicon {
-  transform: rotate(180deg);
 }
 .msg.user .meta {
   float: left;
@@ -919,25 +910,12 @@ body.vscode-high-contrast .md pre {
   overflow-x: hidden;
 }
 
-/* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them. */
+/* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them, shown whether or not the
+   pointer is on the reply, on every agent's page; a Codex reply's are Copy, its … and Branch in new chat. */
 .reply-acts {
   display: flex;
   gap: 4px;
   margin-top: 8px;
-}
-/* On Codex's page they show while the pointer or the focus is on the reply or a menu of theirs is open, as on Codex's
-   page, and always where nothing can hover. */
-body[data-agent="Codex"] .msg.reply > .reply-acts {
-  opacity: 0;
-}
-body[data-agent="Codex"] .msg.reply:is(:hover, :focus-within) > .reply-acts,
-body[data-agent="Codex"] .msg.reply > .reply-acts:has([aria-haspopup="menu"][aria-expanded="true"]) {
-  opacity: 1;
-}
-@media (hover: none) {
-  body[data-agent="Codex"] .msg.reply > .reply-acts {
-    opacity: 1;
-  }
 }
 .reply-act {
   display: inline-flex;
@@ -2655,15 +2633,15 @@ a.att-card.image-link {
   flex: 0 0 auto;
   color: var(--muted);
 }
-/* On a page other than Codex's, what went with your message is a row above its words, as in the Claude Code panel's
-   new look: a chip each, a picture's thumbnail (or an image's icon as wide) and Image, a file's icon and name. */
-body:not([data-agent="Codex"]) .msg.user .user-att {
+/* What went with your message is a row above its words, as in the Claude Code panel's new look, on every agent's page:
+   a chip each, a picture's thumbnail (or an image's icon as wide) and Image, a file's icon and name. */
+.msg.user .user-att {
   display: block;
   margin: 0;
   padding-bottom: 2px;
   line-height: 0;
 }
-body:not([data-agent="Codex"]) .msg.user .att-card {
+.msg.user .att-card {
   --chip-ink: 9%;
   vertical-align: top;
   box-sizing: border-box;
@@ -2678,51 +2656,51 @@ body:not([data-agent="Codex"]) .msg.user .att-card {
   border-radius: 6px;
   background: color-mix(in srgb, var(--vscode-foreground) var(--chip-ink), var(--vscode-input-background, var(--page-bg)));
 }
-body:not([data-agent="Codex"]) .msg.user .att-card.opens:hover,
-body:not([data-agent="Codex"]) .msg.user .att-card.zoomable:hover {
+.msg.user .att-card.opens:hover,
+.msg.user .att-card.zoomable:hover {
   --chip-ink: 17%;
   background: color-mix(in srgb, var(--vscode-foreground) var(--chip-ink), var(--vscode-input-background, var(--page-bg)));
 }
-body.vscode-light:not([data-agent="Codex"]) .msg.user .att-card {
+body.vscode-light .msg.user .att-card {
   --chip-ink: 0%;
   border-color: var(--at-box-border);
 }
-body.vscode-light:not([data-agent="Codex"]) .msg.user .att-card.opens:hover,
-body.vscode-light:not([data-agent="Codex"]) .msg.user .att-card.zoomable:hover {
+body.vscode-light .msg.user .att-card.opens:hover,
+body.vscode-light .msg.user .att-card.zoomable:hover {
   --chip-ink: 3%;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .att-card {
+body.vscode-high-contrast .msg.user .att-card {
   border-color: var(--vscode-contrastBorder, var(--at-box-border));
   background: var(--page-bg);
 }
-body:not([data-agent="Codex"]) .msg.user .att-card .att-img,
-body:not([data-agent="Codex"]) .msg.user .att-card .att-slot {
+.msg.user .att-card .att-img,
+.msg.user .att-card .att-slot {
   flex: 0 0 auto;
   width: calc(2 * var(--vscode-chat-font-size, 13px) - 2px);
   height: calc(100% - 4px);
   margin-inline-start: -3px;
   border-radius: 3px;
 }
-body:not([data-agent="Codex"]) .msg.user .att-card .att-img {
+.msg.user .att-card .att-img {
   object-fit: cover;
   object-position: top;
   outline: 1px solid var(--at-hairline-strong);
   outline-offset: -1px;
 }
-body:not([data-agent="Codex"]) .msg.user .att-card .att-slot {
+.msg.user .att-card .att-slot {
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
-body:not([data-agent="Codex"]) .msg.user .att-card .codicon {
+.msg.user .att-card .codicon {
   color: color-mix(in oklab, var(--at-ink-quiet) 40%, var(--vscode-foreground));
 }
-body:not([data-agent="Codex"]) .msg.user .att-card .att-name {
+.msg.user .att-card .att-name {
   font-size: inherit;
 }
 /* A file your words name with an @ is a chip in them, in the link's colour, which opens the file, as the Claude Code
    panel draws a mention in your message. */
-body:not([data-agent="Codex"]) .msg.user .mention-chip {
+.msg.user .mention-chip {
   padding: 1px 4px;
   border-radius: 4px;
   -webkit-box-decoration-break: clone;
@@ -2731,21 +2709,21 @@ body:not([data-agent="Codex"]) .msg.user .mention-chip {
   background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 13%, transparent);
   cursor: pointer;
 }
-body.vscode-light:not([data-agent="Codex"]) .msg.user .mention-chip {
+body.vscode-light .msg.user .mention-chip {
   color: oklab(from var(--vscode-textLink-foreground, var(--vscode-focusBorder)) min(l, 0.44) a b);
 }
-body:not([data-agent="Codex"]) .msg.user .mention-chip:hover {
+.msg.user .mention-chip:hover {
   background-image: linear-gradient(var(--at-fill-hover) 0 0);
 }
-body:not([data-agent="Codex"]) .msg.user .mention-chip:focus-visible {
+.msg.user .mention-chip:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: 1px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .mention-chip {
+body.vscode-high-contrast .msg.user .mention-chip {
   color: var(--vscode-textLink-foreground);
   background: none;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .mention-chip:hover {
+body.vscode-high-contrast .msg.user .mention-chip:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -2932,15 +2910,6 @@ body:not([data-agent="Codex"]) .image-view-img {
   border-radius: 4px;
   background: none;
   box-shadow: none;
-}
-/* An image a Codex conversation's page cannot show (chat.js imageBlank): a grey block, as on Codex's own page. */
-.image-blank {
-  display: block;
-  width: min(100%, 200px);
-  height: 120px;
-  margin: 6px 0;
-  border-radius: 8px;
-  background: var(--vscode-textCodeBlock-background, var(--pill));
 }
 /* An image that loads or cannot be shown: what is happening, then its path in the editor's font, dimmed. */
 .image-missing {
@@ -3231,8 +3200,8 @@ body[data-agent="Codex"] #outline {
 #queued .msg.user.queued-msg {
   margin: 0 0 3px;
 }
-/* On a Claude Code or OpenCode page the queue is the log's last row (chat.js keepQueuedLast), and each message in it
-   is spaced as your messages are, as the Claude Code panel keeps them at the end of its transcript. */
+/* The queue is the log's last row (chat.js keepQueuedLast), and each message in it is spaced as your messages are, as
+   the Claude Code panel keeps them at the end of its transcript, on every agent's page. */
 #log > #queued {
   gap: 0;
   margin: 0;
@@ -3319,13 +3288,7 @@ body[data-agent="Codex"] #outline {
 .queued-act .codicon {
   font-size: 14px;
 }
-/* A message in Codex's own queue (chat.js paintAgentQueue): its words, then Steer, Edit message, Delete and a …. */
-.chip.chip-queue {
-  align-items: center;
-}
-.chip-queue .chip-text {
-  flex: 1 1 auto;
-}
+/* A small icon button on a chip or bar (a goal's, a hook's, the trust bar's). */
 .chip-act {
   display: inline-flex;
   align-items: center;
@@ -3344,14 +3307,10 @@ body[data-agent="Codex"] #outline {
 .chip-act .codicon {
   font-size: 14px;
 }
-/* Steer on a queued Codex message: its arrow and the word, as Codex's own row has it. */
-.chip-act.queue-steer {
-  width: auto;
-  gap: 4px;
-  padding: 0 6px;
-}
+/* A message of Codex's own queue being edited in its box (chat.js paintAgentQueue): a text box as wide as the box. */
 .chip-edit {
-  flex: 1 1 auto;
+  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
   padding: 0 4px;
   font: inherit;
@@ -3660,6 +3619,8 @@ body.vscode-high-contrast .input-marks .mention {
 #input {
   overflow-x: hidden;
 }
+/* The row of buttons under the text, with no line between them, the row starting where the text's own space ends, as
+   Claude Code's panel draws it. */
 #tools {
   display: flex;
   flex-wrap: wrap;
@@ -3667,14 +3628,7 @@ body.vscode-high-contrast .input-marks .mention {
   align-items: center;
   gap: 2px;
   min-width: 0;
-  padding: 5px;
-  border-top: 0.5px solid var(--rule);
-}
-/* Claude Code's panel draws no line between the text and the row of buttons under it, the row starting where the
-   text's own space ends. */
-body:not([data-agent="Codex"]) #tools {
-  padding-top: 0;
-  border-top: none;
+  padding: 0 5px 5px;
 }
 #tools .spacer {
   flex: 1 1 auto;
@@ -3764,11 +3718,11 @@ button.pill:hover, .pill:hover {
   max-width: 260px;
 }
 /* The model's name as plain words on the box, as Claude Code's panel writes it; a fill only under the pointer. */
-body:not([data-agent="Codex"]) .model-pill {
+.model-pill {
   padding: 0 4px;
   background: transparent;
 }
-body:not([data-agent="Codex"]) .model-pill:hover {
+.model-pill:hover {
   background: var(--pill-hover);
 }
 /* The model button is styled like the drop-down lists beside it in the pill. */
@@ -4182,21 +4136,6 @@ body.vscode-high-contrast .ring .track {
 body.vscode-high-contrast .ring:not(.high) .fill {
   stroke: var(--vscode-foreground);
 }
-.ring-label {
-  display: none;
-}
-/* Codex's own page writes the share in use beside its ring. */
-body[data-agent="Codex"] .ring {
-  width: auto;
-  gap: 4px;
-  padding: 0 4px;
-}
-body[data-agent="Codex"] .ring-label:not(:empty) {
-  display: inline;
-  font-size: var(--small);
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
 /* An outline when the context runs low: 15% of the window or less left, or less than that before the point where the
    agent compacts (chat.js applyHead). */
 .ring.low {
@@ -4226,27 +4165,27 @@ body[data-agent="Codex"] .ring.low {
 #menu .menu-item {
   line-height: 18px;
 }
-/* On a Claude Code or OpenCode page the / list is at most 44em wide and the @ list 56em, at the box's left end, as
-   Claude Code's panel's new look draws them; in a box less than 76px wider than that, each is as wide as the box. */
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] {
+/* The / list is at most 44em wide and the @ list 56em, at the box's left end, as Claude Code's panel's new look draws
+   them, on every agent's page; in a box less than 76px wider than that, each is as wide as the box. */
+#menu[data-kind="slash"] {
   --menu-widest: 44em;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="at"] {
+#menu[data-kind="at"] {
   --menu-widest: 56em;
 }
-body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) {
+#menu:is([data-kind="slash"], [data-kind="at"]) {
   box-sizing: border-box;
   max-width: clamp(var(--menu-widest), calc((var(--menu-widest) + 76px - 100%) * 999), 100%);
 }
 /* The @ list's lit row as the panel marks it: a ring in the theme's accent round a light fill, its icon and folder
    staying quiet. */
-body:not([data-agent="Codex"]) #menu .menu-item.at.active {
+#menu .menu-item.at.active {
   background: var(--at-fill);
   color: var(--at-ink-strong);
   outline: 1px solid var(--at-accent);
   outline-offset: -1px;
 }
-body:not([data-agent="Codex"]) #menu .menu-item.at.active :is(.codicon, .menu-desc) {
+#menu .menu-item.at.active :is(.codicon, .menu-desc) {
   color: var(--muted);
   opacity: 1;
 }
@@ -4443,14 +4382,14 @@ body.vscode-high-contrast .menu-item.active {
 .att-remove:hover {
   color: var(--vscode-foreground);
 }
-/* On a Claude Code or OpenCode page what goes with the message sits 11px under the box's top edge, in line with the
-   text, and an image is a small chip as Claude Code's panel's new look draws it: a thumbnail 24px by 18px, its name in
-   small type and × at the right end, on a light fill. */
-body:not([data-agent="Codex"]) #attachments {
+/* What goes with the message sits 11px under the box's top edge, in line with the text, and an image is a small chip
+   as Claude Code's panel's new look draws it, on every agent's page: a thumbnail 24px by 18px, its name in small type
+   and × at the right end, on a light fill. */
+#attachments {
   gap: 4px;
   padding: 11px 14px 5px;
 }
-body:not([data-agent="Codex"]) .att-chip.att-image {
+.att-chip.att-image {
   box-sizing: border-box;
   height: 24px;
   gap: 4px;
@@ -4459,10 +4398,10 @@ body:not([data-agent="Codex"]) .att-chip.att-image {
   border-radius: 4px;
   background: var(--at-fill-control);
 }
-body:not([data-agent="Codex"]) .att-chip.att-image:hover {
+.att-chip.att-image:hover {
   background: var(--at-fill-hover);
 }
-body:not([data-agent="Codex"]) .att-chip.att-image img {
+.att-chip.att-image img {
   width: 24px;
   height: 18px;
   border-radius: 2px;
@@ -4470,10 +4409,10 @@ body:not([data-agent="Codex"]) .att-chip.att-image img {
   outline: 1px solid var(--at-hairline-strong);
   outline-offset: -1px;
 }
-body:not([data-agent="Codex"]) .att-chip.att-image .att-name {
+.att-chip.att-image .att-name {
   font-size: 11px;
 }
-body:not([data-agent="Codex"]) .att-chip.att-image .att-remove {
+.att-chip.att-image .att-remove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5514,11 +5453,6 @@ body.outline-open .user-actions {
   right: auto;
   left: 8px;
 }
-/* On Codex's page, whose message has its time over it at the right, they sit under the message, in the room before
-   the next row, as Codex's page has its own. */
-body[data-agent="Codex"] .msg.user > .user-actions {
-  top: calc(100% - 2px);
-}
 /* Edit message's box in place of the message (chat.js openEdit): its words, then Cancel and Send. */
 .edit-box {
   display: flex;
@@ -5947,13 +5881,13 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 body:has(> #pageHead) #tools #historyBtn {
   display: none;
 }
-/* A Claude Code or OpenCode page's pinned message has no top or bottom border (the new look's section), so the strip
-   over it and the band under it start at its edges: the strip covers the 8px between it and the header's hairline,
-   not the hairline. */
-body:not([data-agent="Codex"]) #pinned::before {
+/* The pinned message has no top or bottom border (the new look's section), on every agent's page, so the strip over it
+   and the band under it start at its edges: the strip covers the 8px between it and the header's hairline, not the
+   hairline. */
+#pinned::before {
   top: -8px;
 }
-body:not([data-agent="Codex"]) #pinned::after {
+#pinned::after {
   top: 100%;
 }
 #recent .recent-needs {
@@ -6110,9 +6044,9 @@ body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom:not(:h
   pointer-events: none;
   user-select: none;
 }
-/* As the Claude Code panel's new look heads a code block: the language's name at the top left, over the code, which
-   starts a line lower; none in a thinking row. */
-body:not([data-agent="Codex"]) .code > .code-lang {
+/* As the Claude Code panel's new look heads a code block, on every agent's page: the language's name at the top left,
+   over the code, which starts a line lower; none in a thinking row. */
+.code > .code-lang {
   top: 6px;
   left: 10px;
   right: auto;
@@ -6120,13 +6054,13 @@ body:not([data-agent="Codex"]) .code > .code-lang {
   font-weight: 500;
   line-height: 1.4;
 }
-body:not([data-agent="Codex"]) .code:has(> .code-lang) > pre {
+.code:has(> .code-lang) > pre {
   padding-top: calc(11px + var(--small) * 1.4);
 }
-body:not([data-agent="Codex"]) details .code > .code-lang {
+details .code > .code-lang {
   display: none;
 }
-body:not([data-agent="Codex"]) details .code:has(> .code-lang) > pre {
+details .code:has(> .code-lang) > pre {
   padding-top: 8px;
 }
 .msg.user .bubble code {
@@ -6560,23 +6494,22 @@ body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
   border-left-width: 1px;
   padding-left: 10px;
 }
-/* Your messages are filled and unframed on every agent's page: the bar down the edge where
-   agentTower.chat.userMessageEdge is on, as Codex Plus draws a Codex conversation's, the fill alone where it is off. On
-   a Claude Code or OpenCode page they have large corners too, as in the Claude Code panel's new look. */
+/* Your messages are filled and unframed on every agent's page, with large corners, as in the Claude Code panel's new
+   look: the bar down the edge where agentTower.chat.userMessageEdge is on, the fill alone where it is off. */
 body .msg.user .user-box {
   border-top-width: 0;
   border-right-width: 0;
   border-bottom-width: 0;
 }
-body:not([data-agent="Codex"]) .msg.user .user-box {
+.msg.user .user-box {
   border-radius: var(--at-radius);
   padding: 6px 12px 6px 10px;
 }
-body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user,
-body:not([data-agent="Codex"])[data-off~="userMessageEdge"] #pinned {
+body[data-off~="userMessageEdge"] .msg.user,
+body[data-off~="userMessageEdge"] #pinned {
   --own-bg: var(--at-fill);
 }
-body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
+body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
   border-left-width: 0;
   padding-left: 12px;
 }
@@ -6584,7 +6517,7 @@ body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user:not(.super
 body.vscode-high-contrast .msg.user .user-box {
   border-width: 1px 1px 1px 3px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user .user-box {
+body.vscode-high-contrast[data-off~="userMessageEdge"] .msg.user .user-box {
   border-left-width: 1px;
 }
 
@@ -6684,7 +6617,7 @@ body[data-agent="Codex"] .tool-row.tool-in {
   display: none;
 }
 
-/* ---------- the Claude Code panel's new look, on a Claude Code or OpenCode page ---------- */
+/* ---------- the Claude Code panel's new look, on every agent's page ---------- */
 
 /* The conversation as wide as the panel, as the Claude Code panel lays it out with its transcript width at wide (1280px)
    and Claude Code Plus's rail beside it: the message box grows up to 1280px, centred; your messages, the rows and the
@@ -6709,29 +6642,25 @@ body .question:not(.settled) {
 body #pinned {
   left: max(20px, calc((100% - var(--dock)) / 2));
 }
-/* A Codex page's replies run as wide as the log, as the other pages' do (further down). */
-body[data-agent="Codex"] .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
-  max-width: none;
-}
 /* The working line at the log's end (chat.js keepQueuedLast), after the rows and over the queue, as the Claude Code
    panel's new look has its spinner row: at the column's left edge, a row's height. */
-body:not([data-agent="Codex"]) #log > #status {
+body #log > #status {
   min-height: 24px;
   margin: 4px 0 0;
 }
 /* Its words while the turn works (chat.js paintWorking), as the new look writes them: three dots that swell in turn in
    Claude's orange where the spinner was, the word in the text's colour, then how long the turn has worked in small grey
    figures. */
-body:not([data-agent="Codex"]) #status.working {
+body #status.working {
   gap: 0;
   color: var(--vscode-foreground);
   --st-dots: #d97757;
 }
-body.vscode-light:not([data-agent="Codex"]) #status.working,
-body.vscode-high-contrast-light:not([data-agent="Codex"]) #status.working {
+body.vscode-light #status.working,
+body.vscode-high-contrast-light #status.working {
   --st-dots: #c6613f;
 }
-body:not([data-agent="Codex"]) #status.working::before {
+body #status.working::before {
   content: none;
 }
 #status .st-dots {
@@ -6780,11 +6709,11 @@ body:not([data-agent="Codex"]) #status.working::before {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
-body:not([data-agent="Codex"]) #status.working .tool-clock {
+body #status.working .tool-clock {
   margin-left: 4px;
   color: var(--muted);
 }
-body:not([data-agent="Codex"]) #pinned {
+body #pinned {
   border-top-width: 0;
   border-right-width: 0;
   border-bottom-width: 0;
@@ -6792,10 +6721,10 @@ body:not([data-agent="Codex"]) #pinned {
 }
 /* Your pinned message's time at the start of its first line, the words wrapping under it, as Claude Code Plus writes
    it; chat.js puts it in the words' data-time. */
-body:not([data-agent="Codex"]) #pinned:not(.peer) > .time {
+body #pinned:not(.peer) > .time {
   display: none;
 }
-body:not([data-agent="Codex"]):not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {
+body:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {
   content: attr(data-time);
   margin-right: 6px;
   font-family: var(--mono);
@@ -6804,63 +6733,63 @@ body:not([data-agent="Codex"]):not([data-off~="timestamps"]) #pinned:not(.peer) 
 }
 /* The date only where the day changes (chat.js markDays), between two straight thin lines; your messages and the
    thinking rows have their times, as Claude Code Plus writes them, the other rows none. */
-body:not([data-agent="Codex"]) .day-wave {
+body .day-wave {
   height: 1px;
   mask: none;
   background-color: var(--at-hairline);
 }
-body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta {
+body .tl:not(.msg.reply) > .meta {
   display: none;
 }
 /* A thinking row's time, its delay and its model, then the words: "09:53:35 14s · sonnet-5-5  Thought for 12s". */
-body:not([data-agent="Codex"]) details.reasoning .elapsed:has(+ .call-figures) {
+body details.reasoning .elapsed:has(+ .call-figures) {
   margin-right: 0;
 }
-body:not([data-agent="Codex"]) details.reasoning > summary > .call-figures {
+body details.reasoning > summary > .call-figures {
   margin-right: 8px;
 }
 /* Except over a call: Claude Code Plus writes each tool call's times, its delay and the figures there. */
-body:not([data-agent="Codex"]) .tool.tl:not(.msg.reply) > .meta {
+body .tool.tl:not(.msg.reply) > .meta {
   display: block;
 }
-body:not([data-agent="Codex"]) .msg.user,
-body:not([data-agent="Codex"]) .msg.user[data-next="reply"],
-body:not([data-agent="Codex"]) .msg.user[data-next="row"] {
+body .msg.user,
+body .msg.user[data-next="reply"],
+body .msg.user[data-next="row"] {
   margin: 16px 0 8px;
 }
 /* The steps of a reply (calls, requests, questions) each a row with a dot at its left; a line joins the dots of the
    steps that follow one another (chat.js markLines puts each one's place in data-steps), so a step alone has none. */
-body:not([data-agent="Codex"]) .tl {
+body .tl {
   padding: 5px 0 5px 20px;
 }
-body:not([data-agent="Codex"]) .tl::before {
+body .tl::before {
   left: 3px;
   top: 11px;
 }
 /* The row that ends a turn you stopped (chat.js paintInterrupted), as the new look draws it: a hollow dot, then
    Interrupted in the text's colour. */
-body:not([data-agent="Codex"]) .interrupted-row::before {
+body .interrupted-row::before {
   box-sizing: border-box;
   background: none;
   border: 1.5px solid var(--muted);
 }
-body:not([data-agent="Codex"]) .tl::after {
+body .tl::after {
   display: none;
   left: 6px;
 }
-body:not([data-agent="Codex"]) .tl[data-steps="first"]::after {
+body .tl[data-steps="first"]::after {
   display: block;
   top: 15px;
   bottom: 0;
   height: auto;
 }
-body:not([data-agent="Codex"]) .tl[data-steps="mid"]::after {
+body .tl[data-steps="mid"]::after {
   display: block;
   top: 0;
   bottom: 0;
   height: auto;
 }
-body:not([data-agent="Codex"]) .tl[data-steps="last"]::after {
+body .tl[data-steps="last"]::after {
   display: block;
   top: 0;
   bottom: auto;
@@ -6870,17 +6799,17 @@ body:not([data-agent="Codex"]) .tl[data-steps="last"]::after {
    come first on its first line of words, as Claude Code Plus writes them, one line high so that the second line of
    words starts at the edge again; anything but a paragraph or a heading of words starts under them. Copy and Bookmark
    go under the turn's last reply. */
-body:not([data-agent="Codex"]) .msg.reply.tl {
+body .msg.reply.tl {
   padding: 10px 0 8px;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl::before,
-body:not([data-agent="Codex"]) .msg.reply.tl::after {
+body .msg.reply.tl::before,
+body .msg.reply.tl::after {
   display: none;
 }
-body:not([data-agent="Codex"]) .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
+body .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: none;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl > .meta {
+body .msg.reply.tl > .meta {
   float: left;
   display: block;
   height: 19.5px;
@@ -6888,26 +6817,26 @@ body:not([data-agent="Codex"]) .msg.reply.tl > .meta {
   line-height: 19.5px;
 }
 /* Beside a heading they come down onto the heading's baseline, by its larger type and line. */
-body:not([data-agent="Codex"]) .msg.reply.tl:has(> .md > h1:first-child) {
+body .msg.reply.tl:has(> .md > h1:first-child) {
   --meta-drop: 0.54em;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl:has(> .md > h2:first-child) {
+body .msg.reply.tl:has(> .md > h2:first-child) {
   --meta-drop: 0.46em;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl:has(> .md > h3:first-child) {
+body .msg.reply.tl:has(> .md > h3:first-child) {
   --meta-drop: 0.1em;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl > .md > :first-child:not(p, h1, h2, h3, h4, h5, h6),
-body:not([data-agent="Codex"]) .msg.reply.tl > .md > p:first-child:has(> img, > .image-missing) {
+body .msg.reply.tl > .md > :first-child:not(p, h1, h2, h3, h4, h5, h6),
+body .msg.reply.tl > .md > p:first-child:has(> img, > .image-missing) {
   clear: left;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl > .reply-acts {
+body .msg.reply.tl > .reply-acts {
   clear: left;
   margin-top: 4px;
 }
 /* In a narrow log they take a line of their own, as the times of the other rows do. */
 @container (max-width: 600px) {
-  body:not([data-agent="Codex"]) .msg.reply.tl > .meta {
+  body .msg.reply.tl > .meta {
     float: none;
     height: auto;
     margin: 0;
@@ -6916,7 +6845,7 @@ body:not([data-agent="Codex"]) .msg.reply.tl > .reply-acts {
 /* The error a turn ended with (chat.js fillTurnError), as the Claude Code panel's new look draws a failed reply: a red
    dot, the time and the delay as over a call, the error's first words in red and the rest in the text's colour, and
    Copy with the way on (Switch model, Try again) on the line under it. */
-body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl {
+body .notice.level-error.turn-error.tl {
   margin: 0;
   padding: 5px 0 5px 20px;
   color: var(--vscode-foreground);
@@ -6925,7 +6854,7 @@ body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl {
   border-radius: 0;
 }
 /* One line high, so that the error's second line goes back under the time, as on the panel. */
-body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl > .meta {
+body .notice.level-error.turn-error.tl > .meta {
   display: block;
   height: 19.5px;
 }
@@ -6957,6 +6886,8 @@ body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl > .meta {
   color: var(--at-ink-strong, var(--vscode-foreground));
   background: var(--at-fill-hover);
 }
+
+/* ---------- the rest of the new look, on a Claude Code or OpenCode page; a Codex page draws these rows as Codex's page does ---------- */
 
 /* A call's row: its name in a quieter ink than what it works on, the count or the state at the right end before the
    arrow that opens it; a Claude Code page shows no Thinking rows. */

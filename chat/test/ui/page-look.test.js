@@ -106,18 +106,19 @@ test('a reply has Copy and Bookmark under it once its turn has ended, and a book
   assert.deepEqual(C.outlineRows(items, ['i3']).map((r) => r.kind), ['user', 'bookmark'], 'an array works too');
 });
 
-test("on a Claude Code or OpenCode page a reply's time, and the turn's figures on its last, come first on its first line of words", () => {
-  const block = CSS.slice(CSS.indexOf('\nbody:not([data-agent="Codex"]) .msg.reply.tl {'));
-  assert.match(block, /^\nbody:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl \{\n  padding: 10px 0 8px;\n\}/, 'no grid putting them at the end of the Copy and Bookmark line');
-  assert.match(block, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.meta \{\n  float: left;\n  display: block;\n  height: 19\.5px;\n  margin: var\(--meta-drop, 0px\) 6px 0 0;\n  line-height: 19\.5px;\n\}/,
+test("on every agent's page a reply's time, and the turn's figures on its last, come first on its first line of words", () => {
+  const block = CSS.slice(CSS.indexOf('\nbody .msg.reply.tl {'));
+  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .msg.reply.tl'), 'a Codex page too');
+  assert.match(block, /^\nbody \.msg\.reply\.tl \{\n  padding: 10px 0 8px;\n\}/, 'no grid putting them at the end of the Copy and Bookmark line');
+  assert.match(block, /body \.msg\.reply\.tl > \.meta \{\n  float: left;\n  display: block;\n  height: 19\.5px;\n  margin: var\(--meta-drop, 0px\) 6px 0 0;\n  line-height: 19\.5px;\n\}/,
     "before the words, on the line of a paragraph, one line high so that the paragraph's second line starts at the edge");
   for (const [h, em] of [['h1', '0.54em'], ['h2', '0.46em'], ['h3', '0.1em']]) {
-    assert.ok(block.includes(`body:not([data-agent="Codex"]) .msg.reply.tl:has(> .md > ${h}:first-child) {\n  --meta-drop: ${em};\n}`), `on the baseline of an ${h}`);
+    assert.ok(block.includes(`body .msg.reply.tl:has(> .md > ${h}:first-child) {\n  --meta-drop: ${em};\n}`), `on the baseline of an ${h}`);
   }
-  assert.match(block, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.md > :first-child:not\(p, h1, h2, h3, h4, h5, h6\),\nbody:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.md > p:first-child:has\(> img, > \.image-missing\) \{\n  clear: left;/,
+  assert.match(block, /body \.msg\.reply\.tl > \.md > :first-child:not\(p, h1, h2, h3, h4, h5, h6\),\nbody \.msg\.reply\.tl > \.md > p:first-child:has\(> img, > \.image-missing\) \{\n  clear: left;/,
     'a list, table, code block, image or the box in an image\'s place starts under them');
-  assert.match(block, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.reply-acts \{\n  clear: left;\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
-  assert.match(block, /@container \(max-width: 600px\) \{\n  body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.meta \{\n    float: none;\n    height: auto;\n    margin: 0;/, 'a narrow log gives them a line of their own, as tall as they wrap');
+  assert.match(block, /body \.msg\.reply\.tl > \.reply-acts \{\n  clear: left;\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
+  assert.match(block, /@container \(max-width: 600px\) \{\n  body \.msg\.reply\.tl > \.meta \{\n    float: none;\n    height: auto;\n    margin: 0;/, 'a narrow log gives them a line of their own, as tall as they wrap');
   assert.doesNotMatch(block.slice(0, block.indexOf('/* A call\'s row')), /:not\(:has\(> \.reply-acts\)\) > \.meta/, 'a reply in the middle of its turn shows its time too');
   assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time \} = metaRow\(\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.body = el\('div', 'md'\);\n\s*entry\.el\.append\(meta, entry\.body\);/,
     'the time comes before the words in the row');
@@ -138,7 +139,7 @@ test('a page fills the panel: the log from the message box\'s left edge to its r
   assert.match(CSS, /\nbody #pinned \{\n\s*left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);\n\}/);
   assert.match(CSS, /\nbody \.question:not\(\.settled\) \{\n\s*align-self: flex-start;\n\s*width: var\(--ask-w\);\n\s*max-width: none;\n\s*margin-right: calc\(100% - var\(--ask-w\)\);/);
   assert.doesNotMatch(CSS, /--at-measure/, 'no cap on a reply\'s line length but the log\'s');
-  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.reply \.md > :is\(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote\) \{\n {2}max-width: none;\n\}/, 'on a Codex page too');
+  assert.match(CSS, /\nbody \.msg\.reply \.md > :is\(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote\) \{\n {2}max-width: none;\n\}/, 'on every agent\'s page, a Codex page\'s too');
   assert.doesNotMatch(CSS, /@container middle \(min-width: 1050px\)/, 'no centred column at any width');
 });
 
@@ -210,7 +211,7 @@ test("the empty page shows the conversation's own agent's mark", () => {
     conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
   const mark = (html) => /<div id="welcome"><svg[^>]*>([\s\S]*?)<\/svg>/.exec(html)[1];
   assert.match(mark(page('claude')), /<rect x="2" y="3\.5" width="20" height="17" rx="3"\/>/);
-  assert.doesNotMatch(page('codex'), /<div id="welcome"><svg/, 'a Codex page has none, as Codex\'s own tab');
+  assert.match(mark(page('codex')), /<path d="M8 3\.5 C5\.8 3\.5 5\.5 4\.6 5\.5 6\.5 V9\.6/, 'a Codex page Codex\'s braces');
   assert.match(mark(page('opencode')), /M20 22H4V2H20V22Z/);
   assert.equal(mark(page('nobody')), mark(page('opencode')), 'an unknown agent gets OpenCode\'s, as its name');
 });
@@ -222,18 +223,16 @@ test('a history button by the info button runs the host\'s /history, shown while
   assert.equal(P.senderWords('en', 'another Claude Code session', false).full, 'Message from another Claude Code session');
 });
 
-test('a new Codex conversation\'s empty page draws nothing, as Codex\'s own tab does, and is not sent the latest conversations', () => {
+test('every agent\'s empty page has its mark, its words and the latest conversations, a Codex page too', () => {
   const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
-  assert.match(PANEL, /\$\{engine === 'codex' \? '<div id="welcome" hidden><div id="recent" hidden><\/div><div id="learn" hidden><\/div><\/div>'\n\s*: `<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">\$\{AGENT_MARKS\[engine\]\}<\/svg><p>\$\{welcomeWords\(engine, agent\)\}<\/p><div id="recent" hidden><\/div><div id="learn" hidden><\/div><\/div>`\}/,
-    'the other agents keep their mark, words and latest conversations');
-  assert.match(PANEL, /postRecent\(\) \{\n\s*if \(!this\.recent \|\| \(this\.conversation && this\.conversation\.engine === 'codex'\)\) return;/);
+  assert.match(PANEL, /\n<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">\$\{AGENT_MARKS\[engine\]\}<\/svg><p>\$\{welcomeWords\(engine, agent\)\}<\/p><div id="recent" hidden><\/div><div id="learn" hidden><\/div><\/div>\n/);
+  assert.match(PANEL, /postRecent\(\) \{\n\s*if \(!this\.recent\) return;/);
   assert.doesNotMatch(PANEL, /codexWelcome/);
 });
 
-test('on Codex\'s page a reply\'s Copy says Copy, then Copied for two seconds, and its row shows under the pointer or the focus', () => {
+test('on Codex\'s page a reply\'s Copy says Copy, then Copied for two seconds; its row shows whether or not the pointer is on the reply, as on the other pages', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   assert.match(PAGE, /act\.setAttribute\('aria-label', 'Copied'\);\n\s+setTimeout\(\(\) => \{[^}]*act\.title = REPLY_COPY; act\.setAttribute\('aria-label', REPLY_COPY\); \}, AGENT === 'Codex' \? 2000 : 1500\);/);
-  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.reply > \.reply-acts \{\n\s+opacity: 0;\n\}/);
-  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.reply:is\(:hover, :focus-within\) > \.reply-acts,\nbody\[data-agent="Codex"\] \.msg\.reply > \.reply-acts:has\(\[aria-haspopup="menu"\]\[aria-expanded="true"\]\) \{\n\s+opacity: 1;/);
-  assert.match(CSS, /@media \(hover: none\) \{\n\s+body\[data-agent="Codex"\] \.msg\.reply > \.reply-acts \{\n\s+opacity: 1;/);
+  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.reply > .reply-acts'), 'no rule that hides it until the pointer comes');
+  assert.match(CSS, /\.reply-acts \{\n\s+display: flex;\n\s+gap: 4px;\n\s+margin-top: 8px;\n\}/);
 });

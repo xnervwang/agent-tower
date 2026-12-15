@@ -55,17 +55,17 @@ test('while it compacts the line says "Compacting conversation", the working lin
 
 test("a call's row counts no lines, the date goes only where the day changes, and a selection says how many lines", () => {
   assert.match(PAGE, /label \|\| \(NEW_LOOK \? '' : `\$\{lines\} line\$\{lines === 1 \? '' : 's'\}`\)/, 'no "30 lines" at the end of a row');
-  assert.match(PAGE, /if \(day !== last && !\(NEW_LOOK && !last\)\) \{/, "not over the conversation's first message");
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.day-wave \{\n\s*height: 1px;\n\s*mask: none;/, 'between straight lines');
+  assert.match(PAGE, /if \(day !== last && last\) \{/, "not over the conversation's first message, on every agent's page");
+  assert.match(CSS, /\nbody \.day-wave \{\n\s*height: 1px;\n\s*mask: none;/, 'between straight lines');
   assert.match(PAGE, /selBtn\.textContent = NEW_LOOK && lineCount \? `\$\{lineCount\} line\$\{lineCount === 1 \? '' : 's'\} selected` : item\.label;/, '"3 lines selected"');
   const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(PANEL, /\.\.\.\(Number\(x\.startLine\) > 0 \? \{ startLine: Number\(x\.startLine\), endLine: Math\.max\(Number\(x\.startLine\), Number\(x\.endLine\) \|\| 0\) \} : \{\}\)/,
     'the host passes the lines on');
 });
 
-test('a turn that only compacted, or whose message a hook blocked, has no figures line', () => {
+test('a turn that only compacted, or whose message a hook blocked, has no figures line, on every agent\'s page', () => {
   const only = /function notesOnly\(turn\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(only, /if \(!NEW_LOOK \|\| turn == null\) return false;/, 'a Codex page keeps its figures');
+  assert.match(only, /if \(turn == null\) return false;/, 'a Codex page\'s too');
   assert.match(only, /if \(it\.kind !== 'compaction' && !\(it\.kind === 'other' && it\.otherKind === 'promptBlocked'\)\) return false;/);
   assert.match(PAGE, /entry\.row\.classList\.toggle\('quiet', item\.quiet === true \|\| notesOnly\(item\.turn\)\);/);
 });

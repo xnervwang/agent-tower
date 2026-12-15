@@ -6,13 +6,12 @@
 /*
  * Tests for how a Codex conversation's page draws messages and replies as Codex's own panel does (media/codex-messages.js,
  * src/host/codex-files.js): a reply's file links with the file's icon and "(line N)", opened in the conversation's own
- * editor group as a tab of their own, a folder link that opens nothing, inline code that is no link; reply images up to
- * 200px side by side and their larger view (Close image preview, no Previous on the first, no "2 of 3", no zoom keys);
- * images turned off as "[Image]"; an image at a relative path as an empty 96px square; a message that set a goal shown
- * as its objective; what went with a message above it, its pictures and then a pill per file and selection; a
- * selection the editor adds as a card in the message box rather than a token; a long paste sent as a file of its own,
- * kept in the conversation's own folder and deleted with the conversation; no Resume paused goal? and no line on a turn
- * Codex starts for its goal. The other agents' pages keep their own ways.
+ * editor group as a tab of their own, a folder link that opens nothing, inline code that is no link; the larger view
+ * of a reply's image (Close image preview, no Previous on the first, no "2 of 3", no zoom keys); a message that set a
+ * goal shown as its objective; a file range an @ names as a card in the message box rather than a token; a long paste
+ * sent as a file of its own, kept in the conversation's own folder and deleted with the conversation; no Resume paused
+ * goal? and no line on a turn Codex starts for its goal. Your messages, what went with them, a reply's images and the
+ * message box's pictures and selections are drawn as on the other agents' pages, the Claude Code panel's new look.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -158,66 +157,43 @@ test('a Codex link opens its file in the conversation\'s own group as a tab of i
   assert.deepEqual(files.openOptions({ ViewColumn: { Active: -1 } }, {}), { preview: false, viewColumn: -1 }, 'from the side bar, the group in front');
 });
 
-test('a Codex reply\'s images are at most 200px, side by side, and turned off are "[Image]" with their path', () => {
-  const rule = (sel) => { const i = CSS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
-  const img = rule('body[data-agent="Codex"] .md:not(.tool-image) img.reply-image');
-  assert.match(img, /display: inline-block;/);
-  assert.match(img, /max-width: min\(100%, 200px\);\n\s*max-height: min\(480px, 70vh\);/);
-  assert.match(img, /cursor: zoom-in;/);
-  assert.deepEqual(M.imageOffParts('/w/artifacts/chart.png'), { text: '[Image]', title: '/w/artifacts/chart.png' });
-  assert.deepEqual(M.imageOffParts('data:image/png;base64,AAAA'), { text: '[Image]', title: 'An image written into the reply' });
-  const cm = M.create({ el, icon });
-  const off = cm.imageOff('/w/a.png');
-  assert.deepEqual([off.tagName, off.className, off.textContent, off.title], ['SPAN', 'cx-image-off', '[Image]', '/w/a.png']);
-  assert.match(PAGE, /const imageOff = \(src, alt\) => \(CM \? CM\.imageOff\(src, alt\) : imageNote\(/);
-  assert.match(PAGE, /if \(!caps\.replyImages && \(CM \? !\/\^\(\?:https\?:\)\?\\\/\\\/\/i\.test\(src\) : C\.imageKind\(src, true\) !== 'link'\)\)/,
-    'a relative one too; a web image stays a link');
+test('a Codex reply\'s images are drawn as on the other agents\' pages, and turned off are their words and their path', () => {
+  assert.ok(!CSS.includes('img.reply-image'), 'no size of its own for a reply\'s image');
+  assert.equal(M.imageOffParts, undefined, 'no "[Image]" of Codex\'s');
+  assert.match(PAGE, /const imageOff = \(src, alt\) => imageNote\(IMG_DATA\.test\(src\) \? '' : src, alt \|\| 'Image', 'image-off'\);/);
+  assert.match(PAGE, /if \(!caps\.replyImages && C\.imageKind\(src, true\) !== 'link'\)/, 'a web image stays a link');
 });
 
-test('a Codex reply\'s image at a relative path is an empty 96px square with an image\'s icon that a click does nothing to', () => {
-  assert.deepEqual(['artifacts/small-chart.png', 'chart.png', 'data:image/bmp;base64,AA', '/w/a.png', 'file:///w/a.png', 'C:\\w\\a.png', 'https://example.com/a.png',
-    '//example.com/a.png', 'data:image/png;base64,AA', ''].map(M.imageBlankFor), [true, true, true, false, false, false, false, false, false, false]);
-  const cm = M.create({ el, icon });
-  const b = cm.imageBlank('relative chart', '');
-  assert.deepEqual([b.tagName, b.className, b.type, b.disabled, b.getAttribute('aria-label'), b.title, b.children[0].className],
-    ['BUTTON', 'cx-image-blank', 'button', true, 'relative chart', undefined, 'codicon codicon-file-media']);
-  assert.equal(cm.imageBlank('', 'Chart').getAttribute('aria-label'), 'Image unavailable', 'with no alt text, Codex\'s words');
-  assert.equal(cm.imageBlank('', 'Chart').title, 'Chart', 'the image\'s own title to hover');
-  assert.match(PAGE, /if \(kind === 'link' && CM && CM\.imageBlankFor\(src\)\) \{ img\.replaceWith\(CM\.imageBlank\(img\.alt, img\.getAttribute\('title'\)\)\); continue; \}\n\s*if \(kind === 'link'\) \{/,
-    'before a link is made of it; a web image stays a link');
-  const rule = CSS.slice(CSS.indexOf('body[data-agent="Codex"] .md button.cx-image-blank {'), CSS.indexOf('}', CSS.indexOf('body[data-agent="Codex"] .md button.cx-image-blank {')));
-  assert.match(rule, /min-width: 96px;\n\s*min-height: 96px;/);
-  assert.match(rule, /margin: 12px 0;[\s\S]*border-radius: 8px;[\s\S]*background: var\(--vscode-list-hoverBackground,[\s\S]*cursor: default;\n\s*opacity: 1;/);
+test('a Codex reply\'s image at a relative path is asked for as on the other pages, with no empty square of its own', () => {
+  assert.equal(M.imageBlankFor, undefined);
+  assert.equal(M.create({ el, icon }).imageBlank, undefined);
+  assert.ok(!PAGE.includes('CM.imageBlank'), 'the page makes no square for it');
+  assert.ok(!CSS.includes('cx-image-blank'));
 });
 
-test('what went with a Codex message stands above it: its pictures, then a pill per file and selection with its lines', () => {
+test('what went with a Codex message is a chip each above its words in its box, as on the other pages', () => {
   const cm = M.create({ el, icon });
   const entry = { el: el('div', 'msg user') };
   entry.box = el('div', 'user-box');
   entry.att = el('div', 'user-att');
-  entry.box.append(el('div', 'fold'), entry.att);
+  entry.box.append(entry.att, el('div', 'fold'));
   entry.el.append(entry.box, el('div', 'user-actions'));
   const card = (a) => el('span', `att-card att-${a.kind}`, a.name);
   const list = [{ kind: 'selection', name: 'budget.py:2-3', path: '/w/budget.py' }, { kind: 'image', name: 'Image', url: 'data:image/png;base64,AA' }, { kind: 'file', name: 'notes.md', path: '/w/notes.md' }];
   cm.userAttachments(entry, list, card);
-  assert.deepEqual(entry.el.children.map((c) => c.className), ['user-att cx-att', 'user-box', 'user-actions'], 'above the message\'s box');
-  assert.deepEqual(entry.att.children.map((c) => c.className), ['cx-att-pics', 'cx-att-pills'], 'its pictures first');
-  assert.deepEqual(entry.att.children[0].children.map((c) => c.textContent), ['Image']);
-  const [sel, file] = entry.att.children[1].children;
-  assert.equal(sel.className, 'att-card att-selection cx-pill opens');
-  assert.deepEqual([sel.children[0].className, sel.textContent, sel.dataset.path, sel.dataset.line, sel.title],
-    ['codicon codicon-python', 'budget.py2-3', '/w/budget.py', '2', '/w/budget.py'], 'the file\'s icon, its name, then its lines; a click opens it at its first');
-  assert.deepEqual(sel.children[1].children.map((c) => [c.className, c.textContent]), [['cx-pill-name', 'budget.py'], ['cx-pill-lines', '2-3']]);
-  assert.deepEqual([file.className, file.textContent, file.dataset.line], ['att-card att-file cx-pill opens', 'notes.md', undefined]);
+  assert.deepEqual(entry.el.children.map((c) => c.className), ['user-box', 'user-actions'], 'in the message\'s box');
+  assert.deepEqual(entry.box.children.map((c) => c.className), ['user-att', 'fold'], 'above its words');
+  assert.deepEqual(entry.att.children.map((c) => [c.className, c.textContent]), [['att-card att-selection', 'budget.py:2-3'], ['att-card att-image', 'Image'], ['att-card att-file', 'notes.md']],
+    'each the page\'s own card, in the order they came');
   cm.userAttachments(entry, list.slice(1, 2), card);
-  assert.deepEqual([entry.el.children.length, entry.att.children.map((c) => c.className)], [3, ['cx-att-pics']], 'drawn again in place');
+  assert.deepEqual(entry.att.children.map((c) => c.textContent), ['Image'], 'drawn again in place');
   assert.match(PAGE, /const atts = CM \? item\.attachments \|\| \[\] : /, 'a Codex message\'s, as they came');
   assert.match(PAGE, /if \(CM\) CM\.userAttachments\(entry, atts, attachmentEl\);\n\s*else entry\.att\.replaceChildren\(\.\.\.atts\.map\(attachmentEl\)\);/);
-  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user > \.user-att\.cx-att \{\n\s*display: flex;\n\s*flex-direction: column;\n\s*align-items: flex-end;\n\s*gap: 8px;\n\s*margin: 0 0 8px;/);
-  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user \.att-card\.cx-pill \{[^}]*padding: 6px 8px;[^}]*font-size: 12px;[^}]*border-radius: 9999px;/);
+  assert.ok(!CSS.includes('.cx-att'), 'no layout of its own at the right');
+  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user \.att-card\.cx-pill \{[^}]*padding: 6px 8px;[^}]*font-size: 12px;[^}]*border-radius: 9999px;/, 'Parent chat keeps its pill');
 });
 
-test('a selection the editor adds to a Codex message box is a card, not a token, and goes as the message\'s range', () => {
+test('a file range an @ names in a Codex message box is a card of Codex\'s own, not a token, and goes as the message\'s range', () => {
   let drawn = 0;
   const cm = M.create({ el, icon, render: () => { drawn++; } });
   assert.deepEqual(M.resourceParts({ path: '/w/budget.py', name: 'budget.py', startLine: 2, endLine: 3 }), { name: 'budget.py', lines: '2-3', type: 'PY', path: '/w/budget.py', line: 2 });
@@ -245,10 +221,10 @@ test('a selection the editor adds to a Codex message box is a card, not a token,
   assert.equal(mine.children[2].dataset.remove, 'sel:7', 'a selection of the page\'s own is taken out by the page');
   assert.match(PAGE, /const inline = CM && !m\.draft \? CM\.takeRanges\(refs\) : refs;\n[\s\S]{0,200}if \(inline\.length && !m\.draft\) \{[\s\S]{0,160}C\.insertRefs\(text, at, inline\);/);
   assert.match(PAGE, /attachEl\.replaceChildren\(\.\.\.\(CM \? CM\.rangeChips\(\) : \[\]\), \.\.\.chips, \.\.\.\(CM \? CM\.pasteChips\(\) : \[\]\)\);/);
-  assert.match(PAGE, /if \(CM\) \{ chips\.push\(CM\.resourceCard\(sel, `sel:\$\{sel\.id\}`\)\); continue; \}/);
+  assert.ok(!PAGE.includes('CM.resourceCard('), 'a selection the editor adds is the page\'s own chip, as on the other pages');
   assert.match(PAGE, /\.\.\.\(CM \? CM\.rangeFiles\(\) : \[\]\)\];/);
   assert.match(PAGE, /\|\| \(!!CM && CM\.hasCards\(\)\);/);
-  assert.match(CSS, /body\[data-agent="Codex"\] #attachments \.att-chip\.att-image \{[^}]*width: 122px;\n\s*height: 122px;/, 'a picture in the box is a 122px square');
+  assert.ok(!CSS.includes('#attachments .att-chip.att-image'), 'and so is a picture in the box');
   assert.match(CSS, /body\[data-agent="Codex"\] #attachments \.att-card\.cx-res \{[^}]*padding: 6px 24px 6px 6px;[^}]*border-radius: 10px;/);
 });
 
@@ -285,8 +261,8 @@ test('the larger view of a Codex image has Close image preview, no Previous on t
   assert.match(CSS, /body\[data-agent="Codex"\] #imageView button\.iv-ctl \{[^}]*border-radius: 50%;/, 'round buttons');
 });
 
-test('with its edge turned off, a Codex message has no edge and a faint fill', () => {
-  assert.match(CSS, /body\[data-agent="Codex"\]\[data-off~="userMessageEdge"\] \.msg\.user:not\(\.supervisor\):not\(\.peer\):not\(\.queued-msg\) \.user-box \{\n\s*border: 0;[^}]*background: color-mix\(in oklab, var\(--vscode-foreground\) 5%, transparent\);/);
+test('with its edge turned off, a Codex message takes the shared fill alone, as on the other pages, with no look of its own', () => {
+  assert.ok(!CSS.includes('[data-off~="userMessageEdge"]'), 'codex-messages.css has no rule for it');
 });
 
 test('a message that set a goal shows its objective, marked as a goal; any other stays as it is', () => {
@@ -506,21 +482,14 @@ const cssRule = (sel) => {
   assert.fail(`no rule ${sel}`);
 };
 
-test('a Codex message is Codex\'s bubble: at the right, as wide as its words up to 70%, 22px corners, only its left bar', () => {
-  const box = cssRule('body[data-agent="Codex"] .msg.user:not(.queued-msg) .user-box');
-  for (const want of [/width: fit-content;/, /max-width: 70%;/, /margin-left: auto;/, /padding: 10px 16px 10px 8px;/, /border-width: 0 0 0 3px;/, /border-radius: 22px;/]) {
-    assert.match(box, want);
+test('a Codex message is the box the other pages draw, with no bubble of its own', () => {
+  for (const sel of ['body[data-agent="Codex"] .msg.user:not(.queued-msg) .user-box', 'body[data-agent="Codex"] .msg.user > .user-att.cx-att']) {
+    assert.ok(!CSS.includes(`${sel} {`), `no rule ${sel}`);
   }
-  assert.match(cssRule('body[data-agent="Codex"] .msg.user > .user-att.cx-att'), /align-items: flex-end;/, 'what went with it at the right too');
 });
 
-test('a Codex message\'s time is a line above it at the right, in the editor\'s font at 0.8em and 60%, your own in your colour', () => {
-  assert.match(cssRule('body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta'), /float: none;\n\s*display: block;[\s\S]*text-align: end;/);
-  const time = cssRule('body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta .time');
-  assert.match(time, /font-family: var\(--vscode-editor-font-family, var\(--mono\)\);\n\s*font-size: 0\.8em;/);
-  assert.match(time, /opacity: 0\.6;/);
-  assert.match(cssRule('body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) > .meta .time'), /color: var\(--own-text, var\(--vscode-foreground\)\);/);
-  assert.match(CSS, /\.msg\.user:not\(\.supervisor\):not\(\.peer\) \.att-card\.cx-pill,\n[^{]*\{\n\s*color: var\(--own-text, var\(--vscode-foreground\)\);/, 'and what went with it');
+test('a Codex message\'s time stays at the start of its words in its box, as on the other pages', () => {
+  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta'), 'no line of its own above the message');
   const cm = M.create({ el, icon });
   const entry = { el: el('div', 'msg user'), item: { kind: 'user', text: 'x' } };
   entry.box = el('div', 'user-box');
@@ -531,12 +500,13 @@ test('a Codex message\'s time is a line above it at the right, in the editor\'s 
   entry.box.append(clip);
   entry.el.append(entry.box, el('div', 'user-actions'));
   cm.userEntry(entry);
-  assert.deepEqual(entry.el.children.map((c) => c.className), ['meta', 'cx-role-heading', 'user-box', 'user-actions'], 'out of the box, above it, then the heading a screen reader reads');
+  assert.deepEqual(entry.el.children.map((c) => c.className), ['cx-role-heading', 'user-box', 'user-actions'], 'the heading a screen reader reads, then the box');
+  assert.equal(clip.children[0], entry.meta, 'the time before the words');
   assert.equal(entry.box.querySelector('.cx-head'), null, 'your own message has no line at its top');
   assert.match(PAGE, /paintSentGoal\(entry, item\);\n\s*if \(CM\) CM\.userEntry\(entry\);\n\s*if \(!resetting\) paintFold\(entry\);/);
 });
 
-test('a supervisor\'s badge and another conversation\'s name go to the top of a Codex message\'s box, under its time', () => {
+test('a supervisor\'s badge and another conversation\'s name go to the top of a Codex message\'s box, over its words', () => {
   const cm = M.create({ el, icon });
   const make = () => {
     const entry = { el: el('div', 'msg user supervisor'), item: { kind: 'user', text: 'x', supervisor: { title: 'S' } } };
@@ -553,10 +523,10 @@ test('a supervisor\'s badge and another conversation\'s name go to the top of a 
   sup.sup = { box: el('span', 'sup-from') };
   sup.meta.append(sup.sup.box);
   cm.userEntry(sup);
-  assert.equal(sup.el.children[0], sup.meta);
+  assert.equal(sup.box.children[1].children[0], sup.meta, 'its time stays at the start of its words');
   assert.deepEqual(sup.box.children.map((c) => c.className), ['cx-head', 'fold-clip']);
   assert.equal(sup.box.children[0].children[0], sup.sup.box);
-  assert.equal(sup.meta.children.length, 1, 'the time alone above');
+  assert.equal(sup.meta.children.length, 1, 'the time alone before the words');
   cm.userEntry(sup);
   assert.equal(sup.box.children.filter((c) => c.className === 'cx-head').length, 1, 'once');
   const peer = make();
@@ -568,39 +538,16 @@ test('a supervisor\'s badge and another conversation\'s name go to the top of a 
   assert.match(head, /margin: 0 0 6px;\n\s*font-size: 0\.85em;\n\s*line-height: 1\.6;/);
 });
 
-test('a long Codex message is cut after its lines with an ellipsis, and Show more is words under it with an arrow', () => {
-  assert.match(cssRule('body[data-agent="Codex"] .msg.user:not(.peer) .fold-clip.folded'), /-webkit-mask-image: none;\n\s*mask-image: none;/, 'no fade');
-  assert.match(cssRule('body[data-agent="Codex"] .msg.user:not(.peer) .fold-clip.folded > .bubble'), /display: -webkit-box;\n\s*-webkit-box-orient: vertical;\n\s*-webkit-line-clamp: var\(--fold-lines, 8\);/);
-  const btn = cssRule('body[data-agent="Codex"] .msg.user .fold-more,\nbody[data-agent="Codex"] .msg.user .fold-less');
-  assert.match(btn, /position: static;/);
-  assert.match(btn, /margin: 10px 0 0;\n\s*padding: 0;/);
-  assert.match(btn, /background: transparent;/);
-  /* One arrow: the button's codicon at 14px, the button's gap from the words, and no second one drawn after it. */
-  assert.match(cssRule('body[data-agent="Codex"] .msg.user .fold-more .codicon,\nbody[data-agent="Codex"] .msg.user .fold-less .codicon'), /margin-left: 0;\n\s*font-size: 14px;/);
-  assert.equal(/\.fold-(more|less)::after/.test(CSS), false, 'no arrow drawn after the button\'s own');
+test('a long Codex message folds as on the other pages, with no fold of its own', () => {
+  for (const sel of ['body[data-agent="Codex"] .msg.user:not(.peer) .fold-clip.folded', 'body[data-agent="Codex"] .msg.user .fold-more']) {
+    assert.ok(!CSS.includes(sel), `no rule ${sel}`);
+  }
+  assert.equal(/\.fold-(more|less)::after/.test(CSS), false, 'no arrow drawn after the button');
 });
 
-test('a Codex reply\'s image is up to 480px high; alone in its paragraph up to 640px wide, among words 200px', () => {
-  assert.match(cssRule('body[data-agent="Codex"] .md:not(.tool-image) img.reply-image.cx-wide'), /max-width: min\(100%, 640px\);/);
-  const img = (cls) => ({ nodeType: 1, tagName: 'IMG', classList: { contains: (c) => cls.includes(c) } });
-  const para = (...kids) => { const p = { tagName: 'P', childNodes: kids }; for (const k of kids) k.parentElement = p; return p; };
-  const text = (t) => ({ nodeType: 3, textContent: t });
-  const lone = img(['reply-image']);
-  para(text('\n'), lone, { nodeType: 1, tagName: 'BR', classList: { contains: () => false } });
-  assert.equal(M.aloneInParagraph(lone), true);
-  const pair = [img(['reply-image']), img(['reply-image'])];
-  para(...pair);
-  assert.equal(M.aloneInParagraph(pair[0]), true, 'images side by side, no words');
-  const among = img(['reply-image']);
-  para(text('See '), among, text(' here.'));
-  assert.equal(M.aloneInParagraph(among), false);
-});
-
-test('a Codex image turned off is "[Image]" at 75% with its alt text, or Codex\'s words for data, to hover', () => {
-  assert.deepEqual(M.imageOffParts('data:image/png;base64,AA', 'the chart'), { text: '[Image]', title: 'the chart' });
-  assert.deepEqual(M.imageOffParts('data:image/png;base64,AA', ''), { text: '[Image]', title: 'An image written into the reply' });
-  assert.equal(M.create({ el, icon }).imageOff('data:image/png;base64,AA', 'x').title, 'x');
-  assert.match(cssRule('body[data-agent="Codex"] .cx-image-off'), /opacity: 0\.75;/);
+test('a Codex reply\'s image has no width of its own, alone in its paragraph or among words', () => {
+  assert.ok(!CSS.includes('cx-wide'));
+  assert.equal(M.aloneInParagraph, undefined);
 });
 
 test('the larger view of a Codex image has 36px zoom buttons and a percentage at least 64px wide', () => {
@@ -622,10 +569,8 @@ test('a Codex reply that is only a dash shows as a dim dash, drawn as Markdown, 
   assert.match(PAGE, /if \(e\.item && e\.item\.quiet === true && !CM\) \{ e\.body\.textContent = e\.text;/, 'a Claude Code page still hides it');
 });
 
-test('with userMessageEdge off, a Codex supervisor\'s and another conversation\'s message keep their bar and fill', () => {
-  assert.ok(!/body\[data-agent="Codex"\]\[data-off~="userMessageEdge"\] \.msg\.user \.user-box \{/.test(CSS), 'no rule that takes every message\'s edge');
-  assert.ok(CSS.includes('body[data-agent="Codex"][data-off~="userMessageEdge"] .msg.user:not(.supervisor):not(.peer):not(.queued-msg) .user-box {'));
-  assert.match(cssRule('body[data-agent="Codex"] .msg.user:not(.queued-msg) .user-box'), /border-width: 0 0 0 3px;/, 'their 3px bar over the shared rule\'s 1px');
+test('with userMessageEdge off, a Codex supervisor\'s and another conversation\'s message keep their bar and fill, as on the other pages', () => {
+  assert.ok(!/body\[data-agent="Codex"\]\[data-off~="userMessageEdge"\]/.test(CSS), 'no rule of a Codex page\'s own for the setting');
 });
 
 test('on a Codex page the sender\'s name takes the label\'s colour, underlined', () => {
@@ -740,8 +685,9 @@ test('a Codex sub-agent\'s first message that carries on its parent\'s turns sho
   const make = () => { const entry = { el: el('div', 'msg user') }; entry.box = el('div', 'user-box'); entry.att = el('div', 'user-att'); entry.box.append(entry.att); entry.el.append(entry.box); return entry; };
   const first = make();
   cm.userAttachments(first, [{ kind: 'file', name: 'a.py', path: '/w/a.py' }, { kind: 'parent-context', name: 'Parent chat' }], (a) => el('span', 'x', a.name));
-  const pills = first.att.children[0].children;
+  const pills = first.att.children;
   assert.deepEqual(pills.map((p) => p.textContent), ['Parent chat', 'a.py'], 'first among them');
+  assert.equal(pills[1].className, 'x', 'the rest are the page\'s cards');
   pills[0].click();
   assert.deepEqual(posted, [{ type: 'openParent' }]);
   const second = make();
@@ -749,17 +695,10 @@ test('a Codex sub-agent\'s first message that carries on its parent\'s turns sho
   assert.equal(second.att.children.length, 0);
 });
 
-test('a picture in a Codex message box is named on its ×, "Remove chart.png", and its alt is User attachment', () => {
-  const cm = M.create({ el, icon });
-  const chip = el('span', 'att-chip att-image');
-  const thumb = el('img');
-  const x = el('button', 'att-remove', '\u00d7');
-  x.title = 'Remove this image';
-  chip.append(thumb, el('span', 'att-name', 'chart.png'), x);
-  cm.imageChip(chip, { name: 'chart.png' });
-  assert.deepEqual([x.title, x.getAttribute('aria-label'), thumb.alt], ['Remove chart.png', 'Remove chart.png', 'User attachment']);
-  assert.match(PAGE, /chip\.append\(thumb, el\('span', 'att-name', imageLabel\(img\)\), x\);\n\s*if \(AGENT !== 'Codex'\) chip\.title = img\.name;\n\s*if \(CM\) CM\.imageChip\(chip, img\);/);
-  assert.match(PAGE, /if \(AGENT === 'Codex' \|\| img\.name !== 'image\.png'\) return img\.name;/, 'a Codex page names each image by its file');
+test('a picture in a Codex message box is the page\'s chip, named as the Claude Code panel names it', () => {
+  assert.equal(M.create({ el, icon }).imageChip, undefined);
+  assert.match(PAGE, /chip\.append\(thumb, el\('span', 'att-name', imageLabel\(img\)\), x\);\n\s*chip\.title = img\.name;\n\s*chips\.push\(chip\);/);
+  assert.match(PAGE, /if \(img\.name !== 'image\.png'\) return img\.name;/, 'a pasted one is Image');
 });
 
 test('a paste that went with a Codex message is its card on the message, "Pasted text" under its first words', () => {
@@ -770,7 +709,7 @@ test('a paste that went with a Codex message is its card on the message, "Pasted
   entry.box.append(entry.att);
   entry.el.append(entry.box);
   cm.userAttachments(entry, [{ kind: 'paste', name: 'row 1: totals row 2', path: '/c/a/Pasted text.txt' }], (a) => el('span', 'x', a.name));
-  const card = entry.att.children[0].children[0];
+  const card = entry.att.children[0];
   assert.equal(card.className, 'att-card att-paste cx-sent-paste opens');
   assert.equal(card.dataset.path, '/c/a/Pasted text.txt', 'a click opens the pasted file');
   assert.deepEqual(card.all().filter((e) => /att-name|cx-paste-sub/.test(e.className)).map((e) => e.textContent), ['row 1: totals row 2', 'Pasted text']);
@@ -830,11 +769,10 @@ test('on Codex\'s page a path in a reply\'s words and a name taken for an addres
   assert.ok(fn.indexOf('if (CM) return;') > 0 && fn.indexOf('if (CM) return;') < fn.indexOf('document.createTreeWalker('), 'no path in the words is linked');
 });
 
-test('on Codex\'s page Edit, Fork and Rewind sit under your message, clear of its time over it', () => {
+test('on Codex\'s page Edit, Fork and Rewind sit over your message, as on the other pages', () => {
   const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-  assert.match(CSS, /\.user-actions \{\n\s+position: absolute;\n\s+top: -10px;\n\s+right: 8px;/, 'over the message on the other pages');
-  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user > \.user-actions \{\n\s+top: calc\(100% - 2px\);\n\}/);
-  assert.match(CSS, /\.msg\.user \{\n\s+position: relative;\n\s+margin: 18px 0 14px;/, 'in the room under the message');
+  assert.match(CSS, /\.user-actions \{\n\s+position: absolute;\n\s+top: -10px;\n\s+right: 8px;/);
+  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user > .user-actions'), 'no place of their own');
 });
 
 test('on Codex\'s page an image in the message box opens in the page\'s viewer, and its × still removes it', () => {

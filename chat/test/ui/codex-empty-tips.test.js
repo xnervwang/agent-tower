@@ -6,7 +6,6 @@
 /*
  * A Codex conversation's page where Codex's own page differs from the other agents' pages (media/codex-chrome.js,
  * media/codex-chrome.css, media/codex-messages.css):
- *   the empty page   no mark, question or list of recent conversations above a new conversation's message box
  *   the toolbar      no button for the folder's other conversations; Esc on a running turn arms the stop button
  *                    first and stops the turn on a second press within two seconds, as Codex's composer does
  *   the hovers       the header's buttons, the approval mode and the model in Codex's tooltip: its look, centred 2px
@@ -153,12 +152,8 @@ const withPage = (opts, fn) => { const p = page(opts); try { return fn(p); } fin
 
 /* ---- the empty page and the toolbar ---- */
 
-test('a new Codex conversation\'s page is empty above its box, and its toolbar has no button for the folder\'s other conversations', () => {
-  assert.match(rule('body.cx-chrome #welcome'), /display: none;/, 'no mark, question or recent conversations, as on Codex\'s page');
-  assert.match(rule('body.cx-chrome #tools #historyBtn'), /display: none;/, 'the header\'s Recent chats is that list');
-  assert.match(rule('body.cx-chrome #tools #ring.empty'), /display: none;/, 'no meter before there is a context use to show');
-  /* chat.js marks the ring empty while it has no share of the window to draw. */
-  assert.match(read('media', 'chat.js'), /ring\.classList\.toggle\('empty', pct == null\);/);
+test('a Codex page\'s toolbar has no button for the folder\'s other conversations', () => {
+  assert.match(rule('body.cx-chrome #tools #historyBtn'), /display: none;/, 'the header\'s history button is that list');
 });
 
 /* ---- the hovers ---- */
@@ -285,10 +280,10 @@ test('Esc arms nothing while something else is for it to close, a request waits,
 
 /* ---- your messages ---- */
 
-test('a Codex message\'s words are on Codex\'s relaxed lines, its time right above the bubble, and Show more has one arrow', () => {
-  assert.match(ruleIn(MSG_CSS, 'body[data-agent="Codex"] .msg.user:not(.queued-msg) .bubble'), /line-height: 1\.625;/);
-  assert.match(ruleIn(MSG_CSS, 'body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta'), /margin: 0;/);
-  assert.match(ruleIn(MSG_CSS, 'body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta .time'), /display: block;/);
+test('a Codex message\'s words are on the lines and its time at the start of its first line as on the other pages, and Show more has no arrow', () => {
+  for (const sel of ['body[data-agent="Codex"] .msg.user:not(.queued-msg) .bubble', 'body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta']) {
+    assert.ok(!MSG_CSS.includes(`${sel} {`), `no rule of its own: ${sel}`);
+  }
   assert.equal(/\.fold-(more|less)::after/.test(MSG_CSS), false);
   /* The fold counts lines in the bubble's own line height, so the cut stays after the set number of lines. */
   assert.match(read('media', 'chat.js'), /line: parseFloat\(getComputedStyle\(entry\.body\)\.lineHeight\) \|\| 19\.5/);

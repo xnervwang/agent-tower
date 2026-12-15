@@ -1,0 +1,285 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What a Codex conversation's page shares with the other agents' pages, drawn as the Claude Code panel draws it
+ * (src/ui/chat-panel.js, media/codex-chrome.js and .css), with what is Codex's own kept in it:
+ *   the header       in a tab the header every page has there, Codex's More and Settings first among its buttons, its
+ *                    Bookmarks hidden as a Codex conversation has none; a sub-agent's back button and name in it
+ *   the toolbar      the same buttons in the same order as the other pages; the approval mode's button where their
+ *                    mode is, drawn as it is: its icon and name, no fill, only its icon in a narrow row
+ *   the empty page   the agent's mark, a line under it and the folder's latest conversations
+ * A page of elements enough for codex-chrome.js create() drives the parts that are wired on the page.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const CH = require('../../media/codex-chrome.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+const CSS = read('media', 'codex-chrome.css');
+const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {\n`); assert.ok(i >= 0, `no rule ${sel}`); return CSS.slice(i, CSS.indexOf('\n}', i)); };
+
+/* The page a conversation of `engine` gets, in a tab or in the sidebar, as written, and its panel. */
+function built(engine, { inSidebar = false, recent = null } = {}) {
+  const panel = createFakePanel();
+  if (inSidebar) panel.inSidebar = true;
+  const conversation = Object.assign(createFakeConversation({ turns: [] }), { engine });
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {},
+    ...(recent ? { recent } : {}) });
+  return { panel, chat, html: panel.webview.html };
+}
+const htmlOf = (engine, opts) => { const b = built(engine, opts); try { return b.html; } finally { b.chat.dispose(); } };
+
+/* ---- a page of elements enough for create() ---- */
+
+function matchOne(e, sel) {
+  const m = /^([a-z]+)?(#[\w-]+)?((?:\.[\w-]+)*)(:not\(:disabled\))?$/i.exec(sel.trim());
+  if (!m || e.nodeType !== 1) return false;
+  if (m[1] && e.tagName !== m[1].toUpperCase()) return false;
+  if (m[2] && e.id !== m[2].slice(1)) return false;
+  for (const c of (m[3] || '').split('.').filter(Boolean)) if (!e.classList.contains(c)) return false;
+  if (m[4] && e.disabled) return false;
+  return true;
+}
+const matches = (e, sel) => sel.split(',').some((s) => matchOne(e, s));
+class Text {
+  constructor(t) { this.nodeType = 3; this.textContent = String(t); this.parentNode = null; }
+  remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+}
+class El {
+  constructor(tag, doc) {
+    Object.assign(this, { tagName: tag.toUpperCase(), ownerDocument: doc, nodeType: 1, children: [], parentNode: null, attrs: {}, dataset: {}, listeners: {},
+      className: '', hidden: false, disabled: false, type: '', id: '', value: '', title: '', tabIndex: 0, _html: '' });
+    this.style = { setProperty() {} };
+  }
+  get classList() {
+    const set = () => new Set(this.className.split(/\s+/).filter(Boolean));
+    const put = (s) => { this.className = [...s].join(' '); };
+    return { add: (...c) => { const s = set(); c.forEach((x) => s.add(x)); put(s); }, remove: (...c) => { const s = set(); c.forEach((x) => s.delete(x)); put(s); },
+      toggle: (c, on) => { const s = set(); const want = on === undefined ? !s.has(c) : !!on; if (want) s.add(c); else s.delete(c); put(s); return want; },
+      contains: (c) => set().has(c) };
+  }
+  adopt(x) { const n = typeof x === 'string' ? new Text(x) : x; if (n.parentNode) n.parentNode.removeChild(n); n.parentNode = this; return n; }
+  append(...xs) { for (const x of xs) if (x != null) this.children.push(this.adopt(x)); }
+  appendChild(x) { this.append(x); return x; }
+  prepend(...xs) { this.children.unshift(...xs.filter((x) => x != null).map((x) => this.adopt(x))); }
+  insertBefore(n, ref) { const k = this.adopt(n); const i = ref ? this.children.indexOf(ref) : -1; if (i < 0) this.children.push(k); else this.children.splice(i, 0, k); return n; }
+  removeChild(n) { const i = this.children.indexOf(n); if (i >= 0) this.children.splice(i, 1); n.parentNode = null; return n; }
+  replaceChildren(...xs) { for (const c of [...this.children]) c.parentNode = null; this.children = []; this.append(...xs); }
+  remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+  after(n) { const p = this.parentNode; if (!p) return; const k = p.adopt(n); p.children.splice(p.children.indexOf(this) + 1, 0, k); }
+  get firstChild() { return this.children[0] || null; }
+  get firstElementChild() { return this.children.find((c) => c.nodeType === 1) || null; }
+  get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === this.ownerDocument.body; }
+  contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
+  get textContent() { return this.children.map((c) => c.textContent).join(''); }
+  set textContent(t) { this.replaceChildren(); if (t !== '' && t != null) this.append(String(t)); }
+  set innerHTML(h) { this.replaceChildren(); this._html = String(h); }
+  get innerHTML() { return this._html; }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  hasAttribute(k) { return k in this.attrs; }
+  removeAttribute(k) { delete this.attrs[k]; if (k === 'title') this.title = ''; }
+  addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
+  fire(type, more = {}) {
+    const ev = { type, target: this, currentTarget: this, detail: 1, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {}, ...more };
+    for (const fn of this.listeners[type] || []) fn(ev);
+    return ev;
+  }
+  click() { this.fire('click'); }
+  all() { const out = []; const walk = (n) => { for (const c of n.children) if (c.nodeType === 1) { out.push(c); walk(c); } }; walk(this); return out; }
+  querySelectorAll(sel) { return this.all().filter((e) => matches(e, sel)); }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  matches(sel) { return matches(this, sel); }
+  closest(sel) { for (let n = this; n && n.nodeType === 1; n = n.parentNode) if (matches(n, sel)) return n; return null; }
+  getBoundingClientRect() { return { left: 100, top: 400, right: 220, bottom: 422, width: 120, height: 22 }; }
+  get offsetWidth() { return 160; }
+  get offsetHeight() { return 40; }
+  focus() { this.ownerDocument.activeElement = this; }
+  get options() { return this.children.filter((c) => c.tagName === 'OPTION'); }
+}
+
+/* The parts of the page create() wires, laid out as src/ui/chat-panel.js writes them: the header of a page in a tab
+   (`head`), else none, as in the sidebar. */
+function page({ head = true } = {}) {
+  const doc = { listeners: {}, activeElement: null };
+  doc.createElement = (t) => new El(t, doc);
+  doc.createTextNode = (t) => new Text(t);
+  doc.body = new El('body', doc);
+  doc.getElementById = (id) => doc.body.all().find((e) => e.id === id) || null;
+  doc.addEventListener = (type, fn) => { (doc.listeners[type] = doc.listeners[type] || []).push(fn); };
+  const win = { listeners: {}, innerWidth: 1000, innerHeight: 800, setTimeout: () => 0, clearTimeout() {} };
+  win.addEventListener = (type, fn) => { (win.listeners[type] = win.listeners[type] || []).push(fn); };
+  const mk = (tag, id, cls = '') => { const e = new El(tag, doc); if (id) e.id = id; e.className = cls; return e; };
+  if (head) {
+    const pageHead = mk('header', 'pageHead');
+    const acts = mk('div', '', 'page-acts');
+    const marks = mk('button', 'headMarks', 'head-btn');
+    marks.hidden = true;
+    const history = mk('button', 'headHistory', 'head-btn');
+    history.append(mk('i', '', 'codicon codicon-history'));
+    acts.append(marks, history, mk('button', 'headNew', 'head-btn'));
+    pageHead.append(mk('h1', '', 'page-title'), acts);
+    doc.body.append(pageHead);
+  }
+  const middle = mk('div', 'middle');
+  const form = mk('form', 'composer');
+  const tools = mk('div', 'tools');
+  const attach = mk('button', 'attach', 'tool-btn');
+  const sendGroup = mk('span', '', 'send-group');
+  const pick = mk('label', '', 'mode-pick');
+  const mode = mk('select', 'mode', 'option');
+  for (const [value, name] of [['ask', 'Ask for approval'], ['full-access', 'Full access']]) {
+    const o = mk('option');
+    o.value = value;
+    o.textContent = name;
+    mode.append(o);
+  }
+  mode.value = 'ask';
+  pick.append(mode);
+  sendGroup.append(pick, mk('button', 'stop', 'send-btn'), mk('button', 'send', 'send-btn'));
+  tools.append(attach, mk('button', 'model'), mk('span', '', 'spacer'), sendGroup);
+  form.append(mk('textarea', 'input'), tools);
+  doc.body.append(middle, mk('div', 'menu'), form);
+  const el = (tag, cls, text) => { const e = new El(tag, doc); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const icon = (name) => el('i', `codicon codicon-${name}`);
+  const sent = [];
+  const state = { head: { status: 'idle', title: 'Fix the test' }, items: [{ kind: 'user', id: 'u1' }] };
+  const saved = { document: global.document, window: global.window };
+  global.document = doc;
+  global.window = win;
+  let chrome = null;
+  try {
+    chrome = CH.create({ api: { postMessage: (m) => sent.push(m) }, el, icon, form, showNote: () => {}, head: () => state.head, caps: () => ({}),
+      items: () => state.items, effort: () => 'medium', hostCommands: () => [], closeCtxBox: () => {}, markdown: () => '', addImageFile: () => {}, repaintModel: () => {} });
+  } catch (e) { Object.assign(global, saved); throw e; }
+  const restore = () => Object.assign(global, saved);
+  const hear = (data) => { for (const fn of win.listeners.message || []) fn({ data }); };
+  const $ = (id) => doc.getElementById(id);
+  return { doc, chrome, sent, state, hear, restore, $, sendGroup, pick, attach };
+}
+const withPage = (opts, fn) => { const p = page(opts); try { return fn(p); } finally { p.restore(); } };
+const ids = (box) => box.children.filter((c) => c.nodeType === 1).map((c) => c.id || c.className);
+
+/* ---- the header ---- */
+
+test("a Codex page in a tab has the header the other agents' pages have there, its Bookmarks hidden; in the sidebar it has none", () => {
+  const head = (engine, opts) => (/<header id="pageHead">[\s\S]*?<\/header>/.exec(htmlOf(engine, opts)) || [''])[0];
+  const codex = head('codex');
+  assert.ok(codex, 'a header in a tab');
+  assert.equal(codex.replace(' hidden>', '>'), head('claude'), 'the same header, but for one button');
+  assert.match(codex, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks and your messages" aria-label="Bookmarks and your messages" hidden>/,
+    'Bookmarks hidden: a Codex conversation has no bookmarks');
+  assert.doesNotMatch(head('claude'), / hidden>/, 'the other pages show it');
+  assert.equal(head('codex', { inSidebar: true }), '', 'in the sidebar the page draws Codex\'s own (codex-chrome.js)');
+  assert.match(rule('body.cx-chrome #pageHead .head-btn[hidden]'), /display: none;/, 'a hidden button of the header stays hidden');
+});
+
+test("in the shared header Codex's More and Settings come first among its buttons, and no header of Codex's own is drawn", () => withPage({}, (p) => {
+  assert.equal(p.doc.body.querySelector('.cx-head'), null, 'no header of its own');
+  const acts = p.doc.body.querySelector('.page-acts');
+  assert.deepEqual(ids(acts), ['head-btn cx-actions', 'head-btn cx-settings', 'headMarks', 'headHistory', 'headNew']);
+  const [more, gear] = acts.children;
+  assert.equal(more.title, 'More');
+  assert.equal(more.getAttribute('aria-label'), 'Chat actions');
+  assert.equal(gear.title, 'Settings');
+  more.click();
+  const menu = p.doc.body.querySelector('.cx-pop');
+  assert.ok(menu, 'More opens Codex\'s Chat actions');
+  assert.equal(more.getAttribute('aria-expanded'), 'true');
+  assert.match(rule('body.cx-chrome #pageHead .head-btn[aria-expanded="true"]'), /background: var\(--vscode-toolbar-hoverBackground/, 'lit while its menu is open');
+  /* Its history button turns while a Codex conversation is in progress, as Codex's Recent chats does. */
+  p.state.head = { status: 'working', title: 'Fix the test' };
+  p.chrome.paint();
+  assert.equal(p.$('headHistory').querySelector('.codicon').className, 'codicon codicon-loading codicon-modifier-spin');
+}));
+
+test("in the shared header a sub-agent's page has the back button before its title, which is the sub-agent's name", () => withPage({}, (p) => {
+  const head = p.$('pageHead');
+  const back = head.querySelector('.cx-head-back');
+  assert.ok(back, 'a back button');
+  assert.equal(head.children.indexOf(back), 0, 'first, before the title');
+  assert.equal(back.hidden, true, 'not on a conversation that is no sub-agent');
+  p.hear({ type: 'parent', parent: { id: 'p1', title: 'Parent', ownTitle: 'Look at the parser', nickname: 'Ada' }, open: true });
+  assert.equal(back.hidden, false);
+  const named = head.querySelector('.cx-page-child');
+  assert.equal(named.hidden, false);
+  assert.deepEqual(named.children.map((c) => c.className), ['cx-head-named'], 'in place of the title');
+  assert.equal(named.textContent, 'Ada', 'its name while the conversation that started it lists it, as Codex\'s header has it');
+  assert.equal(p.doc.body.classList.contains('cx-child-head'), true);
+  assert.match(CSS, /body\.cx-chrome\.cx-child-head #pageHead > \.page-title:not\(\.cx-page-child\) \{\n\s*display: none;/, 'the title the page paints gives way');
+  back.click();
+  assert.deepEqual(p.sent.filter((m) => m.type === 'openParent'), [{ type: 'openParent' }]);
+}));
+
+test("in the sidebar a Codex page still draws Codex's own header", () => withPage({ head: false }, (p) => {
+  const bar = p.doc.body.querySelector('.cx-head');
+  assert.ok(bar);
+  assert.deepEqual(bar.querySelector('.cx-head-acts').children.map((c) => c.className), ['cx-head-btn cx-actions', 'cx-head-btn cx-recent', 'cx-head-btn cx-settings', 'cx-head-btn cx-new']);
+}));
+
+/* ---- the toolbar ---- */
+
+test("a Codex page's toolbar has the other pages' buttons in their order: +, /, the ring and the model, then ℹ and ♪, the mode and send", () => {
+  const tools = (engine) => /<div id="tools">([\s\S]*?)\n {6}<\/div>\n {4}<\/form>/.exec(htmlOf(engine))[1];
+  assert.equal(tools('codex'), tools('claude'));
+  assert.equal(tools('codex'), tools('opencode'));
+  const t = tools('codex');
+  const order = ['id="attach"', 'id="slashBtn"', 'id="ring"', 'id="model"', 'id="ctxPill"', 'id="ideCtx"', 'class="spacer"', 'id="infoBtn"', 'id="sound"', 'class="send-group"', 'id="mode"', 'id="send"']
+    .map((k) => t.indexOf(k));
+  assert.ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), String(order));
+});
+
+test("the approval mode's button stands where the mode is, before its pill in the send button's group, its menu at its right edge", () => withPage({}, (p) => {
+  const btn = p.doc.body.querySelector('.cx-mode');
+  assert.equal(btn.parentNode, p.sendGroup, 'in the group the send button ends');
+  assert.equal(p.sendGroup.children.indexOf(btn), p.sendGroup.children.indexOf(p.pick) - 1, 'right before the mode\'s own pill');
+  assert.notEqual(p.attach.parentNode.children.indexOf(btn), p.attach.parentNode.children.indexOf(p.attach) + 1, 'no longer after +');
+  p.chrome.paint();
+  assert.equal(btn.hidden, false);
+  assert.deepEqual(btn.children.map((c) => c.className), ['codicon codicon-person', 'cx-mode-words'], 'its icon, then its name');
+  assert.equal(btn.textContent, 'Ask for approval');
+  btn.click();
+  const menu = p.doc.body.querySelector('.cx-modes');
+  assert.ok(menu, 'Codex\'s approval menu');
+  /* The button is at [100, 220]; the menu 160 wide. */
+  assert.equal(menu.style.left, `${220 - 160}px`, 'its right edge at the button\'s, as the mode\'s menu is at the row\'s right end');
+}));
+
+test("the approval mode's button is drawn as the mode's pill: its icon and name, no fill, only the icon in a narrow row", () => {
+  const box = rule('.cx-mode');
+  for (const decl of ['display: inline-flex;', 'gap: 4px;', 'height: 26px;', 'padding: 0 8px 0 4px;', 'background: transparent;', 'color: inherit;']) assert.ok(box.includes(decl), decl);
+  assert.match(rule('.cx-mode .codicon'), /flex: none;\n\s*width: 16px;\n\s*height: 16px;/);
+  assert.doesNotMatch(CSS, /\.cx-mode \.codicon[^{]*\{\n\s*display: none;/, 'the icon shows at any width');
+  const narrow = CSS.slice(CSS.indexOf('@container tools (max-width: 460px) {'));
+  assert.match(narrow, /^@container tools \(max-width: 460px\) \{\n\s*body\.cx-chrome #tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'where the mode\'s pill keeps only its icon');
+  assert.match(read('media', 'chat.css'), /@container tools \(max-width: 460px\) \{\n\s*body:not\(\[data-agent="Codex"\]\) #tools \.mode-pick select \{\n\s*max-width: 0;/, 'the width the other pages use');
+  assert.doesNotMatch(CSS, /#tools #ring\.empty \{/, 'the ring shows before there is a context use, as on the other pages');
+});
+
+/* ---- the empty page ---- */
+
+test("a new Codex conversation's empty page has Codex's mark, a line under it and the folder's latest conversations", async () => {
+  const welcome = (engine) => (/<div id="welcome">[\s\S]*?<div id="learn" hidden><\/div><\/div>/.exec(htmlOf(engine)) || [''])[0];
+  const codex = welcome('codex');
+  assert.match(codex, /^<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">/, 'the mark');
+  assert.match(codex, /<path d="M8 3\.5 C5\.8 3\.5/, "Codex's braces, as beside its conversations (images/marks/codex.svg)");
+  assert.match(codex, /<\/svg><p>Ask Codex about this project, or tell it what to change\.<\/p><div id="recent" hidden><\/div><div id="learn" hidden><\/div><\/div>$/);
+  assert.equal(codex.replace(/<svg[\s\S]*?<\/svg><p>[^<]*<\/p>/, ''), welcome('claude').replace(/<svg[\s\S]*?<\/svg><p>[^<]*<\/p>/, ''), 'laid out as on the other pages');
+  assert.doesNotMatch(CSS, /#welcome \{/, 'nothing hides it on a Codex page');
+  const b = built('codex', { recent: async () => [{ id: 'c2', title: 'Earlier', agent: 'Codex', at: 1 }] });
+  try {
+    b.panel.fromPage({ type: 'ready' });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(b.panel.posted.filter((m) => m.type === 'recent').map((m) => m.items), [[{ id: 'c2', title: 'Earlier', agent: 'Codex', at: 1 }]],
+      'the latest conversations under it');
+  } finally { b.chat.dispose(); }
+});
