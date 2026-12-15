@@ -1713,7 +1713,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Tell a Codex conversation open in this window, in a turn of its own, when a command it left running detached (with `nohup` or `setsid`, or a `codex exec`) is no longer running. Linux only. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "When a command a Codex conversation left running detached with `nohup` or `setsid` is no longer running, Agent Tower notifies the conversation in a turn of its own. This applies to conversations Agent Tower has open in a VS Code window or, while `#agentTower.chat.runInBackground#` is on, in its background process. Agent Tower detects detached commands only on Linux. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.claude.detachedEndNotices": {
           "type": "boolean",

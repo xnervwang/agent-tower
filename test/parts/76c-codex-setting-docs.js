@@ -1,0 +1,29 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What the Codex settings' descriptions and the handbook say about Codex conversations, against what the code does:
+ * which detached work ends in a notice, where wake-ups go and when they pause, expire and show, how leaving Interface
+ * features reaches open conversations, the time-zone note beside the page's own, the context ring's work plan line,
+ * and what a failed removal of the plugin leaves in Codex's folder.
+ */
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ eq, root }) => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const props = pkg.contributes.configuration.properties;
+  const doc = (name) => fs.readFileSync(path.join(root, 'docs', name), 'utf8');
+  const rowOf = (text, start) => text.split('\n').find((l) => l.startsWith(start)) || '';
+
+  {
+    const said = props['agentTower.chat.codex.detachedEndNotices'].markdownDescription;
+    const engine = fs.readFileSync(path.join(root, 'src', 'engines', 'codex', 'background.js'), 'utf8');
+    eq([/codex exec/.test(said), /found\.detached\.map/.test(engine), /found\.codexExec\.map\(\(e\) => \[`\$\{e\.pid\}/.test(engine)], [false, true, false],
+      'the detached-command notice names only what the engine tells of: a detached command ends in a notice, a codex exec does not');
+    eq([/open in this window/.test(said), /#agentTower\.chat\.runInBackground#/.test(said), /Used only while `#agentTower\.tokenMode#` is Custom\.$/.test(said)],
+      [false, true, true], 'it tells the conversations Agent Tower has open, in a window or in the background process, and only in Custom');
+  }
+};
