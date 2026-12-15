@@ -153,7 +153,7 @@ function imagesOf(rec) {
 
 /* Whether a typed record starts a turn: it shows text or an image. */
 const startsTurn = (rec) => !!shownText(userText(contentOf(rec))).trim() || imagesOf(rec).length > 0;
-const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-report', 'scheduled']);
+const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-report', 'scheduled', 'event']);
 
 /* A model's name as the price table and the context windows know it: without a provider's prefix, the [1m] mark or a
    version suffix (global.anthropic.claude-x-1-v1:0 and claude-x-1[1m] are both claude-x-1). */
@@ -594,7 +594,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     /* Where the turn's usage event goes, which settle() fills or leaves out. */
     const slot = { type: 'usage' };
     out.push(slot);
-    const t = { slot, start: open, replies, offset: replyAt, done: answered && !working, computed: null, own: null, known: false, model: turnModel };
+    /* A turn whose last model call ran at fast speed (its usage's `speed`) was answered in fast mode. */
+    const t = { slot, start: open, replies, offset: replyAt, done: answered && !working, computed: null, own: null, known: false, model: turnModel,
+      fast: !!turnUsage && turnUsage.speed === 'fast' };
     if (turnUsage) {
       const u = usageOf(turnUsage);
       const w = windowOf(turnModel, turnRequested, u.contextUsed, windows, long);
@@ -740,7 +742,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const m = r.message || {};
       const model = typeof m.model === 'string' ? m.model : '';
       if (model && model !== '<synthetic>' && !open.modelId) open.modelId = `${PROVIDER}/${model}`;
-      if (typeof r.effort === 'string' && r.effort && !open.effort) open.effort = r.effort;
+      /* The turn's effort is the one its last reply was sent with, as the program wrote it (effortOfRecord()). */
+      const said = model !== '<synthetic>' ? effortOfRecord(r) : '';
+      if (said) open.effort = said;
       if (typeof r.uuid === 'string' && r.uuid) {
         if (model === '<synthetic>') replies.unshift(r.uuid); else replies.push(r.uuid);
         replyAt = offset;
@@ -871,7 +875,7 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
     if (to === null && newestHere) to = total !== null ? total : own !== null ? round6(sum + own) : null;
     if (!used && to === null) continue;
     const { contextWindow, ...tokens } = t.computed || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-    const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}), ...(t.model ? { model: t.model } : {}) };
+    const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}), ...(t.model ? { model: t.model } : {}), ...(t.fast ? { fast: true } : {}) };
     if (to !== null) {
       const ahead = round6(to - sum - (own || 0));
       if (own === null) {
@@ -995,6 +999,53 @@ async function lastRecordOf(file) {
   return found;
 }
 
+/*
+ * The effort a reply's record `r` says its request was sent with, as Claude Code Plus reads it: its perTurnEffort, the
+ * level of that one request, when the record has one, else its effort; '' when it names none.
+ */
+function effortOfRecord(r) {
+  if (!r || typeof r !== 'object') return '';
+  if (typeof r.perTurnEffort === 'string' && r.perTurnEffort) return r.perTurnEffort;
+  return typeof r.effort === 'string' ? r.effort : '';
+}
+
+/* How much of a transcript's end replyEffortOf() reads. */
+const REPLY_TAIL = 1 << 20;
+/*
+ * The effort (effortOfRecord()) of reply `uuid`, a main assistant record among the last `tail` bytes of `file`, read at
+ * once, as a turn ends: the program has written the reply by the time it ends the turn. '' when that part of the file
+ * has no such record.
+ */
+function replyEffortOf(file, uuid, tail = REPLY_TAIL) {
+  if (!file || !uuid) return '';
+  const key = `"uuid":"${uuid}"`;
+  let fd = null;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
+    const n = Math.min(size, Math.max(0, tail));
+    const buf = Buffer.allocUnsafe(n);
+    let got = 0;
+    while (got < n) {
+      const read = fs.readSync(fd, buf, got, n - got, size - n + got);
+      if (!read) break;
+      got += read;
+    }
+    const lines = buf.subarray(0, got).toString('utf8').split('\n');
+    /* The first line of a part that does not begin the file is cut. */
+    for (let i = lines.length - 1; i >= (n < size ? 1 : 0); i--) {
+      if (lines[i].indexOf(key) < 0) continue;
+      const r = parse(lines[i]);
+      if (r && r.uuid === uuid && r.type === 'assistant' && r.isSidechain !== true) return effortOfRecord(r);
+    }
+  } catch (_) {
+    return '';
+  } finally {
+    if (fd !== null) { try { fs.closeSync(fd); } catch (_) { /* closed */ } }
+  }
+  return '';
+}
+
 /* The record of `file` whose uuid is `uuid`, read through the whole transcript; null when it has none. */
 async function recordOf(file, uuid) {
   let found = null;
@@ -1010,5 +1061,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };
