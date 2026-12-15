@@ -5764,6 +5764,15 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 body:has(> #pageHead) #tools #historyBtn {
   display: none;
 }
+/* A Claude Code or OpenCode page's pinned message has no top or bottom border (the new look's section), so the strip
+   over it and the band under it start at its edges: the strip covers the 8px between it and the header's hairline,
+   not the hairline. */
+body:not([data-agent="Codex"]) #pinned::before {
+  top: -8px;
+}
+body:not([data-agent="Codex"]) #pinned::after {
+  top: 100%;
+}
 #recent .recent-needs {
   color: var(--vscode-foreground);
 }

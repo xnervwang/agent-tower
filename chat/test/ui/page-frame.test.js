@@ -96,6 +96,10 @@ test('the header is 34px over a hairline, its title in bold from the column\'s l
   assert.match(rule('#pageHead .page-acts'), /gap: 6px;\n {2}margin-right: -6px;/, '24px buttons, their icons 30px apart');
   assert.match(rule('#pageHead .head-btn'), /width: 24px;\n {2}height: 24px;/);
   assert.match(rule('body:has(> #pageHead) #tools #historyBtn'), /display: none;/, 'no history button under the message box then, as the Claude Code panel has none there');
+  assert.match(CSS, /\n#pinned::before \{[^}]*top: -9px;\s*height: 8px;/, 'the strip over the pinned message is laid out for its 1px top border');
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #pinned \{\n {2}border-top-width: 0;\n {2}border-right-width: 0;\n {2}border-bottom-width: 0;/, 'which a Claude Code or OpenCode page takes away');
+  assert.match(rule('body:not([data-agent="Codex"]) #pinned::before'), /top: -8px;/, 'so there it starts at the box\'s edge, under the header\'s hairline');
+  assert.match(rule('body:not([data-agent="Codex"]) #pinned::after'), /top: 100%;/);
   assert.match(CSS, /\nbody #log \{\n {2}padding-left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);/, 'the column\'s left edge, as the header\'s padding');
 });
 
