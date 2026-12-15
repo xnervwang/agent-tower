@@ -579,6 +579,51 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.dispose();
   }
 
+  /* ── A deletion the agent refuses ── */
+  {
+    const t = setup();
+    const codex = source('codex', [conv('a', { title: 'Held' })]);
+    codex.runSessionAction = async (action, ids) => ({ results: ids.map((x) => ({ sessionId: x, outcome: 'refused',
+      reason: 'Not deleted: it is open in codex exec (pid 1). Close it there first.' })) });
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    list.store().archive([['codex', 'a']], true); list.store().flush();
+    await list.refresh();
+    t.control.answer('Delete "', 'Delete');
+    await list.act('delete', ['["codex","a"]']);
+    const told = t.control.state.said.filter((x) => /Not deleted/.test(x.message)).map((x) => x.message);
+    eq(told, ['Not deleted: "Held": it is open in codex exec (pid 1). Close it there first.'],
+      'an agent\'s refusal that begins with "Not deleted:" is told with those words once');
+    list.dispose();
+  }
+
+  /* ── A row that is opened elsewhere while the confirmation is up ── */
+  {
+    const t = setup();
+    const codex = source('codex', [conv('a', { title: 'Taken' }), conv('b', { title: 'Free' })]);
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    list.store().archive([['codex', 'a'], ['codex', 'b']], true); list.store().flush();
+    await list.refresh();
+    const warnOf = t.vscode.window.showWarningMessage;
+    t.vscode.window.showWarningMessage = async (msg, ...rest) => {
+      const o = rest.find((x) => x && typeof x === 'object');
+      if (o && o.modal) {
+        codex.sessions.find((x) => x.sessionId === 'a').elsewhere = [{ label: 'codex exec' }];
+        await list.refresh({ relist: true });
+      }
+      return warnOf(msg, ...rest);
+    };
+    t.control.answer('Delete 2', 'Delete');
+    await list.act('delete', ['["codex","a"]', '["codex","b"]']);
+    const told = t.control.state.said.filter((x) => /Not deleted/.test(x.message)).map((x) => x.message);
+    eq([codex.calls.filter((c) => c[0] === 'delete'), told], [[['delete', ['b'], {}]], ['Not deleted: "Taken": it is open in codex exec']],
+      'a row that became held while the confirmation was up is left alone and told, not skipped silently');
+    list.dispose();
+  }
+
   /* ── Automatic archiving and deleting ── */
   {
     const t = setup();
