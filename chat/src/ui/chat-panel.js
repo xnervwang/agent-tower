@@ -186,6 +186,9 @@ const REVIEWED_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_FILES = 20;
+/* The images Attach file sends as images, by their extension, and the largest one, as the page takes a pasted one. */
+const PICKED_IMAGE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' });
+const MAX_PICKED_IMAGE_BYTES = 5 * 1024 * 1024;
 const MARKDOWN_IT = ['..', 'node_modules', 'markdown-it', 'dist', 'browser'];
 /* VS Code's icon font, for the page's buttons; without it the buttons show their tooltips' words only. */
 const CODICONS = ['..', 'node_modules', '@vscode', 'codicons', 'dist'];
@@ -1454,6 +1457,35 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'permissionMode', shown: !!pm, auto, bypass });
   }
 
+  /* Attach file of the page's "+": files picked in VS Code's open dialog, an image (when the agent takes images) as an
+     image attachment, as one pasted or dropped, and any other file as the @ reference a dropped one gets, which the
+     agent reads. */
+  async pickAttachments() {
+    const w = this.vscode && this.vscode.window;
+    if (!w || typeof w.showOpenDialog !== 'function') return;
+    const uris = await w.showOpenDialog({ canSelectFiles: true, canSelectFolders: false, canSelectMany: true, openLabel: 'Attach', title: 'Attach files from your computer' });
+    if (this.disposed) return;
+    const picked = (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);
+    const takesImages = this.read('attachments', {}).images === true;
+    const images = [];
+    const paths = [];
+    for (const p of picked) {
+      const type = takesImages ? PICKED_IMAGE_TYPES[path.extname(p).toLowerCase()] : '';
+      let bytes = null;
+      if (type) {
+        try { if (fs.statSync(p).size <= MAX_PICKED_IMAGE_BYTES) bytes = await fs.promises.readFile(p); } catch (_) { bytes = null; }
+      }
+      if (bytes) images.push({ name: path.basename(p), dataUrl: `data:${type};base64,${bytes.toString('base64')}` });
+      else paths.push(p);
+    }
+    if (images.length) this.post({ type: 'attachPicked', images });
+    if (!paths.length) return;
+    if (!this.addFiles) { this.post({ type: 'note', text: 'This agent takes images only.' }); return; }
+    const r = await this.addFiles(paths);
+    if (r && Array.isArray(r.refs) && r.refs.length) this.compose({ refs: r.refs });
+    if (r && typeof r.note === 'string' && r.note) this.post({ type: 'note', text: r.note });
+  }
+
   /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string }. */
   compose(payload) {
     if (this.disposed || !payload) return;
@@ -2213,6 +2245,9 @@ ${hl}<script src="${media('kit.js')}"></script>
           (err) => this.post({ type: 'files', seq, query, items: [], error: (err && err.message) || String(err) }));
         break;
       }
+      case 'attachPick':
+        this.pickAttachments().catch((err) => this.showError(err));
+        break;
       case 'dropFiles': {
         const paths = [...new Set((Array.isArray(msg.paths) ? msg.paths : []).map(fileRef).filter((p) => p && path.isAbsolute(p)))].slice(0, MAX_FILES);
         if (!paths.length || !this.addFiles) break;

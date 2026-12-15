@@ -1447,6 +1447,7 @@
     pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => setGoalMode(true), togglePlan: () => planBtn.click(),
     pickFile: (f) => { if (!picked.some((p) => p.path === f.path)) picked.push(f); } }) : null;
   if (CX) attachBtn.title = 'Add images and plugins';
+  else attachBtn.title = 'Add';
   /* A Codex page's file links, reply images and their larger view, a goal's message and long pastes, as Codex's own
      panel draws them (codex-messages.js). */
   const CM = AGENT === 'Codex' && window.CodexMessages ? window.CodexMessages.create({ el, icon, linkFile: P.linkFile, api, input,
@@ -7532,7 +7533,9 @@
   /* A narrow box cuts off a long placeholder, so the full list of hints goes in the tooltip. */
   function placeholder() {
     const hints = [];
-    attachBtn.hidden = !caps.images;
+    attachBtn.hidden = CX ? !caps.images : !C.addMenu({ images: caps.images, files: caps.files }).length;
+    /* Whether what "+" attaches includes images, which shows only in its menu. */
+    attachBtn.dataset.images = caps.images ? 'true' : 'false';
     const anyCommand = slashCommands('').length > 0;
     if (anyCommand) hints.push('/ for commands');
     if (caps.files) hints.push('@ for files');
@@ -7653,13 +7656,42 @@
     renderAttachments();
     input.focus();
   });
-  /* On a Codex page "+" opens its menu, as Codex's own page does: images, then the plugins to mention. */
-  attachBtn.addEventListener('mousedown', (e) => { if (CX) e.preventDefault(); });
+  /* On a Codex page "+" opens its menu, as Codex's own page does: images, then the plugins to mention; on the others
+     Claude Code's panel's: Attach file and Mention file (C.addMenu). */
+  attachBtn.addEventListener('mousedown', (e) => e.preventDefault());
   attachBtn.addEventListener('click', () => {
-    if (!CX) { attachFile.click(); return; }
     input.focus();
+    if (!CX) {
+      if (menu && menu.kind === 'add') closeMenu(); else openAdd();
+      return;
+    }
     if (menu && menu.kind === 'plus') closeMenu(); else openPlus();
   });
+  function openAdd() {
+    const items = C.addMenu({ images: caps.images, files: caps.files });
+    if (!items.length) return;
+    menu = { kind: 'add', items, index: 0, token: { start: input.selectionStart, end: input.selectionEnd, query: '' } };
+    renderMenu();
+  }
+  /* Mention file: an @ at the caret, a space before it after a word, which opens the list of files. */
+  function startMention() {
+    const at = input.selectionStart;
+    const before = input.value.slice(0, at);
+    input.setRangeText(`${before && !/\s$/.test(before) ? ' ' : ''}@`, at, input.selectionEnd, 'end');
+    input.focus();
+    input.dispatchEvent(new Event('input'));
+  }
+  /* Images Attach file picked, as data: URLs from the extension; the page's content security policy lets it fetch
+     nothing, so each is decoded here. */
+  function addPickedImage(img) {
+    const m = img && typeof img.dataUrl === 'string' ? /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(img.dataUrl) : null;
+    if (!m) return;
+    let bin = '';
+    try { bin = atob(m[2]); } catch (_) { return; }
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    addImageFile(new File([bytes], String(img.name || 'image').slice(0, 200), { type: m[1] }));
+  }
   attachFile.addEventListener('change', () => {
     [...(attachFile.files || [])].filter((f) => /^image\//.test(f.type)).forEach(addImageFile);
     attachFile.value = '';
@@ -7808,6 +7840,7 @@
       row.dataset.index = String(i);
       row.setAttribute('role', 'option');
       if (menu.kind === 'review') row.append(icon(menu.branches ? 'git-branch' : it.next ? 'git-compare' : 'diff'), el('span', 'menu-name', it.label), ...(it.next ? [icon('chevron-right')] : []));
+      else if (menu.kind === 'add') { row.append(icon(it.icon), el('span', 'menu-name', it.name), el('span', 'menu-desc', it.hint)); row.title = it.title; }
       else if (menu.kind === 'slash' && typeof it.toggle === 'boolean') {
         /* A switch: its name, and its switch at the right, as in Claude Code's command menu; its line is its tooltip. */
         const track = el('span', `switch-track${it.toggle ? ' on' : ''}`);
@@ -7915,6 +7948,12 @@
       return;
     }
     if (menu.kind === 'review') { acceptReview(it); return; }
+    if (menu.kind === 'add') {
+      closeMenu();
+      if (it.id === 'upload') api.postMessage({ type: 'attachPick' });
+      else startMention();
+      return;
+    }
     /* /goal in a Codex conversation turns the box into goal mode, as Codex's own page does: the next message is the goal. */
     if (menu.kind === 'slash' && it.page && it.name === 'goal' && caps.goal) {
       const rest = input.value.slice(menu.token.end).replace(/^ /, '');
@@ -8854,6 +8893,8 @@
       input.focus();
     } else if (m.type === 'recent') {
       paintRecent(Array.isArray(m.items) ? m.items : []);
+    } else if (m.type === 'attachPicked') {
+      for (const img of Array.isArray(m.images) ? m.images.slice(0, MAX_IMAGES) : []) addPickedImage(img);
     } else if (m.type === 'reviewBranches') {
       if (!menu || menu.kind !== 'review' || !menu.branches || m.seq !== branchSeq) return;
       menu = { kind: 'review', items: (Array.isArray(m.branches) ? m.branches : []).filter((b) => typeof b === 'string' && b).slice(0, 101).map((b) => ({ label: b })), index: 0, branches: true, loading: false };
