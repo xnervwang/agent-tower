@@ -43,3 +43,52 @@ test('a Claude Code or OpenCode page takes the background of where it is: the ed
     'the editor\'s in a tab, set on the root so that the colours worked out from it follow');
   assert.match(CSS, /\n {2}--at-bg: var\(--page-bg\);/, 'such as the surface of menus and dialogs');
 });
+
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const HISTORY = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
+
+test('a Claude Code or OpenCode page in a tab has a header over the conversation with its title, Bookmarks, history and New conversation', () => {
+  for (const engine of ['claude', 'opencode']) {
+    const { panel, chat } = setup({ engine });
+    const html = panel.webview.html;
+    assert.match(html, /<body [^>]*>\n<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"><i class="codicon codicon-[\w-]+" aria-hidden="true"><\/i><\/button>){3}<\/div><\/header>\n<div id="worktreeBar"/,
+      `${engine}: first on the page, before the bar of another working tree`);
+    const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"[^>]*><i class="codicon codicon-([\w-]+)"/g)].map((m) => [m[1], m[2], m[3]]);
+    assert.deepEqual(buttons, [['headMarks', 'Bookmarks and your messages', 'bookmark'], ['headHistory', 'Open another conversation of this folder', 'history'], ['headNew', 'New conversation', 'add']]);
+    chat.dispose();
+  }
+  for (const [engine, inSidebar] of [['claude', true], ['opencode', true], ['codex', false], ['codex', true]]) {
+    const { panel, chat } = setup({ engine, inSidebar });
+    assert.doesNotMatch(panel.webview.html, /id="pageHead"/, `${engine}${inSidebar ? ' in the sidebar, whose title bar has those buttons' : ', which draws Codex\'s own'}`);
+    chat.dispose();
+  }
+});
+
+test('the header shows the conversation\'s title, and its buttons open the list of your messages, the history list under it and /new', () => {
+  assert.match(PAGE, /document\.title = h\.title \|\| 'New conversation';\n {4}paintPageHead\(\);/, 'the title as the page learns it');
+  assert.match(PAGE, /function paintPageHead\(\) \{\n {4}if \(!headTitle\) return;\n {4}const t = \(head && head\.title\) \|\| '';\n {4}if \(headTitle\.textContent !== t\) \{ headTitle\.textContent = t; headTitle\.title = t; \}/,
+    'none before the conversation has one, and whole in its hover');
+  assert.match(PAGE, /function toggleOutline\(\) \{ outlineOpen = !outlineOpen; keep\(\{ outline: outlineOpen \}\); renderSide\(\); if \(outlineOpen\) outlineFilter\.focus\(\); \}\n {2}navBtn\.addEventListener\('click', toggleOutline\);/);
+  assert.match(PAGE, /headMarks\.addEventListener\('click', toggleOutline\);/, 'Bookmarks: the list the rail\'s handle opens');
+  assert.match(PAGE, /headMarks\.disabled = !rows\.length;\n {6}headMarks\.setAttribute\('aria-pressed', outlineOpen && rows\.length \? 'true' : 'false'\);/, 'with nothing to list it does nothing');
+  assert.match(PAGE, /if \(!H\) \{ api\.postMessage\(\{ type: 'pageCommand', name: 'history' \}\); return; \}\n {6}if \(H\.isOpen\(\)\) \{ H\.close\(\); return; \}/, 'the history button opens and closes the list, or has the host open it');
+  assert.match(PAGE, /H\.open\('top', \{ top: Math\.round\(pageHead\.getBoundingClientRect\(\)\.bottom \+ 4\), right: Math\.max\(8, Math\.round\(window\.innerWidth - acts\.right\)\) \}\);/, 'under the header, its right edge at the buttons\'');
+  assert.match(PAGE, /\$\('headNew'\)\.addEventListener\('click', \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'new' \}\)\);/);
+  assert.match(HISTORY, /e\.target\.closest\('#historyBtn, #headHistory'\)\)\) return;/, 'a press on the button that opened the list leaves the closing to it');
+  assert.match(HISTORY, /box\.style\.top = top > 0 && \(recent \|\| where !== 'bottom'\) \? `\$\{top\}px` : '';/);
+  assert.match(HISTORY, /where !== 'bottom' \? edgeAt : 0;/);
+});
+
+test('the header is 34px over a hairline, its title in bold from the column\'s left edge and its buttons ending at the message box\'s right edge', () => {
+  const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
+  const head = rule('#pageHead');
+  for (const decl of ['flex: none;', 'height: 35px;', 'padding: 0 max(20px, calc((100% - var(--dock)) / 2));', 'border-bottom: 1px solid var(--at-hairline);', 'background: var(--page-bg);']) {
+    assert.ok(head.includes(decl), decl);
+  }
+  const title = rule('#pageHead .page-title');
+  for (const decl of ['font-weight: 600;', 'text-overflow: ellipsis;', 'white-space: nowrap;', 'color: var(--at-ink-strong);']) assert.ok(title.includes(decl), decl);
+  assert.match(rule('#pageHead .page-acts'), /gap: 6px;\n {2}margin-right: -6px;/, '24px buttons, their icons 30px apart');
+  assert.match(rule('#pageHead .head-btn'), /width: 24px;\n {2}height: 24px;/);
+  assert.match(rule('body:has(> #pageHead) #tools #historyBtn'), /display: none;/, 'no history button under the message box then, as the Claude Code panel has none there');
+  assert.match(CSS, /\n#log \{\n {2}padding-left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);|body:not\(\[data-agent="Codex"\]\) #log \{\n {2}padding-left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);/, 'the column\'s left edge, as the header\'s padding');
+});

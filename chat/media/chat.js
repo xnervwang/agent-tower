@@ -1697,6 +1697,11 @@
   const outlineEl = $('outline');
   const outlineList = outlineEl.querySelector('.outline-list');
   const outlineFilter = outlineEl.querySelector('.outline-filter');
+  /* The header of a Claude Code or OpenCode page in a tab (chat-panel.js), or null. */
+  const pageHead = $('pageHead');
+  const headTitle = pageHead ? pageHead.querySelector('.page-title') : null;
+  const headMarks = $('headMarks');
+  const headHistory = $('headHistory');
   /* The settings shown next to the model, by the id the conversation's options() gives them. */
   const optionSels = { mode: $('mode'), effort: $('effort'), channel: $('channel') };
   /* Codex's Plan and IDE context toggles beside the model, and its question once a plan is proposed. */
@@ -6271,6 +6276,10 @@
     rail.hidden = !users;
     navBtn.hidden = !rows.length;
     navBtn.setAttribute('aria-pressed', outlineOpen ? 'true' : 'false');
+    if (headMarks) {
+      headMarks.disabled = !rows.length;
+      headMarks.setAttribute('aria-pressed', outlineOpen && rows.length ? 'true' : 'false');
+    }
     if (AGENT !== 'Codex') navBtn.title = outlineOpen ? 'Hide the list of your messages' : 'Show a list of your messages';
     outlineEl.hidden = !(outlineOpen && rows.length);
     /* While the list is open, the buttons on your messages move to their left end, out from under it. */
@@ -6421,6 +6430,27 @@
   historyBtn.append(icon('history'));
   infoBtn.before(historyBtn);
   historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
+  /* The header's buttons: Bookmarks opens the list of your messages and bookmarks, the history button the folder's other
+     conversations under the header, its right edge at the buttons', and New conversation runs /new. Without the history
+     list's script the host's /history opens it. */
+  if (pageHead) {
+    headMarks.addEventListener('click', toggleOutline);
+    headHistory.addEventListener('click', () => {
+      const H = window.ChatHistory;
+      if (!H) { api.postMessage({ type: 'pageCommand', name: 'history' }); return; }
+      if (H.isOpen()) { H.close(); return; }
+      const acts = headHistory.parentElement.getBoundingClientRect();
+      H.open('top', { top: Math.round(pageHead.getBoundingClientRect().bottom + 4), right: Math.max(8, Math.round(window.innerWidth - acts.right)) });
+    });
+    $('headNew').addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'new' }));
+  }
+  /* The conversation's title in the header, cut short with an ellipsis where it does not fit, whole in its hover; none
+     before the conversation has one. */
+  function paintPageHead() {
+    if (!headTitle) return;
+    const t = (head && head.title) || '';
+    if (headTitle.textContent !== t) { headTitle.textContent = t; headTitle.title = t; }
+  }
   /* With Focus view on and tool calls opened from its lines, the button's arrows point away, as with Focus view off, and
      a click folds those calls again with Focus view staying on, as Claude Code Plus's button does. */
   function paintFocus() {
@@ -6635,7 +6665,9 @@
     }
     return null;
   }
-  navBtn.addEventListener('click', () => { outlineOpen = !outlineOpen; keep({ outline: outlineOpen }); renderSide(); if (outlineOpen) outlineFilter.focus(); });
+  /* The list of your messages and bookmarks, opened and closed by the rail's handle and the header's Bookmarks. */
+  function toggleOutline() { outlineOpen = !outlineOpen; keep({ outline: outlineOpen }); renderSide(); if (outlineOpen) outlineFilter.focus(); }
+  navBtn.addEventListener('click', toggleOutline);
   function closeOutline() {
     if (!outlineOpen) return;
     outlineOpen = false;
@@ -7166,6 +7198,7 @@
     if (h.status === 'idle') turnEnded();
     if (thinking.size) paintThinking(hostNow());
     document.title = h.title || 'New conversation';
+    paintPageHead();
     document.body.dataset.status = h.status;
     paintSend();
     placeholder();
