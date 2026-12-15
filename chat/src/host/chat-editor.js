@@ -109,6 +109,23 @@ class ChatEditorProvider {
     this.failed = new Map();
     /* The tab resource -> how many tabs of it this extension host resolved and still has (src/host/orphan-tabs.js). */
     this.live = new Map();
+    /* Session id -> the tabs still opening it (open()). */
+    this.opening = new Map();
+  }
+
+  /* Whether a tab other than `tab` that is still open is opening `id`: a tab opened again in the place of one that
+     closed while it opened (src/host/orphan-tabs.js) waits for the same opening. */
+  openingElsewhere(id, tab) {
+    const tabs = this.opening.get(id);
+    return !!tabs && [...tabs].some((t) => t !== tab && !t.gone);
+  }
+
+  /* manager.open(id), opened again when the conversation it gives was closed here before the tab could take it up. */
+  async take(id) {
+    const { manager } = this.deps;
+    let r = await manager.open(id);
+    for (let n = 0; n < 2 && r.ok && manager.get(id) !== r.entry; n++) r = await manager.open(id);
+    return r;
   }
 
   /* Whether this extension host resolved a tab of `uri` that is still open. */
@@ -142,9 +159,21 @@ class ChatEditorProvider {
 
   /* Opens conversation `id` in the tab, or leaves a page there that says why it did not. */
   async open(id, tab) {
+    let tabs = this.opening.get(id);
+    if (!tabs) this.opening.set(id, (tabs = new Set()));
+    tabs.add(tab);
+    try {
+      await this.openIn(id, tab);
+    } finally {
+      tabs.delete(tab);
+      if (!tabs.size && this.opening.get(id) === tabs) this.opening.delete(id);
+    }
+  }
+
+  async openIn(id, tab) {
     const { manager } = this.deps;
     const { panel } = tab;
-    let r = await manager.open(id);
+    let r = await this.take(id);
     if (!tab.gone && !r.ok && r.pid && this.deps.busy) {
       let own = false;
       try { own = !!(this.deps.ownWindow && this.deps.ownWindow(id)); } catch (_) { own = false; }
@@ -152,10 +181,11 @@ class ChatEditorProvider {
       panel.webview.html = page(own ? TAKING_BACK_PAGE : BUSY_PAGE);
       let taken = false;
       try { taken = (await this.deps.busy(id, r.pid)) === true; } catch (_) { /* told nothing */ }
-      if (taken && !tab.gone) r = await manager.open(id);
+      if (taken && !tab.gone) r = await this.take(id);
     }
+    /* A tab that closed while it opened lets go of the conversation, unless another tab has it or is opening it. */
     if (tab.gone) {
-      if (r.ok && !manager.panelOf(id)) manager.close(id);
+      if (r.ok && !manager.panelOf(id) && !this.openingElsewhere(id, tab)) manager.close(id);
       return;
     }
     if (!r.ok) { this.fail(id, tab, r); return; }

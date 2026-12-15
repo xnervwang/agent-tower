@@ -19,7 +19,7 @@ const { uriOf } = require('../../src/host/agenttower-source');
 
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
 
-function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null, goesOn, refresh = null } = {}) {
+function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null, goesOn, refresh = null, gate = null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ce-'));
   const other = createLocks({ dir, pid: 7777, alive: () => true });
   if (locked) other.acquire(A);
@@ -29,9 +29,10 @@ function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null
     info: async (id) => ({ id, title: 'Saved title', cwd: '/w', status: 'idle' }),
     goesOn,
     makeConversation: async () => {
+      if (gate) await gate;
       const listeners = new Set();
-      const c = { aborted: 0, on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }, fire: (e) => listeners.forEach((f) => f(e)),
-        send() {}, abort() { c.aborted++; }, dispose() {} };
+      const c = { aborted: 0, disposed: 0, on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }, fire: (e) => listeners.forEach((f) => f(e)),
+        send() {}, abort() { c.aborted++; }, dispose() { c.disposed++; } };
       convs.push(c);
       return c;
     },
@@ -125,6 +126,42 @@ test('a tab taking up a conversation opened here with no page reads its history 
   assert.strictEqual(s.shown.length, 1);
   assert.strictEqual(s.manager.panelOf(A), panel);
   assert.strictEqual(s.convs.length, 1, 'the conversation opened with no page is the one the tab shows');
+});
+
+test('a tab closed while it opens its conversation leaves it open for the tab opened again in its place, which sends to it', async () => {
+  let release = null;
+  const s = setup({ gate: new Promise((r) => { release = r; }) });
+  const first = control.panel();
+  const opening = open(s.provider, uriOf(A), first);
+  await new Promise((r) => setImmediate(r));
+  /* Closed and opened again, as src/host/orphan-tabs.js does with a tab VS Code had not resolved yet. */
+  first.dispose();
+  const again = control.panel();
+  const reopening = open(s.provider, uriOf(A), again);
+  release();
+  await Promise.all([opening, reopening]);
+  assert.strictEqual(s.convs.length, 1);
+  assert.strictEqual(s.convs[0].disposed, 0, 'the conversation the new tab uses stays open here');
+  assert.strictEqual(s.manager.panelOf(A), again);
+  assert.deepStrictEqual(s.shown.map((v) => v.panel), [again], 'only the tab still open gets a page');
+  assert.strictEqual(s.manager.get(A), s.shown[0].entry, 'its page has the conversation open here');
+  again.dispose();
+  assert.strictEqual(s.manager.has(A), false, 'closing that one closes it');
+  assert.strictEqual(s.convs[0].disposed, 1);
+});
+
+test('a tab whose conversation was closed here before its page was made opens it again', async () => {
+  const s = setup();
+  const realOpen = s.manager.open;
+  let once = true;
+  s.manager.open = (id) => realOpen(id).then((r) => { if (once && r.ok) { once = false; s.manager.close(id); } return r; });
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  assert.strictEqual(s.convs.length, 2, 'opened again after the first one was closed');
+  assert.strictEqual(s.shown.length, 1);
+  assert.strictEqual(s.shown[0].entry, s.manager.get(A), 'its page has the conversation open here');
+  assert.strictEqual(s.shown[0].entry.conversation, s.convs[1]);
+  assert.strictEqual(s.manager.panelOf(A), panel);
 });
 
 test('a tab opening a conversation the usual way reads nothing again', async () => {
