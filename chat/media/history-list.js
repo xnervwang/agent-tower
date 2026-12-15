@@ -17,7 +17,9 @@
  * a click outside the box close it. Hovering a row shows its Archive button in place of its time.
  *
  * A Codex page's header opens it as Codex's Recent chats: across the page under the header, "Search recent chats" in
- * its field, and only Codex's conversations, each row its title and its time.
+ * its field with Clear search once something is typed, the typing matched against the titles alone, and only Codex's
+ * conversations, each row its title and its time, with Needs approval or Needs input on one that waits for the user.
+ * Its Archive button asks once more, as Confirm, before it archives; No chats yet or No chats found when it lists none.
  *
  * The logic that needs no DOM is exported for the tests (require) and is window.ChatHistoryLogic in the page; the box
  * is window.ChatHistory. The script needs src/page/session-row.js loaded before it.
@@ -30,22 +32,23 @@
   /* The words of a query, lower case. */
   const wordsOf = (q) => String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
 
-  /* Whether `row` matches every word of `query` in its title or its agent's name; `labels` maps a source id to that
-     name. An empty query matches every row. */
-  function matches(row, query, labels) {
+  /* Whether `row` matches every word of `query` in its title or its agent's name, or in its title alone with
+     `titleOnly`; `labels` maps a source id to that name. An empty query matches every row. */
+  function matches(row, query, labels, titleOnly = false) {
     const words = wordsOf(query);
     if (!words.length) return true;
-    const label = (labels && labels[row.s]) || row.s || '';
+    const label = titleOnly ? '' : (labels && labels[row.s]) || row.s || '';
     const text = `${row.title || ''} ${label}`.toLowerCase();
     return words.every((w) => text.includes(w));
   }
 
   /* The rows of `list` (the host's historyRows) that `query` keeps, in their order. With `own`, only those of the page's
-     own agent (the source of list.self's row), as a Codex page's Recent chats lists Codex's chats. */
+     own agent (the source of list.self's row), as a Codex page's Recent chats lists Codex's chats, matched by their
+     titles alone, every row there being Codex's. */
   function shown(list, query, own = false) {
     const labels = {};
     for (const s of (list && list.sources) || []) labels[s.id] = s.label;
-    const rows = ((list && list.rows) || []).filter((r) => r && matches(r, query, labels));
+    const rows = ((list && list.rows) || []).filter((r) => r && matches(r, query, labels, own));
     const self = own && list && list.self ? ((list && list.rows) || []).find((r) => r && r.id === list.self) : null;
     return self ? rows.filter((r) => r.s === self.s) : rows;
   }
@@ -58,12 +61,23 @@
     return parts.join(' · ');
   }
 
-  /* The label on a row: what it waits for when it waits for the user, Running while a turn or background work runs. */
-  function labelOf(row) {
+  /* The label on a row: what it waits for when it waits for the user, Running while a turn or background work runs.
+     Codex's Recent chats (`recent`) labels only what waits. */
+  function labelOf(row, recent = false) {
     if (!row) return { text: '', kind: '' };
     if (row.needs && row.wait) return { text: row.wait, kind: 'wait' };
-    if (row.runs) return { text: 'Running', kind: 'run' };
+    if (row.runs && !recent) return { text: 'Running', kind: 'run' };
     return { text: '', kind: '' };
+  }
+
+  /* The words of the empty list: while the rows have not come, when there are none, when none match. Codex's Recent
+     chats (`recent`) says it in Codex's words. */
+  function emptyWords(list, rows, recent = false) {
+    if (!list) return 'Loading conversations…';
+    const any = recent ? shown(list, '', true).length > 0 : ((list.rows || []).length > 0);
+    if (!any) return recent ? 'No chats yet' : 'No conversations yet';
+    if (!rows.length) return recent ? 'No chats found' : 'No conversations match';
+    return '';
   }
 
   /* The row marked after a press of Up (-1) or Down (+1) from `at` among `n` rows: -1 for none. Down from none marks
@@ -74,7 +88,7 @@
     return Math.max(0, Math.min(n - 1, at + delta));
   }
 
-  return { matches, shown, countWords, labelOf, step, wordsOf };
+  return { matches, shown, countWords, labelOf, emptyWords, step, wordsOf };
 }));
 
 (function () {
@@ -112,7 +126,19 @@
   input.placeholder = 'Search conversations';
   input.setAttribute('aria-label', 'Search conversations by title or agent');
   input.spellcheck = false;
-  search.append(searchIcon(), input);
+  /* Codex's Recent chats clears what is typed with a button at the field's end, while something is. */
+  const clear = el('button', 'hl-clear');
+  clear.type = 'button';
+  clear.setAttribute('aria-label', 'Clear search');
+  clear.title = '';
+  clear.hidden = true;
+  {
+    const s = document.createElementNS(SVG, 'svg');
+    s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('width', '14'); s.setAttribute('height', '14'); s.setAttribute('class', 'sl-icon'); s.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', 'M4.5 4.5l7 7M11.5 4.5l-7 7'); s.appendChild(p);
+    clear.appendChild(s);
+  }
+  search.append(searchIcon(), input, clear);
   const head = el('div', 'hl-head');
   const headTitle = el('span', 'hl-title', 'Recent conversations');
   const headCount = el('span', 'hl-count', '');
@@ -143,7 +169,7 @@
       r.setAttribute('role', 'option');
       r.title = row.hover || row.title || '';
       r.classList.toggle('sl-current', !!list && !!list.self && row.id === list.self);
-      const tag = L.labelOf(row);
+      const tag = L.labelOf(row, recent);
       if (!r._tag) { r._tag = el('span', 'hl-tag'); r._p.time.before(r._tag); }
       r._tag.className = `hl-tag${tag.kind ? ` hl-${tag.kind}` : ''}`;
       setText(r._tag, tag.text);
@@ -178,7 +204,8 @@
     }
     for (const [k, r] of cache) if (!seen.has(k)) { r.remove(); cache.delete(k); }
     setText(headCount, list ? L.countWords(list) : '');
-    const none = !list ? 'Loading conversations…' : !(list.rows || []).length ? 'No conversations yet' : !rows.length ? 'No conversations match' : '';
+    const none = L.emptyWords(list, rows, recent);
+    clear.hidden = !recent || !input.value;
     setText(empty, none);
     empty.hidden = !none;
     if (at >= rows.length) at = rows.length - 1;
@@ -239,6 +266,7 @@
   }
 
   input.addEventListener('input', () => { at = -1; draw(); });
+  clear.addEventListener('click', () => { input.value = ''; at = -1; draw(); input.focus(); });
   box.addEventListener('keydown', (e) => {
     /* The page's own keys (Esc stops a turn, 1 to 9 answer a request) are not the box's. */
     e.stopPropagation();
@@ -256,8 +284,30 @@
     const r = e.target.closest('.sl-row');
     if (!r) return;
     const act = e.target.closest('.sl-act');
-    if (act && act.dataset.act === 'archive') { e.stopPropagation(); send({ type: 'historyArchive', key: r._row.key }); return; }
+    if (act && act.dataset.act === 'archive') {
+      e.stopPropagation();
+      /* Codex's Recent chats asks once more: the button says Confirm, and a second click archives. */
+      if (recent && !act.classList.contains('hl-confirm')) { confirmArchive(act, true); return; }
+      confirmArchive(act, false);
+      send({ type: 'historyArchive', key: r._row.key });
+      return;
+    }
     pick(r);
+  });
+  /* The Archive button of a row in Codex's Recent chats, turned into its Confirm (`on`) or back to its icon. */
+  function confirmArchive(b, on) {
+    if (on === b.classList.contains('hl-confirm')) return;
+    if (on) { b._icon = [...b.childNodes]; b.replaceChildren(document.createTextNode('Confirm')); }
+    else b.replaceChildren(...(b._icon || []));
+    b.classList.toggle('hl-confirm', on);
+    b.setAttribute('aria-label', on ? 'Confirm' : 'Archive');
+  }
+  /* A Confirm not taken goes back to the icon once the pointer leaves its row. */
+  listEl.addEventListener('mouseout', (e) => {
+    const r = e.target.closest && e.target.closest('.sl-row');
+    if (!r || (e.relatedTarget && r.contains(e.relatedTarget))) return;
+    const b = r.querySelector('.sl-act.hl-confirm');
+    if (b) confirmArchive(b, false);
   });
   listEl.addEventListener('mousemove', (e) => {
     const r = e.target.closest('.sl-row');
