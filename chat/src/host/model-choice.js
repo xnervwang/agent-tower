@@ -234,6 +234,7 @@ function withModelChoice(inner, deps) {
     'sideQuestion',
     'skillsInfo',
     'spendTags',
+    'standsBy',
     'statusInfo',
     'steerQueued',
     'stopAllBackground',
