@@ -353,10 +353,13 @@ test('the usage banner Codex\'s backend gives: its title with the reset time, it
   const upsell = { type: 'plus_rate_limit_reached', title: 'You hit your limit until {time}', description: '', markdown: 'Upgrade for more, or [see plans](https://chatgpt.com/pricing).',
     resetAt: new Date(2026, 11, 16, 9, 0).getTime(), dismissible: true, scope: 'thread', model: '',
     ctas: [{ action: 'new_chat', label: 'New chat', url: '' }, { action: 'external_link', label: 'Upgrade', url: 'https://chatgpt.com/upgrade' },
-      { action: 'external_link', label: 'See plans', url: 'https://chatgpt.com/pricing', placement: 'inline' }] };
+      { action: 'external_link', label: 'See plans', url: 'https://chatgpt.com/pricing', placement: 'inline' }],
+    dismissal: { key: '["reset","plus_rate_limit_reached"]', resetAt: new Date(2026, 11, 16, 9, 0).getTime() } };
   part.onMessage({ type: 'codexUpsell', upsell });
   const box = byClass(dock, 'cx-upsell');
-  assert.ok(byText(box, 'You hit your limit until Dec 16'));
+  const day = new Date(2026, 11, 16, 9, 0).toLocaleString('en-US', { timeStyle: 'short', dateStyle: 'medium' });
+  assert.ok(byText(box, `You hit your limit until ${day}`), 'another day\'s reset with its day and time, as Codex writes {time}');
+  assert.equal(box.children[0].className, 'codicon codicon-dashboard', 'the usage icon');
   assert.equal(byText(box, 'see plans').getAttribute('href'), 'https://chatgpt.com/pricing');
   assert.deepEqual(box.all((c) => c.tagName === 'BUTTON' && !c.classList.contains('cx-icon-btn')).map((b) => [b.textContent, b.className]), [['New chat', 'secondary'], ['Upgrade', 'primary']],
     'a link in the words is not a button too');
@@ -367,8 +370,38 @@ test('the usage banner Codex\'s backend gives: its title with the reset time, it
   assert.equal(byClass(dock, 'cx-upsell'), null);
   part.onMessage({ type: 'codexUpsell', upsell });
   assert.equal(byClass(dock, 'cx-upsell'), null, 'dismissed for this conversation');
-  part.onMessage({ type: 'codexUpsell', upsell: { ...upsell, resetAt: upsell.resetAt + 86400e3 } });
+  part.onMessage({ type: 'codexUpsell', upsell: { ...upsell, resetAt: upsell.resetAt + 3000, dismissal: { ...upsell.dismissal, resetAt: upsell.resetAt + 3000 } } });
+  assert.equal(byClass(dock, 'cx-upsell'), null, 'a reset a few seconds off is the same one');
+  part.onMessage({ type: 'codexUpsell', upsell: { ...upsell, resetAt: upsell.resetAt + 86400e3, dismissal: { ...upsell.dismissal, resetAt: upsell.resetAt + 86400e3 } } });
   assert.ok(byClass(dock, 'cx-upsell'), 'until the backend gives another');
+});
+
+test('the usage banner\'s {time} on the day of its reset is the time of day, written in its title and words but not in its markdown', () => {
+  const now = new Date(2026, 11, 13, 9, 0).getTime();
+  const at = new Date(2026, 11, 13, 17, 30).getTime();
+  assert.equal(CX.upsellTime(at, now), new Date(at).toLocaleTimeString('en-US', { timeStyle: 'short' }));
+  assert.equal(CX.upsellTime(0, now), '');
+  const { part, dock } = makePart({ now: () => now });
+  part.onMessage({ type: 'codexUpsell', upsell: { type: 'x', title: 'Back at {time}', description: 'Resets at {time}', markdown: '', resetAt: at, dismissible: false, ctas: [] } });
+  const box = byClass(dock, 'cx-upsell');
+  const t = CX.upsellTime(at, now);
+  assert.ok(byText(box, `Back at ${t}`));
+  assert.equal(byClass(box, 'cx-upsell-desc').textContent, `Resets at ${t}`);
+  assert.equal(box.find((c) => c.getAttribute && c.getAttribute('aria-label') === 'Dismiss usage banner'), null, 'no × for a banner that may not be dismissed');
+  part.onMessage({ type: 'codexUpsell', upsell: { type: 'x', title: 'Limit', description: '', markdown: 'Resets at {time}', resetAt: at, dismissible: false, ctas: [] } });
+  assert.equal(byClass(byClass(dock, 'cx-upsell'), 'cx-upsell-desc').textContent, 'Resets at {time}', 'Codex renders the markdown as the backend gives it');
+});
+
+test('a usage banner put away under the backend\'s dismissal policy stays away whatever reset it names next', () => {
+  const { part, dock } = makePart({ now: () => new Date(2026, 11, 13, 9, 0).getTime() });
+  const upsell = { type: 'credits', title: 'Low on credits', description: '', markdown: '', resetAt: new Date(2026, 11, 14).getTime(), dismissible: true, scope: 'thread', policy: true, model: '',
+    ctas: [], dismissal: { key: '["policy","credits",null,"thread","conv-1"]', resetAt: null } };
+  part.onMessage({ type: 'codexUpsell', upsell });
+  byClass(dock, 'cx-upsell').find((c) => c.getAttribute && c.getAttribute('aria-label') === 'Dismiss usage banner').click();
+  part.onMessage({ type: 'codexUpsell', upsell: { ...upsell, resetAt: upsell.resetAt + 86400e3 * 7 } });
+  assert.equal(byClass(dock, 'cx-upsell'), null);
+  part.onMessage({ type: 'codexUpsell', upsell: { ...upsell, dismissal: { ...upsell.dismissal, key: '["policy","credits",null,"thread","conv-2"]' } } });
+  assert.ok(byClass(dock, 'cx-upsell'), 'another conversation\'s is its own');
 });
 
 test('the Share feedback dialog turns into Codex\'s Feedback submitted box, with the ID and Copy feedback ID', () => {

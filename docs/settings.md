@@ -193,6 +193,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Log Out of Claude Code** | yes | **Log out** in Claude Code's part of Account & usage, with a claude.ai account or a Console account | [Chat pages](chat.md#commands) |
 | **Claude Code Account and Usage** | yes | **View details** in Claude Code's part of Account & usage; `/usage` in a Claude Code conversation | [Chat pages](chat.md#commands) |
 | **Cycle Codex Speed** | yes | The **Speed** rows of a Codex conversation's model list; `/fast` and the other speeds in a Codex conversation | [Chat pages](chat.md#commands) |
+| **Open Codex Command Menu** | yes, while a Codex program is found | VS Code's **Show All Commands** (Ctrl+Shift+P, Cmd+Shift+P on macOS), which it opens, as Codex's command of that name does | [Chat pages](chat.md#commands) |
 | **Focus the Message Box** | yes | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in an editor (with its selected lines as an @-reference), the welcome page, an empty editor group, a list, a text box or the terminal | [Chat pages](chat.md#commands) |
 | **Back to the Editor** | no | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Go to Next Prompt** | yes | Ctrl+Alt+Down (Cmd+Alt+Down on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |

@@ -44,7 +44,7 @@ test('what each new row does: Feedback\'s dialog, Status\'s box, MCP\'s list wit
   const own = read('media', 'codex-home.js');
   assert.match(own, /box\.addEventListener\('keyup', \(e\) => \{ if \(\['ArrowLeft', 'ArrowRight', 'Home', 'End'\]\.includes\(e\.key\)\) onInput\(\); \}\);/, 'the caret moved into a "/" by the keys opens its menu');
   assert.match(own, /else if \(it\.id === 'feedback'\) api\.postMessage\(\{ type: 'homeFeedback', open: true \}\);/);
-  assert.match(own, /else if \(it\.id === 'status'\) api\.postMessage\(\{ type: 'homeStatus' \}\);/);
+  assert.match(own, /else if \(it\.id === 'status'\) api\.postMessage\(\{ type: 'homeStatus', model: H\.model \}\);/, 'with the model picked, whose limit Codex\'s /status shows');
   assert.match(own, /else if \(it\.id === 'mcp'\) \{ openMcp\(null\); api\.postMessage\(\{ type: 'homeMcp', seq: \+\+mcpSeq \}\); return; \}/);
   assert.match(own, /put\(it\.id === 'mcp' \? \{ text: `\/\$\{text\.slice\(m\.token\.end\)\}`, caret: 1 \} :/, 'MCP keeps the "/" in the box, as Codex\'s does');
   assert.match(own, /else if \(it\.id === 'init'\) \{ const \{ goal, \.\.\.picked \} = picksOf\(H, box\.value\); api\.postMessage\(\{ type: 'homeInit', \.\.\.picked \}\); \}/);

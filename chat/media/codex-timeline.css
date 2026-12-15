@@ -559,6 +559,11 @@ body.cx-tl #log .day-line {
 .msg.reply:focus-within .cx-reply-time {
   opacity: 1;
 }
+/* Where the page's own times are on (agentTower.chat.timestamps), the time over the reply says it, and the one under it
+   is not drawn, as your message then has only the time over it. */
+body:not([data-off~="timestamps"]) .cx-reply-time {
+  display: none;
+}
 /* Where the page's own times are off, your message has its time among its buttons, shown with them while the pointer is
    over it, as Codex's page has it; where they are on, the time over your message says it. */
 .cx-user-time {

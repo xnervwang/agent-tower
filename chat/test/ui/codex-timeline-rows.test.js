@@ -420,6 +420,7 @@ test('the time under a reply has the time in full in its tip, and your message h
   assert.equal(u.textContent, '2:05 AM');
   assert.equal(u.getAttribute('title'), full);
   assert.match(CSS, /body\[data-off~="timestamps"\] \.cx-user-time \{\n\s*display: inline;/, 'shown where the page writes no time of its own');
+  assert.match(CSS, /body:not\(\[data-off~="timestamps"\]\) \.cx-reply-time \{\n\s*display: none;/, 'and the reply\'s not drawn where the page writes its own over it');
 });
 
 test('the line between messages far apart is a separator named by its words, its time in a <time>, its day of medium weight', () => {

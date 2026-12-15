@@ -516,11 +516,22 @@
     return true;
   }
 
-  /* The message box's placeholder, as Codex's composer has it. */
-  function placeholderOf({ plan = false, goal = false, started = false } = {}) {
+  /* The message box's placeholder, as Codex's composer has it: a conversation under way whose background agents show
+     over the message box (`agents`) asks for a follow-up or an agent tagged. */
+  function placeholderOf({ plan = false, goal = false, started = false, agents = false } = {}) {
     if (goal) return 'Describe your goal, define measurable outcomes for best results';
     if (plan) return 'Describe your task to generate a plan...';
+    if (started && agents) return 'Ask for follow up changes or @ to tag an agent';
     return started ? 'Ask for follow-up changes' : 'Ask Codex anything. @ to use plugins or mention files';
+  }
+  /* Whether the conversation's background agents show over the message box, from its log's items: its latest turn
+     started a sub-agent (a call's `child`, or a row of its own), and no approval or question waits for the user there. */
+  function agentsShown(items) {
+    const list = (Array.isArray(items) ? items : []).filter(Boolean);
+    let latest = null;
+    for (const it of list) if (it.turn != null) latest = it.turn;
+    if (latest == null || list.some((it) => (it.kind === 'permission' || it.kind === 'question') && !it.decision)) return false;
+    return list.some((it) => it.turn === latest && ((it.child && it.child.childId) || (it.kind === 'subagent' && it.childId)));
   }
 
   /*
@@ -1540,6 +1551,9 @@
     const { api, el, icon } = deps;
     if (typeof document !== 'object' || !document || !document.body) return null;
     document.body.classList.add('cx-chrome');
+    /* The page answers Ctrl+F itself ('find', which it lets go by, as Codex's page opens nothing for it), so the host
+       keeps VS Code's find box off this tab. */
+    api.postMessage({ type: 'ownFind' });
     const $ = (id) => document.getElementById(id);
     const has = (name) => (deps.hostCommands() || []).some((c) => c && c.name === name);
 
@@ -2219,7 +2233,8 @@
       const m = ev && ev.data;
       if (!m || m.type !== 'codexSpeeds') return;
       const tiers = m.available === true && Array.isArray(m.tiers) ? m.tiers.filter((t) => t && typeof t.id === 'string' && t.id).slice(0, 8)
-        .map((t) => ({ id: t.id.slice(0, 80), name: String(t.name || t.id).slice(0, 80), description: String(t.description || '').slice(0, 200) })) : [];
+        .map((t) => ({ id: t.id.slice(0, 80), name: String(t.name || t.id).slice(0, 80), description: String(t.description || '').slice(0, 200),
+          command: typeof t.command === 'string' ? t.command.slice(0, 32) : '' })) : [];
       speedsNow = tiers.length ? { tiers, selected: typeof m.selected === 'string' && m.selected ? m.selected.slice(0, 80) : null } : null;
       if (typeof deps.repaintModel === 'function') deps.repaintModel();
     });
@@ -2490,7 +2505,16 @@
       if (it.page && it.name === 'reasoning' && d) d.textContent = effortName(effortOption().value || deps.effort() || '');
       if (it.page && it.name === 'model' && officialModel() && d) d.textContent = '';
       if (SUBMENUS[it.name] && it.page && (it.name !== 'model' || officialModel())) row.append(icon('chevron-right'));
+      /* /approve's list of denials and /persistent's of models open over the message box from the composer's part
+         (media/codex-composer.js), with › on their rows as on Codex's: /persistent's while it lists models
+         ('codexPersistent' { submenu }), not where the conversation's own model is put on straight away. */
+      else if (it.page && (it.name === 'approve' || (it.name === 'persistent' && persistentSub))) row.append(icon('chevron-right'));
     }
+    let persistentSub = false;
+    window.addEventListener('message', (ev) => {
+      const m = ev && ev.data;
+      if (m && m.type === 'codexPersistent') persistentSub = m.submenu === true;
+    });
     /* The effort option as the host last sent it ('options'), for Reasoning's list. */
     let effortNow = null;
     window.addEventListener('message', (ev) => {
@@ -2500,6 +2524,12 @@
       effortNow = o && Array.isArray(o.values) ? { value: typeof o.value === 'string' ? o.value : '', values: o.values.filter((v) => v && typeof v.value === 'string').slice(0, 20) } : null;
     });
     const effortOption = () => effortNow || { value: '', values: [] };
+    /* A speed's row is titled by the speed's name as Codex gives it (Fast, Ultrafast, or another's own), as Codex's
+       composer titles it: the host's command for it is the one its speeds name ('codexSpeeds' tiers[].command). */
+    const speedTitle = (it) => {
+      const t = it && it.page && speedsNow ? speedsNow.tiers.find((x) => x.command && x.command === it.name) : null;
+      return t ? t.name : '';
+    };
     /* Recent models, over the message box: the host's rows for it ('cxChromeRecent' { seq, rows }), asked for as it opens. */
     let recentSeq = 0;
     let recentAnchor = null;
@@ -2560,6 +2590,8 @@
 
     /* ---- what the host sends ---- */
     function onMessage(m) {
+      /* Ctrl+F in the tab: Codex's page opens nothing, no find bar of its own and not VS Code's (ownFind). */
+      if (m.type === 'find') return;
       /* A page with no message box takes no text for it: the host says why to whoever sent it. */
       if (m.type === 'draftMessage') { api.postMessage({ type: 'messageDrafted', id: m.id, ok: false, noBox: true }); return; }
       if (m.type === 'prefill') { api.postMessage({ type: 'prefilled', id: m.id, ok: false, noBox: true }); return; }
@@ -2730,10 +2762,10 @@
     return {
       paint, paintModel, paintEffort, paintModels, modelsOpened, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
       /* Model is Codex's own row where Codex's composer lists it (officialModel), else the page's /model. */
-      slashTitle: (it) => (it && it.name === 'model' && it.page && officialModel() ? 'Model' : slashTitle(it)),
-      placeholder: (o) => placeholderOf(o),
+      slashTitle: (it) => (it && it.name === 'model' && it.page && officialModel() ? 'Model' : speedTitle(it) || slashTitle(it)),
+      placeholder: (o) => placeholderOf({ ...o, agents: agentsShown(typeof deps.items === 'function' ? deps.items() : []) }),
       pickFiles: () => api.postMessage({ type: 'cxChromePick' }),
-      handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')) || (noBox && NO_BOX_TAKES.includes(type)),
+      handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')) || type === 'find' || (noBox && NO_BOX_TAKES.includes(type)),
       onMessage,
       closePopups: () => closePop(false),
     };
@@ -2742,7 +2774,7 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE, RESET_MARK,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, approvalRows, approvalWord, AUTO_REVIEW_WORD, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, agentsShown, approvalRows, approvalWord, AUTO_REVIEW_WORD, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     MODE_HOVER, MODE_HOVER_AUTO, MODEL_KEY, modelHover, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     FOCUS_KEYS, keyboardFocus, create };

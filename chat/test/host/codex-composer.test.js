@@ -108,8 +108,8 @@ test('a Codex chat tab gets the part and its commands', () => {
 });
 
 test('each speed is a slash command typed by its id with Codex\'s words, the one in use saying how to turn it off', () => {
-  const st = { available: true, selected: 'fast', tiers: [{ id: 'fast', name: 'Fast', description: '1.5x speed, increased usage' },
-    { id: 'ultrafast', name: 'Ultrafast', description: 'The fastest available responses for latency-sensitive work' }, { id: 'status', name: 'Clash' }, { id: 'bad id', name: 'Bad' }] };
+  const st = { available: true, selected: 'fast', tiers: [{ id: 'fast', kind: 'fast', name: 'Fast', description: '1.5x speed, increased usage' },
+    { id: 'ultrafast', kind: 'ultrafast', name: 'Ultrafast', description: 'The fastest available responses for latency-sensitive work' }, { id: 'status', name: 'Clash' }, { id: 'bad id', name: 'Bad' }] };
   assert.deepEqual(X.speedCommands(st).map((c) => [c.name, c.description, c.icon]), [['fast', 'Turn off Fast and return to standard speed', 'zap'],
     ['ultrafast', 'The fastest available responses for latency-sensitive work', 'rocket']], 'a speed named as one of the page\'s commands, or not as a command, is left out');
   assert.equal(X.speedCommands({ ...st, selected: null })[0].description, '1.5x speed, increased usage');
@@ -117,6 +117,10 @@ test('each speed is a slash command typed by its id with Codex\'s words, the one
     .map((c) => [c.name, c.icon]), [['fast', 'zap']], 'Fast is typed as /fast whatever its id, as Codex\'s composer tells it by its kind');
   assert.deepEqual(X.speedCommands({ ...st, available: false }), [], 'none without a sign-in that has speeds');
   assert.deepEqual(X.speedsForPage(st).tiers.map((t) => t.id), ['fast', 'ultrafast', 'status', 'bad id']);
+  assert.deepEqual(X.speedCommands({ available: true, selected: null, tiers: [{ id: 'flex', kind: null, name: 'Flex', description: 'Cheaper, slower' }] })
+    .map((c) => [c.name, c.icon]), [['flex', '']], 'a speed of no kind Codex draws an icon for has none');
+  assert.deepEqual(X.speedsForPage({ available: true, selected: null, tiers: [{ id: 'priority', kind: 'fast', name: 'Fast', description: '' }, { id: 'flex', kind: null, name: 'Flex', description: '' }] }).tiers
+    .map((t) => [t.command, t.kind, t.name]), [['fast', 'fast', 'Fast'], ['flex', null, 'Flex']], 'each speed with the command it is typed as, whose row the page titles by its name');
   assert.deepEqual(X.speedsForPage({ available: true, tiers: [] }), { available: false, tiers: [], selected: null });
 });
 
