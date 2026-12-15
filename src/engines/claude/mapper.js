@@ -86,6 +86,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createWork, durableJobs } = require('./background');
+const { imageAttachmentsOf, withoutNamedFiles } = require('./attachments');
 const { patchOf } = require('./edit-patch');
 const { createSubagentData, decorate } = require('./subagent-data');
 
@@ -1000,8 +1001,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         out.push(ev);
         return;
       }
-      const ev = { type: 'userMessage', text, at, messageId: msg.uuid || undefined };
+      const ev = { type: 'userMessage', text: withoutNamedFiles(text), at, messageId: msg.uuid || undefined };
       if (msg.isSynthetic || text.startsWith(NOTICE_HEAD)) ev.synthetic = true;
+      /* The editor's file and the images that went with the message, as a replay of the transcript gives them. */
+      const attached = [...ideContextOf(content), ...imageAttachmentsOf(content)];
+      if (attached.length) ev.attachments = attached;
       out.push(ev);
       return;
     }

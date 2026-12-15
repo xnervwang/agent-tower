@@ -87,6 +87,7 @@ const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, synthet
 const { patchOf } = require('./edit-patch');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
+const { imageAttachmentsOf, withoutNamedFiles } = require('./attachments');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -144,7 +145,8 @@ function originOf(rec) {
   return userText(contentOf(rec)).startsWith(INTERRUPTED) ? 'interrupted' : 'typed';
 }
 
-/* What a typed user record shows: a slash command as `/name args`, and nothing for a local command's output. */
+/* What a typed user record shows: a slash command as `/name args`, nothing for a local command's output, and the words
+   without the line of a file they mention (attachments.js withoutNamedFiles()). */
 function shownText(text) {
   const t = String(text || '');
   if (/^\s*<local-command-(?:stdout|stderr|caveat)>/.test(t)) return '';
@@ -154,12 +156,13 @@ function shownText(text) {
     const cmd = name[1].trim().replace(/^\/?/, '/');
     return args && args[1].trim() ? `${cmd} ${args[1].trim()}` : cmd;
   }
-  return t;
+  return withoutNamedFiles(t);
 }
 
+/* The images of a user record, as the message showed them while it ran (attachments.js): the transcript keeps each one
+   whole, though not its name. */
 function imagesOf(rec) {
-  const c = contentOf(rec);
-  return Array.isArray(c) ? c.filter((b) => b && b.type === 'image').map((b, i) => ({ kind: 'image', name: `image ${i + 1}` })) : [];
+  return imageAttachmentsOf(contentOf(rec));
 }
 
 /* Whether a typed record starts a turn: it shows text or an image. */
