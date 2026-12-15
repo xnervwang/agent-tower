@@ -355,19 +355,6 @@
     return /^zh\b/i.test(String(ui || '')) ? String(ui) : 'zh';
   }
 
-  /* The badge's text in `lang`: `full`, and `short` for a narrow log; `open` for the link to the supervisor's
-     conversation. The badge reads as an instruction the supervisor gave this conversation, and the title is shown as
-     it is. */
-  function badgeWords(lang, title) {
-    const name = String(title || '').trim();
-    if (lang === 'zh') {
-      return { full: name ? `主管「${name}」的指示` : '主管的指示', short: name || '主管', open: '打开主管对话 ↗',
-        tip: `${name ? `主管「${name}」` : '主管'}给这个对话的指示，点击打开主管对话` };
-    }
-    return { full: name ? `Instruction from supervisor ${name}` : 'Instruction from a supervisor', short: name || 'Supervisor',
-      open: 'Open the supervisor ↗', tip: `An instruction from ${name ? `supervisor ${name}` : 'a supervisor'} to this conversation. Click to open the supervisor's conversation.` };
-  }
-
   /* The changes between the conversation lists `before` and `after` that matter to the links in replies. `keys`
      holds the `<sourceId>:<sessionId>` of each conversation added, removed, or changed in its title, agent, folder or
      last activity; `words` holds the lower-case strings that may now make or unmake a link in a reply's text: the
@@ -424,10 +411,54 @@
   function senderName(s, titles) {
     if (!s) return '';
     const one = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+    /* A subagent of this conversation and a `claude --bg` session it started go by the names the view model gives them. */
+    if (s.kind === 'subagent' || s.kind === 'job') return one(s.title);
     const listed = s.sessionId && titles && typeof titles.get === 'function' ? one(titles.get(`${s.sourceId}:${String(s.sessionId).toLowerCase()}`)) : '';
     if (listed) return listed;
     const own = one(s.title);
     return own && (s.nameOnly || !s.sessionId) && !own.startsWith('@') ? `@${own}` : own;
+  }
+
+  /* The language of the words around a message's sender and its supervisor, as agentTower.chat.supervisorBadgeLanguage
+     chooses it (badgeLanguage): 'en', 'zh', or 'zh-tw' where VS Code's display language is Traditional Chinese, as the
+     plan bar tells them apart (planLanguage). */
+  function relayLanguage(mode, ui) {
+    const lang = planLanguage(mode, ui);
+    return lang === 'en' ? 'en' : /^zh[-_](tw|hk|mo|hant)\b/i.test(lang) ? 'zh-tw' : 'zh';
+  }
+  /* The small words beside a message a supervisor passed on for the user, which is the user's: `pre`, the supervisor's
+     `name` and `post`, `full` all of them, and `tip` for the name, which opens the supervisor's conversation. */
+  function relayWords(lang, title) {
+    const name = String(title || '').replace(/\s+/g, ' ').trim();
+    const w = lang === 'zh-tw' ? { pre: '經 ', post: ' 轉達', none: '經主管轉達', tip: '點擊打開主管的對話' }
+      : lang === 'zh' ? { pre: '经 ', post: ' 转达', none: '经主管转达', tip: '点击打开主管的对话' }
+        : { pre: 'Relayed by ', post: '', none: 'Relayed by the supervisor', tip: "Click to open the supervisor's conversation." };
+    return name ? { pre: w.pre, name, post: w.post, full: `${w.pre}${name}${w.post}`, tip: w.tip } : { pre: w.none, name: '', post: '', full: w.none, tip: w.tip };
+  }
+  /* What the name of a message's sender says beside it, in `lang` (relayLanguage): '' for another conversation, which
+     its name says, else what the sender is to this conversation. `supervisor` says the sender supervises it. */
+  function speakerTag(lang, s, supervisor) {
+    const zh = lang === 'zh' || lang === 'zh-tw';
+    const tw = lang === 'zh-tw';
+    if (s && s.kind === 'subagent') return zh ? (tw ? '子代理' : '子 agent') : 'subagent';
+    if (s && s.kind === 'job') return zh ? (tw ? '背景作業' : '后台作业') : 'background job';
+    if (supervisor) return zh ? (tw ? '主管 · 不是你的話' : '主管 · 不是你的话') : 'supervisor · not from you';
+    if (s && s.handoff) return zh ? (tw ? '轉交' : '转交') : 'handoff';
+    return '';
+  }
+  /* The hover of a sender's name: what a click on it does. */
+  function speakerTip(lang, s, supervisor) {
+    const zh = lang === 'zh' || lang === 'zh-tw';
+    const tw = lang === 'zh-tw';
+    if (s && s.kind === 'subagent') return zh ? (tw ? '點擊顯示它的卡片' : '点击显示它的卡片') : 'Click to show its card.';
+    if (s && s.kind === 'job') return zh ? (tw ? '點擊在 agent map 裡顯示它' : '点击在 agent map 里显示它') : 'Click to show it on the agent map.';
+    if (s && !s.sessionId) return 'Sent from another Claude Code session with SendMessage';
+    return senderWords(zh ? 'zh' : 'en', '', supervisor).tip;
+  }
+  /* The letter a sender's round mark shows: the first letter or digit of its name, in capitals, '?' for none. */
+  function speakerInitial(name) {
+    const m = /[\p{L}\p{N}]/u.exec(String(name || ''));
+    return m ? m[0].toLocaleUpperCase() : '?';
   }
 
   /* The lines of a permission request, as Claude Code lays one out: the question naming the tool, the call on a line
@@ -1259,8 +1290,8 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
-    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
+    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial };
 }));
 
 (function () {
@@ -1416,6 +1447,9 @@
   let skew = 0;
   let supBadge = { mode: 'auto', ui: '' };
   const supLang = () => P.badgeLanguage(supBadge.mode, supBadge.ui);
+  /* The words around a message's sender and its supervisor, in the same language with Traditional Chinese apart. */
+  const relayLang = () => P.relayLanguage(supBadge.mode, supBadge.ui);
+  const LANG_TAGS = Object.freeze({ en: 'en', zh: 'zh-CN', 'zh-tw': 'zh-TW' });
   const planLang = () => P.planLanguage(supBadge.mode, supBadge.ui);
   let ticker = null;
   let frame = 0;
@@ -3039,15 +3073,39 @@
     entry.body = el('div', 'aside-text');
     entry.el.append(summary, entry.body);
   }
+  /* A line of the program's (`system`: a notice, a task's end) is drawn as a group chat draws its own lines, small and
+     grey in the middle of the log, and opens to the message as it came (`raw`). */
   function fillAside(entry, item) {
+    entry.el.classList.toggle('sys-line', item.system === true);
     stampIn(entry.time, item);
     put(entry.label, O.asideLine(item));
-    put(entry.body, item.text || '');
+    put(entry.body, item.system === true && item.raw ? item.raw : item.text || '');
   }
-  /* A notice's words, with the time and the delay after the turn's message in front of one that has an `origin`. */
+  /* A notice's words, with the time and the delay after the turn's message in front of one that has an `origin`; a line
+     of the program's in the middle of the log, opening to the message as it came where that says more. */
   function fillNotice(entry, item) {
-    const time = P.noticeInto(entry.el, item, stamp);
+    if (item.system !== true) {
+      if (entry.sys) { entry.sys = null; entry.el.replaceChildren(); }
+      const time = P.noticeInto(entry.el, item, stamp);
+      if (time) stampIn(time, item);
+      return;
+    }
+    if (!entry.sys) {
+      const details = el('details', 'sys-fold');
+      const line = el('summary', 'sys-words');
+      const raw = el('div', 'sys-raw');
+      details.append(line, raw);
+      entry.el.replaceChildren(details);
+      entry.sys = { details, line, raw };
+    }
+    entry.el.classList.add('sys-line');
+    const time = P.noticeInto(entry.sys.line, item, stamp);
     if (time) stampIn(time, item);
+    const raw = String(item.raw || '').trim();
+    const more = !!raw && raw !== String(item.text || '').trim();
+    entry.sys.details.classList.toggle('sys-plain', !more);
+    put(entry.sys.raw, more ? raw : '');
+    if (!more) entry.sys.details.open = false;
   }
 
   /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */
@@ -3932,35 +3990,31 @@
     host.markBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     host.markBtn.title = on ? 'Remove the bookmark' : 'Bookmark the reply; your bookmarks are listed with your messages';
   }
-  /* A narrow log shows only the badge's compass and name, and a click on the badge opens the conversation. */
+  /* A message a supervisor passed on for the user is drawn as the user's own, with small words under it naming the
+     supervisor (P.relayWords), whose name opens the supervisor's conversation. */
   function paintSupervisor(entry) {
     const sup = entry.item && entry.item.supervisor;
     if (!sup) return;
     if (!entry.sup) {
-      const box = el('span', 'sup-from');
-      const badge = el('button', 'sup-badge');
-      badge.type = 'button';
-      const full = el('span', 'sup-full'), short = el('span', 'sup-short');
-      badge.append(compass(), full, short);
-      const open = el('button', 'sup-open');
-      open.type = 'button';
-      box.append(badge, open);
-      entry.meta.appendChild(box);
-      entry.sup = { box, badge, full, short, open };
+      const box = el('div', 'relay-by');
+      const pre = el('span', 'relay-pre'), name = el('a', 'relay-name'), post = el('span', 'relay-post');
+      name.href = '#';
+      box.append(pre, name, post);
+      entry.box.after(box);
+      entry.sup = { box, pre, name, post };
     }
-    const lang = supLang();
-    const w = P.badgeWords(lang, sup.title);
-    const s = entry.sup;
-    s.box.dataset.source = sup.sourceId || '';
-    s.box.dataset.session = sup.sessionId;
-    s.box.dataset.title = sup.title || '';
-    s.box.lang = lang === 'zh' ? 'zh-CN' : 'en';
-    s.full.textContent = w.full;
-    s.short.textContent = w.short;
-    s.open.textContent = w.open;
-    s.badge.title = w.tip;
-    s.open.title = w.tip;
-    s.badge.setAttribute('aria-label', w.tip);
+    const lang = relayLang();
+    const w = P.relayWords(lang, P.senderName(sup, titleBy) || sup.title);
+    const r = entry.sup;
+    r.box.lang = LANG_TAGS[lang];
+    r.pre.textContent = w.pre;
+    r.name.textContent = w.name;
+    r.post.textContent = w.post;
+    r.name.hidden = !w.name;
+    r.name.dataset.source = sup.sourceId || '';
+    r.name.dataset.session = sup.sessionId;
+    r.name.dataset.title = sup.title || '';
+    r.name.title = w.tip;
   }
   function paintSupervisors() {
     for (const entry of nodes.values()) if (entry.sup || (entry.item && entry.item.supervisor)) paintSupervisor(entry);
@@ -3981,44 +4035,84 @@
     const color = sup ? '' : colorOf(s);
     if (color) node.dataset.peerColor = color; else delete node.dataset.peerColor;
   }
-  /* The label above a message another conversation sent: "Message from <title>", or a supervisor's own words, in the
-     language of the supervisor's badge. */
+  /* A message someone other than the user sent, as one member's message in a group chat: a round mark with the first
+     letter of the sender's name in its colour, then above the words the name, what the sender is to this conversation
+     (P.speakerTag) and the time it came. The name opens the sender's conversation, or for a subagent its card and for a
+     `claude --bg` session its row on the agent map. */
   function paintSender(entry) {
     const s = entry.item && entry.item.sender;
     if (!s) return;
     if (!entry.peer) {
       const box = el('span', 'peer-from');
-      const pre = el('span', 'peer-pre'), name = el('a', 'peer-name'), post = el('span', 'peer-post');
-      name.href = '#';
-      box.append(pre, name, post);
-      entry.meta.appendChild(box);
-      entry.peer = { box, pre, name, post };
+      const name = el('a', 'peer-name'), tag = el('span', 'peer-tag');
+      box.append(name, tag);
+      const mark = el('span', 'peer-mark');
+      mark.setAttribute('aria-hidden', 'true');
+      entry.el.prepend(mark);
+      entry.box.before(entry.meta);
+      entry.meta.prepend(box);
+      entry.peer = { box, name, tag, mark };
     }
-    const lang = supLang();
-    const w = P.senderWords(lang, senderTitle(s), supervises(s));
+    const lang = relayLang();
+    const sup = supervises(s);
+    const title = senderTitle(s);
     const p = entry.peer;
-    p.box.lang = lang === 'zh' ? 'zh-CN' : 'en';
-    p.pre.textContent = w.pre;
-    p.name.textContent = w.name;
-    p.post.textContent = w.post;
-    p.name.dataset.source = s.sourceId;
-    p.name.dataset.session = s.sessionId;
+    p.box.lang = LANG_TAGS[lang];
+    p.name.textContent = title || '?';
+    p.tag.textContent = P.speakerTag(lang, s, sup);
+    p.tag.hidden = !p.tag.textContent;
+    p.mark.textContent = P.speakerInitial(title);
+    p.box.title = P.senderWords(lang === 'en' ? 'en' : 'zh', title, sup).full;
+    p.name.dataset.source = s.sourceId || '';
+    p.name.dataset.session = s.sessionId || '';
+    if (s.kind) p.name.dataset.kind = s.kind; else delete p.name.dataset.kind;
+    if (s.toolId) p.name.dataset.tool = s.toolId; else delete p.name.dataset.tool;
+    if (s.job) p.name.dataset.job = s.job; else delete p.name.dataset.job;
     /* A message Claude Code's SendMessage brought names its sender but no session to open, so its name is no link. */
-    if (s.sessionId) { p.name.setAttribute('href', '#'); p.name.title = w.tip; }
-    else { p.name.removeAttribute('href'); p.name.title = 'Sent from another Claude Code session with SendMessage'; }
+    if (s.sessionId || s.kind === 'subagent' || s.kind === 'job') p.name.setAttribute('href', '#'); else p.name.removeAttribute('href');
+    p.name.title = P.speakerTip(lang, s, sup);
     markSender(entry.el, s);
   }
   /* A sender's title (P.senderName); a message Claude Code's SendMessage brought may name none. */
   const senderTitle = (s) => P.senderName(s, titleBy) || (s && !s.sessionId ? 'another Claude Code session' : '');
-  /* Whether another conversation's message shows only its first line (`peerOpen` false, as it first comes), and its ›. */
-  function paintPeerFold(entry, toggle) {
-    const open = entry.peerOpen === true;
-    entry.el.classList.toggle('peer-shut', !open);
-    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    toggle.title = open ? 'Show only its first line' : 'Show the whole message';
+  /* The card of the subagent whose message `name` (a sender's name, chat.js paintSender) heads: the call that started
+     it, by its id where the message names it, else the latest call or subagent card of its title; shown and lit as the
+     agent map shows a row. With none in the log, the subagent's details on the agent map, where it has them. */
+  function showSubagent(name) {
+    const toolId = name.dataset.tool || '';
+    const title = name.textContent;
+    let found = null;
+    for (const e of nodes.values()) {
+      const it = e.item;
+      if (!it || (it.kind !== 'tool' && it.kind !== 'subagent')) continue;
+      if (toolId ? it.toolId === toolId : (it.child && it.child.title === title) || (it.kind === 'subagent' && it.title === title) || (it.prompt != null && it.summary === title)) found = e;
+    }
+    if (found) {
+      if ((subView === 'main' && found.share) || !C.subagentShown(found.item, subView)) setSubView('all');
+      jumpTo(found);
+      if (found.childC && found.childC.details) found.childC.details.open = true;
+      return;
+    }
+    const sub = agentMap ? listOf(agentMap.subagents).find((x) => x.title === title) : null;
+    if (sub) { bgEl.open = true; showDetail(sub.key); }
+  }
+  /* The row of the `claude --bg` session `job` on the agent map, opened and lit. */
+  function showJob(job) {
+    const one = agentMap ? listOf(agentMap.sessions).find((x) => String(x.id) === job) : null;
+    bgEl.open = true;
+    if (mapDetail) showDetail('');
+    const row = one ? [...bgList.querySelectorAll('.map-fold')].find((d) => d.dataset.key === one.key) : null;
+    if (!row) return;
+    row.open = true;
+    const list = bgList.querySelector('.map-body');
+    if (list) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - 8;
+    row.classList.add('flash');
+    setTimeout(() => row.classList.remove('flash'), 1200);
   }
   function paintSenders() {
     for (const entry of nodes.values()) if (entry.item && entry.item.sender) paintSender(entry);
+    /* A supervisor renamed since goes by its name now. */
+    for (const entry of nodes.values()) if (entry.sup) paintSupervisor(entry);
     if (head) paintQueued(head);
     if (view.pin) schedulePin();
   }
@@ -4075,35 +4169,15 @@
           entry.body.replaceChildren(...P.supervisorParts(item.text).map((part) => (part.own ? el('span', 'sup-own', part.text) : document.createTextNode(part.text))));
         } else {
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
-          const inline = (s) => s.split(/(`[^`\n]+`)/).filter(Boolean)
-            .map((part) => (/^`[^`\n]+`$/.test(part) ? el('code', '', part.slice(1, -1)) : document.createTextNode(part)));
-          /* Another conversation's message folds to its first line with › after it, as Claude Code Plus draws it; ›
-             opens the rest, which waits from the first line break on in a part of its own that the fold hides. */
-          if (item.sender) {
-            const whole = String(item.text || '');
-            const cut = whole.indexOf('\n');
-            const text = el('span', 'peer-text');
-            const first = el('span', 'peer-first');
-            first.append(...inline(cut < 0 ? whole : whole.slice(0, cut)));
-            text.append(first);
-            if (cut >= 0) {
-              const rest = el('span', 'peer-rest');
-              rest.append(...inline(whole.slice(cut)));
-              text.append(rest);
-            }
-            const toggle = el('button', 'peer-toggle');
-            toggle.type = 'button';
-            toggle.append(icon('chevron-right'));
-            entry.body.replaceChildren(text, toggle);
-            paintPeerFold(entry, toggle);
-          } else {
-            entry.body.replaceChildren(...inline(String(item.text || '')));
-            entry.el.classList.remove('peer-shut');
-          }
+          /* Its words as the user's are drawn, with a long one folded as theirs is (paintFold). */
+          entry.body.replaceChildren(...String(item.text || '').split(/(`[^`\n]+`)/).filter(Boolean)
+            .map((part) => (/^`[^`\n]+`$/.test(part) ? el('code', '', part.slice(1, -1)) : document.createTextNode(part))));
         }
         if (item.sender) paintSender(entry);
         else if (entry.peer) {
           entry.peer.box.remove();
+          entry.peer.mark.remove();
+          entry.clip.prepend(entry.meta);
           entry.peer = null;
           entry.el.classList.remove('peer-sup');
           delete entry.el.dataset.peerColor;
@@ -5777,9 +5851,8 @@
       text.title = words;
       row.append(el('span', 'chip-label', 'Queued'));
       if (q.supervisor) {
-        const w = P.badgeWords(supLang(), q.supervisor.title);
-        const from = el('span', 'chip-from');
-        from.append(compass(), document.createTextNode(` ${w.short}`));
+        const w = P.relayWords(relayLang(), P.senderName(q.supervisor, titleBy) || q.supervisor.title);
+        const from = el('span', 'chip-from', w.full);
         from.title = w.full;
         row.append(from);
       } else if (q.sender) {
@@ -8284,23 +8357,15 @@
     const peer = target.closest('a.peer-name');
     if (peer) {
       e.preventDefault();
-      if (peer.dataset.session) api.postMessage({ type: 'openConversation', sourceId: peer.dataset.source || '', sessionId: peer.dataset.session });
+      if (peer.dataset.kind === 'subagent') showSubagent(peer);
+      else if (peer.dataset.kind === 'job') showJob(peer.dataset.job || '');
+      else if (peer.dataset.session) api.postMessage({ type: 'openConversation', sourceId: peer.dataset.source || '', sessionId: peer.dataset.session });
       return;
     }
-    /* › on another conversation's message opens the rest of it, and closes it again. */
-    const peerToggle = target.closest('button.peer-toggle');
-    const peerEntry = peerToggle && foldOf.get(peerToggle.closest('.bubble'));
-    if (peerEntry) {
-      peerEntry.peerOpen = !peerEntry.peerOpen;
-      paintPeerFold(peerEntry, peerToggle);
-      paintFold(peerEntry);
-      return;
-    }
-    const sup = target.closest('.sup-badge, .sup-open');
-    const from = sup && sup.closest('.sup-from');
-    if (from && from.dataset.session) {
+    const relay = target.closest('a.relay-name');
+    if (relay) {
       e.preventDefault();
-      api.postMessage({ type: 'openSupervisor', sourceId: from.dataset.source || '', sessionId: from.dataset.session, title: from.dataset.title || '' });
+      if (relay.dataset.session) api.postMessage({ type: 'openSupervisor', sourceId: relay.dataset.source || '', sessionId: relay.dataset.session, title: relay.dataset.title || '' });
       return;
     }
     const att = target.closest('.att-card');

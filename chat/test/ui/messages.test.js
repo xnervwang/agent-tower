@@ -263,14 +263,16 @@ test("the conversation's latest-reply file leaves a message from another Claude 
   assert.deepEqual([r.body().said.map((x) => x.text), r.body().lastUserAt], [['Mine.'], 1]);
 });
 
-test("another conversation's message folds to its first line with › after it, which opens the rest, as Claude Code Plus draws it", () => {
+test("another conversation's message shows all its words, as one member's message in a group chat, a long one folded as yours are", () => {
   const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
-  assert.match(PAGE, /if \(item\.sender\) \{[\s\S]{0,200}const text = el\('span', 'peer-text'\);[\s\S]{0,400}const toggle = el\('button', 'peer-toggle'\);[\s\S]{0,200}entry\.body\.replaceChildren\(text, toggle\);\n\s*paintPeerFold\(entry, toggle\);/);
-  assert.match(PAGE, /function paintPeerFold\(entry, toggle\) \{\n\s*const open = entry\.peerOpen === true;\n\s*entry\.el\.classList\.toggle\('peer-shut', !open\);/);
-  assert.match(PAGE, /const peerToggle = target\.closest\('button\.peer-toggle'\);[\s\S]{0,200}peerEntry\.peerOpen = !peerEntry\.peerOpen;\n\s*paintPeerFold\(peerEntry, peerToggle\);/);
-  assert.match(CSS, /\.msg\.user\.peer\.peer-shut \.peer-text \{\n\s*min-width: 0;\n\s*overflow: hidden;\n\s*white-space: nowrap;\n\s*text-overflow: ellipsis;/);
-  assert.match(CSS, /\.msg\.user\.peer:not\(\.peer-shut\) button\.peer-toggle \.codicon \{\n\s*transform: rotate\(90deg\);/);
+  assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.String\(item\.text \|\| ''\)\.split\(\/\(`\[\^`\\n\]\+`\)\/\)/, 'its words as the user\'s are drawn');
+  assert.doesNotMatch(PAGE, /peer-toggle|peerOpen|peer-shut/, 'with no fold to its first line');
+  assert.doesNotMatch(CSS, /peer-toggle|peer-shut/);
+  assert.match(PAGE, /const mark = el\('span', 'peer-mark'\);[\s\S]{0,120}entry\.el\.prepend\(mark\);\n\s*entry\.box\.before\(entry\.meta\);\n\s*entry\.meta\.prepend\(box\);/,
+    'a round mark at its left, and its name and time over the words');
+  assert.match(CSS, /#log \.msg\.user\.peer \.user-box \{[^}]*width: fit-content;[^}]*background: var\(--peer-bg\);[^}]*border-radius: 3px 10px 10px 10px;/, 'in a grey bubble as wide as its words');
+  assert.match(CSS, /#log \.msg\.user\.peer > \.peer-mark \{[^}]*background: var\(--peer-bar, var\(--vscode-descriptionForeground\)\);[^}]*border-radius: 50%;/, 'the mark in the sender\'s colour');
 });
 
 test('Show more on a folded message is in sight without the pointer on it, as on Claude Code Plus', () => {

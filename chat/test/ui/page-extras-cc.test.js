@@ -235,7 +235,7 @@ test('the panel sends the colour with the view, checked, and the extension sends
 
 test("the page colours your messages' words and their pinned copy with it, and keeps the theme's colour without it", () => {
   assert.match(PAGE, /\} else if \(m\.type === 'userColor'\) \{[\s\S]{0,160}const color = P\.ownColor\(m\.color\);\n\s*if \(color\) document\.body\.style\.setProperty\('--own-text', color\);\n\s*else document\.body\.style\.removeProperty\('--own-text'\);/);
-  assert.match(rule('.msg.user:not(.supervisor):not(.peer) .bubble, #pinned:not(.supervisor):not(.peer) .pinned-text'),
-    /color: var\(--own-text, var\(--vscode-foreground\)\);/, "a supervisor's or another conversation's message keeps its own");
+  assert.match(rule('.msg.user:not(.peer) .bubble, #pinned:not(.peer) .pinned-text'),
+    /color: var\(--own-text, var\(--vscode-foreground\)\);/, "a message a supervisor passed on for you is yours too; another conversation's keeps its own");
   assert.match(rule('.msg.user .user-box'), /color: var\(--vscode-foreground\);/, 'which is the colour the words have without the setting');
 });
