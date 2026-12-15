@@ -571,9 +571,10 @@
  *                    level the turn runs at; Claude Code gives the one its program applies when none was chosen, and
  *                    a turn that has to start the program comes once the program has said both, or after a short
  *                    wait without them. Claude Code's unsolicited turn says what began it, when the program says, as
- *                    `origin`: 'task-notification' (a background task ended), 'subagent-report', 'peer' (another
- *                    conversation's message), 'scheduled' (a scheduled prompt) or 'event' (an event from outside
- *                    the conversation: a channel's message, a timer, a check-in), the `origin` of the synthetic
+ *                    `origin`: 'task-notification' (a background task ended), 'subagent-report', 'subagent-message' (what
+ *                    a subagent sent while it ran), 'peer' (another conversation's message), 'scheduled' (a scheduled
+ *                    prompt) or 'event' (an event from outside the conversation: a channel's message, a timer, a
+ *                    check-in), the `origin` of the synthetic
  *                    userMessage that follows.
  *   userMessage      `synthetic: true` says a plugin added the text for the model: a work-plan line, a turn-end
  *                    note. `attachments` names what was sent with the text. A replayed one carries `messageId`, the
@@ -729,8 +730,9 @@
  *                    `detail` { reason, prompt }, `prompt` the message as it was sent, for a page to give back.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true,
- *     origin?: 'task-notification' | 'subagent-report' | 'peer' | 'scheduled' | 'event' } |
- *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string, goal?: true } |
+ *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event' } |
+ *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string,
+ *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string, goal?: true } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number } |

@@ -100,8 +100,13 @@
  * SendMessage tool comes in an envelope (crossSessionOf) and is drawn the same way, with `sourceId` 'claude-code', the
  * name the envelope gives as `title` and an empty `sessionId`, since the envelope names no conversation that could be
  * opened; `text` is what the envelope holds. When the Claude engine names the sending session (`fromSession`), that is
- * the `sessionId`, and `nameOnly` says the title is only Claude Code's name for it. head().byMessage is true while the latest turn has such a
- * message or a supervisor's notice or hand-off (src/notices.js) and nothing the user typed; the page then plays no
+ * the `sessionId`, and `nameOnly` says the title is only Claude Code's name for it. A hand-off a conversation passed to
+ * its supervisor (handoffOf) is drawn the same way, as what that conversation wrote, its sender carrying `handoff`. So
+ * is what a subagent of this conversation said, its report or what it sent while it ran (origin 'subagent-report' or
+ * 'subagent-message', without the <agent-message> envelope, or a task's end that brings a result), its sender
+ * { kind: 'subagent', title, toolId? } naming the call that started it where that is known (the engine's `agentId`), and what a `claude --bg` session handed back in a notice of Agent Tower's (jobResults), its
+ * sender { kind: 'job', title, job }; neither names a conversation. head().byMessage is true while the latest turn has
+ * such a message or a supervisor's notice or hand-off (src/notices.js) and nothing the user typed; the page then plays no
  * chime when the turn ends. A turn the agent started by itself after background work carries on what it was asked to
  * do, so it ends with a chime for every agent; one a scheduled prompt, another conversation's message or a subagent's
  * report started (turnStart's `origin`, QUIET_ORIGINS) does not. head().quietEnd is true
@@ -111,11 +116,10 @@
  *
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself, and
- * `origin` 'task-notification'), or an aside that opens to the result when a subagent's notice has one (`<result>`),
- * not a user item, and leaves whose turn it is as it was. A message the engine marks
- * `synthetic` with an `origin` is drawn as the Claude Code panel draws it (originMessage): a background task's end as
- * that line, a subagent's report as an aside that opens to the report, a scheduled prompt as a user item with `wakeup`
- * and what fired it, and another conversation's message as a message from it. Whichever follows the turn's own line
+ * `origin` 'task-notification'), after the subagent's message when its notice has a result (`<result>`), and leaves whose
+ * turn it is as it was. A message the engine marks `synthetic` with an `origin` is drawn as what it is (originMessage):
+ * a background task's end as that line, a subagent's report as the subagent's message, a scheduled prompt as a user
+ * item with `wakeup` and what fired it, and another conversation's message as a message from it. Whichever follows the turn's own line
  * takes its place. The page puts the time in front of a notice that has an `origin`.
  *
  * The replay of a long transcript holds only its latest turns and begins with { type: 'earlierHistory', before }: the
@@ -125,8 +129,10 @@
  *
  * Two kinds of synthetic message are drawn rather than dropped, each as an `aside` item { label, text } that the page
  * folds to one line: a hook's feedback that makes the agent carry on (`hook: true`), and a notice Agent Tower sent the
- * agent about work the conversation left running (NOTICE_HEAD). Neither is the user's, so neither changes whose turn it
- * is or leaves the queue. A message a scheduled wake-up sent (WAKEUP_LINE) is a user item with `wakeup: true` and the
+ * agent about work the conversation left running (NOTICE_HEAD), past what it tells of a `claude --bg` session's result.
+ * Neither is the user's, so neither changes whose turn it is or leaves the queue. A notice, from Agent Tower or from a
+ * supervisor's extension, and a task's end carry `system: true` and `raw`, the message as it came: they are the
+ * program's, and the page draws them apart from anyone's message, opening to `raw`. A message a scheduled wake-up sent (WAKEUP_LINE) is a user item with `wakeup: true` and the
  * prompt as its text, and the turn it starts is not the user's: it ends without a chime, as one another conversation
  * started does, unless the user also wrote in it. Claude Code's scheduled prompt is a user item with `wakeup: true` too,
  * and `fired`, the panel's words for what fired it; its turn is not the user's either.
@@ -172,16 +178,17 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
 const ORIGIN_NOTES = Object.freeze({
   'task-notification': (agent) => `${agent} started this turn on its own: a background task finished.`,
   'subagent-report': (agent) => `${agent} started this turn on its own: a subagent handed back its report.`,
+  'subagent-message': (agent) => `${agent} started this turn on its own, for a message from one of its subagents.`,
   peer: (agent) => `${agent} started this turn on its own, for a message from another conversation.`,
   scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
   event: (agent) => `${agent} started this turn on its own, for an event from outside the conversation.`,
 });
 /* The origins of a turn the agent began that end without a chime, as Claude Code Plus plays none for them: a scheduled
-   prompt, another conversation's message, a subagent's report, an event from outside the conversation (a channel's
-   message, a timer or a check-in Claude Code tells the model of) and a notice Agent Tower sent ('notice',
-   NOTICE_HEAD), whose turn has no line of its own: the notice's folded row says what began it. One a background task's
-   end began chimes. */
-const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report', 'event', 'notice']);
+   prompt, another conversation's message, a subagent's report or what it sent while it ran, an event from outside the
+   conversation (a channel's message, a timer or a check-in Claude Code tells the model of) and a notice Agent Tower sent
+   ('notice', NOTICE_HEAD), whose turn has no line of its own: the notice's folded row says what began it. One a
+   background task's end began chimes. */
+const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report', 'subagent-message', 'event', 'notice']);
 const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
   : Object.prototype.hasOwnProperty.call(OWN_TURN_NOTES, engine) ? OWN_TURN_NOTES[engine] : OWN_TURN_NOTES.opencode);
 /* What fired a scheduled prompt, by its `wakeup`, in the Claude Code panel's words: the wake-up a ScheduleWakeup call
@@ -264,15 +271,26 @@ function crossSessionOf(text) {
   return { sourceId: 'claude-code', sessionId: '', title: attrOf(m[1], 'from-name').replace(/\s+/g, ' ').trim().slice(0, 200), body: m[2] };
 }
 
-/* Claude Code tells the model of a background task that ended in a message of its own: { summary, status, result } of
-   it, `result` being what a subagent answered ('' for none). */
+/* What a subagent sent this conversation while it ran (Claude Code's SendMessage to the main conversation), as Claude
+   Code puts it in the conversation: an envelope, after a line saying what it is when it began a turn, and Claude Code's
+   own words for the model after the envelope. Only the words inside the envelope are the message; text with no envelope
+   is the message as it is. */
+const AGENT_MESSAGE = /^\s*(?:Another Claude session sent a message:[ \t]*\r?\n)?<agent-message\b([^>]*)>\r?\n?([\s\S]*?)\r?\n?<\/agent-message>/;
+function agentMessageOf(text) {
+  const m = AGENT_MESSAGE.exec(typeof text === 'string' ? text : '');
+  return m ? m[2] : String(text || '');
+}
+
+/* Claude Code tells the model of a background task that ended in a message of its own: { summary, status, result,
+   toolId } of it, `result` being what a subagent answered ('' for none) and `toolId` the call that started the task
+   ('' when the message names none). */
 const TASK_NOTICE = /^\s*<task-notification>([\s\S]*?)(?:<\/task-notification>|$)/;
 function taskNoticeOf(text) {
   const m = TASK_NOTICE.exec(typeof text === 'string' ? text : '');
   if (!m) return null;
   const tag = (name) => { const t = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(m[1]); return t ? t[1].replace(/\s+/g, ' ').trim().slice(0, 300) : ''; };
   const result = /<result>([\s\S]*?)<\/result>/.exec(m[1]);
-  return { summary: tag('summary'), status: tag('status'), result: result ? clip(result[1].trim()) : '' };
+  return { summary: tag('summary'), status: tag('status'), result: result ? clip(result[1].trim()) : '', toolId: tag('tool-use-id') };
 }
 /* The parts the Claude Code panel draws a task's end in, from the summary Claude Code gives and its status: a subagent's
    ('Agent "…" finished') or a background command's ('Background command "…" completed (exit code 0)', or failed with
@@ -289,24 +307,26 @@ function taskLineOf(task) {
   if (c[2] && task.status === 'failed') return { kind: 'Command', name: c[1], end: `Exit code ${c[2]}`, failed: true };
   return !c[2] && task.status === 'completed' ? { kind: 'Command', name: c[1], end: 'Finished', failed: false } : null;
 }
-/* The row of a task's end: an aside that opens to what the subagent answered when the notice has it, as the Claude Code
-   panel's row of a subagent's end opens to its result, else an info line, with its parts (`task`) when it has them. */
-const taskRow = (task, line) => (task && task.result ? { kind: 'aside', label: line, text: task.result }
-  : { kind: 'notice', level: 'info', text: line, unsolicited: true, ...(taskLineOf(task) ? { task: taskLineOf(task) } : {}) });
-/* The rows of a task's end: a subagent's that brings its report is two, as Claude Code Plus draws it, its report as an
-   aside ("Report from “…”") and its end as its line; any other is its one row (taskRow). */
-function taskRows(task, line) {
+/* A name on one line, at most 200 characters. */
+const nameOf = (t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+/* The sender of what a subagent of this conversation said: `kind` 'subagent', its title, and `toolId`, the call that
+   started it, when that is known. It names no conversation. */
+const subagentSender = (title, toolId) => ({ kind: 'subagent', sourceId: '', sessionId: '', title: nameOf(title) || 'Subagent',
+  ...(typeof toolId === 'string' && toolId ? { toolId } : {}) });
+/* The rows of a task's end: its end as a line the page draws as the program's (`system`, with `raw`, the notice as it
+   came), after what the subagent answered when the notice has it, as a message of the subagent's (a user item with its
+   `sender`). */
+function taskRows(task, line, raw) {
   const parts = taskLineOf(task);
-  if (task && task.result && parts && parts.kind === 'Agent') {
-    return [{ kind: 'aside', label: `Report from “${parts.name}”`, text: task.result }, { kind: 'notice', level: 'info', text: line, unsolicited: true, task: parts }];
-  }
-  return [taskRow(task, line)];
+  const end = { kind: 'notice', level: 'info', text: line, unsolicited: true, system: true, ...(raw ? { raw } : {}), ...(parts ? { task: parts } : {}) };
+  if (!task || !task.result) return [end];
+  return [{ kind: 'user', text: task.result, sender: subagentSender(parts && parts.kind === 'Agent' ? parts.name : '', task.toolId) }, end];
 }
 /* Appends a task's end (taskRows) to the turn in progress or, before any, to what the next turn takes, `by` saying
    whose that turn is. */
-function addTaskRows(s, task, line, at, by) {
+function addTaskRows(s, task, line, at, by, raw) {
   const turn = s.turn ? s.turn.id : null;
-  for (const row of taskRows(task, line)) {
+  for (const row of taskRows(task, line, raw)) {
     const r = append({ ...s, lastAt: at }, { ...row, turn, at, origin: 'task-notification' });
     s = s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
   }
@@ -321,6 +341,37 @@ function senderOf(text) {
   const t = typeof text === 'string' ? text : '';
   const m = messageLine.messageFrom(t);
   return m ? { sourceId: m.sourceId, sessionId: m.sessionId, title: m.title, body: m.body } : crossSessionOf(t);
+}
+
+/* A hand-off a conversation passed to its supervisor through Agent Tower (src/supervisors/relay.js handoffText): the
+   conversation it names, as a sender with `handoff`, and what that conversation wrote; null for any other text. */
+const HANDOFF = /^\s*Handoff from (?:"([^"\n]*)"|a conversation you (?:manage|lead)) \(([^)\s]+)\)/;
+const HANDOFF_WROTE = /What it wrote:\r?\n/;
+function handoffOf(text) {
+  const t = typeof text === 'string' ? text : '';
+  const m = HANDOFF.exec(t);
+  const wrote = m ? HANDOFF_WROTE.exec(t) : null;
+  const key = wrote ? supervisorLine.keyOf(m[2]) : '';
+  if (!key) return null;
+  const cut = key.indexOf(':');
+  return { sender: { sourceId: cut < 0 ? 'claude-code' : key.slice(0, cut), sessionId: cut < 0 ? key : key.slice(cut + 1),
+    title: nameOf(m[1]), handoff: true }, body: t.slice(wrote.index + wrote[0].length) };
+}
+
+/* What the `claude --bg` sessions a conversation started handed back, in the notice Agent Tower sends it of them
+   (src/engines/claude/notices.js sessionLine): `jobs`, [{ job, title, result }] for each that finished with a result,
+   `other`, whether the notice tells of anything more (a session that failed, stopped or waits, a command that ended),
+   and `rest`, the words of those other news lines. */
+const JOB_RESULT = /^- (?:"(.*?)" )?\(([^)\s]+)\) finished(?: at [^\n]*?)?\. Its result: (.+)$/;
+function jobResults(text) {
+  const jobs = [];
+  const rest = [];
+  for (const line of String(text || '').split('\n')) {
+    const m = JOB_RESULT.exec(line);
+    if (m && m[3].trim()) jobs.push({ job: m[2], title: nameOf(m[1]) || m[2], result: m[3].trim() });
+    else if (/^- /.test(line)) rest.push(line.slice(2).trim());
+  }
+  return { jobs, other: rest.length > 0, rest };
 }
 
 /* ---------- formatting, shared with the tests ---------- */
@@ -1021,9 +1072,12 @@ function toolItemOf(s, toolId) {
 }
 
 /* `since` is when the subagent was first heard of, `ended` when it first stopped running (0 while it runs). */
+/* A subagent as the page draws it. `events` are the changes of its state, [{ status, at }] oldest first, the latest
+   CHILD_EVENTS: Codex's page draws a row for each. */
+const CHILD_EVENTS = 20;
 function childView(c) {
   return { childId: c.childId, title: c.title, status: c.status, said: c.said || c.status, error: c.error, entries: c.entries, dropped: c.dropped, last: c.last,
-    since: c.since || 0, ended: c.ended || 0 };
+    since: c.since || 0, ended: c.ended || 0, events: c.events || [] };
 }
 
 function onSubagent(s, ev, at) {
@@ -1040,6 +1094,7 @@ function onSubagent(s, ev, at) {
     error: typeof ev.error === 'string' ? ev.error : before.error,
   };
   c.ended = c.status === 'running' ? 0 : before.ended || at;
+  if (!s.children[childId] || c.status !== before.status) c.events = [...(before.events || []), { status: c.status, at }].slice(-CHILD_EVENTS);
   /* `said`: the status its line in the log says. An end the agent's own page draws no line for (`noLine`, a Codex
      sub-agent stopped after its parent's turn was over) leaves it. */
   c.said = ev.noLine ? before.said || before.status : c.status;
@@ -1404,13 +1459,32 @@ function formContent(fields, values) {
 
 /* ---------- what is the agent's own, and synthetic messages worth a line ---------- */
 
-/* { label, text } for a synthetic message the page shows folded: a hook's feedback, or a notice Agent Tower sent the
-   agent; null for any other, such as a work-plan line a plugin added. */
+/* { label, text } for a synthetic message the page shows folded: a hook's feedback; null for any other, such as a
+   work-plan line a plugin added. */
 function asideOf(ev) {
   const text = String(ev.text || '');
   if (ev.hook === true) return text.trim() ? { label: 'Hook feedback', text: clip(text.trim()) } : null;
-  if (text.startsWith(NOTICE_HEAD)) return { label: 'Agent Tower notice', text: clip(text.slice(NOTICE_HEAD.length).trim()) };
   return null;
+}
+
+/* A notice Agent Tower sent the agent (NOTICE_HEAD): what a `claude --bg` session handed back is a message of that
+   session's (a user item whose `sender` has `kind` 'job', its title and its id), and the notice is a line the page
+   draws as the program's (`system`, with the notice as `raw`) when it tells of more than that, its line then saying
+   what else it tells of. */
+function agentTowerNotice(s, text, at) {
+  const { jobs, other, rest } = jobResults(text);
+  for (const j of jobs) s = addSpeech(s, { kind: 'job', sourceId: '', sessionId: '', title: j.title, job: j.job }, clip(j.result), at);
+  const words = jobs.length && other ? rest.join('\n') : text.slice(NOTICE_HEAD.length).trim();
+  if (other || !jobs.length) s = addAside(s, { label: 'Agent Tower notice', text: clip(words), system: true, raw: clip(text) }, at);
+  return s;
+}
+
+/* Appends a message of `sender`'s, not the user's, to the turn in progress or, before any, to what the next turn takes,
+   which is then not the user's unless the user also wrote in it. */
+function addSpeech(s, sender, text, at, more = {}) {
+  const r = append({ ...s, lastAt: at }, { kind: 'user', turn: s.turn ? s.turn.id : null, at, text, sender, ...more });
+  if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
+  return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose && s.loose.by === 'user' ? 'user' : 'message' } };
 }
 
 /* A notice Agent Tower sent the agent (NOTICE_HEAD) began the turn (origin 'notice'): the turn's own line, which says
@@ -1426,7 +1500,8 @@ function noticeBegan(s) {
 /* Appends an aside to the turn in progress or, before any, to what the next turn takes; whose turn it is stays. */
 function addAside(s, aside, at) {
   if (!aside) return s;
-  const r = append({ ...s, lastAt: at }, { kind: 'aside', turn: s.turn ? s.turn.id : null, at, label: aside.label, text: aside.text });
+  const r = append({ ...s, lastAt: at }, { kind: 'aside', turn: s.turn ? s.turn.id : null, at, label: aside.label, text: aside.text,
+    ...(aside.system ? { system: true, raw: aside.raw || aside.text } : {}) });
   return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
 }
 
@@ -1540,10 +1615,11 @@ function originMessage(s, ev, at) {
   if (ev.origin === 'task-notification') {
     const task = taskNoticeOf(text);
     const line = task ? taskNoticeText(task) : 'A background task ended.';
-    const rows = taskRows(task, line);
-    if (own && rows.length === 1 && rows[0].kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at, ...(rows[0].task ? { task: rows[0].task } : {}) }), lastAt: at };
+    const raw = clip(text.trim(), 4000);
+    const rows = taskRows(task, line, raw);
+    if (own && rows.length === 1 && rows[0].kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at, system: true, raw, ...(rows[0].task ? { task: rows[0].task } : {}) }), lastAt: at };
     if (own) s = replace(s, own.id, { hidden: true, own: false });
-    return addTaskRows(s, task, line, at, keptBy);
+    return addTaskRows(s, task, line, at, keptBy, raw);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
   /* An event from outside the conversation: its words fold under a line that says what it is. */
@@ -1552,12 +1628,11 @@ function originMessage(s, ev, at) {
     if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
     return placed(r, keptBy === 'user' ? 'user' : 'message');
   }
-  if (ev.origin === 'subagent-report') {
-    const label = from ? `Report from “${from}”` : 'Report from a subagent';
-    const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label, text: clip(text.trim()), origin: ev.origin });
-    if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
-    return placed(r, keptBy === 'user' ? 'user' : 'message');
-  }
+  /* A subagent's report, or what it sent this conversation while it ran, is a message of the subagent's; `agentId`,
+     where the engine gives it, is the call that started the subagent, the subagent's childId on the agent map. */
+  const agent = typeof ev.agentId === 'string' && ev.agentId ? ev.agentId : ev.fromTool;
+  if (ev.origin === 'subagent-report') return addSpeech(s, subagentSender(from, agent), clip(text.trim()), at, { origin: ev.origin });
+  if (ev.origin === 'subagent-message') return addSpeech(s, subagentSender(from, agent), clip(agentMessageOf(text).trim()), at, { origin: ev.origin });
   const messageId = typeof ev.messageId === 'string' && ev.messageId ? { messageId: ev.messageId } : {};
   if (ev.origin === 'scheduled') {
     const item = { kind: 'user', turn, at, text, wakeup: true, fired: WAKEUPS[ev.wakeup] || WAKEUP_ANY, ...messageId };
@@ -1605,7 +1680,8 @@ function reduce(s, ev, now) {
       if (ev.synthetic === true) {
         if (ev.hook === true && ev.origin === 'stop-hook') return hookWentOn(s, at);
         if (typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin]) return originMessage(s, ev, at);
-        return addAside(String(ev.text || '').startsWith(NOTICE_HEAD) ? noticeBegan(s) : s, asideOf(ev), at);
+        if (String(ev.text || '').startsWith(NOTICE_HEAD)) return agentTowerNotice(noticeBegan(s), String(ev.text), at);
+        return addAside(s, asideOf(ev), at);
       }
       const text = String(ev.text || '');
       let queued = s.queued;
@@ -1615,7 +1691,7 @@ function reduce(s, ev, now) {
       if (task) {
         /* The end of a background task, which Claude Code tells the model as a message: a line, and no change to whose
            turn it is. */
-        return addTaskRows({ ...s, queued }, task, taskNoticeText(task), at, s.loose ? s.loose.by : '');
+        return addTaskRows({ ...s, queued }, task, taskNoticeText(task), at, s.loose ? s.loose.by : '', clip(text.trim(), 4000));
       }
       const woke = WAKEUP_LINE.exec(text);
       const from = woke ? null : supervisorOf(text);
@@ -1637,9 +1713,12 @@ function reduce(s, ev, now) {
       const by = (woke || peer || (!from && isNotice(text))) && before !== 'user' ? 'message' : 'user';
       /* A message the user wrote, or a supervisor sent for them, answers the questions the agent left in its reply. */
       if (!woke && !peer && (from || !isNotice(text))) s = answerAsks(s, text, at);
-      /* A notice or a hand-off an extension sent is not the user's: the page folds it to a line, as an aside. */
-      const notice = !woke && !from && !peer ? noticeParts(text) : null;
-      const row = notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text),
+      /* A hand-off is a message of the conversation that handed it on; any other notice an extension sent is not the
+         user's either, and the page draws it as a line of the program's (`system`, with the notice as `raw`). */
+      const handed = !woke && !from && !peer ? handoffOf(text) : null;
+      if (handed) { item.text = handed.body; item.sender = handed.sender; }
+      const notice = !woke && !from && !peer && !handed ? noticeParts(text) : null;
+      const row = notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text), system: true, raw: clip(text),
         /* Codex's own page folds a notice to all of its lines. */
         ...(s.engine === 'codex' ? { line: clip(notice.line) } : {}) } : item;
       /* The message the page showed as it sent it (ui.sending) comes back in that row's place, in its turn. */
@@ -2304,4 +2383,7 @@ module.exports = {
   senderOf,
   crossSessionOf,
   taskNoticeOf,
+  handoffOf,
+  jobResults,
+  agentMessageOf,
 };

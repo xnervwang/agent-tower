@@ -230,12 +230,13 @@ test('the panel sends the colour with the view, checked, and the extension sends
   assert.match(INDEX, /userColor: \(\) => vscode\.workspace\.getConfiguration\(brand\.prefix\)\.get\('userMessageColor', ''\),/);
   assert.match(INDEX, /const color = e\.affectsConfiguration\(`\$\{brand\.prefix\}\.userMessageColor`\);\n\s*if \(color \|\| e\.affectsConfiguration\(`\$\{brand\.prefix\}\.focusView`\)[^\n]*for \(const c of chats\) c\.postView\(\);/,
     'every page gets it again as it changes');
-  assert.match(INDEX, /if \(typed && !require\('\.\/src\/ui\/chat-panel'\)\.ownColor\(typed\)\) \{\n\s*noticeTime\.warning\(vscode, `"\$\{typed\}" is not a CSS colour/);
+  assert.match(INDEX, /if \(typed && !require\('\.\/src\/ui\/chat-panel'\)\.ownColor\(typed\)\) \{\n\s*noticeTime\.warning\(vscode, `Agent Tower: "\$\{typed\}" is not a CSS colour \(use for example #90EE90, lightgreen, rgb\(144,238,144\) or var\(--vscode-charts-green\)\); the colour of your own messages is left as the page draws it\.`\);/,
+    'named by the extension, and saying what happens to the colour, as Codex Plus says it');
 });
 
 test("the page colours your messages' words and their pinned copy with it, and keeps the theme's colour without it", () => {
   assert.match(PAGE, /\} else if \(m\.type === 'userColor'\) \{[\s\S]{0,160}const color = P\.ownColor\(m\.color\);\n\s*if \(color\) document\.body\.style\.setProperty\('--own-text', color\);\n\s*else document\.body\.style\.removeProperty\('--own-text'\);/);
-  assert.match(rule('.msg.user:not(.supervisor):not(.peer) .bubble, #pinned:not(.supervisor):not(.peer) .pinned-text'),
-    /color: var\(--own-text, var\(--vscode-foreground\)\);/, "a supervisor's or another conversation's message keeps its own");
+  assert.match(rule('.msg.user:not(.peer) .bubble, #pinned:not(.peer) .pinned-text'),
+    /color: var\(--own-text, var\(--vscode-foreground\)\);/, "a message a supervisor passed on for you is yours too; another conversation's keeps its own");
   assert.match(rule('.msg.user .user-box'), /color: var\(--vscode-foreground\);/, 'which is the colour the words have without the setting');
 });

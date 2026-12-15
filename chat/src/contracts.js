@@ -142,7 +142,9 @@
  *   userMessage      `synthetic: true` says the user did not type the text. With `origin` it is what the program gave
  *                    the model: 'task-notification' (a background task ended), 'peer' (another conversation's message,
  *                    `from` its name and `fromSession` its session id, when the agent can tell it), 'subagent-report' (a
- *                    subagent handed back, `from` its name), 'scheduled' (a
+ *                    subagent handed back, `from` its name), 'subagent-message' (what a subagent sent while it ran,
+ *                    `from` its name; both with `agentId`, the call that started it, where the agent can tell it),
+ *                    'scheduled' (a
  *                    scheduled prompt, `wakeup` naming what set it: 'schedule_wakeup', 'loop_wakeup' or 'cron') or
  *                    'event' (an event from outside the conversation: a channel's message, a timer, a check-in);
  *                    without one, a plugin added it for the model: a work-plan line, a turn-end note. `attachments`
@@ -176,7 +178,7 @@
  *                    names otherwise (Claude Code's 'monitor', 'workflow'), which the agent map names.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true, origin?: Origin } |
- *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, origin?: Origin, from?: string, fromSession?: string, wakeup?: string,
+ *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, origin?: Origin, from?: string, fromSession?: string, agentId?: string, wakeup?: string,
  *     attachments?: Attachment[], messageId?: string } |
  *   { type: 'text', delta: string, at?: number } |
  *   { type: 'reasoning', delta: string, at?: number } |
@@ -207,7 +209,7 @@
  * the agent runs on (absolute, unless the agent was given a relative one), or `url`, the image itself as a data: URL,
  * or the web address it was sent as, which the page does not fetch. Codex's carry them live and replayed.
  * @typedef {{ kind: 'image' | 'file' | 'selection', name: string, path?: string, url?: string }} Attachment
- * @typedef {'task-notification' | 'peer' | 'subagent-report' | 'scheduled' | 'event'} Origin
+ * @typedef {'task-notification' | 'peer' | 'subagent-report' | 'subagent-message' | 'scheduled' | 'event'} Origin
  */
 
 /**

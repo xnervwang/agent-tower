@@ -129,7 +129,8 @@ function sessionOf(b, stops, ended) {
   const e = entryOf('session', { id: b.id, title: b.title, startMs: b.since }, ended ? { signals: false, engine: false } : stops);
   const state = SESSION_STATES.includes(b.state) ? b.state : ended ? 'done' : 'working';
   return { ...e, state, detail: str(b.detail, 300), needs: str(b.needs, 300), tokens: num(b.tokens), task: str(b.task, MAX_TEXT), result: str(b.result, MAX_TEXT),
-    costUsd: money(b.costUsd), costPending: ended && money(b.costUsd) === null && b.costPending === true, endMs: ended ? num(b.endedAt) : 0, ended };
+    costUsd: money(b.costUsd), costPending: ended && money(b.costUsd) === null && b.costPending === true, endMs: ended ? num(b.endedAt) : 0, ended,
+    ...(str(b.sessionId, 200) ? { sessionId: str(b.sessionId, 200) } : {}) };
 }
 
 /* A Codex subagent of the conversation's subagents(): `unseen` while it has a reply nobody has read, and `source`, the

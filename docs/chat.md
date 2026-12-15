@@ -198,7 +198,7 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 | An image under an `imageGeneration` row | The image Codex generated. When Codex could not make it, the row says why |
 | `Viewed an image` or `Viewed <n> images` above an open strip of side-by-side images | Click the row to fold or unfold the images Codex looked at since your last message; both actions use a short animation. While the turn runs and the row is open, each image fades in from its top-left corner once loaded, and the strip keeps the newest image in view until you scroll or click in it. When you reopen the conversation later, its images appear at once |
 | `Working folder changed`, `Working folder missing` | The folder the conversation worked in is gone. Codex either goes on in this window's folder, or, when the window has no folder, waits for you to open one. Click a folder to copy it |
-| `Agent Tower notice: …` | What Agent Tower told Codex, such as that a command the conversation left running has ended |
+| `Agent Tower notice: …` | What Agent Tower told Codex, such as that a command the conversation left running has ended. A small grey line in the middle of the log; click it to read the notice as it came |
 | `Scheduled wake-up` on a message | The message came from the wake-up the conversation set, not from you |
 | A permission request with more answers than three | Codex's own answers, in its order. `Yes, and don't ask again for commands that start with …` adds a rule to Codex's settings. Keys 1 to 9 pick an answer |
 | A todo list with a line under it | Codex's plan update; the line is its explanation |
@@ -409,7 +409,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |
 | `agentTower.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
 | `agentTower.chat.replyImages` | `true` | Draws the images a reply gives by an absolute path, a `file://` address or a `data:` URL, and tells the agent how to give one. Off, an image shows as its text and path |
-| `agentTower.chat.supervisorBadgeLanguage` | `auto` | The language of the badge on a supervisor's message: VS Code's display language, `chinese` or `english` |
+| `agentTower.chat.supervisorBadgeLanguage` | `auto` | The language of the words that say who a message came from (`Relayed by` under a message a supervisor passed on for you, and what a sender is beside its name): VS Code's display language, `chinese` or `english` |
 | `agentTower.chat.opencode.path` | empty | The `opencode` program. Empty, Agent Tower looks on PATH and in the folders OpenCode's installers use |
 | `agentTower.chat.opencode.askPermissions` | `true` | Asks before OpenCode edits files, runs commands, fetches web pages, or reads or writes files outside the project, in place of your OpenCode configuration's permission rules for those actions |
 | `agentTower.chat.opencode.environment` | `{}` | Environment variables for OpenCode. A change restarts it once no conversation is running a turn |

@@ -14,13 +14,14 @@
  * Parser fix sends Fix CI a message with the plugin's message_conversation tool: the fake backend plays the call and
  * runs the plugin's own message-tool.py, and Agent Tower confirms the call with this extension before it delivers. Then
  * each stand-in sends Fix CI one by writing a request into Agent Tower's request folder, the way the shared messaging.py
- * does. Fix CI's page draws each as a message from its sender, not the user's: a grey row with a bar in the sender's
- * title colour (grey with none, purple for its supervisor) and a label whose title opens the sender's conversation. The
+ * does. Fix CI's page draws each as a message from its sender, not the user's, as another member's in a group chat: a
+ * round mark with the first letter of the sender's name in its title colour (grey with none, purple for its supervisor),
+ * over the words the sender's name, which opens its conversation, and the time, and the words in a grey bubble. The
  * pictures are taken in English and Chinese, in the dark and the light theme. The turns these messages start are not
  * the user's, and lastUserAt stays at the user's own last message. With agentTower.chat.opencode.askPermissions off,
  * tools run without asking, so the next message only goes into the message box. One that comes during a turn waits in
  * the queue under its sender's name, and scrolled past, a message's copy pinned over the log has its sender's bar. A
- * message of two lines shows its first line alone until its › opens the rest.
+ * message of two lines shows both.
  */
 const fs = require('fs');
 const path = require('path');
@@ -124,9 +125,14 @@ async function run(t) {
     const probe = (css) => { const d = document.createElement('div'); d.style.cssText = `color: ${css}; position: absolute; width: 0; height: 0;`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
     const rows = [...document.querySelectorAll('#log .msg.user.peer')].map((m) => {
       const box = m.querySelector('.user-box'), name = m.querySelector('a.peer-name'), from = m.querySelector('.peer-from');
-      return { label: from ? from.textContent : '', lang: from ? from.lang : '', source: name ? name.dataset.source : '', session: name ? name.dataset.session : '',
-        body: m.querySelector('.bubble').textContent, bar: getComputedStyle(box).borderLeftColor, barWidth: getComputedStyle(box).borderLeftWidth,
-        fill: getComputedStyle(box).backgroundColor, sup: m.classList.contains('peer-sup'), timeFirst: m.querySelector('.meta').firstElementChild === m.querySelector('.time') };
+      const mark = m.querySelector('.peer-mark'), meta = m.querySelector('.meta'), time = m.querySelector('.time'), tag = m.querySelector('.peer-tag');
+      return { name: name ? name.textContent : '', tag: tag && !tag.hidden ? tag.textContent : '', label: from ? from.title : '', lang: from ? from.lang : '',
+        source: name ? name.dataset.source : '', session: name ? name.dataset.session : '', link: !!name && name.hasAttribute('href'),
+        body: m.querySelector('.bubble').textContent, mark: mark ? mark.textContent : '', bar: mark ? getComputedStyle(mark).backgroundColor : '',
+        round: !!mark && getComputedStyle(mark).borderRadius === '50%', fill: getComputedStyle(box).backgroundColor, sup: m.classList.contains('peer-sup'),
+        above: !!meta && meta.getBoundingClientRect().bottom <= box.getBoundingClientRect().top + 1, nameFirst: !!meta && meta.firstElementChild === from,
+        timeShown: !!time && time.getClientRects().length > 0, markLeft: !!mark && mark.getBoundingClientRect().right <= box.getBoundingClientRect().left,
+        fits: box.getBoundingClientRect().width < m.getBoundingClientRect().width - 30 };
     });
     return { rows, grey: probe('var(--vscode-descriptionForeground)'), red: probe('var(--vscode-charts-red)'), status: document.body.dataset.status,
       input: document.getElementById('input').value, line: document.getElementById('log').textContent.includes('not from the user:'),
@@ -164,10 +170,11 @@ async function run(t) {
   let yf = await frameOf(Y);
   let l = yf ? await rowsSettle(yf, 1) : null;
   const r1 = l && l.rows[0];
-  check(!!r1 && r1.label === 'Message from Parser fix' && r1.source === OC && r1.session === X && r1.body === 'Please rebase onto main before the review.'
-    && !l.line && r1.timeFirst, "Fix CI shows Parser fix's message on a row of its own without the first line, with the time and then a label naming the sender", l);
-  check(!!r1 && r1.bar === l.grey && Math.abs(parseFloat(r1.barWidth) - 3) < 0.5 && r1.fill === 'rgba(128, 128, 128, 0.12)' && !r1.sup,
-    'with no title colour the bar is a 3 pixel line (as the system rounds it) in the grey of description text, and the row has a grey fill', r1 && { bar: r1.bar, grey: l.grey, width: r1.barWidth, fill: r1.fill });
+  check(!!r1 && r1.name === 'Parser fix' && r1.label === 'Message from Parser fix' && r1.source === OC && r1.session === X && r1.link
+    && r1.body === 'Please rebase onto main before the review.' && !l.line && r1.above && r1.nameFirst && r1.timeShown && r1.tag === '',
+  "Fix CI shows Parser fix's message as another member's, without the first line: its name, a link, and the time over the words", l);
+  check(!!r1 && r1.mark === 'P' && r1.round && r1.markLeft && r1.bar === l.grey && r1.fill === 'rgba(128, 128, 128, 0.12)' && r1.fits && !r1.sup,
+    'with no title colour its round mark at the left is in the grey of description text, and the words are in a grey bubble as wide as they need', r1);
   const afterOne = await listed(Y);
   check(!!afterOne && afterOne.lastTurnByUser === false && afterOne.lastUserAt === userAt,
     "the turn the message started is not the user's, and lastUserAt is still the user's own message", { afterOne, userAt });
@@ -180,32 +187,32 @@ async function run(t) {
     'each stand-in\'s message is delivered on Agent Tower\'s channel, the first of its pair', { fromCc, fromCx, fromLead });
   l = await until(async () => { const x = await look(yf); return x.rows.length >= 4 && x.status === 'idle' && x.rows[1].bar === x.red && x.rows[3].sup ? x : null; }, 30000) || await look(yf);
   const [, rc, rx, rl] = l.rows;
-  check(!!rc && rc.label === 'Message from Release work' && rc.source === 'claude-code' && rc.session === CC && rc.bar === l.red,
-    "Release work's message has its label and a bar in its red title colour from Agent Tower's session list", rc && { label: rc.label, bar: rc.bar, red: l.red });
-  check(!!rx && rx.label === 'Message from Docs pass' && rx.source === 'codex' && rx.session === CX && rx.bar === l.grey,
-    "Docs pass's message, from Codex, has its label and a grey bar", rx && { label: rx.label, bar: rx.bar });
-  check(!!rl && rl.sup && rl.label === 'Message from supervisor Fleet lead · not from you' && rl.bar === 'rgb(192, 132, 252)',
-    "the supervisor's message has the purple bar and a label ending in 'not from you'", rl && { label: rl.label, bar: rl.bar });
+  check(!!rc && rc.name === 'Release work' && rc.mark === 'R' && rc.source === 'claude-code' && rc.session === CC && rc.bar === l.red,
+    "Release work's message has its name and a round mark in its red title colour from Agent Tower's session list", rc && { name: rc.name, bar: rc.bar, red: l.red });
+  check(!!rx && rx.name === 'Docs pass' && rx.mark === 'D' && rx.source === 'codex' && rx.session === CX && rx.bar === l.grey,
+    "Docs pass's message, from Codex, has its name and a grey mark", rx && { name: rx.name, bar: rx.bar });
+  check(!!rl && rl.sup && rl.name === 'Fleet lead' && rl.tag === 'supervisor · not from you' && rl.bar === 'rgb(192, 132, 252)',
+    "the supervisor's own message has a purple mark and says beside its name that it is not from the user", rl && { name: rl.name, tag: rl.tag, bar: rl.bar });
   const afterAll = await listed(Y);
   check(!!afterAll && afterAll.lastTurnByUser === false && afterAll.lastUserAt === userAt, 'none of them counts as the user\'s', { afterAll, userAt });
   await yf.evaluate(() => { const l2 = document.getElementById('log'); l2.scrollTop = l2.scrollHeight; });
   await picture('mc1-messages-english-dark', { features: ['messages between conversations', 'message from another conversation'],
-    expect: 'The Fix CI chat tab. Near the top, the user\'s own "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below it come four messages from other conversations, each on a row of its own with a faint grey background and a thin bar on its left, and the reply "Noted; on it." after each. First, with a grey bar, a small grey label "Message from Parser fix" after the time, "Parser fix" in the link colour, and the words "Please rebase onto main before the review."; then, with a red bar, "Message from Release work" and "The release notes are ready for review."; then, with a grey bar, "Message from Docs pass" and "The docs build passes with the new flag."; last, with a purple bar, "Message from supervisor Fleet lead · not from you" and "Hold the merge until the nightly run is green.". No line starting "Message from \\"" with a key in brackets shows anywhere.' });
+    expect: 'The Fix CI chat tab, like a group chat. Near the top, the user\'s own "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below it come four messages from other conversations, each as another member\'s: a small round mark at its left with a capital letter, over the words the sender\'s name in bold link colour and the time in small grey, and the words in a faint grey bubble with rounded corners, only as wide as its words, the reply "Noted; on it." after each. First a grey "P", "Parser fix" and "Please rebase onto main before the review."; then a red "R", "Release work" and "The release notes are ready for review."; then a grey "D", "Docs pass" and "The docs build passes with the new flag."; last a purple "F", "Fleet lead" with "supervisor · not from you" in grey beside it, and "Hold the merge until the nightly run is green.". No line starting "Message from \\"" with a key in brackets shows anywhere.' });
 
   // M5. The labels in Chinese, then the light theme.
   await setting('agentTower.chat.supervisorBadgeLanguage', 'chinese');
   const zh = await until(async () => { const x = await look(yf); return x.rows.length >= 4 && x.rows.every((r) => r.lang === 'zh-CN') ? x : null; }, 10000);
-  check(!!zh && zh.rows[0].label === '来自 Parser fix 的消息' && zh.rows[1].label === '来自 Release work 的消息' && zh.rows[3].label === '主管 Fleet lead 发来的消息 · 不是你的话',
-    'with the badge language set to chinese, every label is Chinese and the titles stay as they are', zh && zh.rows.map((r) => r.label));
+  check(!!zh && zh.rows[0].label === '来自 Parser fix 的消息' && zh.rows[0].name === 'Parser fix' && zh.rows[3].tag === '主管 · 不是你的话',
+    'with the badge language set to chinese, the words beside a name and its hover are Chinese and the titles stay as they are', zh && zh.rows.map((r) => [r.name, r.tag, r.label]));
   await picture('mc2-messages-chinese-dark', { features: ['message from another conversation', 'badge language'],
-    expect: 'The same four messages in Fix CI, now labelled "来自 Parser fix 的消息", "来自 Release work 的消息", "来自 Docs pass 的消息" and "主管 Fleet lead 发来的消息 · 不是你的话", the conversation titles in the link colour. The words of the messages are unchanged.' });
+    expect: 'The same four messages in Fix CI, each still a round mark, the sender\'s name and the time over a grey bubble; the supervisor\'s now says "主管 · 不是你的话" beside "Fleet lead". The names and the words of the messages are unchanged.' });
   await setting('agentTower.chat.supervisorBadgeLanguage', undefined);
   await theme(LIGHT);
   const light = await until(async () => { const x = await look(yf); return x.light && x.rows.length >= 4 && x.rows[3].bar === 'rgb(124, 58, 237)' ? x : null; }, 15000);
   check(!!light && light.rows.every((r) => r.fill === 'rgba(0, 0, 0, 0.05)') && light.rows[1].bar === light.red && light.rows[0].bar === light.grey,
-    "in the light theme the fill is a fainter grey, the bars keep their colours and the supervisor's is a deeper purple", light && light.rows.map((r) => [r.bar, r.fill]));
+    "in the light theme the bubble is a fainter grey, the marks keep their colours and the supervisor's is a deeper purple", light && light.rows.map((r) => [r.bar, r.fill]));
   await picture('mc3-messages-light', { features: ['message from another conversation', 'light theme'],
-    expect: 'The light theme: the four messages on a very faint grey background, their bars in the same colours except the last, a deeper purple, each label in the description colour of the theme (in Default Light Modern the same dark grey as the words) with the conversation title in the link colour, every word readable.' });
+    expect: 'The light theme: the four messages in very faint grey bubbles, their round marks in the same colours except the last, a deeper purple, with the letter readable on each, each name in the link colour and the time in the description colour, every word readable.' });
   await theme(DARK);
   await sleep(1000);
 
@@ -245,7 +252,7 @@ async function run(t) {
   await yf.press('#input', 'Enter');
   const sent = await rowsSettle(yf, 5);
   const r5 = sent && sent.rows[4];
-  check(!!r5 && r5.label === 'Message from Release work' && r5.body === 'Merge the branch now.' && sent.input === '',
+  check(!!r5 && r5.name === 'Release work' && r5.body === 'Merge the branch now.' && sent.input === '',
     'sent from the box with Enter, the message is shown with Release work as its sender', r5);
   const afterHeld = await until(async () => { const x = await listed(Y); return x && !(x.waitingFor && x.waitingFor.kind === 'heldMessage') ? x : null; }, 10000);
   check(!!afterHeld && afterHeld.lastUserAt === userAt, 'sending the held message ends the wait and leaves lastUserAt as it was', { afterHeld: afterHeld || await listed(Y), userAt });
@@ -271,7 +278,7 @@ async function run(t) {
   const fromQueue = await queuedAnswer;
   const later = await rowsSettle(yf, 6);
   const r6 = later && later.rows[5];
-  check(!!fromQueue && fromQueue.outcome === 'submitted' && fromQueue.count === 1 && !!r6 && r6.label === 'Message from Docs pass' && r6.body === 'Check the docs once this turn is over.',
+  check(!!fromQueue && fromQueue.outcome === 'submitted' && fromQueue.count === 1 && !!r6 && r6.name === 'Docs pass' && r6.body === 'Check the docs once this turn is over.',
     "once the turn is over, the queued message is drawn as from Docs pass, counted from one again after the user's own message", { fromQueue, r6 });
 
   // M9. The counts Agent Tower keeps in pairs.json.
@@ -291,21 +298,9 @@ async function run(t) {
   const longTurn = await until(async () => { const x = await look(yf); return x.rows.length >= 7 && x.status === 'idle'
     && (await yf.evaluate(() => document.getElementById('log').textContent.includes('Step 40 of the plan'))) ? x : null; }, 30000);
   check(!!longAsk && longAsk.outcome === 'submitted' && !!longTurn, "Release work's next message is submitted, and the long demo turn answers it", { longAsk, rows: longTurn && longTurn.rows.length });
-  /* Folded, as it comes, it shows its first line alone, as Claude Code Plus folds it; › opens the second line and
-     closes it again. */
-  const foldNow = (open) => yf.evaluate((click) => {
-    const m = [...document.querySelectorAll('#log .msg.user.peer')][6];
-    if (!m) return null;
-    if (click) m.querySelector('button.peer-toggle').click();
-    const text = m.querySelector('.peer-text'), rest = m.querySelector('.peer-rest');
-    return { shut: m.classList.contains('peer-shut'), shown: text ? text.innerText : '', restShown: !!rest && rest.getClientRects().length > 0 };
-  }, open);
-  const folded = await foldNow(false);
-  const unfolded = await foldNow(true);
-  const refolded = await foldNow(true);
-  check(!!folded && folded.shut && folded.shown.trim() === 'The release notes have a plan.' && !folded.restShown
-    && !!unfolded && !unfolded.shut && unfolded.restShown && /Demo: page-long/.test(unfolded.shown) && !!refolded && refolded.shut && !refolded.restShown,
-    "Release work's two-line message folds to its first line alone, and › opens its second line and closes it again", { folded, unfolded, refolded });
+  /* As one member's message in a group chat, both of its lines show. */
+  const both = await yf.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user.peer')][6]; return m ? m.querySelector('.bubble').innerText : null; });
+  check(both === 'The release notes have a plan.\nDemo: page-long', "Release work's two-line message shows both of its lines", both);
   const past = await yf.evaluate(() => {
     const log = document.getElementById('log');
     const box = [...log.querySelectorAll('.msg.user.peer .user-box')][6];
@@ -313,7 +308,8 @@ async function run(t) {
     const below = box.getBoundingClientRect().bottom - log.getBoundingClientRect().top + log.scrollTop;
     if (below + 2 + log.clientHeight > log.scrollHeight) return { fits: false };
     log.scrollTop = below + 2;
-    return { fits: true, text: box.querySelector('.bubble').textContent, bar: getComputedStyle(box).borderLeftColor, fill: getComputedStyle(box).backgroundColor };
+    const mark = box.closest('.msg').querySelector('.peer-mark');
+    return { fits: true, text: box.querySelector('.bubble').textContent, bar: mark ? getComputedStyle(mark).backgroundColor : '', fill: getComputedStyle(box).backgroundColor };
   });
   /* A copy of an earlier message may be pinned already, in a narrower log, so the pin is read once it shows this one. */
   const pinNow = () => yf.evaluate(() => {
@@ -324,9 +320,9 @@ async function run(t) {
   });
   const pinned = past && past.fits ? (await until(async () => { const p = await pinNow(); return p && p.text === past.text ? p : null; }, 5000)) || await pinNow() : null;
   check(!!pinned && pinned.text === past.text && pinned.bar === past.bar && pinned.color === 'red' && pinned.image.includes(past.fill) && /^rgb\(/.test(pinned.fill),
-    "scrolled past Release work's message, the copy pinned over the log has its red bar and its grey fill over the page's background", { past, pinned });
+    "scrolled past Release work's message, the copy pinned over the log has a bar in its mark's red and its grey fill over the page's background", { past, pinned });
   await picture('mc6-message-pinned', { features: ['message from another conversation', 'pinned prompt'],
-    expect: 'Fix CI scrolled so that Release work\'s last message has just gone above the top of the log. Pinned over the top of the log is a copy of it: its time and "The release notes have a plan." with "Demo: page-long" after it, on one or two lines. The copy has a faint grey background and a red bar on its left, like the message itself, not the blue of the user\'s own messages; nothing of the rows under it shows through it. Below it the reply\'s paragraphs go on ("Step 2 of the plan: …" and on); the first of them may be under the copy.' });
+    expect: 'Fix CI scrolled so that Release work\'s last message has just gone above the top of the log. Pinned over the top of the log is a copy of it: its time and "The release notes have a plan." with "Demo: page-long" after it, on one or two lines. The copy has a faint grey background and a red bar on its left, in Release work\'s colour, not the blue of the user\'s own messages; nothing of the rows under it shows through it. Below it the reply\'s paragraphs go on ("Step 2 of the plan: …" and on); the first of them may be under the copy.' });
 
   await call(DISPOSE);
   fs.rmSync(colours, { force: true });

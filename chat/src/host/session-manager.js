@@ -133,6 +133,8 @@ function detailsOf(kind, ev) {
   for (const k of ['task', 'result']) if (text(ev[k], MAX_TEXT)) out[k] = text(ev[k], MAX_TEXT);
   if (text(ev.outcome, 40)) out.outcome = text(ev.outcome, 40);
   if (num(ev.tokens)) out.tokens = num(ev.tokens);
+  /* Its own conversation's session id, where the engine gives it: a message it sends with SendMessage names it. */
+  if (text(ev.sessionId, 200)) out.sessionId = text(ev.sessionId, 200);
   if (amount(ev.costUsd) !== null) out.costUsd = amount(ev.costUsd);
   else if (ev.costPending === true) out.costPending = true;
   if (num(ev.endedAt)) out.endedAt = num(ev.endedAt);
@@ -279,7 +281,8 @@ function createSessionManager(deps) {
         break;
       case 'userMessage': {
         if (ev.synthetic === true) {
-          if (ev.origin === 'scheduled' || ev.origin === 'peer' || ev.origin === 'event') e.turnPeer = true;
+          /* A turn a scheduled prompt, an outside event, another conversation or a subagent of this one began is not the user's. */
+          if (['scheduled', 'peer', 'event', 'subagent-report', 'subagent-message'].includes(ev.origin)) e.turnPeer = true;
           return;
         }
         endWaitAfterTurn(e);
