@@ -490,10 +490,9 @@
  *   (Claude Code's does); one given nothing says the conversation was closed. A conversation that keeps an idle
  *   program for no window can stop it before the host closes it, staying open (setShown below).
  *
- *   Whenever the host closes a conversation it calls dispose({ why }), `why` a few words for the engine's log: "nothing
- *   pending and not shown for 30 min" (the idle close above), "the conversation was deleted", "the conversation host
- *   stopped" (with a turn maybe running, which the host stops first), or "the conversation host let go of it". A
- *   window's dispose() of its own copy passes nothing.
+ *   The host gives `why` whenever it closes a conversation: "nothing pending and not shown for 30 min" (the idle close
+ *   above), "the conversation was deleted", "the conversation host stopped" (with a turn maybe running, which the host
+ *   stops first), or "the conversation host let go of it". A window's dispose() of its own copy passes nothing.
  *
  *   Its events are enough to draw it. A window may attach at any time and is given the history() the host read when
  *   it opened the conversation, followed by every event since; nothing else of the engine reaches it except the
