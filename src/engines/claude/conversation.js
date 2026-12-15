@@ -10,9 +10,10 @@
  *
  * The process starts with the first message, or with start(); a new conversation gets its session id here
  * (--session-id), so it has one before the program answers, and an existing one is resumed (--resume). The process
- * ends with dispose(), or when it fails; the next message starts it again on the same session. Before each start the
- * conversation is looked for in other processes (sessions.js): one open in a terminal or Claude Code's own panel is not
- * started here, since two processes would write one transcript.
+ * ends with dispose(), or when it fails; the next message starts it again on the same session. dispose() closes its
+ * input: a turn it runs that was not stopped (abort()) it finishes before it exits, and it is not killed meanwhile.
+ * Before each start the conversation is looked for in other processes (sessions.js): one open in a terminal or Claude
+ * Code's own panel is not started here, since two processes would write one transcript.
  *
  * A message sent while a turn runs goes to the program at once, as Claude Code's own panel sends it. The program
  * replays a message (--replay-user-messages) when it takes it, and that replay is the message's userMessage event.
@@ -471,10 +472,12 @@ function contextOf(u) {
  *                    host gives so that a runner of its own holds the program's input and output, else
  *                    child_process.spawn
  *   now              for checks
+ *   exitWaitMs       for checks: how long a process stop() stops has to exit before it is killed, else EXIT_WAIT_MS
  */
 function createConversation(opts) {
   const { ctx = {}, cwd, now = Date.now, program = async () => '', onChange = () => {} } = opts;
   const spawn = opts.spawn || (typeof ctx.spawn === 'function' ? ctx.spawn : childProcess.spawn);
+  const exitWait = opts.exitWaitMs > 0 ? opts.exitWaitMs : EXIT_WAIT_MS;
   const env = ctx.env || process.env;
   const channelsOf = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
   const envOf = (name) => ({ ...env, ...(pick(channelsOf(), name).env || {}) });
@@ -1231,8 +1234,11 @@ function createConversation(opts) {
     record();
   };
 
-  /* A process whose input was closed (stop) is not used again: the next start waits for it to exit and starts anew. */
+  /* A process whose input was closed (stop(), dispose()) is not used again: the next start waits for it to exit and
+     starts anew. */
   let ending = null;
+  /* The process dispose() let go with a turn running, which finishes that turn and exits by itself. */
+  let finishing = null;
   conv.start = () => {
     if (proc && !starting && proc !== ending) return Promise.resolve();
     if (!starting) {
@@ -1913,12 +1919,6 @@ function createConversation(opts) {
   };
 
   /*
-   * Ends the process: its input closes, and it is killed if it has not exited after EXIT_WAIT_MS; `reason`, what
-   * stops it, goes to the log with the process id, as does its exit (onExit). The timer does not
-   * keep the extension host alive: when the window goes (it reloads or closes, a remote connection drops), the process
-   * finishes the turn it is in and exits, and the next window that opens the conversation waits for it (begin).
-   */
-  /*
    * The window's channels or Claude Code's process wrapper changed (index.js): a process its channel would now start
    * otherwise (another program, arguments or variables, or through the wrapper or not) is let go once no turn runs, so
    * that the next message starts the program as the settings now say rather than going on in one that, say, cannot sign
@@ -1931,17 +1931,27 @@ function createConversation(opts) {
     return true;
   };
 
-  conv.stop = (reason = 'asked to stop') => {
+  /* Closes the process's input; `reason`, what stops it, goes to the log with the process id, as does its exit (onExit).
+     With `kill`, a process that has not exited after the exit wait is killed. */
+  const endInput = (reason, kill) => {
     const child = proc;
     if (!child) return;
     ending = child;
     stopReasons.set(child, String(reason));
+    if (!kill) {
+      finishing = child;
+      say(`claude (pid ${child.pid}): the engine stops it: ${reason}; not killed: it finishes the turn it runs, then exits`);
+      child.end();
+      return;
+    }
     say(`claude (pid ${child.pid}): the engine stops it: ${reason}`);
     child.end();
-    const t = setTimeout(() => { say(`claude (pid ${child.pid}): killed, since it had not exited ${EXIT_WAIT_MS / 1000} s after its input closed`); child.kill(); }, EXIT_WAIT_MS);
+    const t = setTimeout(() => { say(`claude (pid ${child.pid}): killed, since it had not exited ${exitWait / 1000} s after its input closed`); child.kill(); }, exitWait);
     if (t.unref) t.unref();
     child.onExit(() => clearTimeout(t));
   };
+  /* Ends the process: its input closes, and it is killed if it has not exited after the exit wait. */
+  conv.stop = (reason = 'asked to stop') => endInput(reason, true);
 
   /* The window's settings for Claude Code changed (ctx.onDidChangeSettings): the options say again what they offer
      now, such as Bypass permissions as allowDangerouslySkipPermissions allows it. A conversation in Bypass permissions
@@ -1963,7 +1973,26 @@ function createConversation(opts) {
      that ended with it is told to opts.onWorkStopped(id, work, pid), so that the window taking it up can say so. False
      when no process runs, which leaves nothing to tell. */
   conv.handOver = () => { handedOver = !!proc; return handedOver; };
-  conv.dispose = () => { disposed = true; if (jobTimer) { clearInterval(jobTimer); jobTimer = null; } conv.stop('the conversation was closed'); listeners.clear(); };
+  /* Whether the process runs a turn that goes on once its input closes: one begun and not stopped (abort()), or a
+     message it was sent and has not started on, which it runs before it exits. */
+  const turnGoesOn = () => !!proc && proc !== ending && (current ? current.sent && !current.aborting : [...inbox.values()].some((e) => !e.taken));
+  /*
+   * A turn that runs and was not stopped is not killed: the program finishes it with its input closed and exits (a
+   * permission prompt that waits it takes as failed), while the window letting it go may take longer than the exit wait
+   * to be gone (VS Code gives its extensions up to 5 s to deactivate). A window that opens the conversation meanwhile
+   * waits for the process (begin). The engine disposes the conversation again as the window goes; that leaves it so.
+   * Its process ends either way, so a stop launchChanged() left for the turn's end is dropped.
+   */
+  conv.dispose = () => {
+    disposed = true;
+    relaunch = false;
+    if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
+    if (proc && proc !== finishing) {
+      if (turnGoesOn()) endInput('the conversation was closed', false);
+      else conv.stop('the conversation was closed');
+    }
+    listeners.clear();
+  };
   /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again. */
   conv.reuse = () => { disposed = false; };
   /* The program's answer to initialize (models, account, version), or null before it. */
