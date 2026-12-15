@@ -114,11 +114,13 @@
  *                              Claude Code's rows have `branch`, `worktree` (the name under .claude/worktrees/), `hover`
  *                              and `leftRunning` too, the last as { detached, workers, sessions }: commands it detached,
  *                              `claude -p` workers and `claude --bg` sessions it started that still run.
- *                              opts, when given, is { folders, hostPid }: the folders whose conversations the caller
- *                              wants, which an engine that lists only its newest conversations lists in full, and the
- *                              pid of the extension host of the window the list is for, which a window gives when the
- *                              engine runs in the conversation host (an engine in the window's own extension host
- *                              counts its process as that host)
+ *                              opts, when given, is { folders, hostPid, background }: the folders whose conversations
+ *                              the caller wants, which an engine that lists only its newest conversations lists in
+ *                              full; the pid of the extension host of the window the list is for, which a window gives
+ *                              when the engine runs in the conversation host (an engine in the window's own extension
+ *                              host counts its process as that host); and `background`, true for a listing the
+ *                              conversation host makes for its own parts, for which Codex starts no app-server and
+ *                              keeps none running
  *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does. Codex calls
  *                              fn({ sessionId, released: true }) once nothing else holds a conversation that session()
  *                              refused as open elsewhere (src/engines/codex/elsewhere.js), for a tab showing it to open
