@@ -51,7 +51,7 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - A shell command's permission request and its row show the description the agent gave the command. The command itself is in the row's details.
 - When Claude Code suggests a rule for a permission request, the second answer names it, for example `Allow npm test * in this project (just you)`.
 - In Focus view, a turn whose tool calls are hidden shows one line with the number of calls and failures, the latest call and how long it ran. Click the line to show the turn's rows.
-- `,` and `.` go to your previous and next message while no text field has the focus.
+- `,` and `.` go to your previous and next message while no text field has the focus. They stop at your last message, and they do nothing while `agentTower.chat.conversationNavigation` is off.
 - Up and Down in an empty message box bring back the messages you sent in the conversation. Change one and it goes as a new message.
 - Shift+Tab in the message box moves the permission mode on to the next one.
 - Ctrl+F (Cmd+F on macOS) in a chat tab finds words in the conversation.
@@ -263,7 +263,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.subAgentTags` | `true` | Shows the name of the subagent a row came from beside the row |
 | `agentTower.chat.focusViewButton` | `true` | Shows the **Focus** button in the message box's toolbar; Ctrl+Alt+F works either way |
 | `agentTower.chat.viewFilter` | `true` | Shows the subagent filter in the message box's toolbar; off shows every row |
-| `agentTower.chat.conversationNavigation` | `true` | Shows the rail on the right edge that moves between your messages, and its list of them |
+| `agentTower.chat.conversationNavigation` | `true` | Shows the rail on the right edge that moves between your messages, and its list of them. Off, `,` and `.` don't move between your messages either |
 | `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down their leading edge and a light blue fill |
 | `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar on chat pages and in the empty view if new conversations start with Codex. If the information button and the note button (`agentTower.chat.chimeButton`) don't fit in the empty view's toolbar row, they move to a second line inside the message box |
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context meter once little of the context window is left |
@@ -360,7 +360,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Restart Background Host** | Restarts the background process with the newest Agent Tower installed, while OpenCode keeps running: [Conversations in the background](#conversations-in-the-background) |
 | **Toggle Focus View** | Turns `agentTower.chat.focusView` on or off |
 | **Focus the Message Box**, **Back to the Editor** | Moves between the editor and the message box of the chat tab you used last |
-| **Go to Next Prompt**, **Go to Previous Prompt** (Ctrl+Alt+Down and Ctrl+Alt+Up, Cmd+Alt on macOS, in a chat tab or the Agent Tower Chat view) | Goes to your next or previous message in the conversation, as the arrows beside the conversation do |
+| **Go to Next Prompt**, **Go to Previous Prompt** (Ctrl+Alt+Down and Ctrl+Alt+Up, Cmd+Alt on macOS, in a chat tab or the Agent Tower Chat view) | Goes to your next or previous message in the conversation, as the arrows beside the conversation do. After your last message, Go to Next Prompt scrolls to the end of the conversation |
 | **Focus Last Message** | Puts the keyboard's focus on the last message of the chat tab in front, for a screen reader to read it |
 | **Insert @-Mention Reference**, **Add to Conversation** | Inserts a reference to the file in the editor, with the lines you selected, in the message box of the chat tab you used last. **Add to Conversation** in the Explorer does the same for the files you right-click |
 | **Fix with Agent Tower** | Adds the file, the line and the problem to the message box of the chat tab you used last. On a failed test in the Test Results or the editor, adds the test's lines, the failure and what was expected and given |

@@ -663,10 +663,12 @@
     return !!box && active === box && !listOpen && sinceTyped >= TYPING_MS;
   }
   /* Which way a key steps between your messages, as Claude Code Plus's , and . do: -1 for ',', 1 for '.', and 0 for
-     any other key, for one held with a modifier or typed while composing, and while the focus `active` is in a text
-     field, where the key is typed. */
-  function stepKey(e, active) {
+     any other key, for one held with a modifier or typed while composing, while the focus `active` is in a text
+     field, where the key is typed, and while the parts turned `off` hold the conversation's navigation, as on both
+     Plus extensions. */
+  function stepKey(e, active, off) {
     if (!e || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return 0;
+    if ((off || []).includes('conversationNavigation')) return 0;
     if (e.key !== ',' && e.key !== '.') return 0;
     if (inTextField(active)) return 0;
     if (active && typeof active.closest === 'function' && active.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return 0;
@@ -5547,15 +5549,18 @@
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
   }
   /* The user's message before (`dir` -1) or after (1) the one at the top of the log; before the first is the first,
-     after the last is the end. The staged rows all come before those in the log, so only a step back from the log's
-     first message goes to one of them: the last of your messages that is still staged. */
-  function stepTo(dir) {
+     and after the last is the last, as both Plus extensions' , and . and rail arrows stop there, or the end when
+     `toEnd`, as Claude Code's Next Prompt command scrolls there. The staged rows all come before those in the log, so
+     only a step back from the log's first message goes to one of them: the last of your messages that is still
+     staged. */
+  function stepTo(dir, toEnd) {
     const top = log.getBoundingClientRect().top;
     /* A subagent's entry in the filter hides your messages too (sub-out). */
     const users = [...nodes.values()].filter((e) => !e.el.classList.contains('sub-out'))
       .filter((e) => e.item && e.item.kind === 'user' && !e.el.hidden && !staged.contains(e.el));
     const off = (e) => e.el.getBoundingClientRect().top - top - 8;
-    const target = dir < 0 ? users.filter((e) => off(e) < -4).pop() || lastStagedUser() || users[0] : users.find((e) => off(e) > 4);
+    const target = dir < 0 ? users.filter((e) => off(e) < -4).pop() || lastStagedUser() || users[0]
+      : users.find((e) => off(e) > 4) || (toEnd ? null : users[users.length - 1]);
     if (target) jumpTo(target);
     else scrollEnd();
   }
@@ -6979,7 +6984,7 @@
     }
     /* The agent map covers the page, so the keys of what is under it do nothing while it is open. */
     if (bgEl.open) return;
-    const step = P.stepKey(e, document.activeElement);
+    const step = P.stepKey(e, document.activeElement, partsOff());
     if (step) { e.preventDefault(); stepTo(step); return; }
     /* Ctrl+O opens every thinking row, or closes them all once all are open, as on the Claude Code panel's new look. */
     if (NEW_LOOK && P.thoughtsKey(e, document.activeElement)) {
@@ -8960,7 +8965,7 @@
     } else if (m.type === 'focus') {
       input.focus();
     } else if (m.type === 'step') {
-      stepTo(m.dir < 0 ? -1 : 1);
+      stepTo(m.dir < 0 ? -1 : 1, true);
     } else if (m.type === 'focusLast') {
       /* Focus Last Message: the conversation's last message or reply takes the keyboard's focus, for a screen reader. */
       const last = P.lastMessage(ordered.filter((e) => log.contains(e.el)));
