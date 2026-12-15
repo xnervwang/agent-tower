@@ -1002,13 +1002,15 @@ test('one that goes on without a page is let go of once a message has gone to it
   assert.deepStrictEqual(locks.held(), []);
 });
 
-test('one that goes on without a page and gets no message is let go of after unshownMs', async () => {
+test('one that goes on without a page and gets no message is let go of after unshownMs', async (t) => {
+  /* On the check's clock, so that before and after unshownMs do not depend on how soon this process runs. */
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const { manager, made } = setup({ goesOn: () => true, unshownMs: 30 });
   await manager.openUnshown(A);
-  await tick(5);
-  assert.strictEqual(manager.has(A), true);
-  await tick(60);
-  assert.strictEqual(manager.has(A), false);
+  t.mock.timers.tick(29);
+  assert.strictEqual(manager.has(A), true, 'kept until unshownMs has gone by');
+  t.mock.timers.tick(1);
+  assert.strictEqual(manager.has(A), false, 'and let go of then');
   assert.strictEqual(made[0].aborted, 0);
 });
 
