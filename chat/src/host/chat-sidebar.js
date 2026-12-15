@@ -101,6 +101,8 @@ const MAX_PICKED = 50;
 const ASKS = Object.freeze(['homePlugins', 'homeFiles', 'homeIde', 'homeSound', 'homeCopy', 'homeFeedback', 'homeMcp', 'homeStatus', 'homeInit', 'homeSignIn', 'homeMcpReauth', 'codexMcpReconnect', 'homeSpeeds', 'homeSpeed']);
 /* The Learn more of Codex's Share feedback dialog: how OpenAI uses the feedback it gets. */
 const FEEDBACK_LEARN = 'https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance';
+/* The Learn more of Codex's dialog before Full access for a Cyber model: the auto-review settings, as Codex's own links. */
+const CYBER_LEARN = 'https://learn.chatgpt.com/docs/sandboxing/auto-review#configuration';
 /* How many of the conversations active last the home page lists. */
 const RECENT = 3;
 /*
@@ -572,8 +574,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         const run = m.id === 'shortcuts' ? ['workbench.action.openGlobalKeybindings', brand.prefix.split('.')[0]] : m.id === 'settings' ? [`${brand.prefix}.openCodexSettings`] : null;
         if (run) Promise.resolve(vscode.commands.executeCommand(...run)).catch((e) => log(`the home page's settings: ${(e && e.message) || e}`));
       } else if (m.type === 'homeLearn' && homeInfo && vscode.env && vscode.Uri) {
-        /* The approval mode menu's Learn more, or the Share feedback dialog's. */
-        const url = m.what === 'feedback' ? FEEDBACK_LEARN : homeInfo.learn;
+        /* The approval mode menu's Learn more, the Share feedback dialog's, or that of Full access for a Cyber model. */
+        const url = m.what === 'feedback' ? FEEDBACK_LEARN : m.what === 'fullAccessCyber' ? CYBER_LEARN : homeInfo.learn;
         if (/^https:\/\/\S+$/.test(url || '')) Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url))).catch((e) => log(`opening ${url}: ${(e && e.message) || e}`));
       }
     });
