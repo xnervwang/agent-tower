@@ -150,6 +150,19 @@ function create(deps) {
   };
   const no = (reason) => ({ outcome: 'notReceived', reason });
 
+  /* A supervisor's message to a conversation whose agent goes on in the conversation host with no window showing it
+     opens its tab here first, so that the user sees the message and its answer, as the host has a window show it
+     (src/agent-host/host-supervisors.js). */
+  const showFirst = async (k) => {
+    const p = parse(k);
+    if (!p || deps.showsHere(p.sourceId, p.sessionId) === true) return;
+    let alone = false;
+    try { alone = typeof host.hostAlive === 'function' && host.hostAlive(p.sourceId, p.sessionId) === true && !(typeof host.shownAnywhere === 'function' && host.shownAnywhere(p.sourceId, p.sessionId)); } catch (_) { alone = false; }
+    const source = alone ? host.registry.get(p.sourceId) : null;
+    if (!source || !sources.supports(source, 'openHere')) return;
+    const c = svc ? svc.sessions().find((x) => x.key === k) || {} : {};
+    await Promise.race([Promise.resolve(sources.call(source, 'openHere', [p.sessionId, { title: c.title || '', cwd: c.cwd || '' }], false)).catch(() => false), sleep(ACTION_MS)]);
+  };
   /* A new conversation of supervisor `asker`'s own agent, in this window, when its first folder is `folder`. */
   const open = async (asker, folder, text, { temp = false } = {}) => {
     const p = parse(asker);
@@ -201,7 +214,10 @@ function create(deps) {
       dir, pid: process.pid, now: deps.now, log: say, sessions: sessionsNow, actsFor: (k) => !hostKeeps && showsKey(k),
       lastTyped: (k) => typedLast.of(k), latestOf: (k, before) => typedLast.latest(k, before), typedAt: (k, at) => typedLast.typedAt(k, at), knows: (k, at) => typedLast.knows(k, at),
       arrivedAt: (k) => typedLast.arrivedAt(k),
-      deliver: (k, text) => call('deliver', Object.assign({}, target(k), { text }), no('nothing in this window delivers it')),
+      deliver: async (k, text, o) => {
+        if (o && o.show === true) await showFirst(k);
+        return call('deliver', Object.assign({}, target(k), { text }), no('nothing in this window delivers it'));
+      },
       rename: (k, title, by) => call('rename', Object.assign({}, target(k), { title, by: by.by, steward: by.steward }), { outcome: 'refused', reason: 'this window cannot rename it' }),
       close: (k, confirmed) => call('closeConversation', Object.assign({}, target(k), { confirmed }), { outcome: 'refused', reason: 'this window cannot close it' }),
       resume: (k, text) => {

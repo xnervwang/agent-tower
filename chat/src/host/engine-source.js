@@ -66,6 +66,13 @@
  *                           conversation host does (src/host/session-manager.js)
  *   onDidChangeHost(fn)     optional: { dispose }; fn() when the conversation host's conversations change
  *                           (src/host/host-states.js watchHost), for one that runs with no page of it here
+ *   hostUnshown(id)         optional: whether the conversation host has conversation `id` open with no window showing
+ *                           it; such a conversation takes a message here (canDeliver) once opened with no page
+ *   openUnshown(id)         optional: Promise; opens the conversation here with no page of it (session-manager.js
+ *                           openUnshown), for a message, a model change or a rename, in place of bringing a restored
+ *                           tab to the front while the conversations run in the conversation host
+ *   show(id)                optional: Promise; opens the conversation's tab in this window and waits for its page, for a
+ *                           message that waits in its message box
  *   hostEngine(id)          optional: the engine of conversation `id` as the conversation host has it open
  *                           (src/agent-host/alive.js engineOf), or '', for one the backend has not listed
  *   hosted(engine)          optional: Promise of what the conversation host says of that engine's conversations,
@@ -504,11 +511,28 @@ function createEngineSource(agent, deps) {
     if (typeof deps.trustHeld !== 'function') return false;
     try { return (await deps.trustHeld(sessionId)) === true; } catch (_) { return false; }
   };
+  /* Whether the conversation host has the conversation open with no window showing it (deps.hostUnshown). */
+  const hostUnshown = (sessionId) => { try { return typeof deps.hostUnshown === 'function' && deps.hostUnshown(sessionId) === true; } catch (_) { return false; } };
+  /* A conversation that runs in the conversation host takes a message without a page: one of a restored tab not shown
+     yet, and one whose agent goes on there after its tab closed, opens here with no page (deps.openUnshown), and no tab
+     comes to the front. With the conversations in this window, a restored tab is brought to the front (deps.load). */
+  const opensUnshown = (sessionId) => outlives(sessionId) && typeof deps.openUnshown === 'function' && (restored(sessionId) || hostUnshown(sessionId));
   async function loaded(sessionId) {
     if (deps.manager.has(sessionId)) return true;
+    if (opensUnshown(sessionId)) {
+      try { await deps.openUnshown(sessionId); } catch (e) { log(`opening ${sessionId} with no page failed: ${(e && e.message) || e}`); }
+      return deps.manager.has(sessionId);
+    }
     if (!restored(sessionId) || typeof deps.load !== 'function') return false;
     try { await deps.load(sessionId); } catch (e) { log(`loading the restored tab of ${sessionId} failed: ${(e && e.message) || e}`); }
     return deps.manager.has(sessionId);
+  }
+  /* A message that waits in the message box needs a page: one opened here with no page gets its tab, in this window
+     (deps.show). */
+  async function paged(sessionId) {
+    try { if (deps.manager.panelOf && deps.manager.panelOf(sessionId)) return; } catch (_) { return; }
+    if (typeof deps.show !== 'function') return;
+    try { await deps.show(sessionId); } catch (e) { log(`opening the tab of ${sessionId} for a message failed: ${(e && e.message) || e}`); }
   }
 
   /* Whether the conversation runs tools without asking first; true when its engine cannot tell yet. */
@@ -577,6 +601,7 @@ function createEngineSource(agent, deps) {
        page: what comes meanwhile waits in the message box. */
     if (agent.engine === 'claude' && await trustHeld(sessionId)) {
       if (!messages || typeof messages.draft !== 'function') return { outcome: 'notReceived', reason: UNTRUSTED };
+      await paged(sessionId);
       return settled(() => Promise.resolve(messages.draft(sessionId, String(text), Date.now() + DRAFT_MS))
         .then((r) => (r && r.outcome === 'drafted' ? { outcome: 'drafted', reason: UNTRUSTED } : r)), DRAFT_MS);
     }
@@ -587,6 +612,7 @@ function createEngineSource(agent, deps) {
       /* Codex's own extension brings the tab forward, leaving the focus where it is, and its page adds the message at
          the end of the box. */
       if (agent.engine === 'codex') bringForward(sessionId);
+      await paged(sessionId);
       return settled(() => messages.draft(sessionId, String(text), Date.now() + DRAFT_MS), DRAFT_MS);
     }
     try {
@@ -856,7 +882,7 @@ function createEngineSource(agent, deps) {
       if (!trusted() || !mine(sessionId)) return Promise.resolve(false);
       return Promise.resolve().then(() => deps.open(sessionId)).then((r) => r === true, () => false);
     },
-    canDeliver: (sessionId) => trusted() && mine(sessionId) && (deps.manager.has(sessionId) || restored(sessionId)),
+    canDeliver: (sessionId) => trusted() && mine(sessionId) && (deps.manager.has(sessionId) || restored(sessionId) || opensUnshown(sessionId)),
     deliverAnswer: (sessionId, text) => deliver(sessionId, text, { answer: true }).then(({ waiting, ...r }) => r),
     listSessions: (args) => listSessions(args).catch((e) => { log(`listing failed: ${(e && e.message) || e}`); return { sessions: [], cursor: null }; }),
     runSessionAction: (action, ids, args) => runSessionAction(action, ids, args).catch((e) => ({ results: (ids || []).map((id) => ({ sessionId: id, outcome: 'failed', reason: String((e && e.message) || e) })) })),

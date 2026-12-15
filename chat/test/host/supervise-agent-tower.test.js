@@ -303,7 +303,7 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     m.taker.on = false;
     const alone = await m.request('manage', [OC_KEY, 'take'], { key: c.title, via: 'tool', wait: 1 });
     assert.deepEqual([alone.outcome, alone.ok], ['untaken', false]);
-    assert.match(alone.said, /^Not done: no VS Code window showing this supervisor conversation took the request within 1 second\. Agent Tower carries out a supervisor's requests in the window that shows it/);
+    assert.match(alone.said, /^Not done: nothing took the request within 1 second\. Agent Tower's background process carries out such requests only while agentTower\.chat\.runInBackground is on/);
   });
 }
 

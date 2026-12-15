@@ -69,7 +69,7 @@ If no VS Code window has focus when a notification arrives, you see it once when
 
 Click **Open** to bring the conversation and the window that shows it to the front.
 
-If no window shows the conversation, it opens in your current window when the agent's extension can open it there. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
+If you closed the tab and the agent is still running in Agent Tower's background process, the tab reopens in your current window without checking other windows first. If the conversation is not open, it opens in your current window when the agent's extension can open it there. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
 
 ## Turn notifications off
 

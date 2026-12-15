@@ -214,11 +214,12 @@ def managed_by(table, sid):
 
 
 def lead_open(directory, lead):
-    """Whether a VS Code window shows steward `lead` now: by Agent Tower's window entries for a Claude Code
-    conversation, by its attention files for another agent's conversation."""
+    """Whether steward `lead` is open now: a VS Code window shows it, by Agent Tower's window entries for a Claude Code
+    conversation and by its attention files for another agent's, or its agent goes on in Agent Tower's conversation
+    host with no window showing it."""
     if steward_table.is_other(lead):
-        return agent_states.shown(lead)
-    return steward_table.shown(steward_table.open_windows(directory), lead)
+        return agent_states.open_now(lead)
+    return steward_table.shown(steward_table.open_windows(directory), lead) or agent_states.in_host(lead)
 
 
 def handoff_command():

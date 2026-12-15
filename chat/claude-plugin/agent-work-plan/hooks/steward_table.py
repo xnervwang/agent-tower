@@ -57,6 +57,11 @@ WINDOW_STALE_SECONDS = 120
 MAX_MANAGED = 100
 MAX_NAME = 200
 CLAUDE = "claude-code"
+# Who takes a supervisor's request, in the words of an answer that says nothing took it: `%s` is the conversation whose
+# window takes it when the windows carry requests out.
+CARRIED_BY = ("Agent Tower's background process carries out such requests only while "
+              "agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower's own "
+              "chat pages; otherwise a VS Code window that shows %s carries them out, so it has to be open in a VS Code window")
 KEY = re.compile(r"^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$")
 # OpenCode's conversations carry either of its two ids, "opencode" or the earlier "opencode-plus" (source_ids.py).
 OTHER_SOURCES = source_ids.OPENCODE_IDS + ("codex",)

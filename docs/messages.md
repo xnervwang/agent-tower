@@ -1,6 +1,6 @@
 # Messages between conversations
 
-One of your conversations can send a message to another conversation on this machine, even if they use different agents. Agent Tower types the message into the receiving conversation through the VS Code window that shows it, and adds a first line that names the sender.
+One of your conversations can send a message to another conversation on this machine, even if they use different agents. Agent Tower adds a first line that names the sender and types the message into the receiving conversation through the VS Code window that shows it. If the tab is closed and the agent is still running in Agent Tower's background process, a window opens the conversation without a tab and sends the message, or the background process sends it directly.
 
 ## How a message arrives
 

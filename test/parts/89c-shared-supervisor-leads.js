@@ -314,7 +314,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const late = await relay(world({ lead: { lead: OBS, term: 4, was: LEAD } }), LEAD, ['--hand-over', M],
       { input: note, answer: () => ({ outcome: 'refused', reason: after }) });
     const h = done.asked[0] || {};
-    eq([h.action, h.to, h.text, h.steward, h.term, done.code, done.out.trim(), kept.code, kept.out.trim().startsWith('Handed over: "Fix the build" is not open in a VS Code window'),
+    eq([h.action, h.to, h.text, h.steward, h.term, done.code, done.out.trim(), kept.code, kept.out.trim().startsWith('Handed over: the note did not reach "Fix the build" now, so it is shown the note at its next turn'),
       late.code, late.out.trim(), late.asked.length],
     ['hand-over', M, note, LEAD, 3, 0, `Handed over: the note was sent to "Fix the build", and ${NAME(OBS)} leads it now; you observe it.`, 0, true,
       1, `Not done: ${after}`, 1],
@@ -365,8 +365,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
       kid.stderr.on('data', (d) => { err += d; });
       kid.on('close', (status) => resolve([status, lf(out || err).trim(), fs.readdirSync(path.join(data, 'relay')).length]));
     });
-    const said = 'Not done: no VS Code window showing this supervisor conversation took the request within 1 second. Agent Tower carries '
-      + 'out a supervisor\'s requests in the window that shows it, so the supervisor has to be open in a VS Code window.';
+    const said = 'Not done: nothing took the request within 1 second. Agent Tower\'s background process carries out such requests only while '
+      + 'agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower\'s own chat pages; '
+      + 'otherwise a VS Code window that shows this supervisor carries them out, so it has to be open in a VS Code window.';
     const runs = await Promise.all([quick(world(), LEAD, [M], 'Go on.'), quick(world({ showing: [LEAD, M] }), LEAD, [M], 'Go on.'),
       quick(world({ showing: [M] }), OBS, ['--take-lead', M, '--ask'], ''), quick(world({ showing: [OBS] }), OBS, ['--take-lead', M, '--ask'], '')]);
     eq(runs, runs.map(() => [1, said, 0]),

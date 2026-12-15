@@ -151,7 +151,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   /* No window takes it. */
   {
     const untaken = await relay(LEAD, ['--resume', WATCHED]);
-    eq([untaken.code, untaken.out.startsWith('Not done: no VS Code window showing this supervisor conversation took the request.')], [1, true],
-      'a resume of another agent\'s conversation that no window takes says that no window showing this supervisor took it');
+    eq([untaken.code, untaken.out.startsWith('Not done: nothing took the request. Agent Tower\'s background process carries out such requests only while agentTower.chat.runInBackground is on')], [1, true],
+      'a resume of another agent\'s conversation that nothing takes says so, and who would have taken it');
   }
 };

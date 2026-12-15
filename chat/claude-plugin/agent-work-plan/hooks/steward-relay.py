@@ -97,8 +97,8 @@ mentions the tick.
 
 --handoff is run from a conversation a steward manages, not from the steward: it gives its lead something the
 conversation thinks belongs elsewhere, and the lead gets it as a notice, not as the user's words. It is refused when no
-steward leads the conversation or its lead is not open in a VS Code window. --to and --anyway are gone; the script says
-so.
+steward leads the conversation or its lead is not open: no VS Code window shows it, and its agent does not go on in
+Agent Tower's conversation host either. --to and --anyway are gone; the script says so.
 
 --take and --drop tick or untick one conversation for this steward in the Supervisor panel, named by its session id, its
 key, or its exact title (in a here-document instead, when it is awkward in a command line). --all turns "All, including
@@ -171,6 +171,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plan_path import SESSION_NAME, listed  # noqa: E402
 from plan_common import epoch, note_suggestion, read_title, title_fault, utc_minute, utf8_output  # noqa: E402
 import plan_agent as A  # noqa: E402
+import agent_states  # noqa: E402
 import steward_table  # noqa: E402
 import supervising  # noqa: E402
 from supervising import (DROPPED, RELAY_DIR, SAID, TICKED, end, not_lead, old_build, plan_of, shows, soon_note,  # noqa: E402
@@ -275,7 +276,7 @@ def handoff_check(data, me, table):
     lead = steward_table.lead_of(table, me)
     if not lead:
         return "Not done: the supervisors of this conversation only observe it now." + NOT_HANDED, ""
-    if not any(shows(w, lead) for w in windows(data)):
+    if not any(shows(w, lead) for w in windows(data)) and not agent_states.in_host(lead):
         return "Not done: its lead supervisor is not open in a VS Code window." + NOT_HANDED, lead
     return "", lead
 
@@ -427,8 +428,7 @@ def archive(args):
         time.sleep(0.25)
     try:
         os.remove(request_file)
-        print("Not done: no VS Code window showing this supervisor conversation took the request."
-              + old_build(sup, steward.lower()))
+        print("Not done: nothing took the request. %s." % (steward_table.CARRIED_BY % "this supervisor") + old_build(sup, steward.lower()))
     except OSError:
         print("Unclear whether it was done: a window took the request but gave no answer in time.")
     return 1
@@ -564,7 +564,7 @@ def transfer(args):
         time.sleep(0.25)
     try:
         os.remove(request_file)
-        print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(sup, me))
+        print("Not done: nothing took the request. %s." % (steward_table.CARRIED_BY % "this supervisor") + old_build(sup, me))
     except OSError:
         print("Unclear whether it was done: a window took the request but gave no answer in time.")
     return 1
@@ -855,13 +855,11 @@ def main(argv):
             print("Not done: no VS Code window whose first folder is that folder took the request. Run --windows to see the "
                   "open ones.")
         elif other or drafting:
-            print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(sup, me))
+            print("Not done: nothing took the request. %s." % (steward_table.CARRIED_BY % "this supervisor") + old_build(sup, me))
         elif handing:
-            print("Not done: no VS Code window showing this conversation took the request. Agent Tower carries out a hand-off "
-                  "in the window that shows the conversation handing it off." + NOT_HANDED)
+            print("Not done: nothing took the request. %s." % (steward_table.CARRIED_BY % "the conversation handing it off") + NOT_HANDED)
         else:
-            print("Not done: no VS Code window showing this supervisor conversation took the request. Agent Tower carries "
-                  "out a supervisor's requests in the window that shows it.")
+            print("Not done: nothing took the request. %s." % (steward_table.CARRIED_BY % "this supervisor"))
     except OSError:
         if resuming:
             print("Still opening: the VS Code window showing this supervisor conversation took the request, and Agent Tower is "

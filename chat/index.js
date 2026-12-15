@@ -328,6 +328,13 @@ function start(context, log, gate, channel, core) {
     return aliveReader;
   };
   const hostEngine = (id) => { try { const a = hostAlive(); return a ? a.engineOf(id) : ''; } catch (_) { return ''; } };
+  /* Whether the host has conversation `id` open with no window attached to it: no VS Code window shows it, and a
+     message, a model change or a rename reaches it once this window opens it with no page (openUnshown below). */
+  /* The conversations of `engine` the host has open with no window attached. */
+  const hostUnshownOf = (engine) => { try { const a = hostAlive(); return a ? a.list().filter((x) => x.engine === engine && x.attached === 0) : []; } catch (_) { return []; } };
+  const hostUnshown = (id) => {
+    try { const a = hostAlive(); const r = a ? a.list().find((x) => x.sessionId === id) : null; return !!r && r.attached === 0; } catch (_) { return false; }
+  };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (!e.affectsConfiguration(`${brand.prefix}.runInBackground`)) return;
     ask('Reload the window to change where conversations run.', 'Reload Window')
@@ -589,8 +596,13 @@ function start(context, log, gate, channel, core) {
   modelChanges = createSetModel({
     manager,
     models: () => models.list().then(() => models.shown()),
-    engineOf: (id) => backend.engineOf(id) || 'opencode',
+    engineOf: (id) => backend.engineOf(id) || hostEngine(id) || 'opencode',
     files: modelFiles,
+    /* A conversation whose agent goes on in the conversation host with no window showing it changes now, opened here
+       with no page (openUnshown below). */
+    inHost: (id) => hostUnshown(id),
+    openUnshown: (id) => openUnshown(id),
+    letGo: (id) => manager.letGo(id),
     keep: (id, choice) => backend.keepSupervisorChoice(id, choice),
     title: (id) => { const s = manager.snapshot(id); return s ? marks.withoutMarks(s.title) : ''; },
     notify: (text) => { Promise.resolve(noticeTime.info(vscode, text)).catch(() => {}); },
@@ -2127,6 +2139,16 @@ function start(context, log, gate, channel, core) {
     }
     return ids.length;
   }
+  /* Opens the tab of conversation `id` in this window, as a click on its row does, and waits up to SHOW_PAGE_MS for its
+     page: a message from another conversation that waits in its message box for the user goes there. */
+  const SHOW_PAGE_MS = 10000;
+  async function showPage(id) {
+    const hasPage = () => [...chats].some((c) => !c.disposed && c.conversation && c.conversation.id === id);
+    if (hasPage()) return true;
+    if (!(await openSession(id))) return false;
+    for (const until = Date.now() + SHOW_PAGE_MS; Date.now() < until && !hasPage();) await new Promise((r) => setTimeout(r, 100));
+    return hasPage();
+  }
   /* Opens `id` here with no page (manager.openUnshown). In the window its events from then on are kept for the page
      that takes it up (refresh above), up to UNSHOWN_KEEP_MAX of them. */
   async function openUnshown(id) {
@@ -2773,6 +2795,9 @@ function start(context, log, gate, channel, core) {
     goesOn: () => backend.usesHost,
     restored: (id) => restoredTab(id),
     load: (id) => loadTab(id),
+    hostUnshown,
+    openUnshown: (id) => openUnshown(id),
+    show: (id) => showPage(id),
     sidebarFront: () => sidebar.visibleOne(),
     isOwn: (id) => { const e = backend.engineOf(id) || hostEngine(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
@@ -2821,13 +2846,15 @@ function start(context, log, gate, channel, core) {
     manager.onDidChange(() => messageChecks.forget(manager.ids())), manager.onDidChange(() => superviseChecks.forget(manager.ids())));
   const stewards = createStewards({
     dir: () => workplan.planDir(),
-    ids: () => manager.ids(),
-    title: (id) => { const s = manager.snapshot(id); return s ? plainTitle(s.title) : ''; },
+    /* Also the OpenCode conversations whose agents go on in the conversation host with no window showing them: their
+       handoffs reach their leads, and their lead files stay current. */
+    ids: () => [...new Set([...manager.ids(), ...hostUnshownOf('opencode').map((r) => r.sessionId)])],
+    title: (id) => { const s = manager.snapshot(id); if (s) return plainTitle(s.title); const h = hostUnshownOf('opencode').find((r) => r.sessionId === id); return h ? plainTitle(h.title) : ''; },
     /* A Claude Code or Codex conversation's supervisors are under that agent's source. */
     sourceOf: (id) => { const a = engineAgents.AGENTS.find((x) => x.engine === backend.engineOf(id)); return a ? a.id : ''; },
     log,
   });
-  subs.push(stewards, manager.onDidChange(() => stewards.opened()));
+  subs.push(stewards, manager.onDidChange(() => stewards.opened()), hostChanged.event(() => stewards.opened()));
   supervisorsOf = (id) => stewards.supervisorsOf(id);
   subs.push(stewards.onDidChange(() => { for (const fn of [...supervisorsMoved]) { try { fn(); } catch (_) { /* the others still run */ } } }));
   subs.push(stewards.onDidChange(() => crowns.check()),
@@ -2849,7 +2876,10 @@ function start(context, log, gate, channel, core) {
   /* set_title requests from conversations open here (src/host/retitle.js). */
   /* One for each agent, reading that agent's plan folder. */
   const ofEngine = (engine) => () => manager.ids().filter((id) => (backend.engineOf(id) || 'opencode') === engine);
+  /* In the conversation host a conversation whose tab closed asks for a title with no window showing it (src/host/retitle.js). */
+  const hostRetitles = inHost ? { inHost: (id) => hostUnshown(id), openUnshown: (id) => openUnshown(id), letGo: (id) => manager.letGo(id) } : {};
   const retitleWatchers = { opencode: createRetitles({
+    ...hostRetitles,
     dir: () => workplan.planDir(),
     ids: ofEngine('opencode'),
     rename: (id, title) => renameConversation(id, title),
@@ -2859,14 +2889,14 @@ function start(context, log, gate, channel, core) {
     log,
   }) };
   for (const a of engineAgents.AGENTS) {
-    retitleWatchers[a.engine] = createRetitles({ engine: a.engine, dir: () => engineAgents.planDirFor(a), ids: ofEngine(a.engine),
+    retitleWatchers[a.engine] = createRetitles({ ...hostRetitles, engine: a.engine, dir: () => engineAgents.planDirFor(a), ids: ofEngine(a.engine),
       rename: (id, title) => renameConversation(id, title), records: titleRecords, strip: (title) => plainTitle(title),
       elsewhere: (id) => openedElsewhere.get(id) || '', log,
       /* A Claude Code conversation run in a terminal or by claude --bg asks through its transcript (src/host/retitle.js). */
       ...(a.engine === 'claude' ? { transcriptOf: (id) => require('../src/engines/claude/sessions').transcriptOf(id, { env: { ...process.env, CLAUDE_CONFIG_DIR: a.home(process.env, os.homedir()) } }) } : {}) });
   }
   const retitles = {
-    track: (id, conv, events) => { const w = retitleWatchers[backend.engineOf(id) || 'opencode']; return w ? w.track(id, conv, events) : () => {}; },
+    track: (id, conv, events) => { const w = retitleWatchers[backend.engineOf(id) || hostEngine(id) || 'opencode']; return w ? w.track(id, conv, events) : () => {}; },
   };
   for (const w of Object.values(retitleWatchers)) { subs.push(w, manager.onDidChange(() => w.opened())); w.opened(); }
   /* What this window has open, for the other windows' listAllConversations(); rewritten a moment after it changes. */
@@ -2953,7 +2983,7 @@ function start(context, log, gate, channel, core) {
           Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {});
           if (codexFoundNow !== (found === true)) { codexFoundNow = found === true; codexCmds.foundChanged(); }
         },
-        restored: (id) => restoredTab(id), load: (id) => loadTab(id), hostEngine,
+        restored: (id) => restoredTab(id), load: (id) => loadTab(id), hostEngine, hostUnshown, openUnshown: (id) => openUnshown(id), show: (id) => showPage(id),
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),

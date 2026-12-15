@@ -78,9 +78,8 @@ SUGGEST_FIRST_TOOL = " Once the user agrees, rename it with supervise_relay, act
 OLD_BUILD = (' The VS Code window "%s" shows it but took no request; it may run an older build of Agent Tower, which does '
              "not take requests from this one. Ask the user to reload that window.")
 # The window that shows the supervisor takes its requests, whatever agent it is (Agent Tower's src/supervisors/relay.js).
-UNTAKEN_AGENT_TOWER = ("no VS Code window showing this supervisor conversation took the request within %s. Agent Tower "
-                      "carries out a supervisor's requests in the window that shows it, so the supervisor has to be open "
-                      "in a VS Code window.")
+CARRIED_BY = steward_table.CARRIED_BY
+UNTAKEN_AGENT_TOWER = "nothing took the request within %s. " + (CARRIED_BY % "this supervisor").replace("%", "%%") + "."
 UNCLEAR = "a window took the request but gave no answer in time."
 UNCLEAR_TOOL = "a VS Code window took the request but gave no answer within %s."
 
@@ -672,7 +671,7 @@ def _said(result, kind):
         if outcome == "submitted":
             return lines + ['Handed over: the note was sent to "%s", and %s leads it now; you observe it.' % (name, who)], True
         if outcome == "kept":
-            return lines + ['Handed over: "%s" is not open in a VS Code window, so it is shown the note at its next turn; %s '
+            return lines + ['Handed over: the note did not reach "%s" now, so it is shown the note at its next turn; %s '
                             "leads it now and you observe it." % (name, who)], True
         if outcome == "uncertain":
             return lines + ["Unclear whether it was handed over: %s" % end(reason or outcome)], False

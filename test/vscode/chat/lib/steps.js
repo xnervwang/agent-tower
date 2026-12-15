@@ -55,6 +55,7 @@ const NEEDS = {
   'diff-answers': [],
   'agent-host': [],
   'host-behind': [],
+  'host-alive': [],
   'host-detach': [],
   sidebar: [],
   'codex-own': [],

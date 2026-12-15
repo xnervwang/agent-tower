@@ -89,7 +89,7 @@ import os, supervising as S
 got = S.request_relay(${JSON.stringify(CX)}, ${JSON.stringify(M)}, "Run the tests.", wait=0.4)
 left = sorted(os.listdir(os.path.join(sys.argv[1], "relay")))
 print(json.dumps([got["outcome"], got["reason"], left]))`, [m.sup]);
-    eq([got[0], /Agent Tower carries out a supervisor's requests in the window that shows it/.test(got[1]), got[2]], ['untaken', true, []],
+    eq([got[0], /background process carries out such requests only while agentTower\.chat\.runInBackground is on .* otherwise a VS Code window that shows this supervisor carries them out/.test(got[1]), got[2]], ['untaken', true, []],
       'a request goes to the relay folder beside Agent Tower\'s table, and no window taking it says that the window showing the supervisor would');
     const list = py(m, 'codex', `
 import io, contextlib, runpy

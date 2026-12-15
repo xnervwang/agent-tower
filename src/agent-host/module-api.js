@@ -25,8 +25,9 @@
  *                          that runs, in the words of codex-deliver.js for a refusal, and takes no message from another
  *                          conversation before its first message (codex-deliver.js unstarted). A message from another conversation
  *                          (chat/src/shared/message-line.js) to one that runs tools without asking goes into its
- *                          message box in a window that shows it, for the user to send (`drafted`). Anything for a
- *                          Claude Code conversation a window shows goes through that window, which keeps it in the
+ *                          message box in a window that shows it, for the user to send (`drafted`); with no window
+ *                          showing it, a window whose first folder is its folder opens its tab for that first. Anything
+ *                          for a Claude Code conversation a window shows goes through that window, which keeps it in the
  *                          message box (`drafted`) while Claude Code does not trust the folder there
  *   setModel(hostKey, { model, effort, by })
  *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
@@ -210,8 +211,11 @@ function createModuleApi(inner) {
       if (asks) return { outcome: 'notReceived', reason: asks, waiting: true };
     }
     if (message && unasked(rec)) {
+      /* With no window showing it, a window whose first folder is its folder opens its tab first, as for a
+         supervisor's message (host-supervisors.js). */
+      if (!rec.clients.size) await windowAction('openHere', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, folder: String(rec.conv.cwd || '') }, { key: rec.key });
       const r = await windowAction('deliver', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, text: body }, { key: rec.key });
-      if (r.outcome === 'noWindow') return { outcome: 'notReceived', reason: 'it runs tools without asking, so a message from another conversation waits in its message box for the user, and no VS Code window shows it' };
+      if (r.outcome === 'noWindow') return { outcome: 'notReceived', reason: 'it runs tools without asking, so a message from another conversation waits in its message box for the user, and no VS Code window shows it or has its folder as its first folder to open it' };
       return r;
     }
     /* A Claude Code conversation a window shows is handed what comes through that window, which keeps it in the
