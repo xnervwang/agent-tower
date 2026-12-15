@@ -85,7 +85,7 @@ test('a reply\'s … menu holds Branch in new chat and Hook stats; the copies ar
 
 test('a sub-agent\'s page is headed as Codex\'s: a back button, then its dot and name, or its own title, dot and nickname', () => {
   assert.deepEqual(CH.childHead({ parent: { id: 'p1', title: 'Import bank statements', agentName: ' Verify  totals ', nickname: 'Mill', ownTitle: 'Spawn a sub-agent…' }, open: true }),
-    { name: 'Verify totals', nickname: 'Mill', ownTitle: 'Spawn a sub-agent…', open: true, tip: 'Open the conversation that started this sub-agent: Import bank statements' });
+    { name: 'Verify totals', nickname: 'Mill', ownTitle: 'Spawn a sub-agent…', open: true });
   assert.equal(CH.childHead({ parent: { id: 'p1', title: 'Import bank statements', nickname: 'Mill' }, open: true }).name, 'Mill', 'with no agent path, its nickname');
   assert.equal(CH.childHead({ parent: { id: 'p1', title: 'Import bank statements' } }).ownTitle, 'Import bank statements', 'its own title falls back on the parent\'s');
   assert.equal(CH.childHead({ parent: null }), null);
@@ -105,7 +105,7 @@ test('the header\'s Chat actions and Settings menus have Codex\'s rows', () => {
   assert.deepEqual(rows.map((r) => r.label), ['Rename', 'Copy', 'Archive']);
   assert.deepEqual(rows[1].sub.map((r) => r.label), ['Copy deeplink', 'Copy as Markdown', 'Copy working directory']);
   assert.deepEqual(CH.chatActions({}).map((r) => r.label), ['Copy'], 'Rename and Archive only where the page has those commands');
-  assert.deepEqual(CH.chatActions({}).find((r) => r.id === 'copy').sub.map((r) => r.id), ['deeplink', 'markdown'], 'no working directory without a folder');
+  assert.deepEqual(CH.chatActions({}).find((r) => r.id === 'copy').sub.map((r) => r.id), ['deeplink', 'markdown', 'cwd'], 'the working directory greyed without a folder');
   assert.deepEqual(CH.SETTINGS_ROWS.map((r) => r.label), ['Codex settings', 'Keyboard shortcuts']);
   for (const name of ['Chat actions', 'Recent chats', 'Settings', 'New chat']) assert.ok(OWN.includes(`'${name}'`), name);
 });

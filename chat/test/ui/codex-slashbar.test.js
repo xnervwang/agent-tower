@@ -225,10 +225,12 @@ test('Reasoning is listed for a sign-in that takes an OpenAI account, its descri
 
 test('the host lists Reasoning from the engine\'s authState(), and the commands change when the sign-in does', async () => {
   let auth = { authMethod: 'amazonBedrock', requiresAuth: false };
-  let changed = null;
+  /* Every listener of the account's changes: the header's part listens too. */
+  const listeners = [];
+  const changed = () => { for (const fn of listeners) fn(); };
   const asked = [];
   const engine = { authState: async (o) => { asked.push(o); return auth; }, onDidChangeCodexSettings: () => ({ dispose() {} }),
-    onDidChangeAccountInfo: (fn) => { changed = fn; return { dispose() {} }; } };
+    onDidChangeAccountInfo: (fn) => { listeners.push(fn); return { dispose() {} }; } };
   let told = 0;
   const c = composer.createCodexComposer({ conversation: { id: 'th', cwd: '/w', on: () => () => {} }, engine: () => engine, post: () => {}, vscode: {}, onCommands: () => { told++; } });
   c.onMessage({ type: 'codexReady' });

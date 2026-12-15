@@ -169,10 +169,12 @@ test('a retiring model\'s banner dismissed in one conversation is kept in the gl
 });
 
 test('the usage banner Codex\'s backend gives is sent to the page, read again when the account changes', async () => {
-  let fire = null;
+  /* Every listener of the account's changes: the header's part listens too. */
+  const listeners = [];
+  const fire = () => { for (const fn of listeners) fn(); };
   let upsell = { banner_type: 'plus_rate_limit_reached', title: 'You hit your limit', description: 'Try again at {time}', reset_at: 1797000000, presentation: 'dismissible',
     dismissal_policy: { scope: 'thread' }, ctas: [{ action: 'external_link', label: 'Upgrade', url: 'https://chatgpt.com/upgrade' }, { action: 'bad', label: 'x', url: 'javascript:alert(1)' }] };
-  const engine = { rateLimitUpsell: async () => ({ channel: 'Test', upsell }), onDidChangeCodexSettings: () => ({ dispose() {} }), onDidChangeAccountInfo: (fn) => { fire = fn; return { dispose() {} }; } };
+  const engine = { rateLimitUpsell: async () => ({ channel: 'Test', upsell }), onDidChangeCodexSettings: () => ({ dispose() {} }), onDidChangeAccountInfo: (fn) => { listeners.push(fn); return { dispose() {} }; } };
   const h = make({ engine });
   h.part.onMessage({ type: 'codexReady' });
   await settle();

@@ -17,6 +17,9 @@
   min-width: 0;
   padding: 4px 8px 2px 12px;
 }
+.cx-head[hidden] {
+  display: none;
+}
 .cx-head-back {
   flex: none;
   width: 18px;
@@ -135,6 +138,26 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   background: var(--vscode-toolbar-hoverBackground, var(--pill));
   outline: none;
 }
+/* A conversation Codex has not named yet: New chat, a heading there rather than a button. */
+.cx-head-title.cx-untitled {
+  cursor: default;
+}
+.cx-head-title.cx-untitled:hover, .cx-head-title.cx-untitled:focus-visible {
+  background: transparent;
+}
+/* What only a screen reader has: the header's count of the conversations in progress, the heading before the message
+   box. */
+.cx-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
 
 /* A popup menu, and the submenu that opens beside one of its rows. */
 .cx-pop {
@@ -188,6 +211,16 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 }
 .cx-pop-item.warn {
   color: var(--vscode-editorWarning-foreground);
+}
+/* A line between a menu's groups, and a row drawn faint, as the Settings menu's email. */
+.cx-pop-sep {
+  flex: none;
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--vscode-menu-separatorBackground, var(--vscode-widget-border, var(--rule)));
+}
+.cx-pop-item.dim {
+  opacity: 0.5;
 }
 .cx-pop-words {
   display: flex;
@@ -351,6 +384,14 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 }
 .cx-mode[hidden], body.cx-chrome .mode-pick:has(> #mode), body.cx-chrome #planToggle.cx-off, body.cx-chrome #ideCtx.cx-off, body.cx-chrome .reply-branch {
   display: none;
+}
+/* Codex's page has no Bookmark under a reply: Copy and … only. */
+body.cx-chrome .reply-mark {
+  display: none;
+}
+/* Before the …, while the turn's auto-review rejected a command: its stats, in the warning colour. */
+body.cx-chrome .cx-review-btn .codicon {
+  color: var(--vscode-editorWarning-foreground);
 }
 /* IDE context shows only while it is on, as on Codex's composer, so it is drawn as a plain control there rather than as a
    lit switch. */
