@@ -16,7 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, bad, tmp, root }) => {
+module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const mapper = require(path.join(dir, 'mapper.js'));
   const items = require(path.join(dir, 'items.js'));
@@ -78,6 +78,43 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq(got.filter((e) => e.type === 'subagent' && e.childId === 'k2').map((e) => [e.status, e.error]).pop(), ['failed', 'It could not read the file.'], 'a failed one\'s message is its error, as before');
     const replayed = mapper.historyEvents({ id: 'th', turns: [{ id: 't1', status: 'completed', items: its }] });
     eq(reports(replayed), want, 'the same when the conversation is opened again');
+  });
+
+  await section('the reports of sub-agents that finish after the turn that spawned them', async () => {
+    const { createEngine } = require(path.join(dir, 'index.js'));
+    const fake = path.join(root, 'test', 'fake-codex-app-server.js');
+    const extra = path.join(root, 'test', 'fake-codex', 'late-report.js');
+    const engine = createEngine({ log: () => {}, channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra } }], env: process.env });
+    try {
+      const conv = await engine.createSession('/w', {});
+      const events = [];
+      conv.on((ev) => events.push(ev));
+      const until = async (test) => { for (let i = 0; i < 200 && !test(); i++) await wait(10); return test(); };
+      await conv.send('late report: spawn');
+      await until(() => events.some((e) => e.type === 'turnEnd'));
+      /* A request answered after the item: the item's notification, sent before the answer, has been handled. */
+      const late = async (item) => { await conv._server.request('test/lateItem', { threadId: conv.id, item }); await conv._server.request('thread/read', { threadId: conv.id }).catch(() => null); };
+      const wait1 = (id, states) => ({ type: 'collabAgentToolCall', id, tool: 'wait', status: 'completed', senderThreadId: conv.id, receiverThreadIds: Object.keys(states), agentsStates: states });
+      const items = [
+        wait1('w1', { $1: { status: 'completed', message: 'The totals add up: 46 rows.' }, $2: { status: 'errored', message: 'It could not read the file.' } }),
+        wait1('w2', { $1: { status: 'completed', message: 'The totals add up: 46 rows.' } }),
+        { type: 'subAgentActivity', id: 'v1', agentThreadId: '$1', agentPath: '/root/verify_totals', kind: 'started' },
+        wait1('w3', { $1: { status: 'completed', message: 'November adds up too.' } }),
+      ];
+      for (const item of items) await late(item);
+      const reports = (evs) => evs.filter((e) => e.type === 'userMessage' && e.origin === 'subagent-report').map((e) => [e.synthetic, e.from, e.fromTool, e.text]);
+      const want = [[true, 'Verify the October totals', 'spawn-1', 'The totals add up: 46 rows.'], [true, 'Verify totals', 'spawn-1', 'November adds up too.']];
+      eq(reports(events), want, 'a wait that comes after the turn is over gives the report as one in the turn does: once per completion, none for a failed one');
+      const kid = (n) => (events.filter((e) => e.type === 'subagent' && e.toolId === `spawn-${n}`)[0] || {}).childId;
+      const fill = (v) => JSON.parse(JSON.stringify(v).split('$1').join(kid(1)).split('$2').join(kid(2)));
+      const spawned = [1, 2].map((n) => ({ type: 'collabAgentToolCall', id: `spawn-${n}`, tool: 'spawnAgent', status: 'completed', receiverThreadIds: [kid(n)],
+        prompt: n === 1 ? 'Verify the October totals' : 'Check November', agentsStates: { [kid(n)]: { status: 'running', message: null } } }));
+      const replay = mapper.historyEvents({ id: conv.id, turns: [{ id: 't1', status: 'completed', items: [...spawned, ...items.map(fill)] }] });
+      eq(reports(replay), want, 'and the same reports when the conversation is opened again');
+      eq(events.filter((e) => e.type === 'subagent' && e.childId === kid(2)).map((e) => [e.status, e.error]).pop(), ['failed', 'It could not read the file.'], 'a failed one\'s message is its error');
+    } finally {
+      await engine.dispose();
+    }
   });
 
   await section('a reconnect', async () => {

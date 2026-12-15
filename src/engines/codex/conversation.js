@@ -667,9 +667,11 @@ function createConversation(opts) {
     const key = String(item.id || '');
     if (method !== 'item/completed') return;
     const at = posMs(p.completedAtMs) || now();
-    for (const ev of subagentEventsOf(item)) emit({ ...ev, at });
+    /* A sub-agent's report a late wait call brings comes as it does in the turn (mapper.js createReports). */
+    for (const ev of subagentEventsOf(item)) { mapper.reports.note(ev); emit({ ...ev, at }); }
     const r = toolResultOf(item);
     if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at, ...(r.display ? { display: r.display } : {}) });
+    for (const ev of mapper.reports.of(item, at)) emit(ev);
     noteGone(key);
     const c = left.get(key);
     if (c) { left.delete(key); emit(backgroundEvent(c, 'done')); }

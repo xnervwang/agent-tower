@@ -751,7 +751,10 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
     }
   }
 
-  return { handle, get turnId() { return turnId; } };
+  /* `reports` is the record of the sub-agents' reports this mapper gave, for an item that comes after its turn ended,
+     which the conversation maps itself (conversation.js lateItem): its subagent events go through note() and its
+     reports come from of(), so that each completion still gives one. */
+  return { handle, get turnId() { return turnId; }, reports };
 }
 
 /*
