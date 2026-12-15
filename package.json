@@ -1964,11 +1964,6 @@
           "default": true,
           "markdownDescription": "Show **Implement with Codex** above each TODO comment in a file, while Codex's program is found: it starts a Codex conversation in the chat sidebar that implements the comment and removes it."
         },
-        "agentTower.chat.loadRestoredTabs": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "After a reload, or when the window opens, load the conversations in background chat tabs too, instead of each one when you first click its tab. Each tab comes to the front for a moment, then the tab you had in front comes back. Off, a background tab still loads when its conversation has messages queued from before the reload."
-        },
         "agentTower.chat.pinPrompt": {
           "type": "boolean",
           "default": true,

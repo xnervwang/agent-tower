@@ -20,7 +20,6 @@ const COPIES = Object.freeze([
   ['chat/src/shared/hook-settings.js', 'shared/host/hook-settings.js'],
   ['chat/src/shared/python-runtime.js', 'shared/host/python-runtime.js'],
   ['chat/src/shared/python-offer.js', 'shared/host/python-offer.js'],
-  ['chat/src/shared/load-tabs.js', 'shared/host/load-tabs.js'],
   ['chat/src/shared/installed-copies.js', 'shared/host/installed-copies.js'],
   ['chat/src/shared/token-mode.js', 'src/token-mode.js'],
   ['chat/src/shared/notice-time.js', 'src/notice-time.js'],

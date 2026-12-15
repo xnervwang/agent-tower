@@ -874,3 +874,15 @@ test('marking replies seen leaves the rows read in place', async () => {
   await source.noteSeen(['ses_a'], true);
   assert.deepEqual(calls.filter((c) => c[0] === 'view' || c[0] === 'invalidate'), [['view', 'ses_a', 300]]);
 });
+
+test('an OpenCode conversation waiting in the conversation host at a question or a plan to approve, with no page here, is listed waiting for it, needing the user', async () => {
+  const { needsYou, dialogOf } = require('../../../src/session-rules');
+  const { source } = setup({
+    records: [rec('ses_form'), rec('ses_plan')],
+    hosted: async () => [{ id: 'ses_form', state: 'waiting', waitingFor: { kind: 'question', tool: 'question' } },
+      { id: 'ses_plan', state: 'waiting', waitingFor: { kind: 'plan', tool: 'ExitPlanMode' } }],
+  });
+  const by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((s) => [s.sessionId, s]));
+  assert.deepEqual([by.ses_form.activity, by.ses_form.waitingFor.kind, needsYou(by.ses_form), dialogOf(by.ses_form)], ['waiting', 'question', true, true]);
+  assert.deepEqual([by.ses_plan.activity, by.ses_plan.waitingFor.kind, needsYou(by.ses_plan), dialogOf(by.ses_plan)], ['waiting', 'plan', true, true]);
+});

@@ -69,8 +69,6 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *   show(panel, entry)       puts the chat page into `panel` for the open conversation `entry`; returns something with
  *                            dispose(), or nothing
  *   focus(sessionId)         the panel came to the front
- *   loading()                optional: true while restored tabs are brought forward one after another to build their
- *                            pages; a tab in front meanwhile is not taken as looked at
  *   busy(sessionId, pid)     another window runs it: offer to take it over; resolves true when this window may now
  *                            open it
  *   ownWindow(sessionId)     optional: the holder is this window's own host from before a reload, which busy takes
@@ -78,6 +76,10 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *   label(snapshot)          optional: the tab's title for the conversation's snapshot (its title with an envelope
  *                            while a reply is unread); the title alone otherwise
  *   reopened(sessionId)      optional: the conversation is now open in this window; called each time a tab opens it
+ *   refresh(sessionId, entry)
+ *                            optional: the tab takes up a conversation this window opened with no page
+ *                            (manager.openUnshown): reads its history again, for the page to draw what it did since it
+ *                            opened; may return a Promise
  *   titleOf(sessionId)       optional: the conversation's title before it is open, or ''
  *   knownTitle(sessionId)    optional: the title this window last knew for the conversation, without marks, or '': the
  *                            tab keeps it, or failing that the title its resource carries, while the open conversation
@@ -157,6 +159,12 @@ class ChatEditorProvider {
       return;
     }
     if (!r.ok) { this.fail(id, tab, r); return; }
+    /* Taken up first, so that the conversation is not let go of while its history is read again. */
+    if (typeof manager.unshown === 'function' && manager.unshown(id) && this.deps.refresh) {
+      manager.attach(id, panel);
+      try { await this.deps.refresh(id, r.entry); } catch (e) { this.log(`reading ${id} again for its page failed: ${(e && e.message) || e}`); }
+      if (tab.gone) { manager.detach(id, panel); return; }
+    }
     this.settle(id, tab);
     this.attach(id, tab, r.entry);
   }
@@ -174,9 +182,7 @@ class ChatEditorProvider {
     }
     const front = () => {
       if (!panel.active) return;
-      let loading = false;
-      try { loading = !!(this.deps.loading && this.deps.loading()); } catch (_) { loading = false; }
-      if (!loading) manager.seen(id);
+      manager.seen(id);
       try { this.deps.focus(id); } catch (_) { /* nobody listening */ }
     };
     let icon;
