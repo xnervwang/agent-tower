@@ -2639,6 +2639,7 @@
         entry.actions.replaceChildren(entry.submit, entry.cxFormDecline, entry.cancel);
         entry.cxFormWords = el('div', 'perm-desc cx-form-message');
         if (entry.form) entry.form.before(entry.cxFormWords);
+        if (entry.hint) entry.hint.hidden = true;
       }
       if (entry.heading) entry.heading.replaceChildren(el('span', 'perm-label perm-heading', `MCP server \u201c${form.name}\u201d asks for your input`));
       put(entry.cxFormWords, form.message);

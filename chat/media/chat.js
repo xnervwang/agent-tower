@@ -3054,7 +3054,9 @@
       if (entry.el.parentElement === dock) return;
       if (!entry.askSlot) { entry.askSlot = el('div', 'q-slot'); entry.askSlot.hidden = true; }
       if (entry.el.parentElement) entry.el.replaceWith(entry.askSlot);
-      dock.insertBefore(entry.el, form);
+      /* Over what a Codex page puts over the message box (Work locally), as its requests stand over it. */
+      const over = AGENT === 'Codex' ? [...dock.children].find((c) => c.classList && c.classList.contains('cx-where')) : null;
+      dock.insertBefore(entry.el, over || form);
       entry.el.classList.add('docked');
       return;
     }

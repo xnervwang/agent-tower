@@ -814,6 +814,12 @@ body.cx-tl .question.cx-settings > :not(.cx-settings-card) {
    server's words under its question, each field's name over it with (optional) in grey, what a field is for in grey
    under it, a list to pick one choice from, a box to tick for a yes or no, and Send and Decline side by side at the
    left. */
+body .question.cx-form:not(.settled) .perm-title .perm-label {
+  display: inline;
+  font-size: 1.15em;
+  font-weight: 600;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
 .question.cx-form .cx-form-message {
   margin: 4px 0 8px;
 }
@@ -828,8 +834,11 @@ body.cx-tl .question.cx-settings > :not(.cx-settings-card) {
   padding: 0;
   border: 0;
 }
-.question.cx-form .q-form-label {
+.question.cx-form .q-field > .q-form-label {
+  margin: 0;
   padding: 0;
+  border: 0;
+  font-size: inherit;
   font-weight: 400;
   color: var(--at-ink-read, var(--vscode-foreground));
 }
