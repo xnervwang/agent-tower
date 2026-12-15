@@ -311,7 +311,7 @@ test("a context event from the conversation reaches the page's head", async () =
   } finally { chat.dispose(); }
 });
 
-test("an empty Claude Code or OpenCode page says the Claude Code panel's words under its mark; a Codex one keeps its own", () => {
+test("an empty Claude Code or OpenCode page says the Claude Code panel's words under its mark; a Codex one a line naming Codex", () => {
   const words = (engine) => {
     const vscode = createFakeVscode();
     const panel = createFakePanel();
@@ -322,5 +322,5 @@ test("an empty Claude Code or OpenCode page says the Claude Code panel's words u
   };
   assert.equal(words('claude'), 'What to do first? Ask about this codebase or we can start writing code.');
   assert.equal(words('opencode'), 'What to do first? Ask about this codebase or we can start writing code.');
-  assert.equal(words('codex'), undefined, 'a Codex page draws none, as Codex\'s own tab is empty');
+  assert.equal(words('codex'), 'Ask Codex about this project, or tell it what to change.', 'a line of the same kind, under its mark');
 });

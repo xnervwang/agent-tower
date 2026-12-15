@@ -1803,6 +1803,11 @@
     }
 
     /* ---- the header ---- */
+    /* In a tab the page has the header every page has there (#pageHead, src/ui/chat-panel.js), as the Claude Code panel
+       has one: its title and its buttons are the page's own (chat.js), and Codex's More and Settings, which that panel
+       has no counterpart of, go first among its buttons. A sub-agent's page has the back button before its title there,
+       and the title is the sub-agent's mark and name. Elsewhere (the sidebar) the page draws Codex's own header. */
+    const shared = $('pageHead');
     const bar = el('div', 'cx-head');
     bar.id = 'cxHead';
     /* A sub-agent's page has a back button before the title, to the conversation that started it. */
@@ -1818,12 +1823,14 @@
     /* Each button with its hover and its name for a screen reader (HEAD_WORDS); no hover while its menu is open, as on
        Codex's page. */
     const headBtn = (name, words, act) => {
-      const b = el('button', `cx-head-btn cx-${act}`);
+      const b = el('button', `${shared ? 'head-btn' : 'cx-head-btn'} cx-${act}`);
       b.type = 'button';
       b.dataset.act = act;
       b.setAttribute('aria-label', words.label);
       b.append(icon(name));
-      tip(b, () => (b.getAttribute('aria-expanded') === 'true' ? [] : [words.tip]), { around: true });
+      /* In the shared header each button has the hover its neighbours have there. */
+      if (shared) b.title = words.tip;
+      else tip(b, () => (b.getAttribute('aria-expanded') === 'true' ? [] : [words.tip]), { around: true });
       return b;
     };
     const moreBtn = headBtn('ellipsis', HEAD_WORDS.more, 'actions');
@@ -1838,10 +1845,25 @@
     const gearBtn = headBtn('settings-gear', HEAD_WORDS.settings, 'settings');
     gearBtn.setAttribute('aria-haspopup', 'menu');
     const newBtn = headBtn('edit', HEAD_WORDS.new, 'new');
-    acts.append(moreBtn, recentBtn, gearBtn, newBtn);
-    bar.append(backBtn, titleBtn, acts);
-    const middle = $('middle');
-    if (middle && middle.parentNode) middle.parentNode.insertBefore(bar, middle);
+    /* A sub-agent's title in the shared header, in place of the conversation's (codex-chrome.css). */
+    const childTitleEl = el('span', 'page-title cx-page-child');
+    childTitleEl.hidden = true;
+    const sharedActs = shared ? shared.querySelector('.page-acts') : null;
+    const sharedTitle = shared ? shared.querySelector('.page-title') : null;
+    if (shared && sharedActs) {
+      sharedActs.insertBefore(gearBtn, sharedActs.firstChild);
+      sharedActs.insertBefore(moreBtn, gearBtn);
+      shared.insertBefore(backBtn, sharedTitle || shared.firstChild);
+      if (sharedTitle) sharedTitle.after(childTitleEl); else backBtn.after(childTitleEl);
+    } else {
+      acts.append(moreBtn, recentBtn, gearBtn, newBtn);
+      bar.append(backBtn, titleBtn, acts);
+      const middle = $('middle');
+      if (middle && middle.parentNode) middle.parentNode.insertBefore(bar, middle);
+    }
+    /* The button that opens the history list: the shared header's, else Recent chats. */
+    const historyBtn = shared && sharedActs ? $('headHistory') || recentBtn : recentBtn;
+    if (historyBtn !== recentBtn) historyBtn.append(recentSaid);
     /* A sub-agent's page (childHead), else null. */
     let child = null;
     tip(backBtn, () => ['Back'], { around: true });
@@ -1851,10 +1873,11 @@
     function paintRecent() {
       const h = deps.head();
       const n = runningCount(historyRows, !!h && h.status !== 'idle');
-      if (recentBtn.getAttribute('aria-label') !== recentLabel(n)) recentBtn.setAttribute('aria-label', recentLabel(n));
+      /* The shared header's button keeps its own name; the count is said by the live line in it. */
+      if (historyBtn === recentBtn && recentBtn.getAttribute('aria-label') !== recentLabel(n)) recentBtn.setAttribute('aria-label', recentLabel(n));
       if (recentSaid.textContent !== recentLive(n)) recentSaid.textContent = recentLive(n);
       /* While any of them is in progress, Recent chats turns into a spinner, as on Codex's page. */
-      const ic = recentBtn.querySelector('.codicon');
+      const ic = historyBtn.querySelector('.codicon');
       const cls = n > 0 ? 'codicon codicon-loading codicon-modifier-spin' : 'codicon codicon-history';
       if (ic && ic.className !== cls) ic.className = cls;
     }
@@ -1869,29 +1892,34 @@
     };
     function paintTitle() {
       backBtn.hidden = !child;
-      /* A conversation with no message yet has no header, as Codex's page opened for a new chat has none. */
+      /* A conversation with no message yet has no header of Codex's own, as Codex's page opened for a new chat has
+         none; the shared header shows on every page, as on the other agents' pages. */
       const fresh = !child && !String((deps.head() && deps.head().title) || '').trim() && !(typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
       if (bar.hidden !== fresh) bar.hidden = fresh;
+      if (childTitleEl.hidden !== !child) childTitleEl.hidden = !child;
       if (child) {
         const h = deps.head();
         const items = typeof deps.items === 'function' ? deps.items() : [];
         const t = childTitle(child, childListed(items, !!h && h.status && h.status !== 'idle'));
         const key = JSON.stringify(t);
-        if (titleBtn.dataset.child !== key) {
-          if (t.dotName) titleBtn.replaceChildren(el('span', 'cx-head-named', ''));
-          else titleBtn.replaceChildren(el('span', 'cx-head-words', t.words || ''));
-          const named = titleBtn.firstChild;
+        const into = shared ? childTitleEl : titleBtn;
+        if (into.dataset.child !== key) {
+          if (t.dotName) into.replaceChildren(el('span', 'cx-head-named', ''));
+          else into.replaceChildren(el('span', 'cx-head-words', t.words || ''));
+          const named = into.firstChild;
           if (t.dotName) named.append(...dotOf(), el('span', 'cx-head-name', t.dotName));
           if (t.nick) {
             const nick = el('span', 'cx-head-nick');
             nick.append(...dotOf(), el('span', 'cx-head-name', t.nick));
-            titleBtn.append(nick);
+            into.append(nick);
           }
-          titleBtn.dataset.child = key;
+          into.dataset.child = key;
         }
         backBtn.disabled = !child.open;
         return;
       }
+      /* The shared header's title is the page's own (chat.js paintPageHead). */
+      if (shared) return;
       const h = deps.head();
       const raw = (h && h.title) || '';
       const title = titleWords(raw);
@@ -2021,6 +2049,8 @@
     });
 
     /* ---- the approval mode's menu, in place of the select ---- */
+    /* Where the Claude Code panel has its mode, and drawn as that is (codex-chrome.css): before the mode's own pill,
+       which a Codex page does not show, in the group the send button ends; its menu is Codex's. */
     const modeSel = $('mode');
     const modeBtn = el('button', 'cx-mode');
     modeBtn.type = 'button';
@@ -2039,8 +2069,10 @@
     /* Custom of config.toml's with Codex's automatic review answering for the user. */
     const autoCustom = (value) => value === 'custom' && extraOf(value).autoReview === true;
     tip(modeBtn, () => (modeSel && autoCustom(modeSel.value) ? MODE_HOVER_AUTO : MODE_HOVER), { around: true });
+    const modePick = modeSel && typeof modeSel.closest === 'function' ? modeSel.closest('.mode-pick') : null;
     const attach = $('attach');
-    if (attach && attach.parentNode) attach.parentNode.insertBefore(modeBtn, attach.nextSibling);
+    if (modePick && modePick.parentNode) modePick.parentNode.insertBefore(modeBtn, modePick);
+    else if (attach && attach.parentNode) attach.parentNode.insertBefore(modeBtn, attach.nextSibling);
     function modeOptions() {
       return modeSel ? [...modeSel.options].map((o) => {
         const x = extraOf(o.value);
@@ -2054,7 +2086,7 @@
       modeBtn.hidden = modeSel.hidden || !list.length;
       const now = list.find((o) => o.value === modeSel.value);
       const auto = !!now && autoCustom(now.value);
-      /* Its icon, which alone shows on a narrow page (codex-chrome.css), then its word. */
+      /* Its icon, then its word, which gives way first in a narrow box (codex-chrome.css). */
       const word = approvalWord(now ? now.name : '', { autoReview: auto });
       const kind = now && now.kind ? now.kind : '';
       const shown = modeBtn.querySelector('.cx-mode-words');
@@ -2077,7 +2109,7 @@
         modeSel.value = r.value;
         modeSel.dispatchEvent(new Event('change'));
         paintMode();
-      }, { right: false, above: true, cls: 'cx-modes' });
+      }, { right: true, above: true, cls: 'cx-modes' });
     });
 
     /* ---- the switches and the model pill ---- */

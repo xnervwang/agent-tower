@@ -51,19 +51,19 @@ test('a Claude Code or OpenCode page takes the background of where it is: the ed
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const HISTORY = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
 
-test('a Claude Code or OpenCode page in a tab has a header over the conversation with its title, Bookmarks, history and New conversation', () => {
-  for (const engine of ['claude', 'opencode']) {
+test('a page in a tab has a header over the conversation with its title, Bookmarks, history and New conversation', () => {
+  for (const engine of ['claude', 'opencode', 'codex']) {
     const { panel, chat } = setup({ engine });
     const html = panel.webview.html;
-    assert.match(html, /<body [^>]*>\n<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"><i class="codicon codicon-[\w-]+" aria-hidden="true"><\/i><\/button>){3}<\/div><\/header>\n<div id="worktreeBar"/,
+    assert.match(html, /<body [^>]*>\n<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"( hidden)?><i class="codicon codicon-[\w-]+" aria-hidden="true"><\/i><\/button>){3}<\/div><\/header>\n<div id="worktreeBar"/,
       `${engine}: first on the page, before the bar of another working tree`);
     const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"[^>]*><i class="codicon codicon-([\w-]+)"/g)].map((m) => [m[1], m[2], m[3]]);
     assert.deepEqual(buttons, [['headMarks', 'Bookmarks and your messages', 'bookmark'], ['headHistory', 'Open another conversation of this folder', 'history'], ['headNew', 'New conversation', 'add']]);
     chat.dispose();
   }
-  for (const [engine, inSidebar] of [['claude', true], ['opencode', true], ['codex', false], ['codex', true]]) {
-    const { panel, chat } = setup({ engine, inSidebar });
-    assert.doesNotMatch(panel.webview.html, /id="pageHead"/, `${engine}${inSidebar ? ' in the sidebar, whose title bar has those buttons' : ', which draws Codex\'s own'}`);
+  for (const engine of ['claude', 'opencode', 'codex']) {
+    const { panel, chat } = setup({ engine, inSidebar: true });
+    assert.doesNotMatch(panel.webview.html, /id="pageHead"/, `${engine} in the sidebar, whose title bar has those buttons${engine === 'codex' ? ', and where a Codex page draws Codex\'s own' : ''}`);
     chat.dispose();
   }
 });

@@ -210,7 +210,7 @@ test("the empty page shows the conversation's own agent's mark", () => {
     conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
   const mark = (html) => /<div id="welcome"><svg[^>]*>([\s\S]*?)<\/svg>/.exec(html)[1];
   assert.match(mark(page('claude')), /<rect x="2" y="3\.5" width="20" height="17" rx="3"\/>/);
-  assert.doesNotMatch(page('codex'), /<div id="welcome"><svg/, 'a Codex page has none, as Codex\'s own tab');
+  assert.match(mark(page('codex')), /<path d="M8 3\.5 C5\.8 3\.5 5\.5 4\.6 5\.5 6\.5 V9\.6/, 'a Codex page Codex\'s braces');
   assert.match(mark(page('opencode')), /M20 22H4V2H20V22Z/);
   assert.equal(mark(page('nobody')), mark(page('opencode')), 'an unknown agent gets OpenCode\'s, as its name');
 });
@@ -222,11 +222,10 @@ test('a history button by the info button runs the host\'s /history, shown while
   assert.equal(P.senderWords('en', 'another Claude Code session', false).full, 'Message from another Claude Code session');
 });
 
-test('a new Codex conversation\'s empty page draws nothing, as Codex\'s own tab does, and is not sent the latest conversations', () => {
+test('every agent\'s empty page has its mark, its words and the latest conversations, a Codex page too', () => {
   const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
-  assert.match(PANEL, /\$\{engine === 'codex' \? '<div id="welcome" hidden><div id="recent" hidden><\/div><div id="learn" hidden><\/div><\/div>'\n\s*: `<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">\$\{AGENT_MARKS\[engine\]\}<\/svg><p>\$\{welcomeWords\(engine, agent\)\}<\/p><div id="recent" hidden><\/div><div id="learn" hidden><\/div><\/div>`\}/,
-    'the other agents keep their mark, words and latest conversations');
-  assert.match(PANEL, /postRecent\(\) \{\n\s*if \(!this\.recent \|\| \(this\.conversation && this\.conversation\.engine === 'codex'\)\) return;/);
+  assert.match(PANEL, /\n<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">\$\{AGENT_MARKS\[engine\]\}<\/svg><p>\$\{welcomeWords\(engine, agent\)\}<\/p><div id="recent" hidden><\/div><div id="learn" hidden><\/div><\/div>\n/);
+  assert.match(PANEL, /postRecent\(\) \{\n\s*if \(!this\.recent\) return;/);
   assert.doesNotMatch(PANEL, /codexWelcome/);
 });
 

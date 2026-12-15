@@ -106,7 +106,7 @@ test('a Codex page\'s + says Add files and more with its key, and an image card\
   assert.match(PAGE, /x\.title = AGENT === 'Codex' \? `Remove \$\{img\.name\}` : 'Remove this image';\n\s*if \(AGENT === 'Codex'\) x\.setAttribute\('aria-label', `Remove \$\{img\.name\}`\);/);
 });
 
-test('a Codex page has ℹ and ♪ in the left group, before the / and the spacer; the other pages after the spacer', () => {
+test('every page has ℹ and ♪ after the spacer, at the right, as the Claude Code panel has them', () => {
   const { ChatPanel } = require('../../src/ui/chat-panel');
   const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
   const { createFakeConversation } = require('./fake-conversation');
@@ -118,10 +118,10 @@ test('a Codex page has ℹ and ♪ in the left group, before the / and the space
     try { return panel.webview.html; } finally { chat.dispose(); }
   };
   const order = (h) => ['id="attach"', 'id="infoBtn"', 'id="sound"', 'id="slashBtn"', 'class="spacer"'].map((k) => h.indexOf(k));
-  const codex = order(html('codex'));
-  assert.ok(codex.every((x, i) => x > 0 && (i === 0 || x > codex[i - 1])), `Codex: ${codex}`);
-  const other = order(html('opencode'));
-  assert.ok(other[1] > other[4] && other[2] > other[4], `OpenCode: ${other}`);
+  for (const engine of ['codex', 'opencode']) {
+    const o = order(html(engine));
+    assert.ok(o.every((x) => x > 0) && o[1] > o[4] && o[2] > o[4] && o[3] < o[4], `${engine}: ${o}`);
+  }
 });
 
 test('a Codex conversation\'s plan switch is read out as Plan and, while on, is plain grey words', () => {
