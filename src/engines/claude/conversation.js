@@ -50,7 +50,10 @@
  * The model and effort the program first says it applies (get_settings) go to `onApplied(applied)`, so that the engine
  * can keep the ones the conversation was shown with. A message that is only `/model <name>` is the program's own model
  * command, which applies to this process; once its turn has ended the program is asked again, and the model it then
- * applies is the conversation's, told to `onModelCommand(name)`.
+ * applies is the conversation's, told to `onModelCommand(name)`. A message that is only `/effort <words>` is its effort
+ * command, after whose turn the effort option shows the one the program then applies (afterEffortCommand()). A turn run
+ * here ends with the effort its last reply was sent with, as the transcript says it (turnEnd's `effort`), when it says
+ * one, which may differ from the one the turn began with.
  *
  * ExitPlanMode's prompt is a `permission` whose request offers the choices of Claude Code's own plan card
  * (planRequest()), and the conversation waits for a 'plan' meanwhile; an accepting choice switches the program's mode
@@ -91,7 +94,8 @@
  * mark of the model the conversation runs on when it is that model (history.js withMillionMark): the one the program
  * says it runs on in place of the one it was given, else the one chosen here, else the one the program says it applies,
  * else the one Claude Code's settings start it with. Each usage event of a model call names the model its reply came
- * from (its message.model), with that mark the same way and named as turnStart names one (claude/<model>). A
+ * from (its message.model), with that mark the same way and named as turnStart names one (claude/<model>), and says
+ * `fast` when the program said its fast mode was on, or cooling down, as it made it (fast_mode_state). A
  * replayed turn's usage event without a context window gets the one `windowOf` gives for its model; when the newest
  * one still has none and
  * the engine learns that window later (windowsChanged()), a usage event outside any turn gives it.
@@ -133,7 +137,7 @@ const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
 const sessions = require('./sessions');
-const { withMillionMark, restrictionOf, baseModel } = require('./history');
+const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./history');
 
 const INIT_TIMEOUT_MS = 60000;
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
@@ -223,11 +227,28 @@ function ideBlockOf(f) {
   return { type: 'text', text: `<ide_opened_file>The user opened the file ${f.path} in the IDE. ${IDE_TAIL}</ide_opened_file>` };
 }
 
+/* The whitespace and the CJK punctuation before which Claude Code's panel takes an @ to begin a mention. */
+const MENTION_GAP = /[\s。、？！]@/;
 /*
- * The content blocks of a message: its text, its images, and a line for each file, which the program reads itself. A
- * file marked `opened` is the editor's, which went with the message without the user adding it (the file open in the
- * editor, or with `text` the lines selected there): as in Claude Code's own panel it is a block of its own before the
- * text, which says only where it is, and the program does not read it.
+ * The @ mention of file `p` as Claude Code's panel writes one: @<path> when the program reads the path to its end
+ * unquoted, else @"<path>", such as for a path with a space or a colon; null for a path a mention cannot name, one the
+ * program would read as another mention (with a quote, a #, an @ after a space, leading or trailing spaces, or ~).
+ */
+function mentionOf(p) {
+  const s = String(p || '');
+  if (!s || s.includes('"') || MENTION_GAP.test(s) || /@terminal:|@browser(?=[:\s]|$)/.test(s) || s.includes('#') || /^\s|\s$/.test(s)
+    || s === '~' || s.startsWith('~/') || s.endsWith(' (agent)')) return null;
+  const bare = !/[\s:]/.test(s) && !s.startsWith('agent-') && s !== 'browser' && /[A-Za-z0-9_]$/.test(s.replace(/\/+$/, ''))
+    && (!/\/$/.test(s) || !/^[\\/]/.test(s));
+  return bare ? `@${s}` : `@"${s}"`;
+}
+
+/*
+ * The content blocks of a message: its text, its images, and a line for each file, which the program reads itself: its
+ * mention (mentionOf()), or its path alone when no mention can name it. A file marked `opened` is the editor's, which
+ * went with the message without the user adding it (the file open in the editor, or with `text` the lines selected
+ * there): as in Claude Code's own panel it is a block of its own before the text, which says only where it is, and the
+ * program does not read it.
  */
 function contentOf(text, extra) {
   const ex = Array.isArray(extra) ? { images: extra } : extra || {};
@@ -240,7 +261,7 @@ function contentOf(text, extra) {
     if (typeof f.text === 'string') {
       const lines = f.startLine ? `:${f.startLine}${f.endLine && f.endLine !== f.startLine ? `-${f.endLine}` : ''}` : '';
       parts.push(`\n\n${f.path}${lines}:\n\`\`\`\n${f.text}\n\`\`\``);
-    } else parts.push(`\n\n@${f.path}`);
+    } else parts.push(`\n\n${mentionOf(f.path) || f.path}`);
   }
   const blocks = [...opened.map(ideBlockOf), { type: 'text', text: parts.join('') },
     ...images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }))];
@@ -553,6 +574,19 @@ function createConversation(opts) {
      message, one of the <synthetic> model apart; and the conversation's cost so far, as a page adds it up. */
   let reply = { turn: '', id: '', synthetic: '' };
   let costHere = 0;
+  /* The program's fast mode as it last said it ('on', 'cooldown', 'off'): in its system init message and its results,
+     else in its answer to initialize; '' while it has not said. */
+  let fastState = '';
+  const noteFast = (msg) => {
+    if (!msg) return;
+    if (msg.type === 'system' && msg.subtype === 'init') fastState = typeof msg.fast_mode_state === 'string' && msg.fast_mode_state ? msg.fast_mode_state : 'off';
+    else if (msg.type === 'result' && typeof msg.fast_mode_state === 'string' && msg.fast_mode_state) fastState = msg.fast_mode_state;
+  };
+  /* Whether a reply made now is made in fast mode, as Claude Code Plus tells it: the state is any but off. */
+  const fastNow = () => {
+    const s = fastState || (info && typeof info.fast_mode_state === 'string' ? info.fast_mode_state : '');
+    return !!s && s !== 'off';
+  };
   /* Keeps a turn's figures when its turnEnd comes with its usage, from the program's message `msg` and its events. */
   const noteFigures = (msg, evs) => {
     let usage = null;
@@ -645,8 +679,15 @@ function createConversation(opts) {
     /* A replayed event (catchUp()) has its model marked already, by the replay's pick. */
     if (ev.type === 'turnStart') { if (!replaying) markModel(ev); unwindowed = null; }
     if (ev.type === 'usage' && !replaying && typeof ev.model === 'string' && ev.model) ev.model = asModelId(withMillionMark(ev.model, modelName(pickNow())));
+    /* The figures of a reply made in fast mode say so (`fast`); a replayed turn's say it as its record does (history.js). */
+    if (ev.type === 'usage' && !replaying && current && fastNow()) ev.fast = true;
     if (ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
     if (ev.type === 'turnEnd') { noteKnown(); if (modelCommand) { modelCommand = false; afterModelCommand(); } }
+    if (ev.type === 'turnEnd' && current && current.turnId === ev.turnId) {
+      const said = [...inbox.values()].filter((e) => e.turn === current && e.effortCommand).pop();
+      if (said) afterEffortCommand(said.effortCommand);
+    }
+    if (ev.type === 'turnEnd' && !replaying) replyEffort(ev);
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
     /* The permission mode the program says it runs in (mapper.js): the mode option follows it. */
     if (ev.type === 'permissionMode') { modeSeen(ev.mode); return; }
@@ -806,6 +847,32 @@ function createConversation(opts) {
       modelTyped = '';
       try { if (typeof opts.onModelCommand === 'function') opts.onModelCommand(next, typed); } catch (_) { /* the engine's own */ }
     });
+  };
+  /*
+   * After the turn of an `/effort <said>` message, the program's own effort command for this session: the effort option
+   * shows what the program then applies. A level it applies is the conversation's, as one chosen in the option is; after
+   * `auto` none is chosen here and the program's own applies; after `ultracode on|off` the Ultracode switch follows the
+   * program. Told to `onEffortCommand(effort)`, the level chosen here now ('' for none).
+   */
+  const afterEffortCommand = (said) => {
+    const word = String(said || '').trim().toLowerCase().split(/\s+/)[0];
+    readApplied().then(() => {
+      const before = effort;
+      if (EFFORTS.includes(word) && applied.effort === word) effort = word;
+      else if (word === 'auto') effort = '';
+      else if (word === 'ultracode') ultracodeWanted = null;
+      emit({ type: 'options', options: conv.options() });
+      if (effort !== before) { try { if (typeof opts.onEffortCommand === 'function') opts.onEffortCommand(effort); } catch (_) { /* the engine's own */ } }
+    });
+  };
+  /* A turn of this process ends: its effort is the one the transcript says its last reply was sent with, when it says one
+     (history.js replyEffortOf), which may differ from the one the turn began with. */
+  const replyEffort = (ev) => {
+    const uuid = reply.turn === ev.turnId ? reply.id : '';
+    if (!uuid) return;
+    let said = '';
+    try { said = replyEffortOf(ownTranscript(), uuid); } catch (_) { said = ''; }
+    if (EFFORTS.includes(said)) ev.effort = said;
   };
 
   /* A message the program has taken belongs to the turn in progress, or to one begun for it. */
@@ -1009,6 +1076,7 @@ function createConversation(opts) {
           }
           const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
           const evs = mapper.feed(msg).map(savedModel);
+          noteFast(msg);
           noteFigures(msg, evs);
           if (!mine) { for (const ev of evs) emit(ev); return; }
           const echo = evs.find((ev) => ev.type === 'userMessage');
@@ -1206,6 +1274,9 @@ function createConversation(opts) {
     const { blocks, attachments } = contentOf(text, ex);
     if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) modelCommand = true;
     const e = { uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false };
+    /* `/effort <words>`: the turn that takes it reads back the effort it leaves (afterEffortCommand()). */
+    const effortTyped = /^\s*\/effort\s+(\S[^\n]*?)\s*$/.exec(String(text || ''));
+    if (effortTyped && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) e.effortCommand = effortTyped[1];
     if (ide) ideCarrier = e;
     deliver(e);
   });
@@ -1395,6 +1466,68 @@ function createConversation(opts) {
 
   conv.commands = () => commands.slice();
   conv.attachments = () => ({ images: true, files: true, selection: true });
+
+  /*
+   * What the slash commands Claude Code's panel runs itself ask the program, over its control channel, started first
+   * when it does not run, as the panel starts it for them. Each rejects with the program's error, such as a login that
+   * offers no spend tags.
+   */
+  const programNow = async () => {
+    if (!proto || proto.closed) await conv.start();
+    if (!proto || proto.closed) throw new Error('Claude Code is not running.');
+    return proto;
+  };
+  /* The session's plan (get_plan), for /plan: { exists, content, path }, `exists` false while none was written. */
+  conv.readPlan = async () => {
+    const r = await (await programNow()).request('get_plan', {});
+    const ok = !!r && r.exists === true && typeof r.content === 'string' && !!r.content;
+    return { exists: ok, content: ok ? r.content : '', path: ok && typeof r.path === 'string' ? r.path : '' };
+  };
+  /* The session's spend tags, for /tags (get_spend_tags): `find` is { search, keys } to look values up, { owed: true }
+     for the keys the organization asks for, or nothing for what the dialog first shows. Resolves to the program's
+     answer as it gives it. */
+  conv.spendTags = async (find) => {
+    const f = find && typeof find === 'object' ? find : null;
+    const keys = f && Array.isArray(f.keys) ? f.keys.filter((k) => k && typeof k.key_id === 'string').slice(0, 100).map((k) => ({ key_id: k.key_id, name: String(k.name || '') })) : null;
+    const fields = !f ? {} : f.owed === true ? { owed: true } : { search: String(f.search || '').slice(0, 500), ...(keys ? { keys } : {}) };
+    return (await programNow()).request('get_spend_tags', fields);
+  };
+  /* Sets the session's spend tags to `wire`, the dialog's choices as the panel writes them; '' or null clears them. */
+  conv.setSpendTags = async (wire) => {
+    await (await programNow()).request('set_spend_tags', { spend_tags: typeof wire === 'string' && wire ? wire.slice(0, 10000) : null });
+    return true;
+  };
+  /* The output styles the program offers, as it said when it started or, since then, last loaded them
+     (reload_output_styles: { info, list }, `info` the start's answer to initialize). */
+  let reloadedStyles = null;
+  const stylesNow = () => (reloadedStyles && reloadedStyles.info === info ? reloadedStyles.list : info && Array.isArray(info.available_output_styles) ? info.available_output_styles : [])
+    .filter((s) => typeof s === 'string' && s);
+  /*
+   * Claude Code's Output styles dialog: { outputStyle, availableStyles, userDir }, the style the settings name ('' for
+   * the default), the ones the program offers and the folder of the user's own, which the program names when it starts
+   * (else output-styles in Claude Code's folder).
+   */
+  conv.outputStyles = async () => {
+    const p = await programNow();
+    const s = await p.request('get_settings', {}, { timeout: SETTINGS_WAIT_MS });
+    const eff = s && s.effective && typeof s.effective === 'object' ? s.effective : {};
+    const said = info && typeof info.user_output_styles_dir === 'string' ? info.user_output_styles_dir : '';
+    const userDir = said && path.isAbsolute(said) && path.resolve(said) === said && path.basename(said) === 'output-styles' ? said : path.join(sessions.homeOf(here()), 'output-styles');
+    return { outputStyle: typeof eff.outputStyle === 'string' ? eff.outputStyle : '', availableStyles: stylesNow(), userDir };
+  };
+  /* Picks output style `name` for this folder, in its local settings, as the panel's picker writes it. */
+  conv.setOutputStyle = async (name) => {
+    const n = typeof name === 'string' ? name.trim() : '';
+    if (!n || n.length > 200) throw new Error('Not an output style.');
+    await (await programNow()).request('update_settings', { source: 'localSettings', settings: { outputStyle: n } });
+    return conv.outputStyles();
+  };
+  /* Has the program read the output style files again, after one was saved: resolves to the styles it then offers. */
+  conv.reloadOutputStyles = async () => {
+    const r = await (await programNow()).request('reload_output_styles', {});
+    if (r && Array.isArray(r.available_output_styles)) reloadedStyles = { info, list: r.available_output_styles.slice() };
+    return stylesNow();
+  };
 
   /*
    * `opts`, with a denial, is { message }: what the user tells Claude to do instead (a string is taken as the message
