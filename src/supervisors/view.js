@@ -30,6 +30,7 @@ const processLines = require('../process-lines');
 const path = require('path');
 const notices = require('./notices');
 const windowEntries = require('../../chat/src/shared/window-entries');
+const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 const processStop = require('./process-stop');
 
 const VIEW = 'agentTower.supervisor';
@@ -302,7 +303,12 @@ document.addEventListener('click', (e) => {
 function create({ vscode, front, service, say = () => {}, isOpen }) {
   let view = null, shown = null;
   const svcDir = () => { const s = service(); return s && s.dir ? s.dir : ''; };
-  const windows = () => { try { return svcDir() ? windowEntries.others(svcDir(), { self: -1 }).filter((w) => w.drawn !== false) : []; } catch (_) { return []; } };
+  /* This machine's windows: the conversations another machine's window shows, and the extension hosts it names by pid, are
+     not this machine's. */
+  const windows = () => {
+    const own = ownDomain();
+    try { return svcDir() ? windowEntries.others(svcDir(), { self: -1, domain: own }).filter((w) => w.drawn !== false && windowEntries.checkable(w.domain, own)) : []; } catch (_) { return []; }
+  };
   const m = () => model(service(), front(), { envelope: envelope.envelope(vscode), windows: windows(), isOpen, planOf: (file) => (file ? notices.planOf(file) : null),
     canStop: processStop.available() });
   const paint = () => {

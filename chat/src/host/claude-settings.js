@@ -20,6 +20,8 @@
  *                        switch to Bypass permissions; never in Restricted Mode
  *   thinkingLevel        'off' once Thinking was last turned off in a conversation of this window's, else 'default_on',
  *                        as Claude Code's panel keeps it (noteChoice)
+ *   windowName           the window's workspace name, '' for none: the notice of the background work that stopped when
+ *                        another window took a conversation over names the window it ran in (src/engines/claude/notices.js)
  *
  * The choices are kept in `memo` (the extension's globalState), as Claude Code keeps them in its own; without one they
  * are left out. onDidChangeSettings(vscode, fn) calls fn when any of these may have changed: a setting, the token mode,
@@ -53,6 +55,7 @@ function claudeSettings(vscode, memo) {
     initialPermissionMode: initial,
     allowDangerouslySkipPermissions: trusted && config.get('claude.allowDangerouslySkipPermissions', false) === true,
     thinkingLevel: off ? 'off' : 'default_on',
+    windowName: String(vscode.workspace.name || ''),
   };
 }
 

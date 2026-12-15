@@ -356,12 +356,17 @@ function createSessionManager(deps) {
           const title = String(ev.title || '') || (was ? was.title : '');
           /* One that ended and is started again (Claude Code's, once its own command ends) runs again. */
           const back = e.ended.delete(key);
-          /* Its tokens so far, where the engine counts them, and the file of its own transcript, where it names one. */
+          /* Its tokens so far, where the engine counts them, the file of its own transcript, where it names one, and the
+             model it runs on. When it started: its call's own time where the engine gives it (`startedAt`), as a replay
+             gives a subagent only its latest event. */
           const tokens = num(ev.tokens) || (was ? num(was.tokens) : 0);
           const transcript = text(ev.transcript, 1000) || (was ? text(was.transcript, 1000) : '');
-          if (was && was.title === title && !back && num(was.tokens) === tokens && text(was.transcript, 1000) === transcript) return;
-          e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title, pid: 0, since: was ? was.since : at, ...(tokens ? { tokens } : {}),
-            ...(transcript ? { transcript } : {}) });
+          const model = text(ev.model, 200) || (was ? text(was.model, 200) : '');
+          const since = num(ev.startedAt) || (was ? was.since : at);
+          if (was && was.title === title && !back && num(was.tokens) === tokens && text(was.transcript, 1000) === transcript
+            && text(was.model, 200) === model && was.since === since) return;
+          e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title, pid: 0, since, ...(tokens ? { tokens } : {}),
+            ...(transcript ? { transcript } : {}), ...(model ? { model } : {}) });
         } else {
           e.over.delete(key);
           e.over.add(key);
@@ -371,13 +376,14 @@ function createSessionManager(deps) {
           /* A background subagent that handed back its report (Claude Code's) stays in the map, where its card shows
              the report. */
           const report = text(ev.summary, MAX_TEXT).trim();
-          /* Its tokens: the end's own count, else the last one it ran with; its transcript as it was named. */
+          /* Its tokens: the end's own count, else the last one it ran with; its transcript as it was named; its model. */
           const counted = num(ev.tokens) || (was ? num(was.tokens) : 0);
           const transcript = text(ev.transcript, 1000) || (was ? text(was.transcript, 1000) : '');
+          const model = text(ev.model, 200) || (was ? text(was.model, 200) : '');
           if (report) {
             keepEnded(e, key, { kind: 'subagent', id: String(ev.childId || ''), title: String(ev.title || '') || (was ? was.title : ''), pid: 0,
-              since: was ? was.since : at, status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done', summary: report, endedAt: at,
-              ...(counted ? { tokens: counted } : {}), ...(transcript ? { transcript } : {}) });
+              since: num(ev.startedAt) || (was ? was.since : at), status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done', summary: report, endedAt: at,
+              ...(counted ? { tokens: counted } : {}), ...(transcript ? { transcript } : {}), ...(model ? { model } : {}) });
             break;
           }
           if (!had) return;

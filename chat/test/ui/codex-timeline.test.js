@@ -365,7 +365,7 @@ test("Codex's page draws no plan update and no reasoning summary, but the one a 
   assert.equal(CT.workFolds(quiet).size, 0, "a turn whose only work Codex's page does not draw has no Worked for line");
   assert.match(CSS, /body\.cx-tl #log \.cx-unshown \{\n  display: none !important;/);
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.match(SRC, /e\.el\.classList\.toggle\('cx-unshown', unshown\(e\.item, kept\)\);/, 'the page hides them');
+  assert.match(SRC, /mark\(e\.el, 'cx-unshown', unshown\(e\.item, kept\)\);/, 'the page hides them');
 });
 
 test("a call still running alone is a group of one headed by its own words, folded, and once done it stands by itself, as on Codex's page", () => {
@@ -482,7 +482,9 @@ test("calls group as on Codex's page with its default detail: a lone command sta
   assert.equal(twice[0].label, 'Edited a file', "two changes to one file edited a file: Codex's page counts files, not changes");
   assert.deepEqual([...CT.patchFiles({ input: { patchText: '*** Add File: n.py\n+x\n*** Delete File: o.py\n*** Update File: n.py' } })], ['n.py', 'o.py']);
   const applying = itemsOf([start, patch('p1', ['a.py'], 2)]);
-  assert.deepEqual(CT.callWords(tools(applying)[0]), { name: 'Editing files', summary: '', icon: 'edit' }, 'while a change applies, Editing files');
+  assert.equal(CT.runningLabel(tools(applying)[0]), 'Editing files', "while a change applies, its line says Editing files");
+  assert.deepEqual(CT.callWords(tools(applying)[0]), { name: 'Editing', summary: 'a.py', icon: 'edit', link: { text: 'a.py', path: 'a.py', tip: 'a.py', line: 1 } },
+    'and its row what it does to which file, its link opening it at the first line it changed');
 });
 
 test("an MCP server's form is laid out as Codex's page lays it out: its words with a ×, then Cancel, Deny and Accept", () => {
@@ -1582,7 +1584,7 @@ test("in the everyday detail mode a file change is a row for each file it touche
   const items = itemsOf([start, patch('p1', '*** Add File: a.txt\n+alpha\n*** Add File: docs/b.txt\n+beta', 2), done('p1', 2),
     patch('p2', '*** Update File: report.py\n@@\n-a\n+b\n*** Delete File: old.txt', 3), done('p2', 3)]);
   const [two, mixed] = tools(items);
-  assert.equal(CT.callParts(two), null, 'in the default a change is one row');
+  assert.deepEqual(CT.callParts(two).map((p) => p.cxFile.path), ['a.txt', 'docs/b.txt'], 'in the default too, each file its row');
   const parts = CT.callParts(two, { prose: true });
   assert.deepEqual(parts.map((p) => [p.id, p.cxOf, p.cxFile.path, p.cxFile.kind]), [[`${two.id}:0`, two.id, 'a.txt', 'add'], [`${two.id}:1`, two.id, 'docs/b.txt', 'add']]);
   assert.deepEqual(parts.map((p) => CT.callWords(p, { prose: true })).map((w) => `${w.name} ${w.summary} ${w.icon}`), ['Created a.txt edit', 'Created b.txt edit'], 'each by its name');
@@ -1668,6 +1670,10 @@ test("a change of the detail mode draws the log again, rows drawn so far as well
   const row = (id) => [...f.rows.values()].find((r) => r.item.toolId === id);
   row('c1').open = true;
   row('c1').el.classList.add('open');
+  /* chat.js opens a file change's row once it went through. */
+  row('p1').open = true;
+  row('p1').el.classList.add('open');
+  draw();
   assert.equal(page.detail(), 'STEPS_COMMANDS', 'the default until the host says otherwise');
   assert.deepEqual([row('c1').name.textContent, row('c1').summary.textContent], ['Ran', 'echo one']);
   assert.ok(!card.el.classList.contains('cx-prose-out'), 'the change card is drawn');
@@ -1687,7 +1693,8 @@ test("a change of the detail mode draws the log again, rows drawn so far as well
   assert.equal(click(row('c1'), 'keydown', 'Enter'), true, 'nor Enter on it');
   page.setDetail('STEPS_COMMANDS');
   assert.deepEqual([row('c1').name.textContent, row('c1').summary.textContent], ['Ran', 'echo one'], 'back in the default, the words it had');
-  assert.deepEqual([row('p1').name.textContent, row('p1').summary.textContent], ['Created file', '']);
+  assert.deepEqual([row('p1').name.textContent, row('p1').summary.textContent], ['Created file', ''], 'the change opens on its diff again, as Codex keeps its fold');
+  assert.ok(row('p1').open && row('c1').open, 'and the command its card');
   assert.ok(!row('c1').el.classList.contains('cx-noopen') && !card.el.classList.contains('cx-prose-out'));
   assert.equal(click(row('c1')), false, 'and its clicks reach chat.js again');
   assert.equal(fold.label.textContent, 'Context automatically compacted');
@@ -1751,4 +1758,238 @@ test("the page takes the detail mode the host sends it ('cxTimelineDetail'), and
   assert.match(PAGE, /addWrapButton\(wrap, wrappedBlocks\.has\(block\+\+\)\);/, "chat.js's Wrap button the stylesheet puts away");
   assert.match(CSS, /body\.cx-tl\.cx-prose #log \.plan-card \.code \{\n  display: none;\n\}/, "nor a proposed plan's code blocks");
   assert.match(PAGE, /entry\.el = el\('div', 'plan-card tl'\);/, "the plan's card chat.js draws");
+});
+
+test("while Codex reads its own internal knowledge skill, the line it heads says Reading Internal Knowledge; once read, its row says Read Internal Knowledge skill, as Codex's page writes them", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const kb = '/home/u/.codex/skills/.system/internal-knowledge/SKILL.md';
+  const other = '/home/u/.codex/skills/demo-notes/SKILL.md';
+  const read = (id, p) => shell(id, `cat ${p}`, [{ type: 'read', command: `cat ${p}`, name: 'SKILL.md', path: p }], 2);
+  const [knowledge] = tools(itemsOf([start, read('k1', kb)]));
+  const [notes] = tools(itemsOf([start, read('n1', other)]));
+  assert.equal(CT.runningLabel(knowledge), 'Reading Internal Knowledge', 'without "skill"');
+  assert.equal(CT.runningLabel(knowledge, { prose: true }), 'Reading Internal Knowledge', 'in either detail mode');
+  assert.equal(CT.runningLabel(notes), 'Reading Demo Notes skill', 'any other skill keeps "skill"');
+  assert.equal(CT.callWords(knowledge, { exploring: true, prose: true }).name, 'Reading Internal Knowledge', 'a row running in a group in the everyday mode says what its line says');
+  assert.equal(CT.callWords(knowledge, { exploring: true }).name, `cat ${kb}`, 'and in the default the command it runs');
+  assert.deepEqual(CT.activityGroups(itemsOf([start, read('k1', kb)])).map((g) => g.label), ['Reading Internal Knowledge'], "a group of one heads it so");
+  const [ended] = tools(itemsOf([start, read('k1', kb), done('k1')]));
+  const w = CT.callWords(ended);
+  assert.deepEqual([w.name, w.summary, w.icon, w.link], ['Read', 'Internal Knowledge skill', 'library', undefined], 'once read, its row names the skill, with no link');
+  const [plugin] = tools(itemsOf([start, read('p1', '/home/u/.codex/plugins/cache/m/p/1/skills/internal-knowledge/SKILL.md')]));
+  assert.equal(CT.runningLabel(plugin), 'Reading Internal Knowledge skill', "a plugin's skill of that name is not Codex's own");
+});
+
+test("a compaction that has run 10 s says This can take a few minutes after its words, in either detail mode, as Codex's page reassures the user", () => {
+  const c = (status, at) => ({ kind: 'compaction', status, at, trigger: 'auto' });
+  assert.equal(CT.LONG_COMPACTION, 10000);
+  assert.equal(CT.compactionWords(c('running', 1000), { now: 10999 }), 'Compacting context');
+  assert.equal(CT.compactionWords(c('running', 1000), { now: 11000 }), 'Compacting context · This can take a few minutes');
+  assert.equal(CT.compactionWords(c('running', 1000), { now: 11000, prose: true }), 'Optimizing the conversation · This can take a few minutes');
+  assert.equal(CT.compactionWords(c('completed', 1000), { now: 99000 }), 'Context automatically compacted', 'once done, nothing after its words');
+  assert.equal(CT.compactionWords(c('running'), { now: 99000 }), 'Compacting context', 'nor without its start');
+  /* The page: the row's words change once the time comes, with the time the host's. */
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  let t = 5000;
+  const fold = { el: el('div', 'compaction'), label: el('span', 'label') };
+  fold.el.append(fold.label);
+  const item = { id: 'cmp:1', kind: 'compaction', status: 'running', at: 1000 };
+  fold.item = item;
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => [fold], head: () => ({ status: 'working' }), now: () => t });
+  page.paintItem(fold, item);
+  assert.equal(fold.label.textContent, 'Compacting context');
+  t = 11000;
+  page.tick();
+  assert.equal(fold.label.textContent, 'Compacting context · This can take a few minutes', 'drawn again each second while it runs');
+  fold.item = { ...item, status: 'completed', at: 16000 };
+  page.paintItem(fold, fold.item);
+  assert.equal(fold.label.textContent, 'Context automatically compacted');
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /entry\.cxLongTimer = later\(/, 'and at the moment it comes, by a timer of its own');
+});
+
+test("the account's usage limit is a line across the log, its words after an ⓘ between two rules, as Codex's page draws it", () => {
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const words = "You've hit your usage limit. Try again later.";
+  const entry = { el: el('div', 'notice level-info', words) };
+  const item = { id: 'n1', kind: 'notice', level: 'info', errorKind: 'usageLimit', text: words };
+  assert.equal(CT.usageLimitNotice(item), true);
+  assert.equal(CT.usageLimitNotice({ ...item, errorKind: undefined }), false);
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => [entry], head: () => null, now: () => 0 });
+  page.paintItem(entry, item);
+  assert.ok(entry.el.classList.contains('cx-limit'));
+  assert.deepEqual(entry.el.children.map((c) => c.className), ['cx-limit-rule', 'cx-limit-label', 'cx-limit-rule']);
+  assert.deepEqual(entry.el.children[1].children.map((c) => c.className), ['cx-limit-icon', 'cx-limit-text']);
+  assert.ok(findIn(entry.el, /codicon-info/), 'with an ⓘ');
+  assert.equal(entry.el.textContent, words, 'its words as they were, which chat.js writes again as they are');
+  const before = entry.el.children[1];
+  page.paintItem(entry, item);
+  assert.equal(entry.el.children[1], before, 'drawn again, it stays');
+  const plain = { el: el('div', 'notice level-error', 'Something failed.') };
+  page.paintItem(plain, { id: 'n2', kind: 'notice', level: 'error', text: 'Something failed.' });
+  assert.ok(!plain.el.classList.contains('cx-limit') && plain.el.children.length === 0, 'any other notice is left as it is');
+  assert.match(CSS, /body\.cx-tl #log \.notice\.cx-limit \{\n  container: cx-limit \/ inline-size;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  column-gap: 32px;/);
+  assert.match(CSS, /color: color-mix\(in srgb, var\(--vscode-foreground\) 65%, transparent\);/, "in the text's colour at 65%");
+  assert.match(CSS, /\.cx-limit-rule \{\n  display: none;\n  flex: 1;\n  min-width: 8px;\n  border-top: 1px solid color-mix\(in oklab, var\(--vscode-foreground\) 8%, transparent\);/);
+  assert.match(CSS, /\.cx-limit-label \{\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n  margin: 16px 32px;/);
+  assert.match(CSS, /@container cx-limit \(width >= 32rem\) \{\n  \.cx-limit-rule \{\n    display: block;\n  \}\n  \.cx-limit-icon \{\n    display: inline-flex;\n  \}\n  \.cx-limit-label \{\n    margin-inline: 0;/,
+    'the rules and the ⓘ only where the log is 32rem wide or more');
+});
+
+test("a waiting request is headed by the icon Codex's page heads it with: a terminal, a hand in the everyday detail mode, a pencil for a file change", () => {
+  assert.equal(CT.requestIcon({ heading: 'Terminal' }, false), 'terminal');
+  assert.equal(CT.requestIcon({ heading: 'Terminal' }, true), CT.HAND);
+  assert.equal(CT.requestIcon({ heading: 'Edit files' }, true), 'edit');
+  assert.equal(CT.requestIcon({ heading: 'Network' }, false), '');
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const card = (heading) => {
+    const entry = { el: el('div', 'permission'), heading: el('div', 'perm-title'), what: el('div', 'perm-what', 'touch made.txt'), actions: el('div', 'perm-actions'), cardDiff: el('div', 'tool-diff') };
+    const label = el('span', 'perm-label', heading);
+    entry.heading.append(label);
+    entry.heading.querySelector = (sel) => (sel === '.perm-label' ? label : null);
+    const b = el('button', '', 'Allow once');
+    b.dataset.decision = 'accept';
+    const d = el('button', '', 'Deny');
+    d.dataset.decision = 'decline';
+    entry.decide = [b, d];
+    entry.el.append(entry.heading, entry.what, entry.actions);
+    return { entry, label };
+  };
+  const cmd = card('Terminal');
+  const edit = card('Edit files');
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => [cmd.entry, edit.entry], head: () => null, now: () => 0 });
+  const req = (heading) => ({ id: `p-${heading}`, kind: 'permission', requestId: heading, request: { heading, title: 'x requires approval by policy', command: 'touch made.txt' } });
+  cmd.entry.item = req('Terminal');
+  edit.entry.item = req('Edit files');
+  page.paintRequest(cmd.entry, cmd.entry.item);
+  page.paintRequest(edit.entry, edit.entry.item);
+  const iconOf = (label) => { const m = findIn(label, /\bcx-req-icon\b/); return m ? (findIn(m, /codicon-|cx-hand/) || {}).className : null; };
+  assert.equal(iconOf(cmd.label), 'codicon codicon-terminal');
+  assert.equal(cmd.label.textContent, 'Terminal', 'before its words');
+  assert.equal(iconOf(edit.label), 'codicon codicon-edit');
+  page.setDetail('STEPS_PROSE');
+  assert.equal(iconOf(cmd.label), 'cx-hand', 'a hand there, drawn by this page');
+  assert.equal(cmd.label.textContent, 'Ask permission');
+  page.setDetail('STEPS_COMMANDS');
+  cmd.entry.item = { ...req('Terminal'), decision: 'accept' };
+  page.paintRequest(cmd.entry, cmd.entry.item);
+  assert.equal(iconOf(cmd.label), null, 'none once answered');
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.doesNotMatch(SRC, /M12\.6683 4\.16699/, "the hand is this page's own drawing");
+  assert.match(CSS, /\.cx-req-icon \{\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 18px;\n  height: 18px;\n  color: inherit;/, "in an 18px cell, in its words' colour");
+  assert.match(CSS, /body\.cx-tl \.permission\.cx-asking \.perm-title \.perm-label \{\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;/, '8px before them');
+});
+
+test("a row's file is a link, as Codex's page links it: the file a read is of, and the file a change touched where its diff does not show; a click opens it and goes no further", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const read = shell('r1', 'cat README.md', [{ type: 'read', command: 'cat README.md', name: 'README.md', path: 'README.md' }], 2);
+  read.input.cwd = '/w/expense-tracker';
+  const [r] = tools(itemsOf([start, read, done('r1')]));
+  assert.deepEqual(CT.callWords(r).link, { text: 'README.md', path: '/w/expense-tracker/README.md', tip: 'README.md' }, 'its name, the path Codex gave in its tip, opened in the folder it ran in');
+  const abs = shell('r2', 'cat /w/a.py', [{ type: 'read', command: 'cat /w/a.py', name: 'a.py', path: '/w/a.py' }], 2);
+  assert.deepEqual(CT.callWords(tools(itemsOf([start, abs, done('r2')]))[0]).link, { text: 'a.py', path: '/w/a.py', tip: '/w/a.py' });
+  const searched = shell('s1', 'rg total', [{ type: 'search', command: 'rg total', query: 'total', path: 'src' }], 2);
+  assert.equal(CT.callWords(tools(itemsOf([start, searched, done('s1')]))[0]).link, undefined, 'a search links nothing');
+  const patch = { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: /w/notes.txt\n+first\n*** End Patch' }, at: 3 };
+  const [p] = tools(itemsOf([start, patch, done('p1', 4)]));
+  const words = (o) => { const w = CT.callWords(p, o); return [w.name, w.summary, w.link ? w.link.path : null]; };
+  assert.deepEqual(words({ open: true }), ['Created file', '', null], 'open on its diff, the row says what was done, the diff naming the file');
+  assert.deepEqual(words({ open: false }), ['Created', 'notes.txt', '/w/notes.txt'], 'folded, what was done and the file');
+  assert.deepEqual(words({ prose: true }), ['Created', 'notes.txt', '/w/notes.txt'], 'and in the everyday mode');
+  assert.deepEqual(CT.callWords({ ...p, state: 'running' }, { open: true }).name, 'Creating', 'while it applies');
+  /* The page: the link in the row, its tip, and its click. */
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const log = el('div', 'log');
+  log.root = true;
+  const row = { el: el('div', 'tool'), head: el('div', 'tool-head'), name: el('span', 'tool-name'), summary: el('span', 'tool-summary file-link', 'README.md'), dir: el('span', 'dir') };
+  row.summary.dataset.path = '/w/expense-tracker/README.md';
+  row.head.append(row.name, row.summary, row.dir);
+  row.el.append(row.head);
+  log.append(row.el);
+  row.item = r;
+  const posted = [];
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => [row], head: () => null, now: () => 0, api: { postMessage: (m) => posted.push(m) } });
+  page.paintTool(row, r);
+  const link = findIn(row.summary, /\bcx-file-link\b/);
+  assert.ok(link, 'the name is a link');
+  assert.deepEqual([row.name.textContent, row.summary.textContent, link.getAttribute('role'), link.tabIndex], ['Read', 'README.md', 'link', 0]);
+  assert.deepEqual([link.dataset.tip, link.dataset.tipMono], ['README.md', 'true'], 'its tip the path, in the editor font');
+  assert.ok(!row.summary.classList.contains('file-link') && row.summary.dataset.path === undefined, "chat.js's link over all the row's words gives way to it");
+  page.paintTool(row, r);
+  assert.equal(findIn(row.summary, /\bcx-file-link\b/), link, 'drawn again, the same link stays');
+  const fire = (type, key) => { let stopped = false; for (const fn of link.listeners[type] || []) fn({ type, key, target: link, stopPropagation() { stopped = true; }, preventDefault() {} }); return stopped; };
+  assert.equal(fire('click'), true, 'a click stops at the link, not opening the row');
+  assert.deepEqual(posted.pop(), { type: 'openFile', path: '/w/expense-tracker/README.md', line: 0, col: 0 }, 'and opens the file');
+  fire('keydown', 'Enter');
+  assert.equal(posted.pop().type, 'openFile', 'as Enter does');
+  assert.match(CSS, /body\.cx-tl #log \.cx-file-link \{\n  color: var\(--muted\);\n  text-decoration-line: underline;\n  text-decoration-style: dotted;\n  text-decoration-thickness: 0\.5px;\n  text-underline-offset: 2px;\n  cursor: pointer;/);
+  assert.match(CSS, /body\.cx-tl #log \.cx-file-link:hover,\nbody\.cx-tl #log \.cx-file-link:focus-visible \{\n  color: var\(--vscode-foreground\);/);
+  assert.match(CSS, /\.cx-tip\.cx-tip-mono \{[^}]*font-family: var\(--vscode-editor-font-family, monospace\);/);
+});
+
+test("in the everyday detail mode a click on a file's link opens it, though the row itself does not open", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const evs = [start, { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: /w/notes.txt\n+first\n*** End Patch' }, at: 3 }, done('p1', 4)];
+  const f = fakeLog(() => itemsOf(evs));
+  f.page.setDetail('STEPS_PROSE');
+  f.paint();
+  const row = [...f.rows.values()].find((x) => x.item.kind === 'tool');
+  const link = findIn(row.summary, /\bcx-file-link\b/);
+  assert.ok(link && row.el.classList.contains('cx-noopen'));
+  let stopped = false;
+  for (const fn of row.head.listeners.click || []) fn({ type: 'click', target: { closest: (s) => (s === '.cx-file-link' ? link : null) }, stopPropagation() { stopped = true; }, preventDefault() {} });
+  assert.equal(stopped, false, "the row's head lets a click on the link through to it");
+});
+
+test("in the default detail mode a change to several files is a row for each, each open on its own file's diff, folding apart, its counts at its end once folded", () => {
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const evs = [{ type: 'userMessage', text: 'Create two files.', at: 1 }, { type: 'turnStart', turnId: 't', at: 1 },
+    { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: /w/a.txt\n+alpha\n*** Add File: /w/b.txt\n+beta\n+gamma\n*** End Patch' }, at: 2 }, done('p1', 3)];
+  const items = itemsOf(evs);
+  const p = tools(items)[0];
+  const [a, b] = CT.callParts(p);
+  assert.deepEqual(CT.diffFiles(CT.fileChange(p.change, a.cxFile, a.cxPart)).map((x) => [x.name, x.added]), [['a.txt', 1]], "the first file's part of the change");
+  assert.deepEqual(CT.diffFiles(CT.fileChange(p.change, b.cxFile, b.cxPart)).map((x) => [x.name, x.added]), [['b.txt', 2]]);
+  assert.deepEqual(CT.fileCounts(p.change, b.cxFile, b.cxPart), { added: 2, removed: 0 });
+  /* The page: chat.js's row is the first file's, open (as chat.js opens a change once it went through), with a box for
+     its diff; this page draws a row for the second. */
+  const f = fakeLog(() => itemsOf(evs));
+  const row = f.entries().find((x) => x.item.kind === 'tool');
+  row.diffBox = el('div', 'tool-diff');
+  row.el.append(row.diffBox);
+  row.open = true;
+  row.el.classList.add('open');
+  const saved = global.document;
+  global.document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text = String(t); return n; }, getElementById: () => null };
+  try { f.paint(); } finally { global.document = saved; }
+  const second = f.log.children.find((c) => /\bcx-part\b/.test(c.className));
+  assert.ok(second, "the second file's row follows chat.js's");
+  assert.deepEqual([row.name.textContent, row.summary.textContent], ['Created file', ''], 'the first open on its diff');
+  assert.deepEqual(findIn(row.diffBox, /\bcx-diff-name\b/).textContent, 'a.txt', "which is the first file's alone");
+  assert.equal(row.diffBox.children.filter((c) => /cx-diff-file/.test(c.className)).length, 1);
+  assert.deepEqual([findIn(second, /\btool-name\b/).textContent, findIn(second, /\btool-summary\b/).textContent], ['Created file', ''], 'the second open as well');
+  assert.ok(/\bopen\b/.test(second.className));
+  assert.deepEqual(findIn(findIn(second, /\btool-diff\b/), /\bcx-diff-name\b/).textContent, 'b.txt', 'on its own diff');
+  /* Folding the second: a click on its head. */
+  const head = findIn(second, /\bcx-part-head\b/);
+  for (const fn of head.listeners.click || []) fn({ type: 'click', target: head, stopPropagation() {}, preventDefault() {} });
+  assert.ok(!/\bopen\b/.test(second.className), 'it folds');
+  assert.deepEqual([findIn(second, /\btool-name\b/).textContent, findIn(second, /\btool-summary\b/).textContent], ['Created', 'b.txt'], 'naming its file');
+  const stats = findIn(second, /\bcx-file-stats\b/);
+  assert.ok(stats && !stats.hidden);
+  assert.deepEqual([findIn(stats, /\bn-add\b/).textContent, findIn(stats, /\bn-del\b/).textContent, findIn(stats, /\bcx-file-dot\b/).className], ['+2', '-0', 'cx-file-dot cx-file-added'], 'and its counts, a blue dot for a file it created');
+  assert.ok(/\bopen\b/.test(row.el.className) && row.name.textContent === 'Created file', 'the first stays open');
+  assert.deepEqual(CT.activityGroups(CT.expandCalls(items)).map((g) => [g.label, g.calls.length]), [['Edited files', 2]], 'the two are one group, Edited files');
+});
+
+test("a row in a group stays in it when chat.js draws it anew on a click that opens or folds it, before the log is drawn again", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const evs = [start, echo('c1', 'echo a', 2), done('c1', 3), echo('c2', 'echo b', 4), done('c2', 5)];
+  const f = fakeLog(() => itemsOf(evs));
+  f.paint();
+  const row = [...f.rows.values()].find((r) => r.item.toolId === 'c1');
+  assert.ok(row.el.classList.contains('cx-in-group') && row.el.classList.contains('cx-group-out'), 'in its group, folded under its line');
+  row.el.className = 'tool tl state-done open';
+  f.page.paintTool(row, row.item);
+  assert.ok(row.el.classList.contains('cx-in-group') && row.el.classList.contains('cx-group-out'), "chat.js's own classes written anew, the row keeps its place");
 });

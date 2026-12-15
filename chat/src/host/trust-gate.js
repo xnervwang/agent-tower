@@ -19,7 +19,8 @@ const noticeTime = require('../shared/notice-time');
 
 const TRUST_COMMAND = 'workbench.trust.manage';
 const MANAGE = 'Manage Workspace Trust';
-const TEXT = `${brand.displayName} does nothing in Restricted Mode. It starts when you trust this workspace.`;
+/* The views of the extension's core still list conversations in Restricted Mode; only the chat pages wait. */
+const TEXT = `${brand.displayName}'s chat pages and their commands do nothing in Restricted Mode. They start when you trust this workspace.`;
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /* The button asks the extension to open Manage Workspace Trust: a command: link would make VS Code itself ask first,

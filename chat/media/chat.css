@@ -1185,6 +1185,11 @@ body.vscode-high-contrast .exit-code {
 .tool-out pre {
   background: var(--vscode-textCodeBlock-background);
 }
+/* A Codex command's card writes the line it ran and what it printed a pixel under the page's type, as Codex's Shell
+   card does. */
+body.cx-tl #log .tool.cx-shell .tool-row pre {
+  font-size: calc(var(--vscode-font-size, 13px) - 1px);
+}
 /* The editor's problems a getDiagnostics call got, a row each, as Claude Code's panel lists them: the position and the
    source in grey, the severity in its colour. */
 .tool-out .problem, .tool-out .problem-file, .tool-out .problem-more {
@@ -1203,6 +1208,18 @@ body.vscode-high-contrast .exit-code {
 .tool-out .sev-warning { color: var(--vscode-editorWarning-foreground); }
 .tool-out .sev-information { color: var(--vscode-editorInfo-foreground); }
 .tool-out .sev-hint { color: var(--muted); }
+/* What keep planning sent, on the plan call's row (chat.js showPlanFeedback): its words, then its comments, in the
+   page's own font. */
+.tool-out .plan-reason, .tool-out .plan-feedback {
+  font-family: var(--vscode-font-family);
+}
+.tool-out .plan-feedback {
+  margin-top: 4px;
+  white-space: normal;
+}
+.tool-out .plan-reason + .plan-feedback {
+  margin-top: 8px;
+}
 /* A long output's middle folds behind a button, with its last lines under it. */
 .out-wrap {
   flex: 1 1 auto;
@@ -1929,6 +1946,18 @@ body.cx-tl #log .permission.settled {
 .notice.level-local.failed {
   color: var(--vscode-errorForeground);
 }
+/* A warning the program gave (chat.js fillOther): a warning sign after its time, its first words standing out, as the
+   Claude Code panel's new look draws it. */
+.notice.level-local.line-warning > .codicon {
+  margin-right: 6px;
+  font-size: 13px;
+  vertical-align: -2px;
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+.notice.level-local.line-warning .warning-head {
+  font-weight: 500;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
 /* Its inline code (chat.js codeSpans), as a reply's. */
 .notice.level-local code {
   font-family: var(--mono);
@@ -2080,6 +2109,25 @@ body.cx-tl #log .permission.settled {
   padding: 4px 12px 8px;
   max-height: 300px;
   overflow: auto;
+}
+/* The new look's line for the plan of an open request whose call has no row of its own (chat.js paintAskLine):
+   "Claude's plan" in the quiet ink of a row's name, then the plan's title as a link to its tab. */
+.ask-plan-line {
+  display: flex;
+  gap: 0.35em;
+  align-items: baseline;
+  min-width: 0;
+  margin-top: 6px;
+}
+.ask-plan-line .ask-plan-name {
+  flex: none;
+  color: var(--at-ink-quiet);
+}
+.ask-plan-line > [role="link"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .plan-note-btn {
   position: absolute;
@@ -4013,6 +4061,28 @@ body.vscode-high-contrast .menu-item.active {
 .menu-empty {
   padding: 4px 12px;
 }
+/* A Claude Code conversation's command menu, as its panel's new look lays it out (chat.js panelRow): a line between
+   sections, a name column the words beside it line up after, and what an action shows at the right. */
+.model-group-label.panel-section.after {
+  margin: 4px 12px 0;
+  padding: 8px 0 2px;
+  border-top: 1px solid var(--rule);
+}
+.menu-item.panel .menu-name {
+  min-width: 7.5em;
+}
+.menu-item.slash.panel .menu-desc {
+  text-align: left;
+}
+.menu-trail {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.9em;
+  color: var(--muted);
+}
+.menu-item.active .menu-trail {
+  color: inherit;
+}
 
 #attachments:empty {
   display: none;
@@ -4837,12 +4907,12 @@ button.ctx-compact {
 
 /* ---------- files a reply names ---------- */
 
-.md a.file-link, .tool-summary.file-link {
+.md a.file-link, .tool-summary.file-link, .plan-link {
   color: var(--vscode-textLink-foreground);
   text-decoration: none;
   cursor: pointer;
 }
-.md a.file-link:hover, .tool-summary.file-link:hover {
+.md a.file-link:hover, .tool-summary.file-link:hover, .plan-link:hover {
   color: var(--vscode-textLink-activeForeground);
   text-decoration: underline;
 }
@@ -5866,7 +5936,7 @@ body:not([data-agent="Codex"]) .tool-head .tool-name {
   font-weight: 400;
   color: var(--at-ink-quiet);
 }
-body:not([data-agent="Codex"]) .tool-head .tool-summary:not(.file-link) {
+body:not([data-agent="Codex"]) .tool-head .tool-summary:not(.file-link):not(.plan-link) {
   color: var(--at-ink-read);
 }
 body:not([data-agent="Codex"]) .tool-head .tool-state {

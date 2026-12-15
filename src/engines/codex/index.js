@@ -42,6 +42,7 @@ const { realPath } = require('../../folders');
 const noFolder = require('./no-folder');
 const FEATURES = require('./features');
 const { usageLimitText } = require('./usage-limit');
+const { catalog, shown: catalogShown } = require('./model-catalog');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
@@ -68,7 +69,6 @@ const OPEN_WAIT_MS = 20000;
 /* How long opening a conversation waits for a holder that is letting it go (holders.js LEAVING): Codex keeps the lock
    about a minute after another window closes the conversation. */
 const LEAVING_WAIT_MS = 75000;
-const MODEL_PAGES = 5;
 /* What the app-server answers to resuming a conversation it has no record of. */
 const NO_RECORD = /no rollout found/i;
 /* What thread/resume answers for a conversation in Codex's archive, which has to come out of it to open. */
@@ -232,6 +232,8 @@ function createEngine(ctx = {}) {
   const pick = (name) => pickChannel(channelsOf(), name);
   const version = ctx.version || (() => { try { return require('../../../package.json').version; } catch (_) { return '0'; } })();
   const servers = new Map();
+  /* Set by dispose(): an engine closed starts no app-server again, which nothing would stop. */
+  let disposed = false;
   const open = new Map();
   const sessionListeners = new Set();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
@@ -309,6 +311,7 @@ function createEngine(ctx = {}) {
     const channel = pick(name);
     const key = channel.name;
     if (servers.has(key)) return servers.get(key).ready;
+    if (disposed) return Promise.reject(new EngineError('unsupported', 'The Codex engine has been closed'));
     const entry = { channel, ready: null, handle: null };
     entry.ready = (async () => {
       const launch = launchOf(channel, { program: channel.program ? '' : await program(), args: ['app-server'], baseEnv });
@@ -361,16 +364,11 @@ function createEngine(ctx = {}) {
     return s._collab;
   }
 
+  /* The models Codex's popup lists, kept five minutes as Codex's page keeps them; the read itself is the one every part
+     of the engine shares while it is under way (model-catalog.js). */
   async function modelList(s) {
     if (models.length && Date.now() - modelsAt < 5 * 60 * 1000) return models;
-    const out = [];
-    let cursor = null;
-    for (let i = 0; i < MODEL_PAGES; i++) {
-      const r = await s.request('model/list', { limit: 100, ...(cursor ? { cursor } : {}) });
-      out.push(...((r && r.data) || []));
-      cursor = r && r.nextCursor;
-      if (!cursor) break;
-    }
+    const out = catalogShown(await catalog(s));
     const had = models.length > 0;
     models = out;
     modelsAt = Date.now();
@@ -956,6 +954,7 @@ function createEngine(ctx = {}) {
       return markFork(historyEvents(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t), t, madeForks.has(String(id)) ? fork : null);
     },
     async dispose() {
+      disposed = true;
       each('dispose');
       for (const c of [...open.values()]) c.dispose();
       const all = [...servers.values()];

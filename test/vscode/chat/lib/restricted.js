@@ -18,7 +18,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const sessionList = require('./session-list');
 
-const TEXT = 'Agent Tower does nothing in Restricted Mode. It starts when you trust this workspace.';
+const TEXT = 'Agent Tower\'s chat pages and their commands do nothing in Restricted Mode. They start when you trust this workspace.';
 const KEYS = ['opencode.path', 'opencode.askPermissions', 'bedrock.profile', 'bedrock.region', 'opencode.environment'];
 const PROBE = 'ses_restrictedprobe000000001';
 
@@ -125,14 +125,14 @@ async function run(t) {
   // R4. A command says the same, and does nothing.
   const tabsBefore = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).length;');
   const answered = await call('return [await vscode.commands.executeCommand("agentTower.chat.newConversation"), await vscode.commands.executeCommand("agentTower.chat.testConnection")];');
-  const toast = await until(() => page.evaluate((t) => [...document.querySelectorAll('.notification-toast')].some((e) => e.textContent.includes(t)), 'does nothing in Restricted Mode'), 10000);
+  const toast = await until(() => page.evaluate((t) => [...document.querySelectorAll('.notification-toast')].some((e) => e.textContent.includes(t)), 'do nothing in Restricted Mode'), 10000);
   const tabsAfter = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).length;');
   check(JSON.stringify(answered) === '[false,false]' && !!toast && tabsAfter === tabsBefore,
     'New Conversation and Test OpenCode Connection only say to trust the workspace: no tab opens', { answered, toast, tabsBefore, tabsAfter });
   /* The notification starts with its time (chat/src/shared/notice-time.js). VS Code runs on this machine, so the hour
      and minute are this machine's; until a chat page reports the reader's time zone, the zone's name follows them. */
   const said = await page.evaluate((t) => { const e = [...document.querySelectorAll('.notification-toast')].find((x) => x.textContent.includes(t));
-    const m = e && (e.querySelector('.notification-list-item-message') || e); return m ? m.innerText.trim() : ''; }, 'does nothing in Restricted Mode');
+    const m = e && (e.querySelector('.notification-list-item-message') || e); return m ? m.innerText.trim() : ''; }, 'do nothing in Restricted Mode');
   const hm = (ms) => new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
   const stamp = /^\[(\d\d:\d\d)(?: [^\]]+)?\] /.exec(said);
   check(!!stamp && [Date.now(), Date.now() - 60000].map(hm).includes(stamp[1]) && said.slice(stamp[0].length) === TEXT,

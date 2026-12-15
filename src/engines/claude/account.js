@@ -31,7 +31,13 @@
  * answered initialize and after every turn, as Claude Code's extension asks; a conversation without usage() has the cost
  * of its turns' usage events. Once the process has ended, the cost-state record the program writes at the end of the
  * transcript has them too, and it counts when it comes after the newest reply: it is what a resumed process starts from.
- * The cost is left out with a claude.ai account, as the program leaves it out for a subscription.
+ * The cost is left out with a claude.ai account, as the program leaves it out for a subscription. With a claude.ai
+ * account there is no Sign-in row either.
+ *
+ * The links: View details while a conversation is in front, for the Account and usage dialog of Claude Code's panel,
+ * whose figures are in `details` (detailsOf); Sign in when no sign-in is found; Log out with a claude.ai account or the
+ * key a Console account sign-in keeps, saying which API key or token variable the program would still read once it
+ * has logged out, as Claude Code's own Sign out warns.
  */
 const fs = require('fs');
 const os = require('os');
@@ -63,6 +69,13 @@ const BACK_BYTES = 4 << 20;
 const CHUNK = 64 << 10;
 const MODELS_SHOWN = 6;
 const MAX_KEPT = 50;
+/* The commands of the links; the chat pages register them. */
+const COMMANDS = Object.freeze({ details: 'agentTower.chat.openClaudeAccountUsage', signIn: 'agentTower.chat.signIn', logOut: 'agentTower.chat.logOutOfClaude' });
+/* The variables the program would still sign in with after logging out, in the order Claude Code's Sign out names
+   the first one set. */
+const STILL_SET = Object.freeze(['ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY']);
+/* The program's name for the key a Console account sign-in keeps. */
+const CONSOLE_KEY = '/login managed key';
 
 const on = (v) => /^(1|true|yes|on)$/i.test(String(v === undefined || v === null ? '' : v).trim());
 const set = (v) => typeof v === 'string' && v.trim() !== '';
@@ -102,7 +115,7 @@ function lookup(layers, name) {
  * Returns { method, label, source }, `source` saying where it was found ('' for none).
  */
 function methodOf({ layers = [], helper = null, config = {}, configFile = '.claude.json' } = {}) {
-  const found = (method, source) => ({ method, label: LABELS[method], source });
+  const found = (method, source, more = {}) => ({ method, label: LABELS[method], source, ...more });
   for (const [method, name] of PROVIDER_VARS) {
     const v = lookup(layers, name);
     if (v && on(v.value)) return found(method, `${name} in ${v.from}`);
@@ -110,7 +123,7 @@ function methodOf({ layers = [], helper = null, config = {}, configFile = '.clau
   const key = lookup(layers, 'ANTHROPIC_API_KEY');
   if (key && set(key.value)) return found('apiKey', `ANTHROPIC_API_KEY in ${key.from}`);
   if (helper) return found('apiKey', `the apiKeyHelper in ${helper.from}`);
-  if (config && set(config.primaryApiKey)) return found('apiKey', `the key ${configFile} keeps from signing in with a Console account`);
+  if (config && set(config.primaryApiKey)) return found('apiKey', `the key ${configFile} keeps from signing in with a Console account`, { console: true });
   const token = lookup(layers, 'ANTHROPIC_AUTH_TOKEN');
   if (token && set(token.value)) return found('authToken', `ANTHROPIC_AUTH_TOKEN in ${token.from}`);
   const oauth = lookup(layers, 'CLAUDE_CODE_OAUTH_TOKEN');
@@ -121,7 +134,8 @@ function methodOf({ layers = [], helper = null, config = {}, configFile = '.clau
 
 /*
  * How a running program signs in, from the `account` of its answer to initialize: { method, label, source, plan }, or
- * null when the answer has none. `source` is the program's own name for where the key or token came from.
+ * null when the answer has none. `source` is the program's own name for where the key or token came from; `console`
+ * is true for the key a Console account sign-in keeps.
  */
 function methodOfAccount(account) {
   if (!account || typeof account !== 'object') return null;
@@ -129,7 +143,7 @@ function methodOfAccount(account) {
   if (PROVIDER_VARS.some(([m]) => m === provider)) return { method: provider, label: LABELS[provider], source: '', plan: '' };
   if (provider && provider !== 'firstParty') return { method: provider, label: provider, source: '', plan: '' };
   const keyFrom = set(account.apiKeySource) && account.apiKeySource !== 'none' ? account.apiKeySource : '';
-  if (keyFrom) return { method: 'apiKey', label: LABELS.apiKey, source: keyFrom, plan: '' };
+  if (keyFrom) return { method: 'apiKey', label: LABELS.apiKey, source: keyFrom, plan: '', ...(keyFrom === CONSOLE_KEY ? { console: true } : {}) };
   const tokenFrom = set(account.tokenSource) && account.tokenSource !== 'none' ? account.tokenSource : '';
   if (tokenFrom === 'ANTHROPIC_AUTH_TOKEN' || tokenFrom === 'apiKeyHelper') return { method: 'authToken', label: LABELS.authToken, source: tokenFrom, plan: '' };
   if (tokenFrom) return { method: 'claudeAi', label: LABELS.claudeAi, source: tokenFrom, plan: set(account.subscriptionType) ? account.subscriptionType : '' };
@@ -237,7 +251,7 @@ function signInFromFiles({ env = process.env, channel = { name: '', program: '',
   else parts.push('No sign-in was found in the variables, the settings or .claude.json that Claude Code reads.');
   if (tier.login) parts.push(`${tier.login.from[0].toUpperCase()}${tier.login.from.slice(1)} sets forceLoginMethod to "${String(tier.login.value).slice(0, 40)}", which limits how Claude Code may sign in.`);
   if (wrapper) parts.push(`The channel starts Claude Code through ${wrapper}, which can change this.`);
-  return { label, value: m.label, tooltip: parts.join(' '), method: m.method };
+  return { label, value: m.label, tooltip: parts.join(' '), method: m.method, ...(m.console ? { console: true } : {}) };
 }
 
 /* The variable that chose a sign-in method of methodOfAccount() whose answer names no source: the provider's switch. */
@@ -276,7 +290,7 @@ function signInFromProgram(info, { running = true, label = 'Sign-in', where = nu
     else if (at && at.from) tooltip += ` ${name} is set in ${at.from}.`;
   }
   if (m.plan) tooltip += ` Plan: ${m.plan}.`;
-  return { label, value: m.label, tooltip, method: m.method };
+  return { label, value: m.label, tooltip, method: m.method, ...(m.console ? { console: true } : {}) };
 }
 
 /* Each model's cost, the most first, as [[model, usd]]. */
@@ -372,6 +386,69 @@ function rows(f, { withCost = true } = {}) {
   return out;
 }
 
+const text = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
+const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+
+/* Each model's tokens and cost in get_usage's `model_usage`, the most costly first, models that are one under another
+   name counted together: [{ model, inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens,
+   webSearchRequests, costUsd }]. */
+function modelUsage(usage) {
+  if (!usage || typeof usage !== 'object') return [];
+  const by = new Map();
+  for (const [name, u] of Object.entries(usage)) {
+    if (!name || !u || typeof u !== 'object') continue;
+    const model = text(set(u.canonicalModel) ? u.canonicalModel : name, 120);
+    const m = by.get(model) || { model, inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, webSearchRequests: 0, costUsd: 0 };
+    for (const k of ['inputTokens', 'outputTokens', 'cacheReadInputTokens', 'cacheCreationInputTokens', 'webSearchRequests']) m[k] += count(u[k]);
+    m.costUsd += count(u.costUSD);
+    by.set(model, m);
+  }
+  return [...by.values()].sort((a, b) => b.costUsd - a.costUsd).slice(0, 20);
+}
+
+/* The plan's usage windows in get_usage's `rate_limits`, as Claude Code's Account and usage dialog lists them:
+   [{ label, percent, resetsAt }], resetsAt in epoch ms (0 when not given). The weekly Sonnet window is listed for the
+   plans the dialog lists it for. */
+function limitsOf(limits, subscription) {
+  if (!limits || typeof limits !== 'object') return [];
+  const sonnet = subscription === 'max' || subscription === 'team' || subscription === null || subscription === undefined;
+  const windows = [['Session (5hr)', limits.five_hour], ['Weekly (7 day)', limits.seven_day], ...(sonnet ? [['Weekly Sonnet', limits.seven_day_sonnet]] : []),
+    ...(Array.isArray(limits.model_scoped) ? limits.model_scoped.map((s) => [text(s && s.display_name, 60), s]) : [])];
+  const out = [];
+  for (const [label, w] of windows) {
+    if (!label || !w || typeof w !== 'object' || typeof w.utilization !== 'number' || !Number.isFinite(w.utilization)) continue;
+    const at = Date.parse(typeof w.resets_at === 'string' ? w.resets_at : '');
+    out.push({ label, percent: Math.max(0, Math.min(100, w.utilization)), resetsAt: Number.isFinite(at) ? at : 0 });
+  }
+  return out.slice(0, 8);
+}
+
+/*
+ * What the Account and usage dialog shows for a conversation, from its process's answers: `signIn` { method, label,
+ * plan }, `account` the email, organization and subscription type its answer to initialize gives, `figures` the cost,
+ * times and lines of its newest get_usage answer ({ costUsd, apiMs, wallMs, added, removed }, null before one),
+ * `models` modelUsage(), `subscription` and `limits` limitsOf() (empty unless the program reads a plan's limits), and
+ * `at` when that answer came (epoch ms, 0 before one). The cost is left out with a claude.ai account.
+ */
+function detailsOf({ sessionId, title = '', login, info = null, report = null }) {
+  const a = info && info.account && typeof info.account === 'object' ? info.account : {};
+  const plan = set(a.subscriptionType) ? text(a.subscriptionType, 60) : '';
+  const s = report && report.session && typeof report.session === 'object' ? report.session : null;
+  const withCost = !login || login.method !== 'claudeAi';
+  const figures = s ? { costUsd: withCost ? number(s.total_cost_usd) : null, apiMs: number(s.total_api_duration_ms), wallMs: number(s.total_duration_ms),
+    added: number(s.total_lines_added), removed: number(s.total_lines_removed) } : null;
+  const models = s ? modelUsage(s.model_usage).map((m) => (withCost ? m : { ...m, costUsd: null })) : [];
+  const subscription = report && set(report.subscription_type) ? text(report.subscription_type, 60) : '';
+  return {
+    sessionId, title: text(title, 120),
+    signIn: { method: login ? login.method || '' : '', label: login ? String(login.value || '') : '', plan },
+    account: { email: text(a.email, 200), organization: text(a.organization, 200), subscriptionType: plan },
+    figures, models, subscription,
+    limits: report && report.rate_limits_available === true ? limitsOf(report.rate_limits, report.subscription_type) : [],
+    at: report && Number.isFinite(report.at) ? report.at : 0,
+  };
+}
+
 /*
  * The engine's Account & usage. deps:
  *   channels()             the engine's channels (ctx.channels), the default first
@@ -430,6 +507,7 @@ function createAccount(deps = {}) {
       const session = r && typeof r === 'object' && r.session && typeof r.session === 'object' ? r.session : null;
       if (session && typeof deps.onReport === 'function') safe(() => deps.onReport(e.conv, session), null);
       if (n !== e.asked || entries.get(e.conv.id) !== e) return;
+      if (session) e.report = { session, subscription_type: r.subscription_type, rate_limits_available: r.rate_limits_available, rate_limits: r.rate_limits, at: now() };
       const f = figuresOfUsage(session);
       if (!f) return;
       const before = JSON.stringify(e.live ? { ...e.live, at: 0 } : null);
@@ -472,7 +550,7 @@ function createAccount(deps = {}) {
       /* Another Conversation for the same id has a mapper of its own, whose first cost is the session's whole cost. */
       if (e.conv !== conv) { e.conv = conv; e.info = null; e.costSum = 0; e.costSeen = false; }
     } else {
-      e = { conv, unsub: () => {}, open: true, info: null, infoChannel: '', channel: '', live: null, asked: 0, costSum: 0, costSeen: false, costAt: 0 };
+      e = { conv, unsub: () => {}, open: true, info: null, infoChannel: '', channel: '', live: null, report: null, asked: 0, costSum: 0, costSeen: false, costAt: 0 };
       entries.set(conv.id, e);
     }
     e.open = true;
@@ -522,12 +600,32 @@ function createAccount(deps = {}) {
     const ch = pick(chans, e ? channelOf(e.conv) : '');
     const label = chans.length > 1 ? `Sign-in (${ch.name})` : 'Sign-in';
     const cwd = e ? String(e.conv.cwd || '') : String(safe(() => (typeof deps.cwd === 'function' ? deps.cwd() : ''), '') || '');
+    const of = { channel: ch.name, many: chans.length > 1, cwd };
     if (e && e.info && e.infoChannel === ch.name) {
       const where = (name) => variable(name, { channel: ch.name, cwd });
       const r = signInFromProgram(e.info, { running: !!safe(() => e.conv.running(), false), label, where, ...(deps.environ ? { environ: deps.environ } : {}) });
-      if (r) return r;
+      if (r) return { ...r, of };
     }
-    return signInFromFiles({ env, channel: ch, cwd, home, platform, managed, documents: documents(), label });
+    return { ...signInFromFiles({ env, channel: ch, cwd, home, platform, managed, documents: documents(), label }), of };
+  };
+
+  /* The links for `login` (signIn()'s answer), the conversation in front being `shown`. */
+  const linksOf = (login, shown) => {
+    const out = [];
+    const named = login.of.many ? [login.of.channel] : [];
+    if (shown) out.push({ label: 'View details', command: COMMANDS.details, arguments: [{ sessionId: shown.conv.id }] });
+    if (login.method === 'none') out.push({ label: 'Sign in', command: COMMANDS.signIn, arguments: ['claude', ...named] });
+    if (login.method === 'claudeAi' || login.console) {
+      const arg = named.length ? { channel: named[0] } : {};
+      for (const name of STILL_SET) {
+        const v = safe(() => variable(name, { channel: login.of.channel, cwd: login.of.cwd }), null);
+        if (!v || !set(v.value)) continue;
+        arg.stillSet = { name, from: v.from, note: `Signed out, but ${name} is still set in ${v.from}. Claude Code may use it until it is unset.` };
+        break;
+      }
+      out.push({ label: 'Log out', command: COMMANDS.logOut, arguments: [arg] });
+    }
+    return out.slice(0, 3);
   };
 
   const row = ({ label, value, tooltip }) => (tooltip ? { label, value, tooltip } : { label, value });
@@ -537,13 +635,15 @@ function createAccount(deps = {}) {
       const e = typeof sessionId === 'string' && sessionId ? entries.get(sessionId) : null;
       const shown = e && e.open ? e : null;
       const login = signIn(shown);
-      const top = [row(login)];
-      if (!shown) return { rows: top.concat([{ label: 'This window', value: 'No conversation running', tooltip: NO_CONVERSATION }]), bars: [], links: [] };
+      const top = login.method === 'claudeAi' ? [] : [row(login)];
+      const links = linksOf(login, shown);
+      if (!shown) return { rows: top.concat([{ label: 'This window', value: 'No conversation running', tooltip: NO_CONVERSATION }]), bars: [], links };
+      const details = detailsOf({ sessionId: shown.conv.id, title: String(shown.conv.title || ''), login, info: shown.info, report: shown.report });
       const figures = rows(figuresOf(shown), { withCost: login.method !== 'claudeAi' });
       const extra = typeof deps.extraRows === 'function' ? safe(() => deps.extraRows(sessionId), []) : [];
       const all = figures.concat(Array.isArray(extra) ? extra.filter((r) => r && typeof r.label === 'string') : []);
-      if (!all.length) return { rows: top.concat([{ label: 'This conversation', value: 'No figures yet', tooltip: NOT_YET }]), bars: [], links: [] };
-      return { rows: top, bars: [], links: [], conversation: { title: String(shown.conv.title || ''), rows: all } };
+      if (!all.length) return { rows: top.concat([{ label: 'This conversation', value: 'No figures yet', tooltip: NOT_YET }]), bars: [], links, details };
+      return { rows: top, bars: [], links, details, conversation: { title: String(shown.conv.title || ''), rows: all } };
     } catch (_) {
       return null;
     }
@@ -576,4 +676,5 @@ function createAccount(deps = {}) {
 module.exports = {
   createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, programLayers, environHas, figuresOfUsage, figuresOfCostState,
   afterLastReply, rows, cost, duration, lookup, settingsFiles, managedFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
+  detailsOf, modelUsage, limitsOf, COMMANDS, STILL_SET,
 };

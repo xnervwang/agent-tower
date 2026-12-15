@@ -11,8 +11,10 @@
  * numbers. Comments off in place, the banner gives up its words but keeps its room, and a box that holds words stays.
  *
  * Find in plan takes VS Code's Find keys in the tab (Ctrl+F, Cmd+F on a Mac): a box at the top right, its matches lit
- * and counted, Enter or F3 for the next, Shift with them for the one before, Esc to close. A link to a file opens it in
- * the editor through the host as the chat page opens one, at its line; one to a web page opens in the browser.
+ * and counted, Enter or F3 for the next, Shift with them for the one before, Esc to close. A link opens with Ctrl held
+ * (Cmd on a Mac), as in the Claude Code panel's plan preview; a plain click or a drag over its words is the text's, to
+ * select and comment on like the rest of the plan. A link to a file opens it in the editor through the host as the chat
+ * page opens one, at its line; one to a web page opens in the browser.
  */
 (function () {
   if (typeof acquireVsCodeApi !== 'function') return;
@@ -20,6 +22,7 @@
   const P = window.ChatPage;
   const C = window.ChatComposer;
   const PN = window.ChatPlanNotes;
+  const mac = /^Mac/.test(window.navigator.platform || '');
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
   const md = typeof window.markdownit === 'function'
     ? window.markdownit({ html: false, linkify: true, breaks: true, highlight: (str, lang) => (HL && lang ? P.highlightCode(HL, str, lang) : '') })
@@ -50,23 +53,36 @@
     text = plan;
     if (md) content.innerHTML = P.markdownHtml(md, C.driveSlashes(plan), false);
     else { content.textContent = plan; content.classList.add('plain'); }
+    /* A link keeps its address in data-href, and takes no focus: Chromium starts no selection on the words of an
+       element that takes the focus, as one with an href does, while these select, and take a comment, as the rest of
+       the plan's do. A screen reader still reads it as a link. */
+    for (const a of content.querySelectorAll('a[href]')) {
+      a.dataset.href = a.getAttribute('href') || '';
+      a.removeAttribute('href');
+      a.setAttribute('role', 'link');
+    }
   }
   function paint() {
     PN.lightAll(window, PN.paintMarks([content], notes));
   }
 
-  /* A link to a file opens it in the editor, at its line, through the host as the chat page's links do (openFile); one
-     to a web page opens in the browser; any other goes nowhere. A selection that takes the link in is for a comment. */
-  content.addEventListener('click', (e) => {
-    const link = e.target.closest('a[href]');
-    if (!link) return;
-    const sel = window.getSelection();
-    if (sel && !sel.isCollapsed && sel.toString().trim() && sel.containsNode(link, true)) return;
-    e.preventDefault();
-    const href = link.getAttribute('href') || '';
+  /* A link opens when clicked with Ctrl (Cmd on a Mac, P.linkOpens): one to a file in the editor, at its line, through
+     the host as the chat page's links do (openFile); one to a web page in the browser; any other goes nowhere. A plain
+     click is the words', to be selected as any other words of the plan, and a selection that takes the link in is for
+     a comment. */
+  function follow(link) {
+    const href = link.dataset.href || '';
     const file = P.linkFile(href);
     if (file) api.postMessage({ type: 'openFile', path: file.path, line: file.line, col: file.col });
     else if (/^https?:\/\//i.test(href)) api.postMessage({ type: 'openLink', href });
+  }
+  content.addEventListener('click', (e) => {
+    const link = e.target.closest('a[data-href]');
+    if (!link || !P.linkOpens(e, mac)) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.toString().trim() && sel.containsNode(link, true)) return;
+    e.preventDefault();
+    follow(link);
   });
 
   /* ---------- Find in plan ---------- */
@@ -79,7 +95,6 @@
   const field = bar.querySelector('input');
   const count = bar.querySelector('.find-count');
   const [prevBtn, nextBtn, closeBtn] = bar.querySelectorAll('button');
-  const mac = /^Mac/.test(window.navigator.platform || '');
   let found = [];
   let at = -1;
   let backTo = null;

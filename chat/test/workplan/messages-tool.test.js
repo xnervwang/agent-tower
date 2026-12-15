@@ -192,7 +192,8 @@ for (const [who, key, title] of TARGETS) {
       const text = 'Please rebase onto main.\n\nThanks.';
       const { said, request } = await realTool({ kind: 'send', session: SID, to: key, text },
         () => ({ outcome: 'submitted', reason: '', to: key, title, count: 1, max: 5 }));
-      assert.deepEqual({ ...request, key: 'k', at: 0 }, { format: 1, kind: 'send', from: { sourceId: 'opencode-plus', sessionId: SID }, via: 'tool', to: key, text, key: 'k', at: 0 });
+      assert.deepEqual({ ...request, key: 'k', at: 0 }, { format: 1, kind: 'send', from: { sourceId: 'opencode-plus', sessionId: SID }, via: 'tool', to: key, text, key: 'k', at: 0,
+        domain: require('../../src/claude-workplan/pythons').ownDomain() });
       assert.equal(said, `Sent: "${title}" (${key}) has the message. That is message 1 of the 5 the two conversations may send in a row.`);
     });
 }

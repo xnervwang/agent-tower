@@ -124,6 +124,7 @@ const { createAccount } = require('./account');
 const { createChoices, userSetting } = require('./choices');
 const retention = require('./retention');
 const { follow } = require('./follow');
+const { recordStopped } = require('./notices');
 const temporary = require('./temporary');
 const fork = require('./fork');
 const trust = require('./trust');
@@ -335,7 +336,19 @@ function createEngine(ctx = {}) {
       projectTrusted: () => folders.trustedNow(c.cwd, c.channel()),
       onApplied: (a) => choices.keepShown(c.id, { model: remember.model ? keptModel(a.model) : '', effort: remember.effort && EFFORTS.includes(a.effort) ? a.effort : '' }),
       onModelCommand: (name, typed) => { choices.set(c.id, { model: keptModel(name) }); userDefault('model', (typed && typed !== 'default' ? typed : keptModel(name)) || undefined); },
+      /* The level a `/effort` message left the conversation on is kept for it as one picked in the option is ('' for the
+         program's own, after `/effort auto`); one CLAUDE_CODE_EFFORT_LEVEL fixes is the program's and is not kept. */
+      onEffortCommand: (effort) => { if (remember.effort && !fixedEffort(c.channel(), c.cwd)) choices.set(c.id, { effort: EFFORTS.includes(effort) ? effort : '' }); },
       onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },
+      /* The conversation was let go for another window that took it over (handOver()): the background work that ended
+         with its process is kept in the storage folder, which the other window's follower reads (follow.js), unless the
+         end notices are off. */
+      onWorkStopped: (sid, work, pid) => {
+        let s = null;
+        try { s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; } catch (_) { s = null; }
+        if (s && s.detachedEndNotices === false) return;
+        recordStopped({ dir: ctx.storageDir, session: sid, pid, work, window: s && typeof s.windowName === 'string' ? s.windowName : '' });
+      },
       thinking: thinkingNow() || undefined, onThinking: (v) => { thinkingLevel = v; },
       figures: { of: () => figures.of([c.id]), keep: (f) => figures.keep(c.id, withWindow(f)) },
       windowOf: windowFor,
@@ -769,7 +782,7 @@ function createEngine(ctx = {}) {
     reportsPending: true,
     /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host,
        and asks it to delete a temporary conversation (temporary.js). */
-    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', ...extras.callNames],
+    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', ...extras.callNames],
     /* The plugins a channel's program has, and the dialog kinds the pages draw (extras.js). */
     ...extras.engineCalls,
     /* A window's Python environments for its folders, [{ folder, sysPrefix }] (python-env.js). */
@@ -1108,6 +1121,9 @@ function createEngine(ctx = {}) {
       return r;
     },
     onDidChangeAccountInfo: (fn) => account.onDidChangeAccountInfo(fn),
+    /* A window signed the program in or out (claude auth login, logout): those that show the account read it again
+       (onDidChangeAccountInfo), which accountInfo() reads from the files anew. */
+    accountChanged: async () => { account.changed(); return true; },
     dispose: async () => {
       if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       if (tableSub) tableSub.dispose();
