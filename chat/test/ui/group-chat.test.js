@@ -205,3 +205,16 @@ test('what a subagent sends while it runs is the subagent\'s message without its
   const report = live('claude', [{ type: 'turnStart', turnId: 'r4', at: 1 }, { type: 'userMessage', text: 'Report', at: 1, synthetic: true, origin: 'subagent-report', from: 'Soak', agentId: 'toolu_x3' }]);
   assert.equal(vm.toView(report).items.find((i) => i.sender).sender.toolId, 'toolu_x3', 'a report names it too');
 });
+
+test("on a Codex page a conversation's name, a supervisor's too, says it opens that conversation, in Codex Plus's words; other pages keep theirs", () => {
+  const peer = { sourceId: 'codex', sessionId: CX };
+  assert.deepEqual([P.speakerTip('en', peer, false, 'Codex'), P.speakerTip('en', peer, true, 'Codex'), P.speakerTip('zh', peer, true, 'Codex'), P.speakerTip('zh-tw', peer, false, 'Codex')],
+    ['Open this conversation', 'Open this conversation', '打开这个对话', '打開這個對話']);
+  assert.equal(P.speakerTip('en', peer, false, 'Claude Code'), "Click to open the sender's conversation.");
+  assert.equal(P.speakerTip('en', { kind: 'subagent' }, false, 'Codex'), 'Click to show its card.', 'a subagent is no conversation');
+  assert.deepEqual([P.relayWords('en', 'Fleet lead', 'Codex').tip, P.relayWords('zh', 'Fleet lead', 'Codex').tip, P.relayWords('en', 'Fleet lead', 'OpenCode').tip],
+    ['Open this conversation', '打开这个对话', "Click to open the supervisor's conversation."]);
+  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.match(PAGE, /p\.name\.title = P\.speakerTip\(lang, s, sup, AGENT\);/);
+  assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, AGENT\);/);
+});

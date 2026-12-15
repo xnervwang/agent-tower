@@ -427,14 +427,18 @@
     return lang === 'en' ? 'en' : /^zh[-_](tw|hk|mo|hant)\b/i.test(lang) ? 'zh-tw' : 'zh';
   }
   /* The small words beside a message a supervisor passed on for the user, which is the user's: `pre`, the supervisor's
-     `name` and `post`, `full` all of them, and `tip` for the name, which opens the supervisor's conversation. */
-  function relayWords(lang, title) {
+     `name` and `post`, `full` all of them, and `tip` for the name, which opens the supervisor's conversation (on a page
+     of `agent` Codex in Codex Plus's words, OPEN_TIPS). */
+  function relayWords(lang, title, agent) {
     const name = String(title || '').replace(/\s+/g, ' ').trim();
     const w = lang === 'zh-tw' ? { pre: '經 ', post: ' 轉達', none: '經主管轉達', tip: '點擊打開主管的對話' }
       : lang === 'zh' ? { pre: '经 ', post: ' 转达', none: '经主管转达', tip: '点击打开主管的对话' }
         : { pre: 'Relayed by ', post: '', none: 'Relayed by the supervisor', tip: "Click to open the supervisor's conversation." };
-    return name ? { pre: w.pre, name, post: w.post, full: `${w.pre}${name}${w.post}`, tip: w.tip } : { pre: w.none, name: '', post: '', full: w.none, tip: w.tip };
+    const tip = agent === 'Codex' ? OPEN_TIPS[lang] || OPEN_TIPS.en : w.tip;
+    return name ? { pre: w.pre, name, post: w.post, full: `${w.pre}${name}${w.post}`, tip } : { pre: w.none, name: '', post: '', full: w.none, tip };
   }
+  /* What Codex Plus says over the name of a conversation that a click opens, a supervisor's too. */
+  const OPEN_TIPS = Object.freeze({ en: 'Open this conversation', zh: '打开这个对话', 'zh-tw': '打開這個對話' });
   /* What the name of a message's sender says beside it, in `lang` (relayLanguage): '' for another conversation, which
      its name says, else what the sender is to this conversation. `supervisor` says the sender supervises it. */
   function speakerTag(lang, s, supervisor) {
@@ -446,13 +450,15 @@
     if (s && s.handoff) return zh ? (tw ? '轉交' : '转交') : 'handoff';
     return '';
   }
-  /* The hover of a sender's name: what a click on it does. */
-  function speakerTip(lang, s, supervisor) {
+  /* The hover of a sender's name: what a click on it does; on a page of `agent` Codex a conversation's as Codex Plus
+     words it. */
+  function speakerTip(lang, s, supervisor, agent) {
     const zh = lang === 'zh' || lang === 'zh-tw';
     const tw = lang === 'zh-tw';
     if (s && s.kind === 'subagent') return zh ? (tw ? '點擊顯示它的卡片' : '点击显示它的卡片') : 'Click to show its card.';
     if (s && s.kind === 'job') return zh ? (tw ? '點擊在 agent map 裡顯示它' : '点击在 agent map 里显示它') : 'Click to show it on the agent map.';
     if (s && !s.sessionId) return 'Sent from another Claude Code session with SendMessage';
+    if (agent === 'Codex') return OPEN_TIPS[lang] || OPEN_TIPS.en;
     return senderWords(zh ? 'zh' : 'en', '', supervisor).tip;
   }
   /* The letter a sender's round mark shows: the first letter or digit of its name, in capitals, '?' for none. */
@@ -4022,7 +4028,7 @@
       entry.sup = { box, pre, name, post };
     }
     const lang = relayLang();
-    const w = P.relayWords(lang, P.senderName(sup, titleBy) || sup.title);
+    const w = P.relayWords(lang, P.senderName(sup, titleBy) || sup.title, AGENT);
     const r = entry.sup;
     r.box.lang = LANG_TAGS[lang];
     r.pre.textContent = w.pre;
@@ -4088,7 +4094,7 @@
     if (s.job) p.name.dataset.job = s.job; else delete p.name.dataset.job;
     /* A message Claude Code's SendMessage brought names its sender but no session to open, so its name is no link. */
     if (s.sessionId || s.kind === 'subagent' || s.kind === 'job') p.name.setAttribute('href', '#'); else p.name.removeAttribute('href');
-    p.name.title = P.speakerTip(lang, s, sup);
+    p.name.title = P.speakerTip(lang, s, sup, AGENT);
     markSender(entry.el, s);
   }
   /* A sender's title (P.senderName); a message Claude Code's SendMessage brought may name none. */
