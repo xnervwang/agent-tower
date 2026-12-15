@@ -4212,7 +4212,7 @@ body[data-agent="Codex"] .ring.low {
 
 /* ---------- popups over the message box: the / and @ lists, the info box, background work ---------- */
 
-/* The / and @ lists as Claude Code draws its own: no shadow, 7px above the box, rows 28px high. */
+/* The / and @ lists as Claude Code draws its own: no shadow, 7px above the box, rows as high as its rows (below). */
 #menu {
   max-height: 260px;
   overflow-y: auto;
@@ -4225,6 +4225,12 @@ body[data-agent="Codex"] .ring.low {
 }
 #menu .menu-item {
   line-height: 18px;
+}
+/* On a Claude Code or OpenCode page a row of the / or @ list is padded as Claude Code's panel's new look pads its own,
+   26px high at the usual font size: the smaller the font, the more padding. */
+body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .menu-item {
+  padding-block: max(.5em - 2.5px, 9.5px - .5em);
+  line-height: calc(1em + 5px);
 }
 /* On a Claude Code or OpenCode page the / list is at most 44em wide and the @ list 56em, at the box's left end, as
    Claude Code's panel's new look draws them; in a box less than 76px wider than that, each is as wide as the box. */

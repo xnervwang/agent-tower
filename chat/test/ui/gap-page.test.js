@@ -582,7 +582,9 @@ test('a failed call, the / and @ lists, an open request, a reply\'s rows and, in
   assert.doesNotMatch(CSS, /\.tool\.state-error \.tool-state \{/, 'its row keeps the usual colour');
   assert.match(CSS, /#menu \{[^}]*margin-bottom: 7px;/);
   assert.doesNotMatch(CSS.match(/#menu \{[^}]*\}/)[0], /box-shadow/, 'the / and @ lists have no shadow');
-  assert.match(CSS, /#menu \.menu-item \{\s*line-height: 18px;/, 'rows 28px high');
+  assert.match(CSS, /#menu \.menu-item \{\s*line-height: 18px;/, "a Codex page's rows 28px high");
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #menu:is\(\[data-kind="slash"\], \[data-kind="at"\]\) \.menu-item \{\s*padding-block: max\(\.5em - 2\.5px, 9\.5px - \.5em\);\s*line-height: calc\(1em \+ 5px\);/,
+    "elsewhere 26px high at a 13px font, padded as Claude Code's panel pads them");
   assert.match(CSS, /\.permission:not\(\.settled\) \.perm-title \{\s*font-size: 1\.15em;/);
   assert.match(CSS, /\.permission:not\(\.settled\) \.perm-actions \{\s*gap: 8px;/);
   assert.match(CSS, /\n\.tl \{[^}]*padding: 13px 0 13px 30px;/, "a reply's rows stand as far apart as Claude Code's");
