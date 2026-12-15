@@ -426,14 +426,17 @@ function syntheticOrigin(rec) {
 /*
  * A queued_command attachment, the record of a message the program took up while a turn ran, as the user record of
  * that message, as Claude Code's panel shows it: the message's own uuid (source_uuid), which its replay carries while
- * the conversation runs, the time it came, its prompt as the text and its origin. null for any other record.
+ * the conversation runs, the time it came, its prompt as the text and its origin. A task's notice an older program kept
+ * with no origin, as a command of mode task-notification, has a task notification's origin, as Claude Code's panel
+ * reads it. null for any other record.
  */
 function queuedUserOf(rec) {
   const a = rec && rec.type === 'attachment' && rec.attachment && typeof rec.attachment === 'object' ? rec.attachment : null;
   if (!a || a.type !== 'queued_command' || (typeof a.prompt !== 'string' && !Array.isArray(a.prompt))) return null;
   const uuid = typeof a.source_uuid === 'string' && a.source_uuid ? a.source_uuid : rec.uuid;
   return { type: 'user', uuid, timestamp: a.timestamp || rec.timestamp, isSidechain: rec.isSidechain === true, isMeta: a.isMeta === true,
-    origin: a.origin, message: { role: 'user', content: a.prompt }, queued: true };
+    origin: a.origin !== undefined ? a.origin : a.commandMode === 'task-notification' ? { kind: 'task-notification' } : undefined,
+    message: { role: 'user', content: a.prompt }, queued: true };
 }
 
 /* The Claude Code folder of the program's environment. */

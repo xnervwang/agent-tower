@@ -50,8 +50,12 @@
  * the id of the call that started the subagent, which its `subagent` events have as `childId`. A message of another
  * conversation's or a subagent's that the program took up while a turn ran is kept as a queued_command attachment
  * where the model read it, after the tool results it came with (mapper.js queuedUserOf): it goes into that turn, at the
- * time it came. A message kept both ways, an attachment whose source_uuid is a user record's uuid, is given once, as
- * the record.
+ * time it came. So is a message the user sent while a turn ran, one of no origin (sent on the program's stream-json
+ * input, as this engine sends one) or of kind human (sent from Claude Code's panel), as a prompt: it is the userMessage
+ * of a typed message (typedMessage()), in that turn where the model read it, at the time it came, as the running
+ * conversation gives it once the program takes it up; one the model read once the turn was over begins a turn, as a
+ * typed message does. A message kept both ways, an attachment whose source_uuid is a user record's uuid, is given once,
+ * as the record, and one kept as two attachments once, as the first.
  *
  * What a running conversation gives besides (mapper.js) is replayed the same way: ExitPlanMode's plan card, what became
  * of a declined or stopped call, the lines an Edit changed numbered as in the file (`display.patch`), a local command's
@@ -167,6 +171,34 @@ const startsTurn = (rec) => !!shownText(userText(contentOf(rec))).trim() || imag
 const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-message', 'subagent-report', 'scheduled', 'event']);
 /* What a message the program took up while a turn ran is replayed for: another conversation's or a subagent's words. */
 const SPOKEN = new Set(['peer', 'subagent-message', 'subagent-report']);
+
+/*
+ * Whether `q`, queued_command attachment `rec` as mapper.js queuedUserOf() gives it, is a message the user sent while a
+ * turn ran: of no origin or of kind human, sent as a prompt, and one a typed record of it would show (originOf(),
+ * startsTurn()). One the program adds for the model only (isMeta) is not.
+ */
+function sentWhileRunning(rec, q) {
+  const o = q.origin;
+  const mode = rec.attachment.commandMode;
+  return (o === undefined || o === null || (typeof o === 'object' && o.kind === 'human')) && (mode === undefined || mode === 'prompt')
+    && originOf(q) === 'typed' && startsTurn(q);
+}
+
+/*
+ * The userMessage of typed record `rec` at `at`, as the running conversation gives the message (conversation.js
+ * shownMessage()): what it shows (shownText()), with the file open in the editor or the lines selected in it that it
+ * carried (mapper.js ideContextOf) and then its images as its attachments, as they came while it ran; a notice the
+ * engine sent (mapper.js NOTICE_HEAD) is one nobody typed.
+ */
+function typedMessage(rec, at) {
+  const shown = shownText(userText(contentOf(rec)));
+  const ev = { type: 'userMessage', text: shown, at, messageId: rec.uuid || undefined };
+  if (shown.startsWith(NOTICE_HEAD)) ev.synthetic = true;
+  const ide = ideContextOf(contentOf(rec));
+  const images = imagesOf(rec);
+  if (ide.length || images.length) ev.attachments = [...ide, ...images];
+  return ev;
+}
 
 /* A model's name as the price table and the context windows know it: without a provider's prefix, the [1m] mark or a
    version suffix (global.anthropic.claude-x-1-v1:0 and claude-x-1[1m] are both claude-x-1). */
@@ -719,17 +751,29 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     if (r.type === 'attachment') {
       const line = open ? problemsLineOf(r, at) : null;
       if (line) { out.push(line); continue; }
-      /* Another conversation's message or a subagent's that the program took up while a turn ran: where the model read
-         it, at the time it came. */
+      /* A message the user, another conversation or a subagent sent that the program took up while a turn ran: where
+         the model read it, at the time it came. */
       const q = queuedUserOf(r);
+      const own = !!q && !q.isSidechain && sentWhileRunning(r, q);
       const qo = q && !q.isSidechain ? originOf(q) : '';
-      if (!SPOKEN.has(qo) || heard.has(q.uuid) || (q.uuid !== r.uuid && recordIds.has(q.uuid))) continue;
+      if ((!own && !SPOKEN.has(qo)) || heard.has(q.uuid) || (q.uuid !== r.uuid && recordIds.has(q.uuid))) continue;
       heard.add(q.uuid);
       flushCompaction();
+      const came = timeOf(q) || at;
+      if (own) {
+        const ev = typedMessage(q, came);
+        if (open && !(answered && !working)) { out.push(ev); continue; }
+        end('endTurn', lastAt);
+        release();
+        start(came, offset, '', ev.synthetic === true, q.uuid);
+        out.push(ev);
+        lineUp(came);
+        lastAt = came;
+        continue;
+      }
       if (qo !== 'peer' && !agents) agents = await subagentsOf(file);
       const said = q.origin && typeof q.origin === 'object' ? q.origin : {};
       if (qo === 'subagent-report' && typeof said.handbackReportText === 'string' && said.handbackReportText.trim()) reports.set(String(said.senderTaskId || said.from || ''), said.handbackReportText);
-      const came = timeOf(q) || at;
       const ev = syntheticMessage(q, qo, came, { title: titleOf, callOf, dir, peerOf });
       if (open && !(answered && !working)) { out.push(ev); continue; }
       end('endTurn', lastAt);
@@ -769,15 +813,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       release();
       /* A notice the engine sent (mapper.js NOTICE_HEAD) is a message nobody typed, and the turn it began the
          conversation's own, as they were while it ran. */
-      const notice = shown.startsWith(NOTICE_HEAD);
-      start(at, offset, '', notice, typeof r.uuid === 'string' ? r.uuid : '');
-      const ev = { type: 'userMessage', text: shown, at, messageId: r.uuid || undefined };
-      if (notice) ev.synthetic = true;
-      /* The file open in the editor, or the lines selected in it, that the message carried (mapper.js ideContextOf),
-         come first, as they did while it ran. */
-      const ide = ideContextOf(contentOf(r));
-      if (ide.length || images.length) ev.attachments = [...ide, ...images];
-      out.push(ev);
+      start(at, offset, '', shown.startsWith(NOTICE_HEAD), typeof r.uuid === 'string' ? r.uuid : '');
+      out.push(typedMessage(r, at));
       lineUp(at);
       if (compacted) { out.push(compacted); compaction = null; }
       continue;
