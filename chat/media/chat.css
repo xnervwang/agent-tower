@@ -1208,6 +1208,18 @@ body.cx-tl #log .tool.cx-shell .tool-row pre {
 .tool-out .sev-warning { color: var(--vscode-editorWarning-foreground); }
 .tool-out .sev-information { color: var(--vscode-editorInfo-foreground); }
 .tool-out .sev-hint { color: var(--muted); }
+/* What keep planning sent, on the plan call's row (chat.js showPlanFeedback): its words, then its comments, in the
+   page's own font. */
+.tool-out .plan-reason, .tool-out .plan-feedback {
+  font-family: var(--vscode-font-family);
+}
+.tool-out .plan-feedback {
+  margin-top: 4px;
+  white-space: normal;
+}
+.tool-out .plan-reason + .plan-feedback {
+  margin-top: 8px;
+}
 /* A long output's middle folds behind a button, with its last lines under it. */
 .out-wrap {
   flex: 1 1 auto;
@@ -2097,6 +2109,25 @@ body.cx-tl #log .permission.settled {
   padding: 4px 12px 8px;
   max-height: 300px;
   overflow: auto;
+}
+/* The new look's line for the plan of an open request whose call has no row of its own (chat.js paintAskLine):
+   "Claude's plan" in the quiet ink of a row's name, then the plan's title as a link to its tab. */
+.ask-plan-line {
+  display: flex;
+  gap: 0.35em;
+  align-items: baseline;
+  min-width: 0;
+  margin-top: 6px;
+}
+.ask-plan-line .ask-plan-name {
+  flex: none;
+  color: var(--at-ink-quiet);
+}
+.ask-plan-line > [role="link"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .plan-note-btn {
   position: absolute;
@@ -4876,12 +4907,12 @@ button.ctx-compact {
 
 /* ---------- files a reply names ---------- */
 
-.md a.file-link, .tool-summary.file-link {
+.md a.file-link, .tool-summary.file-link, .plan-link {
   color: var(--vscode-textLink-foreground);
   text-decoration: none;
   cursor: pointer;
 }
-.md a.file-link:hover, .tool-summary.file-link:hover {
+.md a.file-link:hover, .tool-summary.file-link:hover, .plan-link:hover {
   color: var(--vscode-textLink-activeForeground);
   text-decoration: underline;
 }
@@ -5904,7 +5935,7 @@ body:not([data-agent="Codex"]) .tool-head .tool-name {
   font-weight: 400;
   color: var(--at-ink-quiet);
 }
-body:not([data-agent="Codex"]) .tool-head .tool-summary:not(.file-link) {
+body:not([data-agent="Codex"]) .tool-head .tool-summary:not(.file-link):not(.plan-link) {
   color: var(--at-ink-read);
 }
 body:not([data-agent="Codex"]) .tool-head .tool-state {

@@ -87,7 +87,7 @@ test("a Codex command that ended well says Success, and one that printed nothing
   assert.deepEqual(O.commandEnd('OpenCode', true, 'done', ''), { noOutput: false, success: false });
   assert.match(PAGE, /entry\.endWords = el\('span', null, 'Success'\);\n\s*entry\.endLine\.append\(icon\('check'\), entry\.endWords\);/);
   assert.match(PAGE, /const ended = O\.commandEnd\(AGENT, P\.isShell\(item\.name\), item\.state, result\);/);
-  assert.match(PAGE, /entry\.outBox\.hidden = !\(result \|\| ended\.noOutput\)/, 'the OUT box shows for a command with no output');
+  assert.match(PAGE, /entry\.outBox\.hidden = !\(result \|\| feedback \|\| ended\.noOutput\)/, 'the OUT box shows for a command with no output');
   assert.match(PAGE, /const footer = O\.commandFooter\(AGENT, P\.isShell\(item\.name\), item\.state, item\.display\);\n\s*entry\.endLine\.hidden = !footer;/);
   assert.match(PAGE, /function showOutput\(entry, result\) \{[\s\S]{0,300}?if \(O\.commandEnd\(AGENT, P\.isShell\(it\.name\), it\.state, result\)\.noOutput\) result = 'No output';/);
   assert.match(CSS, /\.tool-out\.no-output pre \{[^}]*color: var\(--muted\);/);
@@ -116,7 +116,8 @@ test("a plan Codex proposes is a card of its Markdown, and a review's start a li
   assert.equal(rows.length, 2);
   assert.deepEqual([rows[0].otherKind, rows[0].state], ['exitedReviewMode', 'done']);
   assert.equal(rows[1].text, '# Dry run\n\n1. Add a flag.');
-  assert.match(PAGE, /const style = O\.otherStyle\(item\);\n\s+if \(style === 'plan'\) \{ createPlan\(entry\); return; \}\n\s+if \(style === 'review'\) \{ createReview\(entry\); return; \}/);
+  assert.match(PAGE, /if \(style === 'plan'\) \{ createPlan\(entry\); return; \}\n\s+if \(style === 'review'\) \{ createReview\(entry\); return; \}/, "a Codex page, which has no new look, draws the plan's card");
+  assert.match(PAGE, /if \(style === 'plan' && NEW_LOOK\) \{ entry\.planHidden = true;/, "a new-look page leaves Claude Code's plan to its call's row");
   assert.match(PAGE, /if \(entry\.plan\) \{ fillPlan\(entry, item\); return; \}\n\s+if \(entry\.review\) \{ fillReview\(entry, item\); return; \}/);
   assert.match(PAGE, /entry\.body = el\('div', 'md plan-md'\);/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: \(entry\.item && entry\.item\.text\) \|\| '' \}\);/, 'the copy button copies the plan');
