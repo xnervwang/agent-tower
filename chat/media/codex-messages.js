@@ -546,6 +546,27 @@
       card.append(box, words, x);
       return card;
     }
+    /* A card in the message box for a whole file that goes with the message, as Codex's panel draws a context file: a
+       122px square with the file's glyph in its upper part and, in a bar along its foot, the file's icon and its
+       name; × removes it (`remove` as for resourceCard). */
+    function fileTile(a, remove) {
+      const r = resourceParts(a);
+      const card = el('span', 'att-card cx-file-tile');
+      card.title = r.path || r.name;
+      const top = el('span', 'cx-tile-top');
+      top.append(icon('file'));
+      const bar = el('span', 'cx-tile-bar');
+      bar.append(icon(fileIcon(r.name)), el('span', 'cx-tile-name', r.name));
+      const x = el('button', 'cx-res-remove');
+      x.type = 'button';
+      x.title = `Remove ${r.name}`;
+      x.setAttribute('aria-label', `Remove ${r.name}`);
+      x.append(icon('close'));
+      if (typeof remove === 'string') x.dataset.remove = remove;
+      else if (typeof remove === 'function') x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); remove(); });
+      card.append(top, bar, x);
+      return card;
+    }
     /* Puts `text` back in the message box where its caret is, as if typed there. */
     function insertText(text) {
       if (!input) return;
@@ -712,23 +733,30 @@
     const pastes = [];
     let pasteSeq = 0;
     const redraw = () => { if (typeof render === 'function') render(); };
-    /* Selections the editor added to the message box ('compose' refs with lines): a card each rather than their token in
-       the box's words, as Codex's panel has them; they go with the message as its ranges (rangeFiles). */
+    /* Files and selections the editor added to the message box ('compose' refs): a card each rather than their token
+       in the box's words, as Codex's panel adds a context file (Add to Codex Chat, Add File to Codex Chat); a selection
+       goes with the message as one of its ranges (rangeFiles), a whole file as one of its files (pasteFiles). */
     const ranges = [];
     function takeRanges(refs) {
       const rest = [];
       for (const r of Array.isArray(refs) ? refs : []) {
-        if (!r || !(Number(r.startLine) > 0) || typeof r.path !== 'string') { rest.push(r); continue; }
+        if (!r || typeof r.path !== 'string' || !r.path) { rest.push(r); continue; }
+        const name = String(r.name || basename(r.path));
+        if (!(Number(r.startLine) > 0)) {
+          if (!ranges.some((x) => x.path === r.path && !x.startLine)) ranges.push({ path: r.path, name, startLine: 0, endLine: 0 });
+          continue;
+        }
         const endLine = Number(r.endLine) >= Number(r.startLine) ? Number(r.endLine) : Number(r.startLine);
         if (!ranges.some((x) => x.path === r.path && x.startLine === Number(r.startLine) && x.endLine === endLine)) {
-          ranges.push({ path: r.path, name: String(r.name || basename(r.path)), startLine: Number(r.startLine), endLine });
+          ranges.push({ path: r.path, name, startLine: Number(r.startLine), endLine });
         }
       }
       if (rest.length !== (Array.isArray(refs) ? refs.length : 0)) redraw();
       return rest;
     }
-    const rangeChips = () => ranges.map((r) => resourceCard(r, () => { const i = ranges.indexOf(r); if (i >= 0) ranges.splice(i, 1); redraw(); }));
-    const rangeFiles = () => ranges.map((r) => ({ ...r }));
+    const rangeChips = () => ranges.map((r) => (r.startLine ? resourceCard : fileTile)(r, () => { const i = ranges.indexOf(r); if (i >= 0) ranges.splice(i, 1); redraw(); }));
+    const rangeFiles = () => ranges.filter((r) => r.startLine > 0).map((r) => ({ ...r }));
+    const wholeFiles = () => ranges.filter((r) => !r.startLine).map((r) => ({ path: r.path, name: r.name }));
     function takeBack(p, restore) {
       const i = pastes.indexOf(p);
       if (i < 0) return;
@@ -793,14 +821,15 @@
       redraw();
     }
     const pasteChips = () => pastes.map(pasteCard);
-    const pasteFiles = () => pastes.filter((p) => p.path && !p.pending).map((p) => ({ path: p.path, name: p.name }));
+    /* The files the box's cards send whole: its written pastes and the files the editor added. */
+    const pasteFiles = () => [...pastes.filter((p) => p.path && !p.pending).map((p) => ({ path: p.path, name: p.name })), ...wholeFiles()];
     const hasPastes = () => pastes.length > 0;
-    /* Whether a card of this file waits in the message box: a paste or a selection. */
+    /* Whether a card of this file waits in the message box: a paste, a file or a selection. */
     const hasCards = () => pastes.length > 0 || ranges.length > 0;
-    /* The message went: its pastes and selections went with it. */
+    /* The message went: its pastes, files and selections went with it. */
     const sent = () => { pastes.length = 0; ranges.length = 0; };
     return { userItem, userEntry, fileLinks, latestReplyHeading, takeComments, imageOff, imageBlankFor, imageBlank, imageChip, userAttachments, resourceCard, dressViewer, paintViewer,
-      viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent };
+      viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent, fileTile };
   }
 
   return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, implementsPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,

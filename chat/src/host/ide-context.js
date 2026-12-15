@@ -4,14 +4,20 @@
 
 'use strict';
 /*
- * The IDE context a Codex conversation's messages carry while its toggle is on, as Codex's own panel sends it: the file
- * in front, its selection and the files activated last, written as Codex's panel writes them and passed to the
+ * The IDE context a Codex conversation's messages carry while its toggle is on, as Codex's own panel sends it: the text
+ * editor in front, its selection and the files activated last, written as Codex's panel writes them and passed to the
  * conversation's send() as `extra.ideContext` (src/engines/codex, which gives Codex it as its untrusted context entry
- * ide_context). One toggle for every chat page, on until the user turns it off, kept in the extension's global state.
+ * ide_context). As Codex's panel reads VS Code's active text editor, a page in an editor tab, which is the active editor
+ * while you type in it, sends only the files activated last; a page in the sidebar sends the editor beside it and its
+ * selection too. One toggle for every chat page, on until the user turns it off, kept in the extension's global state.
  *
- * createIdeContext({ vscode, memo, key, selection, folders }) returns { on(), set(on), onDidChange(fn), text(cwd),
- * dispose() }. `memo` is a Memento (context.globalState); `selection` is src/host/selection.js's tracker, whose
- * lastEditor() is the file editor the user was in before the chat tab; folders() gives the window's folder paths.
+ * The chat settings attachOpenFile and attachSelection (under `section`) each keep their part out on their own: the
+ * first the file in front and the open tabs (the lines selected in a file still go, named by it), the second the
+ * selection; with both off nothing of the editor goes, and the toggle reads as off, as the pages show it.
+ *
+ * createIdeContext({ vscode, memo, key, folders, section }) returns { on(), set(on), onDidChange(fn), text(cwd),
+ * dispose() }. `memo` is a Memento (context.globalState); folders() gives the window's folder paths; `section` is the
+ * settings' section (agentTower.chat), without which both settings count as on.
  */
 const path = require('path');
 
@@ -43,12 +49,25 @@ function ideContextText({ active = '', selection = '', tabs = [] } = {}) {
   if (list.length) {
     out.push('## Open tabs:');
     for (const t of list) out.push(`- ${t.label || path.basename(t.path)}: ${t.path}`);
+    /* Each tab's line ends with a line break, as Codex's panel writes them. */
+    out.push('');
   }
   return out.join('\n');
 }
 
-function createIdeContext({ vscode, memo, key = 'agentTower.chat.ideContext', selection, folders = () => [] }) {
+function createIdeContext({ vscode, memo, key = 'agentTower.chat.ideContext', folders = () => [], section = '' }) {
   const listeners = new Set();
+  const ws = vscode.workspace || {};
+  /* What the two settings let go: { file, selection }. */
+  const attach = () => {
+    let cfg = null;
+    try { cfg = section && typeof ws.getConfiguration === 'function' ? ws.getConfiguration(section) : null; } catch (_) { cfg = null; }
+    const get = (k) => { try { return !cfg || cfg.get(k) !== false; } catch (_) { return true; } };
+    return { file: get('attachOpenFile'), selection: get('attachSelection') };
+  };
+  const switched = () => { try { return !memo || memo.get(key, true) !== false; } catch (_) { return true; } };
+  const on = () => { const a = attach(); return switched() && (a.file || a.selection); };
+  const tell = () => { const v = on(); for (const fn of [...listeners]) { try { fn(v); } catch (_) { /* the others still run */ } } };
   /* Files activated last, the latest first. */
   let recent = [];
   const isFile = (ed) => !!ed && !!ed.document && !!ed.document.uri && ed.document.uri.scheme === 'file';
@@ -61,6 +80,11 @@ function createIdeContext({ vscode, memo, key = 'agentTower.chat.ideContext', se
   const w = vscode.window || {};
   noteEditor(w.activeTextEditor);
   if (typeof w.onDidChangeActiveTextEditor === 'function') subs.push(w.onDidChangeActiveTextEditor(noteEditor));
+  if (section && typeof ws.onDidChangeConfiguration === 'function') {
+    subs.push(ws.onDidChangeConfiguration((e) => {
+      if (e && typeof e.affectsConfiguration === 'function' && ['attachOpenFile', 'attachSelection'].some((k) => e.affectsConfiguration(`${section}.${k}`))) tell();
+    }));
+  }
   const open = () => {
     const tabs = w.tabGroups && Array.isArray(w.tabGroups.all) ? w.tabGroups.all.flatMap((g) => g.tabs || []) : null;
     if (!tabs || typeof vscode.TabInputText !== 'function') return null;
@@ -68,29 +92,24 @@ function createIdeContext({ vscode, memo, key = 'agentTower.chat.ideContext', se
   };
 
   return {
-    on() {
-      try { return !memo || memo.get(key, true) !== false; } catch (_) { return true; }
-    },
-    set(on) {
-      const v = on === true;
-      return Promise.resolve(memo && typeof memo.update === 'function' ? memo.update(key, v) : undefined).then(() => {
-        for (const fn of [...listeners]) { try { fn(v); } catch (_) { /* the others still run */ } }
-      });
+    on,
+    set(value) {
+      const v = value === true;
+      return Promise.resolve(memo && typeof memo.update === 'function' ? memo.update(key, v) : undefined).then(tell);
     },
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     text(cwd) {
       const roots = [...(typeof folders === 'function' ? folders() || [] : []), cwd].filter(Boolean);
-      let ed = null;
-      try { ed = selection && typeof selection.lastEditor === 'function' ? selection.lastEditor() : null; } catch (_) { ed = null; }
-      if (!isFile(ed)) ed = isFile(w.activeTextEditor) ? w.activeTextEditor : null;
-      const active = ed ? shown(ed.document.uri.fsPath, roots) : '';
+      const ed = isFile(w.activeTextEditor) ? w.activeTextEditor : null;
+      const a = attach();
       let selected = '';
-      if (ed && ed.selection && !ed.selection.isEmpty) {
+      if (a.selection && ed && ed.selection && !ed.selection.isEmpty) {
         try { selected = ed.document.getText(ed.selection); } catch (_) { selected = ''; }
       }
+      const active = ed && (a.file || selected) ? shown(ed.document.uri.fsPath, roots) : '';
       /* The files activated last that a tab still shows, when the tabs can be read. */
-      const still = open();
-      const tabs = recent.filter((f) => !still || still.has(f)).slice(0, TABS).map((f) => ({ label: path.basename(f), path: shown(f, roots) }));
+      const still = a.file ? open() : null;
+      const tabs = a.file ? recent.filter((f) => !still || still.has(f)).slice(0, TABS).map((f) => ({ label: path.basename(f), path: shown(f, roots) })) : [];
       return ideContextText({ active, selection: selected, tabs });
     },
     dispose() {
