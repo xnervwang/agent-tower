@@ -31,14 +31,46 @@ Agent Tower adds two activity bar icons, two tabs in the bottom panel and two st
 | Status bar | The token mode, for example `All` | [Token costs](token-costs.md) |
 | Above the message box of each chat page | The plan bar | [Plan bar](plan-bar.md) |
 
-On first start, you may see two notices. One asks you to [choose a token mode](token-costs.md#the-first-time). The other asks whether to [raise VS Code's request limit](request-limit.md).
+On first start, you may see two or three notices. One asks you to [choose a token mode](token-costs.md#the-first-time). The other asks whether to [raise VS Code's request limit](request-limit.md). If you used the extensions Agent Tower replaces, a third says what it [copied from them](#moving-from-claude-code-plus-codex-plus-and-opencode-agent-plus).
 
-Agent Tower replaces Claude Code Plus, Codex Plus, OpenCode Agent Plus and the extension they depend on. If any of them is installed and enabled where Agent Tower runs, a warning names them. It says a second conversation list beside Agent Tower's in the activity bar opens conversations in the Claude Code and Codex panels instead of Agent Tower.
+## Moving from Claude Code Plus, Codex Plus and OpenCode Agent Plus
 
-- **Uninstall Them** (**Uninstall It** for one) uninstalls them, with the extension they depend on last. A notice confirms removal and offers **Reload Window**. They keep running until you reload. If removal fails, you see VS Code's reason and **Show in Extensions**, which lists the extension in the Extensions view.
-- **Don't Show Again** stops this profile's warning for those extensions, but if another of them is installed later, you are warned again.
+Agent Tower replaces Claude Code Plus, Codex Plus, OpenCode Agent Plus, and Agent Plus, which the other three depend on. Agent Tower checks only the extensions that run on the machine where it runs. It copies data and asks what to do with the old extensions on each machine. Over Remote - SSH, this happens on the remote machine, where the old extensions and their data are.
 
-Each window warns once; dismiss it without choosing and the next window warns again. Agent Tower sees only extensions that run where it runs, which over Remote-SSH is the remote machine. It skips versions of Claude Code Plus or Codex Plus that list Agent Tower as a dependency.
+### What Agent Tower copies
+
+The first time Agent Tower starts on a machine where the old extensions left data, it backs up every folder it will read from or write to under `~/.agent-tower-migration/<time>/`. It then copies the work plans for Claude Code, Codex and OpenCode conversations, the supervisors' records, the model and effort saved for each Claude Code conversation, and the old extensions' VS Code storage folders into its own folders.
+
+The copy runs in a separate process at a lower priority, so you can keep using the window. Agent Tower does not change or delete the old extensions' own folders. The old extensions keep working while they are installed.
+
+When the copy finishes, one notice tells you what Agent Tower copied and where it saved the backup. For example, it might report that it copied work plans for 2 Claude Code conversations and 1 Codex conversation.
+
+### Choose whether to keep the old extensions
+
+If any old extensions are still installed and enabled where Agent Tower runs, the same notice names them. While they are installed, you see a second conversation list beside Agent Tower's in the activity bar. That list opens conversations in the Claude Code and Codex panels.
+
+- **Uninstall Them** (**Uninstall It** for one extension) uninstalls the named extensions. Agent Tower uninstalls Agent Plus last because the others depend on it. A notice confirms removal and offers **Reload Window**. The extensions keep running until you reload.
+- **Keep Them for Now** (**Keep It for Now** for one extension) leaves the extensions and `remote.SSH.defaultExtensions` as they are. Agent Tower stops warning you about those extensions in this VS Code profile.
+
+If Settings Sync is on and syncs extensions in a local window, the notice also tells you that uninstalling the extensions here uninstalls them on your other machines signed in to the same account. You won't see that message if `settingsSync.ignoredExtensions` lists all of them. You won't see it in a remote window either, because Settings Sync does not sync extensions installed on a remote machine.
+
+Remote - SSH installs the extensions listed in `remote.SSH.defaultExtensions` on every remote machine it connects to. If that list includes old extensions, choosing **Uninstall Them** also replaces those entries with `xnervwang.agent-tower`. The setting is in your user settings on the machine where the VS Code window runs. Agent Tower changes it there even from a remote window. If VS Code blocks the change, a warning tells you which entries to replace with `xnervwang.agent-tower`.
+
+If none of the old extensions is installed but `remote.SSH.defaultExtensions` lists one or more, the notice explains that Remote - SSH installs them on every remote it connects to. Choose **Use Agent Tower There** to replace those entries with `xnervwang.agent-tower`, or **Leave It** (**Leave Them** for more than one) to keep the list as it is.
+
+Agent Tower remembers your choice for this machine, so other windows won't ask again. If you close the notice without choosing, the next window asks.
+
+### After the old extensions are gone
+
+Agent Tower does not copy again while the old extensions are installed. The first time it starts after they are gone, it copies what they wrote since the first copy. It also updates any paths in files under `~/.agent-work-plan` that still point into the old extensions' folders. This is the last copy. For this check, a version of Claude Code Plus, Codex Plus or OpenCode Agent Plus that lists Agent Tower as a dependency counts as gone.
+
+### If there is nothing to copy
+
+If there is no data to copy, Agent Tower still warns you about any old extensions that are installed and enabled where it runs. The warning names them and explains that their second conversation list appears beside Agent Tower's in the activity bar and opens conversations in the Claude Code and Codex panels.
+
+Choose **Uninstall Them** (**Uninstall It** for one) to uninstall the named extensions as described above. If removal fails, a warning shows VS Code's reason. Choose **Show in Extensions** to see the extension in the Extensions view.
+
+Choose **Don't Show Again** to stop this profile's warning for the named extensions. If you install another of the old extensions later, Agent Tower warns you again. Each window shows the warning once. If you dismiss it without choosing, the next window warns you again.
 
 ## Start your first conversation
 

@@ -1,0 +1,449 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The switch from the extensions Agent Tower replaces (src/switchover/): the gather on a made-up home folder, which a
+ * window runs once while they are installed and once more, the last time, after they are gone; a gather that was killed
+ * half way picked up by the next; temporary files left out; the backup while files change and go; and the one notice
+ * that says what came over and asks whether to uninstall them, with its Settings Sync sentence and the Remote - SSH
+ * setting it changes, asked once on the machine.
+ */
+const fs = require('fs');
+const path = require('path');
+const fake = require('../fake-vscode');
+const { boot, CODEX } = require('../boot');
+const { fakePid } = require('../lib/fake-pids');
+
+const SID = (n) => `${String(n).padStart(8, '0')}-1111-4222-8333-${String(n).padStart(12, '0')}`;
+const TID = (n) => `019a${String(n).padStart(4, '0')}-0000-7000-8000-${String(n).padStart(12, '0')}`;
+const T0 = Date.parse('2026-11-01T00:00:00Z');
+const OA = 'ses_AAAAAAAAAAAAAAAAAAAAAAAAAA', OB = 'ses_BBBBBBBBBBBBBBBBBBBBBBBBBB';
+
+/* Writes `files` (path relative to `base` -> text, or an object written as JSON), one second apart from `at`. */
+function put(base, files, at = T0) {
+  let t = at;
+  for (const [rel, body] of Object.entries(files)) {
+    const p = path.join(base, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, typeof body === 'string' ? body : JSON.stringify(body, null, 2));
+    t += 1000;
+    fs.utimesSync(p, new Date(t), new Date(t));
+  }
+}
+
+/* A home folder with something of each old extension in it, as a machine has it while they are installed. */
+function makeHome(tmp) {
+  const home = fs.realpathSync(tmp('switch-home'));
+  const user = '.vscode-server/data/User';
+  const ccp = '.claude/plugins/data/agent-work-plan-claude-code-plus';
+  put(home, {
+    '.agent-plus/switch.json': { format: 1, parts: { claude: { state: 'agent-plus' }, codex: { state: 'agent-plus' }, supervisors: { state: 'legacy' } } },
+    '.agent-plus/engines/claude/claude-models.json': { file: `${home}/.agent-plus/engines/claude/models.cache` },
+    [`.claude/plugins/data/agent-work-plan-agent-plus/${SID(1)}.json`]: { rows: [{ id: 'r1', title: 'Agent Plus plan' }] },
+    [`.claude/plugins/data/agent-work-plan-agent-plus/${SID(1)}.title.json`]: { title: 'one' },
+    [`${ccp}/data-folder.json`]: {},
+    [`${ccp}/${SID(2)}.json`]: { rows: [{ id: 'r1', title: 'Claude Code Plus plan' }] },
+    [`${ccp}/${SID(2)}.skills-seen.${fakePid(1)}.tmp`]: '{"half":',
+    [`${ccp}/stewards.json`]: { version: 5, stewards: { 'claude-code__s-a': { manages: [SID(2)] } }, rev: 1 },
+    [`.codex/plugins/data/agent-work-plan-agent-plus/${TID(1)}.json`]: { rows: [] },
+    [`.codex/plugins/data/agent-work-plan-codex-plus/${TID(2)}.json`]: { rows: [] },
+    [`.agent-plus-chat/plans/${OA}.json`]: { rows: [] },
+    [`.opencode-agent-plus/plans/${OB}.json`]: { rows: [] },
+    [`${user}/globalStorage/xnervwang.agent-plus/conversation-icons/a.svg`]: '<svg/>',
+    '.agent-work-plan/session-list/proj.json': { plans: { [SID(1)]: `${home}/.claude/plugins/data/agent-work-plan-agent-plus/${SID(1)}.json` } },
+  });
+  return { home, user: path.join(home, user), exts: path.join(home, '.vscode-server', 'extensions') };
+}
+
+module.exports = async ({ eq, tmp, root, wait }) => {
+  const G = require(path.join(root, 'src', 'switchover', 'gather.js'));
+  const R = require(path.join(root, 'src', 'switchover', 'run.js'));
+  const S = require(path.join(root, 'src', 'switchover', 'state.js'));
+  const X = require(path.join(root, 'src', 'switchover', 'index.js'));
+  const O = require(path.join(root, 'src', 'old-extensions.js'));
+  const claudeWorkPlan = require(path.join(root, 'chat', 'src', 'claude-workplan', 'index.js'));
+  const codexNames = require(path.join(root, 'src', 'engines', 'codex', 'plugin-names.js'));
+  const has = (h, rel) => fs.existsSync(path.join(h.home, ...rel.split('/')));
+  const json = (h, rel) => JSON.parse(fs.readFileSync(path.join(h.home, ...rel.split('/')), 'utf8'));
+  const stamps = (h) => { try { return fs.readdirSync(path.join(h.home, '.agent-tower-migration')).filter((n) => /^\d{4}-/.test(n)).sort(); } catch (_) { return []; } };
+  const arg = (h, installed) => ({ userDir: h.user, extensionsDir: h.exts, installed, local: false });
+  const tower = '.claude/plugins/data/agent-work-plan-agent-tower';
+
+  eq([G.TOWER_DATA, G.TOWER_ID], [claudeWorkPlan.DATA, 'xnervwang.agent-tower'], 'the gather copies into the Claude Code plan folder this extension\'s plugin keeps');
+  eq(codexNames.DATA_DIR, G.TOWER_DATA, 'and into the Codex one');
+  eq(G.OLD_EXTENSIONS.slice().sort(), O.IDS.slice().sort(), 'it knows the same old extensions as the warning about them');
+
+  /* ── the first gather, while the old extensions are installed ── */
+  const h = makeHome(tmp);
+  const first = await R.gatherHere(arg(h, ['xnervwang.agent-plus']), { home: h.home, env: {} });
+  eq([first.outcome, first.final, first.problems, first.counts.claude, first.counts.codex, first.counts.chat, first.counts.supervisors > 0],
+    ['gathered', false, 0, 2, 2, 2, true], 'the first gather copies the plans of two Claude Code, two Codex and two OpenCode conversations and the supervisors\' table');
+  eq([has(h, `${tower}/${SID(1)}.json`), has(h, `${tower}/${SID(1)}.title.json`), has(h, `${tower}/${SID(2)}.json`),
+    has(h, `.codex/plugins/data/agent-work-plan-agent-tower/${TID(1)}.json`), has(h, `.codex/plugins/data/agent-work-plan-agent-tower/${TID(2)}.json`),
+    has(h, `.agent-tower-chat/plans/${OA}.json`), has(h, `.agent-tower-chat/plans/${OB}.json`),
+    has(h, '.vscode-server/data/User/globalStorage/xnervwang.agent-tower/conversation-icons/a.svg')],
+  [true, true, true, true, true, true, true, true], 'each into Agent Tower\'s place, with the old extension\'s storage in VS Code');
+  eq(Object.keys(json(h, '.agent-work-plan/supervisors/stewards.json').stewards), ['claude-code__s-a'], 'Claude Code Plus\'s supervisors go into the shared folder');
+  eq(json(h, '.agent-tower/engines/claude/claude-models.json').file, `${h.home}/.agent-tower/engines/claude/models.cache`, 'a path into an old folder in a JSON file it copied points into Agent Tower\'s');
+  eq(has(h, `${tower}/${SID(2)}.skills-seen.${fakePid(1)}.tmp`), false, 'an atomic write\'s temporary file is not carried');
+  eq([has(h, '.claude/plugins/data/agent-work-plan-agent-plus'), json(h, '.agent-work-plan/session-list/proj.json').plans[SID(1)].includes('agent-work-plan-agent-plus')],
+    [true, true], 'the old places, and the shared folder\'s paths into them, are left as they are while the old extensions run');
+  const [stamp] = stamps(h);
+  const m = stamp ? path.join(h.home, '.agent-tower-migration', stamp) : '';
+  eq([first.stamp, ['manifest.json', 'gather.json', 'report.txt'].every((f) => fs.existsSync(path.join(m, f)))], [stamp, true],
+    'the backup comes first, with its manifest, the gather\'s record and its report');
+  const rec = S.read(h.home);
+  eq([rec.gathers.length, rec.gathers[0] && rec.gathers[0].stamp, rec.done], [1, stamp, null], 'the record lists the gather and is not done');
+
+  /* ── moved once ── */
+  put(h.home, { [`.claude/plugins/data/agent-work-plan-agent-plus/${SID(3)}.json`]: { rows: [] } }, T0 + 60000);
+  const again = await R.gatherHere(arg(h, ['xnervwang.agent-plus']), { home: h.home, env: {} });
+  eq([again.outcome, stamps(h).length, has(h, `${tower}/${SID(3)}.json`)], ['waiting', 1, false],
+    'while they are still installed a later start gathers nothing more, not even what they wrote since');
+
+  /* ── the last gather, once they are gone ── */
+  const last = await R.gatherHere(arg(h, []), { home: h.home, env: {} });
+  eq([last.outcome, last.final, last.problems, stamps(h).length, has(h, `${tower}/${SID(3)}.json`)], ['gathered', true, 0, 2, true],
+    'once none is installed, one last gather brings over what they wrote since the first');
+  eq(json(h, '.agent-work-plan/session-list/proj.json').plans[SID(1)], `${h.home}/${tower}/${SID(1)}.json`, 'and points the shared folder\'s paths into Agent Tower\'s places');
+  eq([!!S.read(h.home).done, (await R.gatherHere(arg(h, []), { home: h.home, env: {} })).outcome, stamps(h).length], [true, 'done', 2],
+    'then the record is done, and no start gathers again');
+
+  /* ── a copy still in an extensions folder keeps it waiting ── */
+  {
+    const k = makeHome(tmp);
+    put(k.home, { '.vscode-server/extensions/xnervwang.claude-code-plus-1.34.0/package.json': { name: 'claude-code-plus' } });
+    await R.gatherHere(arg(k, []), { home: k.home, env: {} });
+    eq((await R.gatherHere(arg(k, []), { home: k.home, env: {} })).outcome, 'waiting', 'an old extension installed but not running in this window still counts');
+    put(k.home, { '.vscode-server/extensions/xnervwang.codex-plus-2.0.0/package.json': { name: 'codex-plus', extensionDependencies: ['XnervWang.Agent-Tower'] } });
+    fs.writeFileSync(path.join(k.exts, '.obsolete'), JSON.stringify({ 'xnervwang.claude-code-plus-1.34.0': true }));
+    eq([R.oldCopies(k.exts, k.home), (await R.gatherHere(arg(k, []), { home: k.home, env: {} })).final], [[], true],
+      'one VS Code has marked for deletion does not, nor a release of one that depends on Agent Tower');
+  }
+
+  /* ── nothing there ── */
+  {
+    const empty = fs.realpathSync(tmp('switch-empty'));
+    const r = await R.gatherHere({ installed: [] }, { home: empty, env: {} });
+    eq([r.outcome, !!S.read(empty).done, fs.existsSync(path.join(empty, '.agent-tower-migration'))], ['none', true, false],
+      'with nothing of the old extensions on the machine there is nothing to back up, and the record is done');
+    eq(X.mayHaveOld({ home: empty, env: {} }), false, 'and the window does not even start the gather there');
+    eq(X.mayHaveOld({ home: h.home, env: {} }), true, 'where they left something, it does');
+  }
+
+  /* ── a gather killed half way is picked up by the next ── */
+  {
+    const k = makeHome(tmp);
+    const c = G.discover({ vscodeUser: [k.user] }, { home: k.home, env: {}, live: true });
+    class Killed extends Error {}
+    const run = G.makeRun(c, 'gather', true, { stopAt: 'codex', exit: () => { throw new Killed('killed'); } });
+    let killed = false;
+    try { await G.gatherAll(run); } catch (e) { killed = e instanceof Killed; }
+    eq([killed, has(k, `${tower}/${SID(1)}.json`), has(k, `.agent-tower-chat/plans/${OA}.json`), S.read(k.home).gathers.length], [true, true, false, 0],
+      'a gather that stops after the Codex plans has copied the Claude Code ones and not the chat page\'s, and recorded nothing');
+    /* As a killed process leaves its lock. */
+    fs.mkdirSync(path.join(k.home, '.agent-tower-migration', 'lock'), { recursive: true });
+    fs.writeFileSync(path.join(k.home, '.agent-tower-migration', 'lock', 'owner.json'), JSON.stringify({ pid: fakePid(2), host: require('os').hostname(), at: 'then', command: 'gather' }));
+    const r = await R.gatherHere(arg(k, ['xnervwang.agent-plus']), { home: k.home, env: {} });
+    const report = fs.readFileSync(path.join(k.home, '.agent-tower-migration', r.stamp, 'report.txt'), 'utf8');
+    eq([r.outcome, r.counts.claude, r.counts.chat, has(k, `.agent-tower-chat/plans/${OB}.json`), /left its lock; taking it over/.test(report), S.read(k.home).gathers.length],
+      ['gathered', undefined, 2, true, true, 1], 'the next start takes the dead run\'s lock over and copies only what was left');
+    const held = path.join(k.home, '.agent-tower-migration', 'lock');
+    fs.mkdirSync(held);
+    fs.writeFileSync(path.join(held, 'owner.json'), JSON.stringify({ pid: process.pid, host: require('os').hostname(), at: 'now', command: 'gather' }));
+    const busy = G.discover({}, { home: k.home, env: {} });
+    let blocked = '';
+    try { await G.gatherAll(G.makeRun(busy, 'gather', true)); } catch (e) { blocked = e instanceof G.Blocked ? 'Blocked' : String(e); }
+    eq(blocked, 'Blocked', 'a lock whose process runs stops another gather before it writes anything');
+  }
+
+  /* ── temporary files, and a record that still lists one ── */
+  eq([G.isTempWrite(`${SID(1)}.skills-seen.4321.tmp`), G.isTempWrite(`${SID(1)}.json.4321.3141592653.tmp`), G.isTempWrite('a.json.4321.ab12cd34.tmp'),
+    G.isTempWrite(`x.json.migrate-4321-ab12cd34.tmp`), G.isTempWrite(`${SID(1)}.json`), G.isTempWrite('notes.tmp')], [true, true, true, true, false, false],
+  'an atomic write\'s temporary file is one named <name>.<pid>[.<n>].tmp or the gather\'s own .migrate-<pid>-<hex>.tmp');
+  eq([G.heldPath(path.join('/b', 'files'), '/home/u/.agent-plus'), G.heldPath('files', 'C:\\Users\\u').includes(':')], [path.join('/b', 'files', 'home', 'u', '.agent-plus'), false],
+    'a backup holds a path under files/ as it is, and a Windows drive without its colon');
+  eq(G.missingOf({ kind: 'files', target: tmp('empty-target'), items: [`${SID(1)}.skills-seen.4321.tmp`, `${SID(1)}.json`] }), [`${SID(1)}.json`],
+    'a temporary file a record lists is never missing');
+
+  /* ── the backup while files change and go ── */
+  {
+    const k = makeHome(tmp);
+    const changing = path.join(k.home, '.agent-plus', 'engines', 'claude', 'claude-models.json');
+    const going = path.join(k.home, '.agent-plus', 'switch.json');
+    const real = fs.copyFileSync;
+    /* The one changes between being hashed and being copied, every time; the other goes just before it is copied. */
+    fs.copyFileSync = (from, to, ...rest) => {
+      if (from === going) fs.unlinkSync(going);
+      if (from === changing) fs.appendFileSync(changing, ' ');
+      return real(from, to, ...rest);
+    };
+    let live, strict = '';
+    try {
+      const c = G.discover({ vscodeUser: [k.user] }, { home: k.home, env: {}, live: true });
+      const run = G.makeRun(c, 'gather', true);
+      run.stampDir = path.join(k.home, '.agent-tower-migration', 'x');
+      fs.mkdirSync(run.stampDir, { recursive: true });
+      live = G.backup(c, run, G.backupRoots(c));
+      const root = run.manifest.roots.find((x) => x.path === path.join(k.home, '.agent-plus'));
+      eq([live.unsettled, live.vanished, root.unsettled, root.vanished, root.entries.some((e) => e.rel === 'switch.json')],
+        [1, 1, ['engines/claude/claude-models.json'], ['switch.json'], false],
+        'live, a file that changes each time it is read is held as last read, and one that goes while being read is left out');
+      put(k.home, { '.agent-plus/switch.json': {} });
+      const c2 = G.discover({ vscodeUser: [k.user] }, { home: k.home, env: {} });
+      const run2 = G.makeRun(c2, 'gather', true);
+      run2.stampDir = path.join(k.home, '.agent-tower-migration', 'y');
+      fs.mkdirSync(run2.stampDir, { recursive: true });
+      try { G.backup(c2, run2, G.backupRoots(c2)); } catch (e) { strict = e.message; }
+    } finally { fs.copyFileSync = real; }
+    eq(/does not match it \(it changed while being copied\?\)$/.test(strict), true, 'for the migration script, which gathers with nothing running, a file that changes stops the backup');
+  }
+
+  /* ── the notice ── */
+  const ext = (id, name, deps) => ({ id, packageJSON: { displayName: name, version: '1.0.0', ...(deps ? { extensionDependencies: deps } : {}) } });
+  const SELF = () => ({ id: 'xnervwang.agent-tower', packageJSON: { name: 'agent-tower', version: '1.0.0' } });
+  const CORE = 'xnervwang.agent-plus', CCP = 'xnervwang.claude-code-plus';
+  const olds = () => [SELF(), ext(CORE, 'Old Core'), ext(CCP, 'Old Claude', [CORE])];
+  const COUNTS = { claude: 3, codex: 1, supervisors: 2, files: 5 };
+  /* A machine whose record has a gather that copied COUNTS into backup STAMP. */
+  const STAMP = '2026-12-01T00-00-00-000Z';
+  const machine = (counts = COUNTS) => {
+    const home = fs.realpathSync(tmp('switch-machine'));
+    put(home, { '.agent-plus/switch.json': {} });
+    S.update((d) => { d.gathers.push({ at: 'then', stamp: STAMP, final: false, counts, problems: 0 }); }, home);
+    return home;
+  };
+  const MOVED = 'Agent Tower has copied over what the extensions it replaces kept on this machine: the work plans of 3 Claude Code and 1 Codex conversations, '
+    + '2 records of the supervisors and 5 other files.';
+  const STILL = 'Old Claude and Old Core are still installed, and while they are, a second conversation list sits beside Agent Tower\'s and opens conversations in the Claude Code and Codex panels.';
+  const SYNC = 'Settings Sync is on and syncs extensions, so uninstalling them here uninstalls them on your other machines signed in to the same account too.';
+  const SSH = 'Uninstalling also puts Agent Tower in their place in remote.SSH.defaultExtensions.';
+  const asked = (control) => control.state.said.filter((s) => s.message.startsWith('Agent Tower has copied over') || s.message.includes('remote.SSH.defaultExtensions lists'));
+  const warned = (control) => control.state.said.filter((s) => s.message.includes('installed beside Agent Tower'));
+  const uninstalls = (control) => control.state.commands.filter((c) => c[0] === 'workbench.extensions.uninstallExtension').map((c) => c[1]);
+  const watch = ({ vscode, memento, home, result = { outcome: 'waiting' }, alive, pollMs }) => {
+    const calls = [];
+    const o = O.create({ vscode, memento });
+    const w = X.create({ vscode, context: { globalStorageUri: vscode.Uri.file(path.join(home, 'User', 'globalStorage', 'xnervwang.agent-tower')) }, memento, olds: o, home, env: {},
+      run: async (a) => { calls.push(a); return result; }, ...(alive ? { alive } : {}), ...(pollMs ? { pollMs } : {}) });
+    return { w, calls };
+  };
+
+  eq(X.movedText({ claude: 1 }), 'the work plans of 1 Claude Code conversation', 'one kind of conversation alone');
+  eq(X.movedText({ codex: 2, chat: 1, choices: 4, downloads: 1 }), 'the work plans of 2 Codex and 1 OpenCode conversations, the model and effort of 4 conversations and 1 download of OpenCode',
+    'two kinds, the models and efforts and a download');
+  eq([X.movedText({ files: 1 }), X.movedText({ paths: 7 }), X.movedText({})], ['1 file', '', ''], 'files alone, and paths rewritten, which are not something that came over');
+
+  /* Uninstall Them. */
+  {
+    const home = machine();
+    const memento = fake.memento();
+    const { vscode, control } = fake.create();
+    control.state.extensions = olds();
+    control.state.config['remote.SSH.defaultExtensions'] = ['ms-python.python', 'XnervWang.Agent-Plus'];
+    control.answer('Agent Tower has copied over', 'Uninstall Them');
+    control.answer('Reload the window to finish', 'Reload Window');
+    const { w, calls } = watch({ vscode, memento, home, result: { outcome: 'waiting', sync: { on: true, extensions: null } } });
+    const r = await w.check();
+    const [s] = asked(control);
+    eq([s && s.kind, s && s.message, s && s.buttons, s && !!s.stamp],
+      ['warning', `${MOVED} A backup of everything as it was is in ${path.join(home, '.agent-tower-migration', STAMP)}. ${STILL} ${SYNC} ${SSH}`, ['Uninstall Them', 'Keep Them for Now'], true],
+      'after a gather, one warning says what came over and where the backup is, that they are still installed, that the uninstall syncs, and that Remote - SSH\'s list changes too');
+    eq([calls.length, calls[0] && calls[0].installed, calls[0] && calls[0].local, calls[0] && calls[0].userDir], [1, [CCP, CORE], true, path.join(home, 'User')],
+      'the gather is told which of them run in the window, that the window is local, and the VS Code User folder');
+    eq([uninstalls(control), control.state.configWrites], [[CCP, CORE], [['remote.SSH.defaultExtensions', ['ms-python.python', 'xnervwang.agent-tower']]]],
+      'Uninstall Them uninstalls them, the core last, and puts Agent Tower in the old one\'s place in remote.SSH.defaultExtensions');
+    eq([S.read(home).answer && S.read(home).answer.pick, S.read(home).asking, warned(control).length, r], ['uninstall', null, 0, 'told'],
+      'the pick is kept, and the old warning about them is not given as well');
+    const next = fake.create();
+    next.control.state.extensions = olds();
+    const again = watch({ vscode: next.vscode, memento, home });
+    await again.w.check();
+    eq([asked(next.control).length, uninstalls(next.control)], [0, []], 'no later window asks again');
+  }
+
+  /* Keep Them for Now, and the old warning. */
+  {
+    const home = machine();
+    const memento = fake.memento();
+    const { vscode, control } = fake.create();
+    control.state.extensions = olds();
+    control.answer('Agent Tower has copied over', 'Keep Them for Now');
+    const { w } = watch({ vscode, memento, home });
+    eq(await w.check(), 'told', 'Keep Them for Now: the old warning is not given in this window');
+    eq([uninstalls(control), control.state.configWrites, S.read(home).answer.pick, memento.get(O.KEPT_KEY)], [[], [], 'keep', [CCP, CORE]],
+      'nothing is uninstalled or changed, and the pick is kept, with the ids the old warning keeps quiet about');
+    const next = fake.create();
+    next.control.state.extensions = olds();
+    eq([await watch({ vscode: next.vscode, memento, home }).w.check(), asked(next.control).length, warned(next.control).length], ['told', 0, 0],
+      'a later window asks nothing and does not warn about them either');
+    const other = fake.create();
+    other.control.state.extensions = olds();
+    await watch({ vscode: other.vscode, memento: fake.memento(), home }).w.check();
+    eq([asked(other.control).length, warned(other.control).length], [0, 0], 'nor does a window of another profile on the machine');
+    const more = fake.create();
+    more.control.state.extensions = [...olds(), ext('xnervwang.codex-plus', 'Old Codex', [CORE])];
+    await watch({ vscode: more.vscode, memento: fake.memento(), home }).w.check();
+    eq([asked(more.control).length, warned(more.control).length], [0, 1], 'one with another of them installed beside those warns as before');
+  }
+
+  /* Closed without a pick. */
+  {
+    const home = machine();
+    const { vscode, control } = fake.create();
+    control.state.extensions = olds();
+    const { w } = watch({ vscode, memento: fake.memento(), home });
+    eq([await w.check(), asked(control).length, warned(control).length, S.read(home).answer, S.read(home).asking], ['told', 1, 0, null, null],
+      'closed without a pick, nothing is kept and the old warning is not given in this window');
+    await w.check();
+    eq(asked(control).length, 1, 'the window does not ask twice');
+    const next = fake.create();
+    next.control.state.extensions = olds();
+    const again = watch({ vscode: next.vscode, memento: fake.memento(), home });
+    await again.w.check();
+    eq([asked(next.control).length, again.calls.length], [1, 1], 'the next window asks again');
+  }
+
+  /* Settings Sync. */
+  {
+    const say = async (opts) => {
+      const home = machine();
+      const { vscode, control } = fake.create();
+      control.state.extensions = olds();
+      if (opts.remote) vscode.env.remoteName = 'ssh-remote';
+      if (opts.ignored) control.state.config['settingsSync.ignoredExtensions'] = opts.ignored;
+      await watch({ vscode, memento: fake.memento(), home, result: { outcome: 'waiting', sync: opts.sync } }).w.check();
+      const [s] = asked(control);
+      return !!s && s.message.includes('Settings Sync is on');
+    };
+    eq(await say({ sync: { on: true, extensions: true } }), true, 'in a local window with Settings Sync syncing extensions, the notice says the uninstall goes to the other machines');
+    eq([await say({ sync: { on: true, extensions: false } }), await say({ sync: { on: false, extensions: null } }), await say({ sync: null }),
+      await say({ sync: { error: 'no sqlite3' } })], [false, false, false, false], 'not when it does not sync extensions, is off, or could not be read');
+    eq(await say({ sync: { on: true, extensions: true }, remote: true }), false, 'not in a remote window, whose extensions Settings Sync does not sync');
+    eq([await say({ sync: { on: true, extensions: true }, ignored: [CORE, CCP.toUpperCase()] }), await say({ sync: { on: true, extensions: true }, ignored: [CORE] })], [false, true],
+      'not when settingsSync.ignoredExtensions leaves all of them out');
+  }
+
+  /* One of them alone, no Remote - SSH entry. */
+  {
+    const home = machine({ chat: 1 });
+    const { vscode, control } = fake.create();
+    control.state.extensions = [SELF(), ext(CORE, 'Old Core')];
+    await watch({ vscode, memento: fake.memento(), home }).w.check();
+    const [s] = asked(control);
+    eq([s.message.split(` A backup`)[0], s.message.split(`${STAMP}. `)[1], s.buttons],
+      ['Agent Tower has copied over what the extensions it replaces kept on this machine: the work plans of 1 OpenCode conversation.',
+        'Old Core is still installed, and while it is, a second conversation list sits beside Agent Tower\'s and opens conversations in the Claude Code and Codex panels.',
+        ['Uninstall It', 'Keep It for Now']], 'one of them alone is named in the singular');
+  }
+
+  /* None installed, only Remote - SSH's list. */
+  {
+    const home = machine();
+    const { vscode, control } = fake.create();
+    control.state.extensions = [SELF()];
+    control.state.config['remote.SSH.defaultExtensions'] = ['xnervwang.claude-code-plus', 'xnervwang.agent-tower', 'xnervwang.agent-plus'];
+    control.answer('remote.SSH.defaultExtensions lists', 'Use Agent Tower There');
+    await watch({ vscode, memento: fake.memento(), home }).w.check();
+    const [s] = asked(control);
+    eq([s.kind, s.message.split(`${STAMP}. `)[1], s.buttons], ['info',
+      'remote.SSH.defaultExtensions lists xnervwang.claude-code-plus and xnervwang.agent-plus, so Remote - SSH installs them on every remote it connects to.',
+      ['Use Agent Tower There', 'Leave Them']], 'with none of them installed but Remote - SSH listing two, the notice says so');
+    eq([control.state.configWrites, uninstalls(control)], [[['remote.SSH.defaultExtensions', ['xnervwang.agent-tower']]], []],
+      'and its button leaves Agent Tower there once, in their place');
+  }
+
+  /* The setting cannot be written. */
+  {
+    const home = machine();
+    const { vscode, control } = fake.create();
+    control.state.extensions = olds();
+    control.state.config['remote.SSH.defaultExtensions'] = ['xnervwang.agent-plus'];
+    const config = vscode.workspace.getConfiguration;
+    vscode.workspace.getConfiguration = (section) => Object.assign({}, config(section), section === 'remote.SSH'
+      ? { update: async () => { throw new Error('Unable to write to User Settings because remote.SSH.defaultExtensions is not a registered configuration.'); } } : {});
+    control.answer('Agent Tower has copied over', 'Uninstall Them');
+    await watch({ vscode, memento: fake.memento(), home }).w.check();
+    const said = control.state.said.find((x) => x.message.startsWith('remote.SSH.defaultExtensions could not be changed'));
+    eq([said && said.kind, said && said.message, uninstalls(control)], ['warning', 'remote.SSH.defaultExtensions could not be changed (Unable to write to User Settings because '
+      + 'remote.SSH.defaultExtensions is not a registered configuration). In your user settings, replace xnervwang.agent-plus there with xnervwang.agent-tower.', [CCP, CORE]],
+    'when VS Code will not write it, a warning says what to change by hand, and the uninstall goes ahead');
+  }
+
+  /* Another window is asking; nothing came over; the record is done. */
+  {
+    const home = machine();
+    S.update((d) => { d.asking = { pid: fakePid(3), host: require('os').hostname(), at: 'now' }; }, home);
+    const a = fake.create();
+    a.control.state.extensions = olds();
+    await watch({ vscode: a.vscode, memento: fake.memento(), home, alive: (pid) => pid === fakePid(3) }).w.check();
+    eq([asked(a.control).length, warned(a.control).length], [0, 0], 'while another window shows the question, a window starting meanwhile neither asks nor warns');
+    const b = fake.create();
+    b.control.state.extensions = olds();
+    await watch({ vscode: b.vscode, memento: fake.memento(), home, alive: () => false }).w.check();
+    eq(asked(b.control).length, 1, 'once that window is gone, the next one does');
+
+    const none = fake.create();
+    none.control.state.extensions = olds();
+    const quiet = fs.realpathSync(tmp('switch-nothing'));
+    S.update((d) => { d.gathers.push({ at: 'then', stamp: '', counts: { paths: 2 }, problems: 0 }); }, quiet);
+    await watch({ vscode: none.vscode, memento: fake.memento(), home: quiet }).w.check();
+    eq([asked(none.control).length, warned(none.control).length], [0, 1], 'when nothing came over, the old warning is given as before');
+
+    /* A window whose gather found another one gathering waits for that one, then asks about what it copied. */
+    const late = fs.realpathSync(tmp('switch-late'));
+    put(late, { '.agent-plus/switch.json': {} });
+    const lock = path.join(late, '.agent-tower-migration', 'lock');
+    fs.mkdirSync(lock, { recursive: true });
+    const lw = fake.create();
+    lw.control.state.extensions = olds();
+    const pending = watch({ vscode: lw.vscode, memento: fake.memento(), home: late, result: { outcome: 'blocked', why: 'another migration holds it' }, pollMs: 20 }).w.check();
+    await wait(150);
+    const before = [asked(lw.control).length, warned(lw.control).length];
+    S.update((d) => { d.gathers.push({ at: 'then', stamp: STAMP, counts: COUNTS, problems: 0 }); }, late);
+    fs.rmdirSync(lock);
+    await pending;
+    eq([before, asked(lw.control).length, warned(lw.control).length], [[0, 0], 1, 0], 'a window that found another gather running says nothing until it ends, then asks about what it copied');
+
+    const done = fs.realpathSync(tmp('switch-done'));
+    S.update((d) => { d.done = 'then'; }, done);
+    const d = fake.create();
+    const dw = watch({ vscode: d.vscode, memento: fake.memento(), home: done });
+    await dw.w.check();
+    await dw.w.check();
+    eq(dw.calls.length, 0, 'once the record is done no gather starts');
+    const two = fake.create();
+    two.control.state.extensions = olds();
+    const tw = watch({ vscode: two.vscode, memento: fake.memento(), home: makeHome(tmp).home });
+    await Promise.all([tw.w.check(), tw.w.check()]);
+    eq(tw.calls.length, 1, 'a window starts the gather once, however often it looks');
+  }
+
+  /* runGather: the process it starts, what it prints, and one that prints nothing. */
+  {
+    const k = makeHome(tmp);
+    const script = path.join(tmp('switch-script'), 'run.js');
+    fs.writeFileSync(script, `process.stdout.write('noise\\n' + JSON.stringify({ outcome: 'gathered', argv: process.argv.slice(2), run: process.env.ELECTRON_RUN_AS_NODE }) + '\\n');\n`);
+    const r = await X.runGather({ installed: [CORE], home: k.home }, { script });
+    eq([r.outcome, JSON.parse(r.argv[0]).installed, r.run], ['gathered', [CORE], '1'], 'runGather passes its argument as JSON, runs the script as plain Node and takes the last line it prints');
+    fs.writeFileSync(script, 'process.stderr.write("it broke\\n"); process.exit(3);\n');
+    eq(await X.runGather({}, { script }), { outcome: 'failed', why: 'the gather ended with 3: it broke' }, 'one that prints no outcome fails with what it said');
+    fs.writeFileSync(script, 'setTimeout(() => {}, 5000);\n');
+    eq((await X.runGather({}, { script, waitMs: 200 })).outcome, 'failed', 'one that does not end in time is left to run');
+  }
+
+  /* The host: the first look at the old extensions goes through the switchover. */
+  {
+    const home = machine();
+    const b = boot(root, tmp, { extensions: [CODEX(), ext(CORE, 'Old Core')], switchover: { home, run: async () => ({ outcome: 'waiting' }) } });
+    b.control.answer('Agent Tower has copied over', 'Keep It for Now');
+    let said = [];
+    for (let i = 0; i < 50 && !said.length; i++) { await wait(20); said = asked(b.control); }
+    await wait(50);
+    eq([said.length, warned(b.control).length, S.read(home).answer && S.read(home).answer.pick], [1, 0, 'keep'],
+      'the host asks once after the notice wait, in place of the old warning');
+    b.close();
+  }
+};

@@ -104,15 +104,19 @@ async function uninstall(vscode, list, say = () => {}) {
  * once for each set found in this window, never again for one the user picked Don't Show Again for (on this profile,
  * kept in `memento`, the globalState), unless an extension it did not cover is found with it, and not again in this
  * window for one the user had uninstalled. Resolves to 'none', 'told' (this set was said), 'kept', 'dismissed' or
- * uninstall()'s result.
+ * uninstall()'s result. quiet() takes the set installed now as said in this window, for a notice that says it instead
+ * (src/switchover/).
  */
 function create({ vscode, memento, say = () => {} }) {
   let told = '';
   const uninstalled = new Set();
+  const current = () => found(vscode.extensions.all).filter((x) => !uninstalled.has(lower(x.id)));
+  const keyOf = (list) => list.map((x) => lower(x.id)).join(',');
+  function quiet() { told = keyOf(current()); }
   async function check() {
-    const list = found(vscode.extensions.all).filter((x) => !uninstalled.has(lower(x.id)));
+    const list = current();
     if (!list.length) { told = ''; return 'none'; }
-    const key = list.map((x) => lower(x.id)).join(',');
+    const key = keyOf(list);
     if (key === told) return 'told';
     told = key;
     const kept = (memento && memento.get(KEPT_KEY, [])) || [];
@@ -128,7 +132,7 @@ function create({ vscode, memento, say = () => {} }) {
     for (const x of list) uninstalled.add(lower(x.id));
     return uninstall(vscode, list, say);
   }
-  return { check };
+  return { check, quiet };
 }
 
 module.exports = { IDS, KEPT_KEY, found, wording, uninstall, create };
