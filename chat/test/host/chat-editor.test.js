@@ -226,6 +226,8 @@ test("a tab's resource holds the session id, then the title, and the id still re
   assert.strictEqual(uriOf(A, '  ').path, `/${A}/New conversation`, 'without a title the resource ends in New conversation');
   assert.strictEqual(sessionOfUri({ scheme: u.scheme, path: `/${A}` }), A, 'the id reads back from a resource saved without a title');
   assert.strictEqual(sessionOfUri(uriOf(A)), A);
+  assert.strictEqual(uriOf(A, 'Python containers Markdown and CPython list memory').path, `/${A}/Python containers Markdo\u2026`,
+    'the title as the tab shows it, so that a tab restored after a reload and not shown since reads as it did');
 });
 
 /* A conversation whose engine throws `elsewhere` (src/engines/contract.js) while `held.error` is set, a history page

@@ -13,7 +13,8 @@
  */
 const WORDS = 'Words typed while the first turn runs.';
 const ASK = 'Reply with only the word delta.';
-/* A title as its tab shows it, shortened as Claude Code's panel shortens one (chat/src/host/chat-editor.js tabTitle). */
+/* A title as its tab and its resource show it, shortened as Claude Code's panel shortens one (chat/src/host/agenttower-source.js
+   tabTitle). */
 const onTab = (t) => (t.length > 25 ? `${t.slice(0, 24)}\u2026` : t);
 
 /* What the page shows of itself: when its document began, the text in its box, and whether it is the page marked. */
@@ -91,7 +92,7 @@ async function run(t) {
     check(!!restored && restored.name === behind.name, 'after a reload the tab is back behind the other one, under the resource it was opened with', { before: behind, after: restored });
     await ext('return api.test.retitleTabs(true);');
     await call('const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg); await vscode.commands.executeCommand("vscode.openWith", x.input.uri, "agentTower.chat.chat", { viewColumn: x.group.viewColumn, preview: false }); return true;', id);
-    const renamed = await until(async () => { const x = await tabOf(id); return x && x.active && x.name === title && x.label.includes(onTab(title)) ? x : null; }, 30000);
+    const renamed = await until(async () => { const x = await tabOf(id); return x && x.active && x.name === onTab(title) && x.label.includes(onTab(title)) ? x : null; }, 30000);
     const back = renamed ? await until(async () => { const h = await pageOf(id); return h && await h.evaluate((w) => document.getElementById('log').textContent.includes(w), ASK).catch(() => false) ? h : null; }, 30000) : null;
     check(!!renamed && !!back, "shown, its new page has the conversation so far, and the tab is opened again under the conversation's title, which its resource now carries",
       { renamed, now: await tabOf(id), page: !!back });

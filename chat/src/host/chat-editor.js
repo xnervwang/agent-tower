@@ -19,20 +19,13 @@
  */
 const crypto = require('crypto');
 const vscode = require('vscode');
-const { sessionOfUri, nameOfUri } = require('./agenttower-source');
+const { sessionOfUri, nameOfUri, tabTitle } = require('./agenttower-source');
 const resumeFailed = require('./resume-failed');
 
 /* The name a tab gets before its conversation has a title; a Codex conversation's is Codex's own tab's. */
 const NO_TITLE = 'New conversation';
 const CODEX_NO_TITLE = 'Codex';
 const CLAUDE_NO_TITLE = 'Claude Code';
-/* A tab's title as Claude Code's panel shortens its own: over 25 characters, the first 24 and an ellipsis. The marks
-   (src/shared/title-marks.js) go around what is left. */
-const TAB_TITLE_MAX = 25;
-const tabTitle = (title) => {
-  const t = String(title == null ? '' : title);
-  return t.length > TAB_TITLE_MAX ? `${t.substring(0, TAB_TITLE_MAX - 1)}\u2026` : t;
-};
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const BUSY_PAGE = 'This conversation is open in another VS Code window, which may have lost its connection. '

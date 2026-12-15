@@ -101,7 +101,8 @@ async function firstTurn(t, id) {
   return until(() => { const s = t.api.test.snapshot(id); return s && s.activity === 'stopped' && s.lastReplyAt && s.named ? s.title : null; });
 }
 const nameOf = (uri) => uri.path.split('/').slice(2).join('/');
-const reopenedUnder = (t, since, title) => t.opened.slice(since).find((u) => nameOf(u) === title);
+/* The resource carries the title as the tab shows it. */
+const reopenedUnder = (t, since, title) => t.opened.slice(since).find((u) => nameOf(u) === tabTitle(title));
 /* The tab is opened again 300 ms after a change, once the page has given its draft or 1.5 s went by. */
 const RETITLE_MS = 2500;
 
