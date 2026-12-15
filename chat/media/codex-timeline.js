@@ -832,8 +832,125 @@
   }
   /* The words of a gallery's row: Viewed an image, Viewed N images. */
   const galleryWords = (n) => (n === 1 ? 'Viewed an image' : `Viewed ${n} images`);
-  /* What an MCP call is named by in its group: the tool's own words, as the row says them after the server's name. */
-  const mcpWords = (it) => String((it.mcp && (it.mcp.toolTitle || it.mcp.tool)) || it.summary || it.name || 'tool');
+  /* What an MCP call is named by in its group, as its row says it after the server's name (agent-own.js callHead): what
+     Codex says it is doing while it runs or did once done (invoking, invoked), else the tool's title or name. */
+  function mcpWords(it) {
+    const m = (it && it.mcp) || {};
+    const said = it && it.state === 'running' ? m.invoking : it && it.state === 'done' ? m.invoked : '';
+    return String(said || m.toolTitle || m.tool || (it && (it.summary || it.name)) || 'tool');
+  }
+  /* Whether a run of calls to one MCP tool reads pages of one thing, which Codex's page counts as pages: each call's
+     arguments the same but for its cursor (cursor, itemCursor, words of their own), every call after the first with
+     one, no two with the same. */
+  function pagedRun(items) {
+    let rest = null;
+    const seen = new Set();
+    for (const it of items) {
+      const args = inputOf(it && it.input);
+      const { cursor, itemCursor, ...others } = args;
+      if ((cursor != null && !(typeof cursor === 'string' && cursor)) || (itemCursor != null && !(typeof itemCursor === 'string' && itemCursor))) return false;
+      if (rest != null && (JSON.stringify(sortedKeys(rest)) !== JSON.stringify(sortedKeys(others)) || (cursor == null && itemCursor == null))) return false;
+      const key = JSON.stringify([cursor == null ? null : cursor, itemCursor == null ? null : itemCursor]);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      rest = others;
+    }
+    return items.length > 1;
+  }
+  /* A value with its objects' keys in order, so that two equal values write the same JSON. */
+  function sortedKeys(v) {
+    if (Array.isArray(v)) return v.map(sortedKeys);
+    if (!v || typeof v !== 'object') return v;
+    const out = {};
+    for (const k of Object.keys(v).sort()) out[k] = sortedKeys(v[k]);
+    return out;
+  }
+  /* Whether an MCP call ended because it ran out of time, as Codex's page tells it from the call's error: Codex's
+     "timed out awaiting tools/call after <time>", alone or as the cause of its "tool call failed" for the call's
+     server and tool; its row then says " · Timed out" after its words. */
+  function mcpTimedOut(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    if (it.state !== 'error' || !it.mcp) return false;
+    const lead = 'tool call error: ';
+    let s = String(it.result || '').trim();
+    if (!s.startsWith(lead)) return false;
+    s = s.slice(lead.length);
+    const failed = `tool call failed for \`${it.mcp.server}/${it.mcp.tool}\`\n\nCaused by:\n    `;
+    if (s.startsWith(failed)) {
+      s = s.slice(failed.length);
+      const tail = '\n    1: deadline has elapsed';
+      if (s.startsWith('0: ') && s.endsWith(tail)) s = s.slice(3, -tail.length);
+    }
+    return /^timed out awaiting tools\/call after \d+(?:s|ms|µs|ns)$/.test(s);
+  }
+  const TIMED_OUT = '\u00b7 Timed out';
+  /* A value as JSON laid out with two spaces, as Codex's page shows a tool's structured result. */
+  const prettyJson = (v) => { try { return JSON.stringify(v, null, 2) || 'null'; } catch (_) { return ''; } };
+  /* A content block's annotations as Codex's page lists them under it: "Annotations: audience=user; priority=0.5". */
+  function annotationsLine(a) {
+    if (!a || typeof a !== 'object') return '';
+    const parts = [];
+    if (Array.isArray(a.audience) && a.audience.length) parts.push(`audience=${a.audience.join(', ')}`);
+    if (a.priority != null) parts.push(`priority=${String(a.priority)}`);
+    if (a.lastModified != null) parts.push(`lastModified=${a.lastModified}`);
+    return parts.length ? `Annotations: ${parts.join('; ')}` : '';
+  }
+  /*
+   * An MCP call's result as Codex's page shows it under the call (its content blocks, display.mcp, from the engine):
+   * { error } for one that failed, its error's words; else { blocks, json, empty }: `blocks` each a block of its own
+   * kind ({ kind: 'text', text } with its annotations' line after the words; 'image' with its picture's data address;
+   * 'audio', which this page cannot play; 'link', "Read <its name>"; 'resource', its URI, MIME type and content;
+   * 'other', the block as JSON), `json` the structured result laid out, or the one text block when it is JSON (which
+   * then stands for it), `empty` when there is neither: "Tool returned no content". Null for a call whose blocks the
+   * engine did not give, whose output chat.js shows as it is.
+   */
+  const NO_CONTENT = 'Tool returned no content';
+  const IMAGE_ALT = 'Image returned by tool';
+  const AUDIO_UNAVAILABLE = 'Audio unavailable';
+  function mcpResult(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    if (!it.mcp || it.state === 'running') return null;
+    if (it.state === 'error') return { error: String(it.result || '') };
+    const d = it.display && it.display.mcp && typeof it.display.mcp === 'object' ? it.display.mcp : null;
+    if (!d) return null;
+    const content = (Array.isArray(d.content) ? d.content : []).filter((b) => b && typeof b === 'object');
+    const structured = d.structuredContent != null ? prettyJson(d.structuredContent) : null;
+    let single = null;
+    if (content.length === 1 && content[0].type === 'text' && content[0].annotations == null) {
+      const t = String(content[0].text || '').trim();
+      if (t[0] === '{' || t[0] === '[') { try { single = prettyJson(JSON.parse(t)); } catch (_) { single = null; } }
+    }
+    const json = structured != null ? structured : single;
+    const shown = single != null && single === json ? [] : content;
+    const blocks = shown.map((b) => {
+      const ann = annotationsLine(b.type === 'resource' ? b.resource && b.resource.annotations : b.annotations);
+      switch (b.type) {
+        case 'text': return { kind: 'text', text: ann ? `${String(b.text || '')}\n${ann}` : String(b.text || '') };
+        case 'image': return { kind: 'image', src: typeof b.data === 'string' && b.data ? `data:${b.mimeType || 'image/png'};base64,${b.data}` : '', alt: IMAGE_ALT, note: ann };
+        case 'audio': return { kind: 'audio', text: AUDIO_UNAVAILABLE, note: ann };
+        case 'resource_link': return { kind: 'link', text: `Read ${b.title || b.name || b.uri || ''}`.trim(), note: ann };
+        case 'resource': {
+          const r = b.resource && typeof b.resource === 'object' ? b.resource : {};
+          return { kind: 'resource', uri: String(r.uri || ''), mimeType: r.mimeType ? String(r.mimeType) : '', content: r.text != null ? String(r.text) : r.blob != null ? String(r.blob) : '', note: ann };
+        }
+        default: return { kind: 'other', text: prettyJson(b) };
+      }
+    });
+    return { blocks, json, empty: !blocks.length && json == null };
+  }
+  /* The raw output of an MCP call, as Codex's page opens it from the button at its result's foot: its heading, "Raw
+     <server>.<tool> tool call output", and the call's id, invocation, time and result as JSON. */
+  function rawOutput(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    const m = it.mcp || {};
+    const d = it.display && it.display.mcp && typeof it.display.mcp === 'object' ? it.display.mcp : null;
+    const args = inputOf(it.input);
+    const result = it.state === 'error' ? { type: 'error', error: String(it.result || '') }
+      : { type: 'success', content: d && Array.isArray(d.content) ? d.content : [{ type: 'text', text: String(it.result || '') }], ...(d && d.structuredContent != null ? { structuredContent: d.structuredContent } : {}) };
+    const durationMs = Number(it.doneAt) > 0 && Number(it.at) > 0 ? Math.max(0, Number(it.doneAt) - Number(it.at)) : null;
+    return { heading: `Raw ${m.server || ''}.${m.tool || ''} tool call output`,
+      json: prettyJson({ callId: it.toolId || it.id || '', invocation: { server: m.server || '', tool: m.tool || '', arguments: args }, durationMs, result }) };
+  }
   /* What joins a call to the run of calls before it, as Codex's page joins them inside a group: a call to an MCP
      server's tool that ended well, by server and tool; a command that ran to exit code 0 without being asked about, by
      its folder and its line. '' for a call that joins none, and parts any run it falls in: one still running, one that
@@ -850,8 +967,8 @@
   }
   /*
    * The calls of a group one after another that Codex's page folds under one line (two or more): calls to the same tool
-   * of an MCP server, "<tool> · N calls", and runs of the same command, "<command> · N runs": [{ key, before, ids, label,
-   * count, unit }]. Only a group's calls fold so; rows it holds without counting do not part them. `items` are the log's
+   * of an MCP server, "<tool> · N calls", or "· N pages" for calls that read one thing page by page (pagedRun), and runs
+   * of the same command, "<command> · N runs": [{ key, before, ids, label, count, unit }]. Only a group's calls fold so; rows it holds without counting do not part them. `items` are the log's
    * items, each call as the rows Codex's page draws for it (expandCalls). With `prose` (the everyday detail mode) a run
    * of a command is "Ran command · N runs", as its rows name it.
    */
@@ -863,7 +980,14 @@
     const out = [];
     for (const g of activityGroups(list)) {
       let run = null;
-      const close = () => { if (run && run.calls >= 2) out.push({ key: `r:${run.ids[0]}`, before: run.ids[0], ids: run.ids.slice(0, run.last + 1), label: run.label, count: run.calls, unit: run.unit }); run = null; };
+      const close = () => {
+        if (run && run.calls >= 2) {
+          const ids = run.ids.slice(0, run.last + 1);
+          const unit = run.unit === 'calls' && pagedRun(ids.map((id) => byId.get(id)).filter((it) => it && groupRole(it) !== 'skip')) ? 'pages' : run.unit;
+          out.push({ key: `r:${run.ids[0]}`, before: run.ids[0], ids, label: run.label, count: run.calls, unit });
+        }
+        run = null;
+      };
       for (const id of g.ids) {
         const it = byId.get(id);
         if (!it) continue;
@@ -906,6 +1030,39 @@
   /* Whether an other row's detail is shown: automatic review's is the review's own record, which Codex's page does not
      show. */
   const otherDetailShown = (item) => !(item && REVIEW_KIND.test(String(item.otherKind || '')));
+  /*
+   * An automatic review's row as Codex's page draws it: { action, sub, warn, running, explain, command, denied }. The
+   * row says the action reviewed (`action`); under it the review's verdict (`sub`, "Auto-review approved"), which
+   * opens on what explains it (`explain`, the reviewer's rationale, else the outcome's sentence), its words in the
+   * warning's colour for a high risk denied (`warn`) and shimmering while it runs; for a command or a file change the
+   * review denied (the engine titles it "Command declined by auto-review: …"), "Requires explicit authorization", with
+   * "because this action is considered high risk" for a high risk one, which opens on why it was denied; and for a
+   * command, the command in a box (`command`). The engine gives the action as the first line of the row's words and
+   * the explanation after it; the review's record (detail) says its risk and the command.
+   */
+  const DECLINED_ROW = /^(?:Command|File change) declined by auto-review:\s*/;
+  const AUTHORIZATION = 'Requires explicit authorization';
+  const AUTHORIZATION_HIGH = 'Requires explicit authorization because this action is considered high risk';
+  function reviewView(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    if (!REVIEW_KIND.test(String(it.otherKind || ''))) return null;
+    let record = null;
+    try { record = typeof it.detail === 'string' && it.detail.trim() ? JSON.parse(it.detail) : it.detail && typeof it.detail === 'object' ? it.detail : null; } catch (_) { record = null; }
+    const action = record && record.action && typeof record.action === 'object' ? record.action : {};
+    const review = record && record.review && typeof record.review === 'object' ? record.review : {};
+    const title = String(it.title || '').trim();
+    const lines = String(it.text || '').split('\n');
+    const high = String(review.riskLevel || '').toLowerCase() === 'high';
+    const command = action.type === 'command' ? String(action.command || '') : action.type === 'execve'
+      ? [action.program, ...(Array.isArray(action.argv) ? action.argv.slice(1) : [])].filter(Boolean).join(' ') : '';
+    if (DECLINED_ROW.test(title)) {
+      return { action: title.replace(DECLINED_ROW, '') || title, sub: high ? AUTHORIZATION_HIGH : AUTHORIZATION, warn: false, running: false,
+        explain: lines.join('\n').trim(), command, denied: true };
+    }
+    const first = lines[0] && lines[0].trim() ? lines[0].trim() : title;
+    return { action: first, sub: title, warn: high && (review.status === 'denied' || /^Auto-review denied/.test(title)), running: it.state === 'running',
+      explain: lines.slice(1).join('\n').trim(), command, denied: false };
+  }
 
   /* The rows Codex's page draws as a line across the log with its words in the middle and an ⓘ, whose tip says more: a
      model changed between turns, and a request routed to another model (with Codex's warning when it says why). */
@@ -1241,7 +1398,8 @@
 
   /*
    * A patch's rows (the view model's change rows: 'f' a file, '@' a hunk, '+', '-', ' ', '~' a folded run) by file, as
-   * Codex's page draws a change: [{ path, name, added, removed, rows: [{ k, t, n }] }], each row with the line number
+   * Codex's page draws a change: [{ path, name, kind, added, removed, rows: [{ k, t, n }] }], `kind` what the patch does
+   * to the file ('add', 'update' or 'delete'), each row with the line number
    * it has, the new file's for an added or kept line and the old file's for a removed one, counted from each hunk's
    * start. A change that names no file is one file at `path`.
    */
@@ -1251,13 +1409,13 @@
     let cur = null;
     let o = 1;
     let n = 1;
-    const start = (p) => { cur = { path: p, name: String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p, added: 0, removed: 0, rows: [] }; out.push(cur); o = 1; n = 1; };
+    const start = (p, kind = 'update') => { cur = { path: p, name: String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p, kind, added: 0, removed: 0, rows: [] }; out.push(cur); o = 1; n = 1; };
     for (const r of rows) {
       if (!r) continue;
       if (r.k === 'f') {
-        const m = /^(?:Add|Update|Delete) (.+)$/.exec(String(r.t || ''));
+        const m = /^(Add|Update|Delete) (.+)$/.exec(String(r.t || ''));
         if (/^Move to /.test(String(r.t || ''))) { if (cur) cur.movedTo = String(r.t).slice(8); continue; }
-        start(m ? m[1] : String(r.t || ''));
+        start(m ? m[2] : String(r.t || ''), m ? m[1].toLowerCase() === 'add' ? 'add' : m[1].toLowerCase() === 'delete' ? 'delete' : 'update' : 'update');
         continue;
       }
       if (!cur) start((change && change.path) || 'file');
@@ -1280,16 +1438,19 @@
   /*
    * The part of a change (the view model's, with its rows) that is of one file, `file` ({ path }, a part's cxFile) the
    * `n`-th the change names: its rows from the row that names it to the next file's, as Codex's page draws each file of a
-   * change under its own row. The whole change when it names no file so.
+   * change under its own row. The whole change when it names no file so; null for a file the change's rows were cut
+   * before, which has none.
    */
   function fileChange(change, file, n) {
     const rows = change && Array.isArray(change.rows) ? change.rows : [];
     const heads = [];
     rows.forEach((r, i) => { if (r && r.k === 'f' && !/^Move to /.test(String(r.t || ''))) heads.push(i); });
     if (!heads.length) return change;
-    const named = heads.findIndex((i) => { const m = /^(?:Add|Update|Delete) (.+)$/.exec(String(rows[i].t || '')); return !!m && !!file && m[1].trim() === String(file.path).trim(); });
+    /* A row names its file after what was done to it (a patch's, "Update a.txt"), or as its path alone (a turn's diff). */
+    const named = heads.findIndex((i) => { const t = String(rows[i].t || ''); const m = /^(?:Add|Update|Delete) (.+)$/.exec(t); return !!file && (m ? m[1] : t).trim() === String(file.path).trim(); });
     const at = named >= 0 ? named : Number.isInteger(n) && n >= 0 && n < heads.length ? n : -1;
-    if (at < 0) return change;
+    /* A file the change's rows were cut before has no diff to show (its rows are past those kept). */
+    if (at < 0) return file && change && change.more > 0 ? null : change;
     const last = at === heads.length - 1;
     return { ...change, rows: rows.slice(heads[at], last ? rows.length : heads[at + 1]), more: last ? change.more : 0 };
   }
@@ -1307,6 +1468,9 @@
     const files = diffFiles(fileChange(change, file, n));
     return files.reduce((t, f) => ({ added: t.added + f.added, removed: t.removed + f.removed }), { added: 0, removed: 0 });
   }
+  /* What a file change's card says in place of a diff, as Codex's page writes it: for a change with no diff to show,
+     for a file it deleted with no lines, and for one with none otherwise. */
+  const DIFF_EMPTY = Object.freeze({ tooLarge: 'Diff too large to preview', deleted: 'Contents deleted', none: 'No changes' });
   /* The language highlight.js knows a file by, from its name; '' for one it is not told. */
   const LANGS = Object.freeze({ py: 'python', js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript',
     json: 'json', md: 'markdown', sh: 'bash', bash: 'bash', zsh: 'bash', css: 'css', scss: 'scss', html: 'xml', xml: 'xml', svg: 'xml', go: 'go', rs: 'rust',
@@ -1531,8 +1695,11 @@
       const w = callWords(one, { background: bgRows.has(item.id), stopped: stoppedNow.has(item.turn), now: now(), exploring: exploringNow.has(one.id), prose: prose(), open: !!entry.open });
       markIcon(entry, rowIcon(one, w));
       if (!entry.cxAfter) { entry.cxAfter = el('span', 'cx-after'); entry.summary.after(entry.cxAfter); }
-      put(entry.cxAfter, (w && w.after) || '');
-      entry.cxAfter.hidden = !(w && w.after);
+      /* An MCP call that ran out of time says so after its words, as Codex's page writes it (mcpTimedOut). */
+      const after = (w && w.after) || (mcp && mcpTimedOut(item) ? TIMED_OUT : '');
+      put(entry.cxAfter, after);
+      entry.cxAfter.hidden = !after;
+      if (mcp) paintMcpResult(entry, item);
       if (w) {
         put(entry.name, w.name);
         putSummary(entry.summary, w);
@@ -1547,6 +1714,11 @@
       if (item.name === 'read' && entry.madeBox && !entry.madeBox.hidden) { paintCount(entry, galleryCounts.get(item.id) || 1); put(entry.summary, ''); }
       /* A file change's card is drawn as Codex's page draws it, once for each change chat.js draws: for a change to
          several files, the file of the row's own part (callParts), the others' under their own rows (paintPart). */
+      /* A change that went through with no diff to show says so under its row (drawDiff). */
+      if (item.name === 'apply_patch' && !item.change && item.state === 'done' && entry.diffBox && !prose()) {
+        if (entry.cxDiffFor !== null) { entry.cxDiffFor = null; entry.cxDiffPart = ''; drawDiff(entry.diffBox, null); }
+        entry.diffBox.hidden = false;
+      }
       if (item.name === 'apply_patch' && item.change && entry.diffBox) {
         const part = one.cxFile ? String(one.cxPart) : '';
         if (entry.cxDiffFor !== item.change || entry.cxDiffPart !== part) {
@@ -1778,9 +1950,13 @@
       return out;
     }
     /* A file change's card, as Codex's page draws it: each file's name with the lines it added and removed and a copy
-       button, then its lines, numbered and highlighted, the added ones green and the removed ones red. */
+       button, then its lines, numbered and highlighted, the added ones green and the removed ones red; for a file with
+       no lines, Contents deleted for one deleted and No changes for any other; for a change with no diff to show (none,
+       or one cut before its file), Diff too large to preview (DIFF_EMPTY). */
     function drawDiff(box, change) {
       const hl = typeof window !== 'undefined' && window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
+      box.classList.add('cx-diff');
+      if (!change) { box.replaceChildren(el('div', 'cx-diff-empty', DIFF_EMPTY.tooLarge)); return; }
       const files = diffFiles(change);
       const lineOf = (text, lang) => {
         const span = el('span', 'cx-diff-t');
@@ -1828,6 +2004,7 @@
         head.append(name, counts, copy);
         const lang = langOf(f.movedTo || f.path);
         const list = el('div', 'cx-diff-rows');
+        if (!f.rows.some((r) => r.k !== '@')) list.append(el('div', 'cx-diff-empty', f.kind === 'delete' ? DIFF_EMPTY.deleted : DIFF_EMPTY.none));
         for (const r of f.rows) {
           if (r.k === '@') { list.append(el('div', 'cx-diff-row cx-diff-gap', '\u22ef')); continue; }
           if (r.k === '~') { list.append(el('div', 'cx-diff-row cx-diff-gap', `${r.count} unmodified line${r.count === 1 ? '' : 's'}`)); continue; }
@@ -1895,11 +2072,134 @@
       });
     }
 
+    /*
+     * An MCP call's result under its row, as Codex's page shows it (mcpResult): each content block of its own kind (the
+     * words in a box headed plaintext, an image, Audio unavailable, Read <its name>, a resource's URI, MIME type and
+     * content), the structured result as JSON, or Tool returned no content; for a call that failed, its error in a red
+     * box; and at its foot a button that shows the call's raw output (rawOutput). It stands in the place of chat.js's
+     * input and output, which Codex's page does not show; a call whose blocks the engine did not give keeps them.
+     */
+    function paintMcpResult(entry, item) {
+      const view = mcpResult(item);
+      if (!view) { if (entry.cxMcp) entry.cxMcp.hidden = true; if (entry.cxMcpHid) { entry.cxMcpHid = false; } return; }
+      for (const box of [entry.inBox, entry.outBox]) if (box) box.hidden = true;
+      entry.cxMcpHid = true;
+      if (!entry.cxMcp) {
+        entry.cxMcp = el('div', 'cx-mcp-out');
+        (entry.bodyBox || entry.el).append(entry.cxMcp);
+      }
+      entry.cxMcp.hidden = false;
+      const key = JSON.stringify([view, item.result]);
+      if (entry.cxMcpKey === key) return;
+      entry.cxMcpKey = key;
+      const kids = [];
+      const note = (words) => (words ? [el('p', 'cx-mcp-note', words)] : []);
+      if (view.error != null) kids.push(el('div', 'cx-mcp-error', view.error));
+      for (const b of view.blocks || []) {
+        if (b.kind === 'text') {
+          const box = el('div', 'cx-mcp-code');
+          box.append(el('div', 'cx-mcp-code-head', 'plaintext'), el('pre', 'cx-mcp-pre', b.text));
+          kids.push(box);
+        } else if (b.kind === 'image') {
+          if (b.src) { const img = el('img', 'cx-mcp-img'); img.setAttribute('alt', b.alt); img.setAttribute('src', b.src); kids.push(img); }
+          kids.push(...note(b.note));
+        } else if (b.kind === 'audio' || b.kind === 'link') {
+          kids.push(el('div', `cx-mcp-${b.kind}`, b.text), ...note(b.note));
+        } else if (b.kind === 'resource') {
+          const dl = el('dl', 'cx-mcp-res');
+          dl.append(el('dt', null, 'URI'), el('dd', null, b.uri));
+          if (b.mimeType) dl.append(el('dt', null, 'MIME type'), el('dd', null, b.mimeType));
+          kids.push(dl, ...note(b.note));
+          if (b.content) { const box = el('div', 'cx-mcp-code'); box.append(el('div', 'cx-mcp-code-head', 'Content'), el('pre', 'cx-mcp-pre', b.content)); kids.push(box); }
+        } else kids.push(el('pre', 'cx-mcp-pre cx-mcp-json', b.text));
+      }
+      if (view.json != null) kids.push(el('pre', 'cx-mcp-pre cx-mcp-json', view.json));
+      if (view.empty) kids.push(el('p', 'cx-mcp-empty', NO_CONTENT));
+      const raw = el('button', 'cx-mcp-raw');
+      raw.type = 'button';
+      raw.setAttribute('aria-label', 'Show raw tool call output');
+      tip(raw, 'Show raw tool call output');
+      raw.append(icon('json'));
+      raw.addEventListener('click', (e) => { e.stopPropagation(); showRaw(entry.item || item); });
+      kids.push(raw);
+      entry.cxMcp.replaceChildren(...kids);
+    }
+    /* The raw output of an MCP call in a box over the page, as Codex's page opens it: its heading and the JSON, closed by
+       its × , Esc or a click outside it. */
+    let rawBox = null;
+    function showRaw(item) {
+      const host = typeof document !== 'undefined' && document.body ? document.body : null;
+      if (!host) return;
+      const r = rawOutput(item);
+      if (!rawBox) {
+        rawBox = el('div', 'cx-raw');
+        rawBox.setAttribute('role', 'dialog');
+        rawBox.setAttribute('aria-modal', 'true');
+        rawBox.addEventListener('click', (e) => { if (e.target === rawBox) rawBox.hidden = true; });
+        rawBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); rawBox.hidden = true; } });
+        host.append(rawBox);
+      }
+      const panel = el('div', 'cx-raw-panel');
+      const head = el('div', 'cx-raw-head');
+      const close = el('button', 'cx-raw-close');
+      close.type = 'button';
+      close.setAttribute('aria-label', 'Close');
+      close.append(icon('close'));
+      close.addEventListener('click', () => { rawBox.hidden = true; });
+      head.append(el('span', 'cx-raw-title', r.heading), close);
+      panel.append(head, el('pre', 'cx-raw-json', r.json));
+      rawBox.replaceChildren(panel);
+      rawBox.setAttribute('aria-label', r.heading);
+      rawBox.hidden = false;
+      if (typeof close.focus === 'function') close.focus();
+    }
+
+    /* An automatic review's row, as Codex's page draws it (reviewView): the action reviewed in its words, and under it
+       the verdict, or why it needs the user, a line that opens on what explains it; a command in its box. chat.js's own
+       words of the review are put away under the row (codex-timeline.css). */
+    function paintAutoReview(entry, item) {
+      const v = reviewView(item);
+      entry.el.classList.toggle('cx-review', !!v);
+      if (!v) { if (entry.cxRev) entry.cxRev.hidden = true; return; }
+      if (entry.name) put(entry.name, v.action);
+      if (entry.summary) put(entry.summary, '');
+      if (!entry.cxRev) {
+        const r = { box: el('div', 'cx-review-box') };
+        entry.cxRev = r.box;
+        entry.cxRevParts = r;
+        r.sub = el('div', 'cx-review-sub');
+        r.sub.setAttribute('role', 'button');
+        r.sub.tabIndex = 0;
+        r.words = el('span', 'cx-review-words');
+        r.sub.append(r.words, el('span', 'chev'));
+        r.explain = el('p', 'cx-review-explain');
+        r.cmd = el('div', 'cx-review-cmd');
+        const toggle = () => { entry.cxRevOpen = !entry.cxRevOpen; paintAutoReview(entry, entry.item || item); };
+        r.sub.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+        r.sub.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); } });
+        r.box.append(r.sub, r.explain, r.cmd);
+        (entry.head || entry.el).after(r.box);
+      }
+      const r = entry.cxRevParts;
+      r.box.hidden = false;
+      put(r.words, v.sub);
+      r.words.classList.toggle('cx-review-warn', v.warn);
+      shine(r.words, v.running);
+      const canOpen = !!v.explain;
+      r.sub.classList.toggle('cx-review-opens', canOpen);
+      r.sub.classList.toggle('open', canOpen && !!entry.cxRevOpen);
+      r.sub.setAttribute('aria-expanded', canOpen && entry.cxRevOpen ? 'true' : 'false');
+      put(r.explain, v.explain);
+      r.explain.hidden = !canOpen || !entry.cxRevOpen;
+      put(r.cmd, v.command);
+      r.cmd.hidden = !v.command;
+    }
     /* An other row's detail, which chat.js shows as it is: none for automatic review. A model change or a rerouted
        request is a line across the log with an ⓘ. */
     function paintOther(entry, item) {
       if (!entry || !entry.el) return;
       if (entry.detailBox && !otherDetailShown(item)) entry.detailBox.hidden = true;
+      paintAutoReview(entry, item);
       if (entry.head) tip(entry.head, entry.head.getAttribute('title') || entry.head.dataset.tip || '');
       if (entry.summary) tip(entry.summary, entry.summary.getAttribute('title') || entry.summary.dataset.tip || '');
       const d = dividerOf(item);
@@ -2140,6 +2440,10 @@
         }
       }
       if (open) paintTitle(entry, req);
+      /* An MCP tool's approval's own words under its question (its _meta subtitle), as Codex's page writes them. */
+      const sub = open ? String(req.subtitle || '').trim() : '';
+      if (sub && !entry.cxSub && entry.heading) { entry.cxSub = el('div', 'cx-req-sub'); entry.heading.after(entry.cxSub); }
+      if (entry.cxSub) { entry.cxSub.hidden = !sub; put(entry.cxSub, sub); }
       /* Shows again only what this put away and still has something to show: chat.js hides what it has nothing for. */
       const hide = (node, on, flag) => {
         if (!node) return;
@@ -2964,10 +3268,15 @@
 
     /* ---- a turn's change card ---- */
 
-    /* View changes opens the turn's files in the editor's diff of several files, titled as Codex's page heads its own,
-       rather than the diff under the card. */
-    function paintChanges(entry) {
-      if (!entry.viewBtn || entry.cxView) return;
+    /*
+     * A turn's change card, as Codex's page draws it. View changes opens the turn's files in the editor's diff of several
+     * files, titled as Codex's page heads its own, rather than the diff under the card; so does a click anywhere on the
+     * card's head (a button over the whole of it, View changed files), and while the pointer is on the head or the focus
+     * in it, its counts give way to View changes with an arrow out (codex-timeline.css). Each file's row, and the card
+     * of a change to one file as a whole, shows its diff in a box over the page once the pointer has stayed on it
+     * (previewOn).
+     */
+    function mountChanges(entry) {
       entry.cxView = true;
       entry.viewBtn.addEventListener('click', (e) => {
         e.stopImmediatePropagation();
@@ -2975,6 +3284,34 @@
         if (deps.api && entry.item) deps.api.postMessage({ type: 'openChanges', itemId: entry.item.id });
       }, true);
       tip(entry.viewBtn, 'Open the changes in a diff tab');
+      const head = entry.viewBtn.parentNode;
+      if (head) {
+        entry.cxHit = el('button', 'cx-changes-hit');
+        entry.cxHit.type = 'button';
+        entry.cxHit.setAttribute('aria-label', 'View changed files');
+        entry.cxHit.addEventListener('click', (e) => { e.stopPropagation(); if (deps.api && entry.item) deps.api.postMessage({ type: 'openChanges', itemId: entry.item.id }); });
+        head.classList.add('cx-changes-head');
+        head.prepend(entry.cxHit);
+      }
+      if (entry.counts) {
+        entry.cxHover = el('span', 'cx-changes-hover');
+        entry.cxHover.setAttribute('aria-hidden', 'true');
+        entry.cxHover.append(el('span', null, 'View changes'), icon('link-external'));
+        entry.counts.after(entry.cxHover);
+      }
+    }
+    function paintChanges(entry) {
+      if (!entry.viewBtn) return;
+      if (!entry.cxView) mountChanges(entry);
+      const change = () => (entry.item && entry.item.change) || null;
+      const ofFile = (p) => {
+        const c = change();
+        const part = c ? fileChange(c, { path: p }, -1) : null;
+        return part && part !== c ? part : diffFiles(c).length === 1 ? c : null;
+      };
+      const rows = entry.files && !entry.files.hidden ? [...(entry.files.children || [])] : [];
+      for (const row of rows) if (row && row.dataset && row.dataset.path) previewOn(row, () => ofFile(row.dataset.path));
+      previewOn(entry.el, () => (rows.length || diffFiles(change()).length !== 1 ? null : change()));
     }
 
     /* ---- a code review's prompt and a hook's feedback ---- */
@@ -3644,5 +3981,5 @@
     DETAIL_MODES, detailLevel, quotedTerms, everydayRequest, ASK_PERMISSION,
     liveReasoning, liveHeading, unshown, workFolds, stoppedTurns, stopNote, replyDuration, workedWords, groupRole, patchFiles, groupLabel, groupIcon, runningLabel, activityGroups, imageGalleries, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
     requestButtons, headedRequest, mcpForm, formWords, heldCalls, askedAnswers, askedWords, NO_ANSWER, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles, fileChange, fileCounts, langOf,
-    requestIcon, HAND, usageLimitNotice, implementAction, askingWords, TYPE_HERE, recommendedOption, questionAction, countdownWords, settingsRequest, settingsTooLow, titleParts, mcpApproval, highRisk, folderPath, paramList, requestFiles, permissionAnswer, REQUESTED_PERMISSION, create };
+    requestIcon, HAND, usageLimitNotice, reviewView, DIFF_EMPTY, mcpTimedOut, mcpResult, rawOutput, NO_CONTENT, implementAction, askingWords, TYPE_HERE, recommendedOption, questionAction, countdownWords, settingsRequest, settingsTooLow, titleParts, mcpApproval, highRisk, folderPath, paramList, requestFiles, permissionAnswer, REQUESTED_PERMISSION, create };
 }));
