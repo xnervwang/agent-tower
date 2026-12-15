@@ -1961,6 +1961,8 @@ function start(context, log, gate, channel, core) {
       if (id && manager.unshown(id) && !chatTabs(id).length && sidebar.current() !== id) manager.letGo(id);
     }
   }));
+  /* A conversation's agent as this window knows it, '' before it does. */
+  const engineKnown = (id) => { try { return String(backend.engineOf(id) || ''); } catch (_) { return ''; } };
   /* The chat tabs VS Code did not bring back when this window opened (src/host/tab-record.js) open again, a moment after
      the start so that the tabs it did restore are in place; the record of this window's chat tabs is written from then
      on. A window without a folder has no workspace storage and keeps no record. */
@@ -1969,7 +1971,8 @@ function start(context, log, gate, channel, core) {
     tabs: () => vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => ap.isChatTab(t))
       /* By the conversation's title where this window knows it: a tab keeps the resource it opened with once its page has
          had a turn (retitleTab), which names a new conversation New conversation. */
-      .map((t) => ({ sessionId: ap.sessionOfUri(t.input.uri), title: titleOf(ap.sessionOfUri(t.input.uri)) || ap.nameOfUri(t.input.uri), viewColumn: g.viewColumn, active: t.isActive }))),
+      .map((t) => ({ sessionId: ap.sessionOfUri(t.input.uri), title: titleOf(ap.sessionOfUri(t.input.uri)) || ap.nameOfUri(t.input.uri), viewColumn: g.viewColumn, active: t.isActive,
+        engine: engineKnown(ap.sessionOfUri(t.input.uri)) }))),
     shown: (id) => sidebar.current() === id,
     elsewhere: (id) => !!locks.holder(id) && !locks.ownWindow(id),
     skip: (id) => temps.is(id),
@@ -1992,7 +1995,9 @@ function start(context, log, gate, channel, core) {
   const recordTimer = setTimeout(() => {
     if (vscode.workspace.isTrusted === false) { droppedReopened(); return; }
     tabRecord.restore({ reopen: vscode.workspace.getConfiguration(brand.prefix).get('reopenDroppedTabs') !== false }).then((opened) => {
-      if (opened.length && typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(droppedNote(opened.length), 10000);
+      /* The words name the tabs by their agent, as the record has it for each (src/host/tab-record.js). */
+      const engines = opened.map((id) => (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || engineKnown(id));
+      if (opened.length && typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(droppedNote(opened.length, engines), 10000);
     }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`)).finally(droppedReopened);
   }, 1000);
   subs.push({ dispose: () => clearTimeout(recordTimer) });
