@@ -11,13 +11,23 @@
  * these.
  *
  *   <dir>/typed/<hash>   when a text with that hash (table.js textHash) was typed, in ms; kept KEEP_MS
+ *   <dir>/arrived/<hash> when a supervisor's latest message reached the conversation with that key, in ms; kept KEEP_MS
  *
  * noteTyped(dir, text, now) records one; typedForOthers(dir, text, now) says whether one was typed in the last KEEP_MS.
- * createLastTyped({ onEvent }) follows the events of the conversations a place runs (the conversation host's moduleApi
- * onEvent) for the latest message typed in each: { of(hostKey) -> { text, at } or null, arrivedAt(hostKey), dispose() }.
+ * createLastTyped({ onEvent, dir }) follows the events of the conversations a place runs (the conversation host's
+ * moduleApi onEvent, a window's src/supervisors/window-events.js) for the messages each one gets:
+ *   of(k)              { text, at } of the latest message typed there, or null
+ *   latest(k, before)  { at, why } of the latest message there at or before `before`, of any kind: `why` '' for a typed
+ *                      one, else why it does not count as typed, as Claude Code Plus says it (its src/relay.js
+ *                      notTyped); null for none
+ *   typedAt(k, at)     { text, at } of a message typed there in the same second as `at`, give or take SAID_SLACK_MS (the
+ *                      time steward-peek.py --said prints, from the transcript), or null
+ *   knows(k, at)       whether it has followed the conversation since before `at`, so that typedAt() can tell
+ *   arrivedAt(k)       when the latest message a supervisor sent reached it, or 0
  * A synthetic message, a hook's, a notice and a message from another conversation (chat/src/notices.js notTyped) are not
  * typed. A supervisor's message counts as typed, as the engines count it, and arrivedAt() says when the latest one
- * reached the conversation, a moment after the relay handed it over.
+ * reached the conversation, a moment after the relay handed it over. With `dir`, that moment is also written to
+ * <dir>/arrived/<hash of k>, so that a window learns it of a conversation another window shows.
  *
  * No editor API here.
  */
@@ -25,11 +35,17 @@ const fs = require('fs');
 const path = require('path');
 const { writeAtomic } = require('../files');
 const { textHash } = require('./table');
-const { notTyped } = require('../../chat/src/notices');
+const { isNotice } = require('../../chat/src/notices');
+const { isMessage } = require('../../chat/src/shared/message-line');
 const { senderOf } = require('../supervisor-line');
 
 const TYPED_DIR = 'typed';
+const ARRIVED_DIR = 'arrived';
 const KEEP_MS = 24 * 3600000;
+/* How many of the messages typed in a conversation are kept for typedAt(), and how far from the second it names one
+   may be: the engine stamps a message when it is sent, the transcript a moment later. */
+const RECENT = 20;
+const SAID_SLACK_MS = 2000;
 const PRUNE_MS = 3600000;
 const MAX_KEPT = 1000;
 
@@ -44,12 +60,14 @@ function noteTyped(dir, text, now = Date.now()) {
   } catch (_) { return false; }
   if (now - prunedAt > PRUNE_MS) {
     prunedAt = now;
-    try {
-      for (const n of fs.readdirSync(folder)) {
-        const f = path.join(folder, n);
-        try { if (now - fs.statSync(f).mtimeMs > KEEP_MS) fs.unlinkSync(f); } catch (_) { /* taken meanwhile */ }
-      }
-    } catch (_) { /* pruned next time */ }
+    for (const each of [folder, path.join(dir, ARRIVED_DIR)]) {
+      try {
+        for (const n of fs.readdirSync(each)) {
+          const f = path.join(each, n);
+          try { if (now - fs.statSync(f).mtimeMs > KEEP_MS) fs.unlinkSync(f); } catch (_) { /* taken meanwhile */ }
+        }
+      } catch (_) { /* pruned next time */ }
+    }
   }
   return true;
 }
@@ -62,28 +80,79 @@ function typedForOthers(dir, text, now = Date.now()) {
   return now - at < KEEP_MS;
 }
 
-function createLastTyped({ onEvent } = {}) {
+/* Why a message that reached a conversation does not count as typed by the user there, as Claude Code Plus says it; ''
+   when it does. */
+function whyNotTyped(ev, text) {
+  if (ev.synthetic === true) {
+    if (ev.origin === 'scheduled') return 'it is a scheduled prompt';
+    if (ev.origin === 'peer') return 'it is a message from another session';
+    if (ev.origin === 'subagent-report') return 'it is a subagent\'s report';
+    return 'it is a task notification';
+  }
+  if (ev.hook === true) return 'it is a hook\'s output';
+  const t = text.replace(/^\s+/, '');
+  if (t.startsWith('Handoff from ')) return 'it is a handoff from a managed conversation';
+  if (isNotice(t)) return 'it is a supervisor notice';
+  if (isMessage(t)) return 'it is a message from another conversation through Agent Tower';
+  return '';
+}
+
+function createLastTyped({ onEvent, dir = '' } = {}) {
   const last = new Map();
+  const all = new Map();
+  const recent = new Map();
+  const since = new Map();
   const arrived = new Map();
   const keep = (m, k, v) => { m.delete(k); m.set(k, v); if (m.size > MAX_KEPT) m.delete(m.keys().next().value); };
+  const fileOf = (k) => path.join(dir, ARRIVED_DIR, textHash(String(k)));
   let sub = null;
   try {
     sub = typeof onEvent === 'function' ? onEvent((x) => {
       const ev = x && x.ev;
-      if (!ev || ev.type !== 'userMessage' || ev.synthetic === true || ev.hook === true || typeof x.key !== 'string') return;
+      if (!ev || ev.type !== 'userMessage' || typeof x.key !== 'string') return;
       const text = typeof ev.text === 'string' ? ev.text : '';
-      if (!text.trim() || notTyped(text)) return;
+      if (!text.trim()) return;
       const at = Number(ev.at) || Date.now();
+      const why = whyNotTyped(ev, text);
+      if (!since.has(x.key)) keep(since, x.key, at);
+      keep(all, x.key, (all.get(x.key) || []).concat({ at, why }).slice(-RECENT));
+      if (why) return;
       keep(last, x.key, { text, at });
-      if (senderOf(text)) keep(arrived, x.key, at);
+      keep(recent, x.key, (recent.get(x.key) || []).concat({ text, at }).slice(-RECENT));
+      if (senderOf(text)) {
+        keep(arrived, x.key, at);
+        if (dir) { try { fs.mkdirSync(path.join(dir, ARRIVED_DIR), { recursive: true }); writeAtomic(fileOf(x.key), String(at) + '\n'); } catch (_) { /* this window's own record still holds it */ } }
+      }
     }) : null;
   } catch (_) { sub = null; }
+  const fromFile = (k) => {
+    if (!dir) return 0;
+    try { const at = Number(fs.readFileSync(fileOf(k), 'utf8')) || 0; return Date.now() - at < KEEP_MS ? at : 0; } catch (_) { return 0; }
+  };
+  const second = (t) => Math.floor(Number(t) / 1000) * 1000;
   return {
     of: (k) => last.get(String(k || '')) || null,
+    /* The latest message there at or before time `before`, of any kind. */
+    latest: (k, before = Infinity) => {
+      const list = all.get(String(k || '')) || [];
+      for (let i = list.length - 1; i >= 0; i--) if (list[i].at <= before) return list[i];
+      return null;
+    },
+    typedAt: (k, at) => {
+      const want = Number(at) || 0;
+      const key = String(k || '');
+      if (!want) return null;
+      const list = recent.get(key) || [];
+      for (let i = list.length - 1; i >= 0; i--) if (Math.abs(second(list[i].at) - second(want)) <= SAID_SLACK_MS) return list[i];
+      return null;
+    },
+    /* Whether this place has followed conversation `k` since before time `at`, so that a message there at that time
+       would be among the ones it holds. */
+    knows: (k, at) => { const s = since.get(String(k || '')); return !!s && s <= Number(at) - SAID_SLACK_MS; },
     /* When the latest message a supervisor sent (src/supervisor-line.js) reached conversation `k`, or 0. */
-    arrivedAt: (k) => arrived.get(String(k || '')) || 0,
-    dispose() { try { if (sub && typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } sub = null; last.clear(); arrived.clear(); },
+    arrivedAt: (k) => Math.max(arrived.get(String(k || '')) || 0, fromFile(String(k || ''))),
+    dispose() { try { if (sub && typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } sub = null; for (const m of [last, all, recent, since, arrived]) m.clear(); },
   };
 }
 
-module.exports = { noteTyped, typedForOthers, createLastTyped, TYPED_DIR, KEEP_MS };
+module.exports = { noteTyped, typedForOthers, createLastTyped, whyNotTyped, TYPED_DIR, ARRIVED_DIR, KEEP_MS, SAID_SLACK_MS };

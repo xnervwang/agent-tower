@@ -53,6 +53,8 @@ const MAX_AGE_MS = 60000;
 const MAX_TEXT = 4000;
 /* How long after the user typed in the asking conversation a request only the user may ask for is carried out. */
 const SAID_MS = 30 * 60000;
+/* How much later than the request the message --said-at names may be stamped: the engine stamps it as it is sent. */
+const SLACK_MS = 2000;
 const SCRIPT = 'steward-relay.py';
 const FLAGS = { rename: '--rename', close: '--close', open: '--open', resume: '--resume', handoff: '--handoff', take: '--take', drop: '--drop',
   all: '--all', new: '--new', archive: '--archive', 'take-lead': '--take-lead', 'hand-over': '--hand-over', transfer: '--transfer',
@@ -184,6 +186,10 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *   confirm(sourceId, sessionId, kind, text, details) -> Promise<boolean>, the core's confirmRequest()
  *   userAt(key)          when the user last typed in that conversation, as its source reports it, or 0
  *   lastTyped(key)       optional: { text, at } of the latest message typed there (typed.js createLastTyped), or null
+ *   latestOf(key, before), typedAt(key, at), knows(key, at)
+ *                        optional, as typed.js createLastTyped gives them: for a Claude Code supervisor's request, the
+ *                        message before it has to be one the user typed there, and the message --said-at names one
+ *                        the user typed there in the 30 minutes before it, as Claude Code Plus reads its transcript
  *   titleOf(key)         its title, or ''
  *   deliver(key, text, { show }), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text),
  *   open(asker, folder, text, { temp }), setModel(key, { model, effort, by }), draft(key, row, text, from),
@@ -295,6 +301,27 @@ function create(deps) {
         + 'from its Answer view' };
     }
     return { at: last, why: '' };
+  };
+
+  /* For a Claude Code supervisor, which asks with the script (via 'command'), as Claude Code Plus reads its transcript.
+     typedBefore: '' when the latest message in conversation `asker` at or before the request's time `at` is one the
+     user typed there, else why not (its typedBefore); '' as well when this place has seen no message there.
+     saidBefore: '' when the message --said-at names (`saidAt`) is one the user typed there no more than SAID_MS before
+     `at`, else why not (its saidBefore); '' as well when this place began to follow the conversation after that
+     message, and cannot tell. */
+  const typedBefore = (asker, at) => {
+    let m = null;
+    try { m = deps.latestOf ? deps.latestOf(asker, at) : null; } catch (_) { m = null; }
+    return m && m.why ? `the message before the call does not count: ${m.why}` : '';
+  };
+  const saidBefore = (asker, saidAt, at) => {
+    if (!(Number(saidAt) > 0) || !deps.typedAt) return '';
+    let m = null, known = false;
+    try { m = deps.typedAt(asker, saidAt); known = !!deps.knows && deps.knows(asker, saidAt) === true; } catch (_) { m = null; }
+    if (!m) return known ? 'the message --said-at names is not one the user typed in this supervisor conversation' : '';
+    if (at - m.at > SAID_MS) return 'the message --said-at names is more than 30 minutes older than the request';
+    if (m.at > at + SLACK_MS) return 'the message --said-at names came after the request';
+    return '';
   };
 
   const leadQuestion = (asker, key, lead) => `Should I (${titled(asker)}) take over ${titled(key)}? It is led by ${lead ? titled(lead) : 'no supervisor'} now.`
@@ -438,9 +465,18 @@ function create(deps) {
     if (got.why) return { outcome: 'refused', reason: got.why };
     const at = Number(req.at) || now();
     const said = userSaid(asker, at);
-    if ((USER_ONLY.includes(action) || (action === 'rename' && (req.asked === true || Number(req.saidAt) > 0))) && said.why) {
-      const what = listing ? 'change its list' : archiving ? 'archive conversations' : action === 'model' ? 'change a conversation\'s model' : 'rename a conversation as asked';
+    const asked = action === 'rename' && (req.asked === true || Number(req.saidAt) > 0);
+    const what = listing ? 'change its list' : archiving ? 'archive conversations' : action === 'model' ? 'change a conversation\'s model' : 'rename a conversation as asked';
+    if ((USER_ONLY.includes(action) || asked) && said.why) {
       return { outcome: 'refused', reason: `only the user, typing in this supervisor conversation in the last 30 minutes, can ${what}: ${said.why}` };
+    }
+    if (req.via === 'command' && (listing || archiving)) {
+      const not = typedBefore(asker, at);
+      if (not) return { outcome: 'refused', reason: `only the user, typing in this supervisor conversation, can ${what}. ${not.charAt(0).toUpperCase()}${not.slice(1)}` };
+    }
+    if (req.via === 'command' && (action === 'model' || asked)) {
+      const not = saidBefore(asker, req.saidAt, at);
+      if (not) return { outcome: 'refused', reason: `only the user, typing in this supervisor conversation in the last 30 minutes, can ${what}: ${not}` };
     }
     if (action === 'take-lead') return takeLead(req, asker, to, said);
     const st = leadState();

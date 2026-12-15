@@ -33,6 +33,8 @@ const windowEntries = require('../../chat/src/shared/window-entries');
 const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
 const brand = require('../../chat/src/brand');
+const { createLastTyped } = require('./typed');
+const windowEvents = require('./window-events');
 
 const CONTEXT = 'agentTower.supervisorsKept';
 /* The id of this extension, which the sources of its own chat pages give as theirs. */
@@ -54,7 +56,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * front() -> { sourceId, sessionId } of the conversation in front, home (the shared folder, whose supervisors/ holds the
  * table), view (true to show the panel), now(), procsOf(sourceId, sessionId) (optional: the processes the session list
  * has for a conversation, src/session-list.js sessionOf, each with its `where`); test seams: hostEngines (in place of
- * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow).
+ * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow), onEvent(fn) (in place of window-events.js
+ * onEvent).
  */
 function create(deps) {
   const { vscode, host } = deps;
@@ -64,7 +67,7 @@ function create(deps) {
   const dir = path.join(shared, 'supervisors');
   const api = () => host.api || null;
   const subs = [];
-  let svc = null, timer = 0, stepTimer = 0, watcher = null, publish = null, view = null, listening = null, closed = false;
+  let svc = null, timer = 0, stepTimer = 0, watcher = null, publish = null, view = null, listening = null, closed = false, typedLast = null;
   /* Whether the conversation host carries the requests out now (owner.js), read before each pass; and whether this
      window wants it to. */
   const ownerFile = owner.fileOf(shared);
@@ -166,8 +169,13 @@ function create(deps) {
   const start = () => {
     if (svc || closed) return;
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
+    /* The messages this window's chat pages get: which one a supervisor got last, and when a supervisor's message
+       reached a conversation, as the host keeps them for its own (host-supervisors.js). */
+    typedLast = createLastTyped({ onEvent: deps.onEvent || windowEvents.onEvent, dir });
     svc = service.create({
       dir, pid: process.pid, now: deps.now, log: say, sessions: sessionsNow, actsFor: (k) => !hostKeeps && showsKey(k),
+      lastTyped: (k) => typedLast.of(k), latestOf: (k, before) => typedLast.latest(k, before), typedAt: (k, at) => typedLast.typedAt(k, at), knows: (k, at) => typedLast.knows(k, at),
+      arrivedAt: (k) => typedLast.arrivedAt(k),
       deliver: (k, text) => call('deliver', Object.assign({}, target(k), { text }), no('nothing in this window delivers it')),
       rename: (k, title, by) => call('rename', Object.assign({}, target(k), { title, by: by.by, steward: by.steward }), { outcome: 'refused', reason: 'this window cannot rename it' }),
       close: (k, confirmed) => call('closeConversation', Object.assign({}, target(k), { confirmed }), { outcome: 'refused', reason: 'this window cannot close it' }),
@@ -325,6 +333,7 @@ function create(deps) {
       if (watcher) { try { watcher.close(); } catch (_) { /* closed */ } }
       if (listening) { try { listening.dispose(); } catch (_) { /* gone */ } }
       if (svc) { svc.dispose(); try { windowEntries.withdraw(svc.dir); } catch (_) { /* gone */ } }
+      if (typedLast) typedLast.dispose();
       for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } }
       if (host.supervisors) host.supervisors = null;
     },

@@ -22,7 +22,8 @@
  *   setModel(key, args), draft(key, row, text, from), archive(asker, keys), confirm(sourceId, sessionId, kind, text, details)
  *                        as src/supervisors/relay.js takes them; archive() is not given a conversation that is working,
  *                        waiting for the user or running background work
- *   lastTyped(key)       optional, as relay.js takes it
+ *   lastTyped(key), latestOf(key, before), typedAt(key, at), knows(key, at)
+ *                        optional, as relay.js takes them
  *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
  *                        (typed.js createLastTyped)
  *   pid, now(), log(line)
@@ -242,6 +243,9 @@ function create(deps) {
     showsKey: (k) => deps.actsFor(k), shownAnywhere: openNow, gone: (k) => (openNow(k) ? false : now() - (seenOpen.get(k) || startedAt) >= DEAD_AFTER_MS ? 'dead' : false),
     confirm: (...a) => deps.confirm(...a), userAt: (k) => Number((byKey.get(k) || {}).lastUserAt) || 0, titleOf,
     lastTyped: (k) => (deps.lastTyped ? deps.lastTyped(k) : null),
+    latestOf: (k, before) => (deps.latestOf ? deps.latestOf(k, before) : null),
+    typedAt: (k, at) => (deps.typedAt ? deps.typedAt(k, at) : null),
+    knows: (k, at) => (deps.knows ? deps.knows(k, at) === true : false),
     deliver: (k, text, o) => deps.deliver(k, text, o), rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
     resume: (k, text) => deps.resume(k, text), open: (a, folder, text, o) => deps.open(a, folder, text, o), setModel: (k, a) => deps.setModel(k, a),
     draft: (k, row, text, from) => deps.draft(k, row, text, from), archive: archiveIdle, list, tickOpened, notice,

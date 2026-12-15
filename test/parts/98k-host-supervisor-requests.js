@@ -157,6 +157,32 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const d2 = await until(async () => { const r = await drop(); return r && r.outcome === 'submitted' ? r : null; }, 3000);
     eq([d2 && d2.outcome, table.read(dir)[SUP].manages.includes(IDLE)], ['submitted', false], 'and carried out once the user has typed there after it');
     eq([typed.typedForOthers(dir, answer), typed.typedForOthers(dir, 'Never typed for anyone.')], [true, false], 'the record holds the texts typed for others alone');
+
+    /* ── a Claude Code supervisor's request whose turn a notice or another conversation's message started ── */
+    const take = () => ask({ action: 'take', to: IDLE, text: '', call: { op: 'take', key: IDLE, value: '' } });
+    const cameIn = (text, extra = {}) => { for (const fn of listeners) fn({ key: `claude:${SUP}`, id: SUP, engine: 'claude', ev: Object.assign({ type: 'userMessage', text, at: Date.now() }, extra) }); };
+    cameIn('Supervisor notice from Agent Tower, not a message from the user: "b2" finished its turn.');
+    const t1 = await take();
+    eq([t1 && t1.outcome, /only the user, typing in this supervisor conversation, can change its list\. The message before the call does not count: it is a supervisor notice/.test((t1 && t1.reason) || '')],
+      ['refused', true], 'a list change asked in a turn a notice started is refused, though the user typed there in the last 30 minutes, as Claude Code Plus reads the message before the call');
+    cameIn('From "Build": the totals are in.\n\nThey match.', { synthetic: true, origin: 'peer' });
+    const t2 = await take();
+    eq([t2 && t2.outcome, /does not count: it is a message from another session/.test((t2 && t2.reason) || '')], ['refused', true], 'and so is one in a turn another session\'s message started');
+    typedIn('Manage c3 again.');
+    const t3 = await until(async () => { const r = await take(); return r && r.outcome === 'submitted' ? r : null; }, 3000);
+    eq([t3 && t3.outcome, table.read(dir)[SUP].manages.includes(IDLE)], ['submitted', true], 'once the user types there, it is carried out');
+
+    /* ── --said-at names the user's message ── */
+    const model = (saidAt) => ask({ action: 'model', to: M, model: 'sonnet-x', effort: '', saidAt, call: { key: M, model: 'sonnet-x', effort: '' } });
+    const typedAtNow = Date.now();
+    typedIn('Use Sonnet for b2.');
+    rows.get(SUP).lastUserAt = Date.now();
+    await svc.pass();
+    const m1 = await model(typedAtNow + 60000);
+    eq([m1 && m1.outcome, /the message --said-at names is not one the user typed in this supervisor conversation/.test((m1 && m1.reason) || '')], ['refused', true],
+      'a model change whose --said-at names no message the user typed there is refused');
+    const m2 = await model(typedAtNow);
+    eq(m2 && m2.outcome !== 'refused', true, 'and one that names the user\'s message is carried out');
   } finally {
     sup.dispose();
   }
