@@ -81,8 +81,8 @@ test('the page mounts it on a Claude Code page and tells it what it draws and se
   const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));
   assert.deepEqual([props['agentTower.chat.hideOnboarding'].type, props['agentTower.chat.hideOnboarding'].default], ['boolean', false]);
   assert.match(INDEX, /hideOnboarding: cfg\(\)\.get\('hideOnboarding'\) === true \}\);/);
-  assert.match(INDEX, /'attachSelection', 'hideOnboarding'\]\.some/);
-  assert.match(PANEL, /hideOnboarding: c\.hideOnboarding === true \}\);/);
+  assert.match(INDEX, /'attachSelection', 'hideOnboarding', 'codex\.followUpQueueMode'\]\.some/);
+  assert.match(PANEL, /hideOnboarding: c\.hideOnboarding === true, \.\.\.\(this\.takesQueue\(\) \? \{ followUp: this\.followUpMode\(\) \} : \{\}\) \}\);/);
   assert.match(PANEL, /<div id="recent" hidden><\/div><div id="learn" hidden><\/div><\/div>/);
   assert.match(PANEL, /<script src="\$\{media\('learn\.js'\)\}"><\/script>/);
   assert.match(PAGE, /if \(learnt \|\| AGENT !== 'Claude Code' \|\| !NEW_LOOK \|\| !window\.Learn \|\| !\$\('learn'\)\) return learnt;/);

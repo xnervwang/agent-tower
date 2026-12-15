@@ -44,7 +44,7 @@ test('the menu offers the reply as Markdown or plain text, the conversation, and
   assert.deepEqual(P.copyMenuRows(true).map((r) => r.id), ['reply-md', 'reply-text', 'conv-md', 'cwd']);
   assert.deepEqual(P.copyMenuRows(false).map((r) => r.label), ['Copy as Markdown', 'Copy as plain text', 'Copy conversation as Markdown']);
   assert.match(PAGE, /host\.moreBtn = actButton\('reply-more', 'ellipsis', 'More actions'\);/);
-  assert.match(PAGE, /host\.acts\.append\(host\.copyBtn, host\.moreBtn, host\.markBtn\);/);
+  assert.match(PAGE, /host\.acts\.append\(host\.copyBtn, host\.moreBtn\);/);
   assert.match(PAGE, /if \(act\.classList\.contains\('reply-more'\)\) \{\n\s*if \(copyMenu && !copyMenu\.hidden && copyMenu\.btn === act\) closeCopyMenu\(\);\n\s*else openCopyMenu\(entry, act\);/);
   assert.match(PAGE, /copyMenu\.replaceChildren\(\.\.\.P\.copyMenuRows\(caps\.cwd === true, hooked\)/);
   assert.match(PAGE, /if \(what === 'cwd'\) \{ api\.postMessage\(\{ type: 'copyCwd' \}\); return; \}/);
