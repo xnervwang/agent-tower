@@ -89,10 +89,15 @@
       return s;
     };
 
+    /* The panel is drawn again only when what it shows changed, so that a log drawn again leaves it as it is. */
+    let drawn = '';
     function draw() {
       const p = panelOf(agents, items, canStop);
       if (!deps.dock || !deps.form) return;
-      if (!p.shown) { if (box) box.remove(); box = null; return; }
+      if (!p.shown) { if (box) box.remove(); box = null; drawn = ''; return; }
+      const key = JSON.stringify([p.rows, p.count, p.canStopAll, open, stopping]);
+      if (box && box.parentNode && key === drawn) return;
+      drawn = key;
       const next = el('div', 'cx-agents');
       next.setAttribute('role', 'group');
       next.setAttribute('aria-label', summary(p.count, false));
