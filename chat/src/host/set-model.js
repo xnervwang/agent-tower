@@ -95,9 +95,9 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
  *                      rememberEffortPerConversation under `section`; a Claude Code conversation's change is refused
  *                      while the one it needs is off (rememberRefusal)
  *   section            optional: the settings section, agentTower.chat by default
- *   inHost(id), openUnshown(id)  optional: whether the conversation host has the conversation open with no window
- *                      showing it, and Promise of opening it here with no page (src/host/session-manager.js
- *                      openUnshown), resolving { ok }
+ *   inHost(id), openUnshown(id), letGo(id)  optional: whether the conversation host has the conversation open with no
+ *                      window showing it; Promise of opening it here with no page (src/host/session-manager.js
+ *                      openUnshown), resolving { ok }; and letting go of it here again once the change is made
  *   language()         optional: 'zh' or 'en'
  *   now(), log(line)
  */
@@ -147,13 +147,20 @@ function createSetModel(deps) {
     list = Array.isArray(list) ? list.filter((m) => m && m.id && (engineOfModel(m) || 'opencode') === engine) : [];
     const picked = model ? list.find((m) => fullId(m) === model || m.id === model || m.invokeId === model) : null;
     if (model && !picked) return answer('refused', `${agent} does not offer ${model}; ${listing(list, agent, engine)}`, none, none);
+    const change = (from) => ({ by: by.key, byTitle: by.title, at: now(), from: { model: text(from.model), effort: text(from.effort) } });
     let entry = deps.manager.get(sessionId);
+    let opened = false;
     if (!(entry && entry.conversation) && inHost(sessionId) && typeof deps.openUnshown === 'function') {
-      try { await deps.openUnshown(sessionId); } catch (e) { log(`opening ${sessionId} for the supervisor's model change failed: ${(e && e.message) || e}`); }
+      try { await deps.openUnshown(sessionId); opened = true; } catch (e) { log(`opening ${sessionId} for the supervisor's model change failed: ${(e && e.message) || e}`); }
       entry = deps.manager.get(sessionId);
     }
-    const change = (from) => ({ by: by.key, byTitle: by.title, at: now(), from: { model: text(from.model), effort: text(from.effort) } });
-    if (entry && entry.conversation) return changeOpen(sessionId, entry, { model, effort, by, picked, change, agent, engine, answer });
+    if (entry && entry.conversation) {
+      try { return await changeOpen(sessionId, entry, { model, effort, by, picked, change, agent, engine, answer }); }
+      finally {
+        /* Opened here only for the change: let go of it at once, so that it goes on in the host with no window on it. */
+        if (opened && typeof deps.letGo === 'function') { try { deps.letGo(sessionId); } catch (_) { /* it goes when its time is up */ } }
+      }
+    }
     return keepFor(sessionId, { effort, by, picked, change, engine, answer });
   }
 

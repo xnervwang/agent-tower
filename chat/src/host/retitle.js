@@ -179,9 +179,9 @@ const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true
  *   transcriptOf(id)    optional, for Claude Code: the path of a conversation's transcript, or ''. With it the folder
  *                       is read while nothing is open here too, and the request of a conversation this window does not
  *                       show is taken once it has waited OTHERS_WAIT_MS, confirmed from its transcript (transcriptCall)
- *   inHost(id), openUnshown(id)  optional: whether the conversation host has the conversation open with no window
- *                       showing it, and Promise of opening it here with no page (src/host/session-manager.js
- *                       openUnshown). With them the folder is read all the time, and such a conversation's request is
+ *   inHost(id), openUnshown(id), letGo(id)  optional: whether the conversation host has the conversation open with no
+ *                       window showing it, Promise of opening it here with no page (src/host/session-manager.js
+ *                       openUnshown), and letting go of it here again once its request is answered. With them the folder is read all the time, and such a conversation's request is
  *                       taken once it has waited OTHERS_WAIT_MS, confirmed from its events as one open here is, its
  *                       history's calls of the last SEEN_MS among them
  *   log(line)           optional
@@ -377,7 +377,9 @@ function createRetitles(deps) {
         try { await deps.openUnshown(body.sessionId); } catch (e) { log(`opening ${body.sessionId} for its rename failed: ${(e && e.message) || e}`); }
         here = openIds().has(body.sessionId);
       }
-      const r = here || !where ? await answer(body, here, { opened: alone }) : refused(held(spec.agent, where.slice(0, 120)));
+      let r;
+      try { r = here || !where ? await answer(body, here, { opened: alone }) : refused(held(spec.agent, where.slice(0, 120))); }
+      finally { if (alone && typeof deps.letGo === 'function') { try { deps.letGo(body.sessionId); } catch (_) { /* it goes when its time is up */ } } }
       log(`retitle of ${body.sessionId}: ${r.outcome}${r.reason ? ` (${r.reason})` : ''}`);
       try { writeJson(path.join(dir, `${m[1]}.result.json`), { format: FORMAT, key: m[1], ...r, at: now() }); } catch (e) { log(`writing the retitle answer failed: ${(e && e.message) || e}`); }
       try { fs.unlinkSync(claimed); } catch (_) { /* gone */ }

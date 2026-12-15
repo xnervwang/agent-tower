@@ -592,6 +592,7 @@ function start(context, log, gate, channel, core) {
        with no page (openUnshown below). */
     inHost: (id) => hostUnshown(id),
     openUnshown: (id) => openUnshown(id),
+    letGo: (id) => manager.letGo(id),
     keep: (id, choice) => backend.keepSupervisorChoice(id, choice),
     title: (id) => { const s = manager.snapshot(id); return s ? marks.withoutMarks(s.title) : ''; },
     notify: (text) => { Promise.resolve(noticeTime.info(vscode, text)).catch(() => {}); },
@@ -2652,7 +2653,7 @@ function start(context, log, gate, channel, core) {
   /* One for each agent, reading that agent's plan folder. */
   const ofEngine = (engine) => () => manager.ids().filter((id) => (backend.engineOf(id) || 'opencode') === engine);
   /* In the conversation host a conversation whose tab closed asks for a title with no window showing it (src/host/retitle.js). */
-  const hostRetitles = inHost ? { inHost: (id) => hostUnshown(id), openUnshown: (id) => openUnshown(id) } : {};
+  const hostRetitles = inHost ? { inHost: (id) => hostUnshown(id), openUnshown: (id) => openUnshown(id), letGo: (id) => manager.letGo(id) } : {};
   const retitleWatchers = { opencode: createRetitles({
     ...hostRetitles,
     dir: () => workplan.planDir(),

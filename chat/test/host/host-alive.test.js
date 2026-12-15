@@ -119,11 +119,12 @@ for (const [engine, id, name] of KINDS) {
     const kept = [];
     const told = [];
     const files = { currentOf: (c) => ({ model: c.getModel(), effort: '', efforts: [] }), read: () => null, write() {}, writeKept() {} };
+    const gone = [];
     const sm = createSetModel({ manager: m, models: async () => models, engineOf: () => engine, files, keep: async (...a) => { kept.push(a); return true; },
-      notify: (t) => told.push(t), inHost: (x) => x === id, openUnshown: (x) => m.openUnshown(x) });
+      notify: (t) => told.push(t), inHost: (x) => x === id, openUnshown: (x) => m.openUnshown(x), letGo: (x) => gone.push(x) });
     const r = await sm.setModel(id, { model: models[1].id, by: { key: 'codex:lead', title: 'Lead' } });
-    assert.deepEqual([r.outcome, current.id, m.unshown, kept.length, told.length], ['set', models[1].id, [id], 0, 1],
-      'it opened with no page and switched; nothing was kept for later, and this window told the user');
+    assert.deepEqual([r.outcome, current.id, m.unshown, kept.length, told.length, gone], ['set', models[1].id, [id], 0, 1, [id]],
+      'it opened with no page and switched, and this window let go of it at once; nothing was kept for later, and this window told the user');
   });
 }
 
@@ -136,14 +137,15 @@ for (const [engine, id, name] of KINDS) {
     const clock = { at: Date.UTC(2026, 10, 30, 8, 0) };
     const now = () => clock.at;
     const records = createTitleRecords({ dir: () => plans, now });
-    const open = [], renamed = [];
+    const open = [], renamed = [], gone = [];
     let r;
     const tool = engine === 'claude' ? { name: 'Bash', input: { command: 'python3 /x/retitle.py <<\'EOF\'\nParser rewrite\nEOF' } }
       : { name: engine === 'codex' ? 'work_plan_set_title' : 'set_title', input: { title: 'Parser rewrite' } };
     const history = [{ type: 'toolCall', id: 'c1', ...tool, at: clock.at - 1000 }];
     r = createRetitles({ engine, dir: () => plans, ids: () => open, records, rename: async (x, t) => { renamed.push([x, t]); }, now, confirmMs: 50, pollMs: 60000,
       inHost: (x) => x === id && !open.includes(x),
-      openUnshown: async (x) => { open.push(x); r.track(x, { on: () => () => {} }, history); return { ok: true }; } });
+      openUnshown: async (x) => { open.push(x); r.track(x, { on: () => () => {} }, history); return { ok: true }; },
+      letGo: (x) => { gone.push(x); open.splice(open.indexOf(x), 1); } });
     const KEY = '19c3f0a1b2c3abcdef12';
     fs.writeFileSync(path.join(dir, `${KEY}.json`), JSON.stringify({ format: 1, key: KEY, agent: name, sessionId: id, title: 'Parser rewrite', at: clock.at, via: engine === 'claude' ? 'script' : 'tool' }));
     await r.take(`${KEY}.json`);
@@ -151,7 +153,7 @@ for (const [engine, id, name] of KINDS) {
     clock.at += OTHERS_WAIT_MS;
     await r.take(`${KEY}.json`);
     const a = JSON.parse(fs.readFileSync(path.join(dir, `${KEY}.result.json`), 'utf8'));
-    assert.deepEqual([a.outcome, open, renamed], ['done', [id], [[id, 'Parser rewrite']]]);
+    assert.deepEqual([a.outcome, gone, open, renamed], ['done', [id], [], [[id, 'Parser rewrite']]], 'renamed, and let go of here once answered');
     r.dispose();
   });
 }
