@@ -285,10 +285,10 @@ test('Esc arms nothing while something else is for it to close, a request waits,
 
 /* ---- your messages ---- */
 
-test('a Codex message\'s words are on Codex\'s relaxed lines, its time right above the bubble, and Show more has one arrow', () => {
-  assert.match(ruleIn(MSG_CSS, 'body[data-agent="Codex"] .msg.user:not(.queued-msg) .bubble'), /line-height: 1\.625;/);
-  assert.match(ruleIn(MSG_CSS, 'body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta'), /margin: 0;/);
-  assert.match(ruleIn(MSG_CSS, 'body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta .time'), /display: block;/);
+test('a Codex message\'s words are on the lines and its time at the start of its first line as on the other pages, and Show more has no arrow', () => {
+  for (const sel of ['body[data-agent="Codex"] .msg.user:not(.queued-msg) .bubble', 'body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta']) {
+    assert.ok(!MSG_CSS.includes(`${sel} {`), `no rule of its own: ${sel}`);
+  }
   assert.equal(/\.fold-(more|less)::after/.test(MSG_CSS), false);
   /* The fold counts lines in the bubble's own line height, so the cut stays after the set number of lines. */
   assert.match(read('media', 'chat.js'), /line: parseFloat\(getComputedStyle\(entry\.body\)\.lineHeight\) \|\| 19\.5/);

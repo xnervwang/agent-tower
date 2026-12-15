@@ -24,22 +24,23 @@ const rule = (selector) => {
   return CSS.slice(CSS.indexOf('{', at) + 1, CSS.indexOf('}', at));
 };
 
-test('no line between the text and the row of buttons, the row starting where the text\'s space ends', () => {
-  const r = rule('body:not([data-agent="Codex"]) #tools');
-  assert.match(r, /border-top: none;/);
-  assert.match(r, /padding-top: 0;/);
-  assert.match(rule('#tools'), /border-top: 0\.5px solid var\(--rule\);/, 'a Codex page keeps its line');
+test('no line between the text and the row of buttons, the row starting where the text\'s space ends, on every agent\'s page', () => {
+  const r = rule('#tools');
+  assert.match(r, /padding: 0 5px 5px;/);
+  assert.doesNotMatch(r, /border-top/);
+  assert.doesNotMatch(CSS, /#tools \{\n\s*padding-top: 0;\n\s*border-top: none;/, 'one rule for every agent\'s page, a Codex page\'s too');
 });
 
-test("the model's name has no fill but under the pointer", () => {
-  assert.match(rule('body:not([data-agent="Codex"]) .model-pill'), /background: transparent;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .model-pill:hover'), /background: var\(--pill-hover\);/);
+test("the model's name has no fill but under the pointer, on every agent's page", () => {
+  assert.match(CSS, /\n\.model-pill \{\n\s*padding: 0 4px;\n\s*background: transparent;\n\}/);
+  assert.match(rule('.model-pill:hover'), /background: var\(--pill-hover\);/);
+  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .model-pill {'), 'a Codex page too');
 });
 
-test('the / list is at most 44em wide and the @ list 56em, at the left end, as wide as the box when it has no room', () => {
-  assert.match(rule('body:not([data-agent="Codex"]) #menu[data-kind="slash"]'), /--menu-widest: 44em;/);
-  assert.match(rule('body:not([data-agent="Codex"]) #menu[data-kind="at"]'), /--menu-widest: 56em;/);
-  const r = rule('body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"])');
+test('the / list is at most 44em wide and the @ list 56em, at the left end, as wide as the box when it has no room, on every agent\'s page', () => {
+  assert.match(rule('#menu[data-kind="slash"]'), /--menu-widest: 44em;/);
+  assert.match(rule('#menu[data-kind="at"]'), /--menu-widest: 56em;/);
+  const r = rule('#menu:is([data-kind="slash"], [data-kind="at"])');
   assert.match(r, /max-width: clamp\(var\(--menu-widest\), calc\(\(var\(--menu-widest\) \+ 76px - 100%\) \* 999\), 100%\);/);
   assert.match(r, /box-sizing: border-box;/, 'the width counts the border, as the panel\'s does');
   assert.match(PAGE, /menuEl\.dataset\.kind = menu\.kind;\n {4}menuEl\.hidden = false;/, 'the list says which kind it is as it shows');
@@ -56,12 +57,12 @@ test('the widths at the three widths the panel was compared at', () => {
   assert.deepEqual([1278, 726, 353].map((box) => listWidth(56 * em, box)), [728, 726, 353]);
 });
 
-test("the @ list's lit row is ringed in the theme's accent round a light fill, its icon and folder quiet", () => {
-  const r = rule('body:not([data-agent="Codex"]) #menu .menu-item.at.active');
+test("the @ list's lit row is ringed in the theme's accent round a light fill, its icon and folder quiet, on every agent's page", () => {
+  const r = rule('#menu .menu-item.at.active');
   assert.match(r, /background: var\(--at-fill\);/);
   assert.match(r, /outline: 1px solid var\(--at-accent\);/);
   assert.match(r, /outline-offset: -1px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) #menu .menu-item.at.active :is(.codicon, .menu-desc)'), /color: var\(--muted\);/);
+  assert.match(rule('#menu .menu-item.at.active :is(.codicon, .menu-desc)'), /color: var\(--muted\);/);
 });
 
 test('a file in the @ list is followed by the folder it is in, nothing for one at the top', () => {
@@ -73,16 +74,17 @@ test('a file in the @ list is followed by the folder it is in, nothing for one a
   assert.match(PAGE, /el\('span', 'menu-desc', dir\)/);
 });
 
-test('an image in the box is a small chip: a thumbnail 24px by 18px, its name in small type and × at the end', () => {
-  const r = rule('body:not([data-agent="Codex"]) .att-chip.att-image');
+test('an image in the box is a small chip on every agent\'s page: a thumbnail 24px by 18px, its name in small type and × at the end', () => {
+  const r = rule('.att-chip.att-image');
   assert.match(r, /height: 24px;/);
   assert.match(r, /background: var\(--at-fill-control\);/);
-  const img = rule('body:not([data-agent="Codex"]) .att-chip.att-image img');
+  const img = rule('.att-chip.att-image img');
   assert.match(img, /width: 24px;/);
   assert.match(img, /height: 18px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .att-chip.att-image .att-name'), /font-size: 11px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .att-chip.att-image .att-remove'), /width: 24px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) #attachments'), /padding: 11px 14px 5px;/, 'in line with the text under it');
+  assert.match(rule('.att-chip.att-image .att-name'), /font-size: 11px;/);
+  assert.match(rule('.att-chip.att-image .att-remove'), /width: 24px;/);
+  assert.match(CSS, /on a light fill\. \*\/\n#attachments \{\n  gap: 4px;\n  padding: 11px 14px 5px;\n\}/, 'in line with the text under it');
+  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .att-chip'), 'a Codex page is not left out');
 });
 
 test('a pasted image is named Image, or Image N among several; another by its file; its file name is the tooltip', () => {
@@ -96,12 +98,12 @@ test('a pasted image is named Image, or Image N among several; another by its fi
   const photo = { name: 'photo.jpg' };
   assert.deepEqual(label('Claude Code', [pasted]), ['Image']);
   assert.deepEqual(label('OpenCode', [photo, pasted, { name: 'image.png' }]), ['photo.jpg', 'Image 2', 'Image 3']);
-  assert.deepEqual(label('Codex', [pasted]), ['image.png'], 'Codex\'s own card names it by its file');
-  assert.match(PAGE, /if \(AGENT !== 'Codex'\) chip\.title = img\.name;/);
+  assert.deepEqual(label('Codex', [pasted]), ['Image'], 'on a Codex page too');
+  assert.match(PAGE, /\n\s*chip\.title = img\.name;\n\s*chips\.push\(chip\);/);
 });
 
-test('an idle OpenCode box reads Ask OpenCode, as a Claude Code one reads Ask Claude, the hints in its tooltip', () => {
-  assert.match(PAGE, /if \(!busy && AGENT !== 'Codex'\) input\.placeholder = AGENT === 'Claude Code' \? 'Ask Claude' : `Ask \$\{AGENT\}`;/);
+test('an idle OpenCode or Codex box reads Ask and the agent\'s name, as a Claude Code one reads Ask Claude, the hints in its tooltip', () => {
+  assert.match(PAGE, /if \(!busy\) input\.placeholder = AGENT === 'Claude Code' \? 'Ask Claude' : `Ask \$\{AGENT\}`;/);
   assert.match(PAGE, /if \(caps\.files\) more\.push\('@ for workspace files'\);/);
   assert.match(PAGE, /input\.title = \[sendKey, \.\.\.more\]\.join\('; '\);/);
 });

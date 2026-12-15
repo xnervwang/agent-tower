@@ -22,10 +22,11 @@ const rule = (selector) => {
   return at < 0 ? '' : CSS.slice(at, CSS.indexOf('}', at));
 };
 
-test("with agentTower.chat.userMessageEdge on, a Codex page's own messages have only the bar down their left edge, as Codex Plus draws them, and a high contrast theme keeps the frame", () => {
+test("with agentTower.chat.userMessageEdge on, your messages have only the bar down their left edge and large corners on every agent's page, and a high contrast theme keeps the frame", () => {
   assert.match(rule('body .msg.user .user-box'), /border-top-width: 0;\s*border-right-width: 0;\s*border-bottom-width: 0;/, 'no top, right or bottom line on any agent\'s page');
   assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.msg\.user \.user-box \{[^}]*border-top-width: 0;/, 'not only on the other agents\' pages');
-  assert.match(rule('body:not([data-agent="Codex"]) .msg.user .user-box'), /border-radius: var\(--at-radius\);/, 'the large corners stay the Claude Code panel\'s new look');
+  assert.match(CSS, /\n\.msg\.user \.user-box \{\n\s*border-radius: var\(--at-radius\);\n\s*padding: 6px 12px 6px 10px;/, 'the large corners of the Claude Code panel\'s new look, a Codex page\'s too');
+  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .msg.user .user-box {'), 'not only on the other agents\' pages');
   assert.match(rule('body.vscode-high-contrast .msg.user .user-box'), /border-width: 1px 1px 1px 3px;/);
 });
 
@@ -54,11 +55,10 @@ test("on a Codex page a wake-up's badge heads the message on a line of its own, 
   assert.match(CSS, /body\.vscode-high-contrast\[data-agent="Codex"\] \.msg\.user \.bubble > \.wake-badge,\nbody\.vscode-high-contrast-light\[data-agent="Codex"\] \.msg\.user \.bubble > \.wake-badge \{\n\s*border-color: var\(--vscode-contrastBorder\);\n\s*background: transparent;\n\s*color: var\(--vscode-foreground\);/);
 });
 
-test("Show more and Show less end with a down arrow on a Codex page, turned over on Show less, for Codex Plus's fold; other pages draw none", () => {
-  assert.match(PAGE, /const b = el\('button', cls\);\n\s*b\.append\(document\.createTextNode\(text\), icon\('chevron-down'\)\);/, 'the words, then the arrow');
+test("Show more and Show less draw no arrow on any agent's page, as on the Claude Code panel", () => {
+  assert.match(PAGE, /const b = el\('button', cls\);\n\s*b\.append\(document\.createTextNode\(text\), icon\('chevron-down'\)\);/, 'the words, then the arrow the stylesheet hides');
   assert.match(rule('.msg.user .fold-more .codicon, .msg.user .fold-less .codicon'), /display: none;/);
-  assert.match(rule('body[data-agent="Codex"] .msg.user .fold-more .codicon, body[data-agent="Codex"] .msg.user .fold-less .codicon'), /display: inline-block;/);
-  assert.match(rule('body[data-agent="Codex"] .msg.user .fold-less .codicon'), /transform: rotate\(180deg\);/);
+  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user .fold-more .codicon'), 'a Codex page too');
 });
 
 test("on a Codex page your messages have Copy message, its icon alone, which copies the message's words and says Copied, as Codex's own page has it", () => {

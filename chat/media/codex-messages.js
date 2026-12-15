@@ -42,12 +42,8 @@
   const FOLDER_ICON = 'folder';
   const FILE_ICON = 'file';
   const CODE_ICON = 'file-code';
-  /* Codex's panel's words in its larger view of an image, and for an image turned off. */
+  /* Codex's panel's words in its larger view of an image. */
   const CLOSE_IMAGE = 'Close image preview';
-  const IMAGE_OFF = '[Image]';
-  /* The name of an image it cannot show with no alt text, and the codicon its square falls back on. */
-  const IMAGE_UNAVAILABLE = 'Image unavailable';
-  const IMAGE_ICON = 'file-media';
   /* A paste this long goes with the message as a file, as in Codex's panel, under this name. */
   const PASTE_ATTACH_CHARS = 5000;
   const PASTE_NAME = 'Pasted text.txt';
@@ -61,7 +57,6 @@
   /* A message that asks Codex to carry out its plan, and what Codex's panel shows in its place. */
   const IMPLEMENT_PLAN = 'Yes, implement this plan';
   /* The words of an image written into the reply as data, turned off and with no alt text. */
-  const IMAGE_WRITTEN = 'An image written into the reply';
   /* The first message of a sub-agent that carries on its parent's turns, and the card it shows above it. */
   const PARENT_KIND = 'parent-context';
   const PARENT_CHAT = 'Parent chat';
@@ -235,29 +230,6 @@
   /* Codex's panel's view has no keys for the zoom; only its - and + buttons change it. */
   const viewerZoomKey = () => false;
 
-  /* An image turned off (agentTower.chat.replyImages) in Codex's panel's words: "[Image]" in the text, with its path
-     to hover, or for an image written into the reply as data its alt text, else "An image written into the reply"; a
-     web image stays a link. */
-  function imageOffParts(src, alt) {
-    const s = String(src || '');
-    return { text: IMAGE_OFF, title: /^data:/i.test(s) ? String(alt || '') || IMAGE_WRITTEN : s };
-  }
-
-  /* Whether a reply's image stands alone in its paragraph, with nothing but other images, spaces and line breaks
-     beside it: Codex's panel lets such an image take the reply's width, and keeps one among words 200px wide. */
-  function aloneInParagraph(img) {
-    const p = img && img.parentElement;
-    if (!p || String(p.tagName).toUpperCase() !== 'P') return false;
-    for (const n of [...p.childNodes]) {
-      if (n.nodeType === 3) { if (String(n.textContent).trim()) return false; continue; }
-      if (n.nodeType !== 1) continue;
-      const tag = String(n.tagName).toUpperCase();
-      if (tag === 'BR' || (tag === 'IMG' && n.classList.contains('reply-image'))) continue;
-      return false;
-    }
-    return true;
-  }
-
   /*
    * The review comments a Codex reply leaves as directives on lines of their own, ::code-comment{title="…" body="…"
    * file="…" start=3 end=5 priority=1}, as Codex's panel reads them: title, body and file are needed, the rest is
@@ -334,14 +306,6 @@
   const commentsMore = (n) => `Show ${n} more comment${n === 1 ? '' : 's'}`;
   const COMMENTS_LESS = 'Collapse comments';
 
-  /* Whether a reply's image at `src` is one Codex's panel draws as an empty square with an image's icon rather than as
-     a picture or a link: one that is neither a picture's data, a local file nor a web address, such as a path relative
-     to nothing the panel knows (artifacts/chart.png). */
-  const imageBlankFor = (src) => {
-    const s = String(src || '');
-    return !!s && !/^(?:https?:)?\/\//i.test(s) && !/^data:image\/(?:png|jpeg|gif|webp|svg\+xml)[;,]/i.test(s) && !/^(?:file:\/\/|\/|[A-Za-z]:[\\/])/.test(s);
-  };
-
   /* A file or selection that went with a message or waits in the message box, as Codex's panel labels it: `name` the
      file's name, `lines` "2-3" (or "2") for a selection, and `type` its extension in capitals (PY). `a` is a message's
      attachment ({ kind, name: "budget.py:2-3", path }) or a selection ({ path, name, startLine, endLine }). */
@@ -397,42 +361,6 @@
    * why a paste could not be attached, and inFolder(path) to write a path relative to the conversation's folder.
    */
   function create({ el, icon, linkFile, api, input, render, note, inFolder } = {}) {
-    /* An image at a relative path with reply images on, as Codex's panel draws one it cannot show: a 96px square with an
-       image's icon, which does nothing when clicked. */
-    function imageBlank(alt, title) {
-      const b = el('button', 'cx-image-blank');
-      b.type = 'button';
-      b.disabled = true;
-      b.setAttribute('aria-label', String(alt || '') || IMAGE_UNAVAILABLE);
-      if (title) b.title = String(title);
-      b.append(pictureIcon());
-      return b;
-    }
-    /* A picture's outline, with a sun and a hill in it, 28px; the codicon of a picture file where there is no document. */
-    function pictureIcon() {
-      if (typeof document === 'undefined' || typeof document.createElementNS !== 'function') return icon(IMAGE_ICON);
-      const NS = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(NS, 'svg');
-      for (const [k, v] of [['class', 'cx-image-icon'], ['viewBox', '0 0 24 24'], ['width', '28'], ['height', '28'], ['fill', 'none'], ['stroke', 'currentColor'],
-        ['stroke-width', '1.6'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']]) svg.setAttribute(k, v);
-      const add = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); svg.appendChild(e); };
-      add('rect', { x: '3', y: '4.5', width: '18', height: '15', rx: '3' });
-      add('circle', { cx: '15.5', cy: '9.5', r: '1.8' });
-      add('path', { d: 'M3.5 16.5l4.3-4.3a1.6 1.6 0 0 1 2.3 0l6.8 6.8' });
-      return svg;
-    }
-    /* A pill for a file or selection that went with a message: the file's icon, its name and the selection's lines in
-       grey. A click opens it at its first line (media/chat.js opens any .att-card with a data-path). */
-    function pill(a) {
-      const r = resourceParts(a);
-      const card = el('span', `att-card att-${a && a.kind === 'selection' ? 'selection' : 'file'} cx-pill`);
-      card.title = r.path || r.name;
-      if (r.path) { card.dataset.path = r.path; if (r.line) card.dataset.line = String(r.line); card.classList.add('opens'); }
-      const words = el('span', 'cx-pill-words');
-      words.append(el('span', 'cx-pill-name', r.name), ...(r.lines ? [el('span', 'cx-pill-lines', r.lines)] : []));
-      card.append(icon(fileIcon(r.name)), words);
-      return card;
-    }
     /* The card of a sub-agent's first message that carries on its parent's turns, as Codex's panel puts it among what
        went with the message: Parent chat, which opens the conversation that started it. */
     function parentPill() {
@@ -461,31 +389,21 @@
       card.append(words);
       return card;
     }
-    /* What went with message `entry` (media/chat.js), as Codex's panel puts it above the message: its pictures in a row,
-       drawn by `card` (the page's attachmentEl), then Parent chat, and a pill for each file and selection and a card for
-       each paste. */
+    /* What went with message `entry` (media/chat.js), above its words in its box as the Claude Code panel draws it: a
+       chip each, drawn by `card` (the page's attachmentEl), Parent chat first. Only Codex's own kinds keep Codex's
+       look: Parent chat, which opens the conversation a sub-agent carries on, and a long paste sent as a file. */
     function userAttachments(entry, list, card) {
       const att = entry && entry.att;
       if (!att) return;
-      att.classList.add('cx-att');
-      if (entry.box && att.nextElementSibling !== entry.box && typeof entry.box.before === 'function') entry.box.before(att);
-      const all = Array.isArray(list) ? list : [];
-      const pics = all.filter((a) => a && a.kind === 'image');
-      const rest = all.filter((a) => a && a.kind !== 'image');
-      rest.sort((a, b) => (b.kind === PARENT_KIND) - (a.kind === PARENT_KIND));
-      const rows = [];
-      if (pics.length) { const r = el('div', 'cx-att-pics'); r.append(...pics.map(card)); rows.push(r); }
-      if (rest.length) {
-        const r = el('div', 'cx-att-pills');
-        r.append(...rest.map((a) => (a.kind === PARENT_KIND ? parentPill() : a.kind === 'paste' ? sentPasteCard(a) : pill(a))));
-        rows.push(r);
-      }
-      att.replaceChildren(...rows);
+      const all = (Array.isArray(list) ? list : []).filter(Boolean);
+      all.sort((a, b) => (b.kind === PARENT_KIND) - (a.kind === PARENT_KIND));
+      att.replaceChildren(...all.map((a) => (a.kind === PARENT_KIND ? parentPill() : a.kind === 'paste' ? sentPasteCard(a) : card(a))));
     }
     /*
-     * Lays message `entry` (media/chat.js) out as Codex's panel does, once it is drawn: its time on a line of its own
-     * above it, and a supervisor's badge or the name of the conversation it came from at the top of its box, above its
-     * words. A message that carries out the plan is marked so that it offers no Edit message.
+     * Lays message `entry` (media/chat.js) out once it is drawn: the heading only a screen reader reads before it, and a
+     * supervisor's badge or the name of the conversation it came from at the top of its box, above its words. Its time
+     * stays at the start of its words, as the Claude Code panel's new look writes it. A message that carries out the
+     * plan is marked so that it offers no Edit message.
      */
     /* The heading only a screen reader reads before a message (ROLE_WORDS), put before `before`, its message's own
        part: a reply's may take the focus. */
@@ -503,7 +421,6 @@
     }
     function userEntry(entry) {
       if (!entry || !entry.el || !entry.box) return;
-      if (entry.meta && entry.el.firstChild !== entry.meta) entry.el.prepend(entry.meta);
       roleHeading(entry.el, 'user', entry.box);
       const from = [entry.sup && entry.sup.box, entry.peer && entry.peer.box].filter(Boolean);
       if (from.length && !entry.cxHead) {
@@ -515,15 +432,6 @@
         entry.cxHead.hidden = !from.length;
       }
       entry.el.classList.toggle('cx-implement', !!(entry.item && entry.item.implementPlan));
-    }
-    /* A picture waiting in the message box, as Codex's panel names it: "Remove <its name>" on its ×, read out too, and
-       "User attachment" as the picture's alt text. */
-    function imageChip(chip, img) {
-      const name = String((img && img.name) || 'image');
-      const x = chip && chip.querySelector('.att-remove');
-      if (x) { x.title = `Remove ${name}`; x.setAttribute('aria-label', `Remove ${name}`); }
-      const pic = chip && chip.querySelector('img');
-      if (pic) pic.alt = 'User attachment';
     }
     /* A card in the message box for a selection that goes with the message, as Codex's panel draws one: the file's icon
        in a square, its name, and its type and lines; × removes it. `remove` is the page's own removal: a button with
@@ -582,7 +490,7 @@
      * link that opens a file with the file's icon, then its words with the location (fileLinkText), the hover showing
      * where it goes, and a link whose address does not read as a file's (isFileHref) left a plain link; a link to
      * another conversation with the page's own hover label (the [data-tip] labels media/codex-timeline.js draws) for the
-     * browser's late one; an image alone in its paragraph as wide as the reply allows (cx-wide); and the card of each
+     * browser's late one; and the card of each
      * run of review comments takeComments() took out, in its place. Links to images and web pages, and those already
      * drawn, stay as they are.
      */
@@ -607,9 +515,6 @@
         a.classList.add('cx-file');
         a.title = fileLinkTitle({ ...to, endLine: at.endLine, endCol: at.endCol, fragment: at.fragment });
         a.replaceChildren(icon(fileIcon(to.path)), el('span', 'cx-file-name', text));
-      }
-      if (typeof target.querySelectorAll === 'function') {
-        for (const img of [...target.querySelectorAll('img.reply-image')]) img.classList.toggle('cx-wide', aloneInParagraph(img));
       }
       placeComments(target);
     }
@@ -691,13 +596,6 @@
       };
       paint();
       return card;
-    }
-    /* "[Image]" in an image's place, with its path (or its alt text) to hover. */
-    function imageOff(src, alt) {
-      const p = imageOffParts(src, alt);
-      const s = el('span', 'cx-image-off', p.text);
-      if (p.title) s.title = p.title;
-      return s;
     }
     /* The larger view's parts as Codex's panel has them, once it is built: Close image preview after Download, Codex's
        icons for Download and the arrows at its sides. */
@@ -828,11 +726,11 @@
     const hasCards = () => pastes.length > 0 || ranges.length > 0;
     /* The message went: its pastes, files and selections went with it. */
     const sent = () => { pastes.length = 0; ranges.length = 0; };
-    return { userItem, userEntry, fileLinks, latestReplyHeading, takeComments, imageOff, imageBlankFor, imageBlank, imageChip, userAttachments, resourceCard, dressViewer, paintViewer,
+    return { userItem, userEntry, fileLinks, latestReplyHeading, takeComments, userAttachments, resourceCard, dressViewer, paintViewer,
       viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent, fileTile };
   }
 
   return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, implementsPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
-    viewerArrows, viewerZoomKey, imageOffParts, aloneInParagraph, imageBlankFor, resourceParts, pasteAttaches, pastePreview, codeCommentOf, takeCodeComments, create,
-    CLOSE_IMAGE, IMAGE_OFF, IMAGE_UNAVAILABLE, IMAGE_WRITTEN, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_ATTACH_CHARS, PASTE_RESTORE_MAX, PASTE_NAME, PASTE_SHOW };
+    viewerArrows, viewerZoomKey, resourceParts, pasteAttaches, pastePreview, codeCommentOf, takeCodeComments, create,
+    CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_ATTACH_CHARS, PASTE_RESTORE_MAX, PASTE_NAME, PASTE_SHOW };
 }));

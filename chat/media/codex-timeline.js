@@ -664,14 +664,12 @@
     return '';
   }
   /*
-   * Whether Codex's page draws no row for `it`. It lists neither a plan update (update_plan), a sleep nor a reasoning
-   * summary in its log, whatever its settings: its conversation detail mode changes how calls read, not these, and
-   * this build shows no plan above the message box either. While a turn runs, the summary it is on gives Codex's working
-   * line its words, so that one row stays: `live` is its id (liveReasoning).
+   * Whether the page draws no row for `it`: neither a plan update (update_plan) nor a sleep, as Codex's page lists
+   * neither, whatever its settings. A reasoning summary is a thinking row, as the Claude Code panel's new look draws
+   * one (chat.js paintThought).
    */
-  function unshown(it, live = '') {
-    if (isPlanUpdate(it) || isSleep(it)) return true;
-    return !!it && it.kind === 'reasoning' && it.id !== live;
+  function unshown(it) {
+    return isPlanUpdate(it) || isSleep(it);
   }
 
   /* ---------- a turn's work and the groups of calls ---------- */
@@ -1744,20 +1742,6 @@
     const now = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
     const head = () => (typeof deps.head === 'function' ? deps.head() : null);
     if (typeof document !== 'undefined' && document.body) document.body.classList.add('cx-tl');
-    /* Codex's page has no line over its message box saying a turn works and for how long, nor which calls run out of
-       view: on a Codex page chat.js's status line is put away while it says so (codex-timeline.css), the log's
-       Thinking line and running group's line saying what the turn does. It stays for what Codex's page does write
-       there, Sleeping in a Persistent turn (media/codex-cmds.js), which this marks cx-sleeping, and for a retry or a
-       wait, which are not a working line. */
-    if (typeof document !== 'undefined' && typeof MutationObserver === 'function' && typeof document.getElementById === 'function') {
-      const status = document.getElementById('status');
-      if (status) {
-        const mark = () => status.classList.toggle('cx-sleeping', /^Sleeping\b/.test(String(status.textContent || '')));
-        new MutationObserver(mark).observe(status, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-        mark();
-      }
-    }
-
     /* The ids of the rows whose commands run on as background terminals. */
     const backgroundRows = () => {
       const h = head();
@@ -3349,14 +3333,8 @@
       const limit = usageLimitNotice(item);
       entry.el.classList.toggle('cx-limit', limit);
       const words = String(item.text || '');
-      /* The error a turn failed with is a card across the log with an ⓘ before its words, as Codex's page draws it
-         (codex-timeline.css), not a red line. chat.js keeps its words as they are while they do not change. */
-      const card = !limit && item.turnError === true;
-      entry.el.classList.toggle('cx-error-card', card);
-      if (card) {
-        if (!entry.cxErrorIcon) { entry.cxErrorIcon = el('span', 'cx-error-icon'); entry.cxErrorIcon.setAttribute('aria-hidden', 'true'); entry.cxErrorIcon.append(icon('info')); }
-        if (entry.cxErrorIcon.parentNode !== entry.el || (entry.el.firstChild && entry.el.firstChild !== entry.cxErrorIcon)) entry.el.prepend(entry.cxErrorIcon);
-      } else if (entry.cxErrorIcon) entry.cxErrorIcon.remove();
+      /* The error a turn failed with is the page's own row, as the Claude Code panel's new look draws a failed reply
+         (chat.js fillTurnError). */
       if (!limit) {
         if (entry.cxLimit) { entry.cxLimit = null; entry.el.textContent = words; }
         return;
@@ -3852,12 +3830,6 @@
       });
       document.addEventListener('focusout', (e) => { if (e.target && e.target.dataset && e.target.dataset.tipFocus) hideTip(); });
     }
-    /* A reasoning row's title. */
-    function paintReasoning(entry, item) {
-      const label = entry && entry.el && entry.el.querySelector('summary .label');
-      if (label) put(label, reasoningTitle(item && item.text));
-    }
-
     /* ---- the lines over the rows ---- */
 
     const workOpen = new Map();
@@ -3869,7 +3841,6 @@
     const workRows = new Map();
     const groupRows = new Map();
     const repRows = new Map();
-    const dayRows = new Map();
     const timeOf = new WeakMap();
     /* The row of buttons of your message (chat.js's .user-actions). */
     const userActs = (e) => {
@@ -3948,15 +3919,12 @@
       .map((n) => (n ? String(n.textContent || '').trim() : '')).filter(Boolean).join(' '));
 
     /*
-     * The line a running turn is on, as Codex's page heads it (its live line): the turn's last group's line while the
-     * turn runs, else, while nothing of the turn shows yet, a line of its own (thinkLine) saying Thinking, from the
-     * moment it starts (paintThink). The heading of the summary of reasoning that heads what the turn does now
-     * (liveHeading) is what that line says while there is one, over the words of the call running, and the summary the
-     * turn is on is not drawn as a row as well.
+     * The line a running turn's last group is on, as Codex's page heads it (its live line). The heading of the summary
+     * of reasoning that heads what the turn does now (liveHeading) is what that line says while there is one, over the
+     * words of the call running.
      *
-     * New words come in as on Codex's page. A group's line that takes over from the line before it (the Thinking line,
-     * or the words the summary gave) holds those words fading out while its own come in from the left, its icon fading
-     * in (handoff). A running line's words change only once the band of its shimmer has passed; then words of another
+     * New words come in as on Codex's page. A group's line whose words change holds the old ones fading out while its
+     * own come in from the left, its icon fading in (handoff). A running line's words change only once the band of its shimmer has passed; then words of another
      * kind (another action, actionOf) come in that way too, and the band passes over them at once, while words of the
      * same kind simply replace the old. Where motion is reduced, the words change at once.
      */
@@ -4015,85 +3983,6 @@
       r.shownAction = action;
       put(r.label, text);
       if (kinds) handoff(r, from, false);
-    }
-    const STARTING = 'Starting chat';
-    let thinkLine = null;
-    let thinkTimer = null;
-    let lastHead = null;
-    function thinkRow() {
-      const r = { el: el('div', 'cx-think-line') };
-      r.el.setAttribute('role', 'status');
-      r.el.append(wordsSlot(r));
-      return r;
-    }
-
-    /* How long a conversation's first turn says Starting chat at least, from the moment its message shows, before
-       Thinking: as long as Codex's page takes from showing that message to its turn being in progress, which is when it
-       says Thinking in its place (337-566 ms over ten first turns on the page, 424 in the middle). */
-    const STARTING_MS = 425;
-    /* How long a first message that waits for its turn says Starting chat at most: one whose turn ended before it began
-       without an error (stopped at once) stays the log's last row, in no turn, and would say it for good. */
-    const WAIT_MAX_MS = 60000;
-    /* The Thinking line (thinkLine): at the end of the log while the turn runs and nothing of it shows yet, shimmering.
-       It is there as soon as the turn runs (the head says working from the turn's turnStart, Codex's turn/started, on),
-       as Codex's page shows its Thinking once its turn is in progress, with no time of its own; with the words of the
-       summary the turn is on when there is one. The conversation's first turn (`first`) says Starting chat instead,
-       from the moment its message shows (`firstAt`, the message's time, so that a log drawn again keeps it), while the
-       message waits for its turn (`waiting`) and STARTING_MS on from the message, then Thinking in its place, as Codex's
-       page says Starting chat with the message while it creates the chat and Thinking once the turn is in progress.
-       Words of a summary that take over from Thinking or Starting chat come in as a handoff. */
-    /* When this page first drew the line for the conversation's first message: { id, since }. */
-    let firstStart = null;
-    /* While the line says Starting chat, each frame looks whether its time is up, and draws the log again then: the
-       browser may hold a page's timers back to once a second while it still draws every frame. The timer stays for a
-       page not drawn. */
-    let thinkFrame = 0;
-    function watchStarting() {
-      thinkFrame = 0;
-      if (!thinkLine || thinkLine.shown !== STARTING) return;
-      if (clock() - thinkLine.since >= STARTING_MS) { paintTimeline(); return; }
-      thinkFrame = requestAnimationFrame(watchStarting);
-    }
-    function paintThink(entries, { thinking, liveTitle, first, firstAt, firstId, waiting }) {
-      clearTimeout(thinkTimer);
-      if (!thinking) {
-        if (thinkFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(thinkFrame);
-        thinkFrame = 0;
-        if (thinkLine) { shine(thinkLine.label, false); thinkLine.el.remove(); thinkLine = null; }
-        return;
-      }
-      const fresh = !thinkLine;
-      /* The time the line counts from, on the page's own clock: the first time this page drew the line for the
-         conversation's first message (`firstId`), kept, so that a line drawn again does not start over; else the
-         message's, as long ago as the host's time says it was sent (a page opened since). The page's estimate of the
-         host's time moves with each message the host sends, so it only says how long ago, once. */
-      if (fresh) {
-        thinkLine = thinkRow();
-        if (first && firstId != null && firstStart && firstStart.id === firstId) thinkLine.since = firstStart.since;
-        else {
-          const ago = first && typeof firstAt === 'number' ? Math.max(0, now() - firstAt) : 0;
-          thinkLine.since = clock() - ago;
-          if (first && firstId != null) firstStart = { id: firstId, since: thinkLine.since };
-        }
-        thinkLine.first = !!first;
-      }
-      let lastEl = [...entries].reverse().map((e) => e.el).find((n) => n.parentNode);
-      /* After the lines of reconnects that follow the last row (paintReconnects). */
-      while (lastEl && lastEl.nextElementSibling && lastEl.nextElementSibling !== thinkLine.el && /\bcx-reconnect\b/.test(String(lastEl.nextElementSibling.className || ''))) lastEl = lastEl.nextElementSibling;
-      if (lastEl && lastEl.nextElementSibling !== thinkLine.el) lastEl.after(thinkLine.el);
-      shine(thinkLine.label, true);
-      const starting = thinkLine.first && (!!waiting || clock() - thinkLine.since < STARTING_MS);
-      /* While the message waits, the line looks again once Starting chat would give way: the turn may have started with
-         nothing drawn since, which says Thinking then; still waiting, it looks again at the most it says Starting chat. */
-      if (waiting) thinkTimer = later(paintTimeline, (clock() - thinkLine.since < STARTING_MS ? thinkLine.since + STARTING_MS : thinkLine.since + WAIT_MAX_MS) - clock() + 20);
-      else if (starting && !liveTitle) thinkTimer = later(paintTimeline, thinkLine.since + STARTING_MS - clock() + 20);
-      if (starting && !liveTitle && clock() - thinkLine.since < STARTING_MS && !thinkFrame && typeof requestAnimationFrame === 'function') thinkFrame = requestAnimationFrame(watchStarting);
-      const words = liveTitle || (starting ? STARTING : 'Thinking');
-      if (thinkLine.shown === words) return;
-      const from = thinkLine.shown;
-      thinkLine.shown = words;
-      put(thinkLine.label, words);
-      if ((from === 'Thinking' || from === STARTING) && words !== 'Thinking') handoff(thinkLine, from, false);
     }
 
     /*
@@ -4220,7 +4109,9 @@
       const endedTurns = new Set(items.filter((it) => it.kind === 'figures' && it.turn != null).map((it) => it.turn));
       const endedBefore = endedNow;
       endedNow = endedTurns;
-      const folds = workFolds(items);
+      /* A turn's work stays in the log once the turn is over, and its time is the one over its reply, as the Claude Code
+         panel's new look draws a turn: no Worked for line folds it. */
+      const folds = new Map();
       /* The turn still running, and what of it shows: its rows after your last message. */
       const h = head();
       let lastUser = -1;
@@ -4239,32 +4130,9 @@
          the turn's work, the line comes after the row they came after (`after`), and they under it. */
       const order = new Map(items.map((it, i) => [it.id, i]));
       const at = (id) => (order.has(id) ? order.get(id) : Infinity);
-      for (const x of reconnects) {
-        if (x.turn == null || !byId.has(x.anchor)) continue;
-        const f = folds.get(x.turn);
-        if (f) { if (!f.after && at(x.anchor) < at(f.before)) f.after = x.anchor; continue; }
-        const end = items.find((it) => it.kind === 'figures' && it.turn === x.turn && it.reason !== 'aborted');
-        if (end) folds.set(x.turn, { turn: x.turn, before: null, after: x.anchor, ids: [], durationMs: Math.max(0, Number(end.durationMs) || 0), denied: 0 });
-      }
       shownLayout = { folds, groups, reps };
-      const live = liveReasoning(items);
       const liveTitle = working ? liveHeading(tail) : '';
       const liveGroup = working ? groups.find((g) => g.live) || null : null;
-      /* A quiet reply shows as any reply does on this page, so it too is something of the turn that shows. */
-      const shownInTail = tail.some((it) => it.id !== live && !unshown(it, live) && it.hidden !== true
-        && (it.kind === 'tool' || (it.kind === 'other' && it.otherKind !== 'reasoning') || (it.kind === 'text' && it.phase !== 'commentary')));
-      /* The conversation's first message, sent and waiting for its turn to start: the last row of the log, in no turn
-         yet, the conversation not running, nothing ended before it. The row the page draws as it sends a new
-         conversation's first message (view-model ui.sending) is that message, from that moment: Codex's giving it back
-         keeps its row and its time. One the page could not send (ui.unsent) is hidden and is none. */
-      const users = items.filter((it) => it.kind === 'user' && it.hidden !== true);
-      const lastItem = items[items.length - 1];
-      const waiting = !working && (!h || h.status === 'idle') && users.length === 1 && !!lastItem && lastItem === users[0] && lastItem.turn == null
-        && !items.some((it) => it.kind === 'figures') && !(typeof lastItem.at === 'number' && now() - lastItem.at >= WAIT_MAX_MS);
-      const thinking = (working && !liveGroup && !shownInTail) || waiting;
-      /* The conversation's first turn: one message of yours at most, and no turn ended before it. */
-      const first = waiting || (working && users.length <= 1 && !items.some((it) => it.kind === 'figures' && it.turn !== liveTurn));
-      const firstAt = first && users[0] && typeof users[0].at === 'number' ? users[0].at : null;
       /* A read, search or listing still running in a group while the turn runs says the command it runs, as on Codex's
          page; a row of chat.js's whose words change so is drawn again (this page's own rows are drawn just below). */
       const grouped = new Set(groups.flatMap((g) => g.ids));
@@ -4352,10 +4220,8 @@
         const fresh = r.shown === undefined;
         shine(r.label, runs);
         setWords(r, words, action, runs, markIt);
-        /* The turn's first group's line takes over from the Thinking line, when it has an icon; a live line that comes
-           after a row has its icon fade in. */
-        if (fresh && isHead && lastHead && lastHead.key === 'think' && lastHead.text && !r.mark.hidden) handoff(r, lastHead.text, true);
-        else if (fresh && isHead && !r.mark.hidden && !reducedMotion()) restartClass(r.mark, 'cx-receive');
+        /* A live line that comes after a row has its icon fade in. */
+        if (fresh && isHead && !r.mark.hidden && !reducedMotion()) restartClass(r.mark, 'cx-receive');
         r.el.setAttribute('aria-expanded', r.open ? 'true' : 'false');
         r.el.dataset.tip = r.open ? 'Fold these calls' : 'Show these calls';
         if (closedWork(inWork.get(g.before))) out.work.add(`line:${g.key}`);
@@ -4438,14 +4304,6 @@
       const lastTurn = ([...items].reverse().find((it) => it.turn != null) || {}).turn;
       const idle = !h || h.status === 'idle';
       for (const e of entries) if (busyNotice(e.item) || e.cxRetry) paintRetry(e, busyNotice(e.item) && idle && e.item.turn === lastTurn && !items.slice(items.indexOf(e.item) + 1).some((it) => it.kind === 'user'));
-      /* While Codex reconnects, its line is what the running turn shows, as on Codex's page: no Thinking line under it. */
-      const reconnecting = working && !!(h && h.retry) && reconnects.some((x) => x.turn === retryTurn && x.row.el.parentNode);
-      const thinkNow = thinking && !reconnecting;
-      paintThink(entries, { thinking: thinkNow, liveTitle, first, firstAt, firstId: first && users[0] ? users[0].id : null, waiting });
-      /* The summary of reasoning the live line says is not drawn as a row as well. */
-      const kept = (liveGroup || thinkNow) ? '' : live;
-      lastHead = liveGroup ? { key: liveGroup.key, text: (groupRows.get(liveGroup.key) || {}).shown || '' }
-        : thinkNow && thinkLine && !thinkLine.el.hidden ? { key: 'think', text: thinkLine.shown || '' } : null;
       const stopped = stoppedNow;
       for (const e of entries) {
         const id = e.item.id;
@@ -4454,7 +4312,7 @@
         if (e.item.kind === 'figures') {
           /* Nor does a turn that failed write them: Codex's page shows its Worked for line and the error alone. */
           if (e.row) e.row.classList.toggle('cx-unshown', quiet || failedNow.has(e.item.turn));
-          mark(e.el, 'cx-unshown', unshown(e.item, kept));
+          mark(e.el, 'cx-unshown', unshown(e.item));
           /* The turn's time stands over its reply when no Worked for line says it, in the words of Codex's page. */
           const own = !folds.has(e.item.turn);
           e.el.classList.toggle('cx-own-dur', own);
@@ -4462,7 +4320,7 @@
           if (d) put(d, replyDuration(e.item.durationMs));
         }
         /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */
-        else mark(e.el, 'cx-unshown', unshown(e.item, kept) || quiet || held.has(id) || e.item.quietTurn === true);
+        else mark(e.el, 'cx-unshown', unshown(e.item) || quiet || held.has(id) || e.item.quietTurn === true);
         mark(e.el, 'cx-work-out', out.work.has(id));
         mark(e.el, 'cx-group-out', out.group.has(id));
         mark(e.el, 'cx-rep-out', out.rep.has(id));
@@ -4471,32 +4329,6 @@
       for (const [k, r] of repRows) {
         r.el.classList.toggle('cx-work-out', out.work.has(`line:${k}`));
         r.el.classList.toggle('cx-group-out', out.group.has(`line:${k}`));
-      }
-
-      const days = daySeparators(items, now());
-      drop(dayRows, days);
-      for (const [id, d] of days) {
-        const e = byId.get(id);
-        if (!e || !e.el.parentNode) continue;
-        let r = dayRows.get(id);
-        /* A separator named by its whole words, the time in a <time> with its moment, as on Codex's page. */
-        if (!r) {
-          r = { el: el('div', 'cx-day') };
-          r.el.setAttribute('role', 'separator');
-          r.time = el('time', 'cx-day-time');
-          r.day = el('span', 'cx-day-day');
-          r.rest = el('span', 'cx-day-rest');
-          r.time.append(r.day, r.rest);
-          r.el.append(r.time);
-          dayRows.set(id, r);
-        }
-        put(r.day, d.day);
-        put(r.rest, d.rest);
-        r.el.setAttribute('aria-label', `${d.day}${d.rest}`);
-        const at = Number(e.item.at);
-        if (Number.isFinite(at) && at > 0) r.time.setAttribute('datetime', new Date(at).toISOString());
-        const anchor = (lead.get(id) || [])[0] || e.el;
-        if (anchor.previousElementSibling !== r.el) anchor.before(r.el);
       }
 
       const ended = new Set(items.filter((it) => it.kind === 'figures' && it.turn != null).map((it) => it.turn));
@@ -4556,7 +4388,7 @@
       for (const rows of partRows.values()) for (const r of rows.values()) if (r.part && r.part.state === 'running') paintPart(r, r.part);
     }
 
-    return { paintTool, paintOther, paintReasoning, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, reveal, clockName, setDetail, detail: () => detail };
+    return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, reveal, clockName, setDetail, detail: () => detail };
   }
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, skillInfo, callWords, toolName, webCommand, rowIcon, PHOTOS, UNKNOWN_END, clockName, reasoningTitle,

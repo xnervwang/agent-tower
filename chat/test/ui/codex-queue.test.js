@@ -56,12 +56,16 @@ test('the key that does the other follow-up behaviour, only while a turn runs in
   assert.match(PAGE, /if \(how && how\.reverse === true\) msg\.reverse = true;/);
 });
 
-test('the page draws Codex\'s queue with its buttons, the paused line with Resume, and steers the first on an empty box', () => {
+test('the page draws Codex\'s queue at the end of the log as your message\'s box with Queued and its buttons, the paused line with Resume, and steers the first on an empty box', () => {
   assert.deepEqual([T.QUEUE_WORDS.paused, T.QUEUE_WORDS.resume, T.QUEUE_WORDS.edit, T.QUEUE_WORDS.turnOff, T.QUEUE_WORDS.steer],
     ['Queue paused because you interrupted', 'Resume', 'Edit message', 'Turn off queueing', 'Submit without interrupting the model']);
   for (const action of ['steer', 'delete', 'resume']) assert.ok(PAGE.includes(`action: '${action}'`), action);
   assert.match(PAGE, /action: composerSet\.followUp === 'steer' \? 'turnOn' : 'turnOff'/);
-  assert.match(PAGE, /api\.postMessage\(\{ type: 'queueAction', action: 'edit', id: it\.id, text: box\.value \}\)/);
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'queueAction', action: 'edit', id: it\.id, text: edit\.value \}\)/);
+  const paint = /function paintAgentQueue\(q\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(paint, /const row = el\('div', 'msg user queued-msg'\);/, 'your message\'s box, as the Claude Code panel draws a queued one');
+  assert.match(paint, /time\.textContent = it\.at \? stamp\(it\.at\) : '';/, 'with its time');
+  assert.match(paint, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/, 'and Queued at its top right');
   assert.match(PAGE, /agentQueueNow = caps\.queue && h\.agentQueue \? h\.agentQueue : null;/);
   assert.match(PAGE, /if \(caps\.queue && head && head\.status !== 'idle' && agentQueueNow && agentQueueNow\.items\.length && !agentQueueNow\.paused\) api\.postMessage\(\{ type: 'queueAction', action: 'steer' \}\);/);
   assert.match(CSS, /\.chip-act \{[^}]*border-radius: 6px;/);
@@ -139,12 +143,15 @@ test('a message sent while the queue waits after a stop asks first: Clear queue,
   } finally { chat.dispose(); }
 });
 
-test('a queued Codex message\'s Steer is in words, its Edit message and Turn off or on queueing are under its …, and the send button says Queue or Steer while a turn runs', () => {
-  assert.match(PAGE, /const steer = queueButton\('queue-steer', 'arrow-up', W\.steer, [^\n]*\n\s*steer\.append\(el\('span', 'queue-steer-text', 'Steer'\)\);\n\s*steer\.setAttribute\('aria-label', 'Steer'\);/);
-  assert.doesNotMatch(PAGE, /queueButton\('queue-edit'/, 'no Edit button on the row');
-  assert.match(PAGE, /edit\.append\(icon\('edit'\), el\('span', 'menu-name', T\.QUEUE_WORDS\.edit\)\);/);
+test('a queued Codex message has Delete, Edit message and Steer among the box\'s buttons, only Turn off or on queueing under its …, and the send button says Queue or Steer while a turn runs', () => {
+  const paint = /function paintAgentQueue\(q\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(paint, /acts\.append\(act\('remove', 'trash', W\.remove, [^\n]*\n\s*act\('edit', 'edit', W\.edit, [^\n]*\n\s*act\('steer', 'arrow-up', W\.steer, [^\n]*\n\s*act\('more', 'ellipsis', W\.more, /,
+    'the buttons that show on hover, as on a queued message of the Claude Code panel');
+  assert.ok(!PAGE.includes('queueButton('), 'no row of chips of its own');
+  assert.ok(!PAGE.includes('queue-menu-edit'), 'Edit message is the box\'s own button, not a row of the … as well');
   assert.match(PAGE, /mode\.querySelector\('\.menu-name'\)\.textContent = steering \? T\.QUEUE_WORDS\.turnOn \|\| 'Turn on queueing' : T\.QUEUE_WORDS\.turnOff;/);
   assert.match(PAGE, /if \(AGENT === 'Codex' && caps\.queue\) sendBtn\.setAttribute\('aria-label', busy && typed \? \(composerSet\.followUp === 'steer' \? 'Steer' : 'Queue'\) : 'Send'\);/, 'its name, not its hover');
   assert.match(PAGE, /followUp: m\.followUp === 'steer' \? 'steer' : 'queue' \};/);
-  assert.match(CSS, /\.chip-act\.queue-steer \{\n\s*width: auto;/);
+  assert.match(CSS, /\.queued-act \{[^}]*width: 24px;[^}]*height: 24px;/);
+  assert.ok(!CSS.includes('.chip-queue'));
 });
