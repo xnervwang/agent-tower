@@ -5803,6 +5803,25 @@ body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom:not(:h
   pointer-events: none;
   user-select: none;
 }
+/* As the Claude Code panel's new look heads a code block: the language's name at the top left, over the code, which
+   starts a line lower; none in a thinking row. */
+body:not([data-agent="Codex"]) .code > .code-lang {
+  top: 6px;
+  left: 10px;
+  right: auto;
+  font-family: var(--vscode-font-family);
+  font-weight: 500;
+  line-height: 1.4;
+}
+body:not([data-agent="Codex"]) .code:has(> .code-lang) > pre {
+  padding-top: calc(11px + var(--small) * 1.4);
+}
+body:not([data-agent="Codex"]) details .code > .code-lang {
+  display: none;
+}
+body:not([data-agent="Codex"]) details .code:has(> .code-lang) > pre {
+  padding-top: 8px;
+}
 .msg.user .bubble code {
   font-family: var(--mono);
   font-size: .92em;

@@ -2177,7 +2177,8 @@
       const wrap = el('div', 'code');
       pre.replaceWith(wrap);
       wrap.appendChild(pre);
-      addWrapButton(wrap, wrappedBlocks.has(block++));
+      /* Only Codex's page has a Wrap button; the Claude Code panel's new look has the copy button alone. */
+      if (AGENT === 'Codex') addWrapButton(wrap, wrappedBlocks.has(block++));
       const btn = el('button', 'copy');
       btn.type = 'button';
       btn.title = 'Copy code';
@@ -2186,8 +2187,9 @@
       wrap.appendChild(btn);
       const code = pre.querySelector('code');
       const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
-      /* Codex's page heads a block with its language's name, Plain text without one (X.codeLangName). */
-      const langName = X.codeLangName(lang ? lang[1] : '', AGENT === 'Codex');
+      /* The block's head: its language's name, as Codex's page or the Claude Code panel's new look names it
+         (X.codeLangName). */
+      const langName = X.codeLangName(lang ? lang[1] : '', AGENT === 'Codex', code ? code.textContent : '');
       if (langName) wrap.appendChild(el('span', 'code-lang', langName));
     }
     if (AGENT === 'Codex') wrapTables(target, C.driveSlashes(text));
@@ -2236,9 +2238,10 @@
   /* How far a press of Left or Right scrolls a table. */
   const TABLE_STEP = 40;
 
-  /* A code block's Wrap button, left of its copy button as on the Codex page: pressed, the block's long lines break at
-     the edge of the panel instead of scrolling sideways; pressed again, they scroll. The blocks of `target` that have it
-     pressed (by their place in the reply) stay so when the reply is drawn again, as it is while it streams. */
+  /* A Codex code block's Wrap button, left of its copy button as on the Codex page: pressed, the block's long lines
+     break at the edge of the panel instead of scrolling sideways; pressed again, they scroll. The blocks of `target`
+     that have it pressed (by their place in the reply) stay so when the reply is drawn again, as it is while it
+     streams. */
   function wrappedCodeBlocks(target) {
     const on = new Set();
     target.querySelectorAll('.code').forEach((c, i) => { if (c.classList.contains('wrapped')) on.add(i); });

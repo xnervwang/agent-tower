@@ -6,7 +6,8 @@
 /*
  * Tests for the buttons and commands the chat page has as the Codex page does (media/page-extras.js and how
  * media/chat.js and the panel use it): a code block's Wrap button, Fork from here under a reply, page commands that
- * take words, as /goal <objective>, and the approval policy and sandbox in the mode's tooltip.
+ * take words, as /goal <objective>, and the approval policy and sandbox in the mode's tooltip; and a code block's head
+ * on the other pages, as the Claude Code panel's new look draws it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -72,8 +73,9 @@ test("a code block's Wrap button says what a click does, pressed or not", () => 
   assert.notEqual(X.codeWrapTitle(false), X.codeWrapTitle(true));
 });
 
-test('each code block gets a Wrap button left of its copy button, and keeps it pressed when the reply is drawn again', () => {
+test("each of a Codex page's code blocks gets a Wrap button left of its copy button, and keeps it pressed when the reply is drawn again", () => {
   const draw = fn('renderMarkdown');
+  assert.match(draw, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, wrappedBlocks\.has\(block\+\+\)\);/, 'the other pages have the copy button alone');
   assert.ok(draw.indexOf('wrappedCodeBlocks(target)') < draw.indexOf('target.innerHTML ='), 'the pressed blocks are read before the reply is drawn again');
   assert.ok(draw.indexOf('addWrapButton(wrap, wrappedBlocks.has(block++))') < draw.indexOf("el('button', 'copy')"), 'ahead of the copy button, so the focus reaches it first');
   const add = fn('addWrapButton');
@@ -250,7 +252,24 @@ test('on Codex\'s page a code block\'s Wrap button says Enable word wrap and Dis
   assert.equal(X.codeWrapTitle(true, true), 'Disable word wrap');
   assert.deepEqual(['bash', 'sh', 'JSON', 'ts', 'yml', 'html', 'text', '', 'tsv'].map((l) => X.codeLangName(l, true)),
     ['Bash', 'Bash', 'JSON', 'TypeScript', 'YAML', 'XML', 'Plain text', 'Plain text', 'tsv'], 'a language it has no name for keeps its id');
-  assert.deepEqual(['bash', ''].map((l) => X.codeLangName(l, false)), ['bash', ''], 'the other pages keep the id, and none without one');
+  assert.equal(X.codeLangName('tsv', true, 'one line'), 'tsv', 'a block of one line is headed there too');
   const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', AGENT === 'Codex'\);\n\s+if \(langName\) wrap\.appendChild\(el\('span', 'code-lang', langName\)\);/);
+  assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', AGENT === 'Codex', code \? code\.textContent : ''\);\n\s+if \(langName\) wrap\.appendChild\(el\('span', 'code-lang', langName\)\);/);
+});
+
+test("elsewhere a code block's head names its language as the Claude Code panel's new look does, at the top left", () => {
+  const two = 'def f():\n    return 1\n';
+  assert.deepEqual(['python', 'py', 'PY', 'js', 'ts', 'sh', 'zsh', 'bash', 'yml', 'c++', 'json', 'html', 'golang', 'objc'].map((l) => X.codeLangName(l, false, two)),
+    ['Python', 'Python', 'Python', 'JavaScript', 'TypeScript', 'Shell', 'Shell', 'Bash', 'YAML', 'C++', 'JSON', 'HTML', 'Go', 'Objective-C'], 'capitalised as that panel writes them');
+  assert.equal(X.codeLangName('tsv', false, two), 'Code', 'a language it has no name for is Code');
+  assert.equal(X.codeLangName('', false, 'sum = add(2, 3) and then more\nprint(sum)\n'), 'Text', 'a block without a language is Text');
+  assert.equal(X.codeLangName('txt', false, 'a first line of more than fourteen\nsecond\n'), 'Text');
+  assert.equal(X.codeLangName('python', false, 'x = 1\n'), '', 'a block of one line has no head');
+  assert.equal(X.codeLangName('python', false, ''), '');
+  assert.equal(X.codeLangName('', false, 'Output:\nsum(2, 3) = 5\n'), '', 'nor a Text block whose first line has 14 plain characters or fewer');
+  assert.equal(X.codeLangName('python', false, 'Output:\nsum(2, 3) = 5\n'), 'Python', 'that is for Text only');
+  const head = CSS.slice(CSS.indexOf('\nbody:not([data-agent="Codex"]) .code > .code-lang {'));
+  assert.match(head, /^\nbody:not\(\[data-agent="Codex"\]\) \.code > \.code-lang \{\n  top: 6px;\n  left: 10px;\n  right: auto;\n  font-family: var\(--vscode-font-family\);\n  font-weight: 500;/);
+  assert.match(head, /body:not\(\[data-agent="Codex"\]\) \.code:has\(> \.code-lang\) > pre \{\n  padding-top: calc\(11px \+ var\(--small\) \* 1\.4\);/, 'the code starts under it');
+  assert.match(head, /body:not\(\[data-agent="Codex"\]\) details \.code > \.code-lang \{\n  display: none;/, 'a thinking row draws none');
 });
