@@ -88,7 +88,7 @@ test('chat/licenses holds a licence for each page library, and ThirdPartyNotices
   const dir = path.join(ROOT, 'licenses');
   const files = fs.readdirSync(dir).sort();
   assert.deepEqual(files, ['codicons-code.txt', 'codicons.txt', 'entities.txt', 'highlight.js.txt', 'linkify-it.txt', 'markdown-it.txt',
-    'mdurl.txt', 'punycode.txt', 'uc.micro.txt']);
+    'mdurl.txt', 'punycode.txt', 'starlark-grammar.txt', 'uc.micro.txt']);
   assert.deepEqual(files.filter((f) => !notices.includes(f)), [], 'the notices name every licence file');
   const named = [...notices.matchAll(/chat\/licenses\/([\w.-]+\.txt)/g)].map((m) => m[1]);
   assert.deepEqual(named.filter((f) => !files.includes(f)), [], 'and every chat/licenses/ file they name exists');

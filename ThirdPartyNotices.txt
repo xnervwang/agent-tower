@@ -55,3 +55,11 @@ node_modules/@highlightjs/cdn-assets/highlight.min.js is highlight.js 11.12.0 wi
 Sagalaev, Josh Goebel and other contributors (https://github.com/highlightjs/highlight.js). The chat pages use it to
 colour the code blocks of replies. It is licensed under the BSD 3-Clause license, whose text is packed as
 chat/licenses/highlight.js.txt.
+
+Starlark grammar
+
+chat/syntaxes/codex-rules.tmLanguage.json is the Starlark grammar from vscode-bazel
+(https://github.com/bazel-contrib/vscode-bazel) at commit d112ed7, with its name and scope names changed. The grammar
+is derived from MagicPython by MagicStack Inc. (https://github.com/MagicStack/MagicPython). VS Code uses it to colour
+Codex's command rule files (.rules). MagicPython is licensed under the MIT license and vscode-bazel under the Apache
+License 2.0. Both license texts are packed as chat/licenses/starlark-grammar.txt.

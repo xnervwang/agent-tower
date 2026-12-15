@@ -485,7 +485,16 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   assert.deepEqual(c.grammars, [{ language: 'agentTower.codexRules', scopeName: 'source.agentTower.codexRules', path: './chat/syntaxes/codex-rules.tmLanguage.json' }]);
   const grammar = JSON.parse(fs.readFileSync(path.join(ROOT, '..', c.grammars[0].path), 'utf8'));
   assert.equal(grammar.scopeName, 'source.agentTower.codexRules');
-  assert.deepEqual(grammar.patterns, [{ include: 'source.python' }]);
+  /* Starlark's own grammar, as Codex's extension colours .rules files: Python's keywords and operators that Starlark
+     lacks are marked, and so is a semicolon at a line's end; load is a built-in. */
+  const text = JSON.stringify(grammar);
+  assert.ok(!/source\.python/.test(text), 'the grammar is not borrowed from Python');
+  for (const scope of ['invalid.illegal.keyword.python.codex-rules', 'invalid.illegal.operator.python.codex-rules', 'invalid.deprecated.semicolon.python.codex-rules']) {
+    assert.ok(text.includes(scope), scope);
+  }
+  assert.ok(!/\.starlark"/.test(text), 'every scope name ends as Codex\'s does');
+  assert.match(grammar.repository['builtin-function'].patterns[0].match, /\bload\b/);
+  assert.ok(fs.readFileSync(path.join(ROOT, 'licenses', 'starlark-grammar.txt'), 'utf8').includes('MagicStack'), 'its license is packed with it');
   const conf = JSON.parse(fs.readFileSync(path.join(ROOT, '..', c.languages[0].configuration), 'utf8'));
   assert.equal(conf.comments.lineComment, '#');
 });
