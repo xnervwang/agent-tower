@@ -32,7 +32,9 @@ function activityOfRow(row, now = Date.now()) {
   if (!row || typeof row !== 'object' || (row.kind && row.kind !== 'user') || row.parentId) return null;
   if (row.status === 'waiting') {
     const w = row.waitingFor && typeof row.waitingFor === 'object' ? row.waitingFor : {};
-    return { running: true, activity: 'waiting', waitingFor: w.kind === 'question' ? { kind: 'question' } : { kind: 'permission' } };
+    /* An approval keeps the tool it is for, which the notices name ("…to approve Bash"). */
+    const tool = typeof w.tool === 'string' && w.tool ? w.tool.slice(0, 200) : '';
+    return { running: true, activity: 'waiting', waitingFor: w.kind === 'question' ? { kind: 'question' } : { kind: 'permission', ...(tool ? { tool } : {}) } };
   }
   if (row.status === 'working') return { running: true, activity: 'working' };
   if (leftCount(row.leftRunning) > 0) return { running: true, activity: 'background' };

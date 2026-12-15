@@ -14,8 +14,7 @@
  *
  * A row says whether Codex has named the conversation (`named`) and when it did (`namedAt`, the time of its line in
  * Codex's session index: src/engines/codex/items.js); the name is "early" when Codex gave it within NAMED_WITHIN_MS of
- * the conversation's start. Without that time, the start alone decides: the name is early while the conversation is
- * younger than NAMED_WITHIN_MS.
+ * the conversation's start. Without that time it is not early: a name with no time of its own is the user's.
  *
  *   no record     Codex's while Codex has not named it (its title is its first message) or named it early, kept with
  *                 the time of the start or of the naming; else the user's
@@ -49,7 +48,7 @@ function noteCodexTitles(records, rows, { now = Date.now() } = {}) {
     const created = ms(r.createdAt);
     const key = [title, named, namedAt, created].join('\n');
     if (seen.get(r.id) === key) continue;
-    const early = namedAt ? created > 0 && namedAt - created <= NAMED_WITHIN_MS : created > 0 && now - created < NAMED_WITHIN_MS;
+    const early = namedAt > 0 && created > 0 && namedAt - created <= NAMED_WITHIN_MS;
     let rec = null;
     try { rec = records.read(r.id); } catch (_) { rec = null; }
     if (rec && rec.title === title) { seen.set(r.id, key); continue; }
