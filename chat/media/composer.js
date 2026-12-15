@@ -370,6 +370,15 @@
     return (Array.isArray(values) ? values : []).filter((v) => v && typeof v.value === 'string')
       .map((v) => (CLAUDE_MODES[v.value] ? { value: v.value, name: CLAUDE_MODES[v.value][0], description: CLAUDE_MODES[v.value][1] } : { ...v }));
   }
+  /* The modes the mode option says cannot be chosen here (its `unavailable`: [{ value, name, reason }], such as auto mode
+     turned off in Claude Code's settings), by the names Claude Code's panel gives them, each with its reason as its
+     line; one among the option's values is not among them. */
+  function offModes(option) {
+    const o = option && typeof option === 'object' ? option : {};
+    const listed = new Set((Array.isArray(o.values) ? o.values : []).map((v) => v && v.value));
+    return (Array.isArray(o.unavailable) ? o.unavailable : []).filter((u) => u && typeof u.value === 'string' && u.value && !listed.has(u.value))
+      .map((u) => ({ value: u.value, name: CLAUDE_MODES[u.value] ? CLAUDE_MODES[u.value][0] : String(u.name || u.value), description: String(u.reason || '') }));
+  }
 
   /*
    * The pill under the message box for what the editor offers, `ctx` being { selection, file }, each null or { key,
@@ -937,5 +946,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit };
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit };
 }));

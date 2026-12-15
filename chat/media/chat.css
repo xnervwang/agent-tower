@@ -3755,6 +3755,14 @@ body.vscode-high-contrast .effort-step.current {
 .mode-menu .mode-row.current .menu-name {
   font-weight: normal;
 }
+/* A mode that cannot be chosen here, greyed, its line saying why. */
+.mode-row.off {
+  cursor: default;
+  opacity: 0.55;
+}
+.mode-menu .mode-row.off:hover {
+  background: transparent;
+}
 
 /* The model list as the Claude Code panel's new look has it, on a Claude Code or OpenCode page: a narrow box over the
    model pill (chat.js openModels places it), "Model" over the list, and the effort as a slider whose levels up to the

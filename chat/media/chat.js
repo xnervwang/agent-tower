@@ -7506,6 +7506,7 @@
   function modeList() {
     return [...modeSelect.options].filter((o) => !o.disabled).map((o) => ({ value: o.value, name: o.textContent, description: o.title || '' }));
   }
+  const modeOption = () => lastOptions.find((o) => o && o.id === 'mode') || null;
   /* The pill's icon is the mode's, and its tooltip the mode's line and the key that moves on from it. */
   function paintModePill() {
     if (!ownModeMenu()) return;
@@ -7535,6 +7536,22 @@
       row.append(modeIcon(m.value), words, ...(m.value === modeSelect.value ? [icon('check')] : []));
       return row;
     });
+    /* A mode Claude Code cannot switch to here stays listed, greyed with the reason, before Bypass permissions, as its
+       panel's menu lists auto mode turned off. */
+    const off = AGENT === 'Claude Code' ? C.offModes(modeOption()) : [];
+    for (const m of off) {
+      const row = el('button', 'menu-item mode-row off');
+      row.type = 'button';
+      row.setAttribute('role', 'menuitemradio');
+      row.setAttribute('aria-checked', 'false');
+      row.setAttribute('aria-disabled', 'true');
+      row.dataset.mode = m.value;
+      const words = el('span', 'mode-row-words');
+      words.append(el('span', 'menu-name', m.name), ...(m.description ? [el('span', 'menu-desc', m.description)] : []));
+      row.append(modeIcon(m.value), words);
+      const at = rows.findIndex((r) => r.dataset.mode === 'bypassPermissions');
+      rows.splice(at < 0 ? rows.length : at, 0, row);
+    }
     modeMenu.replaceChildren(head, ...rows);
   }
   function openModeMenu() {
@@ -7573,7 +7590,7 @@
   modeMenu.addEventListener('mousedown', (e) => e.preventDefault());
   modeMenu.addEventListener('click', (e) => {
     const row = e.target.closest('.mode-row');
-    if (!row) return;
+    if (!row || row.classList.contains('off')) return;
     closeModeMenu(true);
     if (row.dataset.mode === modeSelect.value) return;
     modeSelect.value = row.dataset.mode;
