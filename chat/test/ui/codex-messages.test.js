@@ -348,7 +348,7 @@ test('a long Codex paste goes as a file of its own, with a card and Show in text
   cm.sent();
   assert.equal(cm.hasPastes(), false, 'gone with the message');
   assert.match(PAGE, /if \(CM && CM\.onPaste\(e\)\) return;/);
-  assert.match(PAGE, /const files = \[\.\.\.named\.filter\(\(f\) => !f\.startLine\)\.map\(\(f\) => \(\{ path: f\.path, name: f\.name \}\)\), \.\.\.\(CM \? CM\.pasteFiles\(\) : \[\]\)\];/);
+  assert.match(PAGE, /const files = \[\.\.\.named\.filter\(\(f\) => !f\.startLine && AGENT !== 'Claude Code'\)\.map\(\(f\) => \(\{ path: f\.path, name: f\.name \}\)\), \.\.\.\(CM \? CM\.pasteFiles\(\) : \[\]\)\];/);
   assert.match(PAGE, /\} else if \(m\.type === 'pastedFile'\) \{\n\s*if \(CM\) CM\.pasteAnswered\(m\);/);
 });
 

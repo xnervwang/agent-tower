@@ -9997,7 +9997,9 @@
     const named = C.filesInText(text, picked);
     /* A Codex message goes without the tokens of the selections that go with it as cards, and with its long pastes. */
     if (CM) msg.text = CM.withoutTokens(text, named.filter((f) => f.startLine).map((f) => f.token));
-    const files = [...named.filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name })), ...(CM ? CM.pasteFiles() : [])];
+    /* A Claude Code message names its files as the words do, as the Claude Code panel sends it: the program reads each
+       mention itself, so the file does not go with it again. */
+    const files = [...named.filter((f) => !f.startLine && AGENT !== 'Claude Code').map((f) => ({ path: f.path, name: f.name })), ...(CM ? CM.pasteFiles() : [])];
     const ranges = [...named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine })), ...(CM ? CM.rangeFiles() : [])];
     const auto = autoItem();
     if (images.length) msg.images = images.map((i) => ({ mediaType: i.mediaType, data: i.data, name: i.name }));

@@ -212,3 +212,8 @@ test('a picture you sent from the page is drawn from its own copy in the message
   for (const call of saves) assert.doesNotMatch(call, /sentPictures/, call);
 });
 
+test('a Claude Code message sends a file its words name with an @ as the words name it, not again as a file', () => {
+  const sub = /function submit\(how\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(sub, /const files = \[\.\.\.named\.filter\(\(f\) => !f\.startLine && AGENT !== 'Claude Code'\)\.map\(\(f\) => \(\{ path: f\.path, name: f\.name \}\)\), \.\.\.\(CM \? CM\.pasteFiles\(\) : \[\]\)\];/,
+    'OpenCode and Codex still send it, which their programs attach');
+});
