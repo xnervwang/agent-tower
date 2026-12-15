@@ -5783,6 +5783,12 @@ body.read-only #welcome {
   color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
   box-shadow: inset 0 0 0 1px var(--vscode-inputOption-activeBorder, transparent);
 }
+/* Codex's own Plan, which shows only while plan mode is on, is plain grey words, not a lit switch. */
+body[data-agent="Codex"] #tools #planToggle.turn-toggle.on {
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  box-shadow: none;
+}
 #tools .turn-toggle:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: 1px;

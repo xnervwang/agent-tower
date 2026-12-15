@@ -123,3 +123,8 @@ test('a Codex page has ℹ and ♪ in the left group, before the / and the space
   const other = order(html('opencode'));
   assert.ok(other[1] > other[4] && other[2] > other[4], `OpenCode: ${other}`);
 });
+
+test('a Codex conversation\'s plan switch is read out as Plan and, while on, is plain grey words', () => {
+  assert.match(PAGE, /planBtn\.title = p\.title;\n\s*\/\*[^*]*\*\/\n\s*if \(AGENT === 'Codex'\) planBtn\.setAttribute\('aria-label', 'Plan'\);/);
+  assert.match(CSS, /body\[data-agent="Codex"\] #tools #planToggle\.turn-toggle\.on \{\n\s*background: transparent;\n\s*color: var\(--vscode-descriptionForeground\);\n\s*box-shadow: none;\n\}/);
+});

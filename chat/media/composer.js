@@ -56,7 +56,9 @@
       const id = (c) => (Object.prototype.hasOwnProperty.call(M.CODEX_IDS, c.name) ? M.CODEX_IDS[c.name] : '');
       const byTitle = (a, b) => (title(a) < title(b) ? -1 : title(a) > title(b) ? 1 : 0);
       const names = (c) => [title(c), c.name, id(c), ...(Array.isArray(c.searchAliases) ? c.searchAliases : [])];
-      return groups.map((g) => ({ ...g, list: g.list.map((c) => ({ c, s: M.codexScore(words, names(c)) })).filter((x) => x.s > 0)
+      /* Codex searches its Goal by the words with "goo…" taken as "go", so that "/gooal" still finds it. */
+      const asked = (c) => (c.name === 'goal' ? words.replace(/^go+(?=a?l?$)/i, 'go') : words);
+      return groups.map((g) => ({ ...g, list: g.list.map((c) => ({ c, s: M.codexScore(asked(c), names(c)) })).filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s || byTitle(a.c, b.c)).map((x) => x.c) }));
     }
     const sections = [];

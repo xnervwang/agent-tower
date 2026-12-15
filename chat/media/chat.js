@@ -7802,6 +7802,8 @@
     planBtn.classList.toggle('on', p.on);
     planBtn.setAttribute('aria-pressed', p.on ? 'true' : 'false');
     planBtn.title = p.title;
+    /* Codex's own switch is read out as Plan. */
+    if (AGENT === 'Codex') planBtn.setAttribute('aria-label', 'Plan');
     planBtn.lastChild.textContent = p.label;
     const i = T.ideToggle(ideState);
     ideBtn.hidden = !i.shown;
