@@ -204,11 +204,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await kept.dispose(); }
   });
 
-  await section('the Sign in link', async () => {
+  await section('no Sign in link', async () => {
     const account = require(path.join(dir, 'account.js'));
     const out = { read: true, account: null, requiresOpenaiAuth: true };
-    eq([account.viewOf({ state: out }).links[0].arguments, account.viewOf({ state: out, channel: 'Work' }).links[0].arguments], [['codex'], ['codex', 'Work']],
-      'Sign in names Codex, and the channel when there is more than one, so that it opens without asking which');
+    eq([account.viewOf({ state: out }).links, account.viewOf({ state: out, channel: 'Work' }).links], [[], []],
+      'signed out, the part has no Sign in link of its own, as Codex\'s own list block has none');
   });
 
   await section('the work plan plugin', async () => {

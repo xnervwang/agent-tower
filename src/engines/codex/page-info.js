@@ -89,6 +89,7 @@ const KEEP = 500;
 const FILES_KEPT = 8;
 /* The rows of an account part (accountInfo) that say whose account it is, joined into the box's Account row. */
 const ACCOUNT_LABELS = /^(account|sign-in|signed in|email|plan)$/i;
+const { NOT_KNOWN } = require('./account');
 const WORTH = /"(?:turn_context|task_started|token_count)"/;
 const WINDOWS_FILE = 'codex-windows.json';
 /* Where index.js keeps the mode picked for a new conversation, and the config.toml keys that say how Codex asks. */
@@ -428,7 +429,9 @@ function create(api) {
       let r = null;
       try { r = await fn(id); } catch (e) { api.log(`accountInfo for the information box: ${e.message}`); }
       const rows = r && Array.isArray(r.rows) ? r.rows : [];
-      const value = rows.filter((x) => x && ACCOUNT_LABELS.test(String(x.label || '')) && x.value != null && String(x.value)).map((x) => String(x.value)).join(', ');
+      /* A sign-in not known yet names no account. */
+      const value = rows.filter((x) => x && ACCOUNT_LABELS.test(String(x.label || '')) && x.value != null && String(x.value) && String(x.value) !== NOT_KNOWN)
+        .map((x) => String(x.value)).join(', ');
       if (value) return value;
     }
     return '';

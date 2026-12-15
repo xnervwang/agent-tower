@@ -84,19 +84,20 @@ function create(api) {
       /* { models: [{ id, model, displayName, current }] }: `current` for the model `o` names. */
       async persistentModels(o = {}) {
         const { s, model } = await where(o);
-        const acct = await accountOf(s);
+        /* Asked together, so that the model list is the one read shared by every part asking meanwhile. */
+        const [acct, all] = await Promise.all([accountOf(s), models(s)]);
         const requiresAuth = !acct || acct.requiresOpenaiAuth !== false;
         const chatgpt = !!(acct && acct.account && acct.account.type === 'chatgpt');
         if (!requiresAuth || chatgpt) return { models: [] };
-        const list = (await models(s)).filter((m) => !m.hidden && !m.disabledReason && takesPersistent(m));
+        const list = all.filter((m) => !m.hidden && !m.disabledReason && takesPersistent(m));
         return { models: list.map((m) => ({ id: str(m.id), model: str(m.model) || str(m.id), displayName: str(m.displayName) || str(m.model) || str(m.id), current: sameModel(m, model) })) };
       },
       async modelUpgrade(o = {}) {
         const { s, model } = await where(o);
         if (!model) return null;
-        const acct = await accountOf(s);
+        const [acct, all] = await Promise.all([accountOf(s), models(s)]);
         if (!acct || !acct.account || acct.account.type !== 'chatgpt') return null;
-        return upgradeOf(await models(s), model, now());
+        return upgradeOf(all, model, now());
       },
     },
     conversation(conv) {

@@ -121,10 +121,13 @@ function providerOf(config) {
 }
 const providerLine = (p) => (p ? `${p.name}${p.region ? ` · ${p.region}` : ''}` : '');
 
-/* The Sign-in line as Codex's own list block has it: "Not known yet" until Codex has answered, then the kind of sign-in;
+/* What the Sign-in line says before Codex has answered, as Codex's own list block says it. */
+const NOT_KNOWN = 'Not known yet';
+
+/* The Sign-in line as Codex's own list block has it: NOT_KNOWN until Codex has answered, then the kind of sign-in;
    a provider that takes no OpenAI sign-in is named instead. */
 function signInRows(st) {
-  if (!st.read) return [{ label: 'Sign-in', value: 'Not known yet' }];
+  if (!st.read) return [{ label: 'Sign-in', value: NOT_KNOWN }];
   const a = st.account;
   if (!a) {
     if (!st.requiresOpenaiAuth) {
@@ -688,4 +691,4 @@ function create(api) {
   };
 }
 
-module.exports = { create, viewOf, statusOf, usageOf, signInOf, alertOf, limitLabel, limitKey, providerOf, windowName, planName, mergeLimits, RELOAD_MS, DIRTY_MS, PLANS_URL };
+module.exports = { create, viewOf, statusOf, usageOf, signInOf, alertOf, limitLabel, limitKey, providerOf, windowName, planName, mergeLimits, NOT_KNOWN, RELOAD_MS, DIRTY_MS, PLANS_URL };
