@@ -2278,7 +2278,8 @@
       const wrap = el('div', 'code');
       pre.replaceWith(wrap);
       wrap.appendChild(pre);
-      addWrapButton(wrap, wrappedBlocks.has(block++));
+      /* Only Codex's page has a Wrap button; the Claude Code panel's new look has the copy button alone. */
+      if (AGENT === 'Codex') addWrapButton(wrap, wrappedBlocks.has(block++));
       const btn = el('button', 'copy');
       btn.type = 'button';
       btn.title = 'Copy code';
@@ -2287,8 +2288,9 @@
       wrap.appendChild(btn);
       const code = pre.querySelector('code');
       const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
-      /* Codex's page heads a block with its language's name, Plain text without one (X.codeLangName). */
-      const langName = X.codeLangName(lang ? lang[1] : '', AGENT === 'Codex');
+      /* The block's head: its language's name, as Codex's page or the Claude Code panel's new look names it
+         (X.codeLangName). */
+      const langName = X.codeLangName(lang ? lang[1] : '', AGENT === 'Codex', code ? code.textContent : '');
       if (langName) wrap.appendChild(el('span', 'code-lang', langName));
     }
     if (AGENT === 'Codex') wrapTables(target, C.driveSlashes(text));
@@ -2337,9 +2339,10 @@
   /* How far a press of Left or Right scrolls a table. */
   const TABLE_STEP = 40;
 
-  /* A code block's Wrap button, left of its copy button as on the Codex page: pressed, the block's long lines break at
-     the edge of the panel instead of scrolling sideways; pressed again, they scroll. The blocks of `target` that have it
-     pressed (by their place in the reply) stay so when the reply is drawn again, as it is while it streams. */
+  /* A Codex code block's Wrap button, left of its copy button as on the Codex page: pressed, the block's long lines
+     break at the edge of the panel instead of scrolling sideways; pressed again, they scroll. The blocks of `target`
+     that have it pressed (by their place in the reply) stay so when the reply is drawn again, as it is while it
+     streams. */
   function wrappedCodeBlocks(target) {
     const on = new Set();
     target.querySelectorAll('.code').forEach((c, i) => { if (c.classList.contains('wrapped')) on.add(i); });
@@ -4890,16 +4893,20 @@
     if (!host.acts) {
       host.acts = el('div', 'reply-acts');
       host.copyBtn = actButton('reply-copy', 'copy', REPLY_COPY);
-      host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
-      host.moreBtn.setAttribute('aria-haspopup', 'menu');
-      host.moreBtn.setAttribute('aria-expanded', 'false');
-      host.acts.append(host.copyBtn, host.moreBtn);
-      /* A Codex conversation's list has no bookmarks, as Codex Plus's has none, so its replies have no Bookmark. */
-      if (AGENT !== 'Codex') {
+      host.acts.append(host.copyBtn);
+      /* A Codex conversation's replies have Codex's … menu and Branch in new chat. Its list has no bookmarks, as Codex
+         Plus's has none, so they have no Bookmark; the others have Copy and Bookmark only, as the Claude Code panel's,
+         and fork from your messages. */
+      if (AGENT === 'Codex') {
+        host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
+        host.moreBtn.setAttribute('aria-haspopup', 'menu');
+        host.moreBtn.setAttribute('aria-expanded', 'false');
+        host.acts.append(host.moreBtn);
+        addBranchButton(host);
+      } else {
         host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
         host.acts.append(host.markBtn);
       }
-      addBranchButton(host);
       host.el.appendChild(host.acts);
     }
     if (host.markBtn) paintMark(host);
@@ -4975,10 +4982,10 @@
     if (copyMenu && !copyMenu.hidden && !copyMenu.contains(e.target) && e.target !== copyMenu.btn && !(copyMenu.btn && copyMenu.btn.contains(e.target))) closeCopyMenu();
   }, true);
 
-  /* Fork from here under a reply, as the Codex page's Branch in new chat: a new conversation with everything up to the
-     reply. Under the latest reply that is the whole conversation (/fork); under an earlier one it is the conversation
-     before the next message of yours, with the message box left empty. Shown while the conversation is idle and its
-     agent can make that copy (X.replyForks). */
+  /* Branch in new chat under a Codex conversation's reply: a new conversation with everything up to the reply, through
+     the reply's turn (T.branchTurns). Where its agent cannot branch a turn, Fork from here: under the latest reply the
+     whole conversation (/fork), under an earlier one the conversation before the next message of yours, with the
+     message box left empty (X.replyForks). Shown while the conversation is idle and the copy can be made. */
   function addBranchButton(host) {
     host.branchBtn = actButton('reply-branch', 'repo-forked', X.BRANCH_TITLE);
     host.branchBtn.hidden = true;

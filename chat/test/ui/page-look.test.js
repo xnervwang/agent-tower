@@ -6,7 +6,7 @@
 /*
  * Tests for what the chat page shows as the Claude Code panel does: a failed command's exit code, a long output folded
  * to its first and last lines, a file named with its folder, a call's input as name and value lines, Copy and Bookmark
- * under a reply, and the bookmarks listed with the user's messages.
+ * under a reply, a reply's time and figures before its words, and the bookmarks listed with the user's messages.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -104,6 +104,23 @@ test('a reply has Copy and Bookmark under it once its turn has ended, and a book
   assert.deepEqual(C.outlineRows(items, new Set(['i2'])).map((r) => [r.kind, r.label]), [['user', 'hi'], ['bookmark', 'Why it failed']]);
   assert.deepEqual(C.outlineRows(items).map((r) => r.kind), ['user'], 'no bookmarks, no rows for replies');
   assert.deepEqual(C.outlineRows(items, ['i3']).map((r) => r.kind), ['user', 'bookmark'], 'an array works too');
+});
+
+test("on a Claude Code or OpenCode page a reply's time, and the turn's figures on its last, come first on its first line of words", () => {
+  const block = CSS.slice(CSS.indexOf('\nbody:not([data-agent="Codex"]) .msg.reply.tl {'));
+  assert.match(block, /^\nbody:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl \{\n  padding: 10px 0 8px;\n\}/, 'no grid putting them at the end of the Copy and Bookmark line');
+  assert.match(block, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.meta \{\n  float: left;\n  display: block;\n  height: 19\.5px;\n  margin: var\(--meta-drop, 0px\) 6px 0 0;\n  line-height: 19\.5px;\n\}/,
+    "before the words, on the line of a paragraph, one line high so that the paragraph's second line starts at the edge");
+  for (const [h, em] of [['h1', '0.54em'], ['h2', '0.46em'], ['h3', '0.1em']]) {
+    assert.ok(block.includes(`body:not([data-agent="Codex"]) .msg.reply.tl:has(> .md > ${h}:first-child) {\n  --meta-drop: ${em};\n}`), `on the baseline of an ${h}`);
+  }
+  assert.match(block, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.md > :first-child:not\(p, h1, h2, h3, h4, h5, h6\),\nbody:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.md > p:first-child:has\(> img, > \.image-missing\) \{\n  clear: left;/,
+    'a list, table, code block, image or the box in an image\'s place starts under them');
+  assert.match(block, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.reply-acts \{\n  clear: left;\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
+  assert.match(block, /@container \(max-width: 600px\) \{\n  body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.meta \{\n    float: none;\n    height: auto;\n    margin: 0;/, 'a narrow log gives them a line of their own, as tall as they wrap');
+  assert.doesNotMatch(block.slice(0, block.indexOf('/* A call\'s row')), /:not\(:has\(> \.reply-acts\)\) > \.meta/, 'a reply in the middle of its turn shows its time too');
+  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time \} = metaRow\(\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.body = el\('div', 'md'\);\n\s*entry\.el\.append\(meta, entry\.body\);/,
+    'the time comes before the words in the row');
 });
 
 test('an answered request leaves no row once its call has a row of its own', () => {

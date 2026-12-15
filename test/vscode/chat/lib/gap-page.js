@@ -106,11 +106,13 @@ async function run(t) {
       "a write's row counts its lines and a long one says how many lines it leaves out; a patch's row shows its added lines", { write, patch });
     /* The first turn's reply follows your message; in the edit turn the open boxes are followed by a call, and the
        last one by the reply. */
-    /* A reply has no dot in the Claude Code panel's new look: its words are measured. */
+    /* A reply has no dot in the Claude Code panel's new look: its first line is measured, its words with its time
+       before them, or in a narrow log its time on a line of its own above them. */
     const gaps = await chat.evaluate(() => {
       const dot = (e) => e.getBoundingClientRect().top + (parseFloat(getComputedStyle(e, '::before').top) || 0) + 3.5;
       const box = (e) => e.querySelector('.tool-body').getBoundingClientRect().bottom;
-      const words = (e) => e.querySelector(':scope > .md').getBoundingClientRect().top;
+      const words = (e) => { const m = e.querySelector(':scope > .meta'); const top = e.querySelector(':scope > .md').getBoundingClientRect().top;
+        return m && m.getClientRects().length ? Math.min(top, m.getBoundingClientRect().top) : top; };
       const u = document.querySelector('#log .msg.user'), first = u && u.nextElementSibling;
       const open = [...document.querySelectorAll('#log .tool.open:not(.has-prompt)')].filter((e) => !e.querySelector('.tool-diff').hidden);
       const a = open[0], b = a && a.nextElementSibling, z = open[open.length - 1], after = z && z.nextElementSibling;
@@ -120,7 +122,7 @@ async function run(t) {
     });
     const near = (v, want, by = 1.5) => v !== null && Math.abs(v - want) <= by;
     check(near(gaps.userToWords, 18, 2) && near(gaps.boxToCall, 26.5) && near(gaps.boxToWords, 30, 2) && gaps.replyDot === 'none',
-      "as in the Claude Code panel's new look, a reply's words, without a dot, are 18px below your message's box and 30px below an open call's box, and a call's dot is 26.5px below an open call's box", gaps);
+      "as in the Claude Code panel's new look, a reply's first line, without a dot, is 18px below your message's box and 30px below an open call's box, and a call's dot is 26.5px below an open call's box", gaps);
   }
   const diffBtn = await chat.evaluate(() => document.querySelectorAll('#log .permission button.diff:not([hidden])').length);
   if (real) check(diffBtn >= 1, 'the answered permission request keeps its View diff button', diffBtn);
@@ -417,7 +419,7 @@ async function run(t) {
   check(!!bySetting && !!resetOff, 'agentTower.chat.focusView set to true turns Focus view on in the open chat page, and reset it is off again', { bySetting, resetOff });
 
   // G8b. With an editor beside it the log is narrow, and the time of each message takes a line of its own, so that the
-  //      text keeps one left edge. A reply's time has a line of its own at any width (chat/media/chat.css).
+  //      text keeps one left edge; in a wide log a reply's time comes first on its first line (chat/media/chat.css).
   const metaOf = () => chat.evaluate(() => { const r = document.querySelector('#log .msg.reply .meta'); const u = document.querySelector('#log .msg.user .meta');
     const l = document.getElementById('log'); return { width: l.clientWidth, reply: r && getComputedStyle(r).float, user: u && getComputedStyle(u).float }; });
   const wide = await metaOf();
@@ -425,8 +427,8 @@ async function run(t) {
     await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Beside, preview: false }); return true;`);
   chat = await frameWith(page, '#input', 20000);
   const narrow = chat ? await until(async () => { const m = await metaOf(); return m.width <= 600 && m.reply === 'none' ? m : null; }, 10000) : null;
-  check(wide.reply === 'none' && wide.user === 'left' && !!narrow && narrow.user === 'none',
-    "in a wide log your message's time sits before its text, a reply's on a line of its own; with an editor beside the chat the log is narrow and your message's time takes a line of its own too", { wide, narrow });
+  check(wide.reply === 'left' && wide.user === 'left' && !!narrow && narrow.user === 'none',
+    "in a wide log your message's time and a reply's sit before their text; with an editor beside the chat the log is narrow and both take a line of their own", { wide, narrow });
   if (chat) {
     await toUser(3);
     await picture('g08-narrow-dark', { features: ['narrow log'], part: EDITOR,
