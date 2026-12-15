@@ -36,7 +36,7 @@ If the rebuilt `.vsix` changes a view's `when` clause, quit VS Code and open it 
 
 ## Screenshots
 
-`test/vscode/readme-shots.js` takes the [handbook](docs/README.md) screenshots in `images/shots/`. It opens a separate copy of VS Code with Claude Code Plus and Codex Plus from the marketplace and the Agent Tower `.vsix` you supply. It copies the demo conversations from the demo pack (below) into a throwaway home folder. The script's header lists its requirements.
+`test/vscode/readme-shots.js` takes the [handbook](docs/README.md) screenshots in `images/shots/`. It opens a separate copy of VS Code with the Claude Code and Codex extensions from the marketplace and the Agent Tower `.vsix` you supply. It copies the demo conversations from the demo pack (below) into a throwaway home folder. The script's header lists its requirements.
 
 The demo pack contains a demo project and the Claude Code and Codex conversations listed in its `pack.json`. To take the screenshots, run:
 
