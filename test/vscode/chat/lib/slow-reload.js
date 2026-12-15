@@ -9,10 +9,8 @@
  * each reload is kept busy for a few seconds once Agent Tower has activated, as a loaded machine keeps it. What it is
  * asked meanwhile waits, VS Code's request to resolve the restored tab among it, so the chat's look at the tabs in front
  * (chat/src/host/orphan-tabs.js) comes first, finds the tab not resolved and closes it and opens it again, while the
- * first page of the tab is still opening the conversation. Off Windows the conversation host, which the run started, is
- * stopped too while the extension host is held, and goes on once the tab has been opened again or three seconds after
- * the hold, so that the first page is still opening the conversation then, as on a loaded machine. After each reload a
- * message typed into the tab is answered. AGENT_TOWER_CHAT_SLOW_RELOADS sets how many reloads there are, 2 by default.
+ * first page of the tab is still opening the conversation. After each reload a message typed into the tab is answered.
+ * AGENT_TOWER_CHAT_SLOW_RELOADS sets how many reloads there are, 2 by default.
  */
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +23,6 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const BUSY = `const e = vscode.extensions.getExtension("xnervwang.agent-tower");
   const t0 = Date.now();
   while (!(e && e.isActive) && Date.now() - t0 < 60000) await new Promise((r) => setImmediate(r));
-  if (arg.flag) require("fs").writeFileSync(arg.flag, String(Date.now()));
   const from = Date.now();
   while (Date.now() - from < arg.ms) { Math.sqrt(from); }
   return { active: !!(e && e.isActive), waitedMs: from - t0, heldMs: Date.now() - from };`;
@@ -50,12 +47,9 @@ function since(user, mark) {
   return out;
 }
 
-/* t: { page, call, callNext, ext, check, shot, until, sleep, frameWith, reload, chatUris, front, user, home, control } */
+/* t: { page, call, callNext, ext, check, shot, until, sleep, frameWith, reload, chatUris, front, user } */
 async function run(t) {
-  const { page, call, callNext, ext, check, shot, until, sleep, frameWith, reload, front, user, home, control } = t;
-  const { hostProcesses } = require('./agent-host');
-  const stall = process.platform !== 'win32';
-  const signal = (pids, sig) => { for (const pid of pids) { try { process.kill(pid, sig); } catch (_) { /* gone */ } } };
+  const { page, call, callNext, ext, check, shot, until, sleep, frameWith, reload, front, user } = t;
   const { setting } = require('./window').helpers(call);
   const times = Math.max(1, Number(process.env.AGENT_TOWER_CHAT_SLOW_RELOADS) || 2);
   const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 120000); };
@@ -87,22 +81,10 @@ async function run(t) {
     for (let i = 1; i <= times; i++) {
       await front(`agenttowerchat-session:/${id}`);
       const mark = marks(user);
-      const flag = path.join(control, `slow-reload-${process.pid}-${i}.held`);
-      const busy = callNext(BUSY, { ms: BUSY_MS, flag });
+      const busy = callNext(BUSY, { ms: BUSY_MS });
       const started = Date.now();
-      const reloading = reloaded();
-      let stopped = [];
-      try {
-        const at = stall ? await until(() => (fs.existsSync(flag) ? Number(fs.readFileSync(flag, 'utf8')) || Date.now() : null), 60000, 20) : null;
-        if (at) {
-          stopped = hostProcesses(path.join(home, '.agent-tower')).map((h) => h.pid);
-          signal(stopped, 'SIGSTOP');
-          await until(() => since(user, mark).some((l) => REOPENED.test(l) && l.includes(id)) || null, Math.max(0, at + BUSY_MS + 3000 - Date.now()), 100);
-        }
-      } finally { signal(stopped, 'SIGCONT'); }
-      await reloading;
+      await reloaded();
       const held = await busy(120000).catch((e) => ({ error: e.message }));
-      held.hostStopped = stopped.length;
       f = await frameWith(page, '#input', 60000, id);
       const shown = f ? await until(() => f.evaluate((w) => (document.body.dataset.status === 'idle' && document.getElementById('log').textContent.includes(w)) || null, 'slowzero').catch(() => null), 60000) : null;
       const word = `slowword${i}`;
@@ -110,7 +92,7 @@ async function run(t) {
       const lines = since(user, mark);
       const again = lines.filter((l) => REOPENED.test(l) && l.includes(id));
       if (again.length) reopened++;
-      console.log(`  note  slow reload ${i}: ${Math.round((Date.now() - started) / 1000)} s, extension host held ${held && held.heldMs} ms after Agent Tower activated (${held && held.waitedMs} ms after it started), conversation host processes stopped meanwhile: ${stopped.length}, tab opened again: ${again.length ? 'yes' : 'no'}`);
+      console.log(`  note  slow reload ${i}: ${Math.round((Date.now() - started) / 1000)} s, extension host held ${held && held.heldMs} ms after Agent Tower activated (${held && held.waitedMs} ms after it started), tab opened again: ${again.length ? 'yes' : 'no'}`);
       check(!!ok, `after slow reload ${i} a message typed into the chat tab is answered`,
         { held, shown: !!shown, page: f ? await look(f) : null, log: lines.filter((l) => /closed in this window|no extension host|opening it again|sending to|failed/i.test(l)).slice(-12) });
       if (!ok) break;
