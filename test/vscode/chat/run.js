@@ -744,8 +744,15 @@ async function main() {
       check(dimmed.empty && dimmed.opacity < 1 && !!lit && lit.opacity === 1 && !!dimAgain && dimAgain.opacity < 1,
         'the send button starts dimmed, lights up once something is typed and dims again when the box is emptied', { dimmed, lit, dimAgain });
       const hostPid = await ext('return process.pid;');
-      const ownEntry = path.join(plansDir, 'windows', `${hostPid}.json`);
-      const paged = await until(() => { try { const e = JSON.parse(fs.readFileSync(ownEntry, 'utf8')); return typeof e.pageAt === 'number' && Date.now() - e.pageAt < 60000 ? e.pageAt : null; } catch (_) { return null; } }, 40000);
+      /* The entry is <pid>-<machine>.json, the machine named for the extension host's pid domain. */
+      const ownEntry = path.join(plansDir, 'windows');
+      const paged = await until(() => {
+        try {
+          const name = fs.readdirSync(ownEntry).find((n) => n.startsWith(`${hostPid}-`) && n.endsWith('.json'));
+          const e = name ? JSON.parse(fs.readFileSync(path.join(ownEntry, name), 'utf8')) : null;
+          return e && typeof e.pageAt === 'number' && Date.now() - e.pageAt < 60000 ? e.pageAt : null;
+        } catch (_) { return null; }
+      }, 40000);
       check(!!paged, 'with a chat page open, the window entry for Agent Tower gets a pageAt less than a minute old', { ownEntry, paged });
     }
     await shot('02-new-conversation', { features: ['new conversation', 'chat editor tab', 'send button dimmed while empty'],

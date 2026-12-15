@@ -140,9 +140,46 @@ function notesOn(snap = settingsNow(), { sessionID = '', compacted = false } = {
     : n === SKILL_NOTE ? compacted || skillSearchOn(given, sessionID) : true));
 }
 
-/* How Python is started: launcher.json beside the scripts (the full path of the Python the extension found), else
- * python3. */
+/*
+ * This machine's name for its Python record in the scripts' pythons/ folder. Several machines can share one home
+ * folder (a home on NFS), and with it the scripts folder, while each has its own Python, so the extension of each
+ * machine writes a record of its own (src/workplan writeLauncher()). The name is made of the machine's pid domain as
+ * Agent Tower's chat/src/claude-workplan/pythons.js machineName() and the scripts' proc_alive.py machine_name() make
+ * it, from src/engines/claude/machine.js pidDomain(): this file is copied alone, so it cannot load them. On Linux the
+ * machine id and the pid namespace ("linux:<id>:pid:[<inode>]" becomes linux-<id>-<inode>), without a machine id the
+ * host name in its place (linux-host-<host name>-<inode>), elsewhere the platform and the host name in lower case;
+ * then every character but a letter, a digit, '.', '_' and '-' is made '_'. AGENT_WORK_PLAN_PID_DOMAIN, when set, is
+ * the domain.
+ */
+let probed = '';
+function machineName() {
+  let d = process.env.AGENT_WORK_PLAN_PID_DOMAIN || probed;
+  if (!d && process.platform === 'linux') {
+    let id = '';
+    for (const f of ['/etc/machine-id', '/var/lib/dbus/machine-id']) {
+      try { id = String(fs.readFileSync(f, 'utf8')).trim(); } catch (_) { id = ''; }
+      if (/^[0-9a-f]{32}$/i.test(id)) break;
+      id = '';
+    }
+    let ns = '';
+    try { ns = String(fs.readlinkSync('/proc/self/ns/pid')); } catch (_) { ns = ''; }
+    d = id ? `linux:${id}:${ns}` : `linux-host:${os.hostname()}:${ns}`;
+    probed = d;
+  } else if (!d) probed = d = `${process.platform}:${String(os.hostname() || '').toLowerCase()}`;
+  const m = /^(linux|linux-host):(.*):pid:\[(\d+)\]$/.exec(d);
+  return (m ? `${m[1]}-${m[2]}-${m[3]}` : d).replace(/:/g, '-').replace(/[^A-Za-z0-9._-]/g, '_');
+}
+
+/* How Python is started, as a list of words, or null when this machine has none: the first line of this machine's
+ * record in pythons/ beside the scripts (the command for the Python this machine's extension found; an empty record says
+ * it found none), else launcher.json there (written by earlier builds), else python3. */
 function launcher(dir) {
+  let record = null;
+  try { record = fs.readFileSync(path.join(dir, 'pythons', machineName()), 'utf8'); } catch (_) { record = null; }
+  if (record !== null) {
+    const first = record.replace(/\r/g, '').split('\n')[0];
+    return first ? [first] : null;
+  }
   try {
     const words = JSON.parse(fs.readFileSync(path.join(dir, 'launcher.json'), 'utf8')).row;
     if (Array.isArray(words) && words.length && words.every((w) => typeof w === 'string' && w)) return words;
@@ -160,6 +197,7 @@ function runScript(script, args, input, { timeout = PYTHON_TIMEOUT_MS, signal = 
   const file = dir ? path.join(dir, script) : '';
   if (!file || !fs.existsSync(file)) return Promise.resolve({ missing: MISSING_SCRIPTS });
   const words = launcher(dir);
+  if (!words) return Promise.resolve({ missing: MISSING_PYTHON });
   const env = { ...process.env, AGENT_TOWER_CHAT_PLAN_TOOLS: 'tools', PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' };
   return new Promise((resolve) => {
     let child;

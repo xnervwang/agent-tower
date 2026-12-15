@@ -97,14 +97,22 @@ print(json.dumps(sorted(s[1] for s in guard.sessions())))`;
     'a window entry of another machine is open while it is fresh, whatever its pid does here; this machine\'s also needs its process');
 
   /* The conversation host's record. */
-  const host = (more) => fs.writeFileSync(path.join(home, 'host-modules.json'), JSON.stringify({ format: 1, by: 'host', pid: process.pid, start: '1', at: now, ...more }));
+  const owner = require(path.join(root, 'src', 'agent-host', 'owner.js'));
+  const record = (domain) => owner.fileOf(home, domain);
+  const host = (file, more) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ format: 1, by: 'host', pid: process.pid, start: '1', at: now, ...more }));
+  };
   const runs = () => py(`import messaging\nprint(json.dumps(messaging.taker_runs(${JSON.stringify(home)})))`);
-  host({ domain: THERE });
+  host(record(THERE), { domain: THERE });
   const there = runs();
-  host({ domain: HERE });
+  host(record(HERE), { domain: THERE });
+  const named = runs();
+  host(record(HERE), { domain: HERE });
   const here = runs();
-  host({});
-  eq([there, here, runs()], [false, true, true], 'a conversation host of another machine does not take this machine\'s requests; one of this machine, or one with no domain, as before');
+  host(record(HERE), {});
+  eq([there, named, here, runs()], [false, false, true, true],
+    'a conversation host of another machine, in its own record or in this one\'s, does not take this machine\'s requests; one of this machine, or one with no domain in this machine\'s record, as before');
 
   /* The record of a conversation's background work names the pid domain beside the pid. */
   const out = cp.spawnSync(python, ['-B', path.join(hooks, 'record-background.py'), data], { encoding: 'utf8',

@@ -12,9 +12,15 @@
  * reported in, is older than NO_PAGE_MS is a window with nothing on the screen: an extension host whose computer slept
  * or lost its connection lives on for a while after a new window took over. Entries from older builds have no `pageAt`
  * and count as shown.
+ *
+ * On a home folder that several machines share, an entry can be another machine's window: its `domain` (its pid domain)
+ * is not this one's, and its file is named for that machine (window-entries.js fileName()). Its pid names nothing here,
+ * so only its time says whether it is open; it is listed with its `domain`, and it never names this process's window.
  */
 const fs = require('fs');
 const path = require('path');
+const { fileName, checkable } = require('../chat/src/shared/window-entries');
+const { ownDomain } = require('../chat/src/claude-workplan/pythons');
 
 const WINDOWS_DIR = 'windows';
 const STALE_MS = 120000;
@@ -23,13 +29,18 @@ const NO_PAGE_MS = 5 * 60000;
 const alivePid = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const drawn = (d, now) => !(typeof d.pageAt === 'number' && now - d.pageAt > NO_PAGE_MS);
 
-const readEntry = (planDir, pid) => {
-  try { const d = JSON.parse(fs.readFileSync(path.join(planDir, WINDOWS_DIR, `${pid}.json`), 'utf8')); return d && typeof d === 'object' ? d : null; } catch (_) { return null; }
+const ENTRY = /^(\d+)(?:-[A-Za-z0-9._-]+)?\.json$/;
+/* The entry of this machine's window `pid`: named for this machine's domain, or as an older build named it. */
+const readEntry = (planDir, pid, domain) => {
+  for (const name of [fileName(pid, domain), fileName(pid, '')]) {
+    try { const d = JSON.parse(fs.readFileSync(path.join(planDir, WINDOWS_DIR, name), 'utf8')); if (d && typeof d === 'object') return d; } catch (_) { /* the other name */ }
+  }
+  return null;
 };
 
-function drawnHere(planDir, { pid = process.pid, now = Date.now() } = {}) {
+function drawnHere(planDir, { pid = process.pid, domain = ownDomain(), now = Date.now() } = {}) {
   if (!planDir) return true;
-  const d = readEntry(planDir, pid);
+  const d = readEntry(planDir, pid, domain);
   return !d || drawn(d, now);
 }
 
@@ -38,13 +49,13 @@ function drawnHere(planDir, { pid = process.pid, now = Date.now() } = {}) {
  * entry is current and has a later `pageAt`, or none. An entry has no `pageAt` when an older build wrote it, and
  * before any page of the source has reported in, as in a window that has just taken over.
  */
-function seenLater(planDir, pids, { pid = process.pid, now = Date.now(), alive = alivePid } = {}) {
+function seenLater(planDir, pids, { pid = process.pid, domain = ownDomain(), now = Date.now(), alive = alivePid } = {}) {
   if (!planDir || !Array.isArray(pids) || !pids.length) return false;
-  const own = readEntry(planDir, pid);
+  const own = readEntry(planDir, pid, domain);
   const mine = own && typeof own.pageAt === 'number' ? own.pageAt : Infinity;
   for (const p of pids) {
     if (p === pid) continue;
-    const d = readEntry(planDir, p);
+    const d = readEntry(planDir, p, domain);
     if (!d || !(now - d.at < STALE_MS) || !alive(p)) continue;
     if (typeof d.pageAt !== 'number' || d.pageAt > mine) return true;
   }
@@ -56,7 +67,7 @@ function seenLater(planDir, pids, { pid = process.pid, now = Date.now(), alive =
  * other than this process that show it. The map's `names` is pid -> name of every window whose entry is current, this
  * process's among them, for telling which window an extension host belongs to.
  */
-function elsewhere(dirs, { self = process.pid, now = Date.now(), alive = alivePid } = {}) {
+function elsewhere(dirs, { self = process.pid, domain = ownDomain(), now = Date.now(), alive = alivePid } = {}) {
   const out = new Map();
   const names = new Map();
   out.names = names;
@@ -64,20 +75,23 @@ function elsewhere(dirs, { self = process.pid, now = Date.now(), alive = alivePi
     if (!planDir) continue;
     const dir = path.join(planDir, WINDOWS_DIR);
     let files = [];
-    try { files = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { continue; }
+    try { files = fs.readdirSync(dir).filter((n) => ENTRY.test(n)); } catch (_) { continue; }
     for (const n of files) {
-      const pid = Number(n.slice(0, -5));
       let d;
       try { d = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { continue; }
-      if (!d || typeof d !== 'object' || !(now - d.at < STALE_MS) || !alive(pid)) continue;
-      const where = { pid, name: typeof d.name === 'string' ? d.name.slice(0, 120) : '' };
-      if (!names.has(pid) || (!names.get(pid) && where.name)) names.set(pid, where.name);
-      if (pid === self || !Array.isArray(d.sessions) || !drawn(d, now)) continue;
+      if (!d || typeof d !== 'object') continue;
+      const pid = Number.isInteger(d.pid) && d.pid > 0 ? d.pid : Number(ENTRY.exec(n)[1]);
+      const theirs = typeof d.domain === 'string' ? d.domain : '';
+      const local = checkable(theirs, domain);
+      if (!(now - d.at < STALE_MS) || (local && !alive(pid))) continue;
+      const where = Object.assign({ pid, name: typeof d.name === 'string' ? d.name.slice(0, 120) : '' }, local ? {} : { domain: theirs });
+      if (local && (!names.has(pid) || (!names.get(pid) && where.name))) names.set(pid, where.name);
+      if ((local && pid === self) || !Array.isArray(d.sessions) || !drawn(d, now)) continue;
       for (const id of d.sessions) {
         if (typeof id !== 'string' || !id) continue;
         const k = JSON.stringify([String(sourceId), id]);
         if (!out.has(k)) out.set(k, []);
-        if (!out.get(k).some((w) => w.pid === pid)) out.get(k).push(where);
+        if (!out.get(k).some((w) => w.pid === pid && (w.domain || '') === (where.domain || ''))) out.get(k).push(where);
       }
     }
   }

@@ -166,15 +166,16 @@ def clear():
     for d in (folder, attention):
         for n in (os.listdir(d) if os.path.isdir(d) else []):
             os.remove(os.path.join(d, n))
-    if os.path.exists(os.path.join(home, M.HOST_RECORD)):
-        os.remove(os.path.join(home, M.HOST_RECORD))
+    if os.path.exists(M.host_record(home)):
+        os.remove(M.host_record(home))
 
 def window_at(at):
     os.makedirs(attention, exist_ok=True)
     C.write_atomic(os.path.join(attention, 'w1.json'), json.dumps({'format': 1, 'at': at, 'items': []}))
 
 def host(pid):
-    C.write_atomic(os.path.join(home, M.HOST_RECORD), json.dumps({'format': 1, 'by': 'host', 'pid': pid, 'instanceId': 'x', 'at': 0}))
+    os.makedirs(os.path.dirname(M.host_record(home)), exist_ok=True)
+    C.write_atomic(M.host_record(home), json.dumps({'format': 1, 'by': 'host', 'pid': pid, 'instanceId': 'x', 'at': 0}))
 
 def late_window(after, answer):
     def run():
@@ -233,8 +234,8 @@ print(json.dumps(out))`, [home]);
     const k = py('codex', `
 import json
 import messaging as M
-print(json.dumps([M.MESSAGE_WAIT, M.MESSAGE_CLAIMED_WAIT, M.MESSAGE_LIVE_WAIT, M.ATTENTION_DIR, M.ATTENTION_STALE, M.HOST_RECORD]))`);
-    eq([k[2] * 1000 < messages.LATE_MS, k[0] < k[2] && k[2] <= k[0] + k[1], k[3] === attention.ATTENTION_DIR, k[4] * 1000 === attention.STALE_MS, k[5] === owner.NAME],
+print(json.dumps([M.MESSAGE_WAIT, M.MESSAGE_CLAIMED_WAIT, M.MESSAGE_LIVE_WAIT, M.ATTENTION_DIR, M.ATTENTION_STALE, M.HOST_DIR]))`);
+    eq([k[2] * 1000 < messages.LATE_MS, k[0] < k[2] && k[2] <= k[0] + k[1], k[3] === attention.ATTENTION_DIR, k[4] * 1000 === attention.STALE_MS, k[5] === owner.DIR],
       [true, true, true, true, true],
       'the core drops a request only after the longest the Python waits for it to be taken, which stays within the whole wait, and the Python reads the attention files and the host record by the core\'s names and age');
   }

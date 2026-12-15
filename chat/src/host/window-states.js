@@ -13,14 +13,22 @@
  * should not hold one; see src/host/locks.js) is taken from this window's file if it is there, otherwise from the
  * newest file.
  *
- *   { format: 1, pid, at, conversations: [...] }
+ *   { format: 1, pid, domain, at, conversations: [...] }
+ *
+ * Machines that share a home folder (a home on NFS) share this folder, and a pid names a process only on the machine
+ * that wrote it. So a window also writes its pid domain (`domain`, src/engines/claude/machine.js) and names its file
+ * <pid>-<machine>.json as shared/host/window-entries.js fileName() does. A reader checks the pid of a file of its own
+ * domain, or of one without a domain (written by an earlier build), and neither removes nor skips one of another
+ * domain: nothing here can tell that window has gone, and that machine's own windows remove its file once it has.
  */
 const fs = require('fs');
 const path = require('path');
+const { fileName, checkable } = require('../shared/window-entries');
+const { ownDomain } = require('../claude-workplan/pythons');
 
 const FORMAT = 1;
 const MAX_FILE = 4 * 1024 * 1024;
-const NAME = /^(\d+)\.json$/;
+const NAME = /^(\d+)(?:-[A-Za-z0-9._-]+)?\.json$/;
 
 function processAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; }
@@ -30,14 +38,15 @@ function processAlive(pid) {
  * deps:
  *   dir                    the folder of the window files
  *   list()                 this window's conversations now
- *   pid, alive(pid), now(), log(line)   optional
+ *   pid, domain, alive(pid), now(), log(line)   optional; `domain` is this machine's pid domain
  */
 function createWindowStates(deps) {
   const pid = deps.pid || process.pid;
+  const domain = deps.domain || ownDomain();
   const alive = deps.alive || processAlive;
   const now = deps.now || Date.now;
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
-  const own = path.join(deps.dir, `${pid}.json`);
+  const own = path.join(deps.dir, fileName(pid, domain));
   let written = '';
   let closed = false;
 
@@ -53,7 +62,7 @@ function createWindowStates(deps) {
       } else {
         fs.mkdirSync(deps.dir, { recursive: true, mode: 0o700 });
         const tmp = `${own}.${process.pid}.tmp`;
-        fs.writeFileSync(tmp, JSON.stringify({ format: FORMAT, pid, at: now(), conversations: list }), { mode: 0o600 });
+        fs.writeFileSync(tmp, JSON.stringify({ format: FORMAT, pid, domain, at: now(), conversations: list }), { mode: 0o600 });
         fs.renameSync(tmp, own);
       }
       written = key;
@@ -73,20 +82,23 @@ function createWindowStates(deps) {
     for (const name of names) {
       const m = NAME.exec(name);
       if (!m) continue;
-      const owner = Number(m[1]);
-      if (owner === pid) continue;
       const file = path.join(deps.dir, name);
-      if (!alive(owner)) {
-        try { fs.unlinkSync(file); } catch (_) { /* another reader took it */ }
-        continue;
-      }
+      let v = null;
       try {
         const st = fs.statSync(file);
         if (!st.isFile() || st.size > MAX_FILE) continue;
-        const v = JSON.parse(fs.readFileSync(file, 'utf8'));
-        if (!v || v.format !== FORMAT || !Array.isArray(v.conversations)) continue;
-        others.push({ at: Number(v.at) || 0, conversations: v.conversations });
-      } catch (_) { /* half written or not ours */ }
+        v = JSON.parse(fs.readFileSync(file, 'utf8'));
+      } catch (_) { v = null; }
+      const theirs = v && typeof v === 'object' && typeof v.domain === 'string' ? v.domain : '';
+      const owner = v && typeof v === 'object' && Number.isInteger(v.pid) && v.pid > 0 ? v.pid : Number(m[1]);
+      const local = checkable(theirs, domain);
+      if (local && owner === pid) continue;
+      if (local && !alive(owner)) {
+        try { fs.unlinkSync(file); } catch (_) { /* another reader took it */ }
+        continue;
+      }
+      if (!v || v.format !== FORMAT || !Array.isArray(v.conversations)) continue;
+      others.push({ at: Number(v.at) || 0, conversations: v.conversations });
     }
     others.sort((a, b) => b.at - a.at);
     const out = [];

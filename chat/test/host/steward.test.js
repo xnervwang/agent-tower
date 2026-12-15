@@ -47,11 +47,13 @@ test('window files: this window writes what it has open, reads the other running
   const dir = tmp();
   try {
     let mine = [row(A, { title: 'Mine' })];
-    const me = createWindowStates({ dir, pid: 100, alive: (p) => p === 200 || p === 100, list: () => mine, now: () => 5 });
+    const domain = 'linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]';
+    const own = '100-linux-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-4026531836.json';
+    const me = createWindowStates({ dir, pid: 100, domain, alive: (p) => p === 200 || p === 100, list: () => mine, now: () => 5 });
     assert.strictEqual(me.write(), true);
     assert.strictEqual(me.write(), false, 'unchanged, not written again');
-    const file = JSON.parse(fs.readFileSync(path.join(dir, '100.json'), 'utf8'));
-    assert.deepStrictEqual(file, { format: 1, pid: 100, at: 5, conversations: mine });
+    const file = JSON.parse(fs.readFileSync(path.join(dir, own), 'utf8'));
+    assert.deepStrictEqual(file, { format: 1, pid: 100, domain, at: 5, conversations: mine });
     fs.writeFileSync(path.join(dir, '200.json'), JSON.stringify({ format: 1, pid: 200, at: 9, conversations: [row(B, { title: 'Other window', activity: 'waiting', state: 'prompt', waitingFor: { kind: 'permission', tool: 'bash' } }), row(A, { title: 'Stale copy' })] }));
     fs.writeFileSync(path.join(dir, '300.json'), JSON.stringify({ format: 1, pid: 300, at: 1, conversations: [row('ses_gonewindow0000000000')] }));
     fs.writeFileSync(path.join(dir, '400.json'), '{ half');
@@ -62,11 +64,11 @@ test('window files: this window writes what it has open, reads the other running
     assert.ok(!fs.existsSync(path.join(dir, '300.json')), 'a window that is not running any more is removed');
     mine = [];
     assert.strictEqual(me.write(), true);
-    assert.ok(!fs.existsSync(path.join(dir, '100.json')), 'nothing open, no file');
+    assert.ok(!fs.existsSync(path.join(dir, own)), 'nothing open, no file');
     mine = [row(A)];
     me.write();
     me.dispose();
-    assert.ok(!fs.existsSync(path.join(dir, '100.json')), 'a window going away takes its file');
+    assert.ok(!fs.existsSync(path.join(dir, own)), 'a window going away takes its file');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
