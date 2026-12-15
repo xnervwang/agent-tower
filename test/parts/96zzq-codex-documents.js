@@ -128,6 +128,20 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     } finally { await engine.dispose(); }
   });
 
+  await section('a notice while a message\'s documents are written', async () => {
+    const { NOTICE_HEAD } = require(path.join(dir, 'conversation.js'));
+    const engine = engineWith();
+    try {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      const sending = conv.send('With a file.', { documents: [DOCS[0]] });
+      const early = await conv.sendNotice(`${NOTICE_HEAD} too soon.`);
+      await sending;
+      eq([early, requests('turn/start').map((p) => textOf(p.input).endsWith('## My request:\nWith a file.\n'))], [null, [true]],
+        'no notice of the engine\'s starts while a message\'s documents are written: the message\'s turn is the one that starts');
+      conv.dispose();
+    } finally { await engine.dispose(); }
+  });
+
   await section('a document that cannot be written', async () => {
     const blocked = path.join(tmp('codex-docs-blocked'), 'home');
     fs.mkdirSync(blocked, { recursive: true });
