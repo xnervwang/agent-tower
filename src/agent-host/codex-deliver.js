@@ -20,7 +20,7 @@
  *   unstarted(engine, { named, lastUserAt, lastReplyAt }, kept, hasThread)
  *                       whether a Codex conversation has had no message yet, so that Codex keeps no thread of it: a new
  *                       tab of Codex's own extension has none until its first message, and a message from another
- *                       conversation does not reach it, as one no window has open does not (notOpen's words). When the
+ *                       conversation does not reach it; it is refused at once, saying so (UNSTARTED). When the
  *                       conversation says whether Codex keeps a thread of it (`hasThread` true or false, its
  *                       hasThread()), that decides. Otherwise it has no title (`named` false; not known counts as named),
  *                       no message or reply time, and `kept()` says nothing of Codex keeping it (a message among its
@@ -35,6 +35,11 @@
 const STEER = Object.freeze({ followUp: 'steer' });
 const WAITING = 'it is waiting for its user to approve a tool or answer a question';
 const NOT_OPEN = 'no VS Code window that has the conversation open took it within 15 seconds';
+/* Why a Codex conversation with no message yet takes none from another conversation. */
+const UNSTARTED = 'it has had no message yet, and Codex keeps no thread of it until its user sends the first one';
+/* Why a Codex conversation whose plan asks the user a question it has not answered yet takes no message from another
+   conversation, in the words Codex Plus gives for any wait. */
+const PLAN_ASKS = WAITING;
 
 const isCodex = (engine) => engine === 'codex';
 
@@ -66,4 +71,4 @@ function unstartedRecord(rec) {
 /* The engine of host key `<engine>:<id>`. */
 const engineOfKey = (hostKey) => { const s = String(hostKey || ''); const i = s.indexOf(':'); return i > 0 ? s.slice(0, i) : ''; };
 
-module.exports = { extra, waiting, notOpen, unstarted, unstartedRecord, engineOfKey, WAITING, NOT_OPEN };
+module.exports = { extra, waiting, notOpen, unstarted, unstartedRecord, engineOfKey, WAITING, NOT_OPEN, UNSTARTED, PLAN_ASKS };

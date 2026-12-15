@@ -72,6 +72,8 @@
  *                           tab to the front while the conversations run in the conversation host
  *   show(id)                optional: Promise; opens the conversation's tab in this window and waits for its page, for a
  *                           message that waits in its message box
+ *   planAsks(id)            optional: whether conversation `id`'s plan asks the user a question since the user's last
+ *                           message while no turn runs (src/host/plan-asks.js)
  *   hostEngine(id)          optional: the engine of conversation `id` as the conversation host has it open
  *                           (src/agent-host/alive.js engineOf), or '', for one the backend has not listed
  *   hosted(engine)          optional: Promise of what the conversation host says of that engine's conversations,
@@ -137,6 +139,8 @@ const codexDeliver = require('../../../src/agent-host/codex-deliver');
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
 const REFUSED = 'its user set Claude Code\'s "crossSessionInbound" to "refuse", so it takes no messages from other conversations';
+/* Why a read-only sub-agent takes nothing from elsewhere: its page shows no message box (chat/index.js draftMessage). */
+const NO_BOX = 'its chat page shows no message box for it';
 /* Why a message to a Claude Code conversation waits in its message box (trustHeld). */
 const UNTRUSTED = 'Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page';
 const EXTENSION_ID = 'xnervwang.agent-tower';
@@ -524,6 +528,16 @@ function createEngineSource(agent, deps) {
     try { await deps.show(sessionId); } catch (e) { log(`opening the tab of ${sessionId} for a message failed: ${(e && e.message) || e}`); }
   }
 
+  /* The sentence a read-only sub-agent gives for its message box sending nothing (a Codex sub-agent's readOnly()), or ''. */
+  const readOnlyOf = (sessionId) => {
+    try {
+      const c = deps.manager.get ? (deps.manager.get(sessionId) || {}).conversation : null;
+      const v = c && typeof c.readOnly === 'function' ? c.readOnly() : '';
+      return typeof v === 'string' ? v : '';
+    } catch (_) { return ''; }
+  };
+  /* Whether the conversation's plan asks the user a question since the user's last message while no turn runs. */
+  const planAsks = (sessionId) => { try { return typeof deps.planAsks === 'function' && deps.planAsks(sessionId) === true; } catch (_) { return false; } };
   /* Whether the conversation runs tools without asking first; true when its engine cannot tell yet. */
   const runsUnasked = (sessionId) => {
     try {
@@ -563,7 +577,13 @@ function createEngineSource(agent, deps) {
     const message = !!messages && isMessage(String(text));
     /* A Codex conversation that has had no message yet takes none from another conversation, as Codex's own extension's new tab. */
     const snap = message ? snapshotOf(sessionId) : null;
-    if (snap && codexDeliver.unstarted(agent.engine, snap, () => lastRows.some((r) => String(r.id) === sessionId), hasThread(sessionId))) return { outcome: 'notReceived', reason: codexDeliver.NOT_OPEN };
+    if (snap && codexDeliver.unstarted(agent.engine, snap, () => lastRows.some((r) => String(r.id) === sessionId), hasThread(sessionId))) return { outcome: 'notReceived', reason: codexDeliver.UNSTARTED };
+    /* A read-only sub-agent's page has no message box: what comes from elsewhere does not reach it. */
+    const ro = readOnlyOf(sessionId);
+    if (ro) return { outcome: 'notReceived', reason: NO_BOX };
+    /* A Codex conversation whose plan asks the user a question it has not answered, with no turn running, takes no
+       message from another conversation, as Codex Plus counts it waiting (deps.planAsks). */
+    if (message && agent.engine === 'codex' && planAsks(sessionId)) return { outcome: 'notReceived', reason: codexDeliver.PLAN_ASKS, waiting: true };
     const inbound = message ? inboundOf(sessionId) : '';
     if (inbound === 'refuse') return { outcome: 'notReceived', reason: REFUSED };
     const own = answer && agent.engine === 'claude' && !isMessage(String(text)) && !supervisorLine.senderOf(String(text)) && !isNotice(String(text));

@@ -2759,7 +2759,7 @@ function start(context, log, gate, channel, core) {
           Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {});
           if (codexFoundNow !== (found === true)) { codexFoundNow = found === true; codexCmds.foundChanged(); }
         },
-        restored: (id) => restoredTab(id), load: (id) => loadTab(id), hostEngine, hostUnshown, openUnshown: (id) => openUnshown(id), show: (id) => showPage(id),
+        restored: (id) => restoredTab(id), load: (id) => loadTab(id), hostEngine, hostUnshown, planAsks: (id) => planAsks.asks(manager.snapshot(id)), openUnshown: (id) => openUnshown(id), show: (id) => showPage(id),
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),

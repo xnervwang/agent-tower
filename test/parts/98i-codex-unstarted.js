@@ -14,7 +14,7 @@
  */
 const path = require('path');
 
-const NOT_OPEN = 'no VS Code window that has the conversation open took it within 15 seconds';
+const UNSTARTED = 'it has had no message yet, and Codex keeps no thread of it until its user sends the first one';
 const OTHER = '01a20000-0000-7000-8000-0000000007a1';
 
 module.exports = async ({ eq, tmp, root, wait }) => {
@@ -65,7 +65,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const key = `codex:${conv.id}`;
       await until(() => api.record(key));
       const r1 = await api.deliver(key, body);
-      eq([r1.outcome, r1.reason, /Message from/.test(String(api.record(key).title || ''))], ['notReceived', NOT_OPEN, false],
+      eq([r1.outcome, r1.reason, /Message from/.test(String(api.record(key).title || ''))], ['notReceived', UNSTARTED, false],
         'a new Codex conversation takes no message from another conversation, in the words for one no window has open, and takes no title from it');
       await conv.send('hello');
       await until(() => api.record(key).status === 'idle' && api.record(key).lastUserAt > 0);
@@ -119,7 +119,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '',
       messages: { madeRequest: async () => true, draft: async () => ({ outcome: 'drafted' }) } });
     const codex = registered.find((s) => s.id === 'codex');
-    eq([await codex.deliverAnswer(X, body), sent.length], [{ outcome: 'notReceived', reason: NOT_OPEN }, 0],
+    eq([await codex.deliverAnswer(X, body), sent.length], [{ outcome: 'notReceived', reason: UNSTARTED }, 0],
       'in a window, a new Codex conversation takes no message from another conversation either');
     eq([await codex.deliverAnswer(X, fromLead), sent.length], [{ outcome: 'submitted' }, 1], "while a supervisor's message reaches it");
     rows = [{ id: X, engine: 'codex', title: '', cwd: '/w', createdAt: 1, lastActiveAt: 2, status: 'idle' }];
