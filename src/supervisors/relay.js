@@ -190,6 +190,7 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *                        optional, as typed.js createLastTyped gives them: for a Claude Code supervisor's request, the
  *                        message before it has to be one the user typed there, and the message --said-at names one
  *                        the user typed there in the 30 minutes before it, as Claude Code Plus reads its transcript
+ *   room(key)            optional: the conversations on supervisor `key`'s full list that may give up their place (service.js roomOf)
  *   titleOf(key)         its title, or ''
  *   deliver(key, text, { show }), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text),
  *   open(asker, folder, text, { temp }), setModel(key, { model, effort, by }), draft(key, row, text, from),
@@ -400,6 +401,10 @@ function create(deps) {
     return Object.assign({ outcome: 'kept', reason: `the note did not reach it (${(r && r.reason) || 'no answer'}), and it is told who leads it at its next turn` }, lead);
   };
 
+  /* Whether a conversation on supervisor `s`'s full list may give up its place (deps.room, service.js roomOf), as Claude
+     Code Plus lets a supervisor open one then; true when this place cannot tell. */
+  const roomFor = (s) => { try { return typeof deps.room !== 'function' || (deps.room(s) || []).length > 0; } catch (_) { return true; } };
+
   /* The request's text for `action`, or a reason to refuse it. */
   const textFor = (action, raw) => {
     const text = String(raw || '').trim();
@@ -436,7 +441,7 @@ function create(deps) {
       return { outcome: 'refused', reason: 'the one asking is not a supervisor' };
     } else if (action === 'open') {
       if (!path.isAbsolute(String(to || ''))) return { outcome: 'refused', reason: 'the folder is not an absolute path' };
-      if (!mine.all && table.fullReason(mine)) return { outcome: 'refused', reason: `${table.fullReason(mine)}, and a conversation it opens is ticked for it; untick one first with ${FLAGS.drop}` };
+      if (!mine.all && table.fullReason(mine) && !roomFor(asker)) return { outcome: 'refused', reason: `${table.fullReason(mine)}, and ${table.ROOMLESS}; a conversation it opens is ticked for it, so untick one first with ${FLAGS.drop}` };
     } else if (archiving) {
       if (!ids.length || ids[0] !== to || ids.some((x) => !keys.isClaude(x) && !keys.allowed(x))) return { outcome: 'refused', reason: 'the request names something that is not a conversation a supervisor can archive' };
       if (ids.length > ARCHIVE_MAX) return { outcome: 'refused', reason: `it names ${ids.length} conversations; at most ${ARCHIVE_MAX} go in one request` };
@@ -446,8 +451,8 @@ function create(deps) {
       return { outcome: 'refused', reason: `a supervisor cannot act on ${keys.labelOf(to)} conversations` };
     } else if (action !== 'take-lead' && action !== 'hand-over' && action !== 'resume' && !table.manages(t0, asker, to)) {
       return { outcome: 'refused', reason: 'that conversation is not one this supervisor manages' };
-    } else if (action === 'resume' && !table.manages(t0, asker, to) && table.fullReason(mine)) {
-      return { outcome: 'refused', reason: `${table.fullReason(mine)}, and a conversation it opens is ticked for it; untick one first with ${FLAGS.drop}` };
+    } else if (action === 'resume' && !table.manages(t0, asker, to) && table.fullReason(mine) && !roomFor(asker)) {
+      return { outcome: 'refused', reason: `${table.fullReason(mine)}, and ${table.ROOMLESS}; a conversation it opens is ticked for it, so untick one first with ${FLAGS.drop}` };
     }
     const model = action === 'model' ? trimmed(req.model) : '', effort = action === 'model' ? trimmed(req.effort) : '';
     if (action === 'model') {

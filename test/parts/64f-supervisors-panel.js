@@ -93,7 +93,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([/This window runs an earlier build of Agent Tower than the one that wrote the supervisors' list.*<button data-act="reload">Reload Window<\/button>/.test(stale), /data-act="selectAll" disabled/.test(stale)], [true, true],
     'a window of an earlier build than the one that wrote the list says so, greys the list out and offers Reload Window');
   const full = view.body(Object.assign(view.model(svc({ 'codex:S1': sup([]) }), front, { windows }), { full: true }));
-  eq(/<p class="full" title="In use: open, at work, waiting for you, or put on the list in the last hour\.">This list is full at 100 conversations, all of them in use; untick one first\.<\/p>/.test(full), true,
+  eq(/<p class="full" title="In use: open, at work, waiting for you, asking you a question in its plan, running background work it started, or put on the list in the last hour\.">This list is full at 100 conversations, all of them in use; untick one first\.<\/p>/.test(full), true,
     'a full list says so, with what counts as in use');
 
   /* ── Empty states ── */

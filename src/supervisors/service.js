@@ -89,15 +89,22 @@ function create(deps) {
     },
   });
 
-  /* The conversations on supervisor `s`'s list that may give up their place, the longest idle first. */
+  /* The conversations on supervisor `s`'s list that may give up their place, the longest idle first. A conversation keeps
+     its place, as in Claude Code Plus, while it is open, at work, waiting for the user or running background work, while
+     background work it started (`work`, as its engine reports it) runs, while its plan asks the user a question (read
+     from its plan, or from the list's record of it for one the session table does not have), and for an hour after it
+     joined. With All on, no conversation gives up its place. */
+  const asksUser = (file) => { try { return !!file && notices.planOf(file).asks.length > 0; } catch (_) { return false; } };
   const roomOf = (s) => {
     const t = table.read(dir)[s];
     if (!t || t.all) return [];
     const at = now();
     return t.manages.filter((k) => {
-      const c = byKey.get(k);
       if (at - (t.since[k] || 0) < JUST_TICKED_MS) return false;
-      return !c || (!c.open && c.activity !== 'working' && c.activity !== 'waiting' && c.activity !== 'background');
+      const c = byKey.get(k);
+      if (c && (c.open || BUSY_NOW[c.activity])) return false;
+      if (c && Array.isArray(c.work) && c.work.some((w) => w && w.running !== false)) return false;
+      return !asksUser((c && c.plan) || (t.paths && t.paths[k]) || '');
     }).map((k) => ({ k, at: Number((byKey.get(k) || {}).lastActiveAt) || 0 })).sort((a, b) => a.at - b.at).map((x) => x.k);
   };
   const who = (k) => { const n = titleOf(k); return n && n !== k ? `"${n}" (${k})` : k; };
@@ -249,6 +256,7 @@ function create(deps) {
     latestOf: (k, before) => (deps.latestOf ? deps.latestOf(k, before) : null),
     typedAt: (k, at) => (deps.typedAt ? deps.typedAt(k, at) : null),
     knows: (k, at) => (deps.knows ? deps.knows(k, at) === true : false),
+    room: (s) => roomOf(s),
     deliver: (k, text, o) => deps.deliver(k, text, o), rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
     resume: (k, text) => deps.resume(k, text), open: (a, folder, text, o) => deps.open(a, folder, text, o), setModel: (k, a) => deps.setModel(k, a),
     draft: (k, row, text, from) => deps.draft(k, row, text, from), archive: archiveIdle, list, tickOpened, notice,
@@ -314,11 +322,24 @@ function create(deps) {
       return { outcome: table.read(dir)[s] ? 'ticked' : 'refused', reason: '' };
     },
     setSwitch,
+    /* As Claude Code Plus does: past the list's limit the rest are ticked one by one, each in the place of a conversation
+       that gives up its own (roomOf), until none can; { outcome: 'ticked' } or 'full' with how many were left out. */
     selectAll: (s, list2) => {
       const t = table.read(dir)[s];
       const all = [...new Set((t ? t.manages : []).concat(list2))];
-      table.setManaged(s, all, namesOf(all), { dir, paths: pathsOf(all), title: titleOf(s), now: now() });
+      if (!t || all.length <= table.MAX_MANAGED) {
+        table.setManaged(s, all, namesOf(all), { dir, paths: pathsOf(all), title: titleOf(s), now: now() });
+        changed();
+        return { outcome: 'ticked', left: 0, reason: '' };
+      }
+      const rest = list2.filter((k) => !t.manages.includes(k));
+      let i = 0, reason = '';
+      for (; i < rest.length; i++) {
+        const r = tick(s, rest[i]);
+        if (r.outcome === 'full' || r.outcome === 'refused') { reason = r.reason || ''; if (r.outcome === 'full') break; }
+      }
       changed();
+      return i < rest.length ? { outcome: 'full', left: rest.length - i, reason } : { outcome: 'ticked', left: 0, reason: '' };
     },
     clear: (s) => { const t = table.read(dir)[s]; if (!t) return; table.setManaged(s, [], {}, { dir, now: now(), title: titleOf(s) }); changed(); },
     untickClosed: (s) => {
