@@ -70,6 +70,8 @@ LABELS = dict({k: "OpenCode" for k in source_ids.OPENCODE_IDS}, codex="Codex", *
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 # A Claude Code session id as Claude Code's plan_agent.SESSION_ID matches it.
 CLAUDE_ID = re.compile(r"^[0-9A-Fa-f][0-9A-Fa-f-]{7,}$")
+# OpenCode's own session ids start with "ses_", so one given alone names an OpenCode conversation.
+OPENCODE_SESSION = re.compile(r"^ses_[A-Za-z0-9]{8,195}$")
 WHY = ("first", "opened", "new", "migrated", "takeover", "panel", "dead", "dropped", "archived", "none", "handover")
 TELL_KINDS = ("handover", "intro", "farewell")
 MAX_TELL = 4000
@@ -111,6 +113,8 @@ def parse(key):
         return None
     if CLAUDE_ID.match(key):
         return CLAUDE, key.lower()
+    if OPENCODE_SESSION.match(key):
+        return source_ids.canonical_source(source_ids.OPENCODE), key
     m = KEY.match(key)
     return (source_ids.canonical_source(m.group(1)), m.group(2)) if m else None
 
@@ -132,6 +136,25 @@ def managed_id(x):
     if p[0] == CLAUDE:
         return p[1].lower() if CLAUDE_ID.match(p[1]) else ""
     return "%s:%s" % p
+
+
+def key_for(table, steward, given):
+    """(key, why) for the conversation a supervisor named with `given`: managed_id(given), except that a bare id of a
+    Claude Code session id's shape that the table knows for `steward` only as a Codex conversation (codex:<id> on its
+    list, or among the titles or plan paths kept for it) gives that key, since Codex's thread ids have the same shape.
+    When the table knows the id both ways, `key` is "" and `why` says how to name the Codex one; otherwise `why` is ""."""
+    key = managed_id(given)
+    if not key or is_other(key) or ":" in given:
+        return key, ""
+    codex = "codex:" + key
+    t = (table or {}).get(_k(steward)) or {}
+    def known(k):
+        return k in t.get("manages", []) or k in (t.get("names") or {}) or k in (t.get("paths") or {})
+    if not known(codex):
+        return key, ""
+    if known(key):
+        return "", "%s is on your list both as a Claude Code conversation and as %s; name the Codex one %s" % (given, codex, codex)
+    return codex, ""
 
 
 def file_name(key):

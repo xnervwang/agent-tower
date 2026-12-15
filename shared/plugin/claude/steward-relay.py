@@ -135,7 +135,9 @@ user's message, or that time in epoch milliseconds. supervising.request_model wr
 model and the effort against the choices in the conversation's model record when it has any; the window does the rest,
 through Agent Tower for another agent's conversation.
 
-A key "<source id>:<session id>" (steward_table.py) names another agent's conversation. As with a Claude Code
+A key "<source id>:<session id>" (steward_table.py) names another agent's conversation. An OpenCode session id, which
+starts with ses_, also names one alone, and so does a Codex thread id that this steward's list holds only as a Codex
+conversation (steward_table.key_for); any other bare id is read as a Claude Code session id. As with a Claude Code
 conversation, only the conversation's lead steward can send a plain message or run --rename, --close, --resume or
 --archive. The VS Code window that shows the steward carries these requests out through Agent Tower; Agent Tower's
 docs/protocol.md names the method for each. --take-lead, --hand-over and --suggest-title also accept the key. Agent Tower
@@ -212,6 +214,10 @@ GONE = {
 # Each action supervising.py carries out, with the kind of request function that runs it.
 SHARED = {"": "relay", "--rename": "relay", "--take": "manage", "--drop": "manage", "--all": "manage", "--new": "manage",
           "--take-lead": "take-lead", "--hand-over": "hand-over"}
+# Added to the window's refusal of a conversation named by a bare id read as a Claude Code session id, when the
+# refusal says this steward does not manage it.
+NOT_MANAGED = "not one this supervisor manages"
+BARE_HINT = " %s was read as a Claude Code session id; name a Codex conversation codex:<thread id> and an OpenCode one opencode:<session id>."
 TEMPORARY = " It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed."
 NOT_TEMPORARY = " It could not be made temporary (%s)."
 LEADS = " You are its lead supervisor."
@@ -356,6 +362,19 @@ def gone(args):
     return "usage error: --%s is gone: %s.\n%s" % (flag, GONE[flag], USAGE) if flag else ""
 
 
+def named_key(given, sup):
+    """steward_table.key_for(given) over this steward's list in the table in `sup`: (key, why)."""
+    me = os.environ.get("CLAUDE_CODE_SESSION_ID", "").lower()
+    return steward_table.key_for(stewards_table(sup), me, given)
+
+
+def hinted(line, given, key):
+    """`line`, with BARE_HINT after it when it refuses `key`, read from the bare id `given` as a Claude Code session id,
+    as a conversation this steward does not manage."""
+    bare = isinstance(given, str) and ":" not in given and key and not steward_table.is_other(key)
+    return line + BARE_HINT % given if bare and NOT_MANAGED in line else line
+
+
 def archive(args):
     """--archive, as the paragraph about it at the top of this file says."""
     rest = [a for a in args if a != "--archive"]
@@ -366,7 +385,10 @@ def archive(args):
     names = rest or (read_input().split() if not sys.stdin.isatty() else [])
     ids = []
     for n in names:
-        sid = steward_table.managed_id(n)
+        sid, why = named_key(n, sup)
+        if why:
+            print("Not done: %s." % why)
+            return 1
         if not sid:
             print("Not done: %s is neither a Claude Code session id nor a key." % n)
             return 1
@@ -490,7 +512,10 @@ def transfer(args):
         return 1
     keys = []
     for n in names:
-        key = steward_table.managed_id(n)
+        key, why = named_key(n, sup)
+        if why:
+            print("Not done: %s." % why)
+            return 1
         if not key:
             print("Not done: %s is neither a Claude Code session id nor a key." % n)
             return 1
@@ -586,7 +611,7 @@ def model(args):
             rest.append(a)
         i += 1
     # A model id is never an absolute path, so one last is the plugin data directory.
-    data = folders(rest.pop() if len(rest) > 1 and os.path.isabs(rest[-1]) else "")[0]
+    data, sup = folders(rest.pop() if len(rest) > 1 and os.path.isabs(rest[-1]) else "")
     if any(a in FLAGS + MODIFIERS + VALUED for a in rest) or len(rest) != 2:
         print(USAGE)
         return 2
@@ -602,12 +627,16 @@ def model(args):
     if not SESSION_NAME.match(steward):
         print("Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from the supervisor conversation.")
         return 1
-    key = rest[0]
+    key, why = named_key(rest[0], sup)
+    if why:
+        print("Not done: %s." % why)
+        return 1
+    key = key or rest[0]
     other = steward_table.is_other(steward_table.managed_id(key))
     wait = OTHER_WAIT_SECONDS if other else WAIT_SECONDS
     got = supervising.request_model(steward.lower(), key, rest[1], given.get("--effort", ""), via="command", data=data,
                                     wait=wait, claimed_wait=wait, said_at=at)
-    print(supervising.describe(got, "model"))
+    print(hinted(supervising.describe(got, "model"), rest[0], key))
     return 0 if supervising.succeeded(got, "model") else 1
 
 
@@ -618,8 +647,11 @@ def suggest_title(args):
             or (len(rest) == 2 and not os.path.isabs(rest[1])):
         print(USAGE)
         return 2
-    key = steward_table.managed_id(rest[0])
     data, sup = folders(rest[1] if len(rest) == 2 else "")
+    key, why = named_key(rest[0], sup)
+    if why:
+        print("Not done: %s." % why)
+        return 1
     if not key:
         print("Not done: %s is neither a Claude Code session id nor a key." % rest[0])
         return 1
@@ -768,8 +800,15 @@ def main(argv):
         print("Not done: no conversation was named.")
         return 1
     data, sup = folders(rest[1] if len(rest) > 1 else "")
+    given = target
+    if not (opening or handing or switching or naming):
+        target, why = named_key(given, sup)
+        if why:
+            print("Not done: %s." % why)
+            return 1
+        other = steward_table.is_other(target)
     if action in SHARED:
-        return shared(action, me, valued[action] if switching else target, text, data, said_at_ms, asking, other)
+        return shared(action, me, valued[action] if switching else target, text, data, said_at_ms, asking, other, given)
     target = target if opening else "" if handing else steward_table.managed_id(target)
     table = stewards_table(sup)
     if not opening and not handing:
@@ -846,7 +885,7 @@ def main(argv):
                     sid = r.get("sessionId") or ""
                     print("Session id: %s" % sid if sid else "Its session id was not known yet; it is in the Supervisor panel.")
                 return 0
-            print("%s: %s" % ("Not done" if outcome != "uncertain" else SAID["uncertain"], reason or outcome))
+            print(hinted("%s: %s" % ("Not done" if outcome != "uncertain" else SAID["uncertain"], reason or outcome), given, target))
             return 1
         time.sleep(0.25)
     try:
@@ -870,8 +909,9 @@ def main(argv):
     return 1
 
 
-def shared(action, me, given, text, data, said_at_ms, asking, other):
-    """Runs `action` through supervising.py; `given` is the conversation, or on or off, as the command named it."""
+def shared(action, me, given, text, data, said_at_ms, asking, other, named=""):
+    """Runs `action` through supervising.py; `given` is the conversation's key, or on or off, or the conversation as the
+    command named it for --take and --drop. `named` is the conversation as the command named it."""
     kind = SHARED[action]
     # The command waits the same time for a window to take the request and, once one has, for its answer.
     wait = OTHER_WAIT_SECONDS if other and action != "--take-lead" else WAIT_SECONDS
@@ -885,7 +925,7 @@ def shared(action, me, given, text, data, said_at_ms, asking, other):
         got = supervising.request_take_lead(me, given, ask=asking, **how)
     else:
         got = supervising.request_hand_over(me, given, text, **how)
-    print(supervising.describe(got, kind))
+    print(hinted(supervising.describe(got, kind), named, steward_table.managed_id(given) if kind != "manage" else ""))
     return 0 if supervising.succeeded(got, kind) else 1
 
 
