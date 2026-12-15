@@ -911,6 +911,12 @@ function start(context, log, gate, channel, core) {
       addFiles: (paths) => mentions.refsOfFiles(paths.map((p) => vscode.Uri.file(p).fsPath), { folders: folderPaths() }),
       selection,
       onPage: () => { pageHeardAt = Date.now(); },
+      /* A Codex page with Codex's own find bar: Ctrl+F in a Codex tab then opens it (findInConversation). */
+      onOwnFind: () => {
+        if (conv.engine !== 'codex' || codexOwnFind) return;
+        codexOwnFind = true;
+        Promise.resolve(vscode.commands.executeCommand('setContext', `${brand.prefix}.codexOwnFind`, true)).catch(() => {});
+      },
       onTimeZone: (zone) => {
         if (zone === timeZone) return;
         timeZone = zone;
@@ -1067,6 +1073,8 @@ function start(context, log, gate, channel, core) {
   };
   /* The chat page a key or the Command Palette means: the chat sidebar's when the key was pressed there (`where`
      'sidebar'), else the active chat tab's, else the chat tab used last. */
+  /* Whether a Codex page has said it has a find bar of its own, which the Ctrl+F of Codex tabs opens. */
+  let codexOwnFind = false;
   const pageMeant = (arg) => {
     const list = [...chats];
     const side = list.find((c) => sidebar.isSidebar(c.panel)) || null;
@@ -2245,6 +2253,9 @@ function start(context, log, gate, channel, core) {
        to your next or previous message, as its rail's arrows do. */
     vscode.commands.registerCommand(`${brand.prefix}.nextPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: 1 }); return !!c; }),
     vscode.commands.registerCommand(`${brand.prefix}.previousPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: -1 }); return !!c; }),
+    /* Ctrl+F in a Codex tab once its page has Codex's own find bar (package.json keybindings): that bar opens, in place
+       of VS Code's find box, as on Codex's own page. */
+    vscode.commands.registerCommand(`${brand.prefix}.findInConversation`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'find' }); return !!c; }),
     /* Focus Last Message, as the Claude Code panel's: the keyboard's focus on the conversation's last message. */
     vscode.commands.registerCommand(`${brand.prefix}.focusLastMessage`, (arg) => {
       const c = pageMeant(arg);

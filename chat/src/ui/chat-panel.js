@@ -581,6 +581,8 @@ class ChatPanel {
     this.selection = opts.selection || null;
     this.planBar = opts.planBar || null;
     this.onTimeZone = typeof opts.onTimeZone === 'function' ? opts.onTimeZone : null;
+    /* Told when the page says it has a find bar of its own, which Ctrl+F then opens in place of VS Code's. */
+    this.onOwnFind = typeof opts.onOwnFind === 'function' ? opts.onOwnFind : null;
     this.onPage = typeof opts.onPage === 'function' ? opts.onPage : null;
     this.rewind = typeof opts.rewind === 'function' ? opts.rewind : null;
     /* What a rewind of the conversation can take back, once its engine has said (setRewindModes). */
@@ -1561,8 +1563,8 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* A key of the page's that a command gives it: { type: 'step', dir } for Go to Next or Previous Prompt, { type:
      'focusLast' } for Focus Last Message. */
   pageKey(msg) {
-    if (this.disposed || !msg || (msg.type !== 'step' && msg.type !== 'focusLast')) return;
-    const m = msg.type === 'step' ? { type: 'step', dir: msg.dir < 0 ? -1 : 1 } : { type: 'focusLast' };
+    if (this.disposed || !msg || (msg.type !== 'step' && msg.type !== 'focusLast' && msg.type !== 'find')) return;
+    const m = msg.type === 'step' ? { type: 'step', dir: msg.dir < 0 ? -1 : 1 } : { type: msg.type };
     if (this.ready) this.post(m); else this.waiting.push(m);
   }
 
@@ -2045,6 +2047,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       /* Retry on the Couldn't load messages bar. */
       case 'reloadHistory':
         this.reloadHistory();
+        break;
+      /* A page with a find bar of its own, as a Codex page has Codex's: Ctrl+F opens it ('find') in place of VS Code's. */
+      case 'ownFind':
+        if (this.onOwnFind) { try { this.onOwnFind(); } catch (_) { /* the caller's */ } }
         break;
       /* The Review trust of the page's line about a folder that is not trusted: asked again. */
       case 'reviewTrust':

@@ -264,6 +264,11 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.findInConversation",
+        "title": "Find in Conversation",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.newConversationInNewWindow",
         "title": "Open in New Window",
         "category": "Agent Tower"
@@ -955,6 +960,10 @@
         {
           "command": "agentTower.chat.focusLastMessage",
           "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.findInConversation",
+          "when": "false"
         },
         {
           "command": "agentTower.chat.newConversationInPrimaryEditor",
@@ -2115,6 +2124,12 @@
         "key": "ctrl+n",
         "mac": "cmd+n",
         "when": "isWorkspaceTrusted && agentTower.chat.codexComposerFocus && activeCustomEditorId == 'agentTower.chat.chat' && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.findInConversation",
+        "key": "ctrl+f",
+        "mac": "cmd+f",
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && agentTower.chat.codexTabInFront && agentTower.chat.codexOwnFind"
       },
       {
         "command": "agentTower.chat.nextPrompt",

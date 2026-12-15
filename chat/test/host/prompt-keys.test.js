@@ -39,7 +39,7 @@ test('each reaches the sidebar\'s page when its key was pressed there, else the 
   assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.nextPrompt`, \(arg\) => \{ const c = pageMeant\(arg\); if \(c\) c\.pageKey\(\{ type: 'step', dir: 1 \}\); return !!c; \}\)/);
   assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.previousPrompt`, \(arg\) => \{ const c = pageMeant\(arg\); if \(c\) c\.pageKey\(\{ type: 'step', dir: -1 \}\); return !!c; \}\)/);
   assert.match(INDEX, /if \(!c\) \{ tell\('No open conversation to focus\.'\); return false; \}\n\s*c\.panel\.reveal\(c\.panel\.viewColumn, false\);\n\s*c\.pageKey\(\{ type: 'focusLast' \}\);/);
-  assert.match(PANEL, /pageKey\(msg\) \{\n\s*if \(this\.disposed \|\| !msg \|\| \(msg\.type !== 'step' && msg\.type !== 'focusLast'\)\) return;/);
+  assert.match(PANEL, /pageKey\(msg\) \{\n\s*if \(this\.disposed \|\| !msg \|\| \(msg\.type !== 'step' && msg\.type !== 'focusLast' && msg\.type !== 'find'\)\) return;/);
 });
 
 test('the page steps as Claude Code\'s Next Prompt does, past the last message to the end, and puts the focus on its last message or reply shown', () => {

@@ -245,5 +245,8 @@
     "notInWindow": "The window test has no claude program that answers side questions. chat/test/ui/side-question.test.js covers the box, its thread and words and how the page opens it, chat/test/host/side-question-panel.test.js the panel's asking and withdrawing, test/parts/98p-agent-host-side-question.js the conversation host's." },
   { "id": "prompt-suggestions", "what": "A Claude Code conversation's prompt suggestion, as the Claude Code panel's: the message Claude Code expects next in the empty, idle message box, Tab taking it, made only while the tab can be seen and while agentTower.chat.promptSuggestions is on",
     "steps": [], "looks": [], "settings": ["agentTower.chat.promptSuggestions"], "commands": [], "views": [],
-    "notInWindow": "The window test has no claude program that makes suggestions. chat/test/host/prompt-suggestions.test.js covers the panel's suggestion, the pausing and the setting, and the page's box and Tab." }
+    "notInWindow": "The window test has no claude program that makes suggestions. chat/test/host/prompt-suggestions.test.js covers the panel's suggestion, the pausing and the setting, and the page's box and Tab." },
+{ "id": "codex-own-find", "what": "Ctrl+F (Cmd+F on macOS) in a Codex chat tab opens the page's own find bar in place of VS Code's find box, once the Codex page has said it has one (Find in Conversation), as on Codex's own page",
+  "steps": [], "looks": [], "settings": [], "commands": ["agentTower.chat.findInConversation"], "views": [],
+  "notInWindow": "No window step runs a Codex conversation, which needs Codex's program. chat/test/host/codex-own-find.test.js covers the key's condition, the command, the message the page gets and the context key the page's word sets." }
 ]
