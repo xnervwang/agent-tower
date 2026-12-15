@@ -9,8 +9,8 @@
  * no /compact while a turn runs, a caller's turnTrigger on the turn a message starts, an MCP approval and a page to open
  * that carry a countdown answered with decline when it ends without the conversation waiting, the approval to edit
  * files listing each file without Codex's reason or grantRoot, the mode menu from Codex's permission profiles and
- * requirements, Custom settings that approve for the user said so, and a conversation that never asks with full access
- * running unasked whoever reviews, as well as the commands a running turn runs listed for Show Status.
+ * requirements, settings read as Codex's menu reads them, and a conversation that never asks with full access running
+ * unasked whoever reviews, as well as the commands a running turn runs listed for Show Status.
  */
 const path = require('path');
 const { readJsonLines } = require('../lib/jsonl');
@@ -95,7 +95,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => { const m = modeOf(events); return !!m && m.values.some((v) => v.value === 'profile:locked'); });
     const m = modeOf(events) || { values: [] };
     eq(m.values.map((v) => [v.value, v.name, v.description, v.kind || '', v.disabledBy || '']), [
-      ['ask', 'Ask for approval', 'Always ask to edit external files and use the internet. Codex runs this conversation read only now; choose it to let Codex edit the workspace', '', ''],
+      ['ask', 'Ask for approval', 'Always ask to edit external files and use the internet', '', ''],
       ['auto-review', 'Approve for me', 'Only ask for actions detected as potentially unsafe', '', ''],
       ['full-access', 'Full access', 'Unrestricted access to the internet and any file on your computer', '', 'requirements'],
       ['profile:locked', 'locked', 'Only the repo', 'profile', ''],
@@ -110,14 +110,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await b.engine.dispose();
   }
 
-  const c = engineOf('c', { FAKE_BGTURN_PROFILES: JSON.stringify([{ id: ':read-only', allowed: false }, { id: ':workspace', allowed: false }, { id: ':danger-full-access', allowed: false }]) });
+  const c = engineOf('c', { FAKE_BGTURN_PROFILES: JSON.stringify([{ id: ':read-only', allowed: false }, { id: ':workspace', allowed: false }, { id: ':danger-full-access', allowed: false }]),
+    FAKE_BGTURN_REQUIREMENTS: JSON.stringify({ allowedPermissionProfiles: {} }) });
   try {
     const conv = await c.engine.createSession('/w', {});
     const events = [];
     conv.on((ev) => events.push(ev));
-    await until(() => { const m = modeOf(events); return !!m && m.values.some((v) => v.value === 'managed'); });
-    eq(((modeOf(events) || {}).values || []).map((v) => [v.value, v.name, v.description, v.kind]), [['managed', 'Managed', 'Uses permissions resolved from your configuration', 'managed']],
-      'with every choice ruled out, the menu has Managed alone');
+    await until(() => { const m = modeOf(events); return !!m && m.values.some((v) => v.disabledBy); });
+    const m = modeOf(events) || { values: [] };
+    eq([m.value, m.values.map((v) => [v.value, v.disabledBy || '', v.listed === false])],
+      ['custom', [['auto-review', 'sandbox', false], ['full-access', 'requirements', false], ['custom', '', true]]],
+      'with every profile ruled out, Ask for approval is left out, Approve for me and Full access are disabled, and the conversation is Custom with no row of its own, as Codex\'s menu has it, with no Managed');
     conv.dispose();
   } finally {
     await c.engine.dispose();
@@ -132,7 +135,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => { const m = modeOf(events); return !!m && m.value === 'auto-review'; });
     const m = modeOf(events) || { values: [] };
     eq([m.value, m.values.map((v) => [v.value, v.disabledBy || ''])], ['auto-review',
-      [['ask', 'requirements'], ['auto-review', ''], ['full-access', 'requirements']]],
+      [['ask', 'required'], ['auto-review', ''], ['full-access', 'requirements']]],
     'where the requirements make the model run with automatic review, the conversation is moved to Approve for me and the rest is disabled');
     conv.dispose();
   } finally {
@@ -145,14 +148,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const events = [];
     conv.on((ev) => events.push(ev));
     await until(() => { const m = modeOf(events); return !!m && m.values.some((v) => v.disabledBy); });
-    eq(((modeOf(events) || {}).values || []).map((v) => [v.value, v.disabledBy || '']), [['ask', ''], ['auto-review', 'config'], ['full-access', '']],
-      'Approve for me turned off in config.toml is disabled, and says so');
+    eq(((modeOf(events) || {}).values || []).map((v) => [v.value, v.disabledBy || '']), [['ask', ''], ['auto-review', 'sandbox'], ['full-access', '']],
+      'Approve for me turned off in config.toml is disabled, with the reason Codex\'s menu gives');
     conv.dispose();
   } finally {
     await e.engine.dispose();
   }
 
-  /* ── Custom with automatic review, and running unasked ── */
+  /* ── settings read as Codex's menu reads them, and running unasked ── */
   const ID = '01a2dddd-0000-7000-8000-000000000001';
   const policies = {
     reviewed: { approvalPolicy: 'on-request', approvalsReviewer: 'auto_review',
@@ -166,12 +169,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     try {
       const conv = await x.engine.session(ID, { cwd: '/w' });
       const mode = conv.options().find((o) => o.id === 'mode') || { values: [] };
-      seen[name] = [mode.value, !!(mode.values.find((v) => v.value === 'custom') || {}).autoReview, conv.runsUnasked()];
+      seen[name] = [mode.value, conv.runsUnasked()];
       conv.dispose();
     } finally {
       await x.engine.dispose();
     }
   }
-  eq(seen, { reviewed: ['custom', true, false], neverAuto: ['custom', true, true], neverProfile: ['profile:yolo', false, true] },
-    'Custom settings that have Codex\'s reviewer approve say so; settings that never ask with full access run unasked whoever reviews, a profile of its own too');
+  eq(seen, { reviewed: ['auto-review', false], neverAuto: ['full-access', true], neverProfile: ['profile:yolo', true] },
+    'a workspace with the automatic reviewer is Approve for me whatever its roots, and never asking with full access is Full access whoever reviews; settings that never ask with full access run unasked, a profile of its own too');
 };

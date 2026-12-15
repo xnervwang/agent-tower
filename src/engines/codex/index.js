@@ -480,7 +480,8 @@ function createEngine(ctx = {}) {
      approvalsReviewer, profile? }. */
   const policyOf = (r) => (r && r.approvalPolicy ? { approvalPolicy: r.approvalPolicy, sandbox: r.sandbox || null, approvalsReviewer: r.approvalsReviewer || 'user',
     ...(r.activePermissionProfile && r.activePermissionProfile.id ? { profile: String(r.activePermissionProfile.id) } : {}) } : null);
-  /* The mode picked last in a conversation not yet sent a message, or ''. */
+  /* The approval mode picked last on this machine, in any conversation, or '': Codex's composer starts new conversations
+     in it and shows it in place of an open conversation's own (conversation.js keptOver). */
   const modeFile = ctx.storageDir ? path.join(ctx.storageDir, MODE_FILE) : '';
   let keptMode = null;
   const readMode = () => {
@@ -492,12 +493,13 @@ function createEngine(ctx = {}) {
   const keepMode = (m) => {
     if (!MODE_SETTINGS[m] || readMode() === m) return;
     keptMode = m;
+    for (const c of open.values()) if (c && typeof c._keptModeChanged === 'function') { try { c._keptModeChanged(); } catch (e) { log(`the mode of ${c.id}: ${e.message}`); } }
     if (!modeFile) return;
     try { fs.mkdirSync(path.dirname(modeFile), { recursive: true }); fs.writeFileSync(modeFile, JSON.stringify({ mode: m })); } catch (e) { log(`the mode for new conversations could not be kept: ${e.message}`); }
   };
   /*
-   * The approval settings a new conversation in `cwd` starts with, as Codex's panel picks them: the mode picked last for
-   * a new conversation; else none, when config.toml sets how Codex asks (Codex then applies it); else Ask for approval.
+   * The approval settings a new conversation in `cwd` starts with, as Codex's panel picks them: the mode picked last;
+   * else none, when config.toml sets how Codex asks (Codex then applies it); else Ask for approval.
    */
   async function startSettings(s, cwd) {
     const kept = readMode();
@@ -644,6 +646,7 @@ function createEngine(ctx = {}) {
       noFolder: extra.noFolder || '',
       windowSent: windowSentOf(extra.config),
       keepMode,
+      keptMode: readMode,
       memories: extra.memories || null,
       keepMemories,
       forkMade: () => madeForks.has(String(thread.id)),
