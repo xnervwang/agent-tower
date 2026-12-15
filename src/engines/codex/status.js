@@ -468,7 +468,7 @@ function create(api) {
           if (!profiles.has(homeOf(c))) profiles.set(homeOf(c), profileOfArgs(c.args));
           if (startError.has(c.name)) {
             const why = startError.get(c.name);
-            return /^codex app-server /.test(why) ? `${label}: ${why}` : `${label}: app-server did not start: ${why}`;
+            return /^(?:codex app-server |Codex )/.test(why) ? `${label}: ${why}` : `${label}: app-server did not start: ${why}`;
           }
           const command = c.program || program;
           const run = command ? [command, ...(c.args || []), 'app-server'].map(shown).join(' ') : '';

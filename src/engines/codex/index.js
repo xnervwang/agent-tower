@@ -26,6 +26,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { startAppServer } = require('./app-server');
+const programCheck = require('./program-check');
 const { createConversation, MODE_SETTINGS } = require('./conversation');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
@@ -324,7 +325,7 @@ function createEngine(ctx = {}) {
     const entry = { channel, ready: null, handle: null };
     entry.ready = (async () => {
       const launch = launchOf(channel, { program: channel.program ? '' : await program(), args: ['app-server'], baseEnv });
-      if (!launch) throw new EngineError('notFound', 'Codex is not installed: no codex program on PATH or in Codex\'s VS Code extension');
+      if (!launch) throw new EngineError('notFound', `Codex is not installed: no codex program on PATH or in Codex's VS Code extension. ${programCheck.INSTALL}`);
       /* A channel's own program given as npm's codex.cmd: on Windows a script starts only through a shell, which neither
          this window nor a runner uses, so the codex.exe it runs is started instead. */
       if ((ctx.platform || process.platform) === 'win32' && /\.cmd$/i.test(launch.command)) {
@@ -333,6 +334,9 @@ function createEngine(ctx = {}) {
         log(`channel ${key}: ${launch.command} starts ${exe}, which is started instead`);
         launch.command = exe;
       }
+      /* A program that cannot be started is said before a start, naming it and its setting (program-check.js). */
+      const why = programCheck.unusable(launch.command, { platform: ctx.platform || process.platform, env: launch.env });
+      if (why) throw programCheck.notStarted(channel, launch.command, why);
       const handle = await startAppServer({ program: launch.command, args: launch.args, env: { ...launch.env, [HOST_ENV]: String(hostPid) } }, {
         clientInfo: { name: 'agent_tower', title: 'Agent Tower', version },
         log,

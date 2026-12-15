@@ -203,7 +203,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       const asked = await engine.statusRows({ start: true });
       eq([quiet[0], /^Codex channel "Gone" \(default\): no app-server started/.test(quiet[1])],
         ['Codex program: none on PATH or in Codex\'s VS Code extension', true], 'without start nothing is started');
-      if (/^Codex channel "Gone" \(default\): (?:app-server|codex app-server) did not start: \S/.test(asked[1]) && !/did not start.*did not start/.test(asked[1])) {
+      if (asked[1] === `Codex channel "Gone" (default): Codex could not be started: ${missing} does not exist. Set "program" in the Gone channel of the agentTower.chat.codex.channels setting to the path of the codex program, or remove it to use the one Agent Tower finds.`) {
         ok('with start, a channel whose app-server cannot start says why, once');
       }
       else bad(`with start, a channel whose app-server cannot start says why, once: got ${JSON.stringify(asked[1])}`);
