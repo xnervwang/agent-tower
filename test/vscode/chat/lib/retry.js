@@ -49,8 +49,14 @@ async function run(t) {
   const after = await until(async () => { const s = await status(); return !s || s.cls !== 'retry' ? (s || 'hidden') : null; }, 5000, 100);
   check(!!replied && !!after, 'once the attempt starts, the notice disappears and the reply arrives', { replied: !!replied, after });
 
-  /* Whether a computed colour is a red: its red well above its green and blue. */
-  const reddish = (c) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(String(c || '')); return !!m && +m[1] > 120 && +m[1] > +m[2] + 50 && +m[1] > +m[3] + 40; };
+  /* Whether a computed colour is a red: its red well above its green and blue. A colour mixed in CSS comes as
+     color(srgb r g b), in 0 to 1. */
+  const reddish = (c) => {
+    const m = /rgba?\((\d+), (\d+), (\d+)/.exec(String(c || '')) || /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(String(c || ''));
+    if (!m) return false;
+    const [r, g, b] = m.slice(1, 4).map((v) => (m[0].startsWith('color') ? Number(v) * 255 : Number(v)));
+    return r > 120 && r > g + 50 && r > b + 40;
+  };
   const idle = () => until(() => chat.evaluate(() => (document.body.dataset.status === 'idle' ? true : null)), 20000);
   const send = async (text) => { await idle(); await chat.fill('#input', text); await chat.press('#input', 'Enter'); };
   /* Whether the error turn's figures, the last figures row in the log, are drawn. */
