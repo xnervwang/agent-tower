@@ -40,6 +40,17 @@ module.exports = async ({ eq, root }) => {
   }
 
   {
+    const budget = props['agentTower.chat.codex.skillsListBudget'].markdownDescription;
+    const skills = props['agentTower.chat.codex.disabledSkills'].markdownDescription;
+    eq([/is not changed/.test(budget), /is not changed/.test(skills), /`skills\.max_context_tokens`/.test(budget), /`\[\[skills\.config\]\]` entry with `enabled = false`/.test(skills)],
+      [false, false, true, true], 'the two skill settings say they are written into Codex\'s config.toml, as the engine writes them');
+    const table = doc('chat.md');
+    eq([/config\.toml/.test(rowOf(table, '| `agentTower.chat.codex.skillsListBudget` |')), /config\.toml/.test(rowOf(table, '| `agentTower.chat.codex.disabledSkills` |')),
+      /Put both settings back to their defaults before you uninstall/.test(rowOf(doc('uninstall.md'), '| `$CODEX_HOME/config.toml` |'))], [true, true, true],
+      'the chat chapter\'s rows say so too, and the uninstall chapter says what stays in config.toml and how to have it taken out');
+  }
+
+  {
     const costs = doc('token-costs.md');
     const zone = rowOf(costs, '| Time-zone note | Your time zone');
     eq(/Codex/.test(zone) && /page/.test(zone), true, 'the time-zone row says that in Codex the note waits for no page to have sent the zone');
