@@ -40,7 +40,9 @@
  * page draws them after the log's last row. Each takes the place of the page's own copy of it (ui.queued). The
  * userMessage that gives the message again without `held`, once a turn takes it up, adds its user item at the end of
  * the log, where its held row was drawn, and the row goes; a userMessageWithdrawn takes the row away. Any other
- * userMessage with the `messageId` of a user item already shown (not Codex's) takes that item's place.
+ * userMessage with the `messageId` of a user item already shown (not Codex's) takes that item's place. A Codex user
+ * item keeps the `clientId` its message went under, and the userMessageRecorded that names it gives the item its
+ * `messageId`, Codex's record of the message.
  *
  * A subagent's progress is drawn on the tool card of the call that started it (`child` of that item), or on a card
  * of its own (kind 'subagent') when no such call is known. Only its last CHILD_ENTRIES steps are kept. A question
@@ -1974,6 +1976,9 @@ function reduce(s, ev, now) {
       if (peer) item.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
       /* An id of the agent core's own (`ownId`) only paired the held row with this message. */
       if (typeof ev.messageId === 'string' && ev.messageId && ev.ownId !== true) item.messageId = ev.messageId;
+      /* The id a Codex conversation sent the message under, which names the row its record comes to
+         (userMessageRecorded). */
+      if (s.engine === 'codex' && typeof ev.clientId === 'string' && ev.clientId) item.clientId = ev.clientId.slice(0, 200);
       /* Codex's request for a code review (/review), which its page marks. */
       if (ev.review === true) item.review = true;
       /* The objective of a Codex goal the user set, which Codex's page marks "Sent as goal". */
@@ -2016,6 +2021,19 @@ function reduce(s, ev, now) {
       const r = append({ ...s, queued, lastAt: at }, row);
       if (s.turn) return { ...r.s, turnBy: by };
       return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
+    }
+
+    /* The record Codex keeps a message under, which a Codex conversation gives once a turn takes up a message it sent
+       (src/engines/codex/conversation.js): the row of that message takes it, as the row of a replayed one has it. */
+    case 'userMessageRecorded': {
+      const c = typeof ev.clientId === 'string' ? ev.clientId.slice(0, 200) : '';
+      const mid = messageIdOf(ev);
+      if (s.engine !== 'codex' || !c || !mid) return s;
+      for (let i = s.items.length - 1; i >= 0; i--) {
+        const it = s.items[i];
+        if (it.kind === 'user' && it.clientId === c) return it.messageId === mid ? s : replace(s, it.id, { messageId: mid });
+      }
+      return s;
     }
 
     case 'text':

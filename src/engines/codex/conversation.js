@@ -21,6 +21,13 @@
  * refuses to steer, the message waits here and starts the next turn. send() resolves with the turnEnd of the turn that
  * took the message, null for a message taken back, and never rejects.
  *
+ * A message this conversation sends is shown at once, its userMessage carrying `clientId`, the clientUserMessageId it
+ * goes to Codex with, and no `messageId`: Codex names the record it keeps the message under only once a turn takes the
+ * message up, reporting its userMessage item with that clientUserMessageId. A `userMessageRecorded` event { clientId,
+ * messageId } then gives that record, once for each message, and the page's row of the message takes it, as a replayed
+ * message's row has it (chat/src/ui/view-model.js): rewinding, editing and the bookmarks a tab opened again carries go by
+ * it. A message Codex started from its queue comes with its record already.
+ *
  * The model and effort chosen here go with the next turn/start. The approval modes are those of Codex's own panel (MODES),
  * each a permission profile with an approval policy and a reviewer of approvals: a conversation is started in one
  * (index.js), a change of mode goes to Codex's settings for the conversation with thread/settings/update, which Codex
@@ -525,6 +532,21 @@ function createConversation(opts) {
     echoed.add(c);
     while (echoed.size > ECHOED_KEPT) echoed.delete(echoed.values().next().value);
   };
+  /* The clientUserMessageIds of the messages whose record the page has: given by a userMessageRecorded, or with the
+     message's own userMessage. */
+  const recorded = new Set();
+  const noteRecorded = (c) => {
+    recorded.delete(c);
+    recorded.add(c);
+    while (recorded.size > ECHOED_KEPT) recorded.delete(recorded.values().next().value);
+  };
+  /* The record Codex keeps message `c` under, from the userMessage item it reports for it, once. */
+  function giveRecord(c, item) {
+    const messageId = String((item && item.id) || '');
+    if (!messageId || recorded.has(c)) return;
+    noteRecorded(c);
+    emit({ type: 'userMessageRecorded', clientId: c, messageId });
+  }
   /* The clientUserMessageIds of the messages whose turn Codex has started: a message leaves the queue as its turn
      starts, and a list of the queue Codex answers after that, read before it, does not put it back. The list Codex's
      change asks for comes a round trip later, and on a slow machine after the turn is over. */
@@ -1025,11 +1047,14 @@ function createConversation(opts) {
   }
 
   /* A user message Codex reports with a clientUserMessageId this conversation has not given: one Codex started from
-     its queue. Its userMessage is given now, and the send() that queued it resolves with its turn's end. */
+     its queue. Its userMessage is given now, and the send() that queued it resolves with its turn's end. One this
+     conversation gave already gets its record. */
   function queuedStarted(item, at) {
     const c = String(item.clientId || '');
-    if (!c || echoed.has(c)) return;
+    if (!c) return;
+    if (echoed.has(c)) { giveRecord(c, item); return; }
     noteEchoed(c);
+    if (item.id) noteRecorded(c);
     const u = userInputOf(item.content);
     const attachments = attachmentsOf(Array.isArray(item.content) ? item.content : []);
     lastUserAt = at;
@@ -1103,7 +1128,7 @@ function createConversation(opts) {
     if (!echoed.has(q.clientId)) {
       noteEchoed(q.clientId);
       lastUserAt = now();
-      emit({ type: 'userMessage', text: q.text, at: lastUserAt, ...(q.attachments.length ? { attachments: q.attachments } : {}) });
+      emit({ type: 'userMessage', text: q.text, at: lastUserAt, ...(q.attachments.length ? { attachments: q.attachments } : {}), clientId: q.clientId });
     }
     try { await s.request('thread/queue/delete', { threadId: id, queuedSubmissionId: key }); } catch (e) { log(`codex thread/queue/delete of ${id}: ${e.message}`); }
     await refreshQueue();
@@ -1182,7 +1207,7 @@ function createConversation(opts) {
     lastUserAt = now();
     const attachments = attachmentsOf(input, extra);
     const clientId = randomUUID();
-    const shown = { type: 'userMessage', ...goalShown(text), at: lastUserAt, ...(attachments.length ? { attachments } : {}) };
+    const shown = { type: 'userMessage', ...goalShown(text), at: lastUserAt, ...(attachments.length ? { attachments } : {}), clientId };
     const give = () => { noteEchoed(clientId); emit(shown); };
     /* A notice's turn is starting: the message goes after it rather than racing it for the thread. */
     if (noticeText !== null && !turnId) return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId, shown }));
@@ -1243,7 +1268,7 @@ function createConversation(opts) {
     lastUserAt = now();
     modelChangeRow();
     noteEchoed(clientId);
-    emit({ type: 'userMessage', text: r.ask, at: lastUserAt, review: true });
+    emit({ type: 'userMessage', text: r.ask, at: lastUserAt, review: true, clientId });
     return startTurn(input, { turnTrigger: 'code_review', collaborationMode: null }, clientId, { outsidePlan: true });
   }
   /* Starts a review whose message is `text` in this conversation, when it was made for one (index.js). */
@@ -1253,7 +1278,7 @@ function createConversation(opts) {
     const shown = review.reviewShown(text) || { text };
     lastUserAt = now();
     noteEchoed(clientId);
-    emit({ type: 'userMessage', text: shown.text, at: lastUserAt, ...(shown.review ? { review: true } : {}) });
+    emit({ type: 'userMessage', text: shown.text, at: lastUserAt, ...(shown.review ? { review: true } : {}), clientId });
     return startTurn(input, { turnTrigger: 'code_review', collaborationMode: null }, clientId, { outsidePlan: true });
   }
 
@@ -1416,7 +1441,7 @@ function createConversation(opts) {
     lastUserAt = now();
     modelChangeRow();
     noteEchoed(clientId);
-    emit({ type: 'userMessage', text: String(text == null ? '' : text), at: lastUserAt, ...(attachments.length ? { attachments } : {}) });
+    emit({ type: 'userMessage', text: String(text == null ? '' : text), at: lastUserAt, ...(attachments.length ? { attachments } : {}), clientId });
     return startTurn(input, { turnTrigger: 'edit_user_message' }, clientId);
   }
 
