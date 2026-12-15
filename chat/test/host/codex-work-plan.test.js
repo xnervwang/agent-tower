@@ -115,7 +115,7 @@ function fakeEngine(codexHome) {
 }
 
 /* `docs` holds the text document providers the plan registers, by scheme, and `bar` each status bar message. */
-function make({ config: cfg = {}, find = async () => PY, download } = {}) {
+function make({ config: cfg = {}, find = async () => PY, download, wanted } = {}) {
   const home = tmp(), codexHome = tmp(), storage = tmp();
   const { vscode, control } = fake.create();
   Object.assign(control.state.config, cfg);
@@ -128,7 +128,8 @@ function make({ config: cfg = {}, find = async () => PY, download } = {}) {
   vscode.workspace.registerTextDocumentContentProvider = (scheme, provider) => { docs[scheme] = provider; return { dispose() {} }; };
   vscode.window.setStatusBarMessage = (text, ms) => { bar.push([text, ms]); return { dispose() {} }; };
   const plan = createCodexWorkPlan({ vscode, storage, open: f.open, find, home, env: { ...process.env, CODEX_HOME: codexHome },
-    zone: () => 'America/Los_Angeles', log: process.env.CXW_LOG ? (l) => console.error(l) : undefined, ...(download ? { download } : {}) });
+    zone: () => 'America/Los_Angeles', log: process.env.CXW_LOG ? (l) => console.error(l) : undefined, ...(download ? { download } : {}),
+    ...(wanted ? { wanted } : {}) });
   return { home, codexHome, storage, vscode, control, plan, f, shown, docs, bar };
 }
 const said = (t, text) => t.control.state.said.filter((s) => s.message.includes(text));
@@ -302,19 +303,39 @@ test('hooks waiting for trust are offered once; only what the user was shown is 
   t.plan.dispose();
 });
 
-test('with this copy already in Codex, the pass at start asks about the hooks waiting for trust in a notification, without waiting for a Codex conversation; the Trust command asks in a dialog', async () => {
-  const t = make();
+test('the hooks are not offered for trust until the window starts or opens a Codex conversation, and are offered then', async () => {
+  let used = false;
+  const t = make({ wanted: () => used });
+  t.f.st.review = [HOOK(0)];
+  await t.plan.start();
+  await t.plan.whenIdle();
+  assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, (t.plan.planNotice() || {}).command], [0, COMMANDS.trust],
+    'a pass finds them waiting and the row above a Codex plan says so, but nothing is asked');
+  t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust them']);
+  used = true;
+  t.plan.offerTrust();
+  await t.plan.whenIdle();
+  const asks = said(t, 'Trust the work plan hooks in Codex?');
+  assert.deepEqual([asks.length, asks[0].options.modal, t.f.calls.filter((c) => c[0] === 'trustPluginHooks').length], [1, true, 1],
+    'the first Codex conversation of the window brings the question, a dialog since the window installed the plugin at start');
+  t.plan.dispose();
+});
+
+test('with this copy already in Codex, the hooks waiting for trust are asked about in a notification, which a Codex conversation does not wait for; the Trust command asks in a dialog', async () => {
+  let used = false;
+  const t = make({ wanted: () => used });
   t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
   t.f.st.review = [HOOK(0)];
   await t.plan.start();
   await t.plan.whenIdle();
-  let asks = said(t, 'Trust the work plan hooks in Codex?');
-  assert.deepEqual([asks.length, !!(asks[0] && asks[0].options && asks[0].options.modal), !t.f.names().includes('installPlugin'), (t.plan.planNotice() || {}).command],
-    [1, false, true, COMMANDS.trust], 'one notification, not a dialog, and the row above a Codex plan offers the command');
+  assert.equal(said(t, 'Trust the work plan hooks in Codex?').length, 0, 'nothing asked before a Codex conversation');
+  used = true;
   t.plan.offerTrust();
   await t.plan.beforeConversation();
   await t.plan.whenIdle();
-  assert.equal(said(t, 'Trust the work plan hooks in Codex?').length, 1, 'the same list is not asked about again, and a conversation does not wait for the notification');
+  let asks = said(t, 'Trust the work plan hooks in Codex?');
+  assert.deepEqual([asks.length, !!asks[0].options.modal, !t.f.names().includes('installPlugin'), (t.plan.planNotice() || {}).command],
+    [1, false, true, COMMANDS.trust], 'one notification, not a dialog, asked once; the row above a Codex plan offers the command');
   t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust them']);
   assert.equal(await t.control.state.handlers[COMMANDS.trust](), true);
   asks = said(t, 'Trust the work plan hooks in Codex?');
@@ -323,13 +344,15 @@ test('with this copy already in Codex, the pass at start asks about the hooks wa
 });
 
 test('before a Codex conversation starts, the pass under way lists the hooks and their trust is asked and answered first', async () => {
-  const t = make();
+  let used = false;
+  const t = make({ wanted: () => used });
   t.f.st.review = [HOOK(0), HOOK(1)];
   const order = [];
   const trust = t.f.e.trustPluginHooks;
   t.f.e.trustPluginHooks = async (o) => { const r = await trust(o); order.push('trusted'); return r; };
   t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust them']);
   const starting = t.plan.start();
+  used = true;
   await t.plan.beforeConversation();
   order.push('conversation starts');
   assert.deepEqual([order, said(t, 'Trust the work plan hooks in Codex?').length, t.plan.planNotice()], [['trusted', 'conversation starts'], 1, null],

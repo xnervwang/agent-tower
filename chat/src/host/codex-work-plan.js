@@ -9,9 +9,10 @@
  * (localOpener, below), so it works the same whether the conversations run in this window or in the host.
  *
  * A pass runs once in each window, at activation, and again from the Install command: Python is looked for, the plugin
- * is installed when Codex's copy is not this one, the token mode followed, its hooks offered for the user's trust, and
- * config.json and the reader's time zone written for the hooks. The trust is asked in a dialog after an install the
- * pass made, and in a notification when Codex already held this copy; with nothing left to trust after such an install,
+ * is installed when Codex's copy is not this one, the token mode followed, its hooks offered for the user's trust (once
+ * `wanted()` says a Codex conversation was started or opened in the window, else when it first does), and config.json
+ * and the reader's time zone written for the hooks. The trust is asked in a dialog after an install the window made by
+ * itself, and in a notification when Codex already held this copy; with nothing left to trust after such an install,
  * the status bar says so for a moment. While the work plan does not run (Interface features, or Custom with
  * agentTower.chat.workPlan off), the pass at activation neither installs the plugin nor asks about its hooks; a change of
  * the token mode that has it run makes the pass again. A change of the settings config.json follows writes it again. In
@@ -179,12 +180,14 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *   channels()           Codex's channels, for the opener
  *   open(fn), find, download, env, home   for tests: in place of localOpener's, python-runtime's findPython and
  *                        download, the environment, and <home>/.agent-tower
+ *   wanted()             optional: whether the window has started or opened a Codex conversation; until it says so,
+ *                        no hook is offered for trust
  *   onTrusted()          optional: once the trust dialog or command finds the hooks trusted, by its yes or already;
  *                        the trust was written by another app-server than those of the open conversations
  *                        (codex-config-reload.js)
  */
 function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '', channels = () => [], open, find = runtime.findPython,
-  download = runtime.download, env = process.env, home, onTrusted = () => {} } = {}) {
+  download = runtime.download, env = process.env, home, wanted = () => true, onTrusted = () => {} } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
   const opener = open || localOpener({ channels, env, storage, home, log });
@@ -204,6 +207,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /* Whether the plugin was just installed or loaded again by the window itself (a pass, or a change of the token mode),
      not by the Install command: the trust that follows is then a dialog. */
   let fresh = false;
+  /* Whether such an install came before `wanted()` said yes: the trust asked once it does is a dialog. */
+  let freshUnasked = false;
   /* Whether the pass at activation left the plugin out because the work plan does not run, and Codex holds no copy. */
   let heldOff = false;
   let keptOnce = false;
@@ -430,27 +435,33 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   }
 
   /*
-   * The hooks waiting for trust, offered once in a window for each list of them: in a notification, or, after the
-   * window itself installed or loaded the plugin (`modal`), in a dialog, which is asked even for a list offered before.
-   * The dialogs come one after another; a notification is not waited for, since it may be left unanswered.
+   * The hooks waiting for trust, offered once in a window for each list of them, and only once `wanted()` says the
+   * window has started or opened a Codex conversation: in a notification, or, after the window itself installed or
+   * loaded the plugin (`modal`, or such an install before `wanted()` said yes), in a dialog, which is asked even for a
+   * list offered before. The dialogs come one after another; a notification is not waited for, since it may be left
+   * unanswered.
    */
   function offer({ modal = false } = {}) {
-    if (disposed || !review.length || !writable()) return;
+    if (disposed || !writable()) return;
+    if (!review.length) { freshUnasked = false; return; }
+    if (!wanted()) { if (modal) freshUnasked = true; return; }
+    const dialog = modal || freshUnasked;
+    freshUnasked = false;
     const sig = review.map((h) => `${h.key}\u0000${h.currentHash}`).sort().join('\n');
-    if (sig === offered && !modal) return;
+    if (sig === offered && !dialog) return;
     offered = sig;
     const list = review;
-    const asked = () => trustFlow({ list, modal }).catch((err) => say(`asking to trust the hooks failed: ${msgOf(err)}`));
-    if (modal) { offering = offering.then(asked); return; }
+    const asked = () => trustFlow({ list, modal: dialog }).catch((err) => say(`asking to trust the hooks failed: ${msgOf(err)}`));
+    if (dialog) { offering = offering.then(asked); return; }
     const p = asked();
     notices = notices.then(() => p);
   }
 
   /*
-   * Before the window starts or opens a Codex conversation. Codex settles which hooks a conversation runs as it starts
-   * or resumes it, and a trust given later reaches it from its next turn (onTrusted). So a pass under way is waited for
-   * up to PASS_WAIT_MS, until it has listed the hooks, and then a trust dialog it brought is answered first; a
-   * notification is not waited for.
+   * Before the window starts or opens a Codex conversation: the hooks waiting for trust are offered, and a dialog is
+   * answered first. Codex settles which hooks a conversation runs as it starts or resumes it, and a trust given later
+   * reaches it from its next turn (onTrusted); a notification, which may be left unanswered, is not waited for. Until
+   * a pass has listed the hooks, one under way is waited for up to PASS_WAIT_MS first.
    */
   async function beforeConversation() {
     if (disposed || !trusted()) return;
@@ -459,6 +470,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       await Promise.race([running.catch(() => null), new Promise((r) => { timer = setTimeout(r, PASS_WAIT_MS); })]);
       clearTimeout(timer);
     }
+    offer();
     await offering;
   }
 
@@ -644,7 +656,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   return {
     start,
     sync,
-    /* Offers in a notification the hooks waiting for trust that were not offered yet; a pass offers them itself. */
+    /* Offers the hooks waiting for trust, as a pass does, now that `wanted()` may say yes. */
     offerTrust: () => offer(),
     beforeConversation,
     /* The reader's zone for the time-zone hook, unless another copy of the plugin holds this one back. */
