@@ -118,10 +118,11 @@ function unmarkedInstalls(extensionsDir, prefix) {
 /*
  * Starts the uninstall hook in a process of its own, which outlives this extension host and its five-second wait for
  * deactivate: VS Code runs the hook only when it deletes the folder, which in remote development is the next start of
- * the remote server. Every step of the hook has to be safe to run twice.
+ * the remote server. Every step of the hook has to be safe to run twice. `script` is the hook's path inside the
+ * extension.
  */
-function detachHook(extensionPath, spawn = require('child_process').spawn) {
-  const child = spawn(process.execPath, [path.join(extensionPath, 'uninstall.js')], {
+function detachHook(extensionPath, spawn = require('child_process').spawn, script = 'uninstall.js') {
+  const child = spawn(process.execPath, [path.join(extensionPath, script)], {
     detached: true, stdio: 'ignore', windowsHide: true,
     // On a desktop install the host's binary is Electron, which runs a script as plain Node only when told to.
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },

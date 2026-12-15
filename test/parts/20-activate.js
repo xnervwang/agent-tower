@@ -64,6 +64,31 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     undo();
   }
 
+  /* deactivate() closes the chat pages and hands the extension's folder to the uninstall hook's check, which starts the
+     hook at once when the editor is taking this copy away (test/parts/73b-uninstall-hook.js). */
+  {
+    const { vscode } = fake.create();
+    const undo = fake.install(vscode);
+    fake.fresh(root);
+    const hostPath = require.resolve(path.join(root, 'src', 'host.js'));
+    const chatPath = require.resolve(path.join(root, 'chat', 'index.js'));
+    const hookPath = require.resolve(path.join(root, 'src', 'uninstall.js'));
+    const real = require(hostPath);
+    require.cache[hostPath].exports = Object.assign({}, real, { start: () => Object.freeze({ family: 'agent-tower' }) });
+    const calls = [];
+    require.cache[chatPath] = { id: chatPath, filename: chatPath, loaded: true, exports: { activate: () => undefined, deactivate() { calls.push('chat'); return 'closed'; } } };
+    require.cache[hookPath] = { id: hookPath, filename: hookPath, loaded: true, exports: { startIfUninstalling: (p) => { calls.push(['hook', p]); return false; } } };
+    const ext = require(path.join(root, 'extension.js'));
+    const where = path.join(tmp('deactivate'), 'xnervwang.agent-tower-1.0.0');
+    ext.activate({ subscriptions: [], globalState: fake.memento(), extensionPath: where, extensionUri: vscode.Uri.file(where) });
+    eq([ext.deactivate(), calls], ['closed', ['chat', ['hook', where]]],
+      'deactivate() closes the chat pages, then gives the uninstall hook\'s check the folder this copy runs from');
+    delete require.cache[hostPath];
+    delete require.cache[chatPath];
+    delete require.cache[hookPath];
+    undo();
+  }
+
   /* With Codex Plus installed. */
   {
     const b = boot(root, tmp, { views: false });

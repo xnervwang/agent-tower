@@ -5,7 +5,9 @@
 'use strict';
 /*
  * VS Code runs the package.json "vscode:uninstall" hook with plain Node when it deletes this extension's folder.
- * In remote development, deletion happens at the next start of the remote server. The hook has no VS Code API.
+ * In remote development, deletion happens at the next start of the remote server, so deactivate starts the hook too,
+ * in a process of its own, as soon as the extension host restarts after an uninstall (startIfUninstalling). The hook
+ * usually runs twice, and has no VS Code API.
  *
  * Cleanup starts only when no editor on this machine holds a copy of Agent Tower (chat/src/shared/installed-copies.js).
  * For each agent, copy the work plan plugin's plans before removing the plugin. If the copy fails, leave that agent
@@ -25,6 +27,9 @@
  *   run()   Resolves to { codex, claude }. Each value is 'removed', 'failed', or the reason the plugin was
  *           left alone: 'no manifest', 'other copies', or 'not installed'; for Claude Code also 'no claude
  *           program', 'not writable' (a file of its folder the removal writes) or 'copy failed' (the plans).
+ *   startIfUninstalling(extensionPath)
+ *           From deactivate: when the editor has marked this copy's folder for deletion with no other copy beside
+ *           it, starts this script detached and returns true; a reload, a closing window or an update starts nothing.
  */
 const os = require('os');
 const path = require('path');
@@ -34,11 +39,7 @@ async function run({ extensionPath = path.resolve(__dirname, '..'), env = proces
   names = require('./engines/codex/plugin-names'), opener = require('../chat/src/host/codex-work-plan').localOpener,
   claudePlan = require('../chat/src/claude-workplan'), findClaude = () => require('./engines/claude/launch').findProgram({ env, home }),
   stamp = new Date().toISOString().replace(/[:.]/g, '-') } = {}) {
-  let id = '';
-  try {
-    const m = require(path.join(extensionPath, 'package.json'));
-    id = m && m.publisher && m.name ? `${m.publisher}.${m.name}` : '';
-  } catch (_) { /* no manifest */ }
+  const id = idOf(extensionPath);
   if (!id) return { codex: 'no manifest', claude: 'no manifest' };
   if (!copies.plan(path.dirname(extensionPath), id, { home }).lastCopy) return { codex: 'other copies', claude: 'other copies' };
 
@@ -72,6 +73,21 @@ async function run({ extensionPath = path.resolve(__dirname, '..'), env = proces
   return { codex: await fromCodex(), claude: fromClaude() };
 }
 
+/* The extension's id from the manifest in its folder, '' without one. */
+function idOf(extensionPath) {
+  try {
+    const m = require(path.join(extensionPath, 'package.json'));
+    return m && m.publisher && m.name ? `${m.publisher}.${m.name}` : '';
+  } catch (_) { return ''; }
+}
+
+function startIfUninstalling(extensionPath, { copies = require('../chat/src/shared/installed-copies'), spawn } = {}) {
+  const id = extensionPath ? idOf(extensionPath) : '';
+  if (!id || !copies.beingUninstalled(extensionPath, id)) return false;
+  copies.detachHook(extensionPath, spawn, path.join('src', 'uninstall.js'));
+  return true;
+}
+
 if (require.main === module) run().catch((e) => console.log(`the uninstall hook stopped: ${(e && e.message) || e}`));
 
-module.exports = { run };
+module.exports = { run, startIfUninstalling };

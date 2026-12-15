@@ -44,7 +44,11 @@ function startChat(context, agentTower, log) {
   }
 }
 
+/* The folder this copy runs from, for deactivate. */
+let selfPath = '';
+
 function activate(context) {
+  selfPath = (context && context.extensionPath) || '';
   let log = null;
   try {
     log = vscode.window.createOutputChannel('Agent Tower');
@@ -68,8 +72,13 @@ function activate(context) {
   }
 }
 
+/* An uninstall is handed to the uninstall hook here rather than left until VS Code deletes the folder
+   (src/uninstall.js startIfUninstalling). */
 function deactivate() {
-  try { return require('./chat').deactivate(); } catch (_) { return undefined; }
+  let closing;
+  try { closing = require('./chat').deactivate(); } catch (_) { closing = undefined; }
+  try { require('./src/uninstall').startIfUninstalling(selfPath); } catch (_) { /* VS Code runs the hook later */ }
+  return closing;
 }
 
 module.exports = { activate, deactivate, refusing };

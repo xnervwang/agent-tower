@@ -202,6 +202,9 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const spawned = [];
     copies.detachHook('/x/ext', (bin, args, opts) => { spawned.push([args, opts.detached, opts.env.ELECTRON_RUN_AS_NODE]); return { unref() {} }; });
     eq(spawned, [[[path.join('/x/ext', 'uninstall.js')], true, '1']], 'the uninstall hook is started detached, as plain Node');
+    spawned.length = 0;
+    copies.detachHook('/x/ext', (bin, args, opts) => { spawned.push([args, opts.detached]); return { unref() {} }; }, path.join('src', 'uninstall.js'));
+    eq(spawned, [[[path.join('/x/ext', 'src', 'uninstall.js')], true]], 'an extension whose hook is not at its root names the script');
   }
 
   {
