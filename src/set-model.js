@@ -8,7 +8,9 @@
  * conversation's own source switch it to that model and effort from its next message, when an extension carries out a
  * supervisor's model change. The change is made in this window when it shows the conversation, else in the window that
  * takes a request of kind 'model' (src/window-open.js modelElsewhere). When no window takes the request within 5
- * seconds, this window's source keeps the choice for the next time the conversation opens (`shown: false`).
+ * seconds, this window's source makes the change with `shown: false`: on the conversation its agent runs, when the
+ * conversation host has it open, or else keeps the choice for the next time the conversation opens. A conversation
+ * whose agent goes on in the host while no window shows it (`unshown`) goes to this window's source at once.
  *
  * No editor API here: the tests load this file directly.
  */
@@ -40,9 +42,11 @@ function resultOf(r, fallback = 'failed') {
  * `registry` holds the sources registered in this window; `trusted()` is false in Restricted Mode and `closing()` true
  * once the window is closing. `shows(sourceId, sessionId)` says whether this window shows the conversation, and
  * `elsewhere({ sourceId, sessionId, model, effort, by })` asks the other windows, resolving { taken, ...result }.
+ * `unshown(sourceId, sessionId)`, optional, says whether its agent goes on in the conversation host while no window
+ * shows it, so that no other window is asked.
  * `later` and `cancel` time the source's answer; once the window closes, `later` runs its callback at once.
  */
-function create({ registry, trusted, closing, shows, elsewhere, say = () => {}, sourceMs = SOURCE_MS, later = setTimeout, cancel = clearTimeout }) {
+function create({ registry, trusted, closing, shows, elsewhere, unshown = () => false, say = () => {}, sourceMs = SOURCE_MS, later = setTimeout, cancel = clearTimeout }) {
   const tell = (m) => { try { say(m); } catch (_) { /* no log */ } };
   const LATE = {};
 
@@ -88,6 +92,9 @@ function create({ registry, trusted, closing, shows, elsewhere, say = () => {}, 
       if (local && !sources.supports(local, 'setModel')) return refused(`${sources.labelOf(local)} cannot change a conversation's model from here`);
       const args = { model, effort, by };
       if (local && shows(sourceId, sessionId) === true) return end(await here(sourceId, sessionId, args, true), 'shown here');
+      let alone = false;
+      try { alone = !!local && unshown(sourceId, sessionId) === true; } catch (_) { alone = false; }
+      if (alone) return end(await here(sourceId, sessionId, args, false), 'in the conversation host, shown in no window');
       const got = await elsewhere({ sourceId, sessionId, model, effort, by });
       if (got && got.taken) return end(got, 'shown in another window');
       if (local) return end(await here(sourceId, sessionId, args, false), 'shown in no window');

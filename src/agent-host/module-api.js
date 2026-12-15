@@ -25,12 +25,16 @@
  *                          that runs, in the words of codex-deliver.js for a refusal, and takes no message from another
  *                          conversation before its first message (codex-deliver.js unstarted). A message from another conversation
  *                          (chat/src/shared/message-line.js) to one that runs tools without asking goes into its
- *                          message box in a window that shows it, for the user to send (`drafted`)
+ *                          message box in a window that shows it, for the user to send (`drafted`); with no window
+ *                          showing it, a window whose first folder is its folder opens its tab for that first. Anything
+ *                          for a Claude Code conversation a window shows goes through that window, which keeps it in the
+ *                          message box (`drafted`) while Claude Code does not trust the folder there
  *   setModel(hostKey, { model, effort, by })
  *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
  *                          model and effort already; for a conversation the host does not have open, the choice is kept
- *                          for when it opens (the backend's keepSupervisorChoice). A Codex conversation's model file
- *                          records the change of supervisor `by` ({ key, title }) for the window that shows it next. A
+ *                          for when it opens (the backend's keepSupervisorChoice). A Claude Code or Codex
+ *                          conversation's model file records the change of supervisor `by` ({ key, title }) for the
+ *                          window that shows it next. A
  *                          Claude Code conversation's change is refused while the engine's setRemember() says a pick
  *                          would not stay with it (chat/src/host/set-model.js rememberRefusal)
  *   rename(hostKey, title, { by, steward })
@@ -74,8 +78,9 @@ function planOf(engine, id) {
 function waitingWhy(conv) {
   if (!conv || conv.status !== 'waiting') return '';
   if (conv.waitingKind === 'question') return 'it is waiting in its window for the user to answer its question';
-  if (conv.waitingKind === 'plan') return 'it is waiting in its window for the user to review its plan';
-  if (conv.waitingKind === 'choice') return 'it is waiting in its window for the user to choose';
+  if (conv.waitingKind === 'plan') return 'it is waiting in its window for the user to approve its plan';
+  if (conv.waitingKind === 'choice') return 'it is waiting in its window for the user to answer a dialog';
+  if (conv.waitingKind === 'planQuestion') return 'it is waiting in its window for the user';
   const tool = String(conv.waitingTool || '').slice(0, 80);
   return `it is waiting in its window for the user to approve ${tool || 'a tool'}`;
 }
@@ -125,7 +130,9 @@ function createModuleApi(inner) {
     if (!conv || conv.status !== 'waiting') return null;
     if (conv.waitingKind !== 'permission' && WAIT_KINDS.includes(conv.waitingKind)) return { kind: conv.waitingKind };
     const tool = String(conv.waitingTool || '').slice(0, 80);
-    return tool ? { kind: 'permission', tool } : { kind: 'permission' };
+    /* What the call is about, as the engine says it (its callSubject): the command, file or address. */
+    const input = typeof conv.waitingInput === 'string' ? conv.waitingInput.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+    return Object.assign({ kind: 'permission' }, tool ? { tool } : {}, input ? { input } : {});
   }
 
   function sessions() {
@@ -177,6 +184,18 @@ function createModuleApi(inner) {
     return v !== false;
   }
 
+  /* Why conversation `rec` takes no message while its plan has a question for the user asked after the user's latest
+     message there, or ''. */
+  function planAsks(rec) {
+    try {
+      const after = Number(rec.conv.lastUserAt) || 0;
+      if (!after) return '';
+      const plan = JSON.parse(require('fs').readFileSync(planOf(rec.engine, rec.id), 'utf8'));
+      if (!require('../folders').planQuestions(plan && plan.nodes).some((q) => Number(q.since) > after)) return '';
+      return require('../../chat/src/host/engine-source').busyReason({ activity: 'waiting', waitingFor: { kind: 'planQuestion' } }, rec.engine);
+    } catch (_) { return ''; }
+  }
+
   async function deliver(hostKey, text) {
     const rec = inner.records.get(String(hostKey || ''));
     if (!rec) return { outcome: 'notReceived', reason: codexDeliver.notOpen(codexDeliver.engineOfKey(hostKey)) || 'it is not running in the conversation host' };
@@ -186,10 +205,25 @@ function createModuleApi(inner) {
     let message = false;
     try { message = require('../../chat/src/shared/message-line').isMessage(body); } catch (_) { message = false; }
     if (message && codexDeliver.unstartedRecord(rec)) return { outcome: 'notReceived', reason: codexDeliver.NOT_OPEN };
+    /* Nor another conversation's message while a question its plan put to the user since the user's last message
+       waits, as in a window (chat/src/host/engine-source.js deliver). */
+    if (message) {
+      const asks = planAsks(rec);
+      if (asks) return { outcome: 'notReceived', reason: asks, waiting: true };
+    }
     if (message && unasked(rec)) {
+      /* With no window showing it, a window whose first folder is its folder opens its tab first, as for a
+         supervisor's message (host-supervisors.js). */
+      if (!rec.clients.size) await windowAction('openHere', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, folder: String(rec.conv.cwd || '') }, { key: rec.key });
       const r = await windowAction('deliver', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, text: body }, { key: rec.key });
-      if (r.outcome === 'noWindow') return { outcome: 'notReceived', reason: 'it runs tools without asking, so a message from another conversation waits in its message box for the user, and no VS Code window shows it' };
+      if (r.outcome === 'noWindow') return { outcome: 'notReceived', reason: 'it runs tools without asking, so a message from another conversation waits in its message box for the user, and no VS Code window shows it or has its folder as its first folder to open it' };
       return r;
+    }
+    /* A Claude Code conversation a window shows is handed what comes through that window, which keeps it in the
+       message box while Claude Code does not trust the folder there (chat/src/host/engine-source.js deliver). */
+    if (rec.engine === 'claude' && rec.clients && rec.clients.size > 0) {
+      const r = await windowAction('deliver', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, text: body }, { key: rec.key });
+      if (r && r.outcome !== 'noWindow') return r;
     }
     try {
       Promise.resolve(inner.send(rec.key, body, codexDeliver.extra(rec.engine))).catch(() => {});
@@ -203,10 +237,11 @@ function createModuleApi(inner) {
     try { const o = (typeof conv.options === 'function' ? conv.options() : []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; } catch (_) { return ''; }
   };
 
-  /* A Codex conversation's model file records a change made here, which no window shows, for the window that next
-     shows it to tell the user (host-model-change.js). `list` is the models listed already, if any. */
+  /* A Claude Code or Codex conversation's model file records a change made here, which no window shows, for the window
+     that next shows it to tell the user (host-model-change.js), and for the supervisors' list, which reads the model
+     from it. `list` is the models listed already, if any. */
   async function noteChange(engine, id, to, from, list, by) {
-    if (engine !== 'codex') return;
+    if (engine !== 'codex' && engine !== 'claude') return;
     const plan = planOf(engine, id);
     if (!plan) return;
     try {

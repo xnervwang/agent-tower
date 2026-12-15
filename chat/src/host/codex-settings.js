@@ -8,12 +8,15 @@
  *
  *   contextWindow, skillsListBudget, disabledSkills   agentTower.chat.codex.*, as they are
  *   followUpQueueMode    agentTower.chat.codex.followUpQueueMode, 'queue' or 'steer'; its 'interrupt' is 'steer', as Codex's
- *                        own page reads that value of its chatgpt.followUpQueueMode
+ *                        own page reads that value of its chatgpt.followUpQueueMode, and is written back as 'steer'
+ *                        as that page does
  *   reviewDelivery       agentTower.chat.codex.reviewDelivery, 'inline' or 'detached'
- *   tellTimeZone         whether each message tells Codex the reader's time zone: agentTower.chat.tellCodexYourTimeZone
- *                        as the token mode has it
+ *   tellTimeZone         whether the work plan plugin tells Codex the reader's time zone in its note:
+ *                        agentTower.chat.tellCodexYourTimeZone as the token mode has it
  *   timeZone             the reader's time zone, as the chat pages report it (`zone`), when known
  *   wakeUps              whether the wake-ups conversations set are sent (src/engines/codex/wakeup.js)
+ *   wakeUpsOff           why they are not, given only then: 'restricted' (the workspace is not trusted), 'switch'
+ *                        (agentTower.chat.codex.wakeUps is off in Custom) or 'mode:<the token mode's label>'
  *   detachedEndNotices   whether a conversation is told when a command it left running detached stops
  *                        (src/engines/codex/background.js)
  *
@@ -46,27 +49,50 @@ function runs(vscode, id) {
   try { return vscode.workspace.getConfiguration(brand.prefix).get(key.slice(brand.prefix.length + 1), true) !== false; } catch (_) { return true; }
 }
 
+/* Why the wake-ups conversations set are not sent, or '' when they are. */
+function wakeUpsOffOf(vscode, trusted) {
+  if (!trusted) return 'restricted';
+  if (runs(vscode, 'wakeUps')) return '';
+  const mode = tokenMode.modeNow(vscode);
+  return mode === tokenMode.CUSTOM ? 'switch' : `mode:${tokenMode.labelOf(mode)}`;
+}
+
+/* The VS Code windows whose 'interrupt' is being written back as 'steer'. */
+const rewriting = new WeakSet();
+/* Codex's page writes its follow-up setting's 'interrupt' back as 'steer' once it reads it; the setting is the user's. */
+function steerForInterrupt(vscode, c) {
+  if (rewriting.has(vscode) || typeof c.update !== 'function') return;
+  rewriting.add(vscode);
+  const global = vscode.ConfigurationTarget ? vscode.ConfigurationTarget.Global : true;
+  Promise.resolve().then(() => c.update('codex.followUpQueueMode', 'steer', global)).catch(() => {}).finally(() => rewriting.delete(vscode));
+}
+
 function codexSettings(vscode, { zone } = {}) {
   const c = vscode.workspace.getConfiguration(brand.prefix);
   const trusted = vscode.workspace.isTrusted !== false;
   const byMode = tokenMode.onIn(tokenMode.modeNow(vscode), 'timeZone');
   let timeZone = '';
   try { timeZone = typeof zone === 'function' ? String(zone() || '') : ''; } catch (_) { timeZone = ''; }
+  const followUp = c.get('codex.followUpQueueMode');
+  if (followUp === 'interrupt') steerForInterrupt(vscode, c);
+  const wakeUpsOff = wakeUpsOffOf(vscode, trusted);
   return {
     contextWindow: c.get('codex.contextWindow'),
     skillsListBudget: c.get('codex.skillsListBudget'),
     disabledSkills: c.get('codex.disabledSkills'),
-    wakeUps: trusted && runs(vscode, 'wakeUps'),
+    wakeUps: !wakeUpsOff,
+    ...(wakeUpsOff ? { wakeUpsOff } : {}),
     detachedEndNotices: trusted && runs(vscode, 'detachedEndNotices'),
-    followUpQueueMode: followUpModeOf(c.get('codex.followUpQueueMode')),
+    followUpQueueMode: followUpModeOf(followUp),
     reviewDelivery: c.get('codex.reviewDelivery') === 'detached' ? 'detached' : 'inline',
     tellTimeZone: byMode !== null ? byMode : c.get('tellCodexYourTimeZone', true) !== false,
     ...(timeZone ? { timeZone } : {}),
   };
 }
 
-/* The settings codexSettings() reads as they are, under agentTower.chat. */
-const OWN = Object.freeze(['codex.contextWindow', 'codex.skillsListBudget', 'codex.disabledSkills']);
+/* The settings codexSettings() reads, under agentTower.chat. */
+const OWN = Object.freeze(['codex.contextWindow', 'codex.skillsListBudget', 'codex.disabledSkills', 'codex.reviewDelivery', 'codex.followUpQueueMode',
+  'tellCodexYourTimeZone']);
 
 /* Whether a configuration change `e` may change what codexSettings() gives. */
 function affects(e) {

@@ -31,6 +31,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.codex.composerEnterBehavior` | `enter` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.contextUsageThreshold` | `0` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.escapeStops` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.hideOnboarding` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.respectGitIgnore` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.showFixActions` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.opencode.path` | empty | [Chat pages](chat.md#settings) |
@@ -135,15 +136,16 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Agent Tower: Previous Conversation** | yes | | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Tower: New Temporary Conversation** | yes | | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
 | **New Conversation** | yes | | [Chat pages](chat.md#commands) |
+| **Open Walkthrough** | yes, in a trusted workspace | VS Code's Welcome page, under Walkthroughs | [Chat pages](chat.md#on-the-chat-page) |
 | **Agent Tower: Open** | no | The button with the OpenCode mark in an editor's title bar; **Agent Tower** at the right of the status bar | [Chat pages](chat.md#commands) |
 | **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, anywhere, the terminal included, opening a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
-| **New Codex Conversation** | yes | The button with the Codex mark in an editor's title bar, once Codex's program has been found | [Chat pages](chat.md#commands) |
+| **New Codex Conversation in a Tab** | yes | The button with the Codex mark in an editor's title bar, once Codex's program has been found | [Chat pages](chat.md#commands) |
 | **New Chat in ChatGPT Sidebar** | yes | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Chat pages](chat.md#commands) |
 | **Open Codex** | yes | | [Chat pages](chat.md#commands) |
-| **Open Codex Sidebar** | no | The button with the Codex mark in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
-| **Add File to Conversation** | no | A file tab's right-click menu | [Chat pages](chat.md#commands) |
+| **Open Codex Sidebar** | yes, once Codex's program has been found | The button with the Codex mark in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
+| **Add File to Conversation** | yes, with an editor open | A file tab's right-click menu | [Chat pages](chat.md#commands) |
 | **Implement with Codex** | no | The link above a TODO comment in a file | [Chat pages](chat.md#commands) |
 | **Show Conversation History** | yes | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
@@ -196,8 +198,9 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Go to Next Prompt** | yes | Ctrl+Alt+Down (Cmd+Alt+Down on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Go to Previous Prompt** | yes | Ctrl+Alt+Up (Cmd+Alt+Up on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Focus Last Message** | yes | | [Chat pages](chat.md#commands) |
+| **Find in Conversation** | no | Ctrl+F (Cmd+F on macOS) in a Codex chat tab whose page has a find bar of its own | [Chat pages](chat.md#commands) |
 | **Insert @-Mention Reference** | yes, with an editor open | Alt+K in an editor | [Chat pages](chat.md#commands) |
-| **Add to Conversation** | no | The right-click menus of the editor, of a file or folder in the Explorer and of a changed file in the Source Control view | [Chat pages](chat.md#commands) |
+| **Add to Conversation** | yes, with an editor open | The right-click menus of the editor, of a file or folder in the Explorer and of a changed file in the Source Control view | [Chat pages](chat.md#commands) |
 | **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning; a failed test's message | [Chat pages](chat.md#commands) |
 | **Add Cell to Conversation** | yes, in a notebook | A notebook cell's title bar | [Chat pages](chat.md#commands) |
 | **Resolve Merge Conflicts** | yes | The title bar of a file with merge conflicts; the Merge Changes group of the Source Control view | [Chat pages](chat.md#commands) |

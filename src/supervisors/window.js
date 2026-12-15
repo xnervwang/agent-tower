@@ -34,10 +34,15 @@ const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
 const brand = require('../../chat/src/brand');
+const { createLastTyped } = require('./typed');
+const windowEvents = require('./window-events');
+const processStop = require('./process-stop');
 
 const CONTEXT = 'agentTower.supervisorsKept';
 /* The id of this extension, which the sources of its own chat pages give as theirs. */
 const SELF = `${brand.publisher}.${brand.packageName}`;
+/* The agents' names, for a conversation only the conversation host's state file names. */
+const HOST_LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' });
 const STEP_MS = 30000;
 const PASS_MS = 3000;
 const READY_MS = 60000;
@@ -54,8 +59,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * deps: vscode, host (src/host.js: api(), registry, say, trusted(), closing()), showsHere(sourceId, sessionId),
  * front() -> { sourceId, sessionId } of the conversation in front, home (the shared folder, whose supervisors/ holds the
  * table), view (true to show the panel), now(), procsOf(sourceId, sessionId) (optional: the processes the session list
- * has for a conversation, src/session-list.js sessionOf, each with its `where`); test seams: hostEngines (in place of
- * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow).
+ * has for a conversation, src/session-list.js sessionOf, each with its `where`), workOf(sourceId, sessionId) (optional:
+ * the background work its engine follows, as the session list has it, undefined when its source does not list it); test seams: hostEngines (in place of
+ * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow), onEvent(fn) (in place of window-events.js
+ * onEvent).
  */
 function create(deps) {
   const { vscode, host } = deps;
@@ -65,7 +72,7 @@ function create(deps) {
   const dir = path.join(shared, 'supervisors');
   const api = () => host.api || null;
   const subs = [];
-  let svc = null, timer = 0, stepTimer = 0, watcher = null, publish = null, view = null, listening = null, closed = false;
+  let svc = null, timer = 0, stepTimer = 0, watcher = null, publish = null, view = null, listening = null, closed = false, typedLast = null;
   /* Whether the conversation host carries the requests out now (owner.js), read before each pass; and whether this
      window wants it to. */
   const ownerFile = owner.fileOf(shared);
@@ -76,6 +83,9 @@ function create(deps) {
   const showsKey = (key) => { const p = parse(key); return !!p && deps.showsHere(p.sourceId, p.sessionId) === true; };
   const folders = () => ((vscode.workspace.workspaceFolders || []).map((f) => f.uri && f.uri.fsPath).filter(Boolean));
 
+  const workOf = (sourceId, sessionId) => {
+    try { const w = typeof deps.workOf === 'function' ? deps.workOf(sourceId, sessionId) : undefined; return Array.isArray(w) ? w : undefined; } catch (_) { return undefined; }
+  };
   const procsOf = (sourceId, sessionId) => {
     try { const p = typeof deps.procsOf === 'function' ? deps.procsOf(sourceId, sessionId) : []; return Array.isArray(p) ? p : []; } catch (_) { return []; }
   };
@@ -94,23 +104,41 @@ function create(deps) {
       if (!plan) { try { plan = (api() && api().planPathOf(sourceId, sessionId)) || ''; } catch (_) { plan = ''; } }
       const here = deps.showsHere(sourceId, sessionId) === true;
       const shownElsewhere = (() => { try { return typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId); } catch (_) { return false; } })();
+      /* Its agent goes on in the conversation host with no page of it: open as one a window shows (src/host.js
+         openAnywhere). */
+      const alive = (() => { try { return typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true; } catch (_) { return false; } })();
       out.set(key, Object.assign(had, {
         key, sourceId, sessionId, label: (c && c.label) || (it && it.source) || had.label || keys.labelOf(key),
         title: (c && c.title) || (it && it.title) || had.title || '', cwd: (c && c.cwd) || (it && it.cwd) || had.cwd || '',
         activity: it ? it.activity : had.activity || 'stopped', running: true, waitingFor: it ? it.waitingFor : had.waitingFor || null,
-        unseen: it ? it.unseen === true : had.unseen === true,
+        /* The core's list carries no unseen; the windows' reports (the attention files) do. */
+        unseen: (it && it.unseen === true) || (c && c.unseen === true) || had.unseen === true,
         lastUserAt: Math.max(Number(had.lastUserAt) || 0, Number(it && it.lastUserAt) || 0),
+        /* Something of its own will wake it (a scheduled prompt, an alarm), as its window reports it. */
+        alarm: !!(it && it.alarm) || had.alarm === true,
         lastActiveAt: Math.max(Number(had.lastActiveAt) || 0, Number(c && (typeof c.lastActiveAt === 'number' ? c.lastActiveAt : Date.parse(c.lastActiveAt || ''))) || 0, Number(it && it.lastActiveAt) || 0),
         /* When its latest turn ended, as the windows report its source's lastReplyAt, for a turn that ran between two passes
            (notices.js). */
         endedAt: Math.max(Number(had.endedAt) || 0, Number(it && it.lastReplyAt) || 0),
-        plan, open: here || shownElsewhere || !!(it && it.here) || had.open === true, here: here || had.here === true,
-        supervises: (c && c.supervises === true) || had.supervises === true, unseen: (c && c.unseen === true) || had.unseen === true,
+        plan, open: here || shownElsewhere || alive || !!(it && it.here) || had.open === true, here: here || had.here === true,
+        supervises: (c && c.supervises === true) || had.supervises === true,
         procs: had.procs || procsOf(sourceId, sessionId),
+        /* The background work its engine follows, as the session list has it (src/session-list.js). */
+        work: had.work || workOf(sourceId, sessionId),
       }));
     };
     for (const c of all) if (c && typeof c.sourceId === 'string' && typeof c.sessionId === 'string') add(c.sourceId, c.sessionId, c, merged.get(attention.keyOf(c.sourceId, c.sessionId)));
     for (const it of merged.values()) add(it.sourceId, it.sessionId, null, it);
+    /* A conversation whose agent goes on in the conversation host with no page of it is in no window's list: the host's
+       state file names it, with what it does. */
+    let hosted = [];
+    try { hosted = typeof host.hostAliveList === 'function' ? host.hostAliveList() || [] : []; } catch (_) { hosted = []; }
+    for (const h of hosted) {
+      const key = keys.keyOf(h.sourceId, h.sessionId);
+      if (!key || out.has(key)) continue;
+      add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: HOST_LABELS[h.engine] || '' },
+        { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, lastActiveAt: h.lastActiveAt });
+    }
     return [...out.values()];
   };
 
@@ -122,6 +150,19 @@ function create(deps) {
   };
   const no = (reason) => ({ outcome: 'notReceived', reason });
 
+  /* A supervisor's message to a conversation whose agent goes on in the conversation host with no window showing it
+     opens its tab here first, so that the user sees the message and its answer, as the host has a window show it
+     (src/agent-host/host-supervisors.js). */
+  const showFirst = async (k) => {
+    const p = parse(k);
+    if (!p || deps.showsHere(p.sourceId, p.sessionId) === true) return;
+    let alone = false;
+    try { alone = typeof host.hostAlive === 'function' && host.hostAlive(p.sourceId, p.sessionId) === true && !(typeof host.shownAnywhere === 'function' && host.shownAnywhere(p.sourceId, p.sessionId)); } catch (_) { alone = false; }
+    const source = alone ? host.registry.get(p.sourceId) : null;
+    if (!source || !sources.supports(source, 'openHere')) return;
+    const c = svc ? svc.sessions().find((x) => x.key === k) || {} : {};
+    await Promise.race([Promise.resolve(sources.call(source, 'openHere', [p.sessionId, { title: c.title || '', cwd: c.cwd || '' }], false)).catch(() => false), sleep(ACTION_MS)]);
+  };
   /* A new conversation of supervisor `asker`'s own agent, in this window, when its first folder is `folder`. */
   const open = async (asker, folder, text, { temp = false } = {}) => {
     const p = parse(asker);
@@ -166,9 +207,17 @@ function create(deps) {
   const start = () => {
     if (svc || closed) return;
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
+    /* The messages this window's chat pages get: which one a supervisor got last, and when a supervisor's message
+       reached a conversation, as the host keeps them for its own (host-supervisors.js). */
+    typedLast = createLastTyped({ onEvent: deps.onEvent || windowEvents.onEvent, dir });
     svc = service.create({
       dir, pid: process.pid, now: deps.now, log: say, sessions: sessionsNow, actsFor: (k) => !hostKeeps && showsKey(k),
-      deliver: (k, text) => call('deliver', Object.assign({}, target(k), { text }), no('nothing in this window delivers it')),
+      lastTyped: (k) => typedLast.of(k), latestOf: (k, before) => typedLast.latest(k, before), typedAt: (k, at) => typedLast.typedAt(k, at), knows: (k, at) => typedLast.knows(k, at),
+      arrivedAt: (k) => typedLast.arrivedAt(k),
+      deliver: async (k, text, o) => {
+        if (o && o.show === true) await showFirst(k);
+        return call('deliver', Object.assign({}, target(k), { text }), no('nothing in this window delivers it'));
+      },
       rename: (k, title, by) => call('rename', Object.assign({}, target(k), { title, by: by.by, steward: by.steward }), { outcome: 'refused', reason: 'this window cannot rename it' }),
       close: (k, confirmed) => call('closeConversation', Object.assign({}, target(k), { confirmed }), { outcome: 'refused', reason: 'this window cannot close it' }),
       resume: (k, text) => {
@@ -189,6 +238,29 @@ function create(deps) {
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
     /* While the host keeps them, the host's changes to the table reach this window's chat pages (table-watch.js). */
     const tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });
+    /* As Claude Code Plus does: a conversation that two or more processes run, one of them in an extension host whose
+       window is gone and idle there, while another has a window, has that one stopped, and its lead is told. */
+    const stopped = new Set();
+    const stopOld = async () => {
+      if (!processStop.available() || hostKeeps) return;
+      let wins = [];
+      /* This machine's windows only: a process's extension host is named by its pid, which another machine reuses. */
+      const own = ownDomain();
+      try { wins = windowEntries.others(dir, { self: -1, domain: own }).filter((e) => windowEntries.checkable(e.domain, own)); } catch (_) { wins = []; }
+      for (const c of svc.sessions()) {
+        const procs = Array.isArray(c.procs) ? c.procs : [];
+        if (procs.length < 2 || !procs.some((p) => !processStop.windowless(p, wins))) continue;
+        for (const p of procs.filter((x) => processStop.windowless(x, wins) && x.idle === true)) {
+          const id = `${p.pid}:${p.startedAt || 0}`;
+          if (stopped.has(id)) continue;
+          stopped.add(id);
+          const r = await processStop.stop(c.sessionId, p);
+          say(`supervisors: the old process ${p.pid} of ${c.key} ${r.stopped ? 'was stopped' : `was not stopped: ${r.reason}`}`);
+          if (r.stopped) await processStop.tellAbout('auto', { key: c.key, title: c.title, proc: p, windows: wins, work: r.work,
+            leadOf: svc.leadOf, tell: svc.tell, send: svc.send });
+        }
+      }
+    };
     const tick = async () => {
       if (!svc || closed) return;
       const was = hostKeeps;
@@ -196,6 +268,7 @@ function create(deps) {
       if (readHost() && !was) svc.release();
       if (hostKeeps) { svc.refresh(); if (tableMoved() && typeof host.stewardsMoved === 'function') host.stewardsMoved(); }
       else { try { await svc.pass(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); } }
+      try { await stopOld(); } catch (e) { say(`supervisors: stopping an old process: ${(e && e.message) || e}`); }
       try { publish(); } catch (_) { /* written next pass */ }
       if (view) view.paint();
     };
@@ -325,6 +398,7 @@ function create(deps) {
       if (watcher) { try { watcher.close(); } catch (_) { /* closed */ } }
       if (listening) { try { listening.dispose(); } catch (_) { /* gone */ } }
       if (svc) { svc.dispose(); try { windowEntries.withdraw(svc.dir, process.pid, ownDomain()); } catch (_) { /* gone */ } }
+      if (typedLast) typedLast.dispose();
       for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } }
       if (host.supervisors) host.supervisors = null;
     },

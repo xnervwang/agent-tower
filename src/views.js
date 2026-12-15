@@ -433,6 +433,7 @@ function create(host, opts = {}) {
     modelMs: Number.isFinite(opts.modelWaitMs) ? opts.modelWaitMs : windowOpen.MODEL_MS }));
   /* setModel({ sourceId, sessionId, model, effort, by }) (src/set-model.js). Never rejects. */
   const models = setModelCore.create({ registry, trusted, closing: () => closing, shows: showsHere, elsewhere: (t) => opener.modelElsewhere(t),
+    unshown: (sourceId, sessionId) => aliveUnshown(sourceId, sessionId),
     say, later: after, cancel, sourceMs: Number.isFinite(opts.modelSourceMs) ? opts.modelSourceMs : setModelCore.SOURCE_MS });
   /* ── An answer to a conversation that is not running ── */
   const canTake = (sourceId, sessionId) => {
@@ -556,6 +557,10 @@ function create(host, opts = {}) {
       return end(sent.outcome, sent.reason, true);
     } catch (e) { return end('failed', String((e && e.message) || e), false); }
   };
+  /* Whether a conversation's agent goes on in the conversation host while no VS Code window shows it (src/host.js). */
+  const aliveUnshown = (sourceId, sessionId) => {
+    try { return typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true && !(typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId)); } catch (_) { return false; }
+  };
   /* Opens a conversation from wherever the user is: through the source's own open() when it has one, else in this
      window or the window that shows it. When no window has it, it opens here if its source can (openHere), as a link
      to a conversation does in Claude Code Plus; otherwise, or when that fails, it says so. */
@@ -563,12 +568,17 @@ function create(host, opts = {}) {
     const source = registry.get(target.sourceId);
     if (!source) return 'nowhere';
     const row = { title: String(target.title || ''), cwd: String(target.cwd || '') };
+    const openHere = sources.optional(source, 'openHere');
+    /* Its agent goes on in the conversation host with no page of it in any window (src/host.js openAnywhere): its tab
+       opens again here at once, without first asking the other windows, none of which shows it. */
+    if (openHere && !showsHere(target.sourceId, target.sessionId) && aliveUnshown(target.sourceId, target.sessionId)) {
+      try { if ((await openHere(target.sessionId, row)) === true) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }
+    }
     let r;
     if (typeof sources.get(source, 'open') === 'function') {
       try { r = await sources.call(source, 'open', [target.sessionId, row], 'nowhere'); } catch (_) { r = 'nowhere'; }
     } else r = await opener.open(Object.assign({}, target, row));
     if (r !== 'nowhere') return r;
-    const openHere = sources.optional(source, 'openHere');
     if (openHere) {
       try { if ((await openHere(target.sessionId, row)) === true) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }
     }
@@ -1625,6 +1635,16 @@ function create(host, opts = {}) {
     try { if (mailbox) mailbox.sweep(); } catch (e) { say('message: ' + ((e && e.message) || e)); }
   }, Number.isFinite(opts.refreshMs) ? opts.refreshMs : REFRESH_MS);
   if (opts.limit && trusted()) opts.limit.start();
+  /* vscode://xnervwang.agent-tower/open?session=<id>[&source=<source id>], the link a supervisor gives for a conversation
+     it names (src/conversation-uri.js): it opens where it is shown, as a row of the Conversations view does. */
+  if (vscode.window && typeof vscode.window.registerUriHandler === 'function') {
+    try {
+      keep(vscode.window.registerUriHandler({ handleUri: (uri) => {
+        const target = require('./conversation-uri').targetOf(uri && uri.path, uri && uri.query);
+        if (target) Promise.resolve(commands.openConversation(target)).catch((e) => say(`a conversation link: ${(e && e.message) || e}`));
+      } }));
+    } catch (e) { say(`conversation links: ${(e && e.message) || e}`); }
+  }
   /* The supervisors (src/supervisors/window.js) and the Supervisor panel; `supervisors: false`, for tests, leaves both
      out of this window. */
   let supervisorsHere = null;
@@ -1632,7 +1652,8 @@ function create(host, opts = {}) {
     try {
       supervisorsHere = keep(require('./supervisors/window').create({ vscode, host, showsHere, home: opts.home,
         view: opts.supervisorPanel !== false, front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
-        procsOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.procs) ? r.procs : []; } }));
+        procsOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.procs) ? r.procs : []; },
+        workOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.work) ? r.work : undefined; } }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
   claimTab(true);

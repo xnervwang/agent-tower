@@ -9,6 +9,7 @@
  * a turn runs and opens the supervisor's conversation from the badge.
  */
 const test = require('node:test');
+const CSS_TEXT = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
 const assert = require('node:assert/strict');
 const path = require('path');
 const vm = require('../../src/ui/view-model');
@@ -123,17 +124,13 @@ test("the plan bar gets VS Code's display language when it is Chinese, and 'zh' 
   assert.equal(P.planLanguage('auto', 'en-us'), 'en');
 });
 
-test("the badge shows the supervisor's title as written, and a plain label for a supervisor with no title", () => {
-  assert.deepEqual(P.badgeWords('zh', '构建主管'), { full: '主管「构建主管」的指示', short: '构建主管', open: '打开主管对话 ↗',
-    tip: '主管「构建主管」给这个对话的指示，点击打开主管对话' });
-  const en = P.badgeWords('en', 'Fleet lead');
-  assert.equal(en.full, 'Instruction from supervisor Fleet lead');
-  assert.equal(en.short, 'Fleet lead');
-  assert.equal(en.open, 'Open the supervisor ↗');
-  assert.equal(P.badgeWords('zh', '').full, '主管的指示');
-  assert.equal(P.badgeWords('en', '').full, 'Instruction from a supervisor');
-  assert.equal(P.badgeWords('zh', '').short, '主管');
-  assert.equal(P.badgeWords('en', '').short, 'Supervisor');
+test("the words under a message a supervisor passed on name the supervisor as written, in the badge's language with Traditional Chinese apart", () => {
+  assert.deepEqual(P.relayWords('zh', '构建主管'), { pre: '经 ', name: '构建主管', post: ' 转达', full: '经 构建主管 转达', tip: '点击打开主管的对话' });
+  assert.deepEqual(P.relayWords('zh-tw', '建置主管'), { pre: '經 ', name: '建置主管', post: ' 轉達', full: '經 建置主管 轉達', tip: '點擊打開主管的對話' });
+  assert.deepEqual(P.relayWords('en', 'Fleet  lead'), { pre: 'Relayed by ', name: 'Fleet lead', post: '', full: 'Relayed by Fleet lead', tip: "Click to open the supervisor's conversation." });
+  assert.deepEqual([P.relayWords('en', '').full, P.relayWords('en', '').name, P.relayWords('zh', '').full], ['Relayed by the supervisor', '', '经主管转达']);
+  assert.deepEqual([P.relayLanguage('auto', 'en'), P.relayLanguage('auto', 'zh-cn'), P.relayLanguage('auto', 'zh-tw'), P.relayLanguage('auto', 'zh-hk'),
+    P.relayLanguage('chinese', 'en'), P.relayLanguage('chinese', 'zh-tw'), P.relayLanguage('english', 'zh-tw')], ['en', 'zh', 'zh-tw', 'zh-tw', 'zh', 'zh-tw', 'en']);
 });
 
 test("the outline flags a supervisor's message", () => {
@@ -210,15 +207,17 @@ test("a click on the badge opens the supervisor's conversation, and an error say
   try {
     lost.panel.fromPage({ type: 'openSupervisor', sessionId: SUP, title: 'Fleet lead' });
     await settle(10);
-    const said = lost.vscode.rec.errors.join('\n');
-    assert.match(said, /supervisor's conversation "Fleet lead" \(5b1f0c2e-7d3a-4e8b-9c41-2a6d8e0f1b73\) was not found/);
+    /* As Codex Plus says it, in an information box. */
+    assert.deepEqual([lost.vscode.rec.infos, lost.vscode.rec.errors],
+      [["Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of."], []]);
   } finally { lost.chat.dispose(); }
 });
 
-test("a supervisor's message has its time, its badge and Open the supervisor on one line, the badge cut short where it must", () => {
+test("a message a supervisor passed on is drawn as the user's own, with small grey words under it whose name opens the supervisor", () => {
   const CSS = require('fs').readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
-  assert.match(CSS, /\.msg\.user\.supervisor \.meta \{\n\s*float: none;\n\s*display: flex;\n\s*flex-wrap: nowrap;/);
-  assert.match(CSS, /\.msg\.user\.supervisor \.meta > \.sup-from \{\n\s*flex: 0 1 auto;/);
-  assert.match(CSS, /\.sup-from \{\n\s*display: inline-flex;\n\s*flex-wrap: nowrap;/);
-  assert.match(CSS, /\.sup-badge \{\n\s*flex: 0 1 auto;/);
+  const PAGE = require('fs').readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.doesNotMatch(CSS, /\.msg\.user\.supervisor \.user-box/, 'no box of its own: the user\'s');
+  assert.match(CSS, /\.relay-by \{\n\s*margin: 3px 2px 0;\n\s*font-size: var\(--small\);[^}]*color: var\(--vscode-descriptionForeground\);/);
+  assert.match(PAGE, /const box = el\('div', 'relay-by'\);[\s\S]{0,200}entry\.box\.after\(box\);/, 'under the box');
+  assert.match(PAGE, /const relay = target\.closest\('a\.relay-name'\);[\s\S]{0,120}api\.postMessage\(\{ type: 'openSupervisor'/);
 });

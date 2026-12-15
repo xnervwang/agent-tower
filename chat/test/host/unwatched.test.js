@@ -310,3 +310,11 @@ test('a second check while one runs gets the same result, and a store that canno
     assert.ok(logs.some((l) => /saving the unwatched waits of .* failed/.test(l)), logs.join('\n'));
   } finally { h.done(); }
 });
+
+test('the notice ends in its lead\'s own words: steward-peek.py and [[quiet]] for a Claude Code lead, supervise_peek and a dash for another', () => {
+  const { noticeText: text } = require('../../src/host/unwatched');
+  const claude = text(['- a line']), other = text(['- a line'], true);
+  assert.match(claude, /steward-peek\.py only if you need its latest reply\. If none of it needs the user, reply with exactly \[\[quiet\]\] or a single dash\.$/);
+  assert.match(other, /Read one with supervise_peek only if you need its latest reply\. If none of it needs the user, reply with a single dash\.$/);
+  assert.equal(/steward-peek|\[\[quiet\]\]/.test(other), false);
+});

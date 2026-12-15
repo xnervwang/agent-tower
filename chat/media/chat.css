@@ -348,9 +348,9 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
   border-left-color: var(--own-bar);
 }
 /* Your own messages' words take the colour agentTower.chat.userMessageColor gives (chat.js sets --own-text), as Claude
-   Code Plus's setting colours them, here and in the pinned copy; without it, the text colour they have. A supervisor's
-   and another conversation's messages keep their own. */
-.msg.user:not(.supervisor):not(.peer) .bubble, #pinned:not(.supervisor):not(.peer) .pinned-text {
+   Code Plus's setting colours them, here and in the pinned copy; without it, the text colour they have. So do those a
+   supervisor passed on for you; another conversation's messages keep their own. */
+.msg.user:not(.peer) .bubble, #pinned:not(.peer) .pinned-text {
   color: var(--own-text, var(--vscode-foreground));
 }
 .msg.user .bubble {
@@ -396,6 +396,19 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
 .msg.user .fold-more[hidden], .msg.user .fold-less[hidden] {
   display: none;
 }
+/* The arrow after the words, which only a Codex page shows, turned over on Show less, as Codex Plus's fold has it; the
+   rest of a Codex page's fold is codex-messages.css's. */
+.msg.user .fold-more .codicon, .msg.user .fold-less .codicon {
+  display: none;
+}
+body[data-agent="Codex"] .msg.user .fold-more .codicon, body[data-agent="Codex"] .msg.user .fold-less .codicon {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 12px;
+}
+body[data-agent="Codex"] .msg.user .fold-less .codicon {
+  transform: rotate(180deg);
+}
 .msg.user .meta {
   float: left;
   margin-right: 6px;
@@ -407,97 +420,48 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
   line-height: 1;
 }
 
-/* A supervisor's message: a purple bar and tint instead of the focus colour, the time first as on the user's own
-   messages, then a badge naming the supervisor and a link that opens its conversation. The sentences the supervisor
-   added of its own are a shade lighter. */
+/* A message a supervisor passed on for you is yours, drawn as your own are, with small grey words under it naming the
+   supervisor, whose name opens its conversation (chat.js paintSupervisor). The sentences the supervisor added of its
+   own keep Claude Code Plus's purple fill. */
+.relay-by {
+  margin: 3px 2px 0;
+  font-size: var(--small);
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground);
+  overflow-wrap: anywhere;
+}
+a.relay-name {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+a.relay-name:hover {
+  text-decoration: underline;
+}
+a.relay-name:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+/* The colours of the sentences the supervisor added of its own, as Claude Code Plus marks them. */
 .msg.user.supervisor, .chip.chip-sup, #pinned.supervisor {
-  --sup: #c084fc;
-  --sup-bg: color-mix(in srgb, #9d6ad8 12%, var(--page-bg));
   --sup-own-bg: color-mix(in srgb, #a855f7 21%, var(--page-bg));
   --sup-own-fg: #d8b4fe;
-  --sup-badge-bg: color-mix(in srgb, #a855f7 22%, var(--page-bg));
-  --sup-badge-fg: #e9d5ff;
-  --sup-link: #a78bfa;
 }
 body.vscode-light .msg.user.supervisor, body.vscode-light .chip.chip-sup, body.vscode-light #pinned.supervisor {
-  --sup: #7c3aed;
-  --sup-bg: color-mix(in srgb, #7c3aed 5%, var(--page-bg));
   --sup-own-bg: color-mix(in srgb, #7c3aed 13%, var(--page-bg));
   --sup-own-fg: #5b21b6;
-  --sup-badge-bg: color-mix(in srgb, #7c3aed 10%, var(--page-bg));
-  --sup-badge-fg: #5b21b6;
-  --sup-link: #6d28d9;
 }
-/* High contrast themes keep the theme's own text colour on the page's background; the bar and the outlines carry the
-   purple, and the supervisor's sentences a purple fill, as Claude Code Plus highlights them there. A high contrast
-   light theme takes the fill and words of a light one. */
+/* In a high contrast theme the supervisor's sentences keep a purple fill, as Claude Code Plus highlights them there; a
+   high contrast light theme takes the fill and words of a light one. */
 body.vscode-high-contrast .msg.user.supervisor, body.vscode-high-contrast .chip.chip-sup, body.vscode-high-contrast #pinned.supervisor {
-  --sup-bg: var(--page-bg);
   --sup-own-bg: rgba(192, 132, 252, .24);
   --sup-own-fg: #e9d5ff;
-  --sup-badge-bg: transparent;
-  --sup-badge-fg: var(--vscode-foreground);
-  --sup-link: var(--vscode-textLink-foreground, var(--vscode-foreground));
 }
 body.vscode-high-contrast-light .msg.user.supervisor, body.vscode-high-contrast-light .chip.chip-sup, body.vscode-high-contrast-light #pinned.supervisor {
-  --sup: #6d28d9;
   --sup-own-bg: rgba(124, 58, 237, .13);
   --sup-own-fg: #4c1d95;
 }
-.msg.user.supervisor .user-box, #pinned.supervisor {
-  background: var(--sup-bg);
-  border-color: color-mix(in srgb, var(--sup) 28%, transparent);
-  border-left-color: var(--sup);
-}
-body.vscode-high-contrast .msg.user.supervisor .user-box, body.vscode-high-contrast #pinned.supervisor {
-  border-color: var(--vscode-contrastBorder, var(--sup));
-  border-left-color: var(--sup);
-}
-/* The time, the badge and Open the supervisor on one line, as Claude Code Plus has them: the badge's name is cut short
-   with an ellipsis where the line is too narrow. */
-.msg.user.supervisor .meta {
-  float: none;
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 3px 8px;
-  margin: 1px 0 4px;
-  line-height: 19.5px;
-}
-.msg.user.supervisor .meta > * {
-  flex: none;
-}
-.msg.user.supervisor .meta > .sup-from {
-  flex: 0 1 auto;
-}
-.sup-from {
-  display: inline-flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 3px 10px;
-  min-width: 0;
-  max-width: 100%;
-}
-.sup-from > button.sup-open {
-  flex: none;
-}
-.sup-badge {
-  flex: 0 1 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 0 10px;
-  font-size: var(--small);
-  line-height: 20px;
-  color: var(--sup-badge-fg);
-  background: var(--sup-badge-bg);
-  border: 1px solid var(--sup);
-  border-radius: 11px;
-  white-space: nowrap;
-}
-/* The supervisor's compass, which chat.js compass() draws. */
+/* The compass the list of your messages puts before one a supervisor passed on (chat.js compass()). */
 .sup-compass {
   flex: none;
   width: 1em;
@@ -510,34 +474,6 @@ body.vscode-high-contrast .msg.user.supervisor .user-box, body.vscode-high-contr
 .sup-compass path {
   fill: currentColor;
   stroke: none;
-}
-.sup-full, .sup-short {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sup-short {
-  display: none;
-}
-button.sup-open {
-  padding: 0;
-  font-size: var(--small);
-  color: var(--sup-link);
-  background: transparent;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  white-space: nowrap;
-}
-.sup-badge:hover {
-  background: color-mix(in srgb, var(--sup) 30%, var(--page-bg));
-}
-body.vscode-high-contrast .sup-badge:hover {
-  background: transparent;
-  outline: 1px dashed var(--sup);
-}
-.sup-badge:focus-visible, button.sup-open:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: 1px;
 }
 .msg.user.supervisor .sup-own {
   padding: 1px 4px;
@@ -591,50 +527,6 @@ body.vscode-high-contrast-light .msg.user.peer .user-box, body.vscode-high-contr
   border-color: var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
   border-left-color: var(--peer-bar, var(--vscode-descriptionForeground));
 }
-.msg.user.peer .meta {
-  float: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 3px 8px;
-  margin: 1px 0 4px;
-  line-height: 19.5px;
-}
-/* Its words fold to their first line, with › after them (chat.js paintPeerFold); open, › turns down. */
-.msg.user.peer.peer-shut .bubble {
-  display: flex;
-  align-items: baseline;
-  min-width: 0;
-}
-.msg.user.peer.peer-shut .peer-text {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.msg.user.peer.peer-shut .peer-rest {
-  display: none;
-}
-button.peer-toggle {
-  flex: none;
-  margin-left: 4px;
-  padding: 0 2px;
-  color: var(--vscode-descriptionForeground);
-  background: transparent;
-  vertical-align: middle;
-  cursor: pointer;
-}
-button.peer-toggle .codicon {
-  font-size: 12px;
-  transition: transform 0.1s;
-}
-.msg.user.peer:not(.peer-shut) button.peer-toggle .codicon {
-  transform: rotate(90deg);
-}
-button.peer-toggle:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: 1px;
-}
 .peer-from {
   min-width: 0;
   font-size: var(--small);
@@ -642,9 +534,16 @@ button.peer-toggle:focus-visible {
   overflow-wrap: anywhere;
 }
 a.peer-name {
+  font-weight: 600;
   color: var(--vscode-textLink-foreground);
   text-decoration: none;
   cursor: pointer;
+}
+.peer-tag {
+  margin-left: 6px;
+}
+.peer-tag[hidden] {
+  display: none;
 }
 a.peer-name:hover {
   text-decoration: underline;
@@ -866,7 +765,12 @@ body.vscode-high-contrast .md pre {
   border-left: 3px solid var(--vscode-textBlockQuote-border);
   background: var(--vscode-textBlockQuote-background);
 }
+/* A table wider than the reply scrolls by itself, as on Claude Code's panel, rather than widening the whole log. */
 .md table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
   margin: 0 0 8px;
 }
@@ -1672,6 +1576,47 @@ body.cx-tl #log .permission.settled {
   display: none;
 }
 .question.cc-ask.docked.q-one .q-field legend {
+  display: none;
+}
+/* Several questions, one at a time under a row of their headers (chat.js pageQuestions); answered, all of them. */
+.question.cc-ask:not(.q-paged) .q-tabs {
+  display: none;
+}
+.question.cc-ask .q-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.question.cc-ask .q-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--at-ink-quiet);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+.question.cc-ask .q-tab.active {
+  border-color: var(--vscode-focusBorder);
+  color: var(--vscode-foreground);
+}
+.question.cc-ask .q-tab.answered::before {
+  content: '\eab2';
+  font-family: codicon;
+  font-size: 12px;
+}
+.question.cc-ask .q-count {
+  margin-right: auto;
+  align-self: center;
+  color: var(--at-ink-quiet);
+  font-size: var(--small);
+}
+.question.cc-ask .q-count:empty {
   display: none;
 }
 .question.cc-ask .q-option {
@@ -2738,6 +2683,10 @@ button.iv-ctl:hover:not(:disabled) {
 button.iv-ctl[hidden] {
   display: none;
 }
+button.iv-ctl:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .iv-tools {
   position: absolute;
   top: 8px;
@@ -3358,10 +3307,6 @@ body[data-off~="turnFigures"] .tool-clock {
   padding: 0 8px;
   line-height: 20px;
 }
-.chip.chip-sup {
-  background: var(--sup-bg);
-  box-shadow: inset 3px 0 0 var(--sup);
-}
 .chip-from {
   flex: none;
   max-width: 40%;
@@ -3369,7 +3314,7 @@ body[data-off~="turnFigures"] .tool-clock {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--small);
-  color: var(--sup-badge-fg);
+  color: var(--vscode-descriptionForeground);
 }
 .chip.chip-peer {
   background: var(--peer-bg);
@@ -4440,6 +4385,10 @@ button.ctx-compact {
 #background[data-dot="waiting"] > summary::before {
   background: var(--vscode-charts-red, #ef4444);
 }
+/* A Claude Code conversation's subagent failed since your last message (composer.js mapFailures). */
+#background[data-dot="failed"] > summary::before {
+  background: var(--vscode-errorForeground);
+}
 /* Orange while all that is left is a wake-up that will be sent; grey for a paused one or a goal alone. */
 #background[data-dot="timer"] > summary::before {
   background: var(--vscode-charts-orange);
@@ -5171,16 +5120,6 @@ body:not(.focus-view) .focus-line {
     line-height: 16px;
   }
 }
-/* In a log 480px wide or less, as in a side bar, a supervisor's badge shrinks to its compass and name, and a click on
-   the badge opens the supervisor's conversation. */
-@container (max-width: 480px) {
-  .sup-full, button.sup-open {
-    display: none;
-  }
-  .sup-short {
-    display: inline;
-  }
-}
 
 /* ---------- the message box and the editor (Fork from here, the context pill, detached commands) ---------- */
 
@@ -5466,6 +5405,111 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: 760px;
 }
+/* Learn Claude Code on a Claude Code conversation's empty page (learn.js): its rows, each ticked once done, with Show me. */
+#learn {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(440px, calc(100% - 40px));
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  border-radius: 6px;
+  text-align: left;
+  color: var(--vscode-foreground);
+}
+#learn .learn-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+#learn .learn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+#learn .learn-text {
+  flex: 1;
+  min-width: 0;
+}
+#learn .learn-row.next:not(.done) .learn-text {
+  font-weight: 600;
+}
+#learn .learn-row.done .learn-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+#learn .learn-show, #learn .learn-link, #learn .learn-try {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+#learn .learn-more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 2px 0 6px 24px;
+  font-size: var(--small);
+}
+#learn .learn-desc, #learn .learn-foot {
+  margin: 0;
+  color: var(--muted);
+}
+#learn .learn-finish {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+#learn .learn-links {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+/* The bar of a conversation in another working tree of the window folder's repository (chat.js 'worktree'). */
+#worktreeBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  font-size: var(--small);
+  color: var(--muted);
+}
+#worktreeBar[hidden] {
+  display: none;
+}
+#worktreeBar .worktree-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-foreground);
+  font-weight: 600;
+}
+#worktreeBar .worktree-open {
+  margin-left: auto;
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+#recent .recent-needs {
+  color: var(--vscode-foreground);
+}
+
 /* The empty page's latest conversations. #welcome lets the pointer through; this list takes clicks. */
 #recent {
   pointer-events: auto;
@@ -5637,6 +5681,30 @@ details.reasoning.aside > summary .label {
   border-radius: 6px;
   white-space: nowrap;
 }
+/* On a Codex page, as Codex Plus draws it: the first thing in the message, on a line of its own, a pill in its greys. */
+body[data-agent="Codex"] .msg.user .bubble > .wake-badge {
+  display: block;
+  width: fit-content;
+  margin: 0 0 6px;
+  padding: 0 9px;
+  font-size: 0.85em;
+  line-height: 1.6;
+  border: 1px solid #6b7280;
+  background: #2d2f33;
+  color: #d4d4d8;
+  border-radius: 9999px;
+}
+body.vscode-light[data-agent="Codex"] .msg.user .bubble > .wake-badge {
+  border-color: #9ca3af;
+  background: #eef0f3;
+  color: #374151;
+}
+body.vscode-high-contrast[data-agent="Codex"] .msg.user .bubble > .wake-badge,
+body.vscode-high-contrast-light[data-agent="Codex"] .msg.user .bubble > .wake-badge {
+  border-color: var(--vscode-contrastBorder);
+  background: transparent;
+  color: var(--vscode-foreground);
+}
 /* The explanation Codex gives with a plan update, under its list. */
 .todo-note {
   margin-top: 4px;
@@ -5787,14 +5855,17 @@ body.read-only #welcome {
    delay after the message. */
 body[data-off~="timestamps"] .meta .time,
 body[data-off~="timestamps"] .notice > .time,
+body[data-off~="timestamps"] .sys-line .time,
 body[data-off~="timestamps"] .reasoning > summary > .time,
 body[data-off~="timestamps"] #pinned > .time,
-body[data-off~="timestamps"] .elapsed {
+body[data-off~="timestamps"] .elapsed,
+body[data-off~="timestamps"] .day-line {
   display: none;
 }
-/* A quiet reply, and the figures of a turn that gave only quiet replies (chat.js). */
+/* A quiet reply, the figures of a turn that ended with one, and that turn's calls before it (chat.js). */
 .msg.reply.quiet,
-.figures-row.quiet {
+.figures-row.quiet,
+.tool.tl.quiet {
   display: none;
 }
 
@@ -5832,16 +5903,20 @@ body[data-off~="userMessageEdge"] #pinned {
   --own-bar: color-mix(in srgb, var(--own) 28%, transparent);
   --own-bg: var(--vscode-input-background, var(--page-bg));
 }
-body[data-off~="userMessageEdge"] .msg.user .user-box {
+/* A supervisor's message keeps its purple bar, as Claude Code Plus keeps it. */
+body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
   border-left-width: 1px;
   padding-left: 10px;
 }
-/* On a Claude Code or OpenCode page your messages are filled and unframed with large corners, as in the Claude Code
-   panel's new look: the bar down the edge where agentTower.chat.userMessageEdge is on, the fill alone where it is off. */
-body:not([data-agent="Codex"]) .msg.user .user-box {
+/* Your messages are filled and unframed on every agent's page: the bar down the edge where
+   agentTower.chat.userMessageEdge is on, as Codex Plus draws a Codex conversation's, the fill alone where it is off. On
+   a Claude Code or OpenCode page they have large corners too, as in the Claude Code panel's new look. */
+body .msg.user .user-box {
   border-top-width: 0;
   border-right-width: 0;
   border-bottom-width: 0;
+}
+body:not([data-agent="Codex"]) .msg.user .user-box {
   border-radius: var(--at-radius);
   padding: 6px 12px 6px 10px;
 }
@@ -5849,13 +5924,12 @@ body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user,
 body:not([data-agent="Codex"])[data-off~="userMessageEdge"] #pinned {
   --own-bg: var(--at-fill);
 }
-body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user .user-box {
+body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
   border-left-width: 0;
   padding-left: 12px;
 }
-/* A high contrast theme keeps the frame, in the colours its own rules give it (the bar of a supervisor's message
-   among them). */
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .user-box {
+/* A high contrast theme keeps the frame, in the colours its own rules give it. */
+body.vscode-high-contrast .msg.user .user-box {
   border-width: 1px 1px 1px 3px;
 }
 body.vscode-high-contrast:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user .user-box {
@@ -5874,6 +5948,43 @@ body.vscode-high-contrast:not([data-agent="Codex"])[data-off~="userMessageEdge"]
   border: 1px solid transparent;
   border-radius: 6px;
   cursor: pointer;
+}
+/* A web search's pages in its row's body (chat.js paintHits): a link and its site a line each. */
+.tool-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0;
+}
+.tool-hits[hidden] {
+  display: none;
+}
+.tool-hit {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.tool-hit .hit-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-hit .hit-host {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--small);
+}
+/* Open artifact ↗ at the end of an Artifact call's row, a link in the row's small type. */
+.tool-head .tool-artifact {
+  flex: none;
+  margin-left: 6px;
+  font-size: var(--small);
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+.tool-head .tool-artifact[hidden] {
+  display: none;
 }
 .tool-head .tool-act[hidden] {
   display: none;
@@ -5926,7 +6037,7 @@ body:not([data-agent="Codex"]) #pinned {
   border-bottom-width: 0;
   border-radius: var(--at-radius);
 }
-body:not([data-agent="Codex"]) #pinned:not(.supervisor):not(.peer) .time {
+body:not([data-agent="Codex"]) #pinned:not(.peer) .time {
   display: none;
 }
 /* The date only where the day changes (chat.js markDays), between two straight thin lines; no time over your messages
@@ -5936,7 +6047,7 @@ body:not([data-agent="Codex"]) .day-wave {
   mask: none;
   background-color: var(--at-hairline);
 }
-body:not([data-agent="Codex"]) .msg.user:not(.supervisor):not(.peer) .meta .time,
+body:not([data-agent="Codex"]) .msg.user:not(.peer) .meta .time,
 body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta,
 body:not([data-agent="Codex"]) details.reasoning.tl > summary > :is(.time, .elapsed) {
   display: none;
@@ -6328,6 +6439,14 @@ body[data-agent="Codex"] #tools {
   flex-wrap: nowrap;
   container: tools / inline-size;
 }
+/* Retry loading models is written in full, the row going on to a second line where it has no room, as Codex's
+   composer footer does. */
+body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) {
+  flex-wrap: wrap;
+}
+body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model-pill {
+  min-width: max-content;
+}
 body[data-agent="Codex"] #tools .model-pill {
   flex: 0 1 auto;
   min-width: 26px;
@@ -6663,4 +6782,135 @@ body.vscode-high-contrast .page-ask {
 }
 .error-act:hover {
   background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}
+
+/* ---------- the log as a group chat: other members' messages and the program's lines ---------- */
+
+/* A message someone other than you sent, as a group chat draws another member's (chat.js paintSender), on every
+   agent's page: a round mark at its left with the first letter of the sender's name, in the sender's title colour
+   (data-peer-color, chat.js markSender), purple for a supervisor and grey otherwise; over its words the sender's name,
+   what the sender is to this conversation and the time it came; the words in a grey bubble as wide as they need. */
+#log .msg.user.peer {
+  padding-left: 30px;
+}
+#log .msg.user.peer > .peer-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--page-bg);
+  background: var(--peer-bar, var(--vscode-descriptionForeground));
+  border-radius: 50%;
+  user-select: none;
+}
+#log .msg.user.peer > .meta {
+  float: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 2px 0 3px;
+  line-height: 18px;
+}
+#log .msg.user.peer .user-box {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 10px;
+  background: var(--peer-bg);
+  border: 1px solid transparent;
+  border-radius: 3px 10px 10px 10px;
+}
+body.vscode-high-contrast #log .msg.user.peer .user-box, body.vscode-high-contrast-light #log .msg.user.peer .user-box {
+  border-color: var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
+}
+
+/* A line of the program's, a notice or a task's end (chat.js fillAside, fillNotice): small grey words in the middle of
+   the log, as a group chat writes its own lines, without the dot and the line down the left; a click opens the
+   message as it came. */
+#log .sys-line {
+  margin: 8px auto;
+  padding: 0 12px;
+  font-size: var(--small);
+  font-style: normal;
+  color: var(--vscode-descriptionForeground);
+  text-align: center;
+}
+#log .sys-line::before, #log .sys-line::after {
+  display: none;
+}
+#log .sys-line > summary, #log .sys-line .sys-words {
+  display: block;
+  list-style: none;
+  cursor: pointer;
+}
+#log .sys-line .sys-words::-webkit-details-marker {
+  display: none;
+}
+#log .sys-line .sys-plain > .sys-words {
+  cursor: default;
+  pointer-events: none;
+}
+#log .sys-line .time, #log .sys-line .elapsed {
+  margin-right: 6px;
+}
+#log .sys-line .time:has(+ .elapsed) {
+  margin-right: 0;
+}
+#log .sys-line .task-kind, #log .sys-line .task-name {
+  color: inherit;
+  font-weight: normal;
+}
+#log .sys-line .task-end {
+  float: none;
+  margin-left: 6px;
+}
+#log .sys-line .sys-raw, #log details.sys-line > .aside-text {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 4px auto 0;
+  padding: 6px 10px;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  border-radius: 6px;
+}
+#log .sys-line .sys-raw:empty {
+  display: none;
+}
+/* On a Codex page, as Codex Plus draws a notice: its line on one line, cut by the page's width, and once opened its whole
+   text in the line's place, which a click folds again (chat.js). */
+body[data-agent="Codex"] #log .sys-line > summary {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body[data-agent="Codex"] #log details.sys-line[open] > summary {
+  display: none;
+}
+body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
+  cursor: pointer;
+}
+
+/* A turn one of whose rows could not be drawn: one card in its place, as on Codex's own page, with Try again. */
+.turn-hidden {
+  display: none !important;
+}
+.turn-broken {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 6px;
+  color: var(--vscode-descriptionForeground);
 }

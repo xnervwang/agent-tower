@@ -498,8 +498,10 @@ function upToRecord(records, upTo, through = '') {
  *             turnCostUsd, model }, `id` the uuid of its last reply, when none were kept for it and it has ended: its last
  *             model call asked for no tool and a cost-state record follows it. Its window is there only where it is known
  *             rather than guessed; `model` names the model of its last call, whose window may be known elsewhere.
+ *   peerOf    the session id of a `claude --bg` session by the pid and start time of its process, for the messages it
+ *             sent once its record is gone (mapper.js peerSession())
  */
-async function historyOf(file, { turns, before, windows = null, upTo = '', through = '', figures = null, onNewest = null } = {}) {
+async function historyOf(file, { turns, before, windows = null, upTo = '', through = '', figures = null, onNewest = null, peerOf = null } = {}) {
   let fh;
   try { fh = await fs.promises.open(file, 'r'); } catch (_) { return []; }
   try {
@@ -530,7 +532,7 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
     const named = before === undefined ? custom || (await tailTitle(fh, size)) || ai : '';
     const records = upToRecord(activeBranch(back.reverse()), upTo, through);
     return await replay(file, records, { firstAt, cost, costAt, costFrom: from && typeof from.totalCostUSD === 'number' ? from.totalCostUSD : null, title: named, windows,
-      carry: before === undefined, figures, onNewest });
+      carry: before === undefined, figures, onNewest, peerOf });
   } catch (_) {
     return [];
   } finally {
@@ -538,7 +540,7 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
   }
 }
 
-async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = null, title, windows, carry, figures = null, onNewest = null }) {
+async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = null, title, windows, carry, figures = null, onNewest = null, peerOf = null }) {
   const { prices, long } = pricesOf(cost);
   const priceOf = (model) => (model && model !== '<synthetic>' ? prices.get(baseModel(model)) : undefined);
   const out = [];
@@ -723,7 +725,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const said = q.origin && typeof q.origin === 'object' ? q.origin : {};
       if (qo === 'subagent-report' && typeof said.handbackReportText === 'string' && said.handbackReportText.trim()) reports.set(String(said.senderTaskId || said.from || ''), said.handbackReportText);
       const came = timeOf(q) || at;
-      const ev = syntheticMessage(q, qo, came, { title: titleOf, callOf, dir });
+      const ev = syntheticMessage(q, qo, came, { title: titleOf, callOf, dir, peerOf });
       if (open && !(answered && !working)) { out.push(ev); continue; }
       end('endTurn', lastAt);
       held.push({ ev, at: came, offset, origin: qo });
@@ -783,7 +785,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const handed = r.origin && typeof r.origin === 'object' ? r.origin : {};
       if (o === 'subagent-report' && typeof handed.handbackReportText === 'string' && handed.handbackReportText.trim()) reports.set(String(handed.senderTaskId || handed.from || ''), handed.handbackReportText);
       if (o === 'task-notification') { const done = backgroundEnd(r); if (done) out.push(done); }
-      const ev = syntheticMessage(r, o, at, { title: titleOf, callOf, dir });
+      const ev = syntheticMessage(r, o, at, { title: titleOf, callOf, dir, peerOf });
       /* It goes into a turn still at work; else it waits for the model's answer to begin one. */
       if (open && !(answered && !working)) { out.push(ev); continue; }
       end('endTurn', before);

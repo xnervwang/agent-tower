@@ -68,7 +68,7 @@ test('the line of a turn begun for no named reason gives way to the first messag
   assert.deepEqual(lines(oc), ['OpenCode started this turn on its own, for a background subagent or command.'], 'with nothing that says why, it stays');
 });
 
-test('a subagent\'s end that brings its result is an aside that opens to it and its line, in place of the turn\'s own line', () => {
+test('a subagent\'s end that brings its result is a message of the subagent\'s and its line, in place of the turn\'s own line', () => {
   const ended = `<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Count to three" finished</summary>\n<result>three\n\nNothing else.</result>\n</task-notification>`;
   const s = run('claude', [
     { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'task-notification' },
@@ -76,10 +76,12 @@ test('a subagent\'s end that brings its result is an aside that opens to it and 
   ]);
   assert.deepEqual(lines(s), ['Agent "Count to three" finished'], 'its line, drawn as the panel draws a task\'s end');
   assert.equal(shown(s).filter((i) => i.own === true).length, 0, "the turn's own line gave way");
-  const aside = shown(s).find((i) => i.kind === 'aside');
-  assert.deepEqual([aside.label, aside.text, aside.origin], ['Report from “Count to three”', 'three\n\nNothing else.', 'task-notification']);
+  const said = shown(s).find((i) => i.kind === 'user');
+  assert.deepEqual([said.text, said.sender, said.origin], ['three\n\nNothing else.', { kind: 'subagent', sourceId: '', sessionId: '', title: 'Count to three' }, 'task-notification']);
+  const end = shown(s).find((i) => i.kind === 'notice');
+  assert.deepEqual([end.system, end.raw], [true, ended], 'its line is the program\'s, opening to the notice as it came');
   const plain = run('claude', [{ type: 'turnStart', turnId: 'r1', at: T0 }, { type: 'userMessage', text: ended, at: T0 }]);
-  assert.deepEqual(shown(plain).map((i) => [i.kind, i.label || i.text]), [['aside', 'Report from “Count to three”'], ['notice', 'Agent "Count to three" finished']], 'told in a message nobody marked, the same');
+  assert.deepEqual(shown(plain).map((i) => [i.kind, i.sender ? i.sender.title : i.text]), [['user', 'Count to three'], ['notice', 'Agent "Count to three" finished']], 'told in a message nobody marked, the same');
   assert.equal(vm.taskNoticeOf(NOTICE).result, '', 'a command\'s end has no result');
 });
 
@@ -104,21 +106,24 @@ test('the turn\'s own line names the origin while no message has come, and the a
   assert.deepEqual(lines(other), ['Claude Code started this turn on its own, for a background task or a scheduled prompt.'], 'an origin it does not know is the plain line');
 });
 
-test('a subagent\'s report is an aside named by the subagent that opens to the report, in place of the turn\'s own line', () => {
+test('a subagent\'s report is a message of the subagent\'s, named by it, in place of the turn\'s own line', () => {
   const s = run('claude', [
     { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'subagent-report' },
     { type: 'userMessage', text: 'three\n\nThat is all.', at: T0, synthetic: true, origin: 'subagent-report', from: 'Count to three' },
   ]);
   assert.deepEqual(lines(s), []);
-  const aside = shown(s).find((i) => i.kind === 'aside');
-  assert.deepEqual([aside.label, aside.text, aside.origin, aside.turn], ['Report from “Count to three”', 'three\n\nThat is all.', 'subagent-report', 'r1']);
+  const said = shown(s).find((i) => i.kind === 'user');
+  assert.deepEqual([said.sender, said.text, said.origin, said.turn], [{ kind: 'subagent', sourceId: '', sessionId: '', title: 'Count to three' }, 'three\n\nThat is all.', 'subagent-report', 'r1']);
+  assert.equal(s.turnBy, 'message', 'the turn it began is not the user\'s');
+  const tool = run('claude', [{ type: 'turnStart', turnId: 'r1', at: T0 }, { type: 'userMessage', text: 'Done', at: T0, synthetic: true, origin: 'subagent-report', from: 'Count', fromTool: 'toolu_1' }]);
+  assert.equal(shown(tool)[0].sender.toolId, 'toolu_1', 'the call that started it, where the engine names it');
   assert.equal(s.items[0].hidden, true, 'the turn\'s own line is hidden, not removed');
   const inTurn = run('claude', [
     { type: 'turnStart', turnId: 'r1', at: T0 },
     { type: 'userMessage', text: 'Look at the retries', at: T0 },
     { type: 'userMessage', text: 'Report', at: T0, synthetic: true, origin: 'subagent-report' },
   ]);
-  assert.deepEqual(shown(inTurn).map((i) => [i.kind, i.label || i.text]), [['user', 'Look at the retries'], ['aside', 'Report from a subagent']]);
+  assert.deepEqual(shown(inTurn).map((i) => [i.kind, i.text, i.sender && i.sender.title]), [['user', 'Look at the retries', undefined], ['user', 'Report', 'Subagent']]);
   assert.equal(vm.head(inTurn).byMessage, false, 'the user\'s turn stays the user\'s');
 });
 
@@ -226,14 +231,14 @@ test('a subagent\'s or a background command\'s end has the parts the Claude Code
   ]);
 });
 
-test("a subagent's end that brings its report is its report and its line, as Claude Code Plus draws them", () => {
-  const end = '<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Count Python files" finished</summary>\n<result>17</result>\n</task-notification>';
+test("a subagent's end that brings its report is its report, said by the subagent, and its line", () => {
+  const end = '<task-notification>\n<task-id>a1</task-id>\n<tool-use-id>toolu_7</tool-use-id>\n<status>completed</status>\n<summary>Agent "Count Python files" finished</summary>\n<result>17</result>\n</task-notification>';
   const s = run('claude', [
     { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'task-notification' },
     { type: 'userMessage', text: end, at: T0, synthetic: true, origin: 'task-notification' },
   ]);
-  assert.deepEqual(shown(s).filter((i) => i.kind === 'aside' || i.kind === 'notice').map((i) => (i.kind === 'aside' ? `${i.label}: ${i.text}` : i.task)),
-    ['Report from “Count Python files”: 17', { kind: 'Agent', name: 'Count Python files', end: 'Finished', failed: false }]);
+  assert.deepEqual(shown(s).filter((i) => i.kind === 'user' || i.kind === 'notice').map((i) => (i.kind === 'user' ? `${i.sender.title} (${i.sender.toolId}): ${i.text}` : i.task)),
+    ['Count Python files (toolu_7): 17', { kind: 'Agent', name: 'Count Python files', end: 'Finished', failed: false }]);
   const plain = run('claude', [{ type: 'turnStart', turnId: 'r1', at: T0 }, { type: 'userMessage', text: end.replace('Agent "Count Python files" finished', 'Something else'), at: T0 }]);
-  assert.deepEqual(shown(plain).filter((i) => i.kind === 'aside').map((i) => i.label), ['Something else'], 'an end it cannot read stays one aside');
+  assert.deepEqual(shown(plain).map((i) => [i.kind, i.sender ? i.sender.title : i.text]), [['user', 'Subagent'], ['notice', 'Something else']], 'an end it cannot read is said by a subagent it cannot name, and keeps its line');
 });

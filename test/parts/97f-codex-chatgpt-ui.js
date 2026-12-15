@@ -169,7 +169,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'Use reset spends that reset with the key the page gave, and says so');
       eq(last('section', (m) => m.section === 'usage').data.resets.available, 0, 'and the section is read again');
       await p.say({ type: 'useReset', creditId: 'rc-1', key: 'attempt-0001' });
-      eq(last('notice').text, 'That usage reset was used already', 'a retry with the same key spends nothing more');
+      eq(last('notice').text, 'This reset was already used', 'a retry with the same key spends nothing more, which Codex\'s page words so');
       await p.say({ type: 'useReset', key: 'bad key!' });
       eq(sent('account/rateLimitResetCredit/consume').length, 2, 'a key the page did not make sends nothing');
       await p.say({ type: 'openPlans', url: 'https://chatgpt.com/pricing/' });

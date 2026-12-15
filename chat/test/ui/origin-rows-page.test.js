@@ -62,7 +62,8 @@ test('a notice that says what began a turn or ended in the background has its ti
   P.noticeInto(el, { kind: 'notice', text: 'Again', origin: 'peer', at: 7 }, (at) => `t${at}`);
   P.noticeInto(el, { kind: 'notice', text: 'Again', origin: 'peer', at: 7 }, (at) => `t${at}`);
   assert.deepEqual(parts(el), ['time=t7', 'notice-text=Again'], 'drawn again, it has one time');
-  assert.match(PAGE, /function fillNotice\(entry, item\) \{\n\s*const time = P\.noticeInto\(entry\.el, item, stamp\);\n\s*if \(time\) stampIn\(time, item\);/);
+  assert.match(PAGE, /function fillNotice\(entry, item\) \{\n\s*if \(item\.system !== true\) \{[\s\S]{0,120}const time = P\.noticeInto\(entry\.el, item, stamp\);\n\s*if \(time\) stampIn\(time, item\);/);
+  assert.match(PAGE, /const time = P\.noticeInto\(entry\.sys\.line, item, stamp\);/, 'a line of the program\'s has its time in its summary');
   assert.match(CSS, /\.notice > \.time, \.notice > \.elapsed \{\n\s*margin-right: 8px;\n\s*font-style: normal;/);
   assert.ok(CSS.includes('body[data-off~="timestamps"] .notice > .time'), 'agentTower.chat.timestamps hides it with the other times');
 });

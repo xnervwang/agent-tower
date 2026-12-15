@@ -202,3 +202,15 @@ test('each of the bar\'s clicks posts a message', () => {
   assert.match(page, /paintSupervisors\(\);\n\s*if \(planBar && typeof planBar\.language === 'function'\) planBar\.language\(planLang\(\)\);/,
     'and changes with the badge setting, when the fragment has language()');
 });
+
+test('a supervisor\'s own label opens the Supervisor panel, which shows the list of the conversation in front', async () => {
+  const ran = [];
+  const bar = createPlanBar({ on: () => true, run: async (c, a) => ran.push([c, a]) });
+  bar.attach(fakeCore());
+  assert.equal(await bar.open('ses_a', 'managed'), true);
+  assert.deepEqual(ran, [['agentTower.supervisor.focus', undefined]]);
+  const page = require('../../media/chat.js');
+  const posted = [];
+  page.planBarCalls((m) => posted.push(m)).onManaged({ sourceId: 'claude-code', sessionId: 'x' });
+  assert.deepEqual(posted, [{ type: 'planBarOpen', part: 'managed' }], 'the page asks for it when the label is clicked');
+});

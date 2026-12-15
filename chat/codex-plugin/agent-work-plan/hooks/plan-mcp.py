@@ -27,7 +27,7 @@ retitle.py --suggest does.
 list_conversations and message_conversation hand their request to messaging.request_message, which puts it in the
 messages/ folder Agent Tower's windows share and waits for one of them to answer (Agent Tower's docs/protocol.md,
 "Messages between conversations"). The window checks that this conversation made the call, from its
-rollout. Such a call can wait about a minute, so it runs on its own thread and the other
+events. Such a call can wait about a minute, so it runs on its own thread and the other
 tools keep answering.
 
 The six supervise_* tools are for a conversation the user picked as a supervisor in Agent Tower's Supervisor panel

@@ -1,0 +1,58 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Two notices a lead supervisor gets, as Claude Code Plus gives them (src/supervisors/notices.js): the top-level rows a
+ * conversation closed in turns that neither a supervisor nor the user started, once it has stopped, each row once, and
+ * none for a row closed in a turn the user started; and a claude --bg session or claude -p worker it started that ended
+ * without finishing, as its row's `work` says, each once.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const M = '64000000-0000-4000-8000-0000000000e1', SUP = '64000000-0000-4000-8000-0000000000e2';
+
+module.exports = async ({ eq, tmp, root }) => {
+  const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
+  const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
+  let clock = 1.8e12;
+  const dir = tmp('sup-closed');
+  const planFile = path.join(dir, `${M}.json`);
+  const sent = [];
+  /* What came last before a time: the turns of the conversation, each { at, why }. */
+  const turns = [];
+  const row = { key: M, title: 'Night build', activity: 'stopped', running: true, open: true, plan: planFile, lastActiveAt: clock };
+  const rows = [{ key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true }, row];
+  const svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP,
+    deliver: async (k, text) => { sent.push([k, text]); return { outcome: 'submitted', reason: '' }; }, confirm: async () => true,
+    latestOf: (k, before) => { let m = null; for (const t of turns) if (k === M && t.at <= before) m = t; return m; } });
+  const step = async (ms) => { clock += ms; await svc.pass(); };
+  const notices = () => sent.filter(([k]) => k === SUP).map(([, t]) => t);
+  try {
+    fs.writeFileSync(planFile, JSON.stringify({ nodes: [{ title: 'Ship it', state: 'doing' }, { title: 'Docs', state: 'todo' }] }));
+    table.setManaged(SUP, [M], { [M]: 'Night build' }, { dir, title: 'Lead', now: clock });
+    await step(0);
+    await step(5000);
+    /* A turn a task notification started closes row 1; one the user started closes row 2. */
+    turns.push({ at: clock + 1000, why: 'it is a task notification' });
+    row.activity = 'working'; await step(3000);
+    fs.writeFileSync(planFile, JSON.stringify({ nodes: [{ title: 'Ship it', state: 'done', closed: Math.floor((clock + 1000) / 1000) * 1000 }, { title: 'Docs', state: 'todo' }] }));
+    row.activity = 'stopped'; await step(3000); await step(3000); await step(61000);
+    const closed = notices().filter((t) => /closed a top-level row/.test(t));
+    eq([closed.length, /1 "Ship it" \(done\)/.test(closed[0] || '')], [1, true],
+      'a row closed in a turn a task notification started is told to the lead once the conversation has stopped');
+    turns.push({ at: clock + 1000, why: '' });
+    row.activity = 'working'; await step(3000);
+    fs.writeFileSync(planFile, JSON.stringify({ nodes: [{ title: 'Ship it', state: 'done', closed: Math.floor((clock - 9000) / 1000) * 1000 - 60000 },
+      { title: 'Docs', state: 'done', closed: Math.floor((clock + 1000) / 1000) * 1000 }] }));
+    row.activity = 'stopped'; await step(3000); await step(3000); await step(61000);
+    eq(notices().filter((t) => /closed a top-level row/.test(t)).length, 1, 'neither a row closed in a turn the user started nor the row told before');
+
+    row.work = [{ key: 'job:7', running: false, why: 'claude --bg session "Rebuild" stopped before it finished' }];
+    await step(61000); await step(61000);
+    const ended = notices().filter((t) => /its claude --bg session "Rebuild" stopped before it finished/.test(t));
+    eq(ended.length, 1, 'a claude --bg session that ended without finishing is told to the lead, once');
+  } finally { svc.dispose(); }
+};

@@ -143,7 +143,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([row('Parser').processes, row('Parser').processesText, row('Docs').processes, row('Docs').processesText], [2, text, 0, ''],
       'a row open in two processes counts them, with a line for each in its hover; one open in one has neither');
     const html = view.body(m);
-    eq([/Parser<\/a> <span class="twice" title="Claude Code runs this conversation in 2 processes at once, and what is sent to it can reach any of them:\npid 4100, started [^"]+, in Agent Tower, in this window\npid 4200, started [^"]+, in tmux session &quot;work&quot; in ~\/p">2 processes<\/span>/.test(html),
+    eq([/Parser<\/a><span class="twice" title="Claude Code runs this conversation in 2 processes at once, and what is sent to it can reach any of them:\npid 4100, started [^"]+, in Agent Tower, in this window\npid 4200, started [^"]+, in tmux session &quot;work&quot; in ~\/p">2 processes<\/span>/.test(html),
       (html.match(/class="twice"/g) || []).length], [true, 1], 'the panel marks it "2 processes" after its title, as Claude Code Plus\'s does, with the processes in its hover');
   }
 

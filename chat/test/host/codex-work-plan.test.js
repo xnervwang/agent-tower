@@ -18,6 +18,7 @@ const path = require('path');
 const fake = require('./fake-vscode');
 const { createCodexWorkPlan, localOpener, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT } = require('../../src/host/codex-work-plan');
 const { KEYS: WORK_PLAN_KEYS } = require('../../src/host/work-plan');
+const runtime = require('../../src/shared/python-runtime');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-codex-wp-')));
@@ -54,19 +55,22 @@ function files(...dirs) {
  */
 function fakeEngine(codexHome) {
   const calls = [];
-  const st = { others: [], current: false, loaded: false, review: [], installFails: '', changeOnTrust: null, python: undefined };
+  /* `home` in place of codexHome once set; `installFails` a reason or an Error to throw, `statusFails` an Error. */
+  const st = { others: [], current: false, loaded: false, review: [], installFails: '', statusFails: null, changeOnTrust: null, python: undefined, home: '' };
   const rec = (name, o) => calls.push([name, o === undefined ? {} : o]);
   const skipped = () => ({ skipped: `Codex loads ${st.others.join(', ')}`, others: st.others.slice() });
   const e = {
     pluginStatus: async (o) => {
       rec('pluginStatus', o);
-      return { home: codexHome, installed: { current: st.current && (o.python === undefined || o.python === st.python), why: st.current ? 'python differs' : 'not installed' },
+      if (st.statusFails) throw st.statusFails;
+      return { home: st.home || codexHome, installed: { current: st.current && (o.python === undefined || o.python === st.python), why: st.current ? 'python differs' : 'not installed',
+        versions: st.current ? ['1.0.0'] : [] },
         load: st.current ? (st.loaded ? 'loaded' : 'not loaded') : 'no entry', unloadedByTokenMode: false, others: st.others.slice() };
     },
     installPlugin: async (o) => {
       rec('installPlugin', o);
       if (st.others.length) return skipped();
-      if (st.installFails) throw new Error(st.installFails);
+      if (st.installFails) throw (st.installFails instanceof Error ? st.installFails : new Error(st.installFails));
       st.current = true; st.python = o.python; st.loaded = o.load !== false;
       return { version: '1.0.0', stage: '/stage', python: o.python ? 'python3' : 'no python', loaded: st.loaded, home: codexHome };
     },
@@ -84,7 +88,13 @@ function fakeEngine(codexHome) {
       st.loaded = !!o.enabled;
       return { enabled: !!o.enabled };
     },
-    pluginTokenMode: async (o) => { rec('pluginTokenMode', o); if (o.unload && st.loaded) { st.loaded = false; return 'unloaded'; } return 'left'; },
+    /* As plugin.js followTokenMode: a plugin the mode unloaded is loaded again by the next mode. */
+    pluginTokenMode: async (o) => {
+      rec('pluginTokenMode', o);
+      if (o.unload && st.loaded) { st.loaded = false; st.byMode = true; return 'unloaded'; }
+      if (!o.unload && st.byMode) { st.byMode = false; st.loaded = true; return 'loaded'; }
+      return 'left';
+    },
     writePluginSettings: async (o) => { rec('writePluginSettings', o); return true; },
     writePluginTimeZone: (o) => { rec('writePluginTimeZone', o); return true; },
     uninstallPlugin: async (o) => { rec('uninstallPlugin', o); return { kept: '' }; },
@@ -104,17 +114,23 @@ function fakeEngine(codexHome) {
   return f;
 }
 
-function make({ config: cfg = {}, find = async () => PY, wanted } = {}) {
+/* `docs` holds the text document providers the plan registers, by scheme, and `bar` each status bar message. */
+function make({ config: cfg = {}, find = async () => PY, download, wanted, timing = {} } = {}) {
   const home = tmp(), codexHome = tmp(), storage = tmp();
   const { vscode, control } = fake.create();
   Object.assign(control.state.config, cfg);
   const f = fakeEngine(codexHome);
   const shown = [];
+  const docs = {};
+  const bar = [];
   vscode.workspace.openTextDocument = async (uri) => ({ uri });
   vscode.window.showTextDocument = async (doc) => { shown.push(doc.uri); return {}; };
+  vscode.workspace.registerTextDocumentContentProvider = (scheme, provider) => { docs[scheme] = provider; return { dispose() {} }; };
+  vscode.window.setStatusBarMessage = (text, ms) => { bar.push([text, ms]); return { dispose() {} }; };
   const plan = createCodexWorkPlan({ vscode, storage, open: f.open, find, home, env: { ...process.env, CODEX_HOME: codexHome },
-    zone: () => 'America/Los_Angeles', log: process.env.CXW_LOG ? (l) => console.error(l) : undefined, ...(wanted ? { wanted } : {}) });
-  return { home, codexHome, storage, vscode, control, plan, f, shown };
+    zone: () => 'America/Los_Angeles', log: process.env.CXW_LOG ? (l) => console.error(l) : undefined, ...(download ? { download } : {}),
+    ...(wanted ? { wanted } : {}), ...timing });
+  return { home, codexHome, storage, vscode, control, plan, f, shown, docs, bar };
 }
 const said = (t, text) => t.control.state.said.filter((s) => s.message.includes(text));
 /* config.toml as Codex would leave it after changing it, dated later than any write before. */
@@ -203,6 +219,8 @@ test('while Codex loads the plugin from another marketplace, a pass writes nothi
 
   t.f.st.others = [];
   touchConfig(t, '');
+  /* Interface features above would keep the plugin out of Codex (the work plan does not run). */
+  t.control.setConfig('agentTower.tokenMode', 'all');
   await t.plan.sync();
   await t.plan.whenIdle();
   assert.deepEqual([t.f.st.current, t.f.names().includes('installPlugin'), t.plan.planNotice()], [true, true, null],
@@ -264,8 +282,8 @@ test('hooks waiting for trust are offered once; only what the user was shown is 
   await t.plan.start();
   await t.plan.whenIdle();
   const asks = said(t, 'Trust the work plan hooks in Codex?');
-  assert.deepEqual([asks[0].options && asks[0].options.modal, /2 work plan hooks need your trust: 1 changed since you last trusted them/.test((asks[0].options && asks[0].options.detail) || '')], [true, true],
-    'the first ask, at start, is a dialog that says how many hooks wait and why');
+  assert.deepEqual([asks[0].options && asks[0].options.modal, /2 work plan hooks need your trust: 1 has changed since you last trusted it, and 1 is not trusted yet/.test((asks[0].options && asks[0].options.detail) || '')], [true, true],
+    'the first ask, after the install at start, is a dialog that says how many hooks wait and why');
   const trusts = t.f.calls.filter((c) => c[0] === 'trustPluginHooks').map((c) => c[1].shown.map((h) => h.key));
   assert.deepEqual([asks.length, trusts.length, trusts[0].length, trusts[1].length], [2, 2, 2, 3], 'asked again for the list that changed');
   assert.deepEqual(t.f.calls.filter((c) => c[0] === 'trustPluginHooks')[0][1].shown[0], { key: HOOK(0).key, currentHash: HOOK(0).currentHash });
@@ -292,13 +310,36 @@ test('the hooks are not offered for trust until the window starts or opens a Cod
   await t.plan.start();
   await t.plan.whenIdle();
   assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, (t.plan.planNotice() || {}).command], [0, COMMANDS.trust],
-    'a pass finds them waiting and the row above a Codex plan says so, but no dialog opens');
+    'a pass finds them waiting and the row above a Codex plan says so, but nothing is asked');
   t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust them']);
   used = true;
   t.plan.offerTrust();
   await t.plan.whenIdle();
-  assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, t.f.calls.filter((c) => c[0] === 'trustPluginHooks').length], [1, 1],
-    'the first Codex conversation of the window brings the dialog');
+  const asks = said(t, 'Trust the work plan hooks in Codex?');
+  assert.deepEqual([asks.length, asks[0].options.modal, t.f.calls.filter((c) => c[0] === 'trustPluginHooks').length], [1, true, 1],
+    'the first Codex conversation of the window brings the question, a dialog since the window installed the plugin at start');
+  t.plan.dispose();
+});
+
+test('with this copy already in Codex, the hooks waiting for trust are asked about in a notification, which a Codex conversation does not wait for; the Trust command asks in a dialog', async () => {
+  let used = false;
+  const t = make({ wanted: () => used });
+  t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
+  t.f.st.review = [HOOK(0)];
+  await t.plan.start();
+  await t.plan.whenIdle();
+  assert.equal(said(t, 'Trust the work plan hooks in Codex?').length, 0, 'nothing asked before a Codex conversation');
+  used = true;
+  t.plan.offerTrust();
+  await t.plan.beforeConversation();
+  await t.plan.whenIdle();
+  let asks = said(t, 'Trust the work plan hooks in Codex?');
+  assert.deepEqual([asks.length, !!asks[0].options.modal, !t.f.names().includes('installPlugin'), (t.plan.planNotice() || {}).command],
+    [1, false, true, COMMANDS.trust], 'one notification, not a dialog, asked once; the row above a Codex plan offers the command');
+  t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust them']);
+  assert.equal(await t.control.state.handlers[COMMANDS.trust](), true);
+  asks = said(t, 'Trust the work plan hooks in Codex?');
+  assert.deepEqual([asks.length, asks[1].options.modal, t.f.calls.filter((c) => c[0] === 'trustPluginHooks').length], [2, true, 1], 'the command asks in a dialog');
   t.plan.dispose();
 });
 
@@ -474,11 +515,12 @@ test('in a Codex home with nothing of the plugin, the window\'s pass installs it
 
 test('Show Status lines: who looks after the plugin, what to fix first, the Python for the hooks and the plans folder', async () => {
   const t = make();
-  assert.deepEqual(t.plan.statusLines({ planDir: '/plans' }).slice(2), ['Codex work plan, Python for the hooks: not looked for yet', 'Codex plans: /plans'],
-    'before the first look for Python, it says so');
+  assert.deepEqual((await t.plan.statusLines({ planDir: '/plans' })).slice(2),
+    [`Codex work plan, Python for the hooks: ${PY.version} as ${PY.launcher.join(' ')} (${PY.executable})`, 'Codex plans: /plans'],
+    'before any pass, Show Status looks for Python itself');
   await t.plan.start();
   await t.plan.whenIdle();
-  const lines = t.plan.statusLines({ planDir: '/plans' });
+  const lines = await t.plan.statusLines({ planDir: '/plans' });
   assert.equal(lines[0], 'Codex work plan: Agent Tower looks after the plugin');
   assert.match(lines[1], /^Codex work plan, to fix first: /);
   assert.equal(lines[2], `Codex work plan, Python for the hooks: ${PY.version} as ${PY.launcher.join(' ')} (${PY.executable})`);
@@ -487,9 +529,256 @@ test('Show Status lines: who looks after the plugin, what to fix first, the Pyth
   const none = make({ find: async () => null });
   await none.plan.start();
   await none.plan.whenIdle();
-  const n = none.plan.statusLines();
+  const n = await none.plan.statusLines();
   assert.match(n[1], /^Codex work plan, to fix first: Work plans need Python 3\. /, 'the missing Python is what to fix first');
   assert.match(n[2], /^Codex work plan, Python for the hooks: none found, tried \S/);
   assert.equal(n.length, 3, 'without a plans folder there is no line for it');
   none.plan.dispose();
+});
+
+test('a change to Codex\'s config.toml starts a pass soon, without waiting ten minutes', async () => {
+  const t = make({ timing: { soonMs: 20, watchMs: 20 } });
+  t.f.st.others = [OTHER_ID];
+  touchConfig(t, `[plugins."${OTHER_ID}"]\nenabled = true\n`, 0);
+  await t.plan.start();
+  await t.plan.whenIdle();
+  assert.equal(t.plan.planNotice() && t.plan.planNotice().title, 'Another work plan plugin is loaded in Codex');
+  t.f.st.others = [];
+  touchConfig(t, '');
+  for (let i = 0; i < 200 && !t.f.names().includes('installPlugin'); i++) await new Promise((r) => setTimeout(r, 20));
+  await t.plan.whenIdle();
+  assert.deepEqual([t.f.names().includes('installPlugin'), t.plan.planNotice()], [true, null], 'the other copy gone from config.toml, this one is installed at once');
+  t.plan.dispose();
+});
+
+const TRUST_ASK = 'Trust the work plan hooks in Codex?';
+/* python.org's build stands in for this machine's while fn runs, as on Windows. */
+async function withBuild(fn) {
+  const was = runtime.build;
+  runtime.build = () => ({ name: 'amd64', sha256: '0', size: 1, url: 'https://python.invalid/python-embed-amd64.zip' });
+  try { return await fn(); } finally { runtime.build = was; }
+}
+
+test('the trust dialog counts the hooks that changed and those not trusted yet with has or have and it or them, and names one hook\'s command or the hooks\' commands', async () => {
+  const detailOf = async (review) => {
+    const t = make();
+    t.f.st.review = review;
+    await t.plan.start();
+    await t.plan.whenIdle();
+    t.plan.dispose();
+    return said(t, TRUST_ASK)[0].options.detail;
+  };
+  const tail = 'Codex runs trusted hooks outside its sandbox. Choose "Show the hooks" to review';
+  assert.deepEqual(await Promise.all([
+    detailOf([HOOK(0, 'modified'), HOOK(1), HOOK(2)]),
+    detailOf([HOOK(0, 'modified'), HOOK(1, 'modified'), HOOK(2)]),
+    detailOf([HOOK(0)]),
+    detailOf([HOOK(0, 'modified')]),
+    detailOf([HOOK(0, 'modified'), HOOK(1, 'modified')]),
+  ]), [
+    `3 work plan hooks need your trust: 1 has changed since you last trusted it, and 2 are not trusted yet. ${tail} the hooks' commands.`,
+    `3 work plan hooks need your trust: 2 have changed since you last trusted them, and 1 is not trusted yet. ${tail} the hooks' commands.`,
+    `One work plan hook needs your trust. ${tail} the hook's command.`,
+    `One work plan hook needs your trust: it has changed since you last trusted it. ${tail} the hook's command.`,
+    `2 work plan hooks need your trust: all 2 have changed since you last trusted them. ${tail} the hooks' commands.`,
+  ]);
+});
+
+test('when Codex\'s home changes while the trust dialog is open, nothing is trusted there and the hooks are listed and asked about again', async () => {
+  const t = make();
+  t.f.st.review = [HOOK(0)];
+  const moved = tmp();
+  let asked = 0;
+  const warn = t.vscode.window.showWarningMessage;
+  t.vscode.window.showWarningMessage = async (text, ...rest) => {
+    await warn(text, ...rest);
+    if (!String(text).includes(TRUST_ASK)) return undefined;
+    if (++asked === 1) t.f.st.home = moved;
+    return 'Trust them';
+  };
+  await t.plan.start();
+  await t.plan.whenIdle();
+  const names = t.f.names();
+  assert.deepEqual([asked, names.filter((n) => n === 'trustPluginHooks').length, names.filter((n) => n === 'pluginHooks').length], [2, 1, 2],
+    'the first yes writes nothing, the hooks are listed again, and the second yes trusts them');
+  assert.ok(names.lastIndexOf('pluginHooks') < names.indexOf('trustPluginHooks'), 'the trust is written after the second list');
+  assert.equal(t.plan.planNotice(), null);
+  t.plan.dispose();
+});
+
+test('"Work plan hooks" lists the hooks from the plugin, and says what run-event.py runs on each event when a listed hook calls it', async () => {
+  const docOf = async (review) => {
+    const t = make();
+    t.f.st.review = review;
+    t.control.state.answers.push([TRUST_ASK, 'Show the hooks']);
+    await t.plan.start();
+    await t.plan.whenIdle();
+    t.plan.dispose();
+    return { text: t.docs['agenttower-codex-hooks'].provideTextDocumentContent(), home: t.codexHome };
+  };
+  const a = await docOf([HOOK(0)]);
+  const lines = a.text.split('\n');
+  assert.equal(lines[0], `Codex is asking you to trust these hooks from the work plan plugin installed in ${a.home}:`);
+  assert.equal(lines[2], `stop (not trusted yet): ${HOOK(0).command}`);
+  assert.equal(lines[4], 'For each of the four events below, the listed command calls run-event.py, which runs the plugin\'s other scripts for that event '
+    + 'one after another and sends their combined output to Codex.');
+  assert.match(a.text, /If Agent Tower's setting for images in replies is on, they tell the model that the chat page shows images and how to link one\./);
+  assert.match(a.text, /\nAfter compaction, they repeat the time-zone and reply-image notes that compaction dropped\.\n\nYou can also trust them in Codex: Settings > Hooks\.\n$/);
+  const b = await docOf([{ ...HOOK(0), command: 'python3 "/x/hooks/guard-work-plan.py" "/x/data"' }]);
+  assert.equal(/run-event\.py, which runs/.test(b.text), false, 'without a hook that calls run-event.py there is no note');
+});
+
+test('while the work plan does not run, the pass at start installs nothing and asks nothing; the Install command still installs, and a mode that runs it makes the pass', async () => {
+  for (const config of [{ 'agentTower.tokenMode': 'interface' }, { 'agentTower.tokenMode': 'custom', [KEYS.workPlan]: false }]) {
+    const t = make({ config });
+    t.f.st.review = [HOOK(0)];
+    await t.plan.start();
+    await t.plan.whenIdle();
+    assert.deepEqual([t.f.names().filter((n) => /^(installPlugin|pluginHooks|trustPluginHooks)$/.test(n)), said(t, TRUST_ASK).length, t.plan.planNotice()],
+      [[], 0, null], `${JSON.stringify(config)}: no install, no list of the hooks, no ask, no row`);
+    assert.ok(t.f.names().includes('writePluginSettings'), 'config.json is written all the same');
+    t.plan.dispose();
+  }
+  const t = make({ config: { 'agentTower.tokenMode': 'interface' } });
+  await t.plan.start();
+  await t.plan.whenIdle();
+  t.control.setConfig('agentTower.tokenMode', 'all');
+  await t.plan.whenIdle();
+  assert.deepEqual(t.f.calls.filter((c) => c[0] === 'installPlugin').map((c) => c[1]), [{ load: 'keep', python: PY }], 'the mode that runs the work plan installs it');
+  t.plan.dispose();
+  const u = make({ config: { 'agentTower.tokenMode': 'custom', [KEYS.workPlan]: false } });
+  await u.plan.start();
+  await u.plan.whenIdle();
+  assert.equal(await u.control.state.handlers[COMMANDS.install](), true);
+  assert.deepEqual(u.f.calls.filter((c) => c[0] === 'installPlugin').map((c) => c[1].load), [true], 'the Install command installs it');
+  u.plan.dispose();
+});
+
+test('in Restricted Mode each work plan command says that nothing is installed or changed', async () => {
+  const t = make();
+  t.vscode.workspace.isTrusted = false;
+  for (const id of [COMMANDS.install, COMMANDS.stop, COMMANDS.trust, COMMANDS.download]) assert.equal(await t.control.state.handlers[id](), false, id);
+  assert.equal(said(t, 'Agent Tower: in Restricted Mode nothing is installed or changed. Trust the workspace first.').length, 4);
+  assert.equal(t.f.opens, 0);
+  t.plan.dispose();
+});
+
+test('with no Python the row runs Codex\'s own commands: Install where python.org has no build, else a download that fetches it with no dialog and installs the plugin', async () => {
+  const t = make({ find: async () => null });
+  await t.plan.start();
+  await t.plan.whenIdle();
+  assert.equal(t.plan.planNotice().command, COMMANDS.install);
+  t.plan.dispose();
+  await withBuild(async () => {
+    let python = null;
+    let fetched = 0;
+    const w = make({ find: async () => python, download: async () => { fetched++; python = PY; return { ok: true, said: 'fetched' }; } });
+    await w.plan.start();
+    await w.plan.whenIdle();
+    assert.equal(w.plan.planNotice().command, COMMANDS.download);
+    assert.equal(await w.control.state.handlers[COMMANDS.download](), true);
+    assert.deepEqual([fetched, w.control.state.said.filter((s) => s.options && s.options.modal).length, w.control.state.progress.length,
+      w.f.calls.filter((c) => c[0] === 'installPlugin').pop()[1], w.plan.planNotice()], [1, 0, 1, { load: true, python: PY }, null],
+    'downloaded under a progress notification, no dialog, and installed with that Python');
+    w.plan.dispose();
+  });
+});
+
+test('the Install command with no Python, where python.org has a build, first asks to download one and installs with it; "Not now" installs without', async () => {
+  await withBuild(async () => {
+    let python = null;
+    let fetched = 0;
+    const t = make({ find: async () => python, download: async () => { fetched++; python = PY; return { ok: true, said: 'fetched' }; } });
+    t.control.state.answers.push(['Work plans need Python 3, and none was found.', 'Download Python']);
+    assert.equal(await t.control.state.handlers[COMMANDS.install](), true);
+    const asked = said(t, 'Work plans need Python 3, and none was found.')[0];
+    assert.deepEqual([asked.buttons, /^Download Python \d+\.\d+\.\d+ from python\.org \(11 MB\), saved in .+\? Nothing is installed system-wide\.$/.test(asked.options.detail),
+      fetched, t.f.calls.filter((c) => c[0] === 'installPlugin').pop()[1].python], [['Download Python', 'Not now'], true, 1, PY]);
+    t.plan.dispose();
+    const n = make({ find: async () => null, download: async () => { throw new Error('not asked for'); } });
+    n.control.state.answers.push(['Work plans need Python 3, and none was found.', 'Not now']);
+    assert.equal(await n.control.state.handlers[COMMANDS.install](), false);
+    assert.deepEqual([n.f.calls.find((c) => c[0] === 'installPlugin')[1].python, said(n, 'is not ready in Codex').length], [null, 1]);
+    n.plan.dispose();
+  });
+});
+
+test('Stop Loading says the plugin stays installed with its hooks still trusted', async () => {
+  const t = make();
+  t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
+  assert.equal(await t.control.state.handlers[COMMANDS.stop](), true);
+  assert.deepEqual(said(t, 'will not load the work plan plugin').map((s) => s.message), ['Agent Tower: Codex will not load the work plan plugin. It stays installed, '
+    + 'with its hooks still trusted; run "Agent Tower: Install the Work Plan Plugin into Codex" to load it again.']);
+  t.plan.dispose();
+});
+
+test('after the window installs or loads the plugin again and no hook waits for trust, the status bar says so for 4 seconds; not when Codex already held this copy, nor for the Install command', async () => {
+  const t = make();
+  await t.plan.start();
+  await t.plan.whenIdle();
+  assert.deepEqual(t.bar, [['The work plan hooks are trusted.', 4000]]);
+  t.plan.dispose();
+  const c = make();
+  c.f.st.current = true; c.f.st.python = PY; c.f.st.loaded = true;
+  await c.plan.start();
+  await c.plan.whenIdle();
+  assert.equal(await c.control.state.handlers[COMMANDS.install](), true);
+  assert.deepEqual([c.bar, said(c, 'is installed in Codex, and its hooks are trusted').length], [[], 1]);
+  c.control.setConfig('agentTower.tokenMode', 'interface');
+  await c.plan.whenIdle();
+  c.control.setConfig('agentTower.tokenMode', 'all');
+  await c.plan.whenIdle();
+  assert.deepEqual(c.bar, [['The work plan hooks are trusted.', 4000]], 'loaded again by the mode, with nothing waiting');
+  c.plan.dispose();
+});
+
+test('coming back from Interface features the plugin follows the mode with the Python found then, and hooks waiting for trust are asked about in a dialog', async () => {
+  let python = null;
+  const t = make({ find: async () => python });
+  t.f.st.current = true; t.f.st.python = null; t.f.st.loaded = true;
+  t.f.st.review = [HOOK(0)];
+  await t.plan.start();
+  await t.plan.whenIdle();
+  t.control.setConfig('agentTower.tokenMode', 'interface');
+  await t.plan.whenIdle();
+  python = PY;
+  t.control.setConfig('agentTower.tokenMode', 'all');
+  await t.plan.whenIdle();
+  assert.deepEqual(t.f.calls.filter((c) => c[0] === 'pluginTokenMode').pop()[1], { unload: false, python: PY });
+  const asks = said(t, TRUST_ASK);
+  assert.deepEqual(asks.map((a) => !!(a.options && a.options.modal)), [false, true], 'the notification at start, then a dialog once the mode loaded the plugin again');
+  t.plan.dispose();
+});
+
+test('the row for a failed install says "<step> failed. <reason>", that there was no reason, or that no codex program was found to start', async () => {
+  const rowOf = async (set) => {
+    const t = make();
+    set(t.f.st);
+    await t.plan.start();
+    await t.plan.whenIdle();
+    t.plan.dispose();
+    const r = t.plan.planNotice();
+    return [r.title, r.detail, r.command];
+  };
+  const until = 'Until this succeeds nothing writes a work plan, so the plan stays empty.';
+  const title = 'The plugin that writes work plans is not installed';
+  assert.deepEqual(await rowOf((st) => { st.installFails = 'Codex said no.'; }), [title, `Installing it into Codex failed. Codex said no. ${until}`, COMMANDS.install]);
+  assert.deepEqual(await rowOf((st) => { st.installFails = new Error(''); }), [title, `Installing it into Codex failed. It gave no reason. ${until}`, COMMANDS.install]);
+  assert.deepEqual(await rowOf((st) => { st.statusFails = Object.assign(new Error('no codex program'), { code: 'ENOCODEX' }); }),
+    [title, `Finding the codex program of the Codex extension failed. It is looked for in that extension's bin folder, and on PATH. ${until}`, COMMANDS.install]);
+});
+
+test('Show Status looks for Python each time, so one installed since the last pass is named', async () => {
+  let python = null;
+  const t = make({ find: async () => python });
+  await t.plan.start();
+  await t.plan.whenIdle();
+  python = PY;
+  assert.equal((await t.plan.statusLines())[2], `Codex work plan, Python for the hooks: ${PY.version} as ${PY.launcher.join(' ')} (${PY.executable})`);
+  t.plan.dispose();
+});
+
+test('the MCP server\'s header says the window checks a call against the conversation\'s events', () => {
+  const text = fs.readFileSync(path.join(ROOT, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'plan-mcp.py'), 'utf8');
+  assert.match(text, /The window checks that this conversation made the call, from its\nevents\./);
 });

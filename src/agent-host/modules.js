@@ -16,7 +16,7 @@
  * removes the record. The host keeps the last answer once the windows close, and hands back when it closes.
  *
  * The checks of whether a conversation made a request (checks.js) follow the conversations from the start, so a call
- * made before a window asked is still seen.
+ * made before a window asked is still seen; so does the latest reply file beside each plan (host-replies.js).
  *
  * Requests: 'modules.run' { on } -> { running, reason? }; 'modules.state' -> { running, engines }.
  *
@@ -27,6 +27,7 @@ const owner = require('./owner');
 const { createChecks } = require('./checks');
 const { createHostSupervisors } = require('./host-supervisors');
 const { createHostMessages } = require('./host-messages');
+const { createHostReplies } = require('./host-replies');
 const { sharedHome } = require('../files');
 
 /*
@@ -41,6 +42,8 @@ function create(opts = {}) {
     const self = { pid: opts.pid || process.pid, instanceId: crypto.randomBytes(8).toString('hex') };
     const engines = (opts.engines || ['opencode']).slice();
     const checks = createChecks(api, { engines, confirmMs: opts.confirmMs, pollMs: opts.pollMs, log: say });
+    /* Every conversation's latest reply beside its plan, whether or not a window shows it. */
+    const replies = createHostReplies(api, { log: say });
     const supervisors = createHostSupervisors(api, { checks, engines, shared, log: say, now: opts.now, passMs: opts.passMs });
     const mail = createHostMessages(api, { checks, home: shared, log: say, now: opts.now, claimLaterMs: opts.claimLaterMs, verifyMs: opts.verifyMs, pollMs: opts.messagePollMs });
     let running = false;
@@ -85,6 +88,7 @@ function create(opts = {}) {
         try { supervisors.dispose(); } catch (_) { /* gone */ }
         try { mail.dispose(); } catch (_) { /* gone */ }
         checks.dispose();
+        replies.dispose();
         try { owner.give(file, self); } catch (_) { /* left for the windows to find dead */ }
       },
     };

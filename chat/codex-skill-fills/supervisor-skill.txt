@@ -380,8 +380,10 @@ Agent Tower sends these notices only on Linux, and only in Agent Tower's All fea
 
 A wake-up is this conversation's recurring alarm. `set_wakeup` with a `prompt` and `every_minutes` (5 when left out)
 sends the prompt to this conversation as a new message each time the interval passes while it is idle. `clear_wakeup`
-removes it. A conversation has at most one wake-up, and setting it again replaces it. It reaches this conversation
-only while a VS Code window with Agent Tower has the conversation open, and it expires seven days after it was set.
+removes it. A conversation has at most one wake-up, and setting it again replaces it. The wake-up reaches this
+conversation while Agent Tower has it open in a VS Code window or in its background process. With
+`agentTower.chat.runInBackground` on, the background process keeps a conversation with a wake-up open after its tab
+closes. The wake-up expires seven days after it was set.
 
 Use a wake-up only when you cannot check what one of your `build` or `other` rows waits for with a command that wakes
 you, or while the user is away (below) and you need to check the conversations you lead at regular intervals. Each time

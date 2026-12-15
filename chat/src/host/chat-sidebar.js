@@ -109,7 +109,17 @@ const GEAR = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"
 const PLUS = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 /* The menus' and buttons' icons, for media/codex-home.js. */
 const stroke = (d) => `<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+/* 16px, as Codex draws the home page's model button. */
+const stroke16 = (d) => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICONS = Object.freeze({
+  /* The home page's model button: a gauge whose needle points to the effort, from the lowest at the left to the highest
+     at the right, as Codex's changes its icon with the effort. */
+  'effort-minimal': stroke16('M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l-4.32 -1.57'),
+  'effort-low': stroke16('M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l-2.96 -3.52'),
+  'effort-medium': stroke16('M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l0.00 -4.60'),
+  'effort-high': stroke16('M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.96 -3.52'),
+  'effort-xhigh': stroke16('M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l4.32 -1.57'),
+
   clip: stroke('M10.5 4.5l-5 5a1.4 1.4 0 0 0 2 2l5.2-5.2a2.8 2.8 0 0 0-4-4L3.5 7.5a4.2 4.2 0 0 0 6 6l4-4'),
   target: stroke('M8 2.5a5.5 5.5 0 1 0 5.5 5.5M8 5.2A2.8 2.8 0 1 0 10.8 8M8 8l5-5M11 3h2v2'),
   bulb: stroke('M6 12.5h4M6.5 14h3M8 2a4 4 0 0 0-2.5 7.1c.4.4.7.9.7 1.4V11h3.6v-.5c0-.5.3-1 .7-1.4A4 4 0 0 0 8 2z'),
@@ -250,6 +260,8 @@ p.hint { color: var(--vscode-descriptionForeground); }
   #homeMode { flex: none; width: 30px; padding: 0 6px; }
 }
 .home-glyph { flex: 0 0 auto; display: inline-flex; width: 16px; justify-content: center; padding-top: 1px; color: var(--vscode-icon-foreground, var(--vscode-foreground)); }
+/* The model's gauge in the colour of Codex's lesser icons. */
+#homeModel .home-glyph { color: var(--vscode-descriptionForeground); }
 .home-pop.home-menu { width: calc(100vw - 24px); max-width: 420px; max-height: 60vh; overflow-y: auto; }
 .home-group { padding: 6px 8px 2px; color: var(--vscode-descriptionForeground); font-size: 0.92em; }
 .home-item.active { background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground)); color: var(--vscode-menu-selectionForeground, inherit); }

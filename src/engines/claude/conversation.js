@@ -459,6 +459,10 @@ function contextOf(u) {
  *                    a Map by uuid, and keep(f) keeps one, { id, contextUsed, contextWindow, costUsd, turnCostUsd }
  *   windowOf(model)  optional: the context window of `model` the engine knows, 0 when it knows none; it fills the
  *                    replayed usage events that have none
+ *   onJobProcess(p)  optional: hears the process of each `claude --bg` session the conversation follows (background.js
+ *                    createJobs onProcess)
+ *   peerOf(pid, procStart)   optional: the session id of a `claude --bg` session by its process, once the process's own
+ *                    record is gone, for the messages it sent (mapper.js peerSession())
  *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
  *                    host gives so that a runner of its own holds the program's input and output, else
  *                    child_process.spawn
@@ -546,8 +550,10 @@ function createConversation(opts) {
   let queueKnown = false, canSendNow = false;
   const queueChanged = () => emit({ type: 'queue', messageIds: [...queuedIds] });
   const unqueue = (uuid) => { if (queuedIds.delete(uuid)) queueChanged(); };
-  const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`, jobs: createJobs({ dir: () => sessions.homeOf(here()), now }),
-    transcript: (sid) => sessions.transcriptOf(sid, { cwd, env: here() }) });
+  const peerOf = typeof opts.peerOf === 'function' ? opts.peerOf : null;
+  const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`,
+    jobs: createJobs({ dir: () => sessions.homeOf(here()), now, onProcess: typeof opts.onJobProcess === 'function' ? opts.onJobProcess : null }),
+    transcript: (sid) => sessions.transcriptOf(sid, { cwd, env: here() }), peerOf });
   /* The figures of each reply (opts.figures): the replies kept, and keeping one. */
   const keptFigures = () => { try { return opts.figures && typeof opts.figures.of === 'function' ? opts.figures.of() : null; } catch (_) { return null; } };
   const keepFigure = (f) => { try { if (opts.figures && typeof opts.figures.keep === 'function') opts.figures.keep(f); } catch (_) { /* not kept */ } };
@@ -1723,7 +1729,7 @@ function createConversation(opts) {
     /* The newest reply's figures are kept as shown once its turn is over: not while a turn runs here. */
     const kept = { figures: keptFigures(), ...(whole && file && !current ? { onNewest: keepNewest } : {}) };
     if (kept.onNewest) newestKept = null;
-    return Promise.all([file ? sessions.historyOf(file, { ...(opts || {}), ...ends(), ...kept }) : [], replayPick(file)]).then(([events, pick]) => {
+    return Promise.all([file ? sessions.historyOf(file, { ...(opts || {}), ...ends(), ...kept, peerOf }) : [], replayPick(file)]).then(([events, pick]) => {
       ownReplay(events, whole && !current, pick);
       if (whole && file) {
         if (size >= 0) known = Math.max(known, size);

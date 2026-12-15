@@ -45,6 +45,7 @@ const TAKEN = Object.freeze({
   'show.replyImages': 'agentTower.chat.replyImages',
   'show.conversationLinks': 'agentTower.chat.conversationLinks',
   'show.planBar': 'agentTower.chat.planBar',
+  reopenDroppedTabs: 'agentTower.chat.reopenDroppedTabs',
   rememberModelPerConversation: 'agentTower.chat.rememberModelPerConversation',
   rememberEffortPerConversation: 'agentTower.chat.rememberEffortPerConversation',
   sessionPinsMarginDays: 'agentTower.sessions.claudeCleanupMarginDays',

@@ -33,7 +33,7 @@ const CHECK_MS = 5000;
    each of its `claude --bg` sessions. */
 const recalled = new WeakMap();
 
-function recall(c, { home, log = () => {}, setTimer = setTimeout, clearTimer = clearTimeout, jobsOf = (dir) => createJobs({ dir }), checkMs = CHECK_MS } = {}) {
+function recall(c, { home, log = () => {}, setTimer = setTimeout, clearTimer = clearTimeout, onProcess = null, jobsOf = (dir) => createJobs({ dir, onProcess }), checkMs = CHECK_MS } = {}) {
   if (!c || typeof c.on !== 'function') return null;
   if (recalled.has(c)) { recalled.get(c).again(); return recalled.get(c); }
   const subs = new Set();
@@ -87,10 +87,10 @@ function recall(c, { home, log = () => {}, setTimer = setTimeout, clearTimer = c
   return r;
 }
 
-function follow(c, { followers, ctx = {}, log = () => {}, onRows = () => {}, home = null, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+function follow(c, { followers, ctx = {}, log = () => {}, onRows = () => {}, home = null, setTimer = setTimeout, clearTimer = clearTimeout, onJobProcess = null } = {}) {
   if (!c || !c.id || !followers) return null;
   /* Before the notices listen, so that they learn the sessions found again too. */
-  if (home) recall(c, { home, log, setTimer, clearTimer });
+  if (home) recall(c, { home, log, setTimer, clearTimer, onProcess: onJobProcess });
   let f = followers.get(c.id);
   if (!f) {
     const enabled = () => {

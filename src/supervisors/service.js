@@ -22,7 +22,8 @@
  *   setModel(key, args), draft(key, row, text, from), archive(asker, keys), confirm(sourceId, sessionId, kind, text, details)
  *                        as src/supervisors/relay.js takes them; archive() is not given a conversation that is working,
  *                        waiting for the user or running background work
- *   lastTyped(key)       optional, as relay.js takes it
+ *   lastTyped(key), latestOf(key, before), typedAt(key, at), knows(key, at)
+ *                        optional, as relay.js takes them
  *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
  *                        (typed.js createLastTyped)
  *   pid, now(), log(line)
@@ -77,6 +78,9 @@ function create(deps) {
   const pathsOf = (list) => { const out = {}; for (const k of list) { const c = byKey.get(k); if (c && keys.planFileOk(k, c.plan)) out[k] = c.plan; } return out; };
   const openNow = (k) => { const c = byKey.get(k); return !!c && c.open === true; };
 
+  /* A supervisor is alive while it is open: a window shows it or its agent goes on in the conversation host
+     (src/host.js openAnywhere, which a window's session table and the host's both give as `open`); one that is not
+     gives up its leads once DEAD_AFTER_MS has passed. */
   table.setLiveness({
     alive: (s) => openNow(s),
     gone: (s) => {
@@ -85,15 +89,22 @@ function create(deps) {
     },
   });
 
-  /* The conversations on supervisor `s`'s list that may give up their place, the longest idle first. */
+  /* The conversations on supervisor `s`'s list that may give up their place, the longest idle first. A conversation keeps
+     its place, as in Claude Code Plus, while it is open, at work, waiting for the user or running background work, while
+     background work it started (`work`, as its engine reports it) runs, while its plan asks the user a question (read
+     from its plan, or from the list's record of it for one the session table does not have), and for an hour after it
+     joined. With All on, no conversation gives up its place. */
+  const asksUser = (file) => { try { return !!file && notices.planOf(file).asks.length > 0; } catch (_) { return false; } };
   const roomOf = (s) => {
     const t = table.read(dir)[s];
     if (!t || t.all) return [];
     const at = now();
     return t.manages.filter((k) => {
-      const c = byKey.get(k);
       if (at - (t.since[k] || 0) < JUST_TICKED_MS) return false;
-      return !c || (!c.open && c.activity !== 'working' && c.activity !== 'waiting' && c.activity !== 'background');
+      const c = byKey.get(k);
+      if (c && (c.open || BUSY_NOW[c.activity])) return false;
+      if (c && Array.isArray(c.work) && c.work.some((w) => w && w.running !== false)) return false;
+      return !asksUser((c && c.plan) || (t.paths && t.paths[k]) || '');
     }).map((k) => ({ k, at: Number((byKey.get(k) || {}).lastActiveAt) || 0 })).sort((a, b) => a.at - b.at).map((x) => x.k);
   };
   const who = (k) => { const n = titleOf(k); return n && n !== k ? `"${n}" (${k})` : k; };
@@ -212,8 +223,11 @@ function create(deps) {
   /* A supervisor is told when it takes a conversation over from another lead, or as the user chose; not for the first
      lead a conversation is given. */
   const TOLD_WHY = new Set(['takeover', 'panel', 'handover', 'dead', 'dropped', 'archived']);
+  /* While a move runs (transferFor), its target is told of the conversations moved in one notice, not one each. */
+  let moving = '';
   const tellLead = (c) => {
     if (!c.to || !deps.actsFor(c.to) || !TOLD_WHY.has(c.why)) return;
+    if (c.why === 'handover' && moving && c.to === moving) return;
     const how = c.why === 'handover' ? 'it was moved to you' : c.why === 'panel' ? 'the user chose you in the Supervisor panel'
       : c.why === 'takeover' ? 'the user agreed that you take it over' : c.why === 'opened' ? 'you opened it'
         : c.from ? 'its lead supervisor is no longer open or no longer manages it' : 'it had no lead supervisor';
@@ -223,6 +237,37 @@ function create(deps) {
       + 'message with a line saying how you came to lead it.');
   };
   const leadChanges = table.onLeadChange((list2) => { for (const c of list2) tellLead(c); changed(); });
+
+  /*
+   * Moves the conversations in `ids` that supervisor `asker` leads, or that have no lead, to conversation `to`, which
+   * relay.js has checked the user asked for in `asker` (with `auto`, the one conversation `asker` moves on its own, its
+   * reason `reason`), as Claude Code Plus does (table.js transfer): `to` leads them, becoming a supervisor if it was not
+   * one, and is told in one notice that lists them; a full list of `to` makes room as a tick does (roomOf). Answers as
+   * steward-relay.py --transfer reads it: { outcome: 'submitted', results: [{ key, title, outcome, reason }], targetLine }.
+   */
+  const transferFor = async (asker, to, ids, { auto = false, reason = '' } = {}) => {
+    const into = table.read(dir)[to];
+    const room = into && into.manages.length + ids.length > table.MAX_MANAGED ? roomOf(to) : undefined;
+    moving = to;
+    let out;
+    try {
+      out = table.transfer(dir, asker, to, ids, { names: namesOf(ids), paths: pathsOf(ids), title: titleOf(to), now: now(), label: who, room, auto, reason });
+    } finally { moving = ''; }
+    const results = out.results.map((r) => ({ key: r.key, title: titleOf(r.key), outcome: r.outcome, reason: r.reason }));
+    const moved = results.filter((r) => r.outcome === 'moved');
+    if (moved.length) {
+      changed();
+      const them = moved.length === 1 ? 'it' : 'them';
+      const how = auto ? `${who(asker)} moved ${them} to you without the user's request${reason ? `, giving its reason: ${reason}` : ''}`
+        : `the user asked ${who(asker)} to move ${them} to you`;
+      notice(to, `${table.NOTICE_HEAD}, not a message from the user: you now lead ${moved.map((r) => who(r.key)).join(', ')}, as ${how}. `
+        + `Before you go on with what the user asked, send each a message with steward-relay.py; Agent Tower starts that message with a line saying how you came to lead it.`);
+    }
+    const made = out.unticked.length ? ` Its list was full, so ${out.unticked.length === 1 ? 'the conversation idle longest on it was' : `the ${out.unticked.length} conversations idle longest on it were`} `
+      + `unticked to make room: ${out.unticked.map(who).join(', ')}.` : '';
+    return { outcome: 'submitted', reason: '', results,
+      targetLine: moved.length ? `${who(to)} ${out.supervisor ? '' : 'is a supervisor now and '}leads ${moved.length === 1 ? 'it' : 'them'}; Agent Tower sent it one notice that lists ${moved.length === 1 ? 'it' : 'them'}.${made}` : '' };
+  };
 
   /* A conversation at work, waiting for the user or running background work is not archived, as Claude Code Plus leaves
      it, each with its reason; the others go to deps.archive. */
@@ -242,6 +287,10 @@ function create(deps) {
     showsKey: (k) => deps.actsFor(k), shownAnywhere: openNow, gone: (k) => (openNow(k) ? false : now() - (seenOpen.get(k) || startedAt) >= DEAD_AFTER_MS ? 'dead' : false),
     confirm: (...a) => deps.confirm(...a), userAt: (k) => Number((byKey.get(k) || {}).lastUserAt) || 0, titleOf,
     lastTyped: (k) => (deps.lastTyped ? deps.lastTyped(k) : null),
+    latestOf: (k, before) => (deps.latestOf ? deps.latestOf(k, before) : null),
+    typedAt: (k, at) => (deps.typedAt ? deps.typedAt(k, at) : null),
+    knows: (k, at) => (deps.knows ? deps.knows(k, at) === true : false),
+    room: (s) => roomOf(s), transfer: (asker, to, ids, o) => transferFor(asker, to, ids, o),
     deliver: (k, text, o) => deps.deliver(k, text, o), rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
     resume: (k, text) => deps.resume(k, text), open: (a, folder, text, o) => deps.open(a, folder, text, o), setModel: (k, a) => deps.setModel(k, a),
     draft: (k, row, text, from) => deps.draft(k, row, text, from), archive: archiveIdle, list, tickOpened, notice,
@@ -249,6 +298,7 @@ function create(deps) {
   });
   const noticer = notices.create({
     dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
+    latestOf: (k, before) => (deps.latestOf ? deps.latestOf(k, before) : null),
     /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
        turn it started is not taken for one the user started by typing after it. */
     started: (k) => {
@@ -306,11 +356,24 @@ function create(deps) {
       return { outcome: table.read(dir)[s] ? 'ticked' : 'refused', reason: '' };
     },
     setSwitch,
+    /* As Claude Code Plus does: past the list's limit the rest are ticked one by one, each in the place of a conversation
+       that gives up its own (roomOf), until none can; { outcome: 'ticked' } or 'full' with how many were left out. */
     selectAll: (s, list2) => {
       const t = table.read(dir)[s];
       const all = [...new Set((t ? t.manages : []).concat(list2))];
-      table.setManaged(s, all, namesOf(all), { dir, paths: pathsOf(all), title: titleOf(s), now: now() });
+      if (!t || all.length <= table.MAX_MANAGED) {
+        table.setManaged(s, all, namesOf(all), { dir, paths: pathsOf(all), title: titleOf(s), now: now() });
+        changed();
+        return { outcome: 'ticked', left: 0, reason: '' };
+      }
+      const rest = list2.filter((k) => !t.manages.includes(k));
+      let i = 0, reason = '';
+      for (; i < rest.length; i++) {
+        const r = tick(s, rest[i]);
+        if (r.outcome === 'full' || r.outcome === 'refused') { reason = r.reason || ''; if (r.outcome === 'full') break; }
+      }
       changed();
+      return i < rest.length ? { outcome: 'full', left: rest.length - i, reason } : { outcome: 'ticked', left: 0, reason: '' };
     },
     clear: (s) => { const t = table.read(dir)[s]; if (!t) return; table.setManaged(s, [], {}, { dir, now: now(), title: titleOf(s) }); changed(); },
     untickClosed: (s) => {
@@ -334,6 +397,11 @@ function create(deps) {
 
   return {
     pass, take: () => relayer.take(), refresh, sessions: () => sessions, titleOf, roomOf, stewardsOf, managedBy, list, tickOpened, panel, now,
+    /* A notice to supervisor `s` from Agent Tower, not from the user. */
+    tell: (s, text) => notice(s, `${table.NOTICE_HEAD}, not a message from the user: ${text}`),
+    /* A message from Agent Tower to conversation `k`, `text` saying it is not from the user. */
+    send: (k, text) => notice(k, text),
+    leadOf: (k) => { const l = (stewardsOf(k) || []).find((x) => x.lead); return l ? l.key : ''; },
     state: () => table.state(dir), dir,
     onDidChange: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     release: () => relayer.release(), settled: () => relayer.settled(),

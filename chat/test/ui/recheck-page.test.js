@@ -70,11 +70,9 @@ test("what goes with a message by itself is the file and selection of the editor
   assert.equal(listeners.act.size, 0, 'nothing listens once the tracker is disposed');
 });
 
-test("another conversation's message, folded, shows its first line alone, as Claude Code Plus does, not the next ones run on after it", () => {
-  assert.match(PAGE, /const whole = String\(item\.text \|\| ''\);\n\s*const cut = whole\.indexOf\('\\n'\);/, 'the first line ends at the first line break');
-  assert.match(PAGE, /first\.append\(\.\.\.inline\(cut < 0 \? whole : whole\.slice\(0, cut\)\)\);/);
-  assert.match(PAGE, /if \(cut >= 0\) \{\n\s*const rest = el\('span', 'peer-rest'\);\n\s*rest\.append\(\.\.\.inline\(whole\.slice\(cut\)\)\);/, 'the rest, from that break on, in a part of its own');
-  assert.match(CSS, /\.msg\.user\.peer\.peer-shut \.peer-rest \{\n\s*display: none;/, 'which the fold hides');
+test("another conversation's message is not cut to its first line: its lines show as they came", () => {
+  assert.doesNotMatch(PAGE, /'peer-rest'|'peer-first'/);
+  assert.doesNotMatch(CSS, /\.peer-rest|\.peer-first/);
 });
 
 test("in a high contrast theme a supervisor's own sentences have a purple fill, as Claude Code Plus highlights them, and no dashed line", () => {
@@ -99,7 +97,7 @@ test("a Claude Code conversation's map pill says, as the Claude Code panel does,
   assert.equal(C.claudePillTip(map({ background: [task(), task()], subagents: [sub({ ended: true, status: 'done', summary: 'R' })] })),
     'Background tasks are running · Click to open the agent map', 'a subagent that ended is not working');
   assert.equal(C.claudePillTip(map({ detached: [task({ kind: 'detached' })] })), '', "Claude Code Plus's own work keeps the page's words");
-  assert.match(PAGE, /const tip = AGENT === 'Claude Code' \? C\.claudePillTip\(m\) \|\| PILL_TITLE\[dot\] : PILL_TITLE\[dot\];\n\s*bgSum\.title = `\$\{bgSum\.textContent\}\\n\$\{tip\}`;/);
+  assert.match(PAGE, /const tip = AGENT === 'Claude Code' \? C\.claudePillTip\(m, failures\) \|\| PILL_TITLE\[dot\] : PILL_TITLE\[dot\];\n\s*bgSum\.title = `\$\{bgSum\.textContent\}\\n\$\{tip\}`;/);
 });
 
 test("a running subagent's card says its step, how long it has run and its tokens, an ended one Finished, and a background command its kind, as the Claude Code panel's", () => {

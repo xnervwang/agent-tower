@@ -298,8 +298,9 @@ print(json.dumps(out))`;
       taker.on = true;
       const r = alone.got[0] || {};
       eq([r.outcome, r.reason, r.ok, alone.confirmed.length, leftover()],
-        ['untaken', 'no VS Code window showing this supervisor conversation took the request within 1 second. Agent Tower carries out a '
-          + 'supervisor\'s requests in the window that shows it, so the supervisor has to be open in a VS Code window.', false, 0, []],
+        ['untaken', 'nothing took the request within 1 second. Agent Tower\'s background process carries out such requests only while '
+          + 'agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower\'s own chat pages; '
+          + 'otherwise a VS Code window that shows this supervisor carries them out, so it has to be open in a VS Code window.', false, 0, []],
         `${c.name}: with no window to take it, the request is withdrawn, saying the supervisor has to be open in a VS Code window`);
     }
   } finally {

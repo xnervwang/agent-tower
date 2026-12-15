@@ -13,6 +13,8 @@ const assert = require('node:assert/strict');
 const fake = require('./fake-vscode');
 const { createCodexSettings, SECTIONS, GENERAL } = require('../../src/host/codex-settings-panel');
 
+const { RESET_WORDS, configWarnings, BROWSE } = require('../../src/host/codex-settings-panel');
+
 function make(config = {}, engine = null) {
   const { vscode, control } = fake.create();
   Object.assign(control.state.config, config);
@@ -32,7 +34,29 @@ function make(config = {}, engine = null) {
     openConfig: async () => {} });
   s.open({});
   const section = (name) => posts.filter((m) => m.type === 'section' && m.section === name).pop();
-  return { s, control, posts, section, opened };
+  const notice = () => posts.filter((m) => m.type === 'notice').pop();
+  return { s, control, posts, section, opened, vscode, notice };
+}
+
+/* An engine with the calls the tab makes, each recorded; `fail` names the ones that throw. */
+function engineOf(over = {}, fail = {}) {
+  const calls = [];
+  const call = (name, answer) => async (o) => { calls.push([name, o]); if (fail[name]) throw new Error(fail[name]); return typeof answer === 'function' ? answer(o) : answer; };
+  const e = {
+    calls,
+    configFile: call('configFile', { path: '/h/config.toml', exists: true, warnings: [{ summary: 'Unknown key', details: 'foo', path: '/h/config.toml', range: { start: { line: 3, column: 7 }, end: { line: 3, column: 9 } } }] }),
+    personalization: call('personalization', { instructions: { path: '/h/AGENTS.md', contents: '' }, memories: { available: false } }),
+    saveInstructions: call('saveInstructions', {}),
+    mcpServers: call('mcpServers', { servers: [] }),
+    setMcpServerEnabled: call('setMcpServerEnabled', {}),
+    hookList: call('hookList', { hooks: [], errors: [], warnings: [] }),
+    pluginList: call('pluginList', { plugins: [{ id: 'wp@m', installed: true, marketplace: 'm' }], featureEnabled: true }),
+    usageAndBilling: call('usageAndBilling', { signIn: { kind: '' }, why: 'Not signed in to Codex' }),
+    skillList: call('skillList', { skills: [{ name: 's', path: '/s/SKILL.md' }] }),
+    ...over,
+  };
+  for (const [k, v] of Object.entries(over)) if (v === true) e[k] = call(k, {});
+  return e;
 }
 
 test('General comes first and is read from this extension\'s settings, with no Codex running', async () => {
@@ -40,8 +64,8 @@ test('General comes first and is read from this extension\'s settings, with no C
   const t = make({ 'agentTower.chat.codex.reviewDelivery': 'detached', 'agentTower.chat.codex.followUpQueueMode': 'steer', 'agentTower.chat.contextMeter': false,
     'agentTower.chat.useCtrlEnterToSend': true });
   await t.s.onMessage({ type: 'ready' });
-  assert.deepEqual(t.section('general').data, { reviewDelivery: 'detached', followUp: 'steer', contextMeter: false, send: 'cmdAlways', threeSends: true, language: 'auto' },
-    'Send message follows the Ctrl+Enter switch while the three-way setting is not set');
+  assert.deepEqual(t.section('general').data, { reviewDelivery: 'detached', followUp: 'steer', contextMeter: false, send: 'cmdAlways', threeSends: true, language: 'auto',
+    platform: process.platform }, 'Send message follows the Ctrl+Enter switch while the three-way setting is not set; the platform names the shortcuts\' modifier');
 });
 
 test('each of General\'s rows writes its setting, a value it does not take is left alone, and the section is read again', async () => {
@@ -64,7 +88,7 @@ test('peek reads a section for the tabs\' counts without making it the one shown
   const t = make({}, engine);
   await t.s.onMessage({ type: 'read', section: 'mcp' });
   await t.s.onMessage({ type: 'peek', section: 'plugins' });
-  assert.deepEqual(t.section('plugins').data, { plugins: [] });
+  assert.deepEqual(t.section('plugins').data.plugins, []);
   t.posts.length = 0;
   await t.s.onMessage({ type: 'channel', name: 'nope' });
   await t.s.onMessage({ type: 'ready' });
@@ -72,4 +96,129 @@ test('peek reads a section for the tabs\' counts without making it the one shown
   await t.s.onMessage({ type: 'openDocs', url: 'https://developers.openai.com/codex/hooks' });
   await t.s.onMessage({ type: 'openDocs', url: 'https://example.com/codex/hooks' });
   assert.deepEqual(t.opened, ['https://developers.openai.com/codex/hooks']);
+});
+
+test('Usage & billing is listed only with a ChatGPT sign-in; Plugins by Codex\'s plugins feature', async () => {
+  const navOf = async (usage, plugins) => {
+    const t = make({}, engineOf({ usageAndBilling: async () => usage, pluginList: async () => plugins }));
+    await t.s.onMessage({ type: 'ready' });
+    const n = t.posts.filter((m) => m.type === 'nav').pop();
+    return n && [n.usage, n.plugins];
+  };
+  assert.deepEqual(await navOf({ signIn: { kind: '' } }, { plugins: [] }), [false, true], 'not signed in: no Usage & billing');
+  assert.deepEqual(await navOf({ signIn: { kind: 'apiKey' } }, { plugins: [], featureEnabled: true }), [false, true], 'an API key: none either');
+  assert.deepEqual(await navOf({ signIn: { kind: 'chatgpt' } }, { plugins: [] }), [true, true]);
+  assert.deepEqual(await navOf({ signIn: { kind: 'chatgpt' } }, { plugins: [], featureEnabled: false }), [true, false], 'Skills in Plugins\' place while the feature is off');
+});
+
+test('Configuration gives the warnings Codex gave, and Open file opens at the line they name', async () => {
+  assert.deepEqual(configWarnings([{ summary: 'S', details: 'D', path: '/p', range: { start: { line: 2, column: 4 } } }, { summary: '' }, null, { summary: 'T' }]),
+    [{ summary: 'S', details: 'D', path: '/p', range: { start: { line: 2, column: 4 } } }, { summary: 'T', details: null, path: null, range: null }]);
+  const t = make({}, engineOf());
+  await t.s.onMessage({ type: 'read', section: 'configuration' });
+  assert.equal(t.section('configuration').data.warnings[0].summary, 'Unknown key');
+  const shown = [];
+  t.vscode.Range = class { constructor(a, b, c, d) { this.at = [a, b, c, d]; } };
+  t.vscode.window.showTextDocument = async (uri, opts) => { shown.push([uri.fsPath || String(uri), opts && opts.selection && opts.selection.at]); };
+  await t.s.onMessage({ type: 'openFile', path: '/h/config.toml', line: 3, column: 7 });
+  await t.s.onMessage({ type: 'openFile', path: '/h/AGENTS.md' });
+  assert.deepEqual(shown, [['/h/config.toml', [2, 6, 2, 6]], ['/h/AGENTS.md', undefined]]);
+});
+
+test('Save says Instructions updated, or Unable to save instructions, as Codex\'s page does', async () => {
+  const ok = make({}, engineOf());
+  await ok.s.onMessage({ type: 'saveInstructions', contents: 'Be brief.' });
+  assert.deepEqual([ok.notice().text, ok.notice().ok, ok.notice().what], ['Instructions updated', true, 'instructions']);
+  const bad = make({}, engineOf({}, { saveInstructions: 'EACCES' }));
+  await bad.s.onMessage({ type: 'saveInstructions', contents: 'Be brief.' });
+  assert.deepEqual([bad.notice().text, bad.notice().ok], ['Unable to save instructions', undefined]);
+});
+
+test('Reload hooks says Refreshed hooks once they are read again', async () => {
+  const t = make({}, engineOf());
+  await t.s.onMessage({ type: 'read', section: 'hooks' });
+  assert.equal(t.notice(), undefined, 'a plain read says nothing');
+  await t.s.onMessage({ type: 'read', section: 'hooks', refresh: true });
+  assert.deepEqual([t.notice().text, t.notice().ok], ['Refreshed hooks', true]);
+});
+
+test('an MCP server\'s form writes through the engine, says what failed, and Restart extension shows after a change', async () => {
+  const before = { command: 'npx', args: ['srv'], enabled: true };
+  const writes = [];
+  const e = engineOf({ writeMcpServer: async (o) => { writes.push(o); return {}; }, reloadMcpServers: true, loginMcpServer: async () => ({ authorizationUrl: 'https://auth.example/x' }),
+    mcpServers: async () => ({ servers: [{ name: 'echo', configured: true, config: before }, { name: 'wp', configured: false }] }) });
+  const t = make({}, e);
+  await t.s.onMessage({ type: 'read', section: 'mcp' });
+  assert.deepEqual([t.section('mcp').data.can, t.section('mcp').data.restart], [{ writeMcpServer: true, loginMcpServer: true, reloadMcpServers: true }, false]);
+  await t.s.onMessage({ type: 'saveMcp', name: 'bad name', config: { command: 'x' } });
+  assert.equal(t.notice().text, 'Could not save MCP server', 'a name config.toml does not take is not written');
+  const config = { command: 'npx', args: ['-y', 'srv'], enabled: true };
+  await t.s.onMessage({ type: 'saveMcp', name: 'echo', config });
+  assert.deepEqual(writes.pop(), { name: 'echo', value: config, previous: before, changedFields: ['args'] }, 'the entry, the one it replaces and the fields the form changed');
+  const saved = t.posts.filter((m) => m.type === 'notice').pop();
+  assert.deepEqual([saved.ok, saved.what], [true, 'mcpSaved']);
+  assert.equal(t.section('mcp').data.restart, true, 'Restart extension once a server changed');
+  await t.s.onMessage({ type: 'restartMcp' });
+  assert.equal(t.section('mcp').data.restart, false, 'and not after it was used');
+  await t.s.onMessage({ type: 'loginMcp', name: 'echo' });
+  assert.deepEqual(t.opened, ['https://auth.example/x'], 'Authenticate opens the server\'s sign-in page');
+  await t.s.onMessage({ type: 'removeMcp', name: 'echo' });
+  assert.deepEqual([writes.pop(), t.notice().what], [{ name: 'echo', value: null, previous: before }, 'mcpRemoved'], 'Uninstall writes no entry for it');
+  const fails = make({}, engineOf({ writeMcpServer: true }, { writeMcpServer: 'bad TOML' }));
+  await fails.s.onMessage({ type: 'saveMcp', name: 'echo', config });
+  assert.equal(fails.notice().text, 'bad TOML', 'Codex\'s words when it gives some');
+  const blank = make({}, engineOf({ writeMcpServer: true }, { writeMcpServer: ' ' }));
+  await blank.s.onMessage({ type: 'removeMcp', name: 'echo' });
+  assert.equal(blank.notice().text, 'Could not uninstall MCP server', 'else its own');
+  const none = make({}, engineOf());
+  await none.s.onMessage({ type: 'read', section: 'mcp' });
+  assert.deepEqual(none.section('mcp').data.can, { writeMcpServer: false, loginMcpServer: false, reloadMcpServers: false }, 'an engine without them is offered none');
+});
+
+test('Plugins: Browse directory opens ChatGPT\'s, a marketplace is added, upgraded and removed with its plugins after asking', async () => {
+  const added = [];
+  const e = engineOf({ addMarketplace: async (o) => { added.push(o); return { marketplaceName: 'acme', alreadyAdded: added.length > 1 }; }, removeMarketplace: true,
+    upgradeMarketplace: true, uninstallCodexPlugin: true });
+  const t = make({}, e);
+  await t.s.onMessage({ type: 'openBrowse' });
+  assert.deepEqual(t.opened, [BROWSE]);
+  assert.equal(BROWSE, 'https://chatgpt.com/plugins');
+  await t.s.onMessage({ type: 'read', section: 'plugins' });
+  assert.equal(t.section('plugins').data.can.addMarketplace, true);
+  await t.s.onMessage({ type: 'addMarketplace', source: 'acme/plugins', refName: 'main', sparsePaths: ['plugins/codex'] });
+  assert.deepEqual([t.notice().text, t.notice().what], ['acme marketplace added', 'marketAdded']);
+  assert.deepEqual(added, [{ source: 'acme/plugins', refName: 'main', sparsePaths: ['plugins/codex'] }]);
+  await t.s.onMessage({ type: 'addMarketplace', source: 'acme/plugins' });
+  assert.deepEqual([t.notice().text, t.notice().ok], ['acme is already added', undefined]);
+  await t.s.onMessage({ type: 'upgradeMarketplace', name: 'm' });
+  assert.equal(t.notice().text, 'm marketplace upgraded');
+  const broken = make({}, engineOf({ upgradeMarketplace: async () => ({ errors: [{ marketplaceName: 'm', message: 'git failed' }] }) }));
+  await broken.s.onMessage({ type: 'upgradeMarketplace', name: 'm' });
+  assert.equal(broken.notice().text, 'Failed to upgrade marketplace', 'an upgrade that reports errors did not take');
+  await t.s.onMessage({ type: 'removeMarketplace', name: 'm' });
+  const asked = t.control.state.said.pop();
+  assert.deepEqual([asked.message, asked.buttons, /will be uninstalled/.test(asked.options.detail)], ['Remove m?', ['Uninstall & remove'], true]);
+  assert.equal(e.calls.filter((c) => c[0] === 'removeMarketplace').length, 0, 'a no removes nothing');
+  t.control.state.answers.push(['Remove m?', 'Uninstall & remove']);
+  await t.s.onMessage({ type: 'removeMarketplace', name: 'm' });
+  assert.deepEqual(e.calls.filter((c) => c[0] === 'uninstallCodexPlugin' || c[0] === 'removeMarketplace').map((c) => [c[0], c[1].id || c[1].name]),
+    [['uninstallCodexPlugin', 'wp@m'], ['removeMarketplace', 'm']]);
+  assert.equal(t.notice().text, 'm marketplace removed');
+  const bad = make({}, engineOf({ addMarketplace: true }, { addMarketplace: 'no such repo' }));
+  await bad.s.onMessage({ type: 'addMarketplace', source: 'x' });
+  assert.equal(bad.notice().text, 'Failed to add marketplace');
+});
+
+test('Skills read every skill Codex has, and a skill\'s switch writes through the engine', async () => {
+  const e = engineOf({ setSkillEnabled: true });
+  const t = make({}, e);
+  await t.s.onMessage({ type: 'read', section: 'skills' });
+  assert.deepEqual([t.section('skills').data.skills.map((s) => s.name), t.section('skills').data.can, e.calls.find((c) => c[0] === 'skillList')[1].all], [['s'], { setSkillEnabled: true }, true]);
+  await t.s.onMessage({ type: 'setSkill', path: '/s/SKILL.md', enabled: false });
+  assert.deepEqual(e.calls.find((c) => c[0] === 'setSkillEnabled')[1], { path: '/s/SKILL.md', enabled: false });
+});
+
+test('a use of a reset that did not happen says why in Codex\'s words', () => {
+  assert.deepEqual(RESET_WORDS, { reset: 'Usage limits reset', nothingToReset: 'Your usage does not need a reset right now', noCredit: 'No resets are available',
+    alreadyRedeemed: 'This reset was already used' });
 });

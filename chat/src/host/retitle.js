@@ -179,6 +179,11 @@ const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true
  *   transcriptOf(id)    optional, for Claude Code: the path of a conversation's transcript, or ''. With it the folder
  *                       is read while nothing is open here too, and the request of a conversation this window does not
  *                       show is taken once it has waited OTHERS_WAIT_MS, confirmed from its transcript (transcriptCall)
+ *   inHost(id), openUnshown(id), letGo(id)  optional: whether the conversation host has the conversation open with no
+ *                       window showing it, Promise of opening it here with no page (src/host/session-manager.js
+ *                       openUnshown), and letting go of it here again once its request is answered. With them the folder is read all the time, and such a conversation's request is
+ *                       taken once it has waited OTHERS_WAIT_MS, confirmed from its events as one open here is, its
+ *                       history's calls of the last SEEN_MS among them
  *   log(line)           optional
  *   now(), pollMs, confirmMs, ranRetries   optional, for tests
  */
@@ -192,6 +197,8 @@ function createRetitles(deps) {
   const spec = ENGINES[engine];
   /* id -> the set_title calls seen in it lately: [{ title, asked, suggest, at }], newest last. */
   const calls = new Map();
+  /* id -> the set_title calls of the last SEEN_MS in its history as it was read (track()), apart from those seen since. */
+  const earlier = new Map();
   /* id -> when the user last typed a message in it, from its history and its events. */
   const lastTyped = new Map();
   const busy = new Set();
@@ -200,6 +207,10 @@ function createRetitles(deps) {
   /* The transcript calls that have confirmed a request, each used once. */
   const used = new Set();
   const others = engine === 'claude' && typeof deps.transcriptOf === 'function';
+  /* While the conversations run in the conversation host, one whose tab closed asks with no window showing it, so the
+     folder is read all the time (deps.inHost). */
+  const hostScans = typeof deps.inHost === 'function' && typeof deps.openUnshown === 'function';
+  const inHost = (id) => { try { return hostScans && deps.inHost(id) === true; } catch (_) { return false; } };
   const ranRetries = Array.isArray(deps.ranRetries) ? deps.ranRetries : RAN_RETRIES;
   let timer = null;
   let gone = false;
@@ -209,31 +220,38 @@ function createRetitles(deps) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const same = (c, w) => c.title === w.title && c.asked === w.asked && c.suggest === w.suggest;
 
-  function saw(id, call) {
-    const list = (calls.get(id) || []).filter((c) => now() - c.at < SEEN_MS);
-    list.push({ ...call, at: now() });
-    calls.set(id, list.slice(-CALLS_KEPT));
+  function saw(id, call, into = calls, at = now()) {
+    const list = (into.get(id) || []).filter((c) => now() - c.at < SEEN_MS);
+    list.push({ ...call, at });
+    into.set(id, list.slice(-CALLS_KEPT));
   }
-  const called = (id, want) => (calls.get(id) || []).some((c) => same(c, want) && now() - c.at < SEEN_MS);
+  const called = (id, want, from = calls) => (from.get(id) || []).some((c) => same(c, want) && now() - c.at < SEEN_MS);
   const noteTyped = (id, at) => { if (at > (lastTyped.get(id) || 0)) lastTyped.set(id, at); };
 
+  /* The set_title calls of a toolCall event `ev`. */
+  const callsOf = (ev) => {
+    if (!ev || typeof ev !== 'object' || ev.type !== 'toolCall') return [];
+    const name = String(ev.name || '');
+    const input = ev.input && typeof ev.input === 'object' ? ev.input : {};
+    if (engine === 'claude') return name === 'Bash' && typeof input.command === 'string' ? commandCalls(input.command) : [];
+    if (engine === 'codex' ? name !== 'work_plan_set_title' : !TOOL.test(name)) return [];
+    return typeof input.title === 'string' ? [{ title: input.title, asked: input.asked === true, suggest: input.suggest === true }] : [];
+  };
+
   /* Watches `conversation` for set_title calls and the user's messages, until the returned function is called.
-     `history`, the stored events, gives the time of the user's last message; set_title calls in it belong to earlier
-     requests, which have had their answers. */
+     `history`, the stored events, gives the time of the user's last message. The set_title calls in it of the last
+     SEEN_MS are kept apart (`earlier`): they belong to earlier requests, which have had their answers, except for a
+     conversation this window opened with no page for its request (take() below), which made its call before then. */
   function track(id, conversation, history) {
-    for (const ev of Array.isArray(history) ? history : []) if (typed(ev)) noteTyped(id, Number(ev.at) || 0);
+    for (const ev of Array.isArray(history) ? history : []) {
+      if (typed(ev)) noteTyped(id, Number(ev.at) || 0);
+      const at = Number(ev && ev.at) || 0;
+      if (at > 0 && now() - at < SEEN_MS) for (const c of callsOf(ev)) saw(id, c, earlier, at);
+    }
     const take = (ev) => {
       if (!ev || typeof ev !== 'object') return;
       if (typed(ev)) { noteTyped(id, Number(ev.at) || now()); return; }
-      if (ev.type !== 'toolCall') return;
-      const name = String(ev.name || '');
-      const input = ev.input && typeof ev.input === 'object' ? ev.input : {};
-      if (engine === 'claude') {
-        if (name === 'Bash' && typeof input.command === 'string') for (const c of commandCalls(input.command)) saw(id, c);
-        return;
-      }
-      if (engine === 'codex' ? name !== 'work_plan_set_title' : !TOOL.test(name)) return;
-      if (typeof input.title === 'string') saw(id, { title: input.title, asked: input.asked === true, suggest: input.suggest === true });
+      for (const c of callsOf(ev)) saw(id, c);
     };
     let off = null;
     try { off = conversation && typeof conversation.on === 'function' ? conversation.on(take) : null; } catch (_) { /* nothing to follow */ }
@@ -267,7 +285,7 @@ function createRetitles(deps) {
   }
 
   /* `here`: the conversation is open in this window, whose events show its call; else its transcript does. */
-  async function answer(body, here = true) {
+  async function answer(body, here = true, { opened = false } = {}) {
     const id = body && typeof body.sessionId === 'string' ? body.sessionId : '';
     const want = {
       title: body && typeof body.title === 'string' ? body.title : '',
@@ -277,9 +295,11 @@ function createRetitles(deps) {
     if (!spec.session.test(id)) return refused(`the request names no ${spec.agent} conversation`);
     let seen = null;
     if (here) {
-      for (let waited = 0; !called(id, want) && waited < confirmMs && !gone; waited += CONFIRM_POLL_MS) await sleep(CONFIRM_POLL_MS);
-      if (!called(id, want)) return refused('this window did not see the conversation ask for that title itself');
+      const seenIt = () => called(id, want) || (opened && called(id, want, earlier));
+      for (let waited = 0; !seenIt() && waited < confirmMs && !gone; waited += CONFIRM_POLL_MS) await sleep(CONFIRM_POLL_MS);
+      if (!seenIt()) return refused('this window did not see the conversation ask for that title itself');
       calls.set(id, (calls.get(id) || []).filter((c) => !same(c, want)));
+      earlier.set(id, (earlier.get(id) || []).filter((c) => !same(c, want)));
     } else {
       const file = transcriptOf(id);
       seen = file ? transcriptCall(file, want, { now: now(), used }) : null;
@@ -336,11 +356,14 @@ function createRetitles(deps) {
     let body = null;
     try { body = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch (_) { return; }
     if (!body || body.format !== FORMAT || body.agent !== spec.agent) return;
-    const here = openIds().has(body.sessionId);
+    let here = openIds().has(body.sessionId);
     let where = '';
+    /* Its agent goes on in the conversation host with no window showing it: once no window showing it has taken the
+       request, this window takes it and opens the conversation with no page to confirm the call. */
+    const alone = !here && inHost(body.sessionId);
     if (!here) {
-      try { where = typeof deps.elsewhere === 'function' ? String(deps.elsewhere(body.sessionId) || '') : ''; } catch (_) { where = ''; }
-      if (!where && !others) return;
+      try { where = alone ? '' : typeof deps.elsewhere === 'function' ? String(deps.elsewhere(body.sessionId) || '') : ''; } catch (_) { where = ''; }
+      if (!where && !others && !alone) return;
       const t = now();
       if (!firstSeen.has(name)) firstSeen.set(name, t);
       if (t - firstSeen.get(name) < OTHERS_WAIT_MS) return;
@@ -350,7 +373,13 @@ function createRetitles(deps) {
     busy.add(name);
     try {
       try { fs.renameSync(path.join(dir, name), claimed); } catch (_) { return; }
-      const r = here || !where ? await answer(body, here) : refused(held(spec.agent, where.slice(0, 120)));
+      if (alone) {
+        try { await deps.openUnshown(body.sessionId); } catch (e) { log(`opening ${body.sessionId} for its rename failed: ${(e && e.message) || e}`); }
+        here = openIds().has(body.sessionId);
+      }
+      let r;
+      try { r = here || !where ? await answer(body, here, { opened: alone }) : refused(held(spec.agent, where.slice(0, 120))); }
+      finally { if (alone && typeof deps.letGo === 'function') { try { deps.letGo(body.sessionId); } catch (_) { /* it goes when its time is up */ } } }
       log(`retitle of ${body.sessionId}: ${r.outcome}${r.reason ? ` (${r.reason})` : ''}`);
       try { writeJson(path.join(dir, `${m[1]}.result.json`), { format: FORMAT, key: m[1], ...r, at: now() }); } catch (e) { log(`writing the retitle answer failed: ${(e && e.message) || e}`); }
       try { fs.unlinkSync(claimed); } catch (_) { /* gone */ }
@@ -376,7 +405,7 @@ function createRetitles(deps) {
   /* Starts or stops reading the folder, which happens while a conversation is open here, and for Claude Code with
      transcriptOf all the time; call it when that changes. */
   function opened() {
-    const want = !gone && (others || openIds().size > 0);
+    const want = !gone && (others || hostScans || openIds().size > 0);
     if (want && !timer) {
       timer = setInterval(scan, pollMs);
       if (timer.unref) timer.unref();
@@ -387,6 +416,7 @@ function createRetitles(deps) {
     }
     const open = openIds();
     for (const id of [...calls.keys()]) if (!open.has(id)) calls.delete(id);
+    for (const id of [...earlier.keys()]) if (!open.has(id)) earlier.delete(id);
     for (const id of [...lastTyped.keys()]) if (!open.has(id)) lastTyped.delete(id);
   }
 

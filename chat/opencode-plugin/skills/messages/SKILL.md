@@ -20,7 +20,7 @@ The list gives the title, agent and key for every other conversation on this mac
 
 When the list directs you to use an agent's own messaging tool, follow that instruction. Currently this applies only to SendMessage between two Claude Code conversations. If you try Agent Tower, it refuses the request and repeats the instruction.
 
-If no window shows a conversation reached through Agent Tower, Agent Tower neither opens the conversation nor queues the message.
+If a conversation's tab is closed and its agent is still running in Agent Tower's background process, the conversation still receives the message. If no VS Code window shows the conversation and its agent is not running in the background process, Agent Tower does not open it, send the message or queue it for later.
 
 ## Send through Agent Tower
 

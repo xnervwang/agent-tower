@@ -8,6 +8,9 @@
  * which the program does not run for a chat page.
  *   replies(items)               each turn's reply, oldest first: its text that is not narration between calls
  *   nthReply(items, n)           the n-th latest (1 for the latest), or ''
+ *   copyPick(items, arg, { perMessage })  what /copy [N] copies and says, as Claude Code's: { text, notice } or
+ *                                { notice }; `perMessage` counts each reply text by itself, as Claude Code counts its
+ *                                messages (the latest 20), else each turn's reply
  *   exportPath(name, folder)     the file /export writes: `name` in `folder`, `.md` added when it has no extension;
  *                                '' without a name or a folder
  */
@@ -30,6 +33,25 @@ function nthReply(items, n) {
   return list.length >= k ? list[list.length - k] : '';
 }
 
+const COPY_MAX = 20;
+function copyPick(items, arg, { perMessage = false } = {}) {
+  const all = perMessage ? (Array.isArray(items) ? items : []).filter((it) => it && it.kind === 'text' && it.phase !== 'commentary' && !it.quiet && String(it.text || '').trim())
+    .map((it) => String(it.text).trim()) : replies(items);
+  const list = all.slice(-COPY_MAX).reverse();
+  if (!list.length) return { notice: 'No assistant message to copy' };
+  const a = String(arg == null ? '' : arg).trim();
+  let k = 1;
+  if (a) {
+    const n = Number(a);
+    if (!Number.isInteger(n) || n < 1) return { notice: `Usage: /copy [N] where N is 1 (latest), 2, 3, \u2026 Got: ${a}` };
+    if (n > list.length) return { notice: `Only ${list.length} assistant ${list.length === 1 ? 'message' : 'messages'} available to copy` };
+    k = n;
+  }
+  const text = list[k - 1];
+  const lines = text.split('\n').length;
+  return { text, notice: `Copied to clipboard (${text.length} characters, ${lines} ${lines === 1 ? 'line' : 'lines'})` };
+}
+
 function exportPath(name, folder) {
   const n = String(name || '').trim().replace(/^["']|["']$/g, '');
   if (!n || !folder) return '';
@@ -37,4 +59,4 @@ function exportPath(name, folder) {
   return path.extname(file) ? file : `${file}.md`;
 }
 
-module.exports = { replies, nthReply, exportPath };
+module.exports = { replies, nthReply, copyPick, exportPath };

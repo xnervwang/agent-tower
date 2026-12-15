@@ -14,7 +14,7 @@ From left to right, you see the plan's states, then your questions, the supervis
 | A bubble for doing, waiting, discussing or to do | The state's icon and how many rows are in it, for each of these states that has rows; rows that wait for your answer are counted in `to decide` instead | The state and its count, such as `N doing`, and up to 30 rows of that state, wherever they are in the plan, then `and N more` | Shows the plan in the Work plan view |
 | `All rows done`, with a green check | No row is open | | Shows the plan in the Work plan view |
 | `N to decide`, with a question mark, in a solid amber capsule | How many rows wait for your answer | `N questions for you` and each question with its row number | Opens the first question in the [Answer view](conversations-panel.md#answer-a-question) |
-| The supervisor label | The lead supervisor, or in a supervisor what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor; with no lead, shows the plan in the Work plan view. In a supervisor, opens Claude Code Plus's Supervisor panel, where you choose the conversations it manages; in Codex Plus and Agent Tower's chat pages, shows the plan |
+| The supervisor label | The lead supervisor, or in a supervisor what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor; with no lead, shows the plan in the Work plan view. In a supervisor, opens the [Supervisor panel](supervisor.md), where you choose the conversations it manages; in Codex Plus, shows the plan |
 | The arrow | | | Shows the plan in the Work plan view |
 
 You see state bubbles in this order: doing, waiting, discussing, to do. Parked rows have no bubble. The counts in the state bubbles and `to decide` add up to the number of open rows that are not parked. The `Plan` hover starts with the conversation's current row: the most deeply nested doing row, or the first in plan order if several are equally deep. If there's no doing row, the conversation has no current row and the list starts with `N rows not done`. Parked rows appear in a fainter grey in the hover lists.
@@ -31,7 +31,7 @@ When a row waits for another conversation or another row, a second line in the h
 
 For a conversation, the line reads `waiting for "<title>"`, with the same title you see in the **Work plan** view (see [Rows that wait for something](work-plan.md#rows-that-wait-for-something)). Rest your pointer on the line to see `It is doing: <title>`, where `<title>` is the first doing row in that conversation's plan. If it has no doing row, nothing appears.
 
-Click the conversation link to bring the window that shows it to the front, just as you do with the arrow on its row in the **Conversations** view. If no VS Code window on this machine shows the conversation, it opens in this window when the conversation's agent extension can open it here. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
+Click the conversation link to bring the window that shows it to the front, just as you do with the arrow on its row in the **Conversations** view. If you closed the tab and the agent is still running in Agent Tower's background process, the link reopens the tab in this window without checking other windows first. If the conversation is not open, it opens in this window when the agent's extension can open it here. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
 
 A row that waits for row 3 gets the line `waiting for row 3 "<title>"`. Once row 3 closes, the line ends with `(done)` or `(dropped)`. Click the row link to show this conversation's plan in the **Work plan** view, with row 3 selected and the rows it sits under expanded. A missing row shows as `waiting for row 3 (no such row)`, and clicking it shows the plan with nothing selected.
 
@@ -39,7 +39,7 @@ A row that waits for row 3 gets the line `waiting for row 3 "<title>"`. Once row
 
 The grey capsule with a compass, before the arrow, names your conversation's lead supervisor.
 
-The label reads `Supervisor: <title>`, followed by `not open` when no VS Code window shows the lead. With only observers, the label reads `No lead supervisor`.
+The label reads `Supervisor: <title>`. It adds `not open` only when no VS Code window shows the lead and its agent is not running in Agent Tower's background process. With only observers, the label reads `No lead supervisor`.
 
 Hover over the label to see `Supervisors of this conversation`. The lead comes first as `<title> (lead)`, then each observer as `<title> (observing)`. An entry for a supervisor that isn't open ends with `, not open`.
 

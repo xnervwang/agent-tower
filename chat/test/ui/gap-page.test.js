@@ -145,7 +145,7 @@ test('a conversation drawn again from scratch is scrolled to its end once, then 
     'its messages folded before the frame lays the log out, not by foldWatch after it');
   assert.match(show, /if \(!frame && \(staged\.lastChild \|\| toRender\.size\)\) frame = requestAnimationFrame\(drawFrame\);/, 'the rest the next frame');
   assert.match(PAGE, /function jumpTo\(entry\) \{\n\s*if \(!entry\) return;\n\s*if \(staged\.contains\(entry\.el\)\) \{\n\s*let row = entry\.el;\n\s*while \(row\.parentNode !== staged\) row = row\.parentNode;\n\s*showStaged\(undefined, row\);\n\s*\}\n\s*scrollLogTo\(entry\.el, false\);/);
-  const step = /function stepTo\(dir\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
+  const step = /function stepTo\(dir, toEnd\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.doesNotMatch(step, /showStaged/, 'the previous or next message moves no rows of its own');
   assert.match(step, /e\.item\.kind === 'user' && !e\.el\.hidden && !staged\.contains\(e\.el\)\)/);
   assert.match(step, /users\.filter\(\(e\) => off\(e\) < -4\)\.pop\(\) \|\| lastStagedUser\(\) \|\| users\[0\]/, 'a step back from the first of them goes to the last staged message');
@@ -366,7 +366,8 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   assert.deepEqual([props['agentTower.chat.focusView'].default, props['agentTower.chat.pinPrompt'].default, props['agentTower.chat.todoList'].default], [false, true, true]);
   assert.ok(PKG.contributes.commands.some((c) => c.command === 'agentTower.chat.toggleFocusView'));
   const key = PKG.contributes.keybindings.find((k) => k.command === 'agentTower.chat.toggleFocusView');
-  assert.deepEqual(key, { command: 'agentTower.chat.toggleFocusView', key: 'ctrl+alt+f', when: "activeCustomEditorId == 'agentTower.chat.chat'" });
+  assert.deepEqual(key, { command: 'agentTower.chat.toggleFocusView', key: 'ctrl+alt+f',
+    when: "activeCustomEditorId == 'agentTower.chat.chat' || focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary'" }, 'in the sidebar too, as Claude Code');
   const ext = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(ext, /registerCommand\(`\$\{brand\.prefix\}\.toggleFocusView`/);
   assert.match(ext, /affectsConfiguration\(`\$\{brand\.prefix\}\.focusView`\)[\s\S]{0,120}for \(const c of chats\) c\.postView\(\)/);

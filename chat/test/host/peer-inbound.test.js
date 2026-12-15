@@ -13,8 +13,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { crossSessionInbound, settingsFiles } = require('../../src/host/peer-inbound');
-const { registerAll } = require('../../src/host/engine-source');
+const { crossSessionInbound, inboundSetting, settingsFiles } = require('../../src/host/peer-inbound');
+const { registerAll, busyReason } = require('../../src/host/engine-source');
 const supervisorLine = require('../../src/shared/supervisor-line');
 
 const CC = 'c1a0d000-1111-4222-8333-444455556666';
@@ -30,7 +30,7 @@ function folders() {
 }
 const write = (file, v) => fs.writeFileSync(file, typeof v === 'string' ? v : JSON.stringify(v));
 
-test('the managed settings win over the project\'s local settings, those over the project\'s, those over the user\'s', () => {
+test('where crossSessionInbound is read: the managed settings, the project\'s local settings and its settings, the user\'s', () => {
   const { config, cwd } = folders();
   const files = settingsFiles({ config, cwd, platform: 'linux', list: () => ['b.json', 'a.json', 'notes.txt'] });
   assert.deepEqual(files, ['/etc/claude-code/managed-settings.d/b.json', '/etc/claude-code/managed-settings.d/a.json',
@@ -38,23 +38,35 @@ test('the managed settings win over the project\'s local settings, those over th
     path.join(config, 'settings.json')]);
   assert.equal(settingsFiles({ platform: 'darwin', list: () => [] })[0], '/Library/Application Support/ClaudeCode/managed-settings.json');
   assert.equal(settingsFiles({ platform: 'win32', list: () => [] })[0], 'C:\\Program Files\\ClaudeCode\\managed-settings.json');
-  const none = () => [];
-  assert.equal(crossSessionInbound({ config, cwd, list: none }), '', 'unset');
-  write(path.join(config, 'settings.json'), { crossSessionInbound: 'hold' });
-  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'hold', 'the user\'s settings');
-  write(path.join(cwd, '.claude', 'settings.json'), { crossSessionInbound: 'refuse' });
-  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'refuse', 'the project\'s win');
-  write(path.join(cwd, '.claude', 'settings.local.json'), { crossSessionInbound: 'accept' });
-  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'accept', 'the local ones win over those');
-  write(path.join(cwd, '.claude', 'settings.local.json'), { crossSessionInbound: 'sometimes' });
-  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'refuse', 'a value that is none of the three is passed over');
-  write(path.join(cwd, '.claude', 'settings.json'), '{ not json');
-  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'hold', 'and so is a file that does not parse');
-  const managed = { '/etc/claude-code/managed-settings.json': { crossSessionInbound: 'refuse' } };
-  assert.equal(crossSessionInbound({ config, cwd, platform: 'linux', list: none, read: (f) => managed[f] || null }), 'refuse', 'the managed settings');
 });
 
-function source({ inbound, unasked = false, activity = 'idle' }) {
+test('a refusal in any layer wins, then a hold; a project\'s accept does not count; an unknown value holds, or refuses in the managed settings', () => {
+  const { config, cwd } = folders();
+  const none = () => [];
+  const user = path.join(config, 'settings.json'), project = path.join(cwd, '.claude', 'settings.json'), local = path.join(cwd, '.claude', 'settings.local.json');
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), '', 'unset');
+  write(user, { crossSessionInbound: 'accept' });
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'accept', 'the user\'s accept');
+  write(user, { crossSessionInbound: 'refuse' });
+  write(local, { crossSessionInbound: 'accept' });
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'refuse', 'the user\'s refusal wins over the project\'s accept');
+  write(user, {});
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), '', 'a project\'s accept alone does not count');
+  write(user, { crossSessionInbound: 'hold' });
+  write(project, { crossSessionInbound: 'refuse' });
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'refuse', 'a refusal wins over a hold');
+  write(project, {});
+  write(local, { crossSessionInbound: 'sometimes' });
+  assert.deepEqual(inboundSetting({ config, cwd, list: none }), { action: 'hold', layer: 'project', invalid: true }, 'a value that is none of the three holds');
+  write(local, '{ not json');
+  write(user, {});
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), '', 'a file that does not parse sets nothing');
+  const managed = { '/etc/claude-code/managed-settings.json': { crossSessionInbound: 'later' } };
+  assert.deepEqual(inboundSetting({ config, cwd, platform: 'linux', list: none, read: (f) => managed[f] || null }), { action: 'refuse', layer: 'managed', invalid: true },
+    'and refuses in the managed settings');
+});
+
+function source({ inbound, unasked = false, activity = 'idle', config = '/cfg' }) {
   const registered = [];
   const drafted = [];
   const sent = [];
@@ -69,7 +81,7 @@ function source({ inbound, unasked = false, activity = 'idle' }) {
       send: (id, text) => sent.push([id, text]), onDidChange: () => ({ dispose() {} }),
       get: () => ({ conversation: { runsUnasked: () => unasked } }) },
     open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], installed: () => false,
-    log: () => {}, env: { CLAUDE_CONFIG_DIR: '/cfg' }, home: '/h',
+    log: () => {}, env: { CLAUDE_CONFIG_DIR: config }, home: '/h',
     messages: { madeRequest: async () => true, draft: async (id, text) => { drafted.push([id, text]); return { outcome: 'drafted' }; } },
     inbound: (where) => { asked.push(where); return inbound; },
   });
@@ -122,4 +134,31 @@ test('a Claude Code conversation waiting for an approval takes the user\'s own a
   const supervised = await t.cc.deliverAnswer(CC, `${supervisorLine.firstLine({ title: 'Boss', key: `codex:${CX}` })}\nCarry on.`);
   assert.equal(supervised.outcome, 'notReceived', 'nor a supervisor\'s word');
   t.dispose();
+});
+
+test('a question its plan put to the user since the user\'s last message keeps out another conversation\'s message, in each agent\'s words', async () => {
+  const { config } = folders();
+  const t = source({ inbound: '', config });
+  const after = Date.now() - 60000;
+  t.snaps.set(CC, { ...t.snaps.get(CC), lastUserAt: after });
+  const plan = t.cc.planPath(CC);
+  fs.mkdirSync(path.dirname(plan), { recursive: true });
+  write(plan, { nodes: [{ title: 'Pick the release day', state: 'waiting', waitingOn: 'user', question: 'Which day?', asked: after + 1000 }] });
+  const r = await t.cc.deliverAnswer(CC, MESSAGE);
+  assert.deepEqual([r.outcome, r.reason, t.sent], ['notReceived', 'it is waiting in its window for the user', []]);
+  assert.deepEqual(await t.cc.deliverAnswer(CC, 'Friday.'), { outcome: 'submitted' }, 'the user\'s own answer still goes in');
+  write(plan, { nodes: [{ title: 'Pick the release day', state: 'waiting', waitingOn: 'user', question: 'Which day?', asked: after - 1000 }] });
+  assert.deepEqual(await t.cc.deliverAnswer(CC, MESSAGE), { outcome: 'submitted' }, 'a question asked before the user\'s last message does not');
+  t.dispose();
+  assert.equal(busyReason({ activity: 'waiting', waitingFor: { kind: 'planQuestion' } }, 'codex'), 'it is waiting for its user to approve a tool or answer a question');
+  assert.equal(busyReason({ activity: 'waiting', waitingFor: { kind: 'planQuestion' } }, 'opencode'), 'a question in its window is waiting for an answer');
+});
+
+test('the words a waiting conversation\'s refusal uses, as Claude Code Plus and OpenCode Agent Plus give them', () => {
+  const w = (kind, extra = {}) => ({ activity: 'waiting', waitingFor: Object.assign({ kind }, extra) });
+  assert.equal(busyReason(w('plan'), 'claude'), 'it is waiting in its window for the user to approve its plan');
+  assert.equal(busyReason(w('choice'), 'claude'), 'it is waiting in its window for the user to answer a dialog');
+  assert.equal(busyReason(w('permission', { tool: 'bash' }), 'opencode'), 'bash is waiting for approval in its window');
+  assert.equal(busyReason(w('permission'), 'opencode'), 'a tool is waiting for approval in its window');
+  assert.equal(busyReason(w('question'), 'opencode'), 'a question in its window is waiting for an answer');
 });

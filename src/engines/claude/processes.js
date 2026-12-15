@@ -253,9 +253,12 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
  * The `claude --bg` sessions the conversations of this engine started, by job id, kept in a file of its storage folder
  * so that a conversation no window has open is known to have started them: neither the session's process nor its job
  * record names the conversation that started it, and only that conversation's transcript does, which a list does not
- * read. An entry is { [job id]: { session, at } }, `session` the id of the conversation that started it and `at` when
- * the entry was written; only the newest LAUNCH_MAX are kept. The windows of one VS Code share the folder, so a change
- * reads the file again and replaces it whole; a read is kept while the file keeps its size and modification time.
+ * read. An entry is { [job id]: { session, at, pid, procStart, sessionId } }, `session` the id of the conversation that
+ * started it, `at` when the entry was written, and, once its process was seen, the pid and start time of that process
+ * with the session's own id: a message the session sends another conversation names only its process, whose record
+ * (sessions/<pid>.json in the Claude Code folder) is gone once the session ends, and a replay finds the session here
+ * (peerOf()). Only the newest LAUNCH_MAX are kept. The windows of one VS Code share the folder, so a change reads the
+ * file again and replaces it whole; a read is kept while the file keeps its size and modification time.
  */
 const LAUNCH_FILE = 'claude-bg-launches.json';
 const LAUNCH_MAX = 1000;
@@ -276,13 +279,18 @@ function createLaunches({ dir = '', now = Date.now, log = () => {} } = {}) {
     return data;
   };
   return {
-    /* Notes that conversation `sessionId` started job `jobId`; returns whether that changed the file. */
-    add(jobId, sessionId) {
+    /* Notes that conversation `sessionId` started job `jobId`, and with `proc` ({ pid, procStart, sessionId }) the
+       process that runs it; returns whether that changed the file. */
+    add(jobId, sessionId, proc = null) {
       const job = String(jobId || ''), session = String(sessionId || '').toLowerCase();
       if (!file || !JOB_ID.test(job) || !SESSION_ID.test(session)) return false;
+      const p = proc && Number.isInteger(proc.pid) && proc.pid > 0 && typeof proc.procStart === 'string' && proc.procStart && SESSION_ID.test(String(proc.sessionId || ''))
+        ? { pid: proc.pid, procStart: proc.procStart, sessionId: String(proc.sessionId) } : null;
       const all = { ...read() };
-      if (all[job] && all[job].session === session) return false;
-      all[job] = { session, at: now() };
+      const was = all[job] && typeof all[job] === 'object' && all[job].session === session ? all[job] : null;
+      if (was && (!p || (was.pid === p.pid && was.procStart === p.procStart && was.sessionId === p.sessionId))) return false;
+      const ran = was && Number.isInteger(was.pid) ? { pid: was.pid, procStart: was.procStart, sessionId: was.sessionId } : {};
+      all[job] = { session, at: now(), ...ran, ...(p || {}) };
       const list = Object.entries(all).filter(([k, e]) => JOB_ID.test(k) && e && typeof e === 'object' && SESSION_ID.test(String(e.session || '')))
         .sort((a, b) => (Number(b[1].at) || 0) - (Number(a[1].at) || 0)).slice(0, LAUNCH_MAX);
       try {
@@ -296,6 +304,16 @@ function createLaunches({ dir = '', now = Date.now, log = () => {} } = {}) {
     starterOf(jobId) {
       const e = read()[String(jobId || '')];
       return e && typeof e === 'object' && SESSION_ID.test(String(e.session || '')) ? String(e.session) : '';
+    },
+    /* The session id of the job whose process was `pid`, started at `procStart` (as Claude Code's records write it), or
+       ''. */
+    peerOf(pid, procStart) {
+      const n = Number(pid), start = typeof procStart === 'string' ? procStart : String(procStart === undefined || procStart === null ? '' : procStart);
+      if (!Number.isInteger(n) || n <= 0 || !start) return '';
+      for (const e of Object.values(read())) {
+        if (e && typeof e === 'object' && e.pid === n && e.procStart === start && SESSION_ID.test(String(e.sessionId || ''))) return String(e.sessionId);
+      }
+      return '';
     },
     /* Whether any job is noted. */
     any: () => Object.keys(read()).length > 0,

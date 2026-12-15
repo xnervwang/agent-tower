@@ -46,8 +46,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const said = [];
   const ask = confirm.create({ registry, trusted: () => trusted, closing: () => closing, later, cancel, say: (m) => said.push(m) });
 
-  eq([confirm.KINDS, confirm.MAX_TEXT], [['relay', 'manage', 'take-lead', 'hand-over', 'model', 'close', 'open', 'resume', 'handoff', 'draft', 'archive'], 20000],
-    'the five tool kinds, the six kinds only steward-relay.py makes, and the longest text');
+  eq([confirm.KINDS, confirm.MAX_TEXT], [['relay', 'manage', 'take-lead', 'hand-over', 'model', 'close', 'open', 'resume', 'handoff', 'draft', 'archive', 'transfer'], 20000],
+    'the five tool kinds, the seven kinds only steward-relay.py makes, and the longest text');
   {
     const before = calls.length;
     const got = [await ask('codex', S, 'draft', 'Use option B.', { to: 'codex:y', row: '2', at: AT, via: 'command' }),

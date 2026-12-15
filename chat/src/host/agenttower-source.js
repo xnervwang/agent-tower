@@ -152,6 +152,11 @@ function emitter() {
  *   restored(sessionId), load(sessionId)  optional: whether a chat tab of this window holds the conversation without
  *                      having shown it since VS Code restored it behind another, and Promise<boolean>: bring that tab to
  *                      the front, which opens the conversation. Such a conversation can take a message, loaded first
+ *   hostUnshown(id), openUnshown(id), show(id)  optional: whether the conversation host has the conversation open with
+ *                      no window showing it; Promise of opening it here with no page (src/host/session-manager.js
+ *                      openUnshown), in place of bringing a restored tab forward while the conversations run in the
+ *                      host; Promise of opening its tab here and waiting for its page, for a message that waits in its
+ *                      message box
  *   goesOn(id)         optional: whether the conversation goes on with no page of it in this window, as one in the
  *                      conversation host does; its Conversation then has `outlivesPage`, and a close of its tab is not
  *                      held back for its work
@@ -195,6 +200,8 @@ function createAgentTowerSource(deps) {
 
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
   const supervise = deps.supervise && typeof deps.supervise === 'object' ? deps.supervise : null;
+  /* Whether OpenCode can supervise now (deps.supervises): true when it does not say. */
+  const supervisesNow = () => { try { return typeof deps.supervises !== 'function' || deps.supervises() !== false; } catch (_) { return true; } };
   /* Whether conversation `sessionId` runs tools without asking (deps.messages.bypasses); true when that cannot be
      told. */
   const bypasses = (sessionId) => {
@@ -212,11 +219,26 @@ function createAgentTowerSource(deps) {
   }
 
   const restored = (sessionId) => { try { return typeof deps.restored === 'function' && deps.restored(sessionId) === true; } catch (_) { return false; } };
+  const hostUnshown = (sessionId) => { try { return typeof deps.hostUnshown === 'function' && deps.hostUnshown(sessionId) === true; } catch (_) { return false; } };
+  /* In the conversation host a conversation takes a message without a page: one of a restored tab not shown yet, and
+     one whose agent goes on there after its tab closed, opens here with no page (deps.openUnshown), and no tab comes to
+     the front. With the conversations in this window, a restored tab is brought to the front (deps.load). */
+  const opensUnshown = (sessionId) => outlives(sessionId) && typeof deps.openUnshown === 'function' && (restored(sessionId) || hostUnshown(sessionId));
   async function loaded(sessionId) {
     if (deps.manager.has(sessionId)) return true;
+    if (opensUnshown(sessionId)) {
+      try { await deps.openUnshown(sessionId); } catch (e) { log(`opening ${sessionId} with no page failed: ${(e && e.message) || e}`); }
+      return deps.manager.has(sessionId);
+    }
     if (!restored(sessionId) || typeof deps.load !== 'function') return false;
     try { await deps.load(sessionId); } catch (_) { /* not loaded */ }
     return deps.manager.has(sessionId);
+  }
+  /* A message that waits in the message box needs a page: one opened here with no page gets its tab, in this window
+     (deps.show). */
+  async function paged(sessionId) {
+    if (deps.manager.panelOf(sessionId) || typeof deps.show !== 'function') return;
+    try { await deps.show(sessionId); } catch (e) { log(`opening the tab of ${sessionId} for a message failed: ${(e && e.message) || e}`); }
   }
 
   async function deliver(sessionId, text) {
@@ -227,7 +249,7 @@ function createAgentTowerSource(deps) {
     /* Another conversation's message is not the user's. Where tools run unasked nothing would stop what it asks for,
        so the user decides whether to send it; Claude Code holds such a message the same way when a session bypasses
        permission prompts. */
-    if (messages && isMessage(String(text)) && bypasses(sessionId)) return draft(sessionId, String(text));
+    if (messages && isMessage(String(text)) && bypasses(sessionId)) { await paged(sessionId); return draft(sessionId, String(text)); }
     try {
       if (typeof deps.deliver === 'function') deps.deliver(sessionId, String(text));
       else deps.manager.send(sessionId, String(text));
@@ -256,7 +278,7 @@ function createAgentTowerSource(deps) {
     protocol: PROTOCOL,
     get features() {
       return ['shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(canPrefill ? ['prefill'] : []), ...(messages ? ['messages'] : []),
-        ...(supervise ? ['supervise'] : []), ...(typeof deps.setModel === 'function' ? ['setModel'] : []), ...(deps.sessions ? deps.sessions.features : [])];
+        ...(supervise && supervisesNow() ? ['supervise'] : []), ...(typeof deps.setModel === 'function' ? ['setModel'] : []), ...(deps.sessions ? deps.sessions.features : [])];
     },
     id: ownId.current(),
     label: LABEL,
@@ -330,7 +352,7 @@ function createAgentTowerSource(deps) {
       return Promise.resolve().then(() => deps.openHere(sessionId)).then((r) => r === true, () => false);
     },
 
-    canDeliver(sessionId) { return trusted() && (deps.manager.has(sessionId) || (ownsId(sessionId) && restored(sessionId))); },
+    canDeliver(sessionId) { return trusted() && (deps.manager.has(sessionId) || (ownsId(sessionId) && (restored(sessionId) || opensUnshown(sessionId)))); },
 
     /* Never rejects, as Agent Tower requires. */
     prefill(sessionId, text) {

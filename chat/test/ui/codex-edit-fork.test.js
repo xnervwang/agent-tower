@@ -64,8 +64,9 @@ test('Edit message sends the latest message again with new words, and Codex\'s r
   } finally { chat.dispose(); }
 });
 
-test('a refused edit keeps the box and says why; one with a message id from the replay needs no lookup', async () => {
-  const { panel, conv, chat } = setup();
+test('a refused edit keeps the box and says only Failed to edit message, as Codex\'s own page does, the reason in the log; one with a message id from the replay needs no lookup', async () => {
+  const logged = [];
+  const { panel, conv, chat } = setup({ log: (line) => logged.push(line) });
   try {
     panel.fromPage({ type: 'ready' });
     conv.emit({ type: 'turnStart', turnId: 't1', at: 10 });
@@ -78,13 +79,33 @@ test('a refused edit keeps the box and says why; one with a message id from the 
     await until(() => panel.posted.some((m) => m.type === 'editFailed'));
     assert.deepEqual(conv.edits, [['m-only', 'changed']]);
     const failed = panel.posted.filter((m) => m.type === 'editFailed').pop();
-    assert.deepEqual([failed.itemId, failed.error], [only.id, 'Codex has no turn that begins with that message.']);
+    assert.deepEqual([failed.itemId, failed.error], [only.id, 'Failed to edit message']);
+    assert.ok(logged.some((l) => l.includes('Codex has no turn that begins with that message.')), 'the reason is in the log');
     assert.deepEqual(users(chat), ['only'], 'nothing dropped');
   } finally { chat.dispose(); }
 });
 
-test('the page offers Edit message on the latest message of yours while idle, in a box with Cancel and Send', () => {
-  assert.match(PAGE, /entry\.editBtn\.hidden = !\(caps\.editMessage && idle && own\[own\.length - 1\] === entry && !entry\.editing\);/);
+test('an edit whose turn ends with an error adds no notice of its own: the turn\'s error says it', async () => {
+  const { vscode, panel, conv, chat } = setup();
+  try {
+    panel.fromPage({ type: 'ready' });
+    conv.emit({ type: 'turnStart', turnId: 't1', at: 10 });
+    conv.emit({ type: 'userMessage', text: 'only', at: 10, messageId: 'm-only' });
+    conv.emit({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 12 });
+    await settle();
+    conv.editMessage = async () => ({ type: 'turnEnd', reason: 'error', error: { message: 'model overloaded' } });
+    panel.fromPage({ type: 'editMessage', itemId: chat.state.items.find((i) => i.kind === 'user').id, text: 'changed' });
+    await settle(40);
+    assert.deepEqual(vscode.rec.errors, []);
+  } finally { chat.dispose(); }
+});
+
+test('the page offers Edit message, its pencil alone, on the latest message of yours while idle but not on the one that asked to implement a plan, in a box with Cancel and a Send that waits for words', () => {
+  assert.match(PAGE, /entry\.editBtn\.hidden = !\(caps\.editMessage && idle && own\[own\.length - 1\] === entry && !entry\.editing && !P\.implementsPlan\(entry\.item\.text\)\);/);
+  assert.match(PAGE, /entry\.editBtn\.append\(icon\('edit'\)\);\n\s*entry\.editBtn\.title = 'Edit message';\n\s*entry\.editBtn\.setAttribute\('aria-label', 'Edit message'\);/);
+  assert.match(PAGE, /const canSend = \(\) => \{ send\.disabled = !area\.value\.trim\(\); \};/);
+  assert.deepEqual(['Please implement the plan.', 'PLEASE IMPLEMENT THIS PLAN:\n1. Fix it', 'Please implement the plan. Then test.', 'please implement the plan.'].map(require('../../media/chat.js').implementsPlan),
+    [true, true, false, false], "Codex's own words for a plan's implementation, as its page tells them");
   assert.match(PAGE, /area\.placeholder = 'Edit message';/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'editMessage', itemId: entry\.item\.id, text: area\.value \}\);/);
   assert.match(PAGE, /const cancel = el\('button', 'secondary edit-cancel', 'Cancel'\);/);
