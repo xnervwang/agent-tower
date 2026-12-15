@@ -6,7 +6,11 @@
 /*
  * The status line of a turn that OpenCode is about to retry, for test/vscode/chat/run.js after its other steps. Only
  * the fake backend runs it: a real provider is not made to fail on purpose. Its turn reports attempt 2 with a wait and
- * an error, clears it when the attempt starts, then replies.
+ * an error, clears it when the attempt starts, then replies. Then the turns that fail, as the Claude Code panel's new
+ * look tells of them: one the provider fails is a row with a red dot, its time, its first words in red, Copy and
+ * Switch model, and no figures; one whose program quits is a red box over the log with Details, Show logs and ×, gone
+ * with the next message. Last, a click on the log's empty room puts the focus in the message box, and one on a reply's
+ * words does not.
  */
 
 /* t: { page, call, check, shot, until, sleep, frameWith, real } */
@@ -44,6 +48,119 @@ async function run(t) {
   const replied = await until(() => chat.evaluate(() => (document.querySelector('#log').textContent.split('ready').length > 2 ? true : null)), 20000);
   const after = await until(async () => { const s = await status(); return !s || s.cls !== 'retry' ? (s || 'hidden') : null; }, 5000, 100);
   check(!!replied && !!after, 'once the attempt starts, the notice disappears and the reply arrives', { replied: !!replied, after });
+
+  /* Whether a computed colour is a red: its red well above its green and blue. */
+  const reddish = (c) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(String(c || '')); return !!m && +m[1] > 120 && +m[1] > +m[2] + 50 && +m[1] > +m[3] + 40; };
+  const idle = () => until(() => chat.evaluate(() => (document.body.dataset.status === 'idle' ? true : null)), 20000);
+  const send = async (text) => { await idle(); await chat.fill('#input', text); await chat.press('#input', 'Enter'); };
+  /* Whether the error turn's figures, the last figures row in the log, are drawn. */
+  const figuresShown = () => chat.evaluate(() => { const r = [...document.querySelectorAll('#log .figures-row')].pop(); return !!r && getComputedStyle(r).display !== 'none'; });
+
+  /* A turn the provider fails: one row with a red dot, the time and delay, the error's first words in red and the rest
+     in the text's colour, Copy and Switch model under it, and no figures, as the Claude Code panel's new look draws a
+     failed reply. Switch model opens the model list. */
+  await send('Fail with a model the provider does not serve.');
+  const failed = await until(() => chat.evaluate(() => {
+    const r = [...document.querySelectorAll('#log .notice.turn-error')].pop();
+    if (!r || document.body.dataset.status !== 'idle') return null;
+    const shown = (s) => { const e = r.querySelector(s); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; };
+    const head = r.querySelector('.error-head');
+    return { head: head.textContent, rest: r.querySelector('.error-rest').textContent, headColor: getComputedStyle(head).color,
+      restColor: getComputedStyle(r.querySelector('.error-rest')).color, dot: getComputedStyle(r, '::before').backgroundColor,
+      time: shown('.meta .time') ? r.querySelector('.meta .time').textContent : '', elapsed: shown('.meta .elapsed') ? r.querySelector('.meta .elapsed').textContent : '',
+      copy: shown('.error-copy'), model: shown('.error-model'), again: shown('.error-again'), errors: document.querySelectorAll('#log .notice.level-error').length };
+  }), 20000, 100);
+  check(!!failed && failed.head === 'Model not enabled' && /^: The provided model identifier is invalid\./.test(failed.rest) && failed.headColor !== failed.restColor
+    && /\d\d:\d\d:\d\d/.test(failed.time) && /^\d+s$/.test(failed.elapsed),
+  "a failed turn's error is one row: its time and delay, its first words in red and the rest in the text's colour", failed);
+  check(!!failed && reddish(failed.dot) && reddish(failed.headColor) && !reddish(failed.restColor), 'its dot and first words are red, the rest is not', failed);
+  check(!!failed && failed.copy && failed.model && !failed.again, 'under it Copy and Switch model, for a model the provider does not serve', failed);
+  check(!(await figuresShown()), 'a failed turn has no figures');
+  if (failed) {
+    await page.mouse.move(2, 450);
+    await shot('r2-turn-error', { features: ['turn error row'],
+      expect: 'Under the user message "Fail with a model the provider does not serve." one row: a red dot, the time and "0s" in small grey type, "Model not enabled" in red and ": The provided model identifier is invalid. (fake backend)" in the text\'s colour; under it a copy icon and a bordered "Switch model" button. No line of figures under the turn.',
+      part: '#workbench\\.parts\\.editor', settle: 0 });
+    await chat.click('#log .notice.turn-error .error-model');
+    const opened = await until(() => chat.evaluate(() => (document.getElementById('modelMenu').hidden ? null : true)), 5000, 100);
+    check(!!opened, 'Switch model opens the model list');
+    await page.keyboard.press('Escape');
+    await until(() => chat.evaluate(() => (document.getElementById('modelMenu').hidden ? true : null)), 3000, 100);
+  }
+
+  /* The program quits while a turn runs: no notice in the log but a red box over it, OpenCode stopped unexpectedly.,
+     Send a message to continue this session., Details · SIGKILL that opens to what the engine said, Show logs and ×; the
+     reply it cut short has no figures. The next message takes the box away; × closes it too. */
+  const box = () => chat.evaluate(() => {
+    const b = document.getElementById('exitBox');
+    if (!b || b.hidden) return null;
+    const logs = b.querySelector('.exit-logs');
+    return { title: b.querySelector('.exit-title').textContent, next: b.querySelector('.exit-next').textContent, fold: b.querySelector('.exit-fold').textContent.trim(),
+      detail: b.querySelector('.exit-detail').hidden ? null : b.querySelector('.exit-detail').textContent, logs: !!logs && !logs.hidden && logs.textContent,
+      close: !!b.querySelector('.exit-close'), overLog: b.nextElementSibling === document.getElementById('middle'), border: getComputedStyle(b).borderTopColor,
+      boxTop: Math.round(b.getBoundingClientRect().bottom), logTop: Math.round(document.getElementById('log').getBoundingClientRect().top) };
+  });
+  const before = await chat.evaluate(() => document.querySelectorAll('#log .notice.level-error').length);
+  await send('Write a little, then quit.');
+  const quit = await until(async () => { const b = await box(); return b && (await chat.evaluate(() => document.body.dataset.status === 'idle')) ? b : null; }, 20000, 100);
+  check(!!quit && quit.title === 'OpenCode stopped unexpectedly.' && quit.next === 'Send a message to continue this session.' && quit.fold === 'Details · SIGKILL'
+    && quit.logs === 'Show logs' && quit.close && quit.overLog && quit.boxTop <= quit.logTop + 1 && reddish(quit.border),
+  'a program that quit while its turn ran is a red box over the log, naming the signal, with Show logs and ×', quit);
+  const notices = await chat.evaluate(() => document.querySelectorAll('#log .notice.level-error').length);
+  check(notices === before, 'and no error in the log', { before, notices });
+  check(!(await figuresShown()) && !(await chat.evaluate(() => { const r = [...document.querySelectorAll('#log .msg.reply')].pop(); return !!r && !!r.querySelector('.figures'); })),
+    'the reply it cut short has no figures');
+  if (quit) {
+    await chat.click('#exitBox .exit-fold');
+    const open = await until(async () => { const b = await box(); return b && b.detail != null ? b : null; }, 3000, 100);
+    check(!!open && open.detail === 'OpenCode exited (SIGKILL)', 'Details opens to what the engine said', open);
+    await page.mouse.move(2, 450);
+    await shot('r3-exit-box', { features: ['program quit box'],
+      expect: 'Over the log, under the top of the tab, a box with a thin red border on a dark red ground: a red error mark, "OpenCode stopped unexpectedly." and under it "Send a message to continue this session.", then "Details · SIGKILL" with an arrow turned down and, under it, "OpenCode exited (SIGKILL)" in a small monospace well, then an underlined "Show logs"; × at its top right. In the log the reply about lighthouses is cut off and has no line of figures under it, and there is no red error row.',
+      part: '#workbench\\.parts\\.editor', settle: 0 });
+  }
+  await send('Say: back again');
+  const gone = await until(async () => ((await box()) ? null : true), 10000, 100);
+  check(!!gone, 'the next message takes the box away');
+  await send('Write a little, then quit.');
+  const again = await until(async () => ((await box()) && (await chat.evaluate(() => document.body.dataset.status === 'idle')) ? true : null), 20000, 100);
+  if (check(!!again, 'the box comes back the next time the program quits')) {
+    await chat.click('#exitBox .exit-close');
+    check(!!(await until(async () => ((await box()) ? null : true), 3000, 100)), '× closes it');
+  }
+
+  /* A click on the log's empty room puts the focus back in the message box; one on a reply's words leaves it. */
+  const focused = () => chat.evaluate(() => (document.activeElement && document.activeElement.id) || document.activeElement.tagName);
+  await chat.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+  const log = await chat.$('#log');
+  await log.click({ position: { x: 6, y: 120 } });
+  const inBox = await until(async () => ((await focused()) === 'input' ? true : null), 3000, 100);
+  check(!!inBox, "a click on the log's empty room puts the focus in the message box", await focused());
+  if (inBox) {
+    await page.mouse.move(2, 450);
+    await shot('r4-log-click', { features: ['log click focus'],
+      expect: 'After a click on the empty strip at the left of the log, the message box has the focus: its border is lit in the focus colour and the caret is in it. The log is as before.',
+      part: '#workbench\\.parts\\.editor', settle: 0 });
+  }
+  await chat.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+  const words = await chat.evaluate(() => {
+    const md = [...document.querySelectorAll('#log .msg.reply .md')].find((m) => /Lighthouses/.test(m.textContent));
+    const walker = md && document.createTreeWalker(md, NodeFilter.SHOW_TEXT);
+    const node = walker && walker.nextNode();
+    if (!node) return null;
+    const r = document.createRange();
+    r.setStart(node, 0);
+    r.setEnd(node, Math.min(10, node.textContent.length));
+    const b = r.getBoundingClientRect();
+    const l = document.getElementById('log').getBoundingClientRect();
+    return { x: Math.round(b.left - l.left + b.width / 2), y: Math.round(b.top - l.top + b.height / 2) };
+  });
+  if (check(!!words, 'a reply with words to click')) {
+    await log.click({ position: words });
+    await sleep(300);
+    const at = await focused();
+    check(at !== 'input', "a click on a reply's words leaves the focus where it is", at);
+  }
 }
 
 module.exports = { run };
