@@ -35,10 +35,15 @@ function isolate(env = process.env) {
   return env.HOME;
 }
 
-/* What the real home folder holds that Agent Tower or its tests write: every file under ~/.agent-tower with its size and
-   time, and the work plan plugins' entries in Claude Code's settings and record of installed plugins. */
-function snapshot() {
-  const home = realHome();
+/* The folder of ~/.agent-tower left out of snapshot(): the files of the conversation hosts and runners running on the
+   machine (src/agent-host/dirs.js), which the user's own host goes on writing while a suite runs, as a runner adds to its
+   output. The hosts a test starts keep theirs in its own home folder, which isolate() moves HOME to. */
+const RUNNING = 'run';
+
+/* What the real home folder (`home`, the account's unless given) holds that Agent Tower or its tests write: every file
+   under ~/.agent-tower but for RUNNING with its size and time, and the work plan plugins' entries in Claude Code's
+   settings and record of installed plugins. */
+function snapshot(home = realHome()) {
   if (!home) return null;
   const files = {};
   const walk = (dir, rel) => {
@@ -46,6 +51,7 @@ function snapshot() {
     try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
     for (const d of names) {
       const r = rel ? `${rel}/${d.name}` : d.name;
+      if (d.isDirectory() && !rel && d.name === RUNNING) continue;
       if (d.isDirectory()) walk(path.join(dir, d.name), r);
       else { try { const s = fs.statSync(path.join(dir, d.name)); files[r] = `${s.size}:${s.mtimeMs}`; } catch (_) { /* gone */ } }
     }
@@ -115,10 +121,10 @@ function assertIsolated(env, { home = realHome(), platform = process.platform } 
     + `or give open() an env with HOME${win ? ', USERPROFILE' : ''}, CLAUDE_CONFIG_DIR and CODEX_HOME in a temporary folder.`);
 }
 
-/** The parts of `before` (a snapshot()) that differ now, as a short text; '' when nothing changed. */
-function changed(before) {
+/** The parts of `before` (a snapshot() of `home`) that differ now, as a short text; '' when nothing changed. */
+function changed(before, home = realHome()) {
   if (before === null) return '';
-  const now = snapshot();
+  const now = snapshot(home);
   if (now === before) return '';
   const a = JSON.parse(before), b = JSON.parse(now);
   const out = [];
