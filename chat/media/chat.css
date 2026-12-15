@@ -19,8 +19,7 @@
   /* The dot of a failed or refused call, in the theme's colour for a failed test, and the frame of a call's box. */
   --fail: var(--vscode-testing-iconFailed, var(--vscode-errorForeground));
   --box-edge: var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
-  /* The message box and an open request grow with the panel up to this width; a Claude Code or OpenCode page sets its
-     own further down. */
+  /* The message box and an open request grow with the panel up to this width; the pages set their own further down. */
   --dock: 960px;
   --faint: var(--muted);
   --fade: 24px;
@@ -6336,22 +6335,22 @@ body[data-agent="Codex"] .tool-row.tool-in {
    replies start at the message box's left edge and run on to the log's right padding, which the rail and the scrollbar
    keep, so a narrower page fills the panel. An open request is exactly as wide as the message box and over it: its left
    edge is the log's, and its right margin gives back what it takes of the log's right padding, so it scrolls no wider
-   than the log. */
-body:not([data-agent="Codex"]) {
+   than the log. A Codex page is laid out the same: these widths are the three agents' pages', not Codex's own. */
+body {
   --dock: 1280px;
   --ask-w: min(var(--dock), calc(100% + 15px + var(--sb, 0px)));
 }
-body:not([data-agent="Codex"]) #log {
+body #log {
   padding-left: max(20px, calc((100% - var(--dock)) / 2));
 }
-body:not([data-agent="Codex"]) .permission:not(.settled),
-body:not([data-agent="Codex"]) .question:not(.settled) {
+body .permission:not(.settled),
+body .question:not(.settled) {
   align-self: flex-start;
   width: var(--ask-w);
   max-width: none;
   margin-right: calc(100% - var(--ask-w));
 }
-body:not([data-agent="Codex"]) #pinned {
+body #pinned {
   left: max(20px, calc((100% - var(--dock)) / 2));
 }
 /* The working line over the message box starts where the log does: the bottom bar's 20px padding and the line's 6px

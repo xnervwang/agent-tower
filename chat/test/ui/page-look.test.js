@@ -80,16 +80,16 @@ test('an answered request leaves no row once its call has a row of its own', () 
   assert.match(PAGE, /entry\.el\.hidden = decided && \(item\.decision === 'allowOnce' \|\| item\.decision === 'allowSession' \|\| \(!!item\.toolItem && nodes\.has\(item\.toolItem\)\)\);/);
 });
 
-test('the message box and an open request grow with the panel up to 960px on a Codex page and 1280px on the others', () => {
+test('the message box and an open request grow with the panel up to 1280px on the three agents\' pages', () => {
   assert.match(CSS, /--dock: 960px;/);
   assert.match(CSS, /#dock \{\n\s*position: relative;\n\s*max-width: var\(--dock\);/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \{\n\s*--dock: 1280px;\n\s*--ask-w: min\(var\(--dock\), calc\(100% \+ 15px \+ var\(--sb, 0px\)\)\);/);
+  assert.match(CSS, /\nbody \{\n\s*--dock: 1280px;\n\s*--ask-w: min\(var\(--dock\), calc\(100% \+ 15px \+ var\(--sb, 0px\)\)\);/, 'a Codex page\'s too');
 });
 
-test('a Claude Code or OpenCode page fills the panel: the log from the message box\'s left edge to its right padding, the open request over the message box, and replies as wide as the log', () => {
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #log \{\n\s*padding-left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);\n\}/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #pinned \{\n\s*left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);\n\}/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.question:not\(\.settled\) \{\n\s*align-self: flex-start;\n\s*width: var\(--ask-w\);\n\s*max-width: none;\n\s*margin-right: calc\(100% - var\(--ask-w\)\);/);
+test('a page fills the panel: the log from the message box\'s left edge to its right padding, the open request over the message box, and replies as wide as the log', () => {
+  assert.match(CSS, /\nbody #log \{\n\s*padding-left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);\n\}/, 'on a Codex page too');
+  assert.match(CSS, /\nbody #pinned \{\n\s*left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);\n\}/);
+  assert.match(CSS, /\nbody \.question:not\(\.settled\) \{\n\s*align-self: flex-start;\n\s*width: var\(--ask-w\);\n\s*max-width: none;\n\s*margin-right: calc\(100% - var\(--ask-w\)\);/);
   assert.doesNotMatch(CSS, /--at-measure/, 'no cap on a reply\'s line length but the log\'s');
   assert.doesNotMatch(CSS, /@container middle \(min-width: 1050px\)/, 'no centred column at any width');
 });
