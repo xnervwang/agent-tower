@@ -70,7 +70,7 @@ test('the extension says whether it knows the folder, and copies it for Copy wor
     panel.fromPage({ type: 'copyCwd' });
     await settle();
     assert.deepEqual(copied, ['/w/app']);
-    const answers = () => panel.posted.filter((m) => m.type === 'copied');
+    const answers = () => panel.posted.filter((m) => m.type === 'copied').map(({ now, ...m }) => m);
     assert.deepEqual(answers().pop(), { type: 'copied', tag: 'cwd', ok: true }, 'the page is told it went');
     vscode.env.clipboard = { writeText: async () => { throw new Error('no clipboard'); } };
     panel.fromPage({ type: 'copyCwd' });
