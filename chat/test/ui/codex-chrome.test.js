@@ -183,7 +183,7 @@ test('the host copies codex://threads/<id>, opens the Keyboard Shortcuts, and li
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(copied, ['codex://threads/019a-77ff']);
   assert.deepEqual(commands, [['workbench.action.openGlobalKeybindings', 'agentTower']]);
-  assert.deepEqual(posts, [{ type: 'cxChromeCopied', what: 'deeplink' }, { type: 'cxChromeMcp', seq: 3, servers: [{ name: 'work_plan', state: 'Enabled', how: 'Not authenticated' }] }]);
+  assert.deepEqual(posts, [{ type: 'copied', tag: 'deeplink', ok: true }, { type: 'cxChromeMcp', seq: 3, servers: [{ name: 'work_plan', state: 'Enabled', how: 'Not authenticated' }] }]);
 });
 
 test('Files and folders sends an image picked back as an image, and the rest as paths', async () => {

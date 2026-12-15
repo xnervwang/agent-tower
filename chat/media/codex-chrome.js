@@ -363,8 +363,8 @@
       required: m.required === true, email: s(m.email), userId: s(m.userId), plan: s(m.plan, 40), workspace: s(m.workspace) };
   }
 
-  /* What a copy says once the host has written it ('cxChromeCopied' { what, ok }), in Codex's words: '' where Codex's
-     page says nothing, as of a link it could not copy. */
+  /* What a copy says once the host has written it ('copied' { tag, ok }, its tag the page's name for what it copied), in
+     Codex's words: '' where Codex's page says nothing, as of a link it could not copy, and for a tag not named here. */
   const COPIED_WORDS = Object.freeze({ markdown: ['Copied conversation as Markdown', 'Failed to copy conversation as Markdown'],
     cwd: ['Copied working directory', 'Unable to copy working directory'], deeplink: ['Link copied!', ''], userId: ['Copied user ID', ''] });
   const copiedNote = (what, ok) => (Object.prototype.hasOwnProperty.call(COPIED_WORDS, what) ? COPIED_WORDS[what][ok ? 0 : 1] : '');
@@ -1909,9 +1909,9 @@
         if (r.id === 'rename') page('rename');
         else if (r.id === 'archive') page('archive');
         else if (r.id === 'deeplink') api.postMessage({ type: 'cxChromeCopyLink' });
-        /* The host writes these two and says whether it could ('cxChromeCopied'), which the page then says. */
-        else if (r.id === 'markdown') api.postMessage({ type: 'cxChromeCopy', what: 'markdown', text: deps.markdown() });
-        else if (r.id === 'cwd') api.postMessage({ type: 'cxChromeCopyCwd' });
+        /* The host writes these and says under the copy's tag whether it could ('copied'), which the page then says. */
+        else if (r.id === 'markdown') api.postMessage({ type: 'copy', text: deps.markdown(), tag: 'markdown' });
+        else if (r.id === 'cwd') api.postMessage({ type: 'copyCwd' });
       });
     });
     /* How Codex is signed in, as the host last said ('cxChromeAuth'), for the Settings menu (settingsRows). */
@@ -1919,7 +1919,7 @@
     gearBtn.addEventListener('click', () => openPop(gearBtn, settingsRows(auth), (r) => {
       if (r.id === 'settings') page('settings');
       else if (r.id === 'shortcuts') api.postMessage({ type: 'cxChromeShortcuts' });
-      else if (r.id === 'email' && auth && auth.userId) api.postMessage({ type: 'cxChromeCopy', what: 'userId', text: auth.userId });
+      else if (r.id === 'email' && auth && auth.userId) api.postMessage({ type: 'copy', text: auth.userId, tag: 'userId' });
       else if (r.id === 'signin') api.postMessage({ type: 'cxChromeSignIn' });
       else if (r.id === 'logout') api.postMessage({ type: 'cxChromeLogOut' });
     }));
@@ -2610,7 +2610,7 @@
         defaults = { set: (Array.isArray(m.set) ? m.set : []).filter((x) => typeof x === 'string' && x.includes(':')).slice(0, 40),
           model: typeof m.model === 'string' ? m.model.slice(0, 200) : '', effort: typeof m.effort === 'string' ? m.effort.slice(0, 40) : '', names };
         if (typeof deps.repaintModel === 'function') deps.repaintModel();
-      } else if (m.type === 'cxChromeCopied') { const n = copiedNote(m.what, m.ok !== false); if (n) deps.showNote(n); }
+      } else if (m.type === 'copied') { const n = copiedNote(typeof m.tag === 'string' ? m.tag : '', m.ok === true); if (n) deps.showNote(n); }
       else if (m.type === 'cxChromeAuth') auth = authOf(m);
       else if (m.type === 'cxChromeTurnExtras') {
         for (const t of (Array.isArray(m.turns) ? m.turns : []).slice(0, 2000)) {
@@ -2768,7 +2768,8 @@
       slashTitle: (it) => (it && it.name === 'model' && it.page && officialModel() ? 'Model' : speedTitle(it) || slashTitle(it)),
       placeholder: (o) => placeholderOf({ ...o, agents: agentsShown(typeof deps.items === 'function' ? deps.items() : []) }),
       pickFiles: () => api.postMessage({ type: 'cxChromePick' }),
-      handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')) || type === 'find' || (noBox && NO_BOX_TAKES.includes(type)),
+      /* 'copied' too: the host's word on each copy, which only this page says anything of (copiedNote). */
+      handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')) || type === 'find' || type === 'copied' || (noBox && NO_BOX_TAKES.includes(type)),
       onMessage,
       closePopups: () => closePop(false),
     };

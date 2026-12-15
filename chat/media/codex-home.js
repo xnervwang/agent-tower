@@ -62,7 +62,8 @@
  *   a narrow toolbar       as Codex's composer: the approval mode only its icon while the page is no wider than 472px,
  *                          the model and IDE context only theirs once the row has no room for their words (the
  *                          page's CSS); the approval mode's hover "Change permissions", the model's "Select model" or,
- *                          while the choice is explicit, "Select effort", with Ctrl+Shift+M, which opens its box
+ *                          while the choice is explicit, "Select effort", with Ctrl+Shift+M, which opens its box, as a
+ *                          key after the words; both in Codex's footer hover, as the pills' are
  *
  * What was picked goes with the message (picks()): the mode, plan mode, goal, model, effort, IDE context, the files
  * picked and those named by an @ still in the text, and the plugins named by an @ still in it.
@@ -80,7 +81,8 @@
   /* The icon each approval mode shows when the toolbar has room for no words, as its menu draws it (codex-chrome.js
      MODE_ICONS, drawn in the page's own icons). */
   const MODE_ICONS = Object.freeze({ ask: 'person', 'auto-review': 'shield', 'full-access': 'warning', custom: 'gear' });
-  /* The hovers of the toolbar's buttons, in Codex's words: the approval mode's, and the model's with its key. */
+  /* The hovers of the toolbar's buttons, in Codex's words: the approval mode's, and the model's with its key, which the
+     hover draws as Codex's tooltip draws a shortcut, a badge after the words in their line. */
   const MODE_HOVER = Object.freeze(['Change permissions']);
   const MODEL_KEY = 'Ctrl+Shift+M';
   const modelHover = (explicit) => [explicit ? 'Select effort' : 'Select model', MODEL_KEY];
@@ -99,8 +101,10 @@
   const PLAN_WORDS = Object.freeze({ title: 'Plan', off: 'Turn plan mode off' });
   /* How far a centred hover is from its button, and one drawn at its button's left; how near the page's edges a hover
      comes. Codex's composer puts its hovers under their buttons, over them where the page has no room under them
-     (its tooltips' DefaultsProvider side "bottom", which Radix flips), Reset to default's over it. */
+     (its tooltips' DefaultsProvider side "bottom", which Radix flips), Reset to default's over it; the approval mode's
+     and the model's, its dropdowns, 2px from them. */
   const TIP_GAP = 4;
+  const TIP_GAP_MENU = 2;
   const TIP_GAP_LEFT = 6;
   const TIP_EDGE = 8;
   /* The × a pill and IDE context show under the pointer or the keys' focus, as Codex's: a round mark with a cross. */
@@ -276,8 +280,9 @@
        focus is on the button, as Codex's group-hover; the icon stays in the page, so that the pointer over it keeps the
        button's mouseleave. */
     const clearMark = () => { const s = node('span', 'home-glyph home-x-mark'); s.innerHTML = CLEAR_MARK; return s; };
-    /* Goal and plan mode as Codex's footer has them, after a 1px rule: a pill of its icon and its words, a click turning
-       it off. Plan's pill and the rule are made here, before Goal's. */
+    /* Goal and plan mode as Codex's footer has them, after a 1px rule: a pill of its icon, the round × the page's style
+       shows in the icon's place, and its words, a click turning it off. Plan's pill and the rule are made here, before
+       Goal's. */
     const planBtn = $('homePlan') || (() => {
       const b = node('button', 'home-tool');
       b.id = 'homePlan';
@@ -290,18 +295,27 @@
     pillRule.setAttribute('aria-hidden', 'true');
     pillRule.hidden = true;
     planBtn.before(pillRule);
-    function pill(btn, iconName, words, label) {
+    /* A pill's three parts are named after it, .home-<name>-icon, -x and -word: Goal's are the page's own markup
+       (chat-sidebar.js), each made here only where the markup has none, Plan's are made here. The icons are drawn as the
+       toolbar's others (home-glyph), the × as Codex's round one. */
+    function pill(btn, name, iconName, words, label) {
       btn.classList.add('home-pill');
       btn.removeAttribute('title');
       btn.setAttribute('aria-label', label);
-      const ico = svg(iconName);
-      ico.classList.add('home-pill-ico');
-      btn.replaceChildren(ico, clearMark(), node('span', 'home-words home-pill-words', words));
+      const part = (what, make) => btn.querySelector(`.home-${name}-${what}`) || make();
+      const ico = part('icon', () => { const s = node('span', `home-${name}-icon`); s.innerHTML = ICONS[iconName] || ''; return s; });
+      const x = part('x', () => node('span', `home-${name}-x`));
+      const word = part('word', () => node('span', `home-${name}-word`, words));
+      ico.classList.add('home-glyph');
+      x.classList.add('home-glyph');
+      x.innerHTML = CLEAR_MARK;
+      ico.setAttribute('aria-hidden', 'true');
+      x.setAttribute('aria-hidden', 'true');
+      word.classList.add('home-words');
+      btn.replaceChildren(ico, x, word);
     }
-    pill(goalBtn, 'target', GOAL_WORDS.title, GOAL_WORDS.clear);
-    pill(planBtn, 'bulb', PLAN_WORDS.title, PLAN_WORDS.title);
-    /* "+" says what it does in the page's own hover (hover() below), not a native one. */
-    addBtn.removeAttribute('title');
+    pill(goalBtn, 'goal', 'target', GOAL_WORDS.title, GOAL_WORDS.clear);
+    pill(planBtn, 'plan', 'bulb', PLAN_WORDS.title, PLAN_WORDS.title);
 
     const modeName = (v) => { const m = ((H.codex && H.codex.modes) || []).find((x) => x.value === v); return m ? CH.approvalWord(m.name) : ''; };
     /* 'loading' or 'failed' while Codex has not listed its models (the host's modelState), '' once it has. */
@@ -1107,19 +1121,19 @@
       if (tipFor && tipFor.getAttribute('aria-describedby') === tipFor.dataset.homeTipId) tipFor.removeAttribute('aria-describedby');
       tipFor = null;
     };
-    /* A part of a hover's line: its words, a break, or a key drawn as Codex's keyboard badge (variant 'tooltip', as by
-       "+", or 'button', as /ide is). */
+    /* A part of a hover's line: its words, a break, or a key drawn as Codex's keyboard badge, the page's .home-tip-key
+       (chat-sidebar.js) in its variant 'tooltip', as by "+" and the model, or 'button', as /ide is. */
     const tipPart = (p) => {
       if (p && typeof p === 'object' && p.br) return document.createElement('br');
-      if (p && typeof p === 'object' && p.kbd) return node('kbd', `home-kbd home-kbd-${p.variant === 'button' ? 'button' : 'tooltip'}`, String(p.kbd));
+      if (p && typeof p === 'object' && p.kbd) return node('span', `home-tip-key home-tip-key-${p.variant === 'button' ? 'button' : 'tooltip'}`, String(p.kbd));
       return document.createTextNode(String(p));
     };
     /* The box by `btn`, which it describes while it shows, as Codex's tooltips do: at its left 6px over it, or with
-       `center` centred 4px from it with its words centred, as Codex's composer draws the ones of its footer: under it
-       (`side` 'bottom', the composer's) where the page has room for it there, else over it, and the other way round for
-       `side` 'top'; `tight` for the lines Codex sets closer (IDE context's, Goal's). Each line is a string or its parts
-       (tipPart); one with a key lays them in a row. */
-    const showTip = (btn, lines, { center = false, side = 'bottom', tight = false } = {}) => {
+       `center` centred `gap` px from it (TIP_GAP) with its words centred, as Codex's composer draws the ones of its
+       footer: under it (`side` 'bottom', the composer's) where the page has room for it there, else over it, and the
+       other way round for `side` 'top'; `tight` for the lines Codex sets closer (IDE context's, Goal's). Each line is a
+       string or its parts (tipPart); one with a key lays them in a row. */
+    const showTip = (btn, lines, { center = false, side = 'bottom', tight = false, gap = TIP_GAP } = {}) => {
       hideTip();
       if (!btn.isConnected || btn.hidden) return;
       tipBox = node('div', `home-tip${center ? ' home-tip-center' : ''}${tight ? ' home-tip-tight' : ''}`);
@@ -1140,8 +1154,8 @@
       tipBox.style.left = Math.max(TIP_EDGE, Math.min(left, innerWidth - w - TIP_EDGE)) + 'px';
       if (!center) tipBox.style.top = Math.max(TIP_EDGE, a.top - h - TIP_GAP_LEFT) + 'px';
       else {
-        const over = a.top - TIP_GAP - h;
-        const under = a.top + a.height + TIP_GAP;
+        const over = a.top - gap - h;
+        const under = a.top + a.height + gap;
         const fitsUnder = under + h <= innerHeight - TIP_EDGE;
         const fitsOver = over >= TIP_EDGE;
         tipBox.dataset.side = side === 'top' ? (fitsOver || !fitsUnder ? 'top' : 'bottom') : (fitsUnder || !fitsOver ? 'bottom' : 'top');
@@ -1164,13 +1178,16 @@
     hover(addBtn, () => ADD_HOVER, { center: true });
     hover(goalBtn, () => [GOAL_WORDS.clear], { center: true, tight: true });
     hover(planBtn, () => [PLAN_WORDS.off], { center: true });
-    hover(modeBtn, () => MODE_HOVER);
+    /* The approval mode's and the model's are footer hovers too, as in Codex's composer: centred under them where the
+       page has room, 2px from them as Codex's dropdowns have them; the model's key laid after its words in the line. */
+    hover(modeBtn, () => MODE_HOVER, { center: true, gap: TIP_GAP_MENU });
     hover(modelBtn, () => {
       if (modelState()) return [modelState() === 'failed' ? CH.MODEL_STATE_WORDS.unavailable : CH.MODEL_STATE_WORDS.loading];
       const info = modelInfo();
       const set = info ? CH.defaultSet((info.models || []).map((m) => ({ id: m.id, efforts: m.efforts }))) : [];
-      return modelHover(CH.sliderOf({ set, model: H.model, effort: H.effort, picked: H.picked || H.explicit === true }).kind !== 'default');
-    });
+      const [words, key] = modelHover(CH.sliderOf({ set, model: H.model, effort: H.effort, picked: H.picked || H.explicit === true }).kind !== 'default');
+      return [[words, { kbd: key, variant: 'tooltip' }]];
+    }, { center: true, gap: TIP_GAP_MENU });
     hover(ideBtn, ideTip, { center: true, tight: true });
     /* Ctrl+Shift+M opens the model's box, as on Codex's page: Ctrl itself, also on a Mac (codex-chrome.js modelKey). */
     document.addEventListener('keydown', (e) => {
@@ -1300,7 +1317,7 @@
     };
   }
 
-  return { SETTINGS_ROWS, PLACEHOLDER, MODE_ICONS, MODE_HOVER, MODEL_KEY, modelHover, ADD_HOVER, IDE_WORDS, ideTip, GOAL_WORDS, PLAN_WORDS, TIP_GAP, TIP_EDGE, CLEAR_MARK, FULL_ACCESS_WORDS, cyberModel,
+  return { SETTINGS_ROWS, PLACEHOLDER, MODE_ICONS, MODE_HOVER, MODEL_KEY, modelHover, ADD_HOVER, IDE_WORDS, ideTip, GOAL_WORDS, PLAN_WORDS, TIP_GAP, TIP_GAP_MENU, TIP_EDGE, CLEAR_MARK, FULL_ACCESS_WORDS, cyberModel,
     plusRows, atToken, namedIn, pickModel, slashMatcher, slashScore, goalQuery, beyondCommand, slashRows, slashToken, mcpRows, MCP_NONE, homeStatusRows, TOAST_MS, FEEDBACK_WORDS, TOOLS_GAP,
     INFO_ROWS, INFO_TITLE, chimeTitle, ROW_KEEP, ROW_AGAIN, modelLabel, picksOf, create };
 }));
