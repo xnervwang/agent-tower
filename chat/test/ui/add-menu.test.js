@@ -19,6 +19,8 @@ const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+/* Waits until `done()` holds, at most 3 s: the picked files are read on a loaded machine too. */
+const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await settle(30); };
 
 test('the menu has Attach file where the agent takes images or files, and Mention file where it reads files', () => {
   assert.deepEqual(C.addMenu({ images: true, files: true }).map((i) => [i.id, i.name, i.hint]),
@@ -57,7 +59,7 @@ test('Attach file sends a picked image as an image and any other file as its @ r
     try {
       panel.fromPage({ type: 'ready' });
       panel.fromPage({ type: 'attachPick' });
-      await settle();
+      await until(() => added.length && panel.posted.some((m) => m.type === 'compose'));
       return { posted: panel.posted, added };
     } finally { chat.dispose(); }
   };

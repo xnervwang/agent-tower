@@ -23,6 +23,8 @@ const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const T = 1700000000000;
 const settle = () => new Promise((r) => setTimeout(r, 30));
+/* Waits until `done()` holds, at most 3 s: the file is read on a loaded machine too. */
+const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await settle(); };
 const callOf = (name, input, engine = 'claude') => {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
   s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: T }, { type: 'toolCall', id: 'c1', name, input, at: T + 1 }], s, T + 1);
@@ -69,7 +71,7 @@ test('the panel opens that change in VS Code\'s diff, named as Claude Code\'s pa
     chat.state = callOf('Edit', { file_path: file, old_string: 'let x = 1;', new_string: 'let x = 2;' }).s;
     const id = chat.state.items.find((i) => i.kind === 'tool').id;
     panel.fromPage({ type: 'openToolDiff', itemId: id });
-    await settle();
+    await until(() => vscode.rec.commands.some((c) => c[0] === 'vscode.diff'));
     const diff = vscode.rec.commands.find((c) => c[0] === 'vscode.diff');
     assert.ok(diff, 'vscode.diff ran');
     assert.equal(diff[3], 'a.js (Claude’s edit)');
