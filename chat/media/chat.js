@@ -10471,6 +10471,9 @@
     const b = bottom.getBoundingClientRect();
     const f = form.getBoundingClientRect();
     if (b.height && f.height) document.body.style.setProperty('--box-h', `${Math.round(b.bottom - f.top)}px`);
+    /* How far under the page's top the log's part of the page starts, which the rail is centred on the panel with. */
+    const mid = $('middle');
+    if (mid) document.body.style.setProperty('--mid-top', `${mid.offsetTop}px`);
   };
   floatH();
   /* When the log is resized, the bottom bar grows (a list, attachments, a status line) or the working line at the log's

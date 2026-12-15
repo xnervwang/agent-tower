@@ -2885,6 +2885,13 @@ button.iv-ctl:disabled {
   flex-direction: column;
   align-items: flex-end;
 }
+/* On a Claude Code or OpenCode page in the middle of the whole panel, as Claude Code Plus centres its own: #middle starts
+   --mid-top under the page's top (its header and the bars over the log, chat.js floatH), so the panel's middle is half
+   that above #middle's. The same limits keep it 4px clear of the bottom bar and of the log's top. */
+body:not([data-agent="Codex"]) #rail {
+  top: max(calc(var(--rail-h) / 2 + 4px), min(calc(50% - var(--mid-top, 0px) / 2),
+    calc(100% - var(--float-h, var(--fade)) + var(--fade) - 4px - var(--rail-h) / 2)));
+}
 /* One strip against the right edge: each button is flat on that side, with the widget border on the other three. */
 .rail-btn {
   box-sizing: border-box;
