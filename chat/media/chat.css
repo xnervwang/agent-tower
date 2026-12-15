@@ -6300,7 +6300,7 @@ body.read-only #welcome {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 8px 35px 0 max(20px, calc((100% - var(--dock, 1280px)) / 2));
+  margin: 8px max(20px, calc((100% - var(--dock, 1280px)) / 2)) 0;
   padding: 8px 4px 8px 12px;
   color: var(--at-ink-strong, var(--vscode-foreground));
   background: color-mix(in srgb, var(--vscode-errorForeground) 12%, var(--page-bg));
@@ -6848,8 +6848,10 @@ body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl {
   border: none;
   border-radius: 0;
 }
+/* One line high, so that the error's second line goes back under the time, as on the panel. */
 body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl > .meta {
   display: block;
+  height: 19.5px;
 }
 .turn-error .error-head {
   color: var(--vscode-errorForeground);
