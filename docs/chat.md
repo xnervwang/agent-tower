@@ -60,7 +60,7 @@ The Agent Tower Chat view shows one OpenCode, Claude Code or Codex conversation 
 
 Opening a different conversation in the view closes the previous one just as closing its chat tab would. With `agentTower.chat.runInBackground` on (the default), a turn it was running goes on. A conversation has only one page per window: if it's already open in a tab, that tab comes to the front; if it's open in the sidebar, opening it again brings it to the front there, including when you use **Open Conversation** or follow a link in a reply. If another VS Code window has the conversation open, the view offers to take it over, just as a chat tab does.
 
-To close the conversation, click the close button in the view's title bar or run **Close the Sidebar's Conversation**; the conversation leaves the view and stays in the Conversations sidebar, and with `agentTower.chat.runInBackground` on, a turn it was running goes on. The empty view lists **Chats**, the three conversations active last, with **View all** for the whole list, and a message box whose message starts a conversation in the view.
+To close the conversation, click the close button in the view's title bar or run **Close the Sidebar's Conversation**; the conversation leaves the view and stays in the Conversations sidebar, and with `agentTower.chat.runInBackground` on, a turn it was running goes on. The empty view lists **Chats**: when new conversations use Codex, it lists only Codex conversations, first all that are running, waiting for you or have an unread reply, then the most recently active ones for a total of at least three; each shows its start time, or instead a turning ring while it runs or waits for you and a dot while a reply is unread. **View all** appears with the total Codex count only if there are more Codex conversations than listed; when new conversations use another agent, **Chats** lists the three most recently active conversations across all agents, shows how long ago each was active and includes **View all** to open the whole list. Under them is a message box whose message starts a conversation in the view.
 
 The view remembers its conversation for the workspace and reopens it when you show the view after a reload. Hiding the view or switching the side bar to another view leaves its conversation running; showing it again shows the conversation.
 
@@ -411,7 +411,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Open in Integrated Browser** | Opens that web link in VS Code's integrated browser, or its Simple Browser in a VS Code without one |
 | **Reveal in Explorer View** | Shows the file that link names in the Explorer |
 | **Quote Reply Text** | Puts the words selected in a reply into the message box as a quote, each line after `> ` |
-| **Archive Conversation** | Archives the conversation of the active chat tab, as Archive on its row in the session list does; the tab stays open |
+| **Archive Conversation** | Archives the conversation of the active chat tab, as Archive on its row in the session list does; the tab stays open. A Codex conversation is archived once you confirm, and a turn it is running is stopped first |
 | **Set Goal...** | Gives the Codex conversation in the active chat tab a goal to work toward on its own |
 | **Pause Goal** | Pauses the goal of the Codex conversation in the active chat tab, or of the row it is chosen on |
 | **Resume Goal** | Lets Codex work toward that goal again |
