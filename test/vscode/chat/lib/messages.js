@@ -329,4 +329,4 @@ async function run(t) {
   fs.rmSync(colours, { force: true });
 }
 
-module.exports = { run };
+module.exports = { run, STAND_INS, DISPOSE };

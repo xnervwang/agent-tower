@@ -56,6 +56,7 @@ const NEEDS = {
   'agent-host': [],
   'host-behind': [],
   'host-alive': [],
+  'host-supervisor': [],
   'host-detach': [],
   sidebar: [],
   'codex-own': [],

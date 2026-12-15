@@ -45,7 +45,8 @@
  * A chat page whose script is missing when it opens is built again and works once the file is back
  * (lib/page-rebuild.js). On the fake backend, one of the chat's conversations messages another with the plugin's
  * message_conversation tool, stand-ins for Claude Code Plus's and Codex Plus's conversations message it too
- * (lib/messages.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
+ * (lib/messages.js), and in a conversation that runs in the conversation host the supervisor's own message is drawn as
+ * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
  * again, comes to the front from its session list row (lib/restored-reveal.js). On the fake backend too, one of the
  * chat's conversations supervises another: it calls
  * supervise_list and supervise_relay, Agent Tower in the window takes the request and confirms it with the chat, and
@@ -3281,6 +3282,7 @@ async function main() {
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front, second });
     if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
     if (!real && step('host-alive')) await require('./lib/host-alive').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris });
+    if (!real && step('host-supervisor')) await require('./lib/host-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, front, folder: p.folder, home: p.agentHome, standIns: withStandIns });
     if (!real && step('host-detach')) {
       /* A window of its own on the same home for lib/host-detach.js, which quits it and opens it again on the same
          folders: extensions, user data and control folders of its own, Agent Tower installed in it as in this one. */
