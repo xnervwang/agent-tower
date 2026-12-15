@@ -693,6 +693,7 @@ test("on a Claude Code or OpenCode page an answered question's row has a time li
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.question\.settled\.tl > \.meta \{\n\s*display: block;/);
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.question\.settled\.q-shut > \.q-box \{\n\s*display: none;/);
   assert.match(CSS, /\.question\.q-shut \.q-state \.chev::before \{\n\s*content: '\\eab6';/, 'its arrow points right while folded');
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.question\.settled \.q-other-row:not\(:has\(input:checked\)\) \{\n\s*display: none;/, 'an Other row left empty is not among all the choices');
 });
 
 test("a permission request carries the change its card can show: the whole file's when it brings one, else its call's own", () => {

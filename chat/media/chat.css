@@ -6851,6 +6851,10 @@ body:not([data-agent="Codex"]) .question.settled .q-box > .q-form {
 body:not([data-agent="Codex"]) .question.settled .q-num {
   display: none;
 }
+/* An Other row nobody wrote in has nothing to show among all the choices. */
+body:not([data-agent="Codex"]) .question.settled .q-other-row:not(:has(input:checked)) {
+  display: none;
+}
 body:not([data-agent="Codex"]) .question.settled .q-option input:checked + span {
   font-weight: 400;
 }
