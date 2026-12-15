@@ -1059,6 +1059,16 @@ function start(context, log, gate, channel, core) {
     const list = [...chats];
     return list.find((c) => c.conversation && c.conversation.id === frontId) || list[list.length - 1] || null;
   };
+  /* The chat page a key or the Command Palette means: the chat sidebar's when the key was pressed there (`where`
+     'sidebar'), else the active chat tab's, else the chat tab used last. */
+  const pageMeant = (arg) => {
+    const list = [...chats];
+    const side = list.find((c) => sidebar.isSidebar(c.panel)) || null;
+    if (arg && arg.where === 'sidebar' && side) return side;
+    const tab = activeTab();
+    const id = ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) : '';
+    return (id && list.find((c) => c.conversation && c.conversation.id === id && c !== side)) || frontChat();
+  };
   /* At the right of the status bar, as the Claude Code panel's ✻ Claude Code: back to the conversation used last. */
   if (typeof vscode.window.createStatusBarItem === 'function') {
     const openItem = vscode.window.createStatusBarItem(`${brand.prefix}.open`, vscode.StatusBarAlignment ? vscode.StatusBarAlignment.Right : 2, 0);
@@ -2217,6 +2227,18 @@ function start(context, log, gate, channel, core) {
         return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.RESTART)).then((pick) => pick === background.RESTART, () => false); },
       tell, log, askHost: (method, params) => require('../src/agent-host/remote').askHost(method, { log, params }),
     })),
+    /* Go to Next and Previous Prompt (Ctrl+Alt+Down and Up, Cmd+Alt on macOS), as the Claude Code panel's: the page goes
+       to your next or previous message, as its rail's arrows do. */
+    vscode.commands.registerCommand(`${brand.prefix}.nextPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: 1 }); return !!c; }),
+    vscode.commands.registerCommand(`${brand.prefix}.previousPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: -1 }); return !!c; }),
+    /* Focus Last Message, as the Claude Code panel's: the keyboard's focus on the conversation's last message. */
+    vscode.commands.registerCommand(`${brand.prefix}.focusLastMessage`, (arg) => {
+      const c = pageMeant(arg);
+      if (!c) { tell('No open conversation to focus.'); return false; }
+      c.panel.reveal(c.panel.viewColumn, false);
+      c.pageKey({ type: 'focusLast' });
+      return true;
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, () => Promise.resolve(view.setFocus(!view.focus())).then(() => view.focus())),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName) => signIn(engineId, channelName)),

@@ -681,6 +681,14 @@
   /* What Ctrl+O sets every thinking row to, given whether each is open: open while any of them is closed, closed once
      all are open. */
   const thoughtsOpen = (opens) => opens.some((o) => !o);
+  /* The last of `entries` that is your message or a reply's text and is shown, for Focus Last Message; null for none. */
+  function lastMessage(entries) {
+    for (let i = (entries || []).length - 1; i >= 0; i--) {
+      const e = entries[i];
+      if (e && e.item && (e.item.kind === 'user' || e.item.kind === 'text') && e.el && !e.el.hidden && !e.item.quiet) return e;
+    }
+    return null;
+  }
   /* The hover of an image a reply names by a web address, which the page does not fetch: a link to open it. */
   const WEB_IMAGE_TIP = 'Web images are not loaded here. Click to open in the browser.';
   /* The page command `text` names bare ("/model"), of those in `page` that stand in for the agent's (`over`); null for
@@ -1252,7 +1260,7 @@
   }
 
   return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
-    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP };
+    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage };
 }));
 
 (function () {
@@ -8789,6 +8797,12 @@
       api.postMessage({ type: 'draftText', id: m.id, text: input.value });
     } else if (m.type === 'focus') {
       input.focus();
+    } else if (m.type === 'step') {
+      stepTo(m.dir < 0 ? -1 : 1);
+    } else if (m.type === 'focusLast') {
+      /* Focus Last Message: the conversation's last message or reply takes the keyboard's focus, for a screen reader. */
+      const last = P.lastMessage(ordered.filter((e) => log.contains(e.el)));
+      if (last) { last.el.tabIndex = -1; last.el.focus(); }
     } else if (m.type === 'agentMap') {
       agentMap = m.shown === true ? m : null;
       const keys = new Set(entriesOf(agentMap).map((x) => x.key));

@@ -164,6 +164,14 @@
         "icon": "$(search-fuzzy)"
       },
       {
+        "command": "agentTower.nextConversation",
+        "title": "Agent Tower: Next Conversation"
+      },
+      {
+        "command": "agentTower.previousConversation",
+        "title": "Agent Tower: Previous Conversation"
+      },
+      {
         "command": "agentTower.newTemporaryConversation",
         "title": "Agent Tower: New Temporary Conversation"
       },
@@ -239,6 +247,21 @@
         "title": "New Conversation in the Sidebar",
         "category": "Agent Tower",
         "icon": "$(add)"
+      },
+      {
+        "command": "agentTower.chat.nextPrompt",
+        "title": "Go to Next Prompt",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.previousPrompt",
+        "title": "Go to Previous Prompt",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.focusLastMessage",
+        "title": "Focus Last Message",
+        "category": "Agent Tower"
       },
       {
         "command": "agentTower.chat.newConversationInNewWindow",
@@ -910,6 +933,18 @@
         },
         {
           "command": "agentTower.chat.newConversationInNewWindow",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.nextPrompt",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.previousPrompt",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.focusLastMessage",
           "when": "isWorkspaceTrusted"
         },
         {
@@ -2055,6 +2090,32 @@
         "key": "ctrl+n",
         "mac": "cmd+n",
         "when": "isWorkspaceTrusted && agentTower.chat.codexComposerFocus && activeCustomEditorId == 'agentTower.chat.chat' && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.nextPrompt",
+        "key": "ctrl+alt+down",
+        "mac": "cmd+alt+down",
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.nextPrompt",
+        "args": { "where": "sidebar" },
+        "key": "ctrl+alt+down",
+        "mac": "cmd+alt+down",
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+      },
+      {
+        "command": "agentTower.chat.previousPrompt",
+        "key": "ctrl+alt+up",
+        "mac": "cmd+alt+up",
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.previousPrompt",
+        "args": { "where": "sidebar" },
+        "key": "ctrl+alt+up",
+        "mac": "cmd+alt+up",
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
       },
       {
         "command": "agentTower.chat.toggleFocusView",

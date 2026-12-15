@@ -1526,6 +1526,14 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.ready) this.post({ type: 'focus' }); else this.waiting.push({ type: 'focus' });
   }
 
+  /* A key of the page's that a command gives it: { type: 'step', dir } for Go to Next or Previous Prompt, { type:
+     'focusLast' } for Focus Last Message. */
+  pageKey(msg) {
+    if (this.disposed || !msg || (msg.type !== 'step' && msg.type !== 'focusLast')) return;
+    const m = msg.type === 'step' ? { type: 'step', dir: msg.dir < 0 ? -1 : 1 } : { type: 'focusLast' };
+    if (this.ready) this.post(m); else this.waiting.push(m);
+  }
+
   /* Looks for detached commands `ms` from now, once. */
   lookForDetached(ms) {
     if (!this.detached || this.disposed) return;
