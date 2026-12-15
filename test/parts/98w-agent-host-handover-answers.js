@@ -9,6 +9,8 @@
  * and OpenCode's engines do) and does not tell the window they closed. Three hosts in turn on one set of folders, in
  * this process, and one window through remote.js:
  *
+ *   - the window's view of the conversation says, as the engine's does, that its engine gives the userMessage of a
+ *     message that begins a turn again as the program takes it (takenSignal);
  *   - a message the conversation took and holds, whose send() the engine ends only once suspend() has returned: the
  *     host's answer reaches the window before the host closes its connection, so the window counts it as sent with no
  *     next host to ask;
@@ -43,7 +45,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const held = [];
   const models = [];
   const wrapped = new Map();
-  /* The fake engine's conversation, with that message and a setModel() that says what it was given. */
+  /* The fake engine's conversation, with that message, a setModel() that says what it was given, and takenSignal. */
   const wrap = (conv) => {
     if (wrapped.has(conv)) return wrapped.get(conv);
     const w = Object.create(conv);
@@ -55,6 +57,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       return new Promise((resolve) => { held.push(resolve); });
     };
     w.setModel = async (model) => { models.push(model); };
+    w.takenSignal = true;
     wrapped.set(conv, w);
     return w;
   };
@@ -80,6 +83,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     eq(await host.listen(), { listening: true }, 'the first host listens');
     const c = await w.createSession(base, {});
     await c.history();
+    eq(c.takenSignal, true, "the window's view of a conversation whose engine says when its program takes a message (takenSignal) says so too");
     eq((await c.send('warm')).type, 'turnEnd', 'a first message runs');
 
     /* ── The answer to a send the engine ends after suspend() ── */
