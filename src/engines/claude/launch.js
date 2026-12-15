@@ -241,6 +241,35 @@ function programAndPlace({ env = process.env, platform = process.platform, exist
 /* programAndPlace()'s file: the path of the engine's own program, or ''. */
 const findProgram = (o) => programAndPlace(o).file;
 
+/*
+ * Claude Code's process wrapper (claudeCode.claudeProcessWrapper) as the window that gave `ctx` reports it
+ * (ctx.claudeSettings().processWrapper): the program Claude Code's VS Code extension starts instead of its own, '' for
+ * none. Organizations use it to start the program in a container or with their own sign-in.
+ */
+function processWrapperOf(ctx) {
+  let s = null;
+  try { s = ctx && typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; } catch (_) { s = null; }
+  return s ? text(s.processWrapper) : '';
+}
+
+/*
+ * `channels` started the way Claude Code's VS Code extension starts its program when a process wrapper is set: a
+ * channel that names no program starts `wrapper`, with `bundled` as its first argument (findProgram()'s, the program
+ * inside the extension when there is one; none for ''), and says so with `wrapper: true`. A channel with a program of its own is left as it is, and so are
+ * all of them without a wrapper.
+ */
+function withProcessWrapper(channels, wrapper, bundled = '') {
+  const w = text(wrapper);
+  const list = Array.isArray(channels) ? channels : [];
+  if (!w) return list;
+  return list.map((c) => (c && !text(c.program) ? { ...c, program: w, args: [...(bundled ? [bundled] : []), ...(Array.isArray(c.args) ? c.args : [])], wrapper: true } : c));
+}
+
+/* What a chat page says when a channel starts the process wrapper and it cannot be started, as Claude Code's panel says
+   it. */
+const wrapperMissing = (wrapper) => 'Claude Code could not be started: its process wrapper cannot be found or run. Set claudeCode.claudeProcessWrapper '
+  + `to a program that runs Claude Code, or clear it. It is now set to ${wrapper}.`;
+
 /* What a chat page says when no channel names a program and findProgram() finds none. */
 const NOT_FOUND = 'Claude Code was not found: install Claude Code\'s VS Code extension, or install Claude Code so that `claude` runs in a '
   + 'terminal, or set "program" in a channel of the agentTower.chat.claude.channels setting to the path of the claude program.';
@@ -248,4 +277,5 @@ const NOT_FOUND = 'Claude Code was not found: install Claude Code\'s VS Code ext
 module.exports = {
   STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, EXTENSION_ID, argsFor, cleanEnv, atStart,
   sessionNamed, pythonActivated, findProgram, programAndPlace, extensionPrograms, programIn, givenExtension, installedPrograms, npmPrefix,
+  processWrapperOf, withProcessWrapper, wrapperMissing,
 };

@@ -200,11 +200,16 @@ function settingsOf(file) {
   try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch (_) { return null; }
 }
 
-/* A channel's program that is not the claude program itself: it starts claude, and may set how it signs in. */
+/* A channel's program that is not the claude program itself: it starts claude, and may set how it signs in. Claude
+   Code's process wrapper (`wrapper: true`, launch.js withProcessWrapper) is one whatever its name. */
 const wrapperOf = (channel) => {
   const p = channel && typeof channel.program === 'string' ? channel.program.trim() : '';
-  return p && !/^claude(\.exe|\.cmd)?$/i.test(path.basename(p)) ? p : '';
+  return p && (channel.wrapper === true || !/^claude(\.exe|\.cmd)?$/i.test(path.basename(p))) ? p : '';
 };
+/* How the Sign-in hover names what starts the program of `channel` through `wrapper`. */
+const startedThrough = (channel, wrapper) => (channel && channel.wrapper === true
+  ? `Claude Code starts through its process wrapper ${wrapper} (claudeCode.claudeProcessWrapper)`
+  : `The ${(channel && channel.name) || 'default'} channel starts Claude Code through ${wrapper}`);
 
 /*
  * What the program of a channel reads before it starts, in its order: `layers` of variables as for lookup() (the
@@ -246,13 +251,13 @@ function signInFromFiles({ env = process.env, channel = { name: '', program: '',
   const m = methodOf({ layers, helper, config: readKept(configFile, CONFIG_KEYS) || {}, configFile });
   const wrapper = wrapperOf(channel);
   if (m.method === 'none' && wrapper) {
-    return { label, value: LABELS.wrapper, tooltip: `The ${channel.name || 'default'} channel starts Claude Code through ${wrapper}, which decides how it signs in.` };
+    return { label, value: LABELS.wrapper, tooltip: `${startedThrough(channel, wrapper)}, which decides how it signs in.` };
   }
   const parts = [];
   if (m.source) parts.push(`Read from ${m.source}.`);
   else parts.push('No sign-in was found in the variables, the settings or .claude.json that Claude Code reads.');
   if (tier.login) parts.push(`${tier.login.from[0].toUpperCase()}${tier.login.from.slice(1)} sets forceLoginMethod to "${String(tier.login.value).slice(0, 40)}", which limits how Claude Code may sign in.`);
-  if (wrapper) parts.push(`The channel starts Claude Code through ${wrapper}, which can change this.`);
+  if (wrapper) parts.push(`${channel.wrapper === true ? startedThrough(channel, wrapper) : `The channel starts Claude Code through ${wrapper}`}, which can change this.`);
   return { label, value: m.label, tooltip: parts.join(' '), method: m.method, ...(m.console ? { console: true } : {}) };
 }
 
@@ -663,6 +668,15 @@ function createAccount(deps = {}) {
     closed(id) { const e = entries.get(id); if (!e || !e.open) return; e.open = false; e.asked++; fire(); },
     forget(id) { const e = entries.get(id); if (!e) return; try { e.unsub(); } catch (_) { /* gone */ } entries.delete(id); transcripts.delete(id); fire(); },
     changed: fire,
+    /* Conversation `id`'s process is to be started otherwise (conversation.js launchChanged): its answer to initialize
+       no longer says how its next program signs in, which the files say until that one answers. */
+    programChanged(id) { const e = entries.get(id); if (!e || !e.info) return; e.stale = e.info; fire(); },
+    /* The channels or the process wrapper changed: a conversation whose process does not run, whose last process said
+       how a program started before the change signed in, reads that from the settings until its next process answers. */
+    launchesChanged() {
+      for (const e of entries.values()) if (e.info && !safe(() => e.conv.running(), false)) e.stale = e.info;
+      fire();
+    },
     /* A window signed the program in or out: the conversations' answers to initialize no longer say how it signs in,
        nor do the plan and limits of their last get_usage answers, until their processes answer again. */
     accountChanged() {

@@ -79,6 +79,7 @@ const path = require('path');
 const url = require('url');
 const noticeTime = require('../shared/notice-time');
 const { openPlan: openPlanText } = require('./codex-timeline');
+const { loginPromptOff, launchAffected } = require('./claude-settings');
 const page = require('../../media/claude-extras');
 
 const CHANGES_SCHEME = 'agenttowerchat-changes';
@@ -341,7 +342,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     postHeld();
     followAccount();
     signInShown = false;
-    if (signInFailed || signInMissing()) { signInShown = true; say({ type: 'claudeSignIn', needed: true, ...(signInFailed ? { failed: true } : {}) }); }
+    if (signInWanted()) { signInShown = true; say({ type: 'claudeSignIn', needed: true, ...(signInFailed ? { failed: true } : {}) }); }
   }
   /* Answers held message `holdId` with `choice`, as the engine's answerHeldMessage(): an "always" one the page sent
      without `confirmed` is asked here, each of the engine's confirmations in VS Code's modal, and answered again with
@@ -668,14 +669,29 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
      the program ended for want of one, until a turn ends without that error or a sign-in is found. */
   let signInShown = false;
   let signInFailed = false;
+  /* Never while claudeCode.disableLoginPrompt is on, as Claude Code's panel then never asks. A change of the process
+     wrapper or of the channels clears a failed turn's part (claude-settings.js launchAffected). */
+  function signInWanted() { return !loginPromptOff(vscode) && (signInFailed || signInMissing()); }
   function paintSignIn() {
-    const want = signInFailed || signInMissing();
+    const want = signInWanted();
     if (want === signInShown) return;
     signInShown = want;
     say({ type: 'claudeSignIn', needed: want, ...(want && signInFailed ? { failed: true } : {}) });
   }
   let accountSub = null;
+  let promptSub = null;
   function followAccount() {
+    if (!promptSub && vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function') {
+      try {
+        promptSub = vscode.workspace.onDidChangeConfiguration((ev) => {
+          if (disposed || !ev || typeof ev.affectsConfiguration !== 'function') return;
+          /* A turn that ended for want of a sign-in says nothing once the program is started otherwise. */
+          const launch = launchAffected(ev);
+          if (launch) signInFailed = false;
+          if (launch || ev.affectsConfiguration('claudeCode.disableLoginPrompt')) paintSignIn();
+        });
+      } catch (_) { promptSub = null; }
+    }
     const e = eng();
     if (accountSub || !e || typeof e.onDidChangeAccountInfo !== 'function') return;
     try { accountSub = e.onDidChangeAccountInfo(() => { if (!disposed) paintSignIn(); }); } catch (_) { accountSub = null; }
@@ -883,6 +899,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       for (let i = sets.length - 1; i >= 0; i--) if (sets[i].owner === self) { for (const u of sets[i].uris) docs.delete(u); sets.splice(i, 1); }
       publishTabs(vscode);
       if (accountSub && typeof accountSub.dispose === 'function') { try { accountSub.dispose(); } catch (_) { /* gone */ } }
+      if (promptSub && typeof promptSub.dispose === 'function') { try { promptSub.dispose(); } catch (_) { /* gone */ } }
       release();
     },
   });

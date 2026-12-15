@@ -209,3 +209,43 @@ test('the sign-in card shows while the engine finds no sign-in or a turn failed 
   t.x.dispose();
   assert.equal(t.listeners.size, 0);
 });
+
+test('while claudeCode.disableLoginPrompt is on the sign-in card does not show, even after a turn failed for want of a sign-in; turning it off shows it', () => {
+  const links = [{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['claude'] }];
+  const t = extras({ accountInfo: () => ({ rows: [], links }) });
+  let off = true;
+  const changes = new Set();
+  t.vscode.workspace.getConfiguration = (section) => ({ get: (k, d) => (section === 'claudeCode' && k === 'disableLoginPrompt' ? off : d), inspect: () => undefined });
+  t.vscode.workspace.onDidChangeConfiguration = (fn) => { changes.add(fn); return { dispose: () => changes.delete(fn) }; };
+  const flip = (v) => { off = v; for (const fn of changes) fn({ affectsConfiguration: (k) => k === 'claudeCode.disableLoginPrompt' }); };
+  t.x.onMessage({ type: 'claudeReady' });
+  assert.deepEqual(t.of('claudeSignIn'), [], 'no card while the setting is on');
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'Invalid API key · Please run /login' } });
+  assert.deepEqual(t.of('claudeSignIn'), [], 'nor after a turn that ended for want of a sign-in');
+  flip(false);
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true, failed: true }, 'turning the setting off shows the card');
+  flip(true);
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: false }, 'and turning it on again takes it away');
+  t.x.dispose();
+  assert.equal(changes.size, 0, 'the page stops listening to the setting when it goes');
+});
+
+test('a change of Claude Code\'s process wrapper or of the channels takes away the card a turn left that ended for want of a sign-in', () => {
+  const t = extras({ accountInfo: () => ({ rows: [], links: [] }) });
+  const changes = new Set();
+  t.vscode.workspace.getConfiguration = () => ({ get: (k, d) => d, inspect: () => undefined });
+  t.vscode.workspace.onDidChangeConfiguration = (fn) => { changes.add(fn); return { dispose: () => changes.delete(fn) }; };
+  const change = (key) => { for (const fn of changes) fn({ affectsConfiguration: (k) => k === key }); };
+  t.x.onMessage({ type: 'claudeReady' });
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'Not logged in · Please run /login' } });
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true, failed: true });
+  change('editor.fontSize');
+  assert.equal(t.of('claudeSignIn').length, 1, 'another setting leaves it');
+  change('claudeCode.claudeProcessWrapper');
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: false }, 'the wrapper set takes it away, as the program will start otherwise');
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'again' } });
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true, failed: true }, 'a turn that fails again under the new settings shows it again');
+  change('agentTower.chat.claude.channels');
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: false }, 'and so does a change of the channels');
+  t.x.dispose();
+});

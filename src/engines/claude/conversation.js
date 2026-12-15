@@ -128,8 +128,12 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, givenExtension, PANEL_SESSION_VAR } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
 const { createProtocol } = require('./protocol');
+/* How a channel starts the program: its program, arguments and variables, and whether through Claude Code's process
+   wrapper. */
+const launchKey = (c) => JSON.stringify([String((c && c.program) || '').trim(), Array.isArray(c && c.args) ? c.args : [], (c && c.env) || {}, !!(c && c.wrapper)]);
+const RELAUNCH = 'the program its channel starts changed';
 const { versionOf, startFailure } = require('./program');
 const { userSetting } = require('./choices');
 const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, syntheticOrigin, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
@@ -639,6 +643,9 @@ function createConversation(opts) {
   let queue = Promise.resolve();
   /* The turn in progress: { turnId, waiters, aborting, stopTimer, sent }, `waiters` resolving with its turnEnd. */
   let current = null;
+  /* What started the running process (launchKey), and whether it is to go once its turn ends (launchChanged). */
+  let ranLaunch = '';
+  let relaunch = false;
   /* The messages written to the program and not yet in a turn that ended, by their uuid, in the order written:
      { uuid, blocks, text, attachments, finish, taken, shown }. */
   const inbox = new Map();
@@ -776,6 +783,7 @@ function createConversation(opts) {
     for (const l of [...listeners]) { try { l(ev); } catch (_) { /* one listener's error does not stop the others */ } }
     if (ev.type === 'userMessage' && linesAfter.length) lineUp();
     if (ev.type === 'turnEnd') { try { titleOfTranscript(); } catch (_) { /* the title stays */ } }
+    if (ev.type === 'turnEnd' && relaunch && !current) { relaunch = false; conv.stop(RELAUNCH); }
   };
 
   /* Ends the turn the program was running when it stopped; send() ends a turn whose message never reached the
@@ -1063,9 +1071,11 @@ function createConversation(opts) {
     const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk, settingSources: trust ? trust.sources : '' });
     if (thinkingOff) args.push('--thinking=disabled');
     const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id, ...((trust && trust.env) || {}) } });
+    ranLaunch = launchKey(ch);
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     /* A program that is not there is said before a start (a spawn given in opts, for checks, starts what it is given). */
     const missing = opts.spawn ? '' : unusable(l.command);
+    if (missing && ch.wrapper) throw Object.assign(new Error(wrapperMissing(l.command)), { code: 'notFound' });
     if (missing) {
       throw Object.assign(new Error(ch.program ? `Claude Code could not be started: ${l.command} ${missing}. Set "program" in the ${ch.name} channel of the agentTower.chat.claude.channels setting to the path of the claude program, or remove it to use the one Agent Tower finds.`
         : `Claude Code could not be started: ${l.command} ${missing}. ${NOT_FOUND}`), { code: 'notFound' });
@@ -1206,7 +1216,8 @@ function createConversation(opts) {
           done = true;
           const said = stderrTail() || e.message;
           /* A program older than the one the engine was checked with is often one that does not know its arguments. */
-          versionOf(l.command).then((v) => startFailure(l.command, said, v), () => said)
+          /* Through a process wrapper, the version is that of the program it was given, not the wrapper's. */
+          versionOf(ch.wrapper && ch.args[0] ? ch.args[0] : l.command).then((v) => startFailure(l.command, said, v), () => said)
             .then((m) => reject(Object.assign(new Error(m), { code: 'initialize' })));
           conv.stop('it did not answer initialize');
         };
@@ -1884,7 +1895,9 @@ function createConversation(opts) {
    * read from its record at once, so that its `background` event follows.
    */
   conv.stopBackground = async (itemId) => {
-    let own = pick(channelsOf(), channel).program || '';
+    /* A process wrapper is not asked to stop a session: it takes its first argument for the program to run. */
+    const ch = pick(channelsOf(), channel);
+    let own = ch.wrapper ? '' : ch.program || '';
     if (!own) { try { own = await program(); } catch (_) { own = ''; } }
     const r = await stopWork(String(itemId || ''), {
       find: (k) => mapper.stoppable(k),
@@ -1905,6 +1918,19 @@ function createConversation(opts) {
    * keep the extension host alive: when the window goes (it reloads or closes, a remote connection drops), the process
    * finishes the turn it is in and exits, and the next window that opens the conversation waits for it (begin).
    */
+  /*
+   * The window's channels or Claude Code's process wrapper changed (index.js): a process its channel would now start
+   * otherwise (another program, arguments or variables, or through the wrapper or not) is let go once no turn runs, so
+   * that the next message starts the program as the settings now say rather than going on in one that, say, cannot sign
+   * in; a turn running now ends first. True when the process is to go.
+   */
+  conv.launchChanged = () => {
+    if (!proc || !ranLaunch || ranLaunch === launchKey(pick(channelsOf(), channel))) return false;
+    if (current) { relaunch = true; return true; }
+    conv.stop(RELAUNCH);
+    return true;
+  };
+
   conv.stop = (reason = 'asked to stop') => {
     const child = proc;
     if (!child) return;
