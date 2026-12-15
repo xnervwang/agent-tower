@@ -1683,6 +1683,27 @@
     return { head, text: text === undefined ? null : text };
   }
 
+  /* A turn's error as the Claude Code panel's new look draws a failed reply: { head, rest }, `head` the words it colours
+     as the error ("API Error", "API Error: 529", or the words before the first ": " or ". "), `rest` the words after
+     them; no head for words that start otherwise. */
+  const ERROR_HEAD = /^(?:API Error(?:: \d{3})?(?=\s|$)|[A-Za-z][^*`[\]<>\\~$|\n]{0,120}?[A-Za-z\d)](?= ·|[:.]\s|\.?$))/;
+  function errorHead(text) {
+    const s = String(text == null ? '' : text);
+    const m = ERROR_HEAD.exec(s);
+    return m ? { head: m[0], rest: s.slice(m[0].length) } : { head: '', rest: s };
+  }
+  /* The ways on from a failed turn under its error, as the Claude Code panel's new look offers them, by the error's kind
+     (its notice's `cause`, view-model endTurn): 'model' for Switch model, when the model asked for is not one the
+     provider serves; 'again' for Try again, when the provider failed in a way that may pass (its server busy or not
+     answering). None for an error the user has to change something else for. */
+  const MODEL_GONE = /model identifier is invalid|\bmodel\b[^.\n]*\bnot (?:found|available|supported|exist)|\b(?:invalid|unknown) model\b|model_not_found/i;
+  function errorWays(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    const words = String(it.text || '');
+    if (it.cause === 'modelNotEnabled' || ((it.cause === 'badRequest' || it.cause === 'unavailable') && MODEL_GONE.test(words))) return ['model'];
+    if (it.cause === 'unavailable' || it.errorKind === 'serverBusy') return ['again'];
+    return [];
+  }
   /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
      Claude Code panel's new look writes them: { title, next, fold }, `fold` naming the signal or exit code when known. */
   function exitWords(agent, exited) {
@@ -1690,7 +1711,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, outputFold, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, exitWords };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, outputFold, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords };
 }));
 
 (function () {
@@ -3987,6 +4008,46 @@
     if (!more) entry.sys.details.open = false;
   }
 
+  /* The error a turn ended with on a Claude Code or OpenCode page, as the Claude Code panel's new look draws a failed
+     reply: a red dot, the time and the delay after the turn's message, the error's first words in red (P.errorHead) and
+     the rest in the text's colour; under it Copy, and Switch model, which opens the model list, or Try again, which
+     sends the turn's message once more while the conversation is idle, where the error calls for one (P.errorWays). */
+  function fillTurnError(entry, item) {
+    if (entry.sys) { entry.sys = null; entry.el.replaceChildren(); }
+    if (!entry.fail) {
+      const { meta, time } = metaRow();
+      const words = el('div', 'error-words');
+      const lead = el('span', 'error-head');
+      const rest = el('span', 'error-rest');
+      words.append(lead, rest);
+      const copy = actButton('error-copy', 'copy', 'Copy error');
+      copy.addEventListener('click', (e) => { e.stopPropagation(); api.postMessage({ type: 'copy', text: String((entry.item && entry.item.text) || '') }); });
+      const way = (cls, label, fn) => {
+        const b = el('button', `error-way ${cls}`, label);
+        b.type = 'button';
+        b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+        return b;
+      };
+      const model = way('error-model', 'Switch model', () => { if (modelMenu.hidden) openModels(); });
+      const again = way('error-again', 'Try again', () => {
+        const asked = P.turnMessage(userEntries.map((u) => u.item), entry.item && entry.item.turn);
+        if (asked && (!head || head.status === 'idle')) api.postMessage({ type: 'send', text: asked });
+      });
+      const ways = el('div', 'error-ways');
+      ways.append(copy, model, again);
+      entry.el.replaceChildren(meta, words, ways);
+      entry.fail = { time, lead, rest, model, again };
+    }
+    entry.el.classList.add('turn-error', 'tl', 'state-error');
+    stampIn(entry.fail.time, item);
+    const said = P.errorHead(item.text);
+    put(entry.fail.lead, said.head);
+    put(entry.fail.rest, said.rest);
+    const ways = P.errorWays(item);
+    entry.fail.model.hidden = !ways.includes('model') || modelSel.hidden;
+    entry.fail.again.hidden = !ways.includes('again') || !P.turnMessage(userEntries.map((u) => u.item), item.turn);
+  }
+
   /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends the turn's message once
      more while the conversation is idle, and Show Logs. */
   function errorActions(item) {
@@ -5671,7 +5732,8 @@
         break;
       default:
         entry.el.className = `notice level-${item.level || 'info'}`;
-        fillNotice(entry, item);
+        if (NEW_LOOK && item.turnError === true && item.system !== true) fillTurnError(entry, item);
+        else fillNotice(entry, item);
         break;
     }
     if (item.hidden === true) entry.el.hidden = true;

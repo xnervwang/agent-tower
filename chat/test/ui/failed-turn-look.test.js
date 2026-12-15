@@ -4,14 +4,16 @@
 
 'use strict';
 /*
- * Tests for how a Claude Code or OpenCode page tells of a turn whose program quit while it ran, as the Claude Code
- * panel's new look does: a red box over the log with Details and Show logs, gone with the next message, and no figures
- * for the turn, which a failed turn has none of. A Codex page keeps its own.
+ * Tests for how a Claude Code or OpenCode page tells of a turn that failed, as the Claude Code panel's new look does:
+ * the agent's program quitting is a red box over the log with Details and Show logs, gone with the next message; any
+ * other error is a row with a red dot, its time, its first words in red, Copy and the way on (Switch model, Try again);
+ * neither turn has figures. A Codex page keeps its own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const vm = require('../../src/ui/view-model');
 const P = require('../../media/chat.js');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -22,6 +24,41 @@ const body = (name) => {
   assert.ok(m, name);
   return m[2];
 };
+
+function failedTurn(error, engine) {
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine }, 1);
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1 }, 1);
+  s = vm.reduce(s, { type: 'userMessage', text: 'Say hi.', at: 1 }, 1);
+  return vm.reduce(s, { type: 'turnEnd', turnId: 't1', reason: 'error', error, at: 2 }, 2);
+}
+
+test("an error's first words are the ones the panel colours, the rest follow", () => {
+  assert.deepEqual(P.errorHead('API Error (us.anthropic.claude-x): 400 The provided model identifier is invalid.'),
+    { head: 'API Error', rest: ' (us.anthropic.claude-x): 400 The provided model identifier is invalid.' });
+  assert.deepEqual(P.errorHead('API Error: 529 Overloaded'), { head: 'API Error: 529', rest: ' Overloaded' });
+  assert.deepEqual(P.errorHead('Model unavailable: Overloaded'), { head: 'Model unavailable', rest: ': Overloaded' }, "OpenCode's label");
+  assert.deepEqual(P.errorHead('The turn failed.'), { head: 'The turn failed', rest: '.' });
+  assert.deepEqual(P.errorHead('(no words first) here'), { head: '', rest: '(no words first) here' });
+  assert.deepEqual(P.errorHead(null), { head: '', rest: '' });
+});
+
+test('the way on from an error is Switch model for a model the provider does not serve, Try again for one that may pass', () => {
+  assert.deepEqual(P.errorWays({ cause: 'badRequest', text: 'API Error (m): 400 The provided model identifier is invalid.' }), ['model']);
+  assert.deepEqual(P.errorWays({ cause: 'modelNotEnabled', text: 'Model not enabled: x' }), ['model']);
+  assert.deepEqual(P.errorWays({ cause: 'unavailable', text: 'API Error: 500 Internal server error' }), ['again']);
+  assert.deepEqual(P.errorWays({ cause: 'unavailable', text: 'x', errorKind: 'serverBusy' }), ['again']);
+  assert.deepEqual(P.errorWays({ cause: 'auth', text: 'API Error: 401' }), [], 'signing in is not a way on from here');
+  assert.deepEqual(P.errorWays({ cause: 'badRequest', text: 'API Error: 400 max_tokens too large' }), []);
+  assert.deepEqual(P.errorWays(null), []);
+});
+
+test("a failed turn's notice names the error's kind on a Claude Code or OpenCode page, and not on a Codex page", () => {
+  const notice = (s) => s.items.find((it) => it.kind === 'notice');
+  assert.equal(notice(failedTurn({ kind: 'badRequest', message: 'API Error (m): 400 bad' }, 'claude')).cause, 'badRequest');
+  assert.equal(notice(failedTurn({ kind: 'unavailable', message: 'Overloaded' }, 'opencode')).cause, 'unavailable');
+  assert.equal('cause' in notice(failedTurn({ kind: 'badRequest', message: 'bad' }, 'codex')), false);
+  assert.equal(notice(failedTurn({ kind: 'badRequest', message: 'API Error (m): 400 bad' }, 'claude')).text, 'API Error (m): 400 bad', 'its words come from the error alone');
+});
 
 test('the box over the log once the program quit says so in the panel\'s words, naming the signal', () => {
   assert.deepEqual(P.exitWords('Claude Code', { by: 'SIGKILL' }),
@@ -40,6 +77,20 @@ test('the box over the log once the program quit says so in the panel\'s words, 
   assert.match(body('applyHead'), /\n\s*applyExit\(h\.exited\);\n/);
   assert.match(CSS, /\.exit-box \{[\s\S]*?background: color-mix\(in srgb, var\(--vscode-errorForeground\) 12%, var\(--page-bg\)\);\n\s*border: 1px solid color-mix\(in srgb, var\(--vscode-errorForeground\) 75%, var\(--page-bg\)\);\n\s*border-radius: 8px;/);
   assert.match(CSS, /\.exit-logs \{[\s\S]*?text-decoration: underline;/);
+});
+
+test('another error is a row with a red dot, its time, the error and the ways on; a Codex page keeps its own', () => {
+  assert.match(PAGE, /entry\.el\.className = `notice level-\$\{item\.level \|\| 'info'\}`;\n\s*if \(NEW_LOOK && item\.turnError === true && item\.system !== true\) fillTurnError\(entry, item\);\n\s*else fillNotice\(entry, item\);/);
+  const fill = body('fillTurnError');
+  assert.match(fill, /entry\.el\.classList\.add\('turn-error', 'tl', 'state-error'\);\n\s*stampIn\(entry\.fail\.time, item\);/, 'a red dot, the time and the delay');
+  assert.match(fill, /const said = P\.errorHead\(item\.text\);\n\s*put\(entry\.fail\.lead, said\.head\);\n\s*put\(entry\.fail\.rest, said\.rest\);/);
+  assert.match(fill, /const copy = actButton\('error-copy', 'copy', 'Copy error'\);/);
+  assert.match(fill, /const model = way\('error-model', 'Switch model', \(\) => \{ if \(modelMenu\.hidden\) openModels\(\); \}\);/, 'Switch model opens the model list');
+  assert.match(fill, /if \(asked && \(!head \|\| head\.status === 'idle'\)\) api\.postMessage\(\{ type: 'send', text: asked \}\);/, 'Try again sends the message again while idle');
+  assert.match(fill, /entry\.fail\.model\.hidden = !ways\.includes\('model'\) \|\| modelSel\.hidden;\n\s*entry\.fail\.again\.hidden = !ways\.includes\('again'\) \|\|/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.notice\.level-error\.turn-error\.tl \{[\s\S]*?background: none;\n\s*border: none;/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.notice\.level-error\.turn-error\.tl > \.meta \{\n\s*display: block;/);
+  assert.match(CSS, /\.turn-error \.error-head \{\n\s*color: var\(--vscode-errorForeground\);/);
 });
 
 test('a turn that failed has no figures on a Claude Code or OpenCode page, and no line under a reply it cut short', () => {

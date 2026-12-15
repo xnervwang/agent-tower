@@ -6837,6 +6837,48 @@ body:not([data-agent="Codex"]) .msg.reply.tl > .meta {
 body:not([data-agent="Codex"]) .msg.reply.tl:not(:has(> .reply-acts)) > .meta {
   display: none;
 }
+/* The error a turn ended with (chat.js fillTurnError), as the Claude Code panel's new look draws a failed reply: a red
+   dot, the time and the delay as over a call, the error's first words in red and the rest in the text's colour, and
+   Copy with the way on (Switch model, Try again) on the line under it. */
+body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl {
+  margin: 0;
+  padding: 5px 0 5px 20px;
+  color: var(--vscode-foreground);
+  background: none;
+  border: none;
+  border-radius: 0;
+}
+body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl > .meta {
+  display: block;
+}
+.turn-error .error-head {
+  color: var(--vscode-errorForeground);
+}
+.turn-error .error-words {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.turn-error .error-ways {
+  clear: both;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.turn-error .error-way {
+  padding: 1px 8px;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font: inherit;
+  line-height: 20px;
+  cursor: pointer;
+}
+.turn-error .error-way:hover {
+  color: var(--at-ink-strong, var(--vscode-foreground));
+  background: var(--at-fill-hover);
+}
 
 /* A call's row: its name in a quieter ink than what it works on, the count or the state at the right end before the
    arrow that opens it; a Claude Code page shows no Thinking rows. */
