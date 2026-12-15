@@ -3,8 +3,8 @@
    All rights reserved. */
 
 /* The model's questions in a reply on a Codex page (codex-ask.js). In the log they read as the reply's words: the
-   card chat.js draws for them gives way to the questions themselves and, while they wait with no card over the message
-   box, Answer question under them. */
+   card chat.js draws for them gives way to the questions themselves and, while the turn that asked runs with no card
+   over the message box, Answer question under them. */
 body.cx-tl .question.q-async:has(> .cx-ask-text) {
   border: none;
   background: none;

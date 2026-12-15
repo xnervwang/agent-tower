@@ -8,8 +8,8 @@
  * the message box while the turn that asked runs, Send disabled until something is picked or typed, an option that
  * answers on its own, Skip and the ×, several questions one at a time, and the answers sent to the conversation at
  * once (codexAnswerQuestions), never as a message that would wait in the queue; in the log the questions read as the
- * reply's words, with Answer question once the card is not shown. The host's side (src/host/codex-ask.js) hands the
- * answers to the conversation's answerQuestions and says when it could not.
+ * reply's words, with Answer question while the turn that asked runs and the card is put away. The host's side
+ * (src/host/codex-ask.js) hands the answers to the conversation's answerQuestions and says when it could not.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -142,23 +142,25 @@ test('Skip with no answer puts the card away, and Answer question in the log ope
   assert.equal(btn.hidden, true);
 });
 
-test('once the turn that asked is over the card goes unless something was picked or typed, and Answer question brings it back', () => {
+test('once the turn that asked is over the card goes, and Answer question with it, unless something was picked or typed', () => {
   const p = page();
   const s = vm.reduceAll(asked(ONE), codex(), 10);
   p.paint(s);
   p.state.busy = false;
   const list = p.paint(s);
-  assert.equal(p.card(), undefined);
-  const btn = findIn(list.find((e) => e.ask).el, /\bcx-ask-answer\b/);
-  assert.equal(btn.hidden, false);
-  btn.click();
-  const own = findIn(p.card(), /\bcx-ask-own\b/);
+  assert.equal(p.card(), undefined, 'nothing picked or typed: the card goes with the turn');
+  assert.equal(findIn(list.find((e) => e.ask).el, /\bcx-ask-answer\b/).hidden, true, 'and there is no Answer question: the next message answers them');
+
+  const q = page();
+  q.paint(s);
+  const own = findIn(q.card(), /\bcx-ask-own\b/);
   own.value = 'Teal';
   fire(own, 'input');
-  p.paint(s);
-  assert.ok(p.card(), 'words typed keep it');
-  findIn(p.card(), /\bcx-ask-send\b/).click();
-  assert.deepEqual(p.posted.map((m) => m.answers[0].answer), ['Teal']);
+  q.state.busy = false;
+  q.paint(s);
+  assert.ok(q.card(), 'words typed while the turn ran keep the card once it is over');
+  findIn(q.card(), /\bcx-ask-send\b/).click();
+  assert.deepEqual(q.posted.map((m) => [m.type, m.answers[0].answer]), [['codexAnswerQuestions', 'Teal']], 'and Send still sends them');
 });
 
 test('a failure to send is said in the card, and the answers can go again', () => {

@@ -14,10 +14,12 @@
  * at once ('codexAnswerQuestions' { itemId, answers: [{ index, question, answer }] }, which the host hands to the
  * engine's answerQuestions: steered into the running turn as Codex's page sends them), never into the queue.
  *
- * In the log the questions read as the reply's words, each question on its own, and once the card is not shown, a
- * question still unanswered has Answer question under it, which opens the card again. The card goes once the
- * questions are answered, or once the turn that asked is over and nothing was picked or typed in it, as on Codex's
- * page. A failure to send is said in the card ('codexAnswerFailed' { itemId }), and the answers can go again.
+ * In the log the questions read as the reply's words, each question on its own, and while the turn that asked still
+ * runs with the card put away, Answer question under them opens it again. The card goes once the questions are
+ * answered, or once the turn that asked is over and nothing was picked or typed in it, and Answer question goes with
+ * the turn, as on Codex's page: the questions are then answered by the user's next message. Answers picked or typed
+ * before the turn ended still go from the card, as a turn of their own. A failure to send is said in the card
+ * ('codexAnswerFailed' { itemId }), and the answers can go again.
  *
  * The first part is logic only, no DOM: the tests require it. The page loads the file as window.CodexAsk before
  * codex-composer.js, which creates the page part (create) for a Codex page and paints it as the log changes.
@@ -270,8 +272,9 @@
       api.postMessage({ type: 'codexAnswerQuestions', itemId: card.id, answers });
     }
 
-    /* Each question row in the log: the reply's words, and Answer question while it waits with no card shown. */
-    function paintRow(entry, docked) {
+    /* Each question row in the log: the reply's words, and Answer question while the turn that asked runs with no
+       card shown. */
+    function paintRow(entry, docked, running) {
       const ask = askOf(entry.item);
       if (!ask || !entry.el) return;
       if (!entry.cxAskText) {
@@ -293,7 +296,7 @@
         entry.el.append(entry.cxAskText, entry.cxAskBtn);
       }
       entry.el.classList.add('cx-ask-row');
-      entry.cxAskBtn.hidden = entry.item.answered === true || docked === ask.itemId;
+      entry.cxAskBtn.hidden = entry.item.answered === true || docked === ask.itemId || running !== ask.itemId;
     }
 
     let lastEntries = [];
@@ -311,7 +314,8 @@
       if (docked && !card) build(open);
       if (card) paintCard();
       shown = docked || null;
-      for (const e of lastEntries) if (e && e.ask && e.item) paintRow(e, docked);
+      const running = open && open.running ? open.ask.itemId : '';
+      for (const e of lastEntries) if (e && e.ask && e.item) paintRow(e, docked, running);
     }
 
     function onMessage(m) {
