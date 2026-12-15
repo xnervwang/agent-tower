@@ -154,7 +154,7 @@ test('a question its plan put to the user since the user\'s last message keeps o
   assert.equal(busyReason({ activity: 'waiting', waitingFor: { kind: 'planQuestion' } }, 'opencode'), 'a question in its window is waiting for an answer');
 });
 
-test('the words a waiting conversation\'s refusal uses, as Claude Code Plus and OpenCode Agent Plus give them', () => {
+test('the words a waiting conversation\'s refusal uses, as each agent\'s own extension gives them', () => {
   const w = (kind, extra = {}) => ({ activity: 'waiting', waitingFor: Object.assign({ kind }, extra) });
   assert.equal(busyReason(w('plan'), 'claude'), 'it is waiting in its window for the user to approve its plan');
   assert.equal(busyReason(w('choice'), 'claude'), 'it is waiting in its window for the user to answer a dialog');

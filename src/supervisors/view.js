@@ -30,6 +30,8 @@ const processLines = require('../process-lines');
 const path = require('path');
 const notices = require('./notices');
 const windowEntries = require('../../chat/src/shared/window-entries');
+const noticeTime = require('../notice-time');
+const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 const processStop = require('./process-stop');
 
 const VIEW = 'agentTower.supervisor';
@@ -302,7 +304,12 @@ document.addEventListener('click', (e) => {
 function create({ vscode, front, service, say = () => {}, isOpen }) {
   let view = null, shown = null;
   const svcDir = () => { const s = service(); return s && s.dir ? s.dir : ''; };
-  const windows = () => { try { return svcDir() ? windowEntries.others(svcDir(), { self: -1 }).filter((w) => w.drawn !== false) : []; } catch (_) { return []; } };
+  /* This machine's windows: the conversations another machine's window shows, and the extension hosts it names by pid, are
+     not this machine's. */
+  const windows = () => {
+    const own = ownDomain();
+    try { return svcDir() ? windowEntries.others(svcDir(), { self: -1, domain: own }).filter((w) => w.drawn !== false && windowEntries.checkable(w.domain, own)) : []; } catch (_) { return []; }
+  };
   const m = () => model(service(), front(), { envelope: envelope.envelope(vscode), windows: windows(), isOpen, planOf: (file) => (file ? notices.planOf(file) : null),
     canStop: processStop.available() });
   const paint = () => {
@@ -337,7 +344,7 @@ function create({ vscode, front, service, say = () => {}, isOpen }) {
       const row = rows.find((r) => r.key === msg.key), p = keys.parse(msg.key);
       if (!row || !row.old || !p) return;
       const r = await processStop.stop(p.sessionId, row.old);
-      if (!r.stopped) vscode.window.showWarningMessage(`The old process of "${row.title}" was not stopped: ${r.reason}.`);
+      if (!r.stopped) noticeTime.warning(vscode, `The old process of "${row.title}" was not stopped: ${r.reason}.`);
       else if (svc && typeof svc.leadOf === 'function') await processStop.tellAbout('button', { key: row.key, title: row.title, proc: row.old,
         windows: windows(), work: r.work, leadOf: svc.leadOf, tell: svc.tell, send: svc.send });
       shown = shown === null ? null : '';
@@ -350,7 +357,7 @@ function create({ vscode, front, service, say = () => {}, isOpen }) {
        conversation host keeps them (src/supervisors/window.js). */
     if (msg.type === 'tick' && typeof msg.key === 'string') {
       const r = await svc.panel.tick(me, msg.key, msg.on === true);
-      if (r && (r.outcome === 'full' || r.outcome === 'failed')) vscode.window.showInformationMessage(`Not ticked: ${r.reason}.`);
+      if (r && (r.outcome === 'full' || r.outcome === 'failed')) noticeTime.info(vscode, `Not ticked: ${r.reason}.`);
     } else if (msg.type === 'group' && typeof msg.key === 'string') {
       const g = cur.groups.find((x) => x.key === msg.key);
       const free = g ? g.rows.filter((r) => !r.supervisor) : [];
@@ -360,7 +367,7 @@ function create({ vscode, front, service, say = () => {}, isOpen }) {
     /* Select all ticks the rows listed, which are the open ones. */
     else if (msg.type === 'selectAll') {
       const r = await svc.panel.selectAll(me, rows.filter((x) => !x.supervisor).map((x) => x.key));
-      if (r && r.outcome === 'full') vscode.window.showInformationMessage(`${r.left} not ticked: ${r.reason}.`);
+      if (r && r.outcome === 'full') noticeTime.info(vscode, `${r.left} not ticked: ${r.reason}.`);
     }
     else if (msg.type === 'clear') await svc.panel.clear(me);
     else if (msg.type === 'untickClosed') await svc.panel.untickClosed(me);
@@ -373,8 +380,8 @@ function create({ vscode, front, service, say = () => {}, isOpen }) {
         + (row.lead ? `It is led by "${row.lead.name}" now; that one becomes an observer.` : 'No supervisor leads it now.'), { modal: true }, take);
       if (pick === take) {
         const r = await svc.panel.leadFromHere(me, msg.key);
-        if (r && r.outcome === 'pending') vscode.window.showInformationMessage(`"${row.lead ? row.lead.name : 'Its lead'}" hands "${title}" over first; the lead changes once its note is sent, or in 10 minutes.`);
-        else if (r && r.outcome === 'refused') vscode.window.showWarningMessage(`"${front2}" was not made the lead of "${title}": ${r.reason}.`);
+        if (r && r.outcome === 'pending') noticeTime.info(vscode, `"${row.lead ? row.lead.name : 'Its lead'}" hands "${title}" over first; the lead changes once its note is sent, or in 10 minutes.`);
+        else if (r && r.outcome === 'refused') noticeTime.warning(vscode, `"${front2}" was not made the lead of "${title}": ${r.reason}.`);
       }
     }
     shown = shown === null ? null : '';

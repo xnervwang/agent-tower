@@ -664,7 +664,7 @@ function start(context, log, gate, channel, core) {
   /* Whether a Claude Code or Codex conversation can be a supervisor here: the token mode does not unload the work plan
      plugin, which gives a supervisor its tools and its list each turn, as Claude Code Plus lists one; for Codex, as
      Codex Plus lists one, also while the work plan is on and Codex loads this copy of the plugin (nothing on the row
-     above the plan). OpenCode's plugin gives its tools in every mode, as OpenCode Agent Plus lists it. */
+     above the plan). OpenCode's plugin gives its tools in every mode, so an OpenCode conversation is listed in every mode. */
   const supervisesWith = (engine) => {
     try {
       if (engine === 'opencode') return true;
