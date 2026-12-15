@@ -117,7 +117,12 @@ test("a plan Codex proposes is a card of its Markdown, and a review's start a li
   assert.deepEqual([rows[0].otherKind, rows[0].state], ['exitedReviewMode', 'done']);
   assert.equal(rows[1].text, '# Dry run\n\n1. Add a flag.');
   assert.match(PAGE, /if \(style === 'plan'\) \{ createPlan\(entry\); return; \}\n\s+if \(style === 'review'\) \{ createReview\(entry\); return; \}/, "a Codex page, which has no new look, draws the plan's card");
-  assert.match(PAGE, /if \(style === 'plan' && NEW_LOOK\) \{ entry\.planHidden = true;/, "a new-look page leaves Claude Code's plan to its call's row");
+  assert.match(PAGE, /if \(style === 'plan' && NEW_LOOK && AGENT === 'Claude Code'\) \{ entry\.planHidden = true; entry\.el = el\('div', 'plan-held'\);/,
+    "only a Claude Code page leaves the plan to its call's row, and its stand-in is no plan card: a Codex plan is a card on any page, the new look's too");
+  assert.doesNotMatch(PAGE, /entry\.planHidden = true; entry\.el = el\('div', 'plan-card/, 'the stand-in is not taken for a card');
+  assert.match(PAGE, /entry\.label = el\('span', 'plan-title'\);/, 'the card has its title');
+  assert.match(PAGE, /put\(entry\.label, AGENT === 'Claude Code' && NEW_LOOK \? `Claude’s plan\$\{heading \? ` \$\{heading\.replace\(\/\^Plan:\\s\*\/i, ''\)\.trim\(\)\}` : ''\}` : h\.title\);/,
+    'which says Plan, O.planHead, on any page but a Claude Code one');
   assert.match(PAGE, /if \(entry\.plan\) \{ fillPlan\(entry, item\); return; \}\n\s+if \(entry\.review\) \{ fillReview\(entry, item\); return; \}/);
   assert.match(PAGE, /entry\.body = el\('div', 'md plan-md'\);/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: \(entry\.item && entry\.item\.text\) \|\| '' \}\);/, 'the copy button copies the plan');

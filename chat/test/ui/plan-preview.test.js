@@ -196,8 +196,8 @@ test("the plan's call is one row on the chat page, the plan's title opening its 
   const long = `# ${'word '.repeat(30).trim()}`;
   const { title, whole } = P.planRowTitle(long);
   assert.ok(title.endsWith('…') && [...title].length <= P.PLAN_ROW_MAX && whole === 'word '.repeat(30).trim(), 'cut at a word, the whole title kept for the tip');
-  assert.match(CHAT, /if \(style === 'plan' && NEW_LOOK\) \{ entry\.planHidden = true; entry\.el = el\('div', 'plan-card tl'\); entry\.el\.hidden = true; return; \}/,
-    'the plan the engine puts beside its call takes no room of its own');
+  assert.match(CHAT, /if \(style === 'plan' && NEW_LOOK && AGENT === 'Claude Code'\) \{ entry\.planHidden = true; entry\.el = el\('div', 'plan-held'\); entry\.el\.hidden = true; return; \}/,
+    'the plan the engine puts beside its call takes no room of its own, on a Claude Code page');
   assert.match(CHAT, /if \(NEW_LOOK\) \{ paintAskLine\(entry, req, decided\); return; \}/, 'nor does it show in its request');
   assert.match(CHAT, /if \(!plan\.trim\(\) && !file\) return \{ name: 'Plan mode', summary: '', planLink: null \};/, 'a call whose plan is not known is "Plan mode"');
   assert.match(CHAT, /if \(title\) return \{ name: 'Claude’s plan', summary: title, planLink: \{ to: 'tab', tip: title === whole \? '' : whole \} \};/);
