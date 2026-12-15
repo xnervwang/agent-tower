@@ -34,6 +34,9 @@ const COPIED = Object.freeze([
   'chat/src/host/source-id.js',
   /* A record's history without the events that come while it is read (host.js makeRecord). */
   'chat/src/host/history-from.js',
+  /* Whose turn a record's events show (host.js makeRecord), and the chat page's reading of a message it uses. */
+  'chat/src/host/turn-owner.js',
+  'chat/src/ui/view-model.js',
   /* The host's modules (modules.js): the supervisors and the messages between conversations. */
   'src/supervisors',
   'src/source-ids.js',

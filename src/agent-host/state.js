@@ -11,10 +11,12 @@
  *
  *   { format: 1, instanceId, pid, version, protocol, startedAt, at,
  *     conversations: { "<engine>:<id>": { engine, id, state, waitingFor?, pending?, title, cwd, attached,
- *                                         lastActiveAt, lastReplyAt? } } }
+ *                                         lastActiveAt, lastReplyAt?, lastTurnByUser? } } }
  *
  * `state` is 'working', 'waiting' (on a permission request or a question: waitingFor { kind, tool }), 'background'
  * (the turn is over and background work goes on, listed in pending) or 'stopped'.
+ * `lastTurnByUser` is false, and only then given, when the turn that ended last had no message from the user and one
+ * from another conversation or a notice (chat/src/host/turn-owner.js).
  */
 const fs = require('fs');
 const path = require('path');

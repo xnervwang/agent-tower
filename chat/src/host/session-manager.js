@@ -18,8 +18,8 @@
  * turnStart, as Codex sends it, counts in that turn. A turn that answered with quiet replies only (a dash or [[quiet]],
  * with no tool call) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
  */
-const { supervisorOf, senderOf, taskNoticeOf, isQuietReply } = require('../ui/view-model');
-const { isNotice } = require('../notices');
+const { supervisorOf, senderOf, isQuietReply } = require('../ui/view-model');
+const { createTurnOwner } = require('./turn-owner');
 const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
@@ -32,8 +32,6 @@ const MAX_ENDED = 20;
 /* How many subagents that ended a conversation remembers, so that a late step of one does not start it again. */
 const MAX_OVER = 200;
 const MAX_TEXT = 4000;
-/* The message a Codex wake-up sends (src/engines/codex/wakeup.js): its timer's, not the user's. */
-const WAKEUP_HEAD = '[Wake-up set in this conversation:';
 
 const validId = (id) => typeof id === 'string' && SESSION_ID.test(id);
 const text = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -269,24 +267,19 @@ function createSessionManager(deps) {
       case 'turnStart':
         endWaitAfterTurn(e);
         e.state = 'working'; e.lastActiveAt = at; e.reply = ''; e.loud = false;
-        if (e.early) e.early = false; else { e.turnUser = false; e.turnPeer = false; }
+        e.owner.event(ev);
         break;
       case 'userMessage': {
-        if (ev.synthetic === true) {
-          if (ev.origin === 'scheduled' || ev.origin === 'peer') e.turnPeer = true;
-          return;
-        }
+        if (ev.synthetic === true) { e.owner.event(ev); return; }
         endWaitAfterTurn(e);
-        /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
-        if (e.state === 'stopped' && !e.early) { e.early = true; e.turnUser = false; e.turnPeer = false; }
+        /* Whose message it is (turn-owner.js); a message that comes before its turn starts, as Codex sends it, belongs
+           to the turn that starts next. */
+        const owner = e.owner.event(ev, { stopped: e.state === 'stopped' });
         /* Claude Code's word to the model that a background task ended: the turn it starts stays the user's. */
-        if (taskNoticeOf(ev.text)) { e.lastActiveAt = at; break; }
+        if (owner === 'task') { e.lastActiveAt = at; break; }
         const peer = senderOf(ev.text);
-        /* A wake-up's message is its timer's: the turn it starts is nobody's, as one a notice starts (Codex Plus). */
-        const woke = typeof ev.text === 'string' && ev.text.startsWith(WAKEUP_HEAD);
-        const notice = !peer && (woke || (!supervisorOf(ev.text) && isNotice(ev.text)));
-        if (peer || notice) e.turnPeer = true;
-        else { e.lastUserAt = at; e.turnUser = true; }
+        const notice = owner === 'other' && !peer;
+        if (owner === 'user') e.lastUserAt = at;
         e.lastActiveAt = at;
         if (!e.title && !notice && typeof ev.text === 'string') {
           /* The title skips the first line of a supervisor's message, which names the supervisor, and of a message
@@ -323,10 +316,11 @@ function createSessionManager(deps) {
         break;
       case 'turnEnd':
         e.asking.clear(); e.waitingTool = ''; e.waitingKind = '';
-        e.state = 'stopped'; e.lastActiveAt = at; e.early = false; e.afterTurn = false;
+        e.state = 'stopped'; e.lastActiveAt = at; e.afterTurn = false;
+        e.owner.event(ev);
         /* A question the reply left and nobody has answered: the conversation waits for it with no turn running. */
         if (ev.waitingFor === 'question') { e.state = 'waiting'; e.waitingKind = 'question'; e.waitingTool = 'question'; e.afterTurn = true; }
-        e.lastTurnByUser = !(e.turnPeer && !e.turnUser);
+        e.lastTurnByUser = e.owner.byUser();
         if (ev.reason !== 'aborted' && !(e.reply && !e.loud && isQuietReply(e.reply))) { e.lastReplyAt = at; e.unseen = !looking(e.id); }
         break;
       case 'title':
@@ -436,7 +430,7 @@ function createSessionManager(deps) {
         title: typeof info.title === 'string' ? info.title : '',
         lastUserAt: num(info.lastUserAt), lastReplyAt: num(info.lastReplyAt),
         lastActiveAt: num(info.lastActiveAt) || num(info.createdAt) || now(),
-        lastTurnByUser: true, turnUser: false, turnPeer: false, early: false, reply: '', loud: false,
+        lastTurnByUser: true, owner: createTurnOwner(), reply: '', loud: false,
         afterTurn: false,
         unsub: () => {},
       };

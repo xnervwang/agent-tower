@@ -120,6 +120,7 @@ const { createWindowActions } = require('./window-actions');
 const { KINDS: WAIT_KINDS } = require('../wait-reason');
 const { familyToLetGo } = require('./unshown');
 const { historyFrom } = require('../../chat/src/host/history-from');
+const { createTurnOwner } = require('../../chat/src/host/turn-owner');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -344,6 +345,9 @@ function createHost(deps) {
     /* When its last reply landed, so that a window's list marks a reply that came with no page of it unread at once. */
     const replied = Number(rec.conv.lastReplyAt) || 0;
     if (replied > 0) row.lastReplyAt = replied;
+    /* A turn a message from another conversation or a notice started, with nothing from the user, so that a window
+       does not tell the user of its reply (src/attention.js). */
+    if (rec.lastTurnByUser === false) row.lastTurnByUser = false;
     if (row.state === 'waiting') row.waitingFor = waitingOf(rec.conv);
     if (rec.pending && rec.pending.length) row.pending = rec.pending;
     else if (rec.background.size) row.pending = [...rec.background.values()];
@@ -419,6 +423,8 @@ function createHost(deps) {
     const seq = rec.ring.push(ev);
     rec.journal.append(seq, ev);
     if (ev.type === 'turnEnd') for (const fn of rec.endWaiters.splice(0)) fn(ev);
+    rec.owner.event(ev);
+    if (ev.type === 'turnEnd') rec.lastTurnByUser = rec.owner.byUser();
     rec.lastActiveAt = now();
     track(rec, ev);
     const snap = freshSnap(rec);
@@ -452,7 +458,11 @@ function createHost(deps) {
       writer = journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
     }
     const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(), over: new Set(),
-      pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {} };
+      pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {}, owner: createTurnOwner() };
+    /* Whose its latest turn is, from its history and the events an earlier host took, as a chat page tells it. */
+    for (const ev of base) rec.owner.event(ev);
+    if (saved) for (const x of saved.events) rec.owner.event(x.ev);
+    rec.lastTurnByUser = rec.owner.byUser();
     /* What the history says still runs counts as background work until an event says otherwise. */
     for (const ev of base) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) track(rec, ev);
     if (saved) for (const x of saved.events) if (x.ev && (x.ev.type === 'background' || x.ev.type === 'subagent' || x.ev.type === 'pending')) track(rec, x.ev);

@@ -90,7 +90,9 @@ module.exports = async ({ eq, root, tmp }) => {
   const logged = [];
   const temporary = { supported: () => true, registered: (id) => id === TEMP, answered() {} };
   registerAll({ vscode, core, backend, manager, open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '',
-    folders: () => ['/w'], log: (l) => logged.push(l), env: {}, home, temporary: () => temporary });
+    folders: () => ['/w'], log: (l) => logged.push(l), env: {}, home, temporary: () => temporary,
+    /* The conversation host runs RECENT with no page here, and its last turn a message from another conversation started. */
+    hosted: async (e) => (e === 'codex' ? [{ id: RECENT, state: 'stopped', lastReplyAt: t0 - MIN, lastTurnByUser: false }] : []) });
   const codex = registered.find((s) => s.id === 'codex');
   const claude = registered.find((s) => s.id === 'claude-code');
   let changes = 0;
@@ -114,6 +116,8 @@ module.exports = async ({ eq, root, tmp }) => {
   eq([shape(PLANNED), by.has(OLD), by.has(CHILD)], [[false, 'stopped'], false, false],
     'an older one is listed stopped only while it keeps a plan file, and a sub-agent is not listed');
   eq(by.get(RECENT) && [by.get(RECENT).title, by.get(RECENT).cwd], ['Ran in a terminal', '/w'], 'a listed one carries its title and folder');
+  eq([by.get(RECENT) && by.get(RECENT).lastTurnByUser, by.get(RECENT) && by.get(RECENT).lastReplyAt, by.get(ELSEWHERE) && by.get(ELSEWHERE).lastTurnByUser],
+    [false, t0 - MIN, undefined], "one the conversation host runs carries its last reply and that its last turn was not the user's, so that its reply is not announced as the user's");
   const cc = new Map((await claude.listConversations()).map((c) => [c.sessionId, c]));
   eq([cc.has(CC), cc.get(CC_PLANNED) && cc.get(CC_PLANNED).running], [false, false], "Claude Code's are listed as before: a stopped one only with a plan file");
 
