@@ -94,6 +94,8 @@ const firstTitle = require('./first-title');
 const { stopChild } = require('./subagent-stop');
 const { effortAfterPick } = require('./effort-pick');
 const { notLoaded } = require('./unstarted');
+const { filesOf, legacyFilesOf } = require('./edit-files');
+const permissionPicks = require('./permission-picks');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -116,6 +118,9 @@ const PROFILE_SANDBOX = Object.freeze({
   ':danger-full-access': { type: 'dangerFullAccess' },
 });
 const COMMANDS = Object.freeze([{ name: 'compact', description: 'Summarize the conversation to free context' }]);
+const COMPACT_IN_TURN = 'Wait for the turn to end before compacting the conversation.';
+/* What a caller may say started a turn (TurnStartParams.turnTrigger), such as implement_todo. */
+const TRIGGER = /^[a-z][a-z0-9_]{0,63}$/;
 /* Offered in a git repository, and in a folder of a project (review-init.js), as Codex's panel offers them. */
 const REVIEW_COMMAND = Object.freeze({ name: 'review', description: 'Review uncommitted changes or compare against a branch' });
 const INIT_COMMAND = Object.freeze({ name: 'init', description: 'Create an AGENTS.md file with instructions for Codex' });
@@ -386,6 +391,18 @@ function createConversation(opts) {
   let mode = modeOf(policy);
   /* The mode's settings for each turn/start, where the app-server cannot keep them in the conversation's settings. */
   let turnSettings = null;
+  /* Codex's permission profiles, requirements and config.toml for the conversation's folder (permission-picks.js), read
+     once it opens and again after the model or the folder changes, or null where Codex lists no profiles. */
+  let picks = null;
+  const menuNow = () => (picks ? permissionPicks.menuOf({ ...picks, model }) : null);
+  /* The mode's value in the menu, as Codex's panel shows it: a profile of config.toml's own by its id, and settings of
+     no mode on one of Codex's built-in profiles Managed. */
+  function modeNow() {
+    const prof = policy && typeof policy.profile === 'string' ? policy.profile : '';
+    if (prof && !prof.startsWith(':')) return `profile:${prof}`;
+    if (mode === 'custom' && prof && picks) return 'managed';
+    return mode || '';
+  }
   /* The collaboration mode, 'plan' or 'default', and whether the next turn is the first after plan mode. */
   let collab = opts.collaborationMode && opts.collaborationMode.mode === 'plan' ? 'plan' : 'default';
   let leftPlan = false;
@@ -1118,12 +1135,18 @@ function createConversation(opts) {
     if (disposed) return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The conversation is closed' } };
     /* No folder: nothing reaches Codex, nor the page's log (no-folder.js). */
     if (opts.noFolder) return folderRefusal(now());
-    if (/^\/compact\s*$/.test(String(text || ''))) return compact();
+    /* As Codex's panel, the conversation is not compacted while a turn runs. */
+    if (/^\/compact\s*$/.test(String(text || ''))) {
+      if (turnId || starting) return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'badRequest', message: COMPACT_IN_TURN } };
+      return compact();
+    }
     const command = /^\/(review|init)(?:\s+([\s\S]*))?$/.exec(String(text || '').trim());
     if (command && command[1] === 'review' && review.inRepository(thread.cwd)) return runReview(command[2] || '');
     if (command && command[1] === 'init' && !command[2] && commandList().some((c) => c.name === 'init')) return runInit();
     const input = inputOf(text, extra);
     const more = contextOf(extra);
+    /* What started the turn, given by the caller (a TODO's CodeLens gives implement_todo): only on a turn it starts. */
+    const trigger = extra && !Array.isArray(extra) && typeof extra.turnTrigger === 'string' && TRIGGER.test(extra.turnTrigger) ? { turnTrigger: extra.turnTrigger } : {};
     asksOpen = false;
     /* The user's message answers the suggestion of Approve for me, as far as holding automatic turns goes. */
     nudgeOpen = false;
@@ -1133,11 +1156,11 @@ function createConversation(opts) {
     const shown = { type: 'userMessage', ...goalShown(text), at: lastUserAt, ...(attachments.length ? { attachments } : {}) };
     const give = () => { noteEchoed(clientId); emit(shown); };
     /* A notice's turn is starting: the message goes after it rather than racing it for the thread. */
-    if (noticeText !== null && !turnId) return new Promise((resolve) => queued.push({ input, more, resolve, clientId, shown }));
+    if (noticeText !== null && !turnId) return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId, shown }));
     if (turnId && followUpOf(extra) === 'queue') {
       const inQueue = codexQueue ? await enqueue(input, clientId) : null;
       if (inQueue) return inQueue.done;
-      if (turnId) return new Promise((resolve) => queued.push({ input, more, resolve, clientId, shown }));
+      if (turnId) return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId, shown }));
     }
     if (!turnId) modelChangeRow();
     give();
@@ -1157,10 +1180,10 @@ function createConversation(opts) {
         /* As Codex's panel does with a message Codex will not steer, it is queued. */
         const inQueue = turnId && codexQueue ? await enqueue(input, clientId) : null;
         if (inQueue) return inQueue.done;
-        if (turnId) return new Promise((resolve) => queued.push({ input, more, resolve, clientId }));
+        if (turnId) return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId }));
       }
     }
-    return startTurn(input, more, clientId);
+    return startTurn(input, { ...more, ...trigger }, clientId);
   }
 
   /* A row of the engine's own in the timeline, saying what a command did. */
@@ -1416,11 +1439,12 @@ function createConversation(opts) {
         const item = items.get(String(p.itemId || p.callId || ''));
         const paths = legacy ? Object.keys(p.fileChanges || {}) : ((item && item.changes) || []).map((c) => c.path);
         const diff = !legacy && item && item.changes && item.changes.length === 1 ? diffOfChange(item.changes[0], readFile) : null;
-        /* Codex may ask to write anywhere under a folder for the rest of the conversation (grantRoot). */
-        const root = !legacy && p.grantRoot ? `Codex asks to change any file under ${p.grantRoot} for the rest of the conversation.` : '';
-        const detail = [p.reason ? String(p.reason) : '', root].filter(Boolean).join('\n');
+        /* Each file as Codex's panel lists it on the card: its path, the lines it adds and removes, and its diff, or that
+           it is too large to preview. Like that card, this one says nothing of the reason Codex gives or of a folder it
+           asks to write under for the rest of the conversation (grantRoot). */
+        const files = legacy ? legacyFilesOf(p.fileChanges) : filesOf(item && item.changes);
         const request = { kind: 'edit', tool: 'apply_patch', summary: paths.length ? `Edit ${paths.join(', ')}` : 'Edit files', ...(paths[0] ? { path: paths[0] } : {}),
-          ...(detail ? { detail } : {}), ...(diff ? { diff } : {}), ...permissionWords('edit', { count: paths.length }, from) };
+          ...(diff ? { diff } : {}), ...(files.length ? { files } : {}), ...permissionWords('edit', { count: paths.length }, from) };
         /* The same four answers as a command's: denying can let Codex carry on or stop the turn. */
         const choices = legacy ? null : fileChoicesOf();
         if (choices) request.choices = choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) }));
@@ -1474,8 +1498,12 @@ function createConversation(opts) {
         /* A server asking the user to open a page: Codex's panel's Action required card, answered Open link or Not now. */
         const approval = mcpApprovalOf(p) || urlRequestOf(p);
         if (approval) {
-          add({ kind: 'permission', tool: approval.tool, choices: approval.choices, mcp: true, ...(approval.waitKind ? { waitKind: approval.waitKind } : {}), answerFor: approval.answerFor },
-            { type: 'permission', requestId: key, request: approval.request });
+          /* One with a countdown in its _meta is declined when the time is up, as Codex's panel declines any
+             elicitation that has one, and does not make the conversation wait. */
+          const countdown = questionWaitOf(method, p);
+          const timed = countdown.timeout ? { blocking: false, timeout: countdown.timeout } : {};
+          add({ kind: 'permission', tool: approval.tool, choices: approval.choices, mcp: true, ...(approval.waitKind ? { waitKind: approval.waitKind } : {}), answerFor: approval.answerFor, ...timed },
+            { type: 'permission', requestId: key, request: approval.request, ...(countdown.timeout ? { blocking: false, autoResolveMs: countdown.autoResolveMs } : {}) });
           return;
         }
         const form = p.mode !== 'url';
@@ -1522,6 +1550,7 @@ function createConversation(opts) {
     pending.delete(key);
     p.resolve(p.timeout.answer);
     refreshWaiting();
+    if (p.kind === 'permission') { emit({ type: 'permissionSettled', requestId: key, decision: 'deny', timedOut: true }); return; }
     const words = answerWordsOf(p, p.timeout.answer);
     emit({ type: 'questionSettled', requestId: key, action: p.timeout.action, timedOut: true, ...(words ? { answer: words } : {}) });
   }
@@ -1594,7 +1623,7 @@ function createConversation(opts) {
     /* Codex's own panel, or another client, or this conversation, changed the conversation's settings. */
     if (method === 'thread/settings/updated') {
       const t = p.threadSettings && typeof p.threadSettings === 'object' ? p.threadSettings : {};
-      if (typeof t.cwd === 'string' && t.cwd) thread.cwd = t.cwd;
+      if (typeof t.cwd === 'string' && t.cwd && t.cwd !== thread.cwd) { thread.cwd = t.cwd; loadPicks(); }
       const m = typeof t.model === 'string' ? modelIdOf(t.model) : model;
       const e = typeof t.effort === 'string' ? t.effort : effort;
       let changed = m !== model || e !== effort;
@@ -1627,12 +1656,30 @@ function createConversation(opts) {
         values: efforts.map((e) => ({ value: String(e.reasoningEffort), name: String(e.reasoningEffort), ...(e.description ? { description: e.description } : {}) })) });
     }
     /* Custom is offered while it is the conversation's mode, saying what its settings are; Ask for approval says when
-       Codex runs the conversation read only, as config.toml gives a conversation started elsewhere. */
+       Codex runs the conversation read only, as config.toml gives a conversation started elsewhere. With Codex's
+       permission profiles and requirements read (permission-picks.js), the menu is the one Codex's panel gives: a
+       profile of config.toml's own is a value `profile:<id>` of kind 'profile', a choice the requirements or config.toml
+       rule out has `disabledBy` ('requirements' or 'config'), and Managed (kind 'managed') is the only one when they
+       leave no other. Custom's `autoReview` says that its settings have Codex's reviewer approve for the user. */
     const own = policyWords(policy);
     const readOnly = mode === 'ask' && policy && policy.sandbox && policy.sandbox.type === 'readOnly';
-    const values = MODES.map((m) => (m.value === 'ask' && readOnly ? { ...m, description: `${m.description}. Codex runs this conversation read only now; choose it to let Codex edit the workspace` } : { ...m }));
-    if (mode === 'custom') values.push({ ...CUSTOM, ...(own ? { description: `${CUSTOM.description}: ${own}` } : {}) });
-    out.push({ id: 'mode', name: 'Mode', value: mode || '', values });
+    const custom = { ...CUSTOM, ...(own ? { description: `${CUSTOM.description}: ${own}` } : {}) };
+    const modeValue = (m) => (m.value === 'ask' && readOnly ? { ...m, description: `${m.description}. Codex runs this conversation read only now; choose it to let Codex edit the workspace` } : { ...m });
+    const menu = menuNow();
+    const picked = modeNow();
+    const reviewed = picked === 'custom' && !!policy && autoReviewer(policy.approvalsReviewer) ? { autoReview: true } : {};
+    const managed = { ...permissionPicks.MANAGED, kind: 'managed' };
+    const values = !menu ? MODES.map(modeValue) : menu.entries.map((e) => {
+      const off = e.disabled ? { disabledBy: e.disabled } : {};
+      if (e.kind === 'mode') return { ...modeValue(MODES.find((m) => m.value === e.mode)), ...off };
+      if (e.kind === 'profile') return { value: `profile:${e.id}`, name: e.id, description: e.description, kind: 'profile', ...off };
+      if (e.kind === 'custom') return { ...custom, ...reviewed, ...off };
+      return managed;
+    });
+    if (picked === 'custom' && !values.some((v) => v.value === 'custom')) values.push({ ...custom, ...reviewed });
+    if (picked === 'managed' && !values.some((v) => v.value === 'managed')) values.push(managed);
+    if (picked.startsWith('profile:') && !values.some((v) => v.value === picked)) values.push({ value: picked, name: picked.slice(8), description: '', kind: 'profile' });
+    out.push({ id: 'mode', name: 'Mode', value: picked, values });
     const kinds = presets().filter((x) => x && (x.mode === 'plan' || x.mode === 'default'));
     if (kinds.some((x) => x.mode === 'plan')) {
       out.push({ id: 'collaborationMode', name: 'Plan mode', value: collab,
@@ -1664,7 +1711,9 @@ function createConversation(opts) {
      turn too. A conversation not sent a message yet gives its mode to the conversations started after it
      (opts.keepMode), as Codex's panel keeps the mode picked for a new conversation. */
   async function setMode(m) {
-    const want = MODE_SETTINGS[m];
+    const menu = menuNow();
+    /* Where the requirements allow only the read-only profile, Ask for approval runs with it, as Codex's panel's does. */
+    const want = m === 'ask' && menu && menu.readOnly ? { ...MODE_SETTINGS.ask, permissions: ':read-only' } : MODE_SETTINGS[m];
     if (!want) return false;
     const target = policyOfMode(m);
     if (!persisted && typeof opts.keepMode === 'function') { try { opts.keepMode(m); } catch (e) { log(`keeping the mode ${m}: ${e.message}`); } }
@@ -1691,6 +1740,36 @@ function createConversation(opts) {
     return true;
   }
 
+  /* Puts the conversation in permission profile `pid` of config.toml's own, as Codex's panel does: the profile alone,
+     whose settings Codex reports back. */
+  async function setProfile(pid) {
+    if (!pid || (policy && policy.profile === pid)) return false;
+    if (!settingsKept) return false;
+    try {
+      await (await live()).request('thread/settings/update', { threadId: id, permissions: pid });
+    } catch (e) {
+      if (!unknownMethod(e)) throw e;
+      settingsKept = false;
+      return false;
+    }
+    policy = { ...(policy || { approvalPolicy: 'on-request', sandbox: null, approvalsReviewer: 'user' }), profile: pid };
+    mode = modeOf(policy);
+    return true;
+  }
+
+  /* Reads the permission choices (permission-picks.js) and gives the page the menu; where the requirements make the
+     model run with automatic review, the conversation is moved to Approve for me, as Codex's panel moves it. */
+  function loadPicks() {
+    if (disposed) return;
+    Promise.resolve().then(live).then((s) => permissionPicks.readPicks(s, String(thread.cwd || ''), { now })).then(async (p) => {
+      if (disposed || !p) return;
+      picks = p;
+      const menu = menuNow();
+      if (menu.required && mode !== menu.required && MODE_SETTINGS[menu.required]) await setMode(menu.required).catch((e) => log(`codex mode ${menu.required} for ${id}: ${e.message}`));
+      emit({ type: 'options', options: options() });
+    }).catch((e) => log(`codex permission profiles for ${id}: ${e.message}`));
+  }
+
   async function setOption(optionId, value) {
     if (optionId === 'channel') {
       if (!value || value === channel) return;
@@ -1701,8 +1780,14 @@ function createConversation(opts) {
     } else if (optionId === 'effort') {
       effort = String(value || '');
       keepSettings();
-    } else if (optionId === 'mode' && MODE_SETTINGS[value]) {
-      if (!(await setMode(value))) return;
+    } else if (optionId === 'mode' && value === 'managed') {
+      /* Managed is what the configuration resolves to; there is nothing to set. */
+      return;
+    } else if (optionId === 'mode' && (MODE_SETTINGS[value] || /^profile:./.test(String(value || '')))) {
+      const menu = menuNow();
+      const listed = menu && menu.entries.find((e) => (e.kind === 'mode' && e.mode === value) || (e.kind === 'profile' && `profile:${e.id}` === value));
+      if (menu && (!listed || listed.disabled)) return;
+      if (!(await (MODE_SETTINGS[value] ? setMode(value) : setProfile(String(value).slice(8))))) return;
     } else if (optionId === 'collaborationMode' && presets().some((x) => x && x.mode === value)) {
       if (!(await setCollab(value))) return;
     } else return;
@@ -1737,6 +1822,10 @@ function createConversation(opts) {
       if (entry && model !== was) effort = effortAfterPick({ from: entryOf(was), effort, to: entry });
       keepSettings();
       emit({ type: 'options', options: options() });
+      const menu = menuNow();
+      if (menu && menu.required && mode !== menu.required && MODE_SETTINGS[menu.required]) {
+        setMode(menu.required).then(() => emit({ type: 'options', options: options() }), (e) => log(`codex mode ${menu.required} for ${id}: ${e.message}`));
+      }
     },
     getModel: () => (model ? `codex/${model}` : ''),
     /* The engine has listed Codex's models since the conversation opened: its options, the efforts among them, again. */
@@ -1751,11 +1840,13 @@ function createConversation(opts) {
     },
     options,
     setOption,
-    /* Whether Codex runs this conversation's tools without asking: in Full access, or in settings of its own that never
-       ask with full access; null while Codex has reported no settings. Approve for me asks Codex's reviewer. */
+    /* Whether Codex runs this conversation's tools without asking: an approval policy of never with full access, in
+       Full access or in settings or a profile of its own, whoever reviews approvals; null
+       while Codex has reported no settings. */
     runsUnasked() {
       if (!policy) return null;
-      return mode === 'full-access';
+      const full = (policy.sandbox && policy.sandbox.type === 'dangerFullAccess') || policy.profile === ':danger-full-access';
+      return policy.approvalPolicy === 'never' && !!full;
     },
     /* Whether Codex keeps a thread of the conversation: one opened from Codex's records, or one that has had a turn.
        A new one has none until its first message starts a turn, as a new tab of Codex's own extension has none. */
@@ -1797,6 +1888,7 @@ function createConversation(opts) {
         throw e;
       }
       const t = r && r.thread;
+      if (t && typeof t.path === 'string' && t.path) thread.path = t.path;
       const fork = await forkOf(s, t);
       const made = typeof opts.forkMade === 'function' && opts.forkMade();
       replay = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t)), t, made ? fork : null);
@@ -1806,6 +1898,14 @@ function createConversation(opts) {
     /* The commands Codex still runs after their turn, oldest first: { id (the call's item id), command, cwd,
        processId (Codex's id for stopBackground), startedMs, pid (only where Codex gives one) }; and the commands its
        sub-agents run, each also with `threadId` and `subagent` (its title). */
+    /* The commands Codex's unified exec runs in the running turn, started and not ended, oldest first: { id, command,
+       cwd, processId, startedMs }. */
+    turnCommands: () => [...commands.values()].filter((c) => c.unified)
+      .map((c) => ({ id: c.id, command: c.title, cwd: c.cwd, processId: c.processId, startedMs: c.startedMs })).sort((a, b) => a.startedMs - b.startedMs),
+    /* The conversation's rollout as Codex names it, or '' while it has named none. */
+    rolloutPath: () => String(thread.path || ''),
+    /* For permission-picks.js: reads Codex's permission profiles and requirements for the mode menu. */
+    _loadPicks: () => loadPicks(),
     backgroundWork: () => [...left.values()]
       .map((c) => ({ id: c.id, command: c.title, cwd: c.cwd, processId: c.processId, startedMs: c.startedMs, ...(c.pid ? { pid: c.pid } : {}) }))
       .concat(family ? family.list() : []).sort((a, b) => a.startedMs - b.startedMs),

@@ -1,0 +1,296 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Claude Code work a Codex conversation started (src/engines/codex/background.js): the `claude -p` workers and the
+ * `claude --bg` sessions, read from Claude Code's own records.
+ *
+ * Claude Code keeps a record of each of its running processes in <Claude Code folder>/sessions/<pid>.json, the list
+ * `claude agents` shows. A record counts only while the process holding its pid started at the time the record gives
+ * (procStart, in clock ticks after boot, as /proc's stat file has it), since pids are reused.
+ *
+ *   worker   a `claude -p`: a record whose entrypoint starts with `sdk-`, whose kind is not 'bg', and whose status is
+ *            not 'idle' (an idle one waits for input). It inherited the CODEX_THREAD_ID of the command that ran it, which
+ *            names the conversation.
+ *   session  a `claude --bg` session: a record of kind 'bg' with its job id (8 hex digits), busy while its status is
+ *            'busy' (a turn) or 'shell' (a command). It runs in a process Claude Code's daemon started beforehand, so it
+ *            inherits nothing from the command that launched it; the launch is read instead from the output of that
+ *            command in the conversation's rollout (launches()). Its state is <Claude Code folder>/jobs/<id>/state.json.
+ *
+ * A session the conversation started is told to it when it finishes, fails, is stopped, dies (its record says it runs
+ * and no process has been behind it for DEAD_AFTER_MS) or stops to wait for an answer (signature()); one the
+ * conversation stopped itself is not (stoppedBy()). noticeText() is the notice's text.
+ */
+const fs = require('fs');
+const path = require('path');
+const cp = require('child_process');
+const os = require('os');
+const { commandOf } = require('./detached-owner');
+
+const JOB_ID = /^[0-9a-f]{8}$/;
+const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NAME_MAX = 200;
+/* The `claude --bg` CLI's own words, at the start of a line: `backgrounded · <id>`, then hints naming the id again. */
+const ID_AFTER = /^[ \t]*backgrounded · (?:\x1b\[[0-9;]*m)*([0-9a-f]{8})(?![0-9a-f])/gm;
+const HINTS = ['open in this terminal', 'show recent output', 'stop this session'];
+const ID_IN_HINT = new RegExp('^(?:\\x1b\\[[0-9;]*m)*[ \\t]*claude (?:attach|logs|stop) ([0-9a-f]{8})[ \\t]+(?:'
+  + HINTS.join('|') + ')', 'gm');
+const BG_CMD = /\bclaude\b[^\n|;&]*?\s--bg(?=[\s"'=]|$)/;
+/* The first read of a rollout for launches covers this many bytes of its end; later reads, only what was appended. */
+const LAUNCH_TAIL = 8 << 20;
+/* Per rollout: the claude --bg calls remembered until their output is read, the job ids kept, and the exec sessions
+   whose later output is read too. */
+const MAX_CALLS = 500;
+const MAX_JOBS = 20;
+const MAX_SESSIONS = 200;
+/* What exec_command answers when its command is still running after yield_time_ms. Later write_stdin calls on that
+   session id read the rest of its output. */
+const STILL_RUNNING = /Process running with session ID (\d+)/g;
+/* How long a record may say "working" or "blocked" with no process behind it before the session counts as dead: the
+   daemon writes the record and its process record separately. */
+const DEAD_AFTER_MS = 2 * 60000;
+/* A session that is already over when first found is told only if it finished after the last look, give or take this
+   much. */
+const SEEN_SLACK_MS = 60000;
+const ENDED = new Set(['done', 'failed', 'stopped']);
+/* Longer fields are cut: the notice goes into the conversation's context. */
+const NOTICE_TEXT = 300;
+/* The end of a rollout searched for the command that stopped a session. */
+const STOP_BYTES = 2 << 20;
+/* `claude stop` waits up to 10 seconds for the daemon to confirm. */
+const STOP_MS = 30000;
+const ANSWER_MAX = 4096;
+
+const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
+const str = (v) => (typeof v === 'string' ? v : '');
+const time = (v) => { const t = typeof v === 'string' ? Date.parse(v) : NaN; return isFinite(t) ? t : 0; };
+const clip = (s, n = NOTICE_TEXT) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 3) + '...' : t; };
+
+/* The Claude Code folder of `env`: CLAUDE_CONFIG_DIR, else ~/.claude. */
+const claudeHomeOf = (env = process.env) => (env && env.CLAUDE_CONFIG_DIR) || path.join((env && env.HOME) || os.homedir(), '.claude');
+
+/*
+ * The records in `dir` (<Claude Code folder>/sessions) of processes alive in `all` (pid -> { start }, a reading of
+ * /proc), each { pid, kind, status, entrypoint, jobId, name, sessionId, startedAt }.
+ */
+function readRecords(dir, all) {
+  const out = [];
+  if (!dir || !all || !all.size) return out;
+  let names;
+  try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return out; }
+  for (const n of names) {
+    const d = readJson(path.join(dir, n));
+    if (!d || !Number.isInteger(d.pid)) continue;
+    const p = all.get(d.pid);
+    if (!p || p.state === 'Z' || p.state === 'X' || (typeof d.procStart === 'string' && d.procStart && String(p.start) !== d.procStart)) continue;
+    out.push({ pid: d.pid, kind: str(d.kind), status: str(d.status), entrypoint: str(d.entrypoint), jobId: str(d.jobId),
+      name: str(d.name).slice(0, NAME_MAX), sessionId: THREAD_ID.test(str(d.sessionId)) ? d.sessionId : '', startedAt: +d.startedAt > 0 ? +d.startedAt : 0 });
+  }
+  return out;
+}
+
+/* A `claude -p` worker's record names an entrypoint starting sdk-; an idle one is waiting for input. */
+const isWorker = (d) => /^sdk-/.test(d.entrypoint || '') && d.kind !== 'bg' && d.status !== 'idle';
+/* A `claude --bg` session with a turn or a command running. */
+const isBusyBg = (d) => d.kind === 'bg' && (d.status === 'busy' || d.status === 'shell') && JOB_ID.test(d.jobId);
+/* The job ids of the `claude --bg` sessions whose process is alive, busy or not. */
+const liveJobs = (records) => [...new Set(records.filter((d) => d.kind === 'bg' && JOB_ID.test(d.jobId)).map((d) => d.jobId))];
+
+/* The text of a tool output as a rollout stores it: a string, or { content } with a string or a list of parts. */
+function outputText(o) {
+  if (typeof o === 'string') return o;
+  const c = o && o.content;
+  if (typeof c === 'string') return c;
+  return Array.isArray(c) ? c.map((x) => (x && typeof x.text === 'string' ? x.text : '')).join('') : '';
+}
+
+/*
+ * The job ids of the `claude --bg` sessions the commands in a rollout launched, read on from where the last call left
+ * off (`cache`, by file). A launch counts only in the output of a command that ran `claude … --bg`: a command that
+ * printed an older launch back, a grep of a log say, leaves the very same line. When such a command is still running as
+ * exec_command answers, a launch in its later write_stdin output counts as well.
+ */
+function launches(file, cache) {
+  let st;
+  try { st = fs.statSync(file); } catch (_) { cache.delete(file); return new Set(); }
+  let c = cache.get(file);
+  if (!c || st.size < c.pos) {
+    c = { pos: Math.max(0, st.size - LAUNCH_TAIL), calls: new Set(), sessions: new Set(), jobs: new Set(), mid: st.size > LAUNCH_TAIL };
+    cache.set(file, c);
+  }
+  if (st.size - c.pos > LAUNCH_TAIL) { c.pos = st.size - LAUNCH_TAIL; c.mid = true; }
+  if (st.size <= c.pos) return c.jobs;
+  let buf;
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    buf = Buffer.alloc(st.size - c.pos);
+    fs.readSync(fd, buf, 0, buf.length, c.pos);
+  } catch (_) { return c.jobs; } finally { if (fd !== undefined) { try { fs.closeSync(fd); } catch (_) { /* closed */ } } }
+  let from = 0;
+  if (c.mid) { from = buf.indexOf(0x0a) + 1; c.mid = false; if (from === 0) return c.jobs; }
+  const end = buf.lastIndexOf(0x0a);
+  if (end < from) return c.jobs;
+  c.pos += end + 1;
+  for (const line of buf.toString('utf8', from, end).split('\n')) {
+    const call = line.includes('"function_call"') && line.includes('--bg');
+    const poll = !call && c.sessions.size > 0 && line.includes('"function_call"') && line.includes('write_stdin');
+    const out = !call && !poll && line.includes('function_call_output') && (line.includes('backgrounded') || line.includes('claude attach')
+      || line.includes('claude logs') || line.includes('claude stop') || line.includes('Process running with session ID'));
+    if (!call && !poll && !out) continue;
+    let row;
+    try { row = JSON.parse(line); } catch (_) { continue; }
+    const p = row && row.payload;
+    if (!p || !p.call_id) continue;
+    if (call && p.type === 'function_call' && BG_CMD.test(commandOf(p.arguments))) {
+      c.calls.add(p.call_id);
+      if (c.calls.size > MAX_CALLS) c.calls.delete(c.calls.values().next().value);
+    } else if (poll && p.type === 'function_call' && p.name === 'write_stdin') {
+      let a = null;
+      try { a = JSON.parse(p.arguments); } catch (_) { /* not ours */ }
+      if (a && c.sessions.has(String(a.session_id))) {
+        c.calls.add(p.call_id);
+        if (c.calls.size > MAX_CALLS) c.calls.delete(c.calls.values().next().value);
+      }
+    } else if (out && p.type === 'function_call_output' && c.calls.has(p.call_id)) {
+      const text = outputText(p.output);
+      STILL_RUNNING.lastIndex = 0;
+      for (const m of text.matchAll(STILL_RUNNING)) c.sessions.add(m[1]);
+      while (c.sessions.size > MAX_SESSIONS) c.sessions.delete(c.sessions.values().next().value);
+      for (const re of [ID_AFTER, ID_IN_HINT]) {
+        re.lastIndex = 0;
+        for (const m of text.matchAll(re)) c.jobs.add(m[1]);
+      }
+      while (c.jobs.size > MAX_JOBS) c.jobs.delete(c.jobs.values().next().value);
+    }
+  }
+  return c.jobs;
+}
+
+/* The job ids under <Claude Code folder>/jobs, or []. */
+function jobIds(jobsDir) {
+  try { return fs.readdirSync(jobsDir).filter((n) => JOB_ID.test(n)); } catch (_) { return []; }
+}
+
+/* A session's state.json, read again only when the file has changed (`cache`, by file), as { state, name, detail,
+   needs, result, updatedAt, endedAt, startedAt }, or null. */
+function jobState(jobsDir, id, cache) {
+  const file = path.join(jobsDir, id, 'state.json');
+  let st;
+  try { st = fs.statSync(file); } catch (_) { cache.delete(file); return null; }
+  const was = cache.get(file);
+  if (was && was.mtimeMs === st.mtimeMs && was.size === st.size) return was.entry;
+  const d = readJson(file);
+  if (!d || typeof d !== 'object') return was ? was.entry : null;
+  const result = d.output && typeof d.output === 'object' ? d.output.result : d.output;
+  const entry = { state: str(d.state), name: str(d.name), detail: str(d.detail), needs: str(d.needs), result: str(result),
+    updatedAt: time(d.updatedAt), endedAt: time(d.lastTerminalAt) || time(d.firstTerminalAt), startedAt: time(d.createdAt) };
+  cache.set(file, { mtimeMs: st.mtimeMs, size: st.size, entry });
+  return entry;
+}
+
+/* A key for what to tell of a session, '' for nothing: an end, waiting for an answer while its process is alive, or a
+   record that says it runs with no process behind it for DEAD_AFTER_MS. */
+function signature(e, live, now) {
+  if (ENDED.has(e.state)) return `${e.state}@${e.endedAt}`;
+  if (live) return e.state === 'blocked' ? `blocked@${e.needs}` : '';
+  return now - (e.updatedAt || 0) > DEAD_AFTER_MS ? `died@${e.startedAt}` : '';
+}
+
+/* Whether one of the conversation's commands, in `lines` from the end of its rollout, stopped or removed session
+   `id`. */
+function stoppedBy(lines, id) {
+  const direct = new RegExp(`\\b(?:stop|rm)\\s+["']?${id}\\b`);
+  const loop = new RegExp(`\\bfor\\s+(\\w+)\\s+in\\s+[^;\\n]*\\b${id}\\b[\\s\\S]*?\\b(?:stop|rm)\\s+["']?\\$\\{?\\1\\b`);
+  for (const line of lines || []) {
+    if (line.indexOf('"function_call"') === -1 || line.indexOf(id) === -1) continue;
+    let row;
+    try { row = JSON.parse(line); } catch (_) { continue; }
+    const p = row && row.payload;
+    const c = p && p.type === 'function_call' ? commandOf(p.arguments) : '';
+    if (c.includes(id) && (direct.test(c) || loop.test(c))) return true;
+  }
+  return false;
+}
+
+/* The lines of the last STOP_BYTES of `file`, from a line's start, or []. */
+function tailLines(file, limit = STOP_BYTES) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
+    const from = Math.max(0, size - limit);
+    const buf = Buffer.alloc(size - from);
+    fs.readSync(fd, buf, 0, buf.length, from);
+    const text = buf.toString('utf8');
+    return (from ? text.slice(text.indexOf('\n') + 1) : text).split('\n');
+  } catch (_) { return []; } finally { if (fd !== undefined) { try { fs.closeSync(fd); } catch (_) { /* closed */ } } }
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+const when = (ms) => {
+  const d = new Date(ms);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+};
+
+function line(e) {
+  const at = e.endedAt > 0 ? ` at ${when(e.endedAt)}` : '';
+  const what = e.kind === 'done' ? `finished${at}${e.result ? '. Its result: ' + clip(e.result) : ''}`
+    : e.kind === 'failed' ? `failed${at}${e.detail ? ': ' + clip(e.detail) : ''}`
+      : e.kind === 'stopped' ? `was stopped${at}`
+        : e.kind === 'blocked' ? `is waiting for an answer${e.needs ? ': ' + clip(e.needs) : ''}`
+          : 'stopped running before it finished: its process is gone';
+  return `- ${e.name ? `"${clip(e.name, 80)}" ` : ''}(${e.job}) ${what}`;
+}
+
+/* The notice for `ends`, [{ job, kind, name, detail, needs, result, endedAt, goneAt }], after `head`, the words that
+   say who sent it: a notice reaches the model as a user message. */
+function noticeText(ends, head) {
+  const one = ends.length === 1;
+  const lines = ends.slice().sort((a, b) => (a.goneAt - b.goneAt) || String(a.job).localeCompare(String(b.job))).map(line);
+  return `${head} news of ${one ? 'a `claude --bg` session' : '`claude --bg` sessions'} `
+    + `this conversation started.\n${lines.join('\n')}\n\`claude logs <id>\` shows a session's output, and \`claude attach <id>\` `
+    + 'answers one that is waiting.';
+}
+
+/* True for a path that names Claude Code's program: `claude`, or a version under the native installer's
+   claude/versions folder. */
+const isClaude = (file) => !!file && (/^claude(\.exe)?$/i.test(path.basename(file))
+  || (path.basename(path.dirname(file)) === 'versions' && path.basename(path.dirname(path.dirname(file))) === 'claude'));
+
+/* Runs a program without a shell and with no input, resolving to { code, stdout, stderr }; code is null when it could
+   not start or was stopped at the time limit. */
+function runFile(file, args, { timeoutMs = STOP_MS } = {}) {
+  return new Promise((resolve) => {
+    let out = '', err = '', done = false, child;
+    const finish = (code, why) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve({ code, stdout: out, stderr: err || why || '' });
+    };
+    const timer = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch (_) { /* gone */ }
+      finish(null, `no answer within ${timeoutMs / 1000} s`);
+    }, timeoutMs);
+    try {
+      child = cp.spawn(file, args, { stdio: ['ignore', 'pipe', 'pipe'], cwd: os.homedir(), windowsHide: true });
+    } catch (e) { finish(null, (e && e.message) || String(e)); return; }
+    child.stdout.on('data', (b) => { if (out.length < ANSWER_MAX) out += b; });
+    child.stderr.on('data', (b) => { if (err.length < ANSWER_MAX) err += b; });
+    child.on('error', (e) => finish(null, (e && e.message) || String(e)));
+    child.on('close', (code) => finish(code));
+  });
+}
+
+/* True for a zero exit whose output is the one line `stopped <job>` or `removed <job>`. */
+function stopConfirmed(r, job) {
+  if (!r || r.code !== 0) return false;
+  const m = /^(?:stopped|removed) ([0-9a-f]{8})$/.exec(String(r.stdout || '').trim());
+  return !!m && m[1] === job;
+}
+
+module.exports = { claudeHomeOf, readRecords, isWorker, isBusyBg, liveJobs, launches, jobIds, jobState, signature, stoppedBy, tailLines, noticeText,
+  isClaude, runFile, stopConfirmed, JOB_ID, DEAD_AFTER_MS, SEEN_SLACK_MS, ENDED, LAUNCH_TAIL, STOP_MS };

@@ -341,7 +341,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
         const row = (await e.listSessions()).find((r) => r.id === L);
         eq([where, opened, count('thread/resume', W1), del, count('thread/delete', W2), row && row.elsewhere && row.elsewhere.map((p) => p.label), (recordOf(st, FP(10)) || {}).at],
           ['Agent Tower in another window', ['elsewhere', 'This conversation is open in Agent Tower in another window'], 0,
-            'Not deleted: it is open in Agent Tower in another window. Close it there first.', 0, ['Agent Tower in another VS Code window'], t],
+            'Not deleted: it is open in Agent Tower in another window. Close it there first.', 0, ['another VS Code window'], t],
           'after the machine slept, the window reading first writes its own record again and takes another window, whose record is as old as the sleep, for one that runs: its conversations are not opened, deleted or listed as free here');
         /* A beat later each window that runs has written its record again. */
         put(st, { pid: FP(5200), open: [W3], servers: [FP(5201)] }, t + 30000);

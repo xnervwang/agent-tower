@@ -87,13 +87,16 @@
  *                                unseen     true while Codex holds the conversation as marked unread
  *                                goal       its Goal, the objective cut to 240 characters, when it has one; a row listed
  *                                           for the first time waits a little for it
- *                                hover      lines for the row's hover, at most 6 of at most 200 characters, each saying
- *                                           what still runs for it: "A sub-agent is still running:", "A background
- *                                           command is still running:", "A command it detached is still running:" or
- *                                           "A codex exec it started is still running:", then its name or the first
- *                                           line of its command
- *                                leftRunning  { detached, codexExec }, for one not open in this window: how many
- *                                           commands it detached and `codex exec` runs it started still run
+ *                                hover      lines for the row's hover, at most 6 of at most 200 characters, one for
+ *                                           each kind of thing that still runs for it: "A
+ *                                           sub-agent is still running", "A background command is still running", "A
+ *                                           command it detached is still running", "A codex exec it started is still
+ *                                           running", "A claude -p worker it started is still running", "A claude --bg
+ *                                           session it started is still busy"
+ *                                leftRunning  { detached, codexExec, workers, sessions, commands }, for one not open
+ *                                           in this window: how many commands it detached, `codex exec` runs, `claude
+ *                                           -p` workers and `claude --bg` sessions it started still run, and commands
+ *                                           another Codex process still runs for it
  *                                named      true once Codex has named it, from its first message or by a rename;
  *                                           without it the title is the start of its first message
  *                                namedAt    when Codex last named it, epoch milliseconds: the time of its line in
@@ -562,8 +565,11 @@
  *   allowedDomains?: string[],
  *   blockedDomains?: string[],
  *   host?: string,
- *   outsideSandbox?: true
+ *   outsideSandbox?: true,
+ *   files?: Array<{ path: string, movePath?: string, kind: 'add' | 'delete' | 'update', added: number, removed: number, tooLarge?: true, patch?: string }>
  * }} PermissionRequest
+ * Codex's approval to edit files lists each file in `files`: its lines added and removed, and its git-style diff in `patch`
+ * unless it is past the preview limit (`tooLarge`).
  * `other` is any permission outside the four, such as fetching a web page or starting a subagent: `summary` names it and
  * `detail` carries its input.
  * `allowSession`, from Claude Code, says what the allowSession decision grants: `label` one line without a verb, such as
@@ -736,11 +742,13 @@
  *                    not required, and the answer gives it only when none of `<key>`'s answers was picked. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content. Codex's `blocking: false`
  *                    marks one the agent answers by itself when nobody does, after `autoResolveMs` when it says; the
- *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`. A
+ *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`; a
+ *                    Codex `permission` with `blocking: false` (an MCP approval or a page to open with a countdown) is
+ *                    declined so when `autoResolveMs` has passed, its `permissionSettled` carrying `timedOut: true`. A
  *                    Codex's `source` says which request a question came from: 'requestUserInput' (the model asking,
  *                    an MCP tool's approval among them) or 'elicitation' (an MCP server's form). One from
  *                    requestUserInput that waits for the user, answered with respondQuestion's cancel (Codex's panel's
- *                    × and Esc), stops the turn as a stop does; decline answers it with nothing.
+ *                    × and Esc), stops the turn as a stop does; decline answers it with nothing. A
  *                    `questionSettled` may carry the `answer` given, by property, for the page to write it again when
  *                    the conversation is opened anew (Codex's for the model's questions). Its `approval` marks one asking to approve an MCP tool's
  *                    call, `tool` named as Codex's hooks name it (`mcp__<server>__<tool>`) when Codex says which; the
@@ -821,8 +829,9 @@
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string },
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,
  *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string } |
- *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
- *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string, backToPlan?: true } |
+ *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string },
+ *     blocking?: false, autoResolveMs?: number } |
+ *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string, backToPlan?: true, timedOut?: true } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string }, source?: 'requestUserInput' | 'elicitation',
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string }, server?: string, serverTitle?: string,
  *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |
@@ -901,7 +910,11 @@
 
 /**
  * A per-conversation setting the agent offers, such as OpenCode's mode (build / plan) or effort.
- * @typedef {{ id: string, name: string, value: string, values: Array<{ value: string, name: string, description?: string }> }} ConfigOption
+ * @typedef {{ id: string, name: string, value: string, values: Array<{ value: string, name: string, description?: string,
+ *   disabledBy?: 'requirements' | 'config', kind?: 'profile' | 'managed', autoReview?: true }> }} ConfigOption
+ * Codex's mode option lists its permission profiles (kind 'profile', value 'profile:<id>') and Managed (kind 'managed'),
+ * marks a choice its requirements or config.toml rule out with `disabledBy`, and Custom settings whose approvals Codex's
+ * reviewer gives with `autoReview` (src/engines/codex/permission-picks.js).
  */
 
 /**
@@ -1062,6 +1075,13 @@
  *                    its subagents' among them, its `codex exec`s going on); the conversation host calls it in place of
  *                    stopAllBackground() when its background conversations are stopped. Promise of { ok, said }, as
  *                    stopBackground's.
+ *   detached, stopDetached   optional (Codex): detached() resolves what the conversation left running outside the
+ *                    agent, { detached, runs, codexExec, workers, sessions }: its `claude -p` workers and the busy
+ *                    `claude --bg` sessions it launched among them (src/engines/codex/background.js); stopDetached(entry)
+ *                    stops one, by SIGTERM to its process group when it leads one, else to it, and a session (an entry
+ *                    with `job`) with `claude stop <job>`.
+ *   turnCommands     optional (Codex): the unified exec commands its running turn runs, [{ id, command, cwd, processId,
+ *                    startedMs }], for Show Status.
  *   deniedReviews, approveDenied   optional (Codex, among its remoteCalls): deniedReviews() lists the actions automatic
  *                    review denied in this conversation, the most recent first, [{ reviewId, action, rationale,
  *                    riskLevel, at }]; approveDenied(reviewId) records the user's approval of one, as Codex's panel's
