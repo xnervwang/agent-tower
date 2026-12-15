@@ -1755,7 +1755,7 @@
             "English."
           ],
           "default": "auto",
-          "markdownDescription": "The language of the badge on a supervisor's message. The supervisor's title is never translated."
+          "markdownDescription": "The language of the badge on a supervisor's message, and of the notice shown when a supervisor changes a conversation's model. The notice is in Traditional Chinese when VS Code's display language is. The supervisor's title is never translated."
         },
         "agentTower.chat.foldedMessageLines": {
           "type": "integer",

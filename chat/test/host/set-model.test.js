@@ -136,10 +136,10 @@ test('shown nowhere: the choice is kept until the conversation opens', async (t)
 
 test('the notice in English and in Chinese, as the supervisor badge picks its language', () => {
   assert.equal(noticeText('zh', { supervisor: 'Codex lead', conversation: 'Docs pass', label: 'Model B', effort: 'max' }),
-    '主管「Codex lead」按你的要求把「Docs pass」的模型改成了 Model B，档位 max。');
+    '主管「Codex lead」照你的要求把「Docs pass」的模型改成了 Model B，思考档位 max。');
   assert.equal(noticeText('en', { supervisor: 'Codex lead', conversation: 'Docs pass', label: 'Model C', effort: '' }),
     'Supervisor "Codex lead" changed the model of "Docs pass" to Model C, as you asked.');
-  assert.deepEqual([languageOf('auto', 'zh-cn'), languageOf('auto', 'en'), languageOf('chinese', 'en'), languageOf('english', 'zh-tw')], ['zh', 'en', 'zh', 'en']);
+  assert.deepEqual([languageOf('auto', 'zh-cn'), languageOf('auto', 'en'), languageOf('chinese', 'en'), languageOf('english', 'zh-tw'), languageOf('auto', 'zh-tw'), languageOf('chinese', 'zh-hk')], ['zh', 'en', 'zh', 'en', 'zh-tw', 'zh-tw']);
 });
 
 test('a Claude Code conversation takes only Claude Code\'s models, named as the picker names them', async (t) => {
@@ -198,9 +198,9 @@ test('a Codex conversation takes its models named as Codex does, and an effort a
   const s = createSetModel({ manager: { get: () => null }, models: async () => [A, CX, CY], engineOf: (id) => (id === TH ? 'codex' : 'opencode'), files,
     keep: async (id, choice) => { kept.push(choice); return true; }, title: () => 'Night desk', notify: () => {}, language: () => 'en', now: () => 1765555300000, log: () => {} });
   const no = await s.setModel(TH, { model: 'gpt-5.1', effort: 'high', by: BY });
-  assert.deepEqual([no.outcome, no.reason, kept], ['refused', 'gpt-5.1 takes minimal, low, not high', []], 'the other model\'s efforts are known, so one it does not take is refused');
+  assert.deepEqual([no.outcome, no.reason, kept], ['refused', 'GPT-5.1 takes the efforts minimal, low, not high', []], 'the other model\'s efforts are known, so one it does not take is refused');
   const bad = await s.setModel(TH, { model: 'gpt-9', by: BY });
-  assert.deepEqual([bad.outcome, bad.reason], ['refused', 'Codex does not offer gpt-9; it can switch to: GPT-5.1 Codex (gpt-5.1-codex), GPT-5.1 (gpt-5.1)']);
+  assert.deepEqual([bad.outcome, bad.reason], ['refused', 'Codex has no model gpt-9 for this conversation; it can switch to gpt-5.1-codex, gpt-5.1']);
   const yes = await s.setModel(TH, { model: 'gpt-5.1', effort: 'minimal', by: BY });
   assert.deepEqual([yes.outcome, yes.model, yes.effort, yes.from], ['set', 'gpt-5.1', 'minimal', { model: 'gpt-5.1-codex', effort: 'high' }],
     'the answer names the models as Codex does');

@@ -142,3 +142,20 @@ test("a Codex conversation's message_conversation call made two minutes before i
   fire({ type: 'permissionSettled', requestId: 'p1' });
   assert.equal(await c.madeRequest(A, 'send', 'Run the tests.', { to, at: t, via: 'tool' }), true);
 });
+
+/* ── A supervisor's model change to a Codex conversation: Codex Plus's refusals and notice ── */
+test("a supervisor's model change to a Codex conversation is refused in Codex Plus's words, and its notice is Codex Plus's in Simplified and Traditional Chinese", async () => {
+  const { createSetModel, noticeText, languageOf } = require('../../src/host/set-model');
+  const models = [{ id: 'codex/gpt-5.5', name: 'GPT-5.5' }, { id: 'codex/gpt-5.5-mini', name: 'GPT-5.5 mini' }];
+  const conv = { modelName: 'codex/gpt-5.5', options: () => [{ id: 'effort', value: 'medium', values: [{ value: 'low' }, { value: 'medium' }, { value: 'high' }] }] };
+  const manager = { get: (id) => (id === A ? { conversation: conv, state: 'stopped' } : null), snapshot: () => null };
+  const files = { currentOf: (c) => ({ model: c.modelName, effort: 'medium', efforts: ['low', 'medium', 'high'] }), read: () => null, write() {}, writeKept() {} };
+  const sm = createSetModel({ manager, models: async () => models, engineOf: () => 'codex', files, keep: async () => true });
+  const by = { key: 'codex:lead', title: 'Lead' };
+  assert.equal((await sm.setModel(A, { model: 'gpt-9', by })).reason, 'Codex has no model gpt-9 for this conversation; it can switch to gpt-5.5, gpt-5.5-mini');
+  assert.equal((await sm.setModel(A, { effort: 'max', by })).reason, 'GPT-5.5 takes the efforts low, medium, high, not max');
+  assert.equal(noticeText('zh', { supervisor: 'Lead', conversation: 'Docs', label: 'GPT-5.5', effort: 'high' }), '主管「Lead」照你的要求把「Docs」的模型改成了 GPT-5.5，思考档位 high。');
+  assert.equal(noticeText('zh-tw', { supervisor: 'Lead', conversation: 'Docs', label: 'GPT-5.5', effort: 'high' }), '主管「Lead」照你的要求把「Docs」的模型改成了 GPT-5.5，思考程度 high。');
+  assert.equal(noticeText('zh-tw', { supervisor: 'Lead', conversation: 'Docs', label: 'GPT-5.5', effort: '' }), '主管「Lead」照你的要求把「Docs」的模型改成了 GPT-5.5。');
+  assert.deepEqual([languageOf('auto', 'zh-tw'), languageOf('chinese', 'zh-hk'), languageOf('auto', 'zh-cn')], ['zh-tw', 'zh-tw', 'zh']);
+});

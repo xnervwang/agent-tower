@@ -37,19 +37,23 @@ const text = (v) => (typeof v === 'string' ? v.slice(0, MAX_TEXT) : '');
 const fullId = (m) => (String(m.id).includes('/') || !m.providerId ? String(m.id) : `${m.providerId}/${m.id}`);
 const nameOf = (m) => String((m && (m.name || m.id)) || '');
 
+/* The notice in English, Simplified Chinese ('zh') or Traditional Chinese ('zh-tw'), in Codex Plus's words. */
 function noticeText(lang, { supervisor, conversation, label, effort }) {
-  if (lang === 'zh') {
-    return `主管「${supervisor || '主管'}」按你的要求把「${conversation}」的模型改成了 ${label}${effort ? `，档位 ${effort}` : ''}。`;
+  if (lang === 'zh' || lang === 'zh-tw') {
+    const word = lang === 'zh-tw' ? '思考程度' : '思考档位';
+    return `主管「${supervisor || '主管'}」照你的要求把「${conversation}」的模型改成了 ${label}${effort ? `，${word} ${effort}` : ''}。`;
   }
   return `Supervisor "${supervisor || 'supervisor'}" changed the model of "${conversation}" to ${label}${effort ? `, effort ${effort}` : ''}, as you asked.`;
 }
 
-/* 'zh' or 'en', chosen as for the badge on a supervisor's message: `mode` is agentTower.chat.supervisorBadgeLanguage,
-   `ui` VS Code's display language. */
+/* 'zh', 'zh-tw' or 'en', chosen as for the badge on a supervisor's message: `mode` is
+   agentTower.chat.supervisorBadgeLanguage, `ui` VS Code's display language; Chinese is Traditional when the display
+   language is Traditional Chinese (zh-tw, zh-hk). */
 function languageOf(mode, ui) {
-  if (mode === 'chinese') return 'zh';
+  const traditional = /^zh-(tw|hk|hant)\b/i.test(String(ui || ''));
+  if (mode === 'chinese') return traditional ? 'zh-tw' : 'zh';
   if (mode === 'english') return 'en';
-  return /^zh\b/i.test(String(ui || '')) ? 'zh' : 'en';
+  return /^zh\b/i.test(String(ui || '')) ? (traditional ? 'zh-tw' : 'zh') : 'en';
 }
 
 /* A model id as conversations of `engine` name it: Claude Code's and Codex's without the engine's prefix. */
@@ -98,7 +102,7 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
  *   inHost(id), openUnshown(id), letGo(id)  optional: whether the conversation host has the conversation open with no
  *                      window showing it; Promise of opening it here with no page (src/host/session-manager.js
  *                      openUnshown), resolving { ok }; and letting go of it here again once the change is made
- *   language()         optional: 'zh' or 'en'
+ *   language()         optional: 'zh', 'zh-tw' or 'en'
  *   now(), log(line)
  */
 function createSetModel(deps) {
@@ -146,7 +150,11 @@ function createSetModel(deps) {
     try { list = await deps.models(); } catch (e) { return answer('failed', `listing the models failed: ${(e && e.message) || e}`, none, none); }
     list = Array.isArray(list) ? list.filter((m) => m && m.id && (engineOfModel(m) || 'opencode') === engine) : [];
     const picked = model ? list.find((m) => fullId(m) === model || m.id === model || m.invokeId === model) : null;
-    if (model && !picked) return answer('refused', `${agent} does not offer ${model}; ${listing(list, agent, engine)}`, none, none);
+    if (model && !picked) {
+      /* Codex Plus's words for a Codex conversation. */
+      if (engine === 'codex') return answer('refused', `Codex has no model ${model} for this conversation; it can switch to ${list.slice(0, MAX_LISTED).map((m) => asNamed(engine, fullId(m))).join(', ')}`, none, none);
+      return answer('refused', `${agent} does not offer ${model}; ${listing(list, agent, engine)}`, none, none);
+    }
     const change = (from) => ({ by: by.key, byTitle: by.title, at: now(), from: { model: text(from.model), effort: text(from.effort) } });
     let entry = deps.manager.get(sessionId);
     let opened = false;
@@ -155,7 +163,7 @@ function createSetModel(deps) {
       entry = deps.manager.get(sessionId);
     }
     if (entry && entry.conversation) {
-      try { return await changeOpen(sessionId, entry, { model, effort, by, picked, change, agent, engine, answer }); }
+      try { return await changeOpen(sessionId, entry, { model, effort, by, picked, change, agent, engine, answer, list }); }
       finally {
         /* Opened here only for the change: let go of it at once, so that it goes on in the host with no window on it. */
         if (opened && typeof deps.letGo === 'function') { try { deps.letGo(sessionId); } catch (_) { /* it goes when its time is up */ } }
@@ -164,7 +172,7 @@ function createSetModel(deps) {
     return keepFor(sessionId, { effort, by, picked, change, engine, answer });
   }
 
-  async function changeOpen(id, entry, { effort, by, picked, change, agent = 'OpenCode', engine = 'opencode', answer = answerFor(engine) }) {
+  async function changeOpen(id, entry, { effort, by, picked, change, agent = 'OpenCode', engine = 'opencode', answer = answerFor(engine), list = [] }) {
     const conv = entry.conversation;
     const before = deps.files.currentOf(conv);
     const from = { model: before.model, effort: before.effort };
@@ -177,7 +185,9 @@ function createSetModel(deps) {
       return answer('unchanged', '', { ...before, label: picked ? nameOf(picked) : '' }, from);
     }
     if (!newModel && effort && !effortNow(before)) {
-      return answer('refused', before.efforts.length ? `${shown} takes ${before.efforts.join(', ')}, not ${effort}` : `${agent} offers no effort for ${shown}`, { ...before, label: picked ? nameOf(picked) : '' }, from);
+      const current = list.find((m) => fullId(m) === before.model);
+      const named = engine === 'codex' ? `${picked ? nameOf(picked) : current ? nameOf(current) : shown} takes the efforts` : `${shown} takes`;
+      return answer('refused', before.efforts.length ? `${named} ${before.efforts.join(', ')}, not ${effort}` : `${agent} offers no effort for ${shown}`, { ...before, label: picked ? nameOf(picked) : '' }, from);
     }
     let note = '', pending = '', set = '';
     try {
@@ -220,7 +230,7 @@ function createSetModel(deps) {
     /* The file lists each model's efforts where its agent gives them (Codex for every model, OpenCode for the current one). */
     const listed = (Array.isArray(was.choices) ? was.choices : []).find((c) => c && c.model === target);
     if (effort && listed && Array.isArray(listed.efforts) && listed.efforts.length && !listed.efforts.includes(effort)) {
-      return answer('refused', `${asNamed(engine, target)} takes ${listed.efforts.join(', ')}, not ${effort}`, { model: target, effort: from.effort, label }, from);
+      return answer('refused', `${engine === 'codex' ? `${label} takes the efforts` : `${asNamed(engine, target)} takes`} ${listed.efforts.join(', ')}, not ${effort}`, { model: target, effort: from.effort, label }, from);
     }
     let kept = false;
     try { kept = await deps.keep(id, { model: picked ? target : '', effort }); } catch (e) { return answer('failed', String((e && e.message) || e), { model: from.model, effort: from.effort, label }, from); }
