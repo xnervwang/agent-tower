@@ -6967,11 +6967,14 @@
       },
       end: endOf,
     };
+    /* Each scroll step measures the pin again, so what it shows already is not written again: a write before the
+       measure would have the browser lay the pin out again each frame. */
     const fill = (e) => {
-      pinTime.textContent = stamp(e.item.at);
+      const at = stamp(e.item.at);
+      if (pinTime.textContent !== at) pinTime.textContent = at;
       if (pinText.textContent !== e.item.text) pinText.textContent = e.item.text;
       /* A Claude Code or OpenCode page writes the time in the words' first line, which wrap under it (chat.css). */
-      pinText.dataset.time = pinTime.textContent;
+      if (pinText.dataset.time !== at) pinText.dataset.time = at;
       pinEl.classList.toggle('open', pinOpen && e.item.id === pinnedId);
       pinEl.classList.toggle('supervisor', !!e.item.supervisor);
       pinEl.classList.toggle('peer', !!e.item.sender);
@@ -6992,7 +6995,7 @@
     if (pinnedId !== e.item.id) pinOpen = false;
     pinnedId = e.item.id;
     fill(e);
-    pinEl.dataset.item = e.item.id;
+    if (pinEl.dataset.item !== e.item.id) pinEl.dataset.item = e.item.id;
     pinEl.hidden = false;
     /* The arrow shows only for a message longer than its two lines. */
     pinMore.hidden = !pinOpen && pinText.scrollHeight <= pinText.clientHeight + 1;
