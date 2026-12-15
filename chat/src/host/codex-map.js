@@ -56,8 +56,7 @@ function codexMap({ conversation: conv, engine = null, unread = null } = {}) {
     let r = null;
     if (e.kind === 'claudeWorker' || e.kind === 'claudeBg') return stopClaude(e);
     if (e.kind === 'command' && stopsCommands) r = await conv.stopBackground(String(e.id || ''));
-    else if ((e.kind === 'detached' || e.kind === 'codexExec' || e.kind === 'worker') && stopsProcesses) r = await conv.stopDetached({ pid: Number(e.pid) || 0, startedAt: Number(e.startMs) || 0 });
-    else if (e.kind === 'session' && stopsProcesses && e.job) r = await conv.stopDetached({ pid: Number(e.pid) || 0, job: String(e.job) });
+    else if ((e.kind === 'detached' || e.kind === 'codexExec') && stopsProcesses) r = await conv.stopDetached({ pid: Number(e.pid) || 0, startedAt: Number(e.startMs) || 0 });
     else return { ok: false, said: NO_STOP };
     return { ok: !!(r && r.ok === true), said: String((r && r.said) || '') };
   }

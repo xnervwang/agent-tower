@@ -72,10 +72,13 @@ test('Stop: a command Codex still runs by its id, a detached command or a codex 
 test('Stop: a claude -p worker by its pid and start time, a claude --bg session by its pid and job', async () => {
   const { conv, engine, calls } = fakes();
   const { stop } = codexMap({ conversation: conv, engine });
-  await stop({ kind: 'worker', id: '', pid: 931, startMs: 4 });
-  await stop({ kind: 'session', id: '', pid: 932, startMs: 6, job: '0a1b2c3d' });
-  assert.equal((await stop({ kind: 'session', id: '', pid: 933, startMs: 6 })).ok, false, 'a session with no job is not stopped');
+  await stop({ kind: 'claudeWorker', id: '', pid: 931, startMs: 4 });
+  await stop({ kind: 'claudeBg', id: '0a1b2c3d', pid: 932, startMs: 6, job: '0a1b2c3d' });
+  assert.equal((await stop({ kind: 'claudeBg', id: '', pid: 933, startMs: 6, job: '' })).ok, false, 'a session with no job is not stopped');
   assert.deepEqual(calls, [['stopDetached', { pid: 931, startedAt: 4 }], ['stopDetached', { pid: 932, job: '0a1b2c3d' }]]);
+  /* A Claude Code conversation's own workers and sessions (kinds worker and session) are on its map, not a Codex one's. */
+  for (const kind of ['worker', 'session']) assert.equal((await stop({ kind, id: 'x', pid: 934, startMs: 6, job: '0a1b2c3d' })).ok, false, `${kind} is not a Codex map's`);
+  assert.equal(calls.length, 2, 'nothing else is asked to stop');
 });
 
 test('a conversation that cannot stop its work offers no Stop; one without a goal or an engine without wake-ups gives none', () => {
