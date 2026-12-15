@@ -6258,6 +6258,11 @@ body:not([data-agent="Codex"]) .question:not(.settled) {
 body:not([data-agent="Codex"]) #pinned {
   left: max(20px, calc((100% - var(--dock)) / 2));
 }
+/* The working line over the message box starts where the log does: the bottom bar's 20px padding and the line's 6px
+   inside it. */
+body:not([data-agent="Codex"]) #status {
+  margin-left: max(6px, calc((100% + 40px - var(--dock)) / 2 - 14px));
+}
 body:not([data-agent="Codex"]) #pinned {
   border-top-width: 0;
   border-right-width: 0;
