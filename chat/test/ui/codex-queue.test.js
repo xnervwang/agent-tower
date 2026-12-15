@@ -59,7 +59,8 @@ test('the key that does the other follow-up behaviour, only while a turn runs in
 test('the page draws Codex\'s queue with its buttons, the paused line with Resume, and steers the first on an empty box', () => {
   assert.deepEqual([T.QUEUE_WORDS.paused, T.QUEUE_WORDS.resume, T.QUEUE_WORDS.edit, T.QUEUE_WORDS.turnOff, T.QUEUE_WORDS.steer],
     ['Queue paused because you interrupted', 'Resume', 'Edit message', 'Turn off queueing', 'Submit without interrupting the model']);
-  for (const action of ['steer', 'delete', 'resume', 'turnOff']) assert.ok(PAGE.includes(`action: '${action}'`), action);
+  for (const action of ['steer', 'delete', 'resume']) assert.ok(PAGE.includes(`action: '${action}'`), action);
+  assert.match(PAGE, /action: composerSet\.followUp === 'steer' \? 'turnOn' : 'turnOff'/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'queueAction', action: 'edit', id: it\.id, text: box\.value \}\)/);
   assert.match(PAGE, /agentQueueNow = caps\.queue && h\.agentQueue \? h\.agentQueue : null;/);
   assert.match(PAGE, /if \(caps\.queue && head && head\.status !== 'idle' && agentQueueNow && agentQueueNow\.items\.length && !agentQueueNow\.paused\) api\.postMessage\(\{ type: 'queueAction', action: 'steer' \}\);/);
@@ -100,9 +101,11 @@ test('the panel takes the queue\'s buttons to the conversation, and Turn off que
     panel.fromPage({ type: 'queueAction', action: 'delete', id: 'q1' });
     panel.fromPage({ type: 'queueAction', action: 'resume' });
     panel.fromPage({ type: 'queueAction', action: 'turnOff' });
-    await until(() => conv.calls.length >= 5 && updated.length);
+    panel.fromPage({ type: 'queueAction', action: 'turnOn' });
+    await until(() => conv.calls.length >= 5 && updated.length >= 2);
     assert.deepEqual(conv.calls, [['steerQueued', 'q1'], ['steerQueued', 'q2'], ['editQueued', 'q1', 'first, better'], ['unqueue', 'q1'], ['resumeQueue']]);
-    assert.deepEqual(updated, [['agentTower.chat', 'codex.followUpQueueMode', 'steer']]);
+    assert.deepEqual(updated, [['agentTower.chat', 'codex.followUpQueueMode', 'steer'], ['agentTower.chat', 'codex.followUpQueueMode', 'queue']], 'Turn on queueing sets it back');
+    assert.equal(panel.posted.filter((m) => m.type === 'composer').pop().followUp, 'queue', 'the page is told which one the setting is');
     await until(() => panel.posted.some((m) => m.type === 'draft'));
     assert.equal(panel.posted.filter((m) => m.type === 'draft').pop().text, 'the words back', 'a deleted message\'s words come back to the box');
     panel.fromPage({ type: 'send', text: 'now', reverse: true });
@@ -134,4 +137,15 @@ test('a message sent while the queue waits after a stop asks first: Clear queue,
     assert.equal(panel.posted.filter((m) => m.type === 'draft').pop().text, 'three', 'kept in the box');
     assert.deepEqual(asked[0], ['Send message?', ['Clear queue', 'Send message']]);
   } finally { chat.dispose(); }
+});
+
+test('a queued Codex message\'s Steer is in words, its Edit message and Turn off or on queueing are under its …, and the send button says Queue or Steer while a turn runs', () => {
+  assert.match(PAGE, /const steer = queueButton\('queue-steer', 'arrow-up', W\.steer, [^\n]*\n\s*steer\.append\(el\('span', 'queue-steer-text', 'Steer'\)\);\n\s*steer\.setAttribute\('aria-label', 'Steer'\);/);
+  assert.doesNotMatch(PAGE, /queueButton\('queue-edit'/, 'no Edit button on the row');
+  assert.match(PAGE, /edit\.append\(icon\('edit'\), el\('span', 'menu-name', T\.QUEUE_WORDS\.edit\)\);/);
+  assert.match(PAGE, /mode\.querySelector\('\.menu-name'\)\.textContent = steering \? 'Turn on queueing' : T\.QUEUE_WORDS\.turnOff;/);
+  assert.match(PAGE, /const follow = busy && typed \? \(composerSet\.followUp === 'steer' \? 'Steer' : 'Queue'\) : '';/);
+  assert.match(PAGE, /sendBtn\.title = follow;\n\s*sendBtn\.setAttribute\('aria-label', follow\);/);
+  assert.match(PAGE, /followUp: m\.followUp === 'steer' \? 'steer' : 'queue' \};/);
+  assert.match(CSS, /\.chip-act\.queue-steer \{\n\s*width: auto;/);
 });

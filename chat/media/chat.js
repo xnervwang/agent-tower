@@ -5778,6 +5778,20 @@
     stopBtn.hidden = !busy;
     sendBtn.hidden = busy && !typed;
     sendBtn.classList.toggle('empty', !typed);
+    /* While a Codex turn runs, the send button says what a message does then, as Codex's own names it: Queue, or Steer
+       when messages join the turn in progress. */
+    if (AGENT === 'Codex' && caps.queue) {
+      const follow = busy && typed ? (composerSet.followUp === 'steer' ? 'Steer' : 'Queue') : '';
+      if (follow) {
+        if (!sendBtn.dataset.idleTitle) sendBtn.dataset.idleTitle = sendBtn.title;
+        sendBtn.title = follow;
+        sendBtn.setAttribute('aria-label', follow);
+      } else if (sendBtn.dataset.idleTitle) {
+        sendBtn.title = sendBtn.dataset.idleTitle;
+        delete sendBtn.dataset.idleTitle;
+        sendBtn.setAttribute('aria-label', 'Send');
+      }
+    }
   }
 
   /* A WebSearch call's pages in its row's body (P.searchHits): a link by its title and the site beside it, the first
@@ -5845,8 +5859,9 @@
   }
 
   let queuedNow = [];
-  /* Codex's own queue (head.agentQueue), as Codex's page draws it: a row per message with Steer, Edit message, Delete and
-     a … with Turn off queueing, and after a stop the line saying the queue waits, with Resume. */
+  /* Codex's own queue (head.agentQueue), as Codex's page draws it: a row per message with Steer in words, Delete and a
+     … with Edit message and Turn off queueing (Turn on queueing while messages join the turn in progress, so that only
+     the other key queued this one), and after a stop the line saying the queue waits, with Resume. */
   let agentQueueNow = null;
   let queueEditing = '';
   function queueButton(cls, name, title, run) {
@@ -5890,32 +5905,45 @@
         text.title = words;
         row.append(text);
       }
-      row.append(
-        queueButton('queue-steer', 'arrow-up', `Steer: ${W.steer}`, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
-        queueButton('queue-edit', 'edit', W.edit, () => { queueEditing = it.id; paintAgentQueue(agentQueueNow || q); }),
+      const steer = queueButton('queue-steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id }));
+      steer.append(el('span', 'queue-steer-text', 'Steer'));
+      steer.setAttribute('aria-label', 'Steer');
+      row.append(steer,
         queueButton('queue-remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
-        queueButton('queue-more', 'ellipsis', W.more, (b) => openQueueMenu(b)));
+        queueButton('queue-more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
       rows.push(row);
     }
     queuedEl.replaceChildren(...rows);
   }
-  /* The … of a queued message: Turn off queueing, so that later messages join the turn in progress. */
+  /* The … of a queued message: Edit message, and Turn off queueing, so that later messages join the turn in progress,
+     or Turn on queueing while they do. */
   let queueMenu = null;
-  function openQueueMenu(btn) {
+  let queueMenuFor = '';
+  function openQueueMenu(btn, id) {
+    queueMenuFor = id || '';
     if (!queueMenu) {
       queueMenu = el('div', 'copy-menu queue-menu');
       queueMenu.setAttribute('role', 'menu');
-      const off = el('button', 'menu-item', '');
+      const edit = el('button', 'menu-item queue-menu-edit', '');
+      edit.type = 'button';
+      edit.setAttribute('role', 'menuitem');
+      edit.append(icon('edit'), el('span', 'menu-name', T.QUEUE_WORDS.edit));
+      edit.addEventListener('click', (e) => { e.stopPropagation(); queueMenu.hidden = true; queueEditing = queueMenuFor; if (agentQueueNow) paintAgentQueue(agentQueueNow); });
+      const off = el('button', 'menu-item queue-menu-mode', '');
       off.type = 'button';
       off.setAttribute('role', 'menuitem');
       off.append(icon('debug-step-over'), el('span', 'menu-name', T.QUEUE_WORDS.turnOff));
-      off.title = 'Messages sent while Codex works join the turn in progress (agentTower.chat.codex.followUpQueueMode: steer)';
-      off.addEventListener('click', (e) => { e.stopPropagation(); queueMenu.hidden = true; api.postMessage({ type: 'queueAction', action: 'turnOff' }); });
-      queueMenu.append(off);
+      off.addEventListener('click', (e) => { e.stopPropagation(); queueMenu.hidden = true; api.postMessage({ type: 'queueAction', action: composerSet.followUp === 'steer' ? 'turnOn' : 'turnOff' }); });
+      queueMenu.append(edit, off);
       document.body.append(queueMenu);
       document.addEventListener('mousedown', (e) => { if (!queueMenu.hidden && !queueMenu.contains(e.target)) queueMenu.hidden = true; }, true);
       window.addEventListener('keydown', (e) => { if (!queueMenu.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); queueMenu.hidden = true; } }, true);
     }
+    const steering = composerSet.followUp === 'steer';
+    const mode = queueMenu.querySelector('.queue-menu-mode');
+    mode.querySelector('.menu-name').textContent = steering ? 'Turn on queueing' : T.QUEUE_WORDS.turnOff;
+    mode.title = steering ? 'Messages sent while Codex works wait for the turn to end (agentTower.chat.codex.followUpQueueMode: queue)'
+      : 'Messages sent while Codex works join the turn in progress (agentTower.chat.codex.followUpQueueMode: steer)';
     queueMenu.hidden = false;
     const at = btn.getBoundingClientRect();
     queueMenu.style.left = `${Math.max(8, Math.min(at.right - queueMenu.offsetWidth, window.innerWidth - queueMenu.offsetWidth - 8))}px`;
@@ -9058,7 +9086,9 @@
       applyOptions(lastOptions);
     } else if (m.type === 'composer') {
       composerSet = { ctrlEnter: m.ctrlEnter === true, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false,
-        hideOnboarding: m.hideOnboarding === true };
+        hideOnboarding: m.hideOnboarding === true, followUp: m.followUp === 'steer' ? 'steer' : 'queue' };
+      paintSend();
+      if (agentQueueNow) paintAgentQueue(agentQueueNow);
       if (learn()) learn().paint();
       paintThreshold();
       placeholder();

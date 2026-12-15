@@ -1415,7 +1415,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     try { c = this.composer ? this.composer() || {} : {}; } catch (_) { c = {}; }
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
     this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
-      hideOnboarding: c.hideOnboarding === true });
+      hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
   }
 
   /* Called when a message box setting changes: sends the page the new settings and selection. */
@@ -2558,8 +2558,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       await c.editQueued(id, text);
     } else if (action === 'resume' && typeof c.resumeQueue === 'function') {
       await c.resumeQueue();
-    } else if (action === 'turnOff') {
-      await this.vscode.workspace.getConfiguration('agentTower.chat').update('codex.followUpQueueMode', 'steer', this.vscode.ConfigurationTarget ? this.vscode.ConfigurationTarget.Global : true);
+    } else if (action === 'turnOff' || action === 'turnOn') {
+      await this.vscode.workspace.getConfiguration('agentTower.chat').update('codex.followUpQueueMode', action === 'turnOn' ? 'queue' : 'steer', this.vscode.ConfigurationTarget ? this.vscode.ConfigurationTarget.Global : true);
     }
   }
 

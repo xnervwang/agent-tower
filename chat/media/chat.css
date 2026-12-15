@@ -3107,6 +3107,12 @@ body.vscode-light .rail-btn {
 .chip-act .codicon {
   font-size: 14px;
 }
+/* Steer on a queued Codex message: its arrow and the word, as Codex's own row has it. */
+.chip-act.queue-steer {
+  width: auto;
+  gap: 4px;
+  padding: 0 6px;
+}
 .chip-edit {
   flex: 1 1 auto;
   min-width: 0;
