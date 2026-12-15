@@ -17,6 +17,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const { createEngine } = require(path.join(dir, 'index.js'));
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
+  const { NOTICE_END } = require(path.join(root, 'chat', 'src', 'notices.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const extra = path.join(root, 'test', 'fake-codex', 'background.js');
   const log = path.join(tmp('codex-bg'), 'requests.jsonl');
@@ -81,8 +82,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const seen = events.reduce((s, ev) => vm.reduce(s, ev, 1797000100000), vm.initialState());
     eq([told && told.type, events[0].type, events[0].synthetic, events[1].type, events[1].unsolicited, noticeStart.params.input[0].text,
       seen.items.some((it) => it.kind === 'user'), conv.lastUserAt === userBefore],
-    ['turnEnd', 'userMessage', true, 'turnStart', true, `${NOTICE_HEAD} something ended.`, false, true],
-    'sendNotice() starts a turn of its own: its text a synthetic message the page does not draw as the user\'s, before the turn, which is unsolicited');
+    ['turnEnd', 'userMessage', true, 'turnStart', true, `${NOTICE_HEAD} something ended.\n${NOTICE_END}`, false, true],
+    'sendNotice() starts a turn of its own: its text, ending with the notices\' end line, a synthetic message the page does not draw as the user\'s, before the turn, which is unsolicited');
     const busy = conv.send('wait');
     const early = await conv.sendNotice(`${NOTICE_HEAD} too soon.`);
     await until(() => conv.status === 'working');
@@ -224,8 +225,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     await until(() => turnTexts().some((t) => t.startsWith(NOTICE_HEAD)));
     const notice = turnTexts().find((t) => t.startsWith(NOTICE_HEAD)) || '';
     eq(notice.split('\n'), [`${NOTICE_HEAD} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`,
-      `- /bin/bash -c make all (pid ${FP(20)}, started 2026-12-11 14:40 UTC, ran for about 8m 18s)`],
-    'when a detached command is gone, the conversation is told in a turn of its own what ended, when it started and for how long it ran');
+      `- /bin/bash -c make all (pid ${FP(20)}, started 2026-12-11 14:40 UTC, ran for about 8m 18s)`, NOTICE_END],
+    'when a detached command is gone, the conversation is told in a turn of its own what ended, when it started and for how long it ran, and the notice ends with the end line');
     await until(() => conv.status === 'idle');
     drop(FP(30));
     await withProc.scanLeftRunning();

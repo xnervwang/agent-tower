@@ -117,6 +117,7 @@ const { notLoaded } = require('./unstarted');
 const { CLOSED } = require('./rpc');
 const { filesOf, legacyFilesOf } = require('./edit-files');
 const permissionPicks = require('./permission-picks');
+const { withEnd } = require('../../../chat/src/notices');
 const turnFigures = require('./turn-figures');
 
 /* The approval modes of Codex's own panel, with its words. */
@@ -1547,10 +1548,11 @@ function createConversation(opts) {
   }
 
   /* Starts a turn with `text`, which begins with NOTICE_HEAD, when no turn runs and nothing waits: resolves with the
-     turn's turnEnd, or with null when the notice was not sent. */
+     turn's turnEnd, or with null when the notice was not sent. The notice ends with Agent Tower's end line
+     (chat/src/notices.js withEnd), so that words the user types while it waits are not taken as part of it. */
   async function sendNotice(text) {
     if (disposed || opts.noFolder || opts.standby || turnId || starting || pending.size || queued.length || noticeText !== null || nudgeOpen) return null;
-    const body = String(text || '');
+    const body = withEnd(String(text || ''));
     noticeText = body;
     /* The notice's line is given as its turn starts, so its message is one this conversation gave. */
     const clientId = randomUUID();
