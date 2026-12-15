@@ -219,6 +219,22 @@ test('a changed model list is not activity of the conversation', async () => {
   assert.deepStrictEqual(changes, []);
 });
 
+test("opening an old conversation is not activity: what its record brings leaves its time, its words and any event of a turn do not", async () => {
+  const { manager, made } = setup({ infos: { [A]: { id: A, cwd: '/w', status: 'idle', lastActiveAt: 1234 } } });
+  await manager.open(A);
+  const c = made[0];
+  /* What Claude Code's engine sends as an old conversation opens: the prompt cache and the changed files read from its
+     record, and a usage of zeros once the model's window is known; Codex's and OpenCode's goal or notice the same. */
+  for (const ev of [{ type: 'promptCache', at: 0 }, { type: 'sessionChanges', files: [] }, { type: 'usage', inputTokens: 0, outputTokens: 0 },
+    { type: 'goal', goal: null }, { type: 'notice', text: 'x' }]) c.fire(ev);
+  assert.strictEqual(manager.snapshot(A).lastActiveAt, 1234, 'the time of its last message stays');
+  c.fire({ type: 'text', delta: 'hi', at: 4000 });
+  assert.strictEqual(manager.snapshot(A).lastActiveAt, 4000, 'its words are activity, at their time');
+  c.fire({ type: 'turnStart', turnId: 't1', at: 4500 });
+  c.fire({ type: 'usage', inputTokens: 10, outputTokens: 2 });
+  assert.strictEqual(manager.snapshot(A).lastActiveAt, 5000, 'any event while a turn runs is, at once');
+});
+
 test('every turn counts as the user\'s, including one OpenCode begins on its own when background work ends', async () => {
   const { manager, made } = setup();
   await manager.open(A);
