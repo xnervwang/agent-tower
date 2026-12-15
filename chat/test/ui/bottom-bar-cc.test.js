@@ -318,9 +318,9 @@ test("an empty Claude Code or OpenCode page says the Claude Code panel's words u
     const conversation = createFakeConversation({ turns: [] });
     conversation.engine = engine;
     const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
-    try { return (/<div id="welcome">.*?<p>(.*?)<\/p>/.exec(panel.webview.html) || [])[1]; } finally { chat.dispose(); }
+    try { return (/<div id="welcome">.*?<p>(.*?)<\/p>/.exec(panel.webview.html) || /<div id="welcome" hidden>(?!.*<p>)/.exec(panel.webview.html) || [])[1]; } finally { chat.dispose(); }
   };
   assert.equal(words('claude'), 'What to do first? Ask about this codebase or we can start writing code.');
   assert.equal(words('opencode'), 'What to do first? Ask about this codebase or we can start writing code.');
-  assert.equal(words('codex'), 'What should we build?');
+  assert.equal(words('codex'), undefined, 'a Codex page draws none, as Codex\'s own tab is empty');
 });

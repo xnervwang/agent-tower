@@ -153,7 +153,7 @@ test("the empty page shows the conversation's own agent's mark", () => {
     conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
   const mark = (html) => /<div id="welcome"><svg[^>]*>([\s\S]*?)<\/svg>/.exec(html)[1];
   assert.match(mark(page('claude')), /<rect x="2" y="3\.5" width="20" height="17" rx="3"\/>/);
-  assert.match(mark(page('codex')), /<circle cx="12" cy="12" r="1\.6"/);
+  assert.doesNotMatch(page('codex'), /<div id="welcome"><svg/, 'a Codex page has none, as Codex\'s own tab');
   assert.match(mark(page('opencode')), /M20 22H4V2H20V22Z/);
   assert.equal(mark(page('nobody')), mark(page('opencode')), 'an unknown agent gets OpenCode\'s, as its name');
 });
@@ -165,17 +165,12 @@ test('a history button by the info button runs the host\'s /history, shown while
   assert.equal(P.senderWords('en', 'another Claude Code session', false).full, 'Message from another Claude Code session');
 });
 
-test('a new Codex conversation\'s empty page asks what to build in its folder, in Codex\'s words', () => {
-  const { codexWelcome } = require('../../src/ui/chat-panel');
-  const repo = new Set(['/w/expense-tracker/.git']);
-  const exists = (p) => repo.has(p);
-  assert.equal(codexWelcome('/w/expense-tracker', { exists }), 'What should we build in expense-tracker?', 'a git repository');
-  assert.equal(codexWelcome('/w/expense-tracker/src/app', { exists }), 'What should we build in app?', 'a folder inside one');
-  assert.equal(codexWelcome('/w/notes', { exists }), 'What should we work on in notes?', 'another folder');
-  assert.equal(codexWelcome('', { exists }), 'What should we build?', 'none');
+test('a new Codex conversation\'s empty page draws nothing, as Codex\'s own tab does, and is not sent the latest conversations', () => {
   const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
-  assert.match(PANEL, /<p>\$\{engine === 'codex' \? attr\(codexWelcome\(cwd\)\) : welcomeWords\(engine, agent\)\}<\/p>/,
-    'the other agents keep their words');
+  assert.match(PANEL, /\$\{engine === 'codex' \? '<div id="welcome" hidden><div id="recent" hidden><\/div><div id="learn" hidden><\/div><\/div>'\n\s*: `<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">\$\{AGENT_MARKS\[engine\]\}<\/svg><p>\$\{welcomeWords\(engine, agent\)\}<\/p><div id="recent" hidden><\/div><div id="learn" hidden><\/div><\/div>`\}/,
+    'the other agents keep their mark, words and latest conversations');
+  assert.match(PANEL, /postRecent\(\) \{\n\s*if \(!this\.recent \|\| \(this\.conversation && this\.conversation\.engine === 'codex'\)\) return;/);
+  assert.doesNotMatch(PANEL, /codexWelcome/);
 });
 
 test('on Codex\'s page a reply\'s Copy says Copy, then Copied for two seconds, and its row shows under the pointer or the focus', () => {
