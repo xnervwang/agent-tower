@@ -35,17 +35,26 @@ const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `tower-codex-msg-${n
 
 /* Just enough of the DOM for create(): elements with classes, attributes, children, text and listeners. */
 class FakeEl {
-  constructor(tag) { this.tagName = String(tag).toUpperCase(); this.children = []; this.attrs = {}; this.listeners = {}; this._text = ''; this.className = ''; this.parent = null; this.dataset = {}; }
+  constructor(tag) { this.tagName = String(tag).toUpperCase(); this.children = []; this.attrs = {}; this.listeners = {}; this._text = ''; this.className = ''; this.parent = null; this.dataset = {}; this.nodeType = 1; }
   get classList() {
     const self = this;
     const list = () => self.className.split(/\s+/).filter(Boolean);
-    return { contains: (c) => list().includes(c), add: (c) => { if (!list().includes(c)) self.className = [...list(), c].join(' '); } };
+    const add = (c) => { if (!list().includes(c)) self.className = [...list(), c].join(' '); };
+    const remove = (c) => { self.className = list().filter((x) => x !== c).join(' '); };
+    return { contains: (c) => list().includes(c), add, remove, toggle: (c, on) => { if (on === undefined ? !list().includes(c) : on) add(c); else remove(c); } };
   }
+  get parentElement() { return this.parent; }
+  get firstChild() { return this.children[0] || null; }
+  get childNodes() { return this.children; }
+  removeAttribute(k) { delete this.attrs[k]; }
+  prepend(node) { node.detach(); node.parent = this; this.children.unshift(node); }
+  replaceWith(node) { const i = this.parent.children.indexOf(this); node.parent = this.parent; this.parent.children.splice(i, 1, node); this.parent = null; }
   set textContent(t) { this.children = []; this._text = String(t); }
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
-  append(...kids) { for (const k of kids) { k.parent = this; this.children.push(k); } }
+  detach() { if (this.parent) { const i = this.parent.children.indexOf(this); if (i >= 0) this.parent.children.splice(i, 1); } }
+  append(...kids) { for (const k of kids) { if (k.detach) k.detach(); k.parent = this; this.children.push(k); } }
   replaceChildren(...kids) { this.children = []; this._text = ''; this.append(...kids); }
   after(node) { const i = this.parent.children.indexOf(this); node.parent = this.parent; this.parent.children.splice(i + 1, 0, node); }
   before(node) { if (node.parent) node.parent.children.splice(node.parent.children.indexOf(node), 1); const i = this.parent.children.indexOf(this); node.parent = this.parent; this.parent.children.splice(i, 0, node); }
@@ -55,11 +64,12 @@ class FakeEl {
   all() { return [this, ...this.children.flatMap((c) => c.all())]; }
   querySelectorAll(sel) {
     if (sel === 'a[href]') return this.all().slice(1).filter((e) => e.tagName === 'A' && e.getAttribute('href') !== null);
+    const tagCls = /^([a-z]+)?(?:\.([\w-]+))?$/.exec(sel);
+    if (tagCls) return this.all().slice(1).filter((e) => (!tagCls[1] || e.tagName === tagCls[1].toUpperCase()) && (!tagCls[2] || e.classList.contains(tagCls[2])));
     throw new Error(`no selector ${sel}`);
   }
   querySelector(sel) {
-    const cls = /^\.([\w-]+)$/.exec(sel);
-    return cls ? this.all().slice(1).find((e) => e.classList.contains(cls[1])) || null : null;
+    return this.querySelectorAll(sel)[0] || null;
   }
 }
 const el = (tag, cls, text) => { const e = new FakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -152,14 +162,14 @@ test('a Codex reply\'s images are at most 200px, side by side, and turned off ar
   const rule = (sel) => { const i = CSS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
   const img = rule('body[data-agent="Codex"] .md:not(.tool-image) img.reply-image');
   assert.match(img, /display: inline-block;/);
-  assert.match(img, /max-width: min\(100%, 200px\);\n\s*max-height: 200px;/);
+  assert.match(img, /max-width: min\(100%, 200px\);\n\s*max-height: min\(480px, 70vh\);/);
   assert.match(img, /cursor: zoom-in;/);
   assert.deepEqual(M.imageOffParts('/w/artifacts/chart.png'), { text: '[Image]', title: '/w/artifacts/chart.png' });
-  assert.deepEqual(M.imageOffParts('data:image/png;base64,AAAA'), { text: '[Image]', title: '' });
+  assert.deepEqual(M.imageOffParts('data:image/png;base64,AAAA'), { text: '[Image]', title: 'An image written into the reply' });
   const cm = M.create({ el, icon });
   const off = cm.imageOff('/w/a.png');
   assert.deepEqual([off.tagName, off.className, off.textContent, off.title], ['SPAN', 'cx-image-off', '[Image]', '/w/a.png']);
-  assert.match(PAGE, /const imageOff = \(src, alt\) => \(CM \? CM\.imageOff\(src\) : imageNote\(/);
+  assert.match(PAGE, /const imageOff = \(src, alt\) => \(CM \? CM\.imageOff\(src, alt\) : imageNote\(/);
   assert.match(PAGE, /if \(!caps\.replyImages && \(CM \? !\/\^\(\?:https\?:\)\?\\\/\\\/\/i\.test\(src\) : C\.imageKind\(src, true\) !== 'link'\)\)/,
     'a relative one too; a web image stays a link');
 });
@@ -202,7 +212,7 @@ test('what went with a Codex message stands above it: its pictures, then a pill 
   cm.userAttachments(entry, list.slice(1, 2), card);
   assert.deepEqual([entry.el.children.length, entry.att.children.map((c) => c.className)], [3, ['cx-att-pics']], 'drawn again in place');
   assert.match(PAGE, /if \(CM\) CM\.userAttachments\(entry, item\.attachments \|\| \[\], attachmentEl\);\n\s*else entry\.att\.replaceChildren\(\.\.\.\(item\.attachments \|\| \[\]\)\.map\(attachmentEl\)\);/);
-  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user > \.user-att\.cx-att \{\n\s*display: flex;\n\s*flex-direction: column;\n\s*align-items: flex-start;\n\s*gap: 8px;\n\s*margin: 0 0 8px;/);
+  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user > \.user-att\.cx-att \{\n\s*display: flex;\n\s*flex-direction: column;\n\s*align-items: flex-end;\n\s*gap: 8px;\n\s*margin: 0 0 8px;/);
   assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user \.att-card\.cx-pill \{[^}]*padding: 6px 8px;[^}]*font-size: 12px;[^}]*border-radius: 9999px;/);
 });
 
@@ -273,7 +283,7 @@ test('the larger view of a Codex image has Close image preview, no Previous on t
 });
 
 test('with its edge turned off, a Codex message has no edge and a faint fill', () => {
-  assert.match(CSS, /body\[data-agent="Codex"\]\[data-off~="userMessageEdge"\] \.msg\.user \.user-box \{\n\s*border: 0;[^}]*background: color-mix\(in oklab, var\(--vscode-foreground\) 5%, transparent\);/);
+  assert.match(CSS, /body\[data-agent="Codex"\]\[data-off~="userMessageEdge"\] \.msg\.user:not\(\.supervisor\):not\(\.peer\):not\(\.queued-msg\) \.user-box \{\n\s*border: 0;[^}]*background: color-mix\(in oklab, var\(--vscode-foreground\) 5%, transparent\);/);
 });
 
 test('a message that set a goal shows its objective, marked as a goal; any other stays as it is', () => {
@@ -322,7 +332,7 @@ test('a long Codex paste goes as a file of its own, with a card and Show in text
   cm.pasteAnswered({ id: posted[0].id, path: '/c/attachments/x/Pasted text.txt', name: 'Pasted text.txt' });
   assert.deepEqual(cm.pasteFiles(), [{ path: '/c/attachments/x/Pasted text.txt', name: 'Pasted text.txt' }]);
   const card = cm.pasteChips()[0];
-  assert.equal(card.className, 'att-card att-paste');
+  assert.equal(card.className, 'att-card att-paste opens');
   assert.match(card.textContent, /^row 1: totals row 2: 12\.00 row 2: 12\.00 [^…]*…Show in text field/);
   const show = card.all().find((e) => e.className === 'cx-paste-show');
   show.click();
@@ -482,4 +492,294 @@ test('a turn Codex starts by itself for its goal has no line of its own; the oth
   assert.deepEqual(own('codex'), []);
   assert.deepEqual(own('claude'), ['Claude Code started this turn on its own, for a background task or a scheduled prompt.']);
   assert.deepEqual(own('opencode'), ['OpenCode started this turn on its own, for a background subagent or command.']);
+});
+
+/* The body of the rule in codex-messages.css whose selector list is exactly `sel`. */
+const cssRule = (sel) => {
+  for (let i = CSS.indexOf(`${sel} {`); i >= 0; i = CSS.indexOf(`${sel} {`, i + 1)) {
+    const before = CSS.slice(0, i).trimEnd();
+    if (!before || before.endsWith('}') || before.endsWith('*/') || before.endsWith('{')) return CSS.slice(i, CSS.indexOf('}', i));
+  }
+  assert.fail(`no rule ${sel}`);
+};
+
+test('a Codex message is Codex\'s bubble: at the right, as wide as its words up to 70%, 22px corners, only its left bar', () => {
+  const box = cssRule('body[data-agent="Codex"] .msg.user:not(.queued-msg) .user-box');
+  for (const want of [/width: fit-content;/, /max-width: 70%;/, /margin-left: auto;/, /padding: 10px 16px 10px 8px;/, /border-width: 0 0 0 3px;/, /border-radius: 22px;/]) {
+    assert.match(box, want);
+  }
+  assert.match(cssRule('body[data-agent="Codex"] .msg.user > .user-att.cx-att'), /align-items: flex-end;/, 'what went with it at the right too');
+});
+
+test('a Codex message\'s time is a line above it at the right, in the editor\'s font at 0.8em and 60%, your own in your colour', () => {
+  assert.match(cssRule('body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta'), /float: none;\n\s*display: block;[\s\S]*text-align: end;/);
+  const time = cssRule('body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta .time');
+  assert.match(time, /font-family: var\(--vscode-editor-font-family, var\(--mono\)\);\n\s*font-size: 0\.8em;/);
+  assert.match(time, /opacity: 0\.6;/);
+  assert.match(cssRule('body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) > .meta .time'), /color: var\(--own-text, var\(--vscode-foreground\)\);/);
+  assert.match(CSS, /\.msg\.user:not\(\.supervisor\):not\(\.peer\) \.att-card\.cx-pill,\n[^{]*\{\n\s*color: var\(--own-text, var\(--vscode-foreground\)\);/, 'and what went with it');
+  const cm = M.create({ el, icon });
+  const entry = { el: el('div', 'msg user'), item: { kind: 'user', text: 'x' } };
+  entry.box = el('div', 'user-box');
+  entry.meta = el('div', 'meta');
+  entry.meta.append(el('span', 'time', '10:00:00'));
+  const clip = el('div', 'fold-clip');
+  clip.append(entry.meta, el('div', 'bubble', 'x'));
+  entry.box.append(clip);
+  entry.el.append(entry.box, el('div', 'user-actions'));
+  cm.userEntry(entry);
+  assert.deepEqual(entry.el.children.map((c) => c.className), ['meta', 'user-box', 'user-actions'], 'out of the box, above it');
+  assert.equal(entry.box.querySelector('.cx-head'), null, 'your own message has no line at its top');
+  assert.match(PAGE, /paintSentGoal\(entry, item\);\n\s*if \(CM\) CM\.userEntry\(entry\);\n\s*if \(!resetting\) paintFold\(entry\);/);
+});
+
+test('a supervisor\'s badge and another conversation\'s name go to the top of a Codex message\'s box, under its time', () => {
+  const cm = M.create({ el, icon });
+  const make = () => {
+    const entry = { el: el('div', 'msg user supervisor'), item: { kind: 'user', text: 'x', supervisor: { title: 'S' } } };
+    entry.box = el('div', 'user-box');
+    entry.meta = el('div', 'meta');
+    entry.meta.append(el('span', 'time', '10:00:00'));
+    const clip = el('div', 'fold-clip');
+    clip.append(entry.meta, el('div', 'bubble', 'x'));
+    entry.box.append(clip);
+    entry.el.append(entry.box);
+    return entry;
+  };
+  const sup = make();
+  sup.sup = { box: el('span', 'sup-from') };
+  sup.meta.append(sup.sup.box);
+  cm.userEntry(sup);
+  assert.equal(sup.el.children[0], sup.meta);
+  assert.deepEqual(sup.box.children.map((c) => c.className), ['cx-head', 'fold-clip']);
+  assert.equal(sup.box.children[0].children[0], sup.sup.box);
+  assert.equal(sup.meta.children.length, 1, 'the time alone above');
+  cm.userEntry(sup);
+  assert.equal(sup.box.children.filter((c) => c.className === 'cx-head').length, 1, 'once');
+  const peer = make();
+  peer.peer = { box: el('span', 'peer-from') };
+  peer.meta.append(peer.peer.box);
+  cm.userEntry(peer);
+  assert.equal(peer.box.children[0].children[0], peer.peer.box);
+  const head = cssRule('body[data-agent="Codex"] .msg.user > .user-box > .cx-head');
+  assert.match(head, /margin: 0 0 6px;\n\s*font-size: 0\.85em;\n\s*line-height: 1\.6;/);
+});
+
+test('a long Codex message is cut after its lines with an ellipsis, and Show more is words under it with an arrow', () => {
+  assert.match(cssRule('body[data-agent="Codex"] .msg.user:not(.peer) .fold-clip.folded'), /-webkit-mask-image: none;\n\s*mask-image: none;/, 'no fade');
+  assert.match(cssRule('body[data-agent="Codex"] .msg.user:not(.peer) .fold-clip.folded > .bubble'), /display: -webkit-box;\n\s*-webkit-box-orient: vertical;\n\s*-webkit-line-clamp: var\(--fold-lines, 8\);/);
+  const btn = cssRule('body[data-agent="Codex"] .msg.user .fold-more,\nbody[data-agent="Codex"] .msg.user .fold-less');
+  assert.match(btn, /position: static;/);
+  assert.match(btn, /margin: 10px 0 0;\n\s*padding: 0;/);
+  assert.match(btn, /background: transparent;/);
+  assert.match(cssRule('body[data-agent="Codex"] .msg.user .fold-more::after,\nbody[data-agent="Codex"] .msg.user .fold-less::after'), /content: "\\eab4";\n\s*font-family: codicon;\n\s*font-size: 14px;/);
+  assert.match(cssRule('body[data-agent="Codex"] .msg.user .fold-less::after'), /transform: rotate\(180deg\);/);
+});
+
+test('a Codex reply\'s image is up to 480px high; alone in its paragraph up to 640px wide, among words 200px', () => {
+  assert.match(cssRule('body[data-agent="Codex"] .md:not(.tool-image) img.reply-image.cx-wide'), /max-width: min\(100%, 640px\);/);
+  const img = (cls) => ({ nodeType: 1, tagName: 'IMG', classList: { contains: (c) => cls.includes(c) } });
+  const para = (...kids) => { const p = { tagName: 'P', childNodes: kids }; for (const k of kids) k.parentElement = p; return p; };
+  const text = (t) => ({ nodeType: 3, textContent: t });
+  const lone = img(['reply-image']);
+  para(text('\n'), lone, { nodeType: 1, tagName: 'BR', classList: { contains: () => false } });
+  assert.equal(M.aloneInParagraph(lone), true);
+  const pair = [img(['reply-image']), img(['reply-image'])];
+  para(...pair);
+  assert.equal(M.aloneInParagraph(pair[0]), true, 'images side by side, no words');
+  const among = img(['reply-image']);
+  para(text('See '), among, text(' here.'));
+  assert.equal(M.aloneInParagraph(among), false);
+});
+
+test('a Codex image turned off is "[Image]" at 75% with its alt text, or Codex\'s words for data, to hover', () => {
+  assert.deepEqual(M.imageOffParts('data:image/png;base64,AA', 'the chart'), { text: '[Image]', title: 'the chart' });
+  assert.deepEqual(M.imageOffParts('data:image/png;base64,AA', ''), { text: '[Image]', title: 'An image written into the reply' });
+  assert.equal(M.create({ el, icon }).imageOff('data:image/png;base64,AA', 'x').title, 'x');
+  assert.match(cssRule('body[data-agent="Codex"] .cx-image-off'), /opacity: 0\.75;/);
+});
+
+test('the larger view of a Codex image has 36px zoom buttons and a percentage at least 64px wide', () => {
+  assert.match(cssRule('body[data-agent="Codex"] #imageView .iv-zoom button.iv-ctl'), /width: 36px;\n\s*height: 36px;/);
+  assert.match(cssRule('body[data-agent="Codex"] #imageView .iv-pct'), /min-width: 64px;/);
+});
+
+test('the list of a Codex conversation\'s messages has 11px words, 5px corners and rows 10px in', () => {
+  assert.match(cssRule('body[data-agent="Codex"] #outline'), /padding: 5px 0;\n\s*font-size: 11px;[\s\S]*border-radius: 5px;/);
+  assert.match(cssRule('body[data-agent="Codex"] #outline .outline-filter'), /padding: 3px 6px;\n\s*font-size: 11px;\n\s*border-radius: 3px;/);
+  assert.match(cssRule('body[data-agent="Codex"] #outline .outline-row,\nbody[data-agent="Codex"] #outline .outline-none'), /padding: 4px 10px;/);
+});
+
+test('a Codex reply that is only a dash shows as a dim dash, drawn as Markdown, with its turn\'s figures', () => {
+  assert.match(cssRule('body[data-agent="Codex"] .msg.reply.quiet'), /display: block;/);
+  assert.match(cssRule('body[data-agent="Codex"]:not([data-off~="turnFigures"]) .figures-row.quiet'), /display: block;/);
+  assert.match(cssRule('body[data-agent="Codex"] .msg.reply .md > ul:only-child:has(> li:only-child:empty)'), /list-style: none;/);
+  assert.match(cssRule('body[data-agent="Codex"] .msg.reply .md > ul:only-child > li:only-child:empty::before'), /content: "-";\n\s*color: var\(--vscode-descriptionForeground\);/);
+  assert.match(PAGE, /if \(e\.item && e\.item\.quiet === true && !CM\) \{ e\.body\.textContent = e\.text;/, 'a Claude Code page still hides it');
+});
+
+test('with userMessageEdge off, a Codex supervisor\'s and another conversation\'s message keep their bar and fill', () => {
+  assert.ok(!/body\[data-agent="Codex"\]\[data-off~="userMessageEdge"\] \.msg\.user \.user-box \{/.test(CSS), 'no rule that takes every message\'s edge');
+  assert.ok(CSS.includes('body[data-agent="Codex"][data-off~="userMessageEdge"] .msg.user:not(.supervisor):not(.peer):not(.queued-msg) .user-box {'));
+  assert.match(cssRule('body[data-agent="Codex"] .msg.user:not(.queued-msg) .user-box'), /border-width: 0 0 0 3px;/, 'their 3px bar over the shared rule\'s 1px');
+});
+
+test('on a Codex page the sender\'s name takes the label\'s colour, underlined', () => {
+  assert.match(cssRule('body[data-agent="Codex"] .cx-head a.peer-name,\nbody[data-agent="Codex"] .cx-head a.peer-name:hover'), /color: inherit;\n\s*text-decoration: underline;/);
+  assert.match(cssRule('body[data-agent="Codex"] .cx-head .peer-from'), /color: var\(--vscode-descriptionForeground\);/);
+});
+
+test('a Codex supervisor\'s badge is a round pill on its own line, only its link opens it on a wide page, its name alone under 560px', () => {
+  assert.match(cssRule('body[data-agent="Codex"] .cx-head .sup-from'), /flex-wrap: wrap;[\s\S]*gap: 4px 10px;/);
+  const badge = cssRule('body[data-agent="Codex"] .cx-head .sup-badge');
+  assert.match(badge, /padding: 0 9px;/);
+  assert.match(badge, /border-radius: 9999px;/);
+  assert.match(badge, /pointer-events: none;/);
+  const narrow = CSS.slice(CSS.indexOf('@media (max-width: 560px) {'));
+  assert.ok(CSS.includes('@media (max-width: 560px) {'));
+  assert.match(narrow, /body\[data-agent="Codex"\] \.sup-short \{\n\s*display: inline;/);
+  assert.match(narrow, /body\[data-agent="Codex"\] \.cx-head \.sup-badge \{\n\s*pointer-events: auto;/);
+});
+
+test('a Codex supervisor\'s message takes purples of its own in dark and light themes, with only its left bar', () => {
+  const dark = cssRule('body[data-agent="Codex"] .msg.user.supervisor,\nbody.vscode-high-contrast[data-agent="Codex"] .msg.user.supervisor');
+  for (const c of ['#c084fc', '#2a2333', '#3d2f58', '#e3c8ff', '#3b2a52', '#e9d5ff', '#a78bfa']) assert.ok(dark.includes(c), c);
+  const light = cssRule('body.vscode-light[data-agent="Codex"] .msg.user.supervisor,\nbody.vscode-high-contrast-light[data-agent="Codex"] .msg.user.supervisor');
+  for (const c of ['#9333ea', '#f7f1fe', '#e6d6fb', '#581c87', '#ede3fd', '#6b21a8', '#7c3aed']) assert.ok(light.includes(c), c);
+  assert.match(cssRule('body[data-agent="Codex"] .msg.user.supervisor .user-box,\nbody.vscode-high-contrast[data-agent="Codex"] .msg.user.supervisor .user-box'),
+    /border-color: transparent;\n\s*border-left-color: var\(--sup\);/);
+});
+
+test('a Codex file link is judged and written as Codex\'s panel does', () => {
+  assert.equal(M.looksLikeFile('a.code-workspace'), true, 'its longer extensions');
+  for (const call of ['Foo::bar()', 'a?.b()', 'f(...)', 'vec<T>()']) assert.equal(M.looksLikeFile(`${call}`), false, call);
+  assert.equal(M.locationText(M.locationOf('/w/a.py:3:4-5:9')), 'lines 3-5, columns 4-9');
+  assert.equal(M.locationText(M.locationOf('/w/a.py#L3C4-L3C9')), 'line 3, columns 4-9');
+  assert.equal(M.locationText({ endLine: 7 }), 'line 7', 'only its last line');
+  assert.equal(M.fileLinkText('', '/w/README.md#setup', { path: '/w/README.md' }), 'README.md#setup', 'with its fragment');
+  assert.deepEqual(['setup', 'docs/setup', 'src/a.ts', '/w/a', 'file:///w/a', 'notes.md:4', 'https://x/a.py'].map(M.isFileHref), [false, false, true, true, true, true, false]);
+  const cm = M.create({ el, icon, linkFile: P.linkFile });
+  const md = el('div', 'md');
+  const plain = link('setup', 'setup');
+  const file = link('src/a.ts', 'src/a.ts');
+  md.append(plain, file);
+  cm.fileLinks(md);
+  assert.deepEqual([plain.classList.contains('cx-file'), plain.textContent], [false, 'setup'], '[setup](setup) stays a link');
+  assert.equal(file.classList.contains('cx-file'), true);
+});
+
+test('a Codex paste of more than 25000 characters cannot be put back, and a click on its card opens the pasted file', () => {
+  const posted = [];
+  const cm = M.create({ el, icon, api: { postMessage: (m) => posted.push(m) }, input: { value: '', dispatchEvent() {}, focus() {} }, render: () => {} });
+  const big = 'z'.repeat(30000);
+  cm.onPaste({ clipboardData: { getData: () => big }, preventDefault() {} });
+  cm.pasteAnswered({ id: posted[0].id, path: '/c/a/Pasted text.txt', name: 'Pasted text.txt' });
+  const card = cm.pasteChips()[0];
+  assert.equal(card.all().some((e) => e.className === 'cx-paste-show'), false, 'no Show in text field');
+  assert.equal(card.all().find((e) => e.className === 'cx-paste-sub').textContent, 'Pasted text');
+  card.click();
+  assert.deepEqual(posted[posted.length - 1], { type: 'openFile', path: '/c/a/Pasted text.txt', line: 0, col: 0 });
+  assert.equal(M.PASTE_RESTORE_MAX, 25000);
+});
+
+test('the review comments a Codex reply leaves are a card in their place, not their directives', () => {
+  const text = 'Two issues:\n::code-comment{title="[P1] Null check" body="It can be null." file="/w/src/a.ts" start=10 end=12}\n'
+    + '::code-comment{title="Leak" body="Nothing closes it." file="/w/src/b.ts" start=3 priority=2}\nThat is all.';
+  const got = M.takeCodeComments(text, (n) => `TOKEN${n}`);
+  assert.equal(got.text, 'Two issues:\n\nTOKEN0\n\nThat is all.');
+  assert.deepEqual(got.groups[0].map((c) => [c.priority, c.title, c.file, c.start, c.end]), [['P1', 'Null check', '/w/src/a.ts', 10, 12], ['P2', 'Leak', '/w/src/b.ts', 3, 3]]);
+  assert.equal(M.takeCodeComments('::code-comment{title="x"}', () => 'T').text.trim(), '', 'one that is no comment is left out too');
+  assert.equal(M.takeCodeComments('```\n::code-comment{title="a" body="b" file="c"}\n```', () => 'T').groups.length, 0, 'words in a code block');
+  const posted = [];
+  const cm = M.create({ el, icon, linkFile: P.linkFile, api: { postMessage: (m) => posted.push(m) }, inFolder: (p) => p.replace('/w/', '') });
+  const more3 = ['c', 'd', 'e'].map((n) => `::code-comment{title="${n}" body="b" file="/w/${n}.ts"}`).join('\n');
+  assert.equal(M.takeCodeComments(`${text}\n${more3}`, (n) => `T${n}`).groups.length, 2, 'two runs with words between them are two cards');
+  const said = cm.takeComments(text.replace('\nThat is all.', `\n\n${more3}\nThat is all.`));
+  assert.ok(!said.includes('::code-comment'));
+  const md = el('div', 'md');
+  for (const part of said.split(/\n\n+/)) md.append(el('p', '', part));
+  cm.fileLinks(md);
+  const card = md.children.find((c) => c.className === 'cx-comments');
+  assert.ok(card, 'a card');
+  assert.equal(card.all().find((e) => e.className === 'cx-comments-title').textContent, '5 comments', 'the runs on lines next to each other are one card');
+  const rows = card.all().filter((e) => e.className === 'cx-comment');
+  assert.equal(rows.length, 3, 'three of them');
+  assert.equal(rows[0].getAttribute('aria-label'), 'View Null check in src/a.ts:10-12');
+  assert.equal(rows[1].getAttribute('aria-label'), 'View Leak in src/b.ts:3');
+  const more = card.all().find((e) => e.className === 'cx-comments-more');
+  assert.equal(more.textContent, 'Show 2 more comments');
+  more.click();
+  assert.equal(card.all().filter((e) => e.className === 'cx-comment').length, 5);
+  assert.equal(card.all().find((e) => e.className === 'cx-comments-more').textContent, 'Collapse comments');
+  card.all().find((e) => e.className === 'cx-comment').click();
+  assert.deepEqual(posted.pop(), { type: 'openFile', path: '/w/src/a.ts', line: 10, col: 0 });
+  assert.ok(!md.textContent.includes('cxcodecomments'), 'no token left');
+  assert.match(PAGE, /P\.markdownHtml\(md, C\.driveSlashes\(CM \? CM\.takeComments\(text\) : text\), plainOpen\)/);
+});
+
+test('a Codex message that carries out the plan says Yes, implement this plan and offers no Edit message', () => {
+  for (const text of ['Please implement the plan.', 'PLEASE IMPLEMENT THIS PLAN:\n1. Add the test.']) {
+    assert.deepEqual(M.userItem({ kind: 'user', text }), { kind: 'user', text: 'Yes, implement this plan', implementPlan: true });
+  }
+  assert.deepEqual(M.userItem({ kind: 'user', text: 'Please implement the plan now' }), { kind: 'user', text: 'Please implement the plan now' });
+  const cm = M.create({ el, icon });
+  const entry = { el: el('div', 'msg user'), box: el('div', 'user-box'), item: { kind: 'user', implementPlan: true } };
+  entry.el.append(entry.box);
+  cm.userEntry(entry);
+  assert.ok(entry.el.classList.contains('cx-implement'));
+  assert.match(cssRule('body[data-agent="Codex"] .msg.user.cx-implement .edit-msg'), /display: none !important;/);
+});
+
+test('a Codex sub-agent\'s first message that carries on its parent\'s turns shows Parent chat, which opens the parent', () => {
+  const posted = [];
+  const cm = M.create({ el, icon, api: { postMessage: (m) => posted.push(m) } });
+  const make = () => { const entry = { el: el('div', 'msg user') }; entry.box = el('div', 'user-box'); entry.att = el('div', 'user-att'); entry.box.append(entry.att); entry.el.append(entry.box); return entry; };
+  const first = make();
+  cm.userAttachments(first, [{ kind: 'file', name: 'a.py', path: '/w/a.py' }, { kind: 'parent-context', name: 'Parent chat' }], (a) => el('span', 'x', a.name));
+  const pills = first.att.children[0].children;
+  assert.deepEqual(pills.map((p) => p.textContent), ['Parent chat', 'a.py'], 'first among them');
+  pills[0].click();
+  assert.deepEqual(posted, [{ type: 'openParent' }]);
+  const second = make();
+  cm.userAttachments(second, [], (a) => el('span', 'x', a.name));
+  assert.equal(second.att.children.length, 0);
+});
+
+test('a picture in a Codex message box is named on its ×, "Remove chart.png", and its alt is User attachment', () => {
+  const cm = M.create({ el, icon });
+  const chip = el('span', 'att-chip att-image');
+  const thumb = el('img');
+  const x = el('button', 'att-remove', '\u00d7');
+  x.title = 'Remove this image';
+  chip.append(thumb, el('span', 'att-name', 'chart.png'), x);
+  cm.imageChip(chip, { name: 'chart.png' });
+  assert.deepEqual([x.title, x.getAttribute('aria-label'), thumb.alt], ['Remove chart.png', 'Remove chart.png', 'User attachment']);
+  assert.match(PAGE, /chip\.append\(thumb, el\('span', 'att-name', img\.name\), x\);\n\s*if \(CM\) CM\.imageChip\(chip, img\);/);
+});
+
+test('a paste that went with a Codex message is its card on the message, "Pasted text" under its first words', () => {
+  const cm = M.create({ el, icon });
+  const entry = { el: el('div', 'msg user') };
+  entry.box = el('div', 'user-box');
+  entry.att = el('div', 'user-att');
+  entry.box.append(entry.att);
+  entry.el.append(entry.box);
+  cm.userAttachments(entry, [{ kind: 'paste', name: 'row 1: totals row 2', path: '/c/a/Pasted text.txt' }], (a) => el('span', 'x', a.name));
+  const card = entry.att.children[0].children[0];
+  assert.equal(card.className, 'att-card att-paste cx-sent-paste opens');
+  assert.equal(card.dataset.path, '/c/a/Pasted text.txt', 'a click opens the pasted file');
+  assert.deepEqual(card.all().filter((e) => /att-name|cx-paste-sub/.test(e.className)).map((e) => e.textContent), ['row 1: totals row 2', 'Pasted text']);
+});
+
+test('a Codex link to another conversation is underlined only on hover, with the page\'s own hover label', () => {
+  assert.match(cssRule('body[data-agent="Codex"] .md a.conv-link'), /color: var\(--vscode-textLink-foreground\);\n\s*text-decoration: none;/);
+  assert.match(cssRule('body[data-agent="Codex"] .md a.conv-link:hover'), /text-decoration: underline;/);
+  const cm = M.create({ el, icon, linkFile: P.linkFile });
+  const md = el('div', 'md');
+  const conv = link('#', 'Import bank statements');
+  conv.className = 'conv-link';
+  conv.setAttribute('title', 'Import bank statements · Codex · 2 hours ago');
+  md.append(conv);
+  cm.fileLinks(md);
+  assert.deepEqual([conv.getAttribute('title'), conv.dataset.tip], [null, 'Import bank statements · Codex · 2 hours ago']);
 });

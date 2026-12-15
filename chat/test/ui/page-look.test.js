@@ -85,7 +85,7 @@ test('the message box and an open request grow with the panel up to 960px', () =
 });
 
 test('a quiet reply shows as written, a SendMessage sender is no link, and the ring\'s hover lists the context by kind of token', () => {
-  assert.match(PAGE, /if \(e\.item && e\.item\.quiet === true\) \{ e\.body\.textContent = e\.text; e\.body\.classList\.add\('plain'\); \}/);
+  assert.match(PAGE, /if \(e\.item && e\.item\.quiet === true && !CM\) \{ e\.body\.textContent = e\.text; e\.body\.classList\.add\('plain'\); \}/);
   assert.match(PAGE, /if \(s\.sessionId \|\| s\.kind === 'subagent' \|\| s\.kind === 'job'\) p\.name\.setAttribute\('href', '#'\); else p\.name\.removeAttribute\('href'\);/);
   assert.match(PAGE, /else if \(peer\.dataset\.session\) api\.postMessage\(\{ type: 'openConversation'/, 'a click opens only a sender with a session, or a subagent\'s card or a session\'s row on the map');
   assert.match(CSS, /a\.peer-name:not\(\[href\]\) \{\n\s*color: var\(--vscode-foreground\);\n\s*cursor: default;/);
