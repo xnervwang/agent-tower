@@ -189,7 +189,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
 
     const end = await conv.send('hello');
     eq(end && [end.type, end.reason], ['turnEnd', 'endTurn'], 'a message resolves with the end of its turn');
-    const kinds = events.map((e) => (e.type === 'toolCall' || e.type === 'toolResult' ? `${e.type}:${e.name || e.id}` : e.type));
+    /* The slash commands a turn changes (no /init while it runs, 96u-codex-thread) come as events of their own. */
+    const kinds = events.filter((e) => e.type !== 'commands').map((e) => (e.type === 'toolCall' || e.type === 'toolResult' ? `${e.type}:${e.name || e.id}` : e.type));
     eq(kinds, ['userMessage', 'turnStart', 'reasoning', 'text', 'text', 'toolCall:shell', 'toolResult:c1', 'toolCall:apply_patch', 'toolResult:f1', 'toolCall:todowrite', 'toolResult:plan:turn-2:1', 'usage', 'other', 'turnEnd'],
       'the page gets each event of the turn in order, streamed text is not repeated when its item completes, and the change Codex gave no turn diff for is the turn\'s change row before its end');
     const changed = events.find((e) => e.type === 'other');
@@ -472,10 +473,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
         'after a restart, a conversation started with no message is still Codex\'s and the old app-server\'s lock does not count as open elsewhere; opening it fails with notKept, and the engine then drops it');
       const refusedOf = (pr) => pr.then(() => null, (e) => e && [e.code, e.message]);
       eq([await refusedOf(restarted.deleteSession(sent)), await refusedOf(restarted.renameSession(sent, 'New name'))],
-        [['elsewhere', `Not deleted: it is open in another Codex process (pid ${HOLDER}). Close it there first.`],
-          ['elsewhere', `Not renamed: it is open in another Codex process (pid ${HOLDER}). Close it there first.`]],
-        'a conversation another process has loaded is neither deleted nor renamed, and the refusal says where it is open');
-      eq(requests().some((r) => (r.method === 'thread/delete' || r.method === 'thread/name/set') && r.params.threadId === sent), false, 'and neither request reaches Codex');
+        [['elsewhere', `Not deleted: it is open in another Codex process (pid ${HOLDER}). Close it there first.`], null],
+        'a conversation another process has loaded is not deleted, the refusal saying where it is open, and is renamed, as Codex renames one whoever has it open');
+      eq([requests().some((r) => r.method === 'thread/delete' && r.params.threadId === sent), requests().some((r) => r.method === 'thread/name/set' && r.params.threadId === sent && r.params.name === 'New name')],
+        [false, true], 'so the delete does not reach Codex and the rename does');
       fs.mkdirSync(path.join(heldProc, String(HOLDER)), { recursive: true });
       fs.writeFileSync(path.join(heldProc, String(HOLDER), 'cmdline'), '/usr/bin/codex\0app-server\0');
       fs.writeFileSync(path.join(heldProc, String(HOLDER), 'environ'), `${HOST_ENV}=${OTHER_HOST}\0`);
@@ -491,7 +492,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const withChild = createEngine({ channels: withEnv({ FAKE_CODEX_CHILD: `${parent}:${child}` }), env: { ...process.env, CODEX_HOME: codexHome }, version: '9.9.9', proc: heldProc, hostPid: HERE });
     try {
       const r = await withChild.deleteSession(parent).then(() => null, (e) => e && [e.code, e.message]);
-      eq(r, ['elsewhere', `Not deleted: its sub-agent is open in another Codex process (pid ${KID_HOLDER}). Close it there first.`], 'nor is one whose sub-agent another process has loaded');
+      eq(r, ['elsewhere', `Not deleted: its sub-agent "Fix the parser" is open in another Codex process (pid ${KID_HOLDER}). Close it there first.`], 'nor is one whose sub-agent another process has loaded, which is named');
       fs.writeFileSync(path.join(heldProc, 'locks'), '');
       await withChild.deleteSession(parent);
       eq(requests().filter((x) => x.method === 'thread/delete' && x.params.threadId === parent).length, 1, 'once nothing else holds them, it is deleted');

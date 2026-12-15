@@ -388,8 +388,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       fs.writeFileSync(path.join(repo, 'AGENTS.md'), '# Repository Guidelines\n');
       const n = sent('turn/start').length;
       eq(await conv.send('/init'), null, 'with one there already');
-      eq([sent('turn/start').length - n, (evs.filter((e) => e.kind === 'init').pop() || {}).title], [0, 'AGENTS.md already exists here. Skipping /init to avoid overwriting it'],
-        'nothing is sent and a row says why');
+      eq([sent('turn/start').length - n, (evs.filter((e) => e.type === 'toast').pop() || {}).text, evs.filter((e) => e.kind === 'init').length],
+        [0, 'AGENTS.md already exists here. Skipping /init to avoid overwriting it', 0], 'nothing is sent and a passing note says why, not a row');
       [conv, other, inHome].forEach((c) => c.dispose());
     } finally { await engine.dispose(); }
 
@@ -432,7 +432,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     try {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
       await conv.send('one');
-      eq('additionalContext' in (sent('turn/start').pop() || {}), false, 'with telling the time zone turned off, nothing is said of it');
+      const entry = ((sent('turn/start').pop() || {}).additionalContext || {}).codex_apps_client_time_context || {};
+      eq([entry.kind, String(entry.value || '').split('\n')[0]], ['application', '<timezone>Pacific/Honolulu</timezone>'],
+        'with the plugin\'s sentence about the time zone turned off, as in the Interface token mode, each message still gives the client time context, as Codex\'s panel gives it whatever the settings');
       conv.dispose();
     } finally { await engine.dispose(); }
     const { clientTimeText } = require(path.join(dir, 'conversation.js'));

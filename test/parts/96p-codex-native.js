@@ -239,8 +239,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       conv.on((ev) => events.push(ev));
       await conv.send('goal');
       await until(() => events.filter((e) => e.type === 'turnEnd').length >= 2);
-      /* The pending list a turn's end sends may come before or after this is read, so it is left out. */
-      eq(events.filter((e) => e.type !== 'pending').map((e) => (e.type === 'turnStart' ? `turnStart${e.unsolicited ? ':unsolicited' : ''}` : e.type === 'other' ? `other:${e.kind}:${e.status}` : e.type)),
+      /* The pending list a turn's end sends may come before or after this is read, so it is left out, as are the slash
+         commands a turn changes (96u-codex-thread). */
+      eq(events.filter((e) => e.type !== 'pending' && e.type !== 'commands').map((e) => (e.type === 'turnStart' ? `turnStart${e.unsolicited ? ':unsolicited' : ''}` : e.type === 'other' ? `other:${e.kind}:${e.status}` : e.type)),
         ['userMessage', 'turnStart', 'other:worktreeInit:running', 'other:worktreeInit:done', 'text', 'turnEnd', 'turnStart:unsolicited', 'text', 'turnEnd'],
         'an item of an unknown type reaches the page as a row, and the turn Codex starts after the message\'s turn ends is marked unsolicited');
       conv.dispose();

@@ -120,7 +120,8 @@
  *                              Codex's own page refuses it (src/engines/codex/no-folder.js): its id has the shape of
  *                              Codex's, its cwd is '', its sendBlocked() says why, and session() opens it again as it
  *                              was, still refusing, after the engine restarts (as adding the window's first folder
- *                              restarts the extension host).
+ *                              restarts the extension host). Codex's also takes `memories` ({ useMemories,
+ *                              generateMemories }, the /memories dialog's switches), which its thread/start carries.
  *   session(id, { cwd, folders })   Promise of a Conversation for an existing conversation id. `folders`, the
  *                              opening window's, are where Codex's goes on when the folder it was recorded in is gone
  *                              (src/engines/codex/missing-cwd.js), also for one already open; the others ignore them.
@@ -145,7 +146,8 @@
  *   renameSession(id, title), deleteSession(id), forkSession(id), userMessages(id)   optional, with canRename(),
  *                              canFork() saying whether they work. Codex's renameSession rejects with an EngineError
  *                              'unsupported' for a conversation Codex keeps no record of to hold the name (one started
- *                              as ephemeral).
+ *                              as ephemeral). Codex's deleteSession resolves with { children }, the ids of the
+ *                              subagents deleted with it, and refuses one whose subagent is open or running.
  *   keepSupervisorChoice(id, { model, effort })   optional: keeps the model and effort a supervisor chose for a
  *                              conversation no window shows, for whichever window opens it next to set (Codex's also
  *                              sets it at once on one open in this window); true, or a Promise of it (Claude Code's and
@@ -486,6 +488,7 @@
  *   { kind: 'notStarted', message: string } |
  *   { kind: 'exited', message: string }
  * )} ProviderError
+ * Codex's error of a turn that failed in a way its panel offers to resume carries `resumable: true`, live and replayed.
  * 'usageLimit' is a turn stopped at the account's usage limit: its message is the whole line the page shows, with no
  * label in front, and the page's notice of it is information (level 'info'), as Codex's page tells of it, carrying
  * `errorKind: 'usageLimit'` (chat/src/ui/view-model.js).
@@ -793,6 +796,8 @@
  *   { type: 'pending', items: PendingItem[] } |
  *   { type: 'queue', messageIds?: string[], items?: Array<{ id: string, text: string, attachments?: Attachment[], mine?: boolean }>, paused?: 'interrupted' } |
  *   { type: 'promptSuggestion', suggestion: string } |
+ *   { type: 'toast', level: 'info', text: string, at: number } |
+ *   { type: 'historyFailed', message: string, at: number } |
  *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', level?: string, at: number }
  * )} AgentEvent
  */
@@ -800,7 +805,8 @@
 /**
  * Something a conversation waits for after its turn: a timer or a scheduled wake-up (`until`, epoch milliseconds, when
  * it is due), a loop, a monitor, a goal, a background command or a subagent. `label` is what the user would call it.
- * @typedef {{ kind: 'timer' | 'loop' | 'monitor' | 'wakeUp' | 'goal' | 'command' | 'subagent', until?: number, label: string }} PendingItem
+ * Codex's wakeUp also carries its `prompt`, `firedAt` and `armed` (whether it will be sent), as Claude Code's timers do.
+ * @typedef {{ kind: 'timer' | 'loop' | 'monitor' | 'wakeUp' | 'goal' | 'command' | 'subagent', until?: number, label: string, prompt?: string, firedAt?: number, armed?: boolean }} PendingItem
  */
 
 /**
@@ -1008,6 +1014,15 @@
  *                    itself. It keeps the ten latest, as that panel lists them. Promise of true, with nothing added to
  *                    the conversation (Codex's panel says so in a toast); rejects for a review it does not know or that
  *                    Codex could not record.
+ *   resumeInterrupted, resumeTurn, resumable   optional (Codex, among its remoteCalls and remoteFields): a turn with
+ *                    no input, of trigger resume_interrupted_task or the `turnTrigger` given, as Codex's panel's
+ *                    Resume; Promise of its turnEnd, or null while a turn runs. resumable() says whether the last turn
+ *                    was stopped or failed with a turnEnd whose error has `resumable` true.
+ *   memories, setMemories, setMemoryMode   optional (Codex): the /memories dialog's switches { useMemories,
+ *                    generateMemories, started }; setMemoryMode('enabled' | 'disabled') sends thread/memoryMode/set,
+ *                    setMemories changes either, useMemories only before the first turn.
+ *   dismissNudge     optional (Codex): the suggestion of Approve for me was answered; until then the turns the engine
+ *                    starts on its own (wake-ups, notices) wait.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question' | 'plan' | 'choice', waitingInput?: string, turnRunning?: boolean,
@@ -1056,6 +1071,13 @@
  *   sendNow?(messageId: string): Promise<boolean>,
  *   queueActions?(): { takeBack: boolean, sendNow: boolean },
  *   sendBlocked?(): string,
+ *   resumeInterrupted?(): Promise<AgentEvent | null>,
+ *   resumeTurn?(o?: { turnTrigger?: string }): Promise<AgentEvent | null>,
+ *   resumable?(): boolean,
+ *   memories?(): { useMemories: boolean, generateMemories: boolean, started: boolean },
+ *   setMemories?(m: { useMemories?: boolean, generateMemories?: boolean }): Promise<boolean>,
+ *   setMemoryMode?(mode: 'enabled' | 'disabled'): Promise<void>,
+ *   dismissNudge?(): void,
  *   dispose(): void
  * }} Conversation
  */

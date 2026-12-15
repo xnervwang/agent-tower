@@ -263,8 +263,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   });
 
   await section('the IDE\'s context with a message', async () => {
-    /* Without the client time context each message also carries (96u). */
-    const engine = engineWith({ settings: { tellTimeZone: false } });
+    /* Beside the client time context each message carries whatever the settings (96u), which is left out here. */
+    const engine = engineWith();
+    const own = (c) => { if (!c || typeof c !== 'object') return c; const { codex_apps_client_time_context: time, ...rest } = c; void time; return rest; };
     try {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
       const evs = watch(conv);
@@ -272,21 +273,21 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(conv.attachments().ideContext, true, 'a Codex conversation takes the IDE\'s context with a message');
       await conv.send('count', { ideContext: ide });
       const first = sent('turn/start').pop() || {};
-      eq([first.additionalContext, (first.input || [])[0].text, evs.find((e) => e.type === 'userMessage').text],
+      eq([own(first.additionalContext), (first.input || [])[0].text, evs.find((e) => e.type === 'userMessage').text],
         [{ ide_context: { kind: 'untrusted', name: 'ide_context', value: ide } }, 'count', 'count'],
         'it goes as Codex\'s untrusted context entry ide_context, as Codex\'s panel sends it, and the message stays as written');
       await conv.send('count', { additionalContext: { clock: { kind: 'application', value: 'It is noon.' }, broken: { value: 3 } }, ideContext: '  ' });
-      eq((sent('turn/start').pop() || {}).additionalContext, { clock: { kind: 'application', value: 'It is noon.' } }, 'entries of Codex\'s own shape pass as they are, others are left out');
+      eq(own((sent('turn/start').pop() || {}).additionalContext), { clock: { kind: 'application', value: 'It is noon.' } }, 'entries of Codex\'s own shape pass as they are, others are left out');
       await conv.send('count');
-      eq('additionalContext' in (sent('turn/start').pop() || {}), false, 'a message without context leaves Codex the set it has');
+      eq(Object.keys((sent('turn/start').pop() || {}).additionalContext || {}), ['codex_apps_client_time_context'], 'a message without context of its own gives Codex the client time context alone');
       await conv.send('count', { additionalContext: {} });
-      eq((sent('turn/start').pop() || {}).additionalContext, {}, 'and an empty set clears it');
+      eq(own((sent('turn/start').pop() || {}).additionalContext), {}, 'and an empty set clears the rest');
       const running = conv.send('wait');
       await until(() => conv.status === 'working');
       /* It ends with the turn it went into. */
       const steered = conv.send('more', { ideContext: ide, followUp: 'steer' });
       await until(() => sent('turn/steer').length > 0);
-      eq((sent('turn/steer').pop() || {}).additionalContext, { ide_context: { kind: 'untrusted', name: 'ide_context', value: ide } }, 'a message that goes into a running turn carries it too');
+      eq(own((sent('turn/steer').pop() || {}).additionalContext), { ide_context: { kind: 'untrusted', name: 'ide_context', value: ide } }, 'a message that goes into a running turn carries it too');
       conv.abort();
       await Promise.all([running, steered]);
       conv.dispose();

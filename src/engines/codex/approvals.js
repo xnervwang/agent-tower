@@ -157,6 +157,47 @@ function urlRequestOf(p) {
   return { tool: '', waitKind: 'choice', request, choices, answerFor };
 }
 
+/* Whether two lists hold the same values, in any order. */
+const sameSet = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x) => b.includes(x));
+/* The line of a suggested setting in a settings request's summary, "<title> · <now> → <proposed>": its current value,
+   or null when the line is not that one's. */
+const nowValueOf = (line, title, proposed) => {
+  const head = `${title} · `;
+  const tail = ` → ${proposed}`;
+  return typeof line === 'string' && line.startsWith(head) && line.endsWith(tail) ? line.slice(head.length, -tail.length) : null;
+};
+
+/*
+ * Whether an MCP server elicitation is Codex suggesting settings for the task (its skill match-settings-to-the-task
+ * calling codex_settings), judged as Codex's panel judges it before it draws its Update settings card: the
+ * codex_settings server's form, a message "Update my settings?" with one paragraph of summary, the fields scope (oneOf
+ * now and no, and save when the change can be kept) and optionally reasoning_effort and max_concurrent_subagents, each
+ * of those with a line "<title> · <now> → <default>" in the summary, in that order, and nothing else.
+ */
+function settingsAskOf(p) {
+  const params = p && typeof p === 'object' ? p : {};
+  if (params.serverName !== 'codex_settings' || params.mode === 'url' || typeof params.message !== 'string') return false;
+  const parts = params.message.split('\n\n');
+  const schema = params.requestedSchema && typeof params.requestedSchema === 'object' ? params.requestedSchema : {};
+  const props = schema.properties && typeof schema.properties === 'object' ? schema.properties : {};
+  const { scope, reasoning_effort: effort, max_concurrent_subagents: limit, ...rest } = props;
+  if (parts[0] !== 'Update my settings?' || !parts[1] || parts.length > 2 || Object.keys(rest).length || !sameSet(schema.required || [], Object.keys(props))) return false;
+  if (!scope || scope.type !== 'string' || !Array.isArray(scope.oneOf) || !scope.oneOf.length) return false;
+  const scopes = scope.oneOf.map((x) => x && x.const);
+  if (!sameSet(scopes, scopes.includes('save') ? ['now', 'save', 'no'] : ['now', 'no'])) return false;
+  if (!effort && !limit) return true;
+  const lines = parts[1].split('\n');
+  if (effort) {
+    if (effort.type !== 'string' || !Array.isArray(effort.enum) || !effort.default || !effort.enum.includes(effort.default)) return false;
+    if (nowValueOf(lines.shift(), effort.title, effort.default) === null) return false;
+  }
+  if (limit) {
+    if (limit.type !== 'integer' || limit.default == null) return false;
+    if (nowValueOf(lines.shift(), limit.title, limit.default) === null) return false;
+  }
+  return lines.length === 0;
+}
+
 /* What a reviewed action was, as Codex's panel sums it up on the review's row: a command as it is, a program with
    all of its arguments, input sent to a process, the files a patch edits, an MCP tool on its connector or server, an
    address, a permission request with its reason. */
@@ -416,5 +457,5 @@ function create(api) {
   };
 }
 
-module.exports = { create, mcpApprovalOf, urlRequestOf, stopOf, isBio, endedByReviewOf, blockedText, declinedTitle, reviewOf, actionText, sentenceName, bufferingOf, createNudge,
-  serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE };
+module.exports = { create, mcpApprovalOf, urlRequestOf, settingsAskOf, stopOf, isBio, endedByReviewOf, blockedText, declinedTitle, reviewOf, actionText, sentenceName,
+  bufferingOf, createNudge, serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE };

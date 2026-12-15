@@ -14,8 +14,9 @@ const fs = require('fs');
 const path = require('path');
 const { readJsonLines } = require('../lib/jsonl');
 
-module.exports = async ({ eq, bad, tmp, root, wait }) => {
+module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
+  const { writeThreads } = require('../lib/codex-state-db');
   const mapper = require(path.join(dir, 'mapper.js'));
   const { createEngine } = require(path.join(dir, 'index.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
@@ -97,14 +98,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   try {
     let rows = [];
     await step('listing', async () => {
-      const unread = (await engine.statusRows()).filter((l) => l.startsWith('Codex conversations'));
       rows = await engine.listSessions({ folders: [proj] });
       const counts = {};
-      for (const x of rows) counts[x.kind] = (counts[x.kind] || 0) + 1;
-      const kinds = ['user', 'background', 'subagent'].filter((k) => counts[k]).map((k) => `${counts[k]} ${k}`).join(', ');
-      eq([unread, (await engine.statusRows()).filter((l) => l.startsWith('Codex conversations'))],
-        [['Codex conversations: the session list has not read them in this window yet'], [`Codex conversations the session list last read: ${rows.length} (${kinds})`]],
-        'Show Status counts the conversations the session list last read, by kind, and says when it has read none yet');
+      const kindOf = (x) => (x.kind !== 'background' ? x.kind : x.id === EX ? 'background' : x.id === GU ? 'guardian' : 'other');
+      for (const x of rows) counts[kindOf(x)] = (counts[kindOf(x)] || 0) + 1;
+      const kinds = ['user', 'subagent', 'guardian', 'other', 'background'].filter((k) => counts[k]).map((k) => `${counts[k]} ${k}`).join(', ');
+      eq([kinds.includes('1 guardian'), (await engine.statusRows()).filter((l) => l.startsWith('Codex conversations'))],
+        [true, [`Codex conversations the session list last read: ${rows.length} (${kinds})`]],
+        'Show Status counts the conversations the session list last read by kind, the reviews of approval requests among them');
       const m = byId(rows);
       const r = (x) => m.get(x) || {};
       eq([r(SA).kind, r(SA).parentId, r(SA).title, r(EX).kind, r(EX).parentId, r(GU).kind, r(GU).parentId, r(U1).kind, m.has(AR)],
@@ -177,11 +178,19 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
     await step('import', async () => {
       if (typeof engine.importSessions !== 'function') { bad('the engine has no importSessions()'); return; }
-      const got = await engine.importSessions({ folders: [proj] });
-      eq(got, { archived: [{ sessionId: AR, at: 0 }], groups: [{ name: 'Parser work', sessionIds: [GR] }], pinned: [PN], colors: {} },
+      const bare = await engine.importSessions({ folders: [proj] });
+      eq(bare, { archived: [{ sessionId: AR, at: 0 }], groups: [{ name: 'Parser work', sessionIds: [GR] }], pinned: [PN], colors: {} },
         'the import has the folder\'s conversations Codex archived, its sections as groups and its Pinned section as pins, and nothing from outside the folders');
       eq(logged.filter((l) => /session list: import:/.test(l)), ['session list: import: 1 archived, 1 group(s), 1 pinned'],
         'the log says once what the import brought: how many archived, groups and pinned');
+      /* Codex's state database keeps when each was archived and its pin mark, which thread/list does not give. */
+      if (!writeThreads(path.join(home, 'state_5.sqlite'), [{ id: AR, cwd: proj, archived: 1, archived_at: 1797000400 }, { id: UN, cwd: proj, is_pinned: 1 }, { id: U1, cwd: proj }])) {
+        note('the import of archive times and pin marks needs python3 or sqlite3 to write a state database, and neither is here');
+      } else {
+        const got = await engine.importSessions({ folders: [proj] });
+        eq([got.archived, [...got.pinned].sort(), got.groups], [[{ sessionId: AR, at: 1797000400000 }], [PN, UN].sort(), [{ name: 'Parser work', sessionIds: [GR] }]],
+          'with Codex\'s state database, an archived conversation is imported with when Codex archived it, and one with Codex\'s pin mark is pinned though it is in no Pinned section');
+      }
       const d = load();
       d.failList = true;
       save(d);
@@ -211,7 +220,46 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([r && r.title, next && next.title], ['Renamed here', 'Renamed here'],
         'a listing Codex read before a rename made here does not put the old title back, and the next one has it from Codex');
     });
+
+    await step('an older conversation in a sub-folder', async () => {
+      const sub = path.join(proj, 'sub');
+      fs.mkdirSync(sub, { recursive: true });
+      const SUB = id(900);
+      const d = load();
+      /* More conversations elsewhere, all newer, than the newest the engine reads of the whole machine. */
+      for (let k = 0; k < 301; k++) d.threads.push(t(id(1000 + k), other, { updatedAt: 1797100000 + k, recencyAt: 1797100000 + k }));
+      d.threads.push(t(SUB, fs.realpathSync.native(sub), { updatedAt: 1797000001, recencyAt: 1797000001 }));
+      d.turns[SUB] = [turn(1797000000, 1797000001)];
+      save(d);
+      if (!writeThreads(path.join(home, 'state_5.sqlite'), [{ id: SUB, cwd: fs.realpathSync.native(sub) }])) {
+        note('listing an older conversation of a sub-folder reads Codex\'s state database, which needs python3 or sqlite3 to write here, and neither is here');
+        return;
+      }
+      const listed = byId(await engine.listSessions({ folders: [proj] }));
+      eq([listed.has(SUB), (listed.get(SUB) || {}).cwd], [true, fs.realpathSync.native(sub)],
+        'a conversation started in a sub-folder of the window\'s folder is listed though more than the newest the engine reads are newer, its folder found in Codex\'s state database');
+    });
   } finally {
     await engine.dispose();
   }
+
+  await step('Show Status before the list has read anything', async () => {
+    const blank = path.join(top, 'codex-home-blank');
+    fs.mkdirSync(blank, { recursive: true });
+    const read = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { ...env, CODEX_HOME: blank } }], env: { ...process.env, CODEX_HOME: blank }, hostPid: 1 });
+    try {
+      const line = (await read.statusRows()).filter((l) => l.startsWith('Codex conversations'));
+      eq([line.length, /^Codex conversations the session list last read: \d+ \(\d+ user/.test(line[0] || '') || line[0]], [1, true],
+        'with no state database, Show Status reads the conversations then rather than say the list has not read them');
+    } finally { await read.dispose(); }
+    if (!fs.existsSync(path.join(home, 'state_5.sqlite'))) return;
+    if (!writeThreads(path.join(home, 'state_5.sqlite'), [{ id: GU, cwd: proj, source: '{"subagent":{"other":"guardian"}}' }, { id: SA, cwd: proj, source: '{"subagent":{"thread_spawn":{"parent_thread_id":"x"}}}' },
+      { id: EX, cwd: proj, source: 'exec' }, { id: GR, cwd: proj, source: '{"subagent":"compact"}' }])) return;
+    const fresh = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1 });
+    try {
+      const line = (await fresh.statusRows()).filter((l) => l.startsWith('Codex conversations'));
+      eq(line, [`Codex conversations in ${home}: 8 (4 user, 1 subagent, 1 guardian, 1 other, 1 background)`],
+        'with Codex\'s state database it counts every thread there by kind, as Codex\'s own records have them');
+    } finally { await fresh.dispose(); }
+  });
 };
