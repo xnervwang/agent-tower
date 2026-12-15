@@ -13,7 +13,9 @@
  *                          use (src/source-ids.js). The conversations the host has open come first, `open` and
  *                          `running`: a message reaches them whether or not a window shows them (`shown`). The others
  *                          come from the engines' lists as stopped; that list is read again in the background once it
- *                          is LIST_MS old, so a call never waits.
+ *                          is LIST_MS old, so a call never waits, as a background listing (listSessions opts.background):
+ *                          one that starts no engine program and keeps none running, so that a host no window is
+ *                          attached to can end.
  *   hostKeyOf(sourceId, sessionId), sessionKeyOf(hostKey)
  *                          a conversation's key in the host (`<engine>:<id>`) and in the session table
  *   record(hostKey)        { key, id, engine, title, cwd, status, waitingKind, waitingTool, lastUserAt, state, attached },
@@ -130,7 +132,7 @@ function createModuleApi(inner) {
     if (listing) return listing;
     const b = inner.backend();
     if (!b || typeof b.listSessions !== 'function') return Promise.resolve();
-    listing = Promise.resolve().then(() => b.listSessions()).then((rows) => {
+    listing = Promise.resolve().then(() => b.listSessions({ background: true })).then((rows) => {
       listed = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string' && r.id);
       listedAt = now();
     }, (e) => { listedAt = now(); log(`the session list for the host's modules: ${(e && e.message) || e}`); }).finally(() => { listing = null; });

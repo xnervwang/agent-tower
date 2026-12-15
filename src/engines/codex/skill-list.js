@@ -201,7 +201,8 @@ function create(api) {
     known.set(conv.id, { ...k, at: now() });
     const s = conv._server;
     const cwd = conv.cwd;
-    if (!s || !cwd) return null;
+    /* An app-server that has exited is read again once the conversation is opened on a new one. */
+    if (!s || !cwd || s.exited) return null;
     const home = api.codexHomeOf(s);
     if (!home || !trusted() || !planRuns(home)) return null;
     const [list, cfg] = await Promise.all([s.request('skills/list', { cwds: [cwd] }), s.request('config/read', { cwd })]);

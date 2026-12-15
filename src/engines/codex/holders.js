@@ -98,8 +98,26 @@ const envOf = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => {
   try { return String(readFile(path.join(proc, String(pid), 'environ'), 'utf8')).split('\0'); } catch (_) { return []; }
 };
 /* An editor's extension host, or Agent Tower's conversation host (src/agent-host/main.js), which starts this engine's
-   app-servers through runners when the engine runs there. */
+   app-servers through runners when the engine runs there. A desktop VS Code's extension host is not told by its command
+   line, which it rewrites, as it does the environment /proc shows for it; see startedAt() and underHost(). */
 const isHost = (argv) => argv.some((a) => a === '--type=extensionHost' || a.includes('extensionHost') || /[\\/]agent-host[\\/]main\.js$/.test(a));
+/* What an extension host passes on to the processes it starts, such as Codex's own app-server: its VSCODE_ variables.
+   A process of the integrated terminal has the terminal's own values. */
+const HOST_MARKS = Object.freeze(['VSCODE_CRASH_REPORTER_PROCESS_TYPE=extensionHost', 'VSCODE_ESM_ENTRYPOINT=vs/workbench/api/node/extensionHostProcess']);
+const underHost = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => envOf(pid, { proc, readFile }).some((e) => HOST_MARKS.includes(e));
+/* How much later than a time on the clock a start time read here may be: the boot time /proc/stat gives is in whole
+   seconds. Two start times read here are compared as they are. */
+const START_SLACK_MS = 2000;
+/* When process `pid` started, in ms since the epoch: its start time in /proc/<pid>/stat, in clock ticks since boot
+   (USER_HZ, 100 on Linux), after the boot time in /proc/stat. 0 when either cannot be read. */
+function startedAt(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
+  try {
+    const st = String(readFile(path.join(proc, String(pid), 'stat'), 'utf8'));
+    const ticks = Number(st.slice(st.lastIndexOf(')') + 2).split(' ')[19]);
+    const boot = /^btime (\d+)$/m.exec(String(readFile(path.join(proc, 'stat'), 'utf8')));
+    return Number.isFinite(ticks) && ticks > 0 && boot ? Number(boot[1]) * 1000 + ticks * 10 : 0;
+  } catch (_) { return 0; }
+}
 
 /*
  * The pids holding `threadId`'s writer lock in the lock list `text` (the contents of /proc/locks), leaving out `exclude`
@@ -132,15 +150,19 @@ function isUnder(pid, ancestor, { proc = '/proc', readFile = fs.readFileSync } =
   return false;
 }
 
-/* Whether `pid` is a live extension host, read from /proc: there, not a zombie, and with an extension host's command
-   line, so that a pid another process has taken since does not count. */
-function hostAlive(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
+/* Whether `pid` is a live extension host, read from /proc: there, not a zombie, and either with an extension host's
+   command line or started no later than `since`, when it was known to run (it started an app-server then, or wrote its
+   host record), so that a pid another process has taken since does not count. `slack`, how much later it may have
+   started: none for a start time read here, START_SLACK_MS for a time on the clock. */
+function hostAlive(pid, { proc = '/proc', readFile = fs.readFileSync, since = 0, slack = START_SLACK_MS } = {}) {
   if (!(Number(pid) > 1)) return false;
   let st;
   try { st = String(readFile(path.join(proc, String(pid), 'stat'), 'utf8')); } catch (_) { return false; }
   const state = st.slice(st.lastIndexOf(')') + 2).split(' ')[0];
   if (state === 'Z' || state === 'X' || state === 'x') return false;
-  return isHost(argvOf(pid, { proc, readFile }));
+  if (isHost(argvOf(pid, { proc, readFile }))) return true;
+  const started = since > 0 ? startedAt(pid, { proc, readFile }) : 0;
+  return started > 0 && started <= since + slack;
 }
 
 /* Whether a process `pid` runs, where there is no /proc to read. */
@@ -251,7 +273,9 @@ const lettingGo = (rec, threadId, now = Date.now()) => {
  *   'agentTowerLeaving'  one whose window is closing or let `threadId` go lately (its record in `hosts`)
  *   'agentTowerHere'     one HOST_ENV names `hostPid`, this window's, for an app-server this window is stopping
  *   'panel'             any other process under an editor's extension host, as Codex's own extension runs its
- *                       app-server; 'panelHere' when that extension host is `hostPid`
+ *                       app-server: one of its parents has an extension host's command line, or, as under a desktop
+ *                       VS Code's, it has the variables an extension host passes on (HOST_MARKS); 'panelHere' when
+ *                       one of its parents is `hostPid`
  *   ''                  anything else, such as Codex's terminal interface
  * Without `hosts` (no storage folder) an app-server of another live extension host is 'agentTower'.
  */
@@ -262,14 +286,15 @@ function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync, hostPid =
   if (mark) {
     const host = Number(mark.slice(HOST_ENV.length + 1));
     if (host === Number(hostPid)) return 'agentTowerHere';
-    if (!hostAlive(host, { proc, readFile })) return 'agentTowerGone';
+    if (!hostAlive(host, { proc, readFile, since: startedAt(pid, { proc, readFile }), slack: 0 })) return 'agentTowerGone';
     if (hosts && lettingGo(readHostRecord(hosts, host), threadId, now)) return 'agentTowerLeaving';
     return 'agentTower';
   }
   for (let p = parentOf(pid, { proc, readFile }), n = 0; p > 1 && n < 64; p = parentOf(p, { proc, readFile }), n++) {
-    if (isHost(argvOf(p, { proc, readFile }))) return p === Number(hostPid) ? 'panelHere' : 'panel';
+    if (p === Number(hostPid)) return 'panelHere';
+    if (isHost(argvOf(p, { proc, readFile }))) return 'panel';
   }
-  return '';
+  return underHost(pid, { proc, readFile }) ? 'panel' : '';
 }
 
 /* `folder` written with ~ for the home folder, whether it is given through home's symbolic link or its real path. */
@@ -373,7 +398,7 @@ function seesLocks({ proc = '/proc' } = {}) {
 const isHeldError = (e) => HELD.test(String((e && e.message) || e || ''));
 
 module.exports = {
-  lockHolders, holdersIn, holderKind, holderOfThread, placeOf, hostAlive, pidAlive, isUnder, isHeldError, heldLocks, keyOf, seesLocks, tilde,
+  lockHolders, holdersIn, holderKind, startedAt, underHost, holderOfThread, placeOf, hostAlive, pidAlive, isUnder, isHeldError, heldLocks, keyOf, seesLocks, tilde,
   readHostRecord, readHostRecords, writeHostRecord, dropHostRecord, dropFlatRecords, recordFolder, lettingGo, recordRuns,
   LOCK_DIR, HOSTS_DIR, HOST_ENV, LET_GO_MS, LEAVING, RECORD_BEAT_MS, RECORD_STALE_MS,
 };

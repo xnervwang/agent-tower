@@ -31,7 +31,8 @@ const firstLine = (text) => {
    not started runs none, and Codex is not asked (unstarted.js). */
 async function commandsOf(conv, log) {
   const s = conv._server;
-  if (!s || typeof s.request !== 'function' || unstarted(conv)) return [];
+  /* An app-server that has exited runs no commands of it any more. */
+  if (!s || typeof s.request !== 'function' || s.exited || unstarted(conv)) return [];
   try {
     const r = await s.request('thread/backgroundTerminals/list', { threadId: conv.id });
     return ((r && r.data) || []).map((t) => ({ kind: 'command', label: firstLine(t && t.command) || 'a command' }));
