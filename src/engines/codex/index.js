@@ -519,6 +519,8 @@ function createEngine(ctx = {}) {
      while thread/read gives the one it is in: the list reads that of a conversation whose listed folder is gone, kept
      here by id with the folder listed, { from, cwd } ('' when Codex gave none or the read failed), until it moves again. */
   const folderNow = new Map();
+  /* The sign-in of each conversation's channel as authState() last answered it (its authMethod), by conversation id. */
+  const authKinds = new Map();
 
   function wrap(s, channelName, thread, extra = {}) {
     const conv = createConversation({
@@ -548,12 +550,16 @@ function createEngine(ctx = {}) {
       beforeAbort: () => Promise.all(each('aborting', conv)),
       /* After that stop interrupted sub-agent `child`: the parts' subagentStopped(conv, child), awaited. */
       afterSubagentStop: (child) => Promise.all(each('subagentStopped', conv, child)),
-      /* How the conversation's channel is signed in ('chatgpt', 'apiKey', ... or ''), from the last reading of its
-         account, for the words of the suggestion of Approve for me: signInInfo()'s kind, or else what the account's
-         rows say, where only a ChatGPT sign-in has an Email row or reads ChatGPT. */
+      /* How the conversation's channel is signed in ('chatgpt', 'apikey', ... or ''), for the words of the suggestion
+         of Approve for me: the authMethod of the last answer of authState(), asked again on each call; until one has
+         come, what the account's rows say, where only a ChatGPT sign-in has an Email row or reads ChatGPT. */
       signInKind: () => {
         try {
-          if (typeof engine.signInInfo === 'function') return String(((engine.signInInfo(conv.id)) || {}).kind || '');
+          if (typeof engine.authState === 'function') {
+            Promise.resolve(engine.authState({ sessionId: conv.id }))
+              .then((a) => { authKinds.set(conv.id, String((a && a.authMethod) || '')); }, () => {});
+            if (authKinds.has(conv.id)) return authKinds.get(conv.id);
+          }
           const rows = typeof engine.accountInfo === 'function' ? ((engine.accountInfo(conv.id) || {}).rows || []) : [];
           return rows.some((r) => r && (r.label === 'Email' || (r.label === 'Sign-in' && r.value === 'ChatGPT'))) ? 'chatgpt' : '';
         } catch (_) { return ''; }
