@@ -24,6 +24,12 @@
   --faint: var(--muted);
   --fade: 24px;
 }
+/* A Claude Code or OpenCode page in an editor tab takes the editor's background, as Claude Code's panel does there,
+   and the side bar's in the sidebar (html[data-place], which the host writes into the page). Set on the root, so that
+   the colours worked out from it follow; a Codex page takes its own (codex-chrome.css). */
+:root[data-place="tab"]:has(> body:not([data-agent="Codex"])) {
+  --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
+}
 /* In a light theme grey text keeps descriptionForeground, which can be the text's own colour, as Claude Code draws a
    tool's arguments and a choice's description; the times, the effort, a thinking row and how a subagent ended are a
    step lighter. */

@@ -810,8 +810,10 @@ class ChatPanel {
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
     /* A Codex page in the sidebar has Codex's New Chat in the right-click menu (package.json webview/context). */
+    /* html[data-place]: 'sidebar' in the sidebar's view, else 'tab'; the page takes the background of where it is
+       (chat.css). */
     return `<!DOCTYPE html>
-<html lang="en"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
+<html lang="en" data-place="${this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab'}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
