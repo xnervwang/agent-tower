@@ -3541,7 +3541,10 @@
   function fillPlan(entry, item) {
     stampIn(entry.time, item);
     const h = O.planHead(item);
+    /* The classes Codex's page puts on the card (codex-timeline.js paintPlan, its fold among them) stay on it. */
+    const own = [...entry.el.classList].filter((c) => c.startsWith('cx-'));
     entry.el.className = `plan-card tl state-${item.state}`;
+    if (own.length) entry.el.classList.add(...own);
     /* A Claude Code page names the plan as the Claude Code panel's new look does: Claude's plan, then the plan's own
        title, its first heading without a leading "Plan:". */
     const heading = AGENT === 'Claude Code' && NEW_LOOK ? (/^\s*#{1,6}\s+(.+)$/m.exec(item.text || '') || [])[1] : '';

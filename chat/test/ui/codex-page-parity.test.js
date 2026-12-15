@@ -129,3 +129,9 @@ test("userMessageColor takes a theme colour, var(--vscode-…), as Agent Tower's
   const P = require('../../media/chat.js');
   assert.equal(P.ownColor('var(--vscode-charts-green)'), 'var(--vscode-charts-green)');
 });
+
+test("drawing a plan card again keeps the classes Codex's page put on it, so it does not go back to chat.js's look until Codex's page paints it", () => {
+  const at = PAGE.indexOf('function fillPlan(entry, item) {');
+  const body = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
+  assert.match(body, /const own = \[\.\.\.entry\.el\.classList\]\.filter\(\(c\) => c\.startsWith\('cx-'\)\);\n\s*entry\.el\.className = `plan-card tl state-\$\{item\.state\}`;\n\s*if \(own\.length\) entry\.el\.classList\.add\(\.\.\.own\);/);
+});
