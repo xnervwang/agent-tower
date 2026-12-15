@@ -183,8 +183,9 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
       'Sent: it reached the conversation as the user\'s message.', true],
     'request_relay writes the request with the caller\'s key as steward and caller, "tool" as via and the call as given, '
       + 'and passes the window\'s answer back unchanged, leaving no file');
-    const untaken = 'no VS Code window showing this supervisor conversation took the request within 1 second. Agent Tower carries out a '
-      + 'supervisor\'s requests in the window that shows it, so the supervisor has to be open in a VS Code window.';
+    const untaken = 'nothing took the request within 1 second. Agent Tower\'s background process carries out such requests only while '
+      + 'agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower\'s own chat pages; '
+      + 'otherwise a VS Code window that shows this supervisor carries them out, so it has to be open in a VS Code window.';
     eq([g.untaken.outcome, g.untaken.reason, g.untaken.left, g.untaken.quick, g.untaken.said, g.untaken.ok],
       ['untaken', untaken, [], true, `Not done: ${untaken}`, false],
       'a request of another agent\'s supervisor that no window takes is withdrawn and comes back untaken, saying the supervisor has to be open in a VS Code window');
@@ -246,7 +247,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
       [{ id: true, action: 'hand-over', to: CXM, text: 'Over to OpenCode.', at: true, steward: CX, term: 2, caller: CX, via: 'tool',
         call: { tool: 'supervise_hand_over', text: ' Over to OpenCode.\n', key: CXM }, seq: 1 },
       `Handed over: the note was sent to "Port the parser", and "OpenCode supervisor" (${OC}) leads it now; you observe it.`,
-      `Handed over: "Port the parser" is not open in a VS Code window, so it is shown the note at its next turn; "OpenCode supervisor" (${OC}) leads it now and you observe it.`, true],
+      `Handed over: the note did not reach "Port the parser" now, so it is shown the note at its next turn; "OpenCode supervisor" (${OC}) leads it now and you observe it.`, true],
     'request_hand_over writes the note with the lead term and says who leads the conversation now, also when the note waits for its next turn');
     eq([g.notTheLead.said, g.noNote.said, g.handUnclear.outcome],
       [`Not done: Only "Codex supervisor" (${CX}), the lead handing "Port the parser" over, can call supervise_hand_over for it.`, 'Not done: the note is empty.', 'unclear'],

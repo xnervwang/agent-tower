@@ -7,14 +7,18 @@
 Code window with Agent Tower writes in the shared folder (Agent Tower's docs/protocol.md, "Notifications"), read the same
 way as in the extension's src/agent-states.js.
 
-A window lists its sources' running conversations there, leaving out stopped ones whose reply has been read, so a
-conversation that no file lists is stopped, or no window has it open.
+A window lists its sources' running conversations there, leaving out stopped ones whose reply has been read. A
+conversation whose agent goes on in Agent Tower's conversation host with no window showing it, as after its tab closed,
+is in no window's file: the host's state file says what it does (in_host(), hosted()), and read() takes it from there.
+A conversation that neither lists is stopped, or no window has it open and its agent does not run in the host.
 """
 import json
 import os
 import re
+import socket
 import time
 
+from proc_alive import alive
 import source_ids
 import steward_table
 
@@ -80,8 +84,69 @@ def shown(key, now=None, directory=None):
     return any(k == key and raw.get("here") is True for k, raw in _items(now, directory))
 
 
-def read(now=None, directory=None):
-    """key -> {"activity", "unseen", "waitingFor"}."""
+def host_home():
+    """The folder of Agent Tower's conversation host (its src/agent-host/dirs.js home())."""
+    given = os.environ.get("AGENT_TOWER_HOST_HOME")
+    return os.path.abspath(given) if given else os.path.join(os.path.expanduser("~"), ".agent-tower")
+
+
+def _host_name():
+    """This machine's name as the host's folder is named (dirs.js hostName())."""
+    first = (socket.gethostname() or "localhost").split(".")[0]
+    return re.sub(r"[^A-Za-z0-9_-]", "_", first)[:64] or "localhost"
+
+
+HOST_SOURCE = {"claude": steward_table.CLAUDE, "codex": "codex", "opencode": "opencode"}
+
+
+def hosted(home=None):
+    """key -> {"activity", "waitingFor"} for each conversation the running conversation host has open, read from its
+    instance's state.json (src/agent-host/state.js): the newest instance whose process runs. Claude Code's keys are the
+    bare session id, as steward_table names them."""
+    folder = os.path.join(home or host_home(), "run", _host_name(), "instances")
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return {}
+    states = []
+    for name in names:
+        try:
+            with open(os.path.join(folder, name, "state.json"), encoding="utf-8") as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if isinstance(d, dict) and isinstance(d.get("pid"), int) and not isinstance(d.get("pid"), bool) and d["pid"] > 0:
+            states.append(d)
+    states.sort(key=lambda d: d.get("startedAt") if isinstance(d.get("startedAt"), (int, float)) else 0, reverse=True)
+    live = next((d for d in states if alive(d["pid"])), None)
+    convs = live.get("conversations") if live else None
+    out = {}
+    for c in (convs.values() if isinstance(convs, dict) else []):
+        if not isinstance(c, dict) or not isinstance(c.get("id"), str) or c.get("engine") not in HOST_SOURCE:
+            continue
+        source = HOST_SOURCE[c["engine"]]
+        key = c["id"].lower() if source == steward_table.CLAUDE else source_ids.canonical_key("%s:%s" % (source, c["id"]))
+        if not steward_table.parse(key):
+            continue
+        activity = c.get("state") if c.get("state") in RANK else "stopped"
+        out[key] = {"activity": activity, "waitingFor": reason_of(c.get("waitingFor")) if activity == "waiting" else None}
+    return out
+
+
+def in_host(key, home=None):
+    """Whether the conversation host has conversation `key` open: its agent goes on whether or not a window shows it."""
+    k = steward_table.managed_id(key)
+    return bool(k) and k in hosted(home)
+
+
+def open_now(key, now=None, directory=None, home=None):
+    """Whether conversation `key` is open: a window shows it, or its agent goes on in the conversation host."""
+    return shown(key, now, directory) or in_host(key, home)
+
+
+def read(now=None, directory=None, home=None):
+    """key -> {"activity", "unseen", "waitingFor"}: from the windows' attention files, and for a conversation that no
+    window lists, from the conversation host's state file while it is at work or waiting there."""
     out = {}
     for key, raw in _items(now, directory):
         activity = raw.get("activity") if raw.get("activity") in RANK else OF_STATE.get(raw.get("state"), "")
@@ -97,6 +162,10 @@ def read(now=None, directory=None):
         out[key] = {"activity": win["activity"], "unseen": had["unseen"] or unseen,
                     "waitingFor": (it["waitingFor"] if _detail(it["waitingFor"]) > _detail(had["waitingFor"]) else had["waitingFor"])
                     if win["activity"] == "waiting" else None}
+    for key, h in hosted(home).items():
+        if key in out or not steward_table.is_other(key) or h["activity"] == "stopped":
+            continue
+        out[key] = {"activity": h["activity"], "unseen": False, "waitingFor": h["waitingFor"]}
     return out
 
 
