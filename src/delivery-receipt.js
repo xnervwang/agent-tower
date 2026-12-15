@@ -22,24 +22,24 @@
  *   cancel(reason, { unsure })  the one that holds the conversation lets it go (below)
  *
  * Taken (`how`):
- *   held      a userMessage of the text marked `held`: the program has it and takes it into the turn that runs
- *             (Claude Code's engine)
- *   shown     a userMessage of the text, for Claude Code: its program echoes what it starts on
+ *   held      a userMessage of the text marked `held`, from Claude Code: its engine gives it as it writes the message to
+ *             the program while a turn runs, and hands it to the next program when that one exits before taking it
  *   steered   a userMessage of the text from a Codex conversation that was working when it was sent: Codex steers it
  *             into the running turn, and queues it where it cannot
  *   started   a userMessage of the text, then a turnStart, from a Codex conversation that was not working: Codex began
  *             the turn
  *   answered  a userMessage of the text, then an event of the agent's in that turn (text, a tool call, ...): it got the
  *             prompt
- *   quiet     a userMessage of the text from another conversation (OpenCode's) and nothing against it for graceMs: the
- *             engine shows the message before it hands the prompt on, and a program gone by then fails the turn soon
+ *   quiet     a userMessage of the text and nothing against it for graceMs, from an OpenCode conversation or from a
+ *             Claude Code one whose message began a turn: the engine shows the message as it hands it on, and the turn of
+ *             a program that has gone by then fails soon
  *   queued    a `queue` event that lists the text: the program keeps it for its next turn
  *   ran       send() ended with a turnEnd that is not an error or a stop
  *   handed    a Codex conversation let go of after it showed the message (cancel)
  * Not taken: send() ended with null or a turnEnd of reason 'error' or 'aborted' before it was taken (for Claude Code,
  * also in the same pass as the userMessage of the text when the turn's error says the program did not start: the
- * engine shows the message itself then); a userMessageWithdrawn of that message's messageId; an OpenCode conversation
- * let go of with nothing else known (cancel). Neither (`unsure`, the answer 'uncertain'): another conversation let go of
+ * engine shows the message itself then); a userMessageWithdrawn of that message's messageId; a Claude Code
+ * conversation let go of before it gave the userMessage, and an OpenCode one let go of with nothing else known (cancel). Neither (`unsure`, the answer 'uncertain'): another conversation let go of
  * with nothing known by closeMs after, or a window's view of a conversation the conversation host runs (`unsure`).
  *
  * The text is compared without its white space, as Claude Code's engine matches a replayed message. A synthetic
@@ -114,11 +114,10 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
       return;
     }
     if (ev.type === 'userMessage' && ev.synthetic !== true && flat(ev.text) === want) {
-      if (ours && ev.held !== true && kind !== 'claude') return;
+      if (ours && ev.held !== true) return;
       ours = true;
       if (typeof ev.messageId === 'string' && ev.messageId) messageId = ev.messageId;
       if (ev.held === true) { takenSoon('held'); return; }
-      if (kind === 'claude') { takenSoon('shown'); return; }
       if (steering) { takenSoon('steered'); return; }
       if (kind !== 'codex' && !grace) {
         grace = setTimeout(() => { grace = null; if (!decided && ended === undefined) taken('quiet'); }, graceMs);
@@ -189,6 +188,8 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
       off = () => {};
       if (soon) return;
       if (kind === 'codex' && ours && !unsure && !stopping) { taken('handed'); return; }
+      /* Claude Code's engine had not written it to the program, and withdraws it as the conversation goes. */
+      if (kind === 'claude' && !ours && !unsure) { notTaken(letGo); return; }
       /* What the conversation showed so far no longer counts on its own, and the answer waits for this. */
       for (const t of [grace, waitTimer]) if (t) clearTimeout(t);
       grace = null;
