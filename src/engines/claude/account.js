@@ -8,7 +8,9 @@
  * onDidChangeAccountInfo() of src/engines/contract.js, in the shape docs/protocol.md gives a source's accountInfo().
  *
  * Sign-in says how the program signs in. Once a conversation's process has answered initialize, the answer's `account`
- * says it (apiProvider, apiKeySource, tokenSource), whatever a channel's own program set before starting it. Otherwise it
+ * says it (apiProvider, apiKeySource, tokenSource), whatever a channel's own program set before starting it, until a
+ * window signs the program in or out (accountChanged()): that answer is then out of date, as Claude Code's extension
+ * drops what it kept of it on either, and is not used again; the process's next answer to initialize is. Otherwise it
  * is read the way the program decides it, in this order: Amazon Bedrock, Google Vertex AI or Microsoft Foundry
  * (CLAUDE_CODE_USE_BEDROCK, CLAUDE_CODE_USE_VERTEX, CLAUDE_CODE_USE_FOUNDRY); an API key (ANTHROPIC_API_KEY, an
  * apiKeyHelper in the settings, or the key .claude.json keeps from signing in with a Console account); an auth token
@@ -463,7 +465,8 @@ function detailsOf({ sessionId, title = '', login, info = null, report = null })
  *
  * The engine calls track(conv) for each Conversation it makes, and again each time it hands out one it made before
  * (subscribing again, as a disposed conversation drops its listeners); closed(id) when a chat tab lets one go, forget(id)
- * when one is deleted, and changed() when the channels change.
+ * when one is deleted, changed() when the channels change, and accountChanged() when a window signed the program in or
+ * out.
  */
 function createAccount(deps = {}) {
   const channelsOf = () => {
@@ -495,6 +498,9 @@ function createAccount(deps = {}) {
     return i && typeof i === 'object' && typeof i.then !== 'function' ? i : null;
   };
   const channelOf = (conv) => String(safe(() => conv.channel(), '') || '');
+  /* The process's answer to initialize while it still says how the program signs in: not the one a sign-in or sign-out
+     made out of date. */
+  const current = (e) => (e && e.info && e.info !== e.stale ? e.info : null);
 
   /* Asks the program for its figures; an answer that comes after a later ask, or after the conversation was let go, is
      dropped. */
@@ -548,9 +554,9 @@ function createAccount(deps = {}) {
     if (e) {
       try { e.unsub(); } catch (_) { /* gone */ }
       /* Another Conversation for the same id has a mapper of its own, whose first cost is the session's whole cost. */
-      if (e.conv !== conv) { e.conv = conv; e.info = null; e.costSum = 0; e.costSeen = false; }
+      if (e.conv !== conv) { e.conv = conv; e.info = null; e.stale = null; e.costSum = 0; e.costSeen = false; }
     } else {
-      e = { conv, unsub: () => {}, open: true, info: null, infoChannel: '', channel: '', live: null, report: null, asked: 0, costSum: 0, costSeen: false, costAt: 0 };
+      e = { conv, unsub: () => {}, open: true, info: null, stale: null, infoChannel: '', channel: '', live: null, report: null, asked: 0, costSum: 0, costSeen: false, costAt: 0 };
       entries.set(conv.id, e);
     }
     e.open = true;
@@ -601,7 +607,7 @@ function createAccount(deps = {}) {
     const label = chans.length > 1 ? `Sign-in (${ch.name})` : 'Sign-in';
     const cwd = e ? String(e.conv.cwd || '') : String(safe(() => (typeof deps.cwd === 'function' ? deps.cwd() : ''), '') || '');
     const of = { channel: ch.name, many: chans.length > 1, cwd };
-    if (e && e.info && e.infoChannel === ch.name) {
+    if (current(e) && e.infoChannel === ch.name) {
       const where = (name) => variable(name, { channel: ch.name, cwd });
       const r = signInFromProgram(e.info, { running: !!safe(() => e.conv.running(), false), label, where, ...(deps.environ ? { environ: deps.environ } : {}) });
       if (r) return { ...r, of };
@@ -638,7 +644,7 @@ function createAccount(deps = {}) {
       const top = login.method === 'claudeAi' ? [] : [row(login)];
       const links = linksOf(login, shown);
       if (!shown) return { rows: top.concat([{ label: 'This window', value: 'No conversation running', tooltip: NO_CONVERSATION }]), bars: [], links };
-      const details = detailsOf({ sessionId: shown.conv.id, title: String(shown.conv.title || ''), login, info: shown.info, report: shown.report });
+      const details = detailsOf({ sessionId: shown.conv.id, title: String(shown.conv.title || ''), login, info: current(shown), report: shown.report });
       const figures = rows(figuresOf(shown), { withCost: login.method !== 'claudeAi' });
       const extra = typeof deps.extraRows === 'function' ? safe(() => deps.extraRows(sessionId), []) : [];
       const all = figures.concat(Array.isArray(extra) ? extra.filter((r) => r && typeof r.label === 'string') : []);
@@ -657,6 +663,15 @@ function createAccount(deps = {}) {
     closed(id) { const e = entries.get(id); if (!e || !e.open) return; e.open = false; e.asked++; fire(); },
     forget(id) { const e = entries.get(id); if (!e) return; try { e.unsub(); } catch (_) { /* gone */ } entries.delete(id); transcripts.delete(id); fire(); },
     changed: fire,
+    /* A window signed the program in or out: the conversations' answers to initialize no longer say how it signs in,
+       nor do the plan and limits of their last get_usage answers, until their processes answer again. */
+    accountChanged() {
+      for (const e of entries.values()) {
+        if (e.info) e.stale = e.info;
+        if (e.report) e.report = { ...e.report, subscription_type: undefined, rate_limits_available: false, rate_limits: undefined };
+      }
+      fire();
+    },
     accountInfo,
     onDidChangeAccountInfo(fn) {
       if (typeof fn !== 'function') return { dispose() {} };

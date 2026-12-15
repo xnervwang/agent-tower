@@ -1122,8 +1122,9 @@ function createEngine(ctx = {}) {
     },
     onDidChangeAccountInfo: (fn) => account.onDidChangeAccountInfo(fn),
     /* A window signed the program in or out (claude auth login, logout): those that show the account read it again
-       (onDidChangeAccountInfo), which accountInfo() reads from the files anew. */
-    accountChanged: async () => { account.changed(); return true; },
+       (onDidChangeAccountInfo), which accountInfo() reads from the files anew, a running conversation's too until its
+       process answers initialize again. */
+    accountChanged: async () => { account.accountChanged(); return true; },
     dispose: async () => {
       if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       if (tableSub) tableSub.dispose();
