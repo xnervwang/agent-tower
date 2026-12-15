@@ -50,7 +50,10 @@
  *     takes it up later like a message of its own: in the next model call of a turn that runs, or in a turn of its own
  *     once none runs. Its userMessage, the text noticeText() makes, waits for that. One the program takes up and
  *     answers with nothing (the end of a subagent whose report came as a message) ends with a result of no turns,
- *     which begins no turn here: its userMessage comes on its own, and the page puts it in the next turn.
+ *     which begins no turn here: its userMessage comes on its own, and the page puts it in the next turn. So does the
+ *     notice of a command the last session left running, which a program going on with the transcript takes up once
+ *     the first message has come and before it starts on it: that result, and that of any turn the program runs of its
+ *     own before it starts on the message (feed()'s `aside`), leaves the turn begun for the message running.
  *   - an event from outside the conversation (event: a periodic check-in, an outside event, a channel's message) comes
  *     as a replayed user message the program marks as a task notification with a subkind or a source, or of kind
  *     channel; it begins a turn of its own as another conversation's message does.
@@ -1156,10 +1159,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     out.push({ type: 'pending', items });
   };
 
-  const onResult = (msg, out, at) => {
+  const onResult = (msg, out, at, aside = false) => {
     /* The program took up something it answers with nothing, such as the notice of a subagent whose report came as a
-       message: no turn, and that notice comes on its own. */
-    if (!turn && msg.num_turns === 0 && msg.subtype === 'success' && msg.is_error !== true) {
+       message: no turn, and that notice comes on its own. One that comes before the program started on the message of
+       the turn that runs (`aside`, feed()) leaves that turn running. */
+    if ((!turn || aside) && msg.num_turns === 0 && msg.subtype === 'success' && msg.is_error !== true) {
       if (typeof msg.total_cost_usd === 'number') state.costSoFar = num(msg.total_cost_usd);
       opening = 0;
       const run = msg.origin && typeof msg.origin === 'object' ? String(msg.origin.runId || '') : '';
@@ -1167,6 +1171,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const first = mine[0] || notices.find((n) => !n.during) || notices[0];
       if (first) flushNotices(out, (n) => n === first);
       unhide(out);
+      return;
+    }
+    /* The result of a turn the program ran of its own before it started on the message of the turn that runs: that
+       turn goes on, and the result that ends it counts what both cost, from the cost so far as it stood before. */
+    if (aside) {
+      unhide(out);
+      letGo(out);
+      callKey = '';
+      streamed.clear();
       return;
     }
     begin(out, at, true);
@@ -1320,7 +1333,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
        that turn's init names it, as a turn on that model; a turn that runs keeps its own. */
     switchedTo(model) { switched = typeof model === 'string' ? model : ''; },
     get turnId() { return turn ? turn.id : ''; },
-    feed(msg) {
+    /* `aside`: a result is of something the program did of its own before it started on the message of the turn that
+       runs, which the conversation knows by the messages it sent (onResult()). */
+    feed(msg, { aside = false } = {}) {
       const out = [];
       if (!msg || typeof msg !== 'object') return out;
       const at = timeOf(msg, now);
@@ -1350,7 +1365,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const changed = subagentData.see(msg, at);
       if (msg.type === 'assistant') onAssistant(msg, out, at);
       else if (msg.type === 'user') onUser(msg, out, at);
-      else if (msg.type === 'result') onResult(msg, out, at);
+      else if (msg.type === 'result') onResult(msg, out, at, aside === true);
       else if (msg.type === 'system') onSystem(msg, out, at);
       else if (msg.type === 'command_lifecycle' && msg.state === 'started') onStarted(msg, out, at);
       noteSubagents(out, changed, at);
