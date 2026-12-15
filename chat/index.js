@@ -2077,6 +2077,7 @@ function start(context, log, gate, channel, core) {
   const chatTabs = (id) => vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .filter((t) => ap.isChatTab(t) && ap.sessionOfUri(t.input.uri) === id);
   let offerOfficialTabs = () => Promise.resolve(null);
+  let officialHere = async () => false;
   /* Conversations VS Code reopened in Claude Code's panel or Codex's page, offered once to be moved here
      (src/host/official-tabs.js). Claude Code's panel processes are those of this extension host it started. */
   {
@@ -2093,10 +2094,22 @@ function start(context, log, gate, channel, core) {
     };
     const known = async (id) => { for (let i = 0; i < OFFICIAL_TABS_KNOWN_TRIES && !backend.engineOf(id); i++) await new Promise((r) => setTimeout(r, 500)); };
     const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);
-    offerOfficialTabs = (force = false) => officialTabs.offer({ vscode, state: context.workspaceState, log, panelProcesses, alive: claudeProcs.isAlive,
-      end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
-      chatTabs, force, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); } })
+    const moving = { vscode, log, panelProcesses, alive: claudeProcs.isAlive, end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
+      chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); } };
+    offerOfficialTabs = (force = false) => officialTabs.offer({ ...moving, state: context.workspaceState, force })
       .catch((e) => { log(`official tabs: ${(e && e.message) || e}`); return null; });
+    /* A conversation an official tab of this window holds, as one VS Code restored from before Agent Tower: that tab
+       comes to the front, and a notification offers to move the conversation here. Resolves whether there was one. */
+    officialHere = async (id) => {
+      const t = officialTabs.tabOf(vscode, id, moving);
+      if (!t) return false;
+      const front = await officialTabs.bringForward(vscode, t).catch((e) => { log(`bringing the tab of ${id} forward failed: ${(e && e.message) || e}`); return false; });
+      log(`${id} is open in ${t.engine === 'codex' ? 'Codex\'s page' : 'Claude Code\'s panel'} in this window${front ? ', brought to the front' : ', which did not come to the front'}`);
+      Promise.resolve(noticeTime.info(vscode, officialTabs.moveText(t, titleOf(id) || t.label), officialTabs.MOVE))
+        .then((pick) => (pick === officialTabs.MOVE ? officialTabs.moveOne(id, moving).then((ok) => log(`moved ${id} to Agent Tower's chat page: ${ok ? 'opened' : 'not opened'}`)) : null))
+        .catch((e) => log(`moving ${id} here failed: ${(e && e.message) || e}`));
+      return true;
+    };
     const timer = setTimeout(() => offerOfficialTabs(), OFFICIAL_TABS_MS);
     subs.push({ dispose: () => clearTimeout(timer) });
   }
@@ -3159,7 +3172,8 @@ function start(context, log, gate, channel, core) {
           Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {});
           if (codexFoundNow !== (found === true)) { codexFoundNow = found === true; codexCmds.foundChanged(); }
         },
-        restored: (id) => restoredTab(id), load: (id) => loadTab(id), hostEngine, hostUnshown, planAsks: (id) => planAsks.asks(manager.snapshot(id)), openUnshown: (id) => openUnshown(id), show: (id) => showPage(id),
+        restored: (id) => restoredTab(id), load: (id) => loadTab(id), official: (id) => officialHere(id),
+        officialThreads: () => officialTabs.officialTabs(vscode).filter((t) => t.engine === 'codex' && t.thread).map((t) => t.thread), hostEngine, hostUnshown, planAsks: (id) => planAsks.asks(manager.snapshot(id)), openUnshown: (id) => openUnshown(id), show: (id) => showPage(id),
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
