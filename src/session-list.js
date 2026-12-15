@@ -1275,8 +1275,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     try { return settled(fn({ sessionId: lastFront.get(e.id) || '' })); } catch (_) { return null; }
   }
 
+  /* How much of a row's hover the part keeps: enough for a list of a few lines, such as Claude Code's Detached sessions
+     row naming ten sessions and counting the rest. */
+  const ROW_TIP_MAX = 1200;
   function accountOf(info) {
-    const rowsOf = (v) => (Array.isArray(v) ? v : []).slice(0, 12).map((r) => ({ label: str(sources.get(r, 'label'), 60), value: str(String(sources.get(r, 'value') ?? ''), 120), tooltip: str(sources.get(r, 'tooltip'), 300) })).filter((r) => r.label);
+    const rowsOf = (v) => (Array.isArray(v) ? v : []).slice(0, 12).map((r) => ({ label: str(sources.get(r, 'label'), 60), value: str(String(sources.get(r, 'value') ?? ''), 120), tooltip: str(sources.get(r, 'tooltip'), ROW_TIP_MAX) })).filter((r) => r.label);
     return {
       rows: rowsOf(sources.get(info, 'rows')),
       bars: (Array.isArray(sources.get(info, 'bars')) ? sources.get(info, 'bars') : []).slice(0, 4).map((b) => ({ label: str(sources.get(b, 'label'), 60),
