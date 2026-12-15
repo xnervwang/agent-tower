@@ -10411,12 +10411,6 @@
     if (!(document.body.dataset.off || '').split(' ').includes('scrollToBottomOnSend')) stick = true;
   }
 
-  /* Esc pressed twice in the empty box of an idle Claude Code conversation opens the list /rewind opens, as in the
-     Claude Code panel (C.escTwice): when the first Esc came, 0 for none. Any other key starts the count again. */
-  let escAt = 0;
-  const rewindsOnEsc = () => AGENT === 'Claude Code' && !!CL && typeof CL.openRewind === 'function' && caps.rewind === true && !input.value
-    && !!head && head.status === 'idle' && !pageAsk && !CL.dialogOpen() && !openPermission() && !dockedAsk();
-  const nothingOpen = () => !menu && infoBox.hidden && !bgEl.open && subMenu.hidden && ctxBox.hidden && !(outlineOpen && !outlineEl.hidden);
   input.addEventListener('keydown', (e) => {
     const composing = e.isComposing || e.keyCode === 229;
     if (e.key !== 'Escape') escAt = 0;
@@ -10535,6 +10529,12 @@
   });
   input.addEventListener('click', () => updateMenu());
   input.addEventListener('blur', () => closeMenu());
+  /* Esc pressed twice in the empty box of an idle Claude Code conversation opens the list /rewind opens, as in the
+     Claude Code panel (C.escTwice): when the first Esc came, 0 for none. Any other key starts the count again. */
+  let escAt = 0;
+  const rewindsOnEsc = () => AGENT === 'Claude Code' && !!CL && typeof CL.openRewind === 'function' && caps.rewind === true && !input.value
+    && !!head && head.status === 'idle' && !pageAsk && !CL.dialogOpen() && !openPermission() && !dockedAsk();
+  const nothingOpen = () => !menu && infoBox.hidden && !bgEl.open && subMenu.hidden && ctxBox.hidden && !(outlineOpen && !outlineEl.hidden);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     submit();
