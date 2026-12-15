@@ -276,8 +276,17 @@ const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
-const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
-  detail: 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission.' });
+/* As Codex's own confirmation words it: what Full access allows, item by item, and for a Cyber model (one whose name has
+   "cyber" or "daybreak" in it, as Codex tells them) its own title and warning first. */
+const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', cyberTitle: 'Enable Full Access for Cyber model?', confirm: 'Confirm',
+  detail: 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission. This includes but is not limited to:\n\n'
+    + 'Files and folders: Read, create, modify, upload, or delete files anywhere on this computer\n'
+    + 'Terminal commands: Run commands, install software, and change system settings\n'
+    + 'Internet and connected apps: Access websites, send data, and use enabled plugins',
+  cyber: 'Cyber models carry a higher risk of dangerous actions. Ensure proper safeguards are in place before granting full access.' });
+const cyberModel = (id) => /cyber|daybreak/.test(String(id || '').toLowerCase());
+/* What a Codex conversation says when its approval mode could not be changed, as Codex's own does. */
+const PERMISSIONS_FAILED = 'Could not update permissions';
 /* What the page is told when Claude Code's program did not do what a queued message's button asked. */
 const CLAUDE_QUEUE_NOTES = Object.freeze({
   remove: 'Claude Code has already started on that message.',
@@ -2370,7 +2379,11 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) break;
         Promise.resolve().then(() => this.confirmOption(opt, value)).then((go) => (go ? this.conversation.setOption(id, value) : undefined)).then(
           () => { this.options = this.readOptions(); this.postOptions(); },
-          (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
+          (err) => {
+            this.showError(this.conversation.engine === 'codex' && id === 'mode' ? new Error(PERMISSIONS_FAILED) : err);
+            this.options = this.readOptions();
+            this.postOptions();
+          });
         break;
       }
       case 'reloadModels':
@@ -2594,7 +2607,11 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (!this.conversation || this.conversation.engine !== 'codex' || opt.id !== 'mode' || value !== FULL_ACCESS || opt.value === FULL_ACCESS) return true;
     const w = this.vscode && this.vscode.window;
     if (!w || typeof w.showWarningMessage !== 'function') return true;
-    return Promise.resolve(w.showWarningMessage(FULL_ACCESS_ASK.title, { modal: true, detail: FULL_ACCESS_ASK.detail }, FULL_ACCESS_ASK.confirm))
+    let model = '';
+    try { model = (this.state.model && this.state.model.id) || (typeof this.conversation.getModel === 'function' && (this.conversation.getModel() || {}).id) || ''; } catch (_) { model = ''; }
+    const cyber = cyberModel(model);
+    return Promise.resolve(w.showWarningMessage(cyber ? FULL_ACCESS_ASK.cyberTitle : FULL_ACCESS_ASK.title,
+      { modal: true, detail: cyber ? `${FULL_ACCESS_ASK.cyber}\n\n${FULL_ACCESS_ASK.detail}` : FULL_ACCESS_ASK.detail }, FULL_ACCESS_ASK.confirm))
       .then((pick) => pick === FULL_ACCESS_ASK.confirm, () => false);
   }
 
