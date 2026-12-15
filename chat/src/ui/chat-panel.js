@@ -2103,10 +2103,13 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       }
       /* The back arrow of a sub-agent's tab: its parent conversation, opened as a link to it would be. */
+      /* Back on a sub-agent's page goes to the conversation that started it and closes this page, as Codex's does. */
       case 'openParent': {
         const p = this.parentOf();
         if (!p || !this.links) break;
-        Promise.resolve().then(() => this.links.open(ownId.current(), p.id)).catch((err) => this.showError(err));
+        Promise.resolve().then(() => this.links.open(ownId.current(), p.id))
+          .then((r) => { if ((r === 'here' || r === 'agentTower') && !this.disposed && this.panel && typeof this.panel.dispose === 'function') this.panel.dispose(); })
+          .catch((err) => this.showError(err));
         break;
       }
       case 'retry':

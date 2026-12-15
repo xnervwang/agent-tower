@@ -61,9 +61,13 @@ test('a sub-agent\'s tab has a back arrow to the conversation that started it, w
     panel.fromPage({ type: 'ready' });
     await settle();
     assert.deepEqual(panel.posted.filter((m) => m.type === 'parent').pop().parent, { id: PARENT, title: 'Import bank statements' });
+    let closed = 0;
+    const was = panel.dispose;
+    panel.dispose = (...a) => { closed++; return was ? was.apply(panel, a) : undefined; };
     panel.fromPage({ type: 'openParent' });
     await settle();
     assert.deepEqual(opened, [[ownId.current(), PARENT]]);
+    assert.equal(closed, 1, 'the sub-agent\'s page closes once the conversation that started it is open');
   } finally { chat.dispose(); }
   const plain = createFakeConversation({ turns: [] });
   plain.parent = () => null;
