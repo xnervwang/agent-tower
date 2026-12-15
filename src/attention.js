@@ -41,7 +41,9 @@
  *
  * The user is looking at the conversation the focused window shows in front, so it gets no notification in any window.
  * One that window shows anywhere else, in a tab behind others or a side bar, gets no notification either: the user is
- * already in the window where it is answered, and its tab's dot and the count show it.
+ * already in the window where it is answered, and its tab's dot and the count show it. Once this window stops showing a
+ * conversation that waits, as when its tab is closed while the conversation host runs it on (src/unshown-runs.js), the
+ * wait is announced after the hold that follows a close, as a new wait is.
  *
  * A window without the focus keeps what it would have shown, and once it gets the focus shows, once, what of that still
  * needs the user. Every window notes in its file, with the time, each conversation it has told the user about or found
@@ -315,6 +317,8 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
      source answers a request made after the close. */
   const leftAt = new Map();
   let shownBefore = new Set();
+  /* The keys of conversations that were waiting when this window stopped showing them, until the hold ends. */
+  const leftWaiting = new Set();
   const askedAt = new Map();
   const held = (k) => leftAt.has(k);
 
@@ -474,7 +478,14 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
       for (const [k, at] of questions) if (!(askedElsewhere.get(k) >= at)) askedElsewhere.set(k, at);
     }
     const shownNow = new Set([...next.values()].filter((it) => here(it)).map((it) => it.key));
-    for (const k of shownBefore) if (!shownNow.has(k) && next.has(k)) leftAt.set(k, t);
+    for (const k of shownBefore) {
+      if (shownNow.has(k) || !next.has(k)) continue;
+      leftAt.set(k, t);
+      /* A wait the user had in front of them goes on with no tab of it, as in the conversation host: it is announced
+         once the hold below ends, as a new wait would be. */
+      if (next.get(k).kind === 'waiting') leftWaiting.add(k);
+    }
+    for (const k of shownNow) leftWaiting.delete(k);
     for (const k of shownNow) leftAt.delete(k);
     shownBefore = shownNow;
     for (const [k, at] of leftAt) {
@@ -491,10 +502,11 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     for (const [k, it] of next) {
       if (held(k)) continue;
       const was = last.get(k);
+      const left = leftWaiting.delete(k);
       const seenActive = activeSeen.has(k) ? activeSeen.get(k) : startedAt + warmupMs;
       const rec = { activity: it.activity, kind: it.kind, at: t, from: it.from, stoppedAt: 0, byUser: false, owed: !!(was && was.owed) };
       if (it.kind === 'waiting') {
-        if (warm && !known(it) && !(was && was.kind === 'waiting' && t - was.at < REMEMBER_MS)) {
+        if (warm && !known(it) && (left || !(was && was.kind === 'waiting' && t - was.at < REMEMBER_MS))) {
           if (stale(it, t)) settle([it]); else queue(k, it);
         }
       } else if (it.kind === 'finished') {
@@ -515,6 +527,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     }
     /* A conversation that left the union moved on if a window that reported it is still writing; if all its windows
        went, it is remembered for a while. */
+    for (const k of leftWaiting) if (!next.has(k)) leftWaiting.delete(k);
     for (const [k, was] of last) {
       if (next.has(k)) continue;
       if ([...was.from].some((w) => live.has(w)) || t - was.at >= REMEMBER_MS) last.delete(k);

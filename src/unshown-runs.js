@@ -1,0 +1,74 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The conversations the conversation host runs with no window showing them, for the notifications (src/attention.js).
+ * A source lists the conversations this window has open, so one whose tab or sidebar was closed while the conversation
+ * host goes on running it is in no source's list; the session list has its row, with what the conversation host says
+ * it does (src/session-list.js). Such a row is added to its source's list while no window shows it and no other place
+ * has it open (another window, a terminal and a command-line run each report it their own way):
+ *
+ *   - while it runs a turn, waits for an answer or runs background work;
+ *   - after that, while its reply is unread, for UNREAD_MS after it was last seen running, so that the end of its turn
+ *     is announced as the end of a turn in an open tab is.
+ *
+ * A row counts as having run with no other place when it was seen running here or with no place at all; one that ran
+ * in a terminal or another window is left to that place.
+ *
+ *   createUnshown({ now }) -> { lists(lists, rows, labelOf) }
+ *     `lists` as attention.publish() takes them, `rows` the session list's rows, `labelOf(sourceId)` the source's name
+ *     for a source with no list yet; returns new lists with those rows added to their source's list, unless the source
+ *     lists that conversation itself.
+ */
+const rules = require('./session-rules');
+
+const UNREAD_MS = 10 * 60000;
+
+function createUnshown({ now = Date.now } = {}) {
+  /* key -> when the row was last seen running here or with no other place. */
+  const ran = new Map();
+
+  function conversationOf(r, unseen) {
+    const c = { sessionId: String(r.sessionId), title: typeof r.title === 'string' ? r.title : '', cwd: typeof r.cwd === 'string' ? r.cwd : '',
+      activity: rules.busy(r) ? (r.activity === 'waiting' ? 'waiting' : r.activity === 'background' ? 'background' : 'working') : 'stopped',
+      unseen, running: true, lastActiveAt: Number(r.lastActiveAt) || 0 };
+    if (c.activity === 'waiting' && r.waitingFor && typeof r.waitingFor === 'object') c.waitingFor = r.waitingFor;
+    if (Number(r.lastReplyAt) > 0) c.lastReplyAt = Number(r.lastReplyAt);
+    if (Number(r.lastUserAt) > 0) c.lastUserAt = Number(r.lastUserAt);
+    if (r.lastTurnByUser === false) c.lastTurnByUser = false;
+    return c;
+  }
+
+  function lists(given, rows, labelOf = (id) => id) {
+    const t = now();
+    const out = (Array.isArray(given) ? given : []).map((l) => Object.assign({}, l, { conversations: (l.conversations || []).slice() }));
+    const listOf = (sourceId) => {
+      let l = out.find((x) => x.sourceId === sourceId);
+      if (!l) { l = { sourceId, label: labelOf(sourceId), conversations: [] }; out.push(l); }
+      return l;
+    };
+    const seen = new Set();
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (!r || typeof r.key !== 'string' || typeof r.sourceId !== 'string' || !r.sessionId) continue;
+      seen.add(r.key);
+      const placed = Array.isArray(r.elsewhere) && r.elsewhere.length > 0;
+      if (placed || r.hidden) { ran.delete(r.key); continue; }
+      const busy = rules.busy(r);
+      if (busy) ran.set(r.key, t);
+      if (r.here) continue;
+      const unseen = rules.unread(r);
+      if (!busy && !(unseen && ran.has(r.key) && t - ran.get(r.key) < UNREAD_MS)) { if (!unseen) ran.delete(r.key); continue; }
+      const l = listOf(r.sourceId);
+      if (l.conversations.some((c) => c && c.sessionId === r.sessionId)) continue;
+      l.conversations.push(conversationOf(r, unseen));
+    }
+    for (const k of [...ran.keys()]) if (!seen.has(k)) ran.delete(k);
+    return out;
+  }
+
+  return { lists };
+}
+
+module.exports = { createUnshown, UNREAD_MS };

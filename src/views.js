@@ -37,6 +37,7 @@ const { startSessionList } = require('./session-list-host');
 const sessionStore = require('./session-store');
 const sessionRules = require('./session-rules');
 const noticeTime = require('./notice-time');
+const { createUnshown } = require('./unshown-runs');
 
 const CONFIG = 'agentTower';
 const REFRESH_MS = 30000;
@@ -595,13 +596,20 @@ function create(host, opts = {}) {
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId) }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
-  /* After each build, what the list counts and hides goes into this window's attention file (setNeeds). */
+  let attentionLists = [];
+  /* The sources' lists with the conversations the conversation host runs with no window showing them, which no source
+     lists, taken from the session list's rows (src/unshown-runs.js). */
+  const unshown = createUnshown();
+  const labelOfId = (sourceId) => { const s = registry.get(sourceId); return s ? sources.labelOf(s) : sourceId; };
+  const withUnshown = (lists) => unshown.lists(lists, listed ? listed.rows() : [], labelOfId);
+  /* After each build, what the list counts and hides goes into this window's attention file (setNeeds), and the rows
+     of conversations no window shows go into its report. */
   keep(listed.onDidChange(() => {
     needs.setNeeds({ project: listed.project().label, rows: listed.needing(), quiet: listed.quiet() });
+    needs.publish(withUnshown(attentionLists));
     paintConversations();
   }));
 
-  let attentionLists = [];
   const listAll = async (entry, fallback) => {
     const kept = { list: fallback, askedAt: (entry.list && entry.list.lastAskedAt) || 0 };
     if (typeof sources.get(entry.source, 'listAllConversations') !== 'function') return kept;
@@ -670,7 +678,7 @@ function create(host, opts = {}) {
     }
     attentionLists = gathered.map(({ entry, all, askedAt }) => ({ sourceId: entry.id, label: sources.labelOf(entry.source),
       conversations: withQuestions(entry.id, all), askedAt }));
-    needs.publish(attentionLists);
+    needs.publish(withUnshown(attentionLists));
     needs.refresh();
   };
   const attentionTick = setInterval(() => {
