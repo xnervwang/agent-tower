@@ -8,8 +8,8 @@
    cx-chrome while these are on. */
 
 /* In a tab the page has the header every page has there (#pageHead, chat.css), with Codex's More and Settings among
-   its buttons (codex-chrome.js): Bookmarks, which a Codex conversation has none of, stays hidden; a button whose menu
-   is open is lit as a pressed one; and on a sub-agent's page its mark and name take the title's place. */
+   its buttons (codex-chrome.js): a hidden button stays hidden; a button whose menu is open is lit as a pressed one;
+   and on a sub-agent's page its mark and name take the title's place. */
 body.cx-chrome #pageHead .head-btn[hidden] {
   display: none;
 }
@@ -468,10 +468,6 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   color: var(--vscode-editorWarning-foreground);
 }
 .cx-mode[hidden], body.cx-chrome .mode-pick:has(> #mode), body.cx-chrome #planToggle.cx-off, body.cx-chrome #ideCtx.cx-off, body.cx-chrome .reply-branch {
-  display: none;
-}
-/* Codex's page has no Bookmark under a reply: Copy and … only. */
-body.cx-chrome .reply-mark {
   display: none;
 }
 /* Before the …, while the turn's auto-review rejected a command: its stats, in the warning colour. */

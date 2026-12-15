@@ -732,10 +732,18 @@ class ChatPanel {
     this.previewDirs = { mdDir, hlDir, iconDir };
     /* The history list draws its rows with the session list's row (src/page/session-row.js), beside the chat pages. */
     this.rowsDir = vscode.Uri.joinPath(this.extensionUri, '..', 'src', 'page');
-    webview.options = {
-      enableScripts: true,
-      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), mdDir, iconDir, hlDir, this.rowsDir],
-    };
+    /* `adoptsPage` { text } on the panel: its webview already has the chat page of the conversation this one was started
+       in place of, for that one's first message `text` (src/host/chat-sidebar.js inPlaceOf), as the sidebar's Codex
+       conversation that waited has: the page is kept as it is, as a Claude Code conversation's page stays with its
+       first message, told the conversation it shows now ('adopt'), and loads nothing again. */
+    const adopt = this.panel && this.panel.adoptsPage && typeof this.panel.adoptsPage === 'object' ? this.panel.adoptsPage : null;
+    if (adopt) this.panel.adoptsPage = null;
+    if (!adopt) {
+      webview.options = {
+        enableScripts: true,
+        localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), mdDir, iconDir, hlDir, this.rowsDir],
+      };
+    }
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
     const log = typeof opts.log === 'function' ? opts.log : null;
     this.logLine = (line) => { try { if (log) log(line); } catch (_) { /* not logged */ } };
@@ -754,7 +762,15 @@ class ChatPanel {
     });
     /* When the page was last built, which chat/index.js retitleTab compares with the conversation's last message and reply. */
     this.builtAt = this.now();
-    webview.html = build();
+    if (!adopt) webview.html = build();
+    else {
+      /* The first message shows as it sends, as it did on the page, until the conversation gives it back. */
+      if (adopt.text.trim()) this.state = vm.reduce(this.state, { type: 'ui.sending', text: adopt.text });
+      const cwd = (this.conversation && this.conversation.cwd) || '';
+      let real = '';
+      try { real = cwd ? fs.realpathSync(cwd) : ''; } catch (_) { real = ''; }
+      Promise.resolve(webview.postMessage({ type: 'adopt', conversation: String(this.conversation.id || ''), cwd: [...new Set([cwd, real].filter(Boolean))].join('\n') })).catch(() => {});
+    }
 
     acquireDiffProvider(vscode);
     diffKeyVscode = vscode;
@@ -822,15 +838,14 @@ class ChatPanel {
     const modelPill = '<span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>';
     const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
-    const codex = engine === 'codex';
     const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
     /* The header over the conversation of a page in a tab, as the Claude Code panel's new look has one: the
        conversation's title (chat.js paintPageHead), and Bookmarks, the folder's other conversations and a new
        conversation. In the sidebar the view's title bar has those buttons, and a Codex page there draws Codex's own
-       header (codex-chrome.js). A Codex conversation has no bookmarks, so its page keeps Bookmarks hidden; its header
-       takes Codex's own buttons beside the others (codex-chrome.js). */
-    const headBtn = (id, name, words, hidden = false) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}"${hidden ? ' hidden' : ''}>${icon(name)}</button>`;
-    const pageHead = `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks and your messages', codex)}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
+       header (codex-chrome.js). A Codex conversation's header takes Codex's own buttons beside the others
+       (codex-chrome.js). */
+    const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
+    const pageHead = `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks and your messages')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */

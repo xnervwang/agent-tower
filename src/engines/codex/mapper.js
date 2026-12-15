@@ -322,6 +322,16 @@ function requestOf(text) {
   const parts = t.split(REQUEST_HEADS);
   return parts.length <= 1 ? t : parts[parts.length - 1].trim();
 }
+/* The words of a message without the line that names who sent it, as a Claude Code conversation takes its title from
+   them: a message another conversation sent (src/message-line.js), or one a supervisor passed on for the user
+   (src/supervisor-line.js). Any other message as it is. */
+const { messageFrom } = require('../../message-line');
+const supervisorLine = require('../../supervisor-line');
+function wordsOf(text) {
+  const t = String(text == null ? '' : text);
+  const peer = messageFrom(t.replace(/^\s+/, ''));
+  return peer ? peer.body : supervisorLine.bodyOf(t);
+}
 /* A file a message named, as the card the chat page draws for it: a selection named with its lines, and a long paste
    as a paste named by its start, as Codex's page draws it on the message. */
 const fileCardOf = (f) => (f.startLine
@@ -809,7 +819,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * before it, at its end when none of what came before is there), and the files the turn changed, from its applied file
  * changes, as the turn/diff/updated row after its first. The questions come settled, with the answers Codex gave the
  * model, as Codex's panel keeps a question it answered; one with none is left without, which that panel shows as "No
- * answer provided".
+ * answer provided". Each is followed by its questionSettled at the time Codex gave the model those answers, when the
+ * rollout has them, as a question answered live ends then.
  */
 function historyEvents(thread) {
   const out = [];
@@ -902,7 +913,9 @@ function historyEvents(thread) {
         const words = given.filter((a) => a != null && String(a).trim()).map(String);
         if (words.length) answer[q.id] = words.join(', ');
       }
-      out.push({ type: 'question', requestId: `ask:${turnId}:${p.callId}`, message, schema, settled: 'accept', answer, at: p.at });
+      const requestId = `ask:${turnId}:${p.callId}`;
+      out.push({ type: 'question', requestId, message, schema, settled: 'accept', answer, at: p.at });
+      if (p.answeredAt > 0) out.push({ type: 'questionSettled', requestId, action: 'accept', answer, at: p.answeredAt });
       return;
     }
     const id = `plan:${turnId}:${p.callId}`;
@@ -1014,7 +1027,7 @@ function sessionInfoOf(t) {
   const origin = originOf(t);
   const info = {
     id: String(t.id),
-    title: String(origin.nickname || t.name || requestOf(previewTitle(t.preview)) || '').split('\n')[0].slice(0, 200),
+    title: String(origin.nickname || t.name || wordsOf(requestOf(previewTitle(t.preview))).trim() || '').split('\n')[0].slice(0, 200),
     cwd: String(t.cwd || ''),
     createdAt: secondsToMs(t.createdAt),
     lastActiveAt: secondsToMs(t.recencyAt) || secondsToMs(t.updatedAt),
@@ -1033,7 +1046,7 @@ function sessionInfoOf(t) {
   return info;
 }
 
-module.exports = { filesHead, mentionsOf, requestOf, subagentEventsOf, agentNameOf, createReports, retryOf, firstLineOf, mcpDisplayOf,
+module.exports = { filesHead, mentionsOf, requestOf, wordsOf, subagentEventsOf, agentNameOf, createReports, retryOf, firstLineOf, mcpDisplayOf,
   errorOf, stopReasonOf, patchTextOf, applyUnifiedDiff, diffOfChange, todosOf, userInputOf, toolCallOf, toolResultOf, reasoningTextOf, usageOf,
   createLiveMapper, historyEvents, sessionInfoOf, secondsToMs, goalShown,
 };

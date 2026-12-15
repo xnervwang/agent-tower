@@ -906,9 +906,6 @@
     if (active && typeof active.closest === 'function' && active.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return 0;
     return e.key === ',' ? -1 : 1;
   }
-  /* The turn a row belongs to, for the card that takes a turn's place once one of its rows could not be drawn: its
-     turn's id, or the row's own id for a row in no turn. */
-  const turnKey = (item) => (item && item.turn != null && item.turn !== '' ? `turn:${item.turn}` : `row:${item ? item.id : ''}`);
   /* Whether `e` is Ctrl+O, the key that opens or closes every thinking row on the Claude Code panel's new look: Ctrl
      alone on every system, as there, and not while the focus is in a text field. */
   function thoughtsKey(e, active) {
@@ -1754,7 +1751,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
 }));
 
 (function () {
@@ -3284,6 +3281,15 @@
     c.append(el('span', 'diff-sign', r.k === ' ' ? '' : r.k), el('span', 'diff-text', r.t));
     return c;
   }
+  /* The row naming a file of a change of several files ("Update <path>"), its path written as the Claude Code panel
+     writes a file it edits: relative to the conversation's folder when it is in it, else in full; the hover shows the
+     whole path. */
+  function fileHead(r) {
+    const text = String(r.t || '');
+    const row = el('div', 'diff-row d-file', inFolder(text));
+    if (row.textContent !== text) row.title = text;
+    return row;
+  }
   function splitRows(change, numbered) {
     const out = [];
     const pair = (left, right) => { const row = el('div', 'diff-split'); row.append(diffCell(left, 'left', numbered), diffCell(right, 'right', numbered)); out.push(row); };
@@ -3300,7 +3306,7 @@
       }
       i++;
       if (r.k === '~') out.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`));
-      else if (r.k === 'f') out.push(el('div', 'diff-row d-file', r.t));
+      else if (r.k === 'f') out.push(fileHead(r));
       else if (r.k === '@') out.push(el('div', 'diff-row d-hunk', r.t || ''));
       else pair(r, r);
     }
@@ -3313,7 +3319,7 @@
     if (split) rows.push(...splitRows(change, numbered));
     else for (const r of change.rows) {
       if (r.k === '~') { rows.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`)); continue; }
-      if (r.k === 'f') { rows.push(el('div', 'diff-row d-file', r.t)); continue; }
+      if (r.k === 'f') { rows.push(fileHead(r)); continue; }
       if (r.k === '@') { rows.push(el('div', 'diff-row d-hunk', r.t || '')); continue; }
       const row = el('div', `diff-row ${r.k === '+' ? 'd-add' : r.k === '-' ? 'd-del' : 'd-ctx'}`);
       if (numbered) row.append(el('span', 'diff-n', String((r.k === '-' ? r.o : r.n) || '')));
@@ -5069,18 +5075,16 @@
       host.acts = el('div', 'reply-acts');
       host.copyBtn = actButton('reply-copy', 'copy', REPLY_COPY);
       host.acts.append(host.copyBtn);
-      /* A Codex conversation's replies have Codex's … menu and Branch in new chat. Its list has no bookmarks, as Codex
-         Plus's has none, so they have no Bookmark; the others have Copy and Bookmark only, as the Claude Code panel's,
-         and fork from your messages. */
+      /* Every reply has Copy and Bookmark, as the Claude Code panel's; a Codex conversation's then have Codex's … menu
+         and Branch in new chat, and the others fork from your messages. */
+      host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
+      host.acts.append(host.markBtn);
       if (AGENT === 'Codex') {
         host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
         host.moreBtn.setAttribute('aria-haspopup', 'menu');
         host.moreBtn.setAttribute('aria-expanded', 'false');
         host.acts.append(host.moreBtn);
         addBranchButton(host);
-      } else {
-        host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
-        host.acts.append(host.markBtn);
       }
       host.el.appendChild(host.acts);
     }
@@ -6567,9 +6571,9 @@
   });
 
   function upsert(item) {
-    /* A part that could not be drawn on a Claude Code or OpenCode page is drawn anew when it changes, as the Claude Code
-       panel's new look draws a part again once its content does. */
-    if (AGENT !== 'Codex' && brokenTurns.has(brokenKey(item))) {
+    /* A part that could not be drawn is drawn anew when it changes, as the Claude Code panel's new look draws a part
+       again once its content does. */
+    if (brokenTurns.has(brokenKey(item))) {
       brokenTurns.get(brokenKey(item)).failed.set(item.id, item);
       retryTurn(brokenKey(item));
       return;
@@ -6596,39 +6600,30 @@
     if (thinking.size) paintThinking(item.at);
   }
 
-  /* ---------- a turn that could not be drawn ---------- */
+  /* ---------- a part that could not be drawn ---------- */
 
-  /* What a row that throws while it is drawn takes with it (brokenKey): on a Codex page its turn, as on Codex's own
-     page, whose place a card takes, This turn couldn't render with Try again, until Try again draws those rows anew.
-     Elsewhere the row alone, as the Claude Code panel's new look draws a part it could not show: in its place the error
-     mark, Something went wrong, Couldn't show this part. and the error, until the row changes (upsert). Kept by that
-     key with the items of the rows that threw; the hidden rows still get their updates meanwhile. */
+  /* A row that throws while it is drawn is replaced on its own, as the Claude Code panel's new look draws a part it
+     could not show: in its place the error mark, Something went wrong, Couldn't show this part. and the error, until the
+     row changes (upsert); the other rows of its turn are drawn as usual. Kept by the row's key (brokenKey) with the item
+     that threw; the hidden row still gets its updates meanwhile. */
   const brokenTurns = new Map();
-  const brokenKey = (item) => (AGENT === 'Codex' ? P.turnKey(item) : `row:${item ? item.id : ''}`);
+  const brokenKey = (item) => `row:${item ? item.id : ''}`;
   function turnBroke(item, err) {
     const key = brokenKey(item);
     let broken = brokenTurns.get(key);
     if (!broken) {
       try { console.error(err); } catch (_) { /* no console */ }
-      const card = el('div', 'turn-broken');
+      const card = el('div', 'turn-broken part-broken');
       card.setAttribute('role', 'alert');
-      if (AGENT === 'Codex') {
-        const again = el('button', 'error-act turn-broken-again', 'Try again');
-        again.type = 'button';
-        again.addEventListener('click', () => retryTurn(key));
-        card.append(el('span', 'turn-broken-words', "This turn couldn't render"), again);
-      } else {
-        card.classList.add('part-broken');
-        card.append(icon('error'), el('div', 'part-broken-head', 'Something went wrong'), el('div', 'part-broken-what', "Couldn't show this part."),
-          el('div', 'part-broken-rule'), el('code', 'part-broken-why', `Error rendering content: ${(err && err.message) || 'Unknown'}`));
-      }
+      card.append(icon('error'), el('div', 'part-broken-head', 'Something went wrong'), el('div', 'part-broken-what', "Couldn't show this part."),
+        el('div', 'part-broken-rule'), el('code', 'part-broken-why', `Error rendering content: ${(err && err.message) || 'Unknown'}`));
       broken = { card, failed: new Map() };
       brokenTurns.set(key, broken);
     }
     if (item) broken.failed.set(item.id, item);
     hideTurn(key);
   }
-  /* The rows of a broken turn (or the broken row) hidden, and its card before the first of them. */
+  /* The broken row hidden, and its card in its place. */
   function hideTurn(key) {
     const broken = brokenTurns.get(key);
     const rows = ordered.filter((e) => e.item && brokenKey(e.item) === key);
@@ -6767,7 +6762,7 @@
   function renderSide() {
     const entries = ordered;
     markDays(entries);
-    /* A Codex conversation lists its compactions as rules, timed to the minute, and has no bookmarks (as Codex Plus). */
+    /* A Codex conversation lists its compactions as rules, timed to the minute; its bookmarks are listed as the others'. */
     const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), marked,
       AGENT === 'Codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : undefined);
     const users = rows.filter((r) => r.kind === 'user').length;
@@ -11264,6 +11259,20 @@
       /* A turn's end brings its hooks' warnings; the next turn's first row takes them away. */
       if ((m.items || []).some((it) => it && (it.kind === 'figures' || it.kind === 'user'))) paintHookWarning();
       markLines();
+    } else if (m.type === 'adopt') {
+      /* The page now shows `conversation`, started for the first message of the one it was made for, which gave way to
+         it (src/ui/chat-panel.js adoptsPage): it names that one, and its parts say they are there as on loading, for
+         that one's parts to answer; the view comes whole with the 'reset' that answers 'ready'. The earlier one's
+         bookmarks are not this one's. */
+      if (typeof m.conversation === 'string' && m.conversation) document.body.dataset.conversation = m.conversation;
+      if (typeof m.cwd === 'string' && m.cwd) document.body.dataset.cwd = m.cwd;
+      marked = new Set();
+      for (const [part, type] of [[CT, 'cxTimelineReady'], [CX, 'codexReady'], [CC, 'codexCmdsReady'], [CL, 'claudeReady'], [window.ChatHistory, 'historyReady']]) {
+        if (part) api.postMessage({ type });
+      }
+      let zone = '';
+      try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { zone = ''; }
+      api.postMessage({ type: 'ready', tz: zone, bookmarks: [...marked] });
     } else if (m.type === 'earlier') {
       earlierAsk = { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
       paintEarlier();

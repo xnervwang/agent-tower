@@ -6,8 +6,8 @@
 /*
  * Tests for the Copy menu under a Codex conversation's reply, as Codex's own page has Copy as Markdown and Copy
  * working directory: the reply as Markdown or as plain text, the whole conversation as Markdown (media/chat.js
- * conversationMarkdown), and the conversation's folder, which the extension copies (copyCwd). The other pages' replies
- * have Copy and Bookmark only, as the Claude Code panel's.
+ * conversationMarkdown), and the conversation's folder, which the extension copies (copyCwd). Every reply has Copy and
+ * Bookmark, as the Claude Code panel's; the other pages' replies have nothing more.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,7 +44,7 @@ test('the conversation as Markdown: your messages and the replies under who wrot
 test('the menu offers the reply as Markdown or plain text, the conversation, and the folder only when there is one', () => {
   assert.deepEqual(P.copyMenuRows(true).map((r) => r.id), ['reply-md', 'reply-text', 'conv-md', 'cwd']);
   assert.deepEqual(P.copyMenuRows(false).map((r) => r.label), ['Copy as Markdown', 'Copy as plain text', 'Copy conversation as Markdown']);
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s*host\.moreBtn = actButton\('reply-more', 'ellipsis', 'More actions'\);[\s\S]{0,200}?host\.acts\.append\(host\.moreBtn\);\n[^}]*\} else \{/,
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s*host\.moreBtn = actButton\('reply-more', 'ellipsis', 'More actions'\);[\s\S]{0,200}?host\.acts\.append\(host\.moreBtn\);\n[^}]*\}\n\s*host\.el\.appendChild\(host\.acts\);/,
     'only a Codex conversation\'s reply has the … button');
   assert.match(PAGE, /if \(act\.classList\.contains\('reply-more'\)\) \{\n\s*if \(copyMenu && !copyMenu\.hidden && copyMenu\.btn === act\) closeCopyMenu\(\);\n\s*else openCopyMenu\(entry, act\);/);
   assert.match(PAGE, /copyMenu\.replaceChildren\(\.\.\.P\.copyMenuRows\(caps\.cwd === true, hooked\)/);
@@ -60,8 +60,8 @@ test("a Claude Code or OpenCode reply has Copy and Bookmark only; the conversati
   const start = PAGE.indexOf('function replyActions(host) {');
   const body = PAGE.slice(start, PAGE.indexOf('\n  }\n', start));
   assert.match(body, /host\.acts\.append\(host\.copyBtn\);/, 'Copy first on every page');
-  assert.match(body, /\} else \{\n\s*host\.markBtn = actButton\('reply-mark', 'bookmark', 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);/,
-    'then Bookmark, with no … button');
+  assert.match(body, /host\.acts\.append\(host\.copyBtn\);[\s\S]*?\*\/\n\s*host\.markBtn = actButton\('reply-mark', 'bookmark', 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);\n\s*if \(AGENT === 'Codex'\) \{/,
+    'then Bookmark on every page, and nothing more outside the Codex branch');
   assert.equal((body.match(/reply-more/g) || []).length, 1, 'the … button is made in the Codex branch alone');
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(index, /\{ label: 'Copy to clipboard', id: 'copy' \}, \{ label: 'Save to file', id: 'file' \}/,

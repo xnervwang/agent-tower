@@ -5,7 +5,8 @@
 'use strict';
 /*
  * Tests for the slash commands a Codex conversation's page lists, as Codex's own page lists them: /new and /goal in its
- * words, /mcp as "Show MCP server status", and no /rename, /archive or /extension-settings.
+ * words, /mcp as "Show MCP server status", and no /rename, /archive or /extension-settings; the sidebar's one that waits
+ * for its first message has /rename, as Claude Code's new conversation page has, for its page draws no header.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,8 +24,8 @@ test('a Codex conversation\'s /new, /goal and /mcp are worded as Codex\'s own', 
   assert.doesNotMatch(LIST, /List Codex's MCP servers|Set a goal Codex keeps working toward/);
 });
 
-test('a Codex conversation lists no /rename, /archive or /extension-settings; the other agents still do', () => {
-  assert.match(LIST, /if \(!codex && canRenameHere\(entry\.id\)\) list\.push\(\{ name: 'rename'/);
+test('a Codex conversation lists no /rename, /archive or /extension-settings, save /rename on the sidebar\'s one that waits for its first message; the other agents still do', () => {
+  assert.match(LIST, /if \(\(!codex \|\| standsByHere\(entry\.id\)\) && canRenameHere\(entry\.id\)\) list\.push\(\{ name: 'rename'/);
   assert.match(LIST, /if \(!codex && archiving\.canArchive\(core\)\) list\.push\(\{ name: 'archive'/);
   assert.match(LIST, /if \(!codex\) list\.push\(\{ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' \}\);/);
   assert.equal((LIST.match(/name: 'rename'|name: 'archive'|name: 'extension-settings'/g) || []).length, 3, 'each listed once');

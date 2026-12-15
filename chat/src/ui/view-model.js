@@ -851,6 +851,47 @@ function questionWait(ev) {
   return out;
 }
 
+/* A question of Codex's model (request_user_input) comes as a request alone: Codex gives no call for it, where Claude
+   Code's question is the request of an AskUserQuestion call, whose row the Claude Code panel keeps in the log while the
+   question waits ("Question", the ringed dot) and puts the answered question in the place of. Such a question gets that
+   call here (askCall), named after Codex's tool, and the page draws the two as it draws Claude Code's. A replay gives
+   those questions settled and without a `source` (src/engines/codex/mapper.js historyEvents), as it gives no other. A
+   question Codex asks to approve an MCP tool's call (`approval`) is about that tool's call instead, and gets none. */
+const ASK_CALL = 'request_user_input';
+function asksAlone(s, ev) {
+  const asked = ev.source === 'requestUserInput' || (ev.source == null && !!ev.settled);
+  return s.engine === 'codex' && asked && !(ev.approval && typeof ev.approval === 'object');
+}
+/* The call of such a question, as a call of the turn comes (case 'toolCall'): its time the question's, its id the
+   request's item when Codex names one, the figures a call takes. A question that comes settled (a replay's) has its
+   call settled with it and without an end, which the questionSettled the replay gives after it brings. Returns
+   { s, id }. */
+function askCall(s, ev, at, settled) {
+  const toolId = typeof ev.toolId === 'string' && ev.toolId ? ev.toolId : `ask:${String(ev.requestId || '')}`;
+  const figures = callFigures(s);
+  const r = append(s, {
+    kind: 'tool', turn: s.turn.id, at, toolId, name: ASK_CALL, summary: '', input: '',
+    state: settled ? (settled === 'answered' ? 'done' : 'error') : 'running', result: '', doneAt: null,
+    ...(figures.callFigures ? { callFigures: figures.callFigures } : {}),
+    ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
+  });
+  return { s: { ...r.s, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [toolId]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id] } }, id: r.id };
+}
+/* Question `itemId` settled at `at`: the call askCall made for it ends there, done when it was answered (`accepted`),
+   else failed, as a Claude Code question's call ends with its result, and the question's row runs to that time; a
+   replayed question's call, settled already, takes only that end. A settling no later than the question says nothing
+   of when it was answered (a page drawn again from events kept without a time of their own gives each the time of the
+   event before it: src/host/history.js historyFor), and the row is left without an end. */
+function endAskCall(s, itemId, accepted, at) {
+  const q = s.items[indexOf(itemId)];
+  const callId = s.engine === 'codex' && q && q.toolId ? toolItemOf(s, q.toolId) : null;
+  const call = callId ? s.items[indexOf(callId)] : null;
+  if (!call || call.name !== ASK_CALL || call.questionItem !== itemId || (call.state !== 'running' && call.doneAt != null)) return s;
+  const end = Number(at) > Number(q.at) ? at : null;
+  s = replace(s, callId, { state: accepted ? 'done' : 'error', doneAt: end });
+  return end ? replace(s, itemId, { doneAt: end }) : s;
+}
+
 function settle(s) {
   return { ...s, status: statusOf(s) };
 }
@@ -2099,14 +2140,19 @@ function reduce(s, ev, now) {
 
     case 'question': {
       s = ensureTurn(s, at);
-      const callId = typeof ev.toolId === 'string' && ev.toolId ? toolItemOf(s, ev.toolId) : null;
-      const call = callId ? s.items[indexOf(callId)] : null;
+      let callId = typeof ev.toolId === 'string' && ev.toolId ? toolItemOf(s, ev.toolId) : null;
       const settled = ev.settled === 'accept' ? 'answered' : ev.settled === 'decline' || ev.settled === 'cancel' ? 'dismissed' : null;
+      if (!callId && asksAlone(s, ev)) {
+        const made = askCall(s, ev, at, settled);
+        s = made.s;
+        callId = made.id;
+      }
+      const call = callId ? s.items[indexOf(callId)] : null;
       const answer = settled === 'answered' && ev.answer && typeof ev.answer === 'object' && !Array.isArray(ev.answer) ? { answer: { ...ev.answer } } : {};
       const r = append(s, {
         kind: 'question', turn: s.turn.id, at, requestId: String(ev.requestId || ''), message: String(ev.message || ''),
         fields: formFields(ev.schema), decision: settled, ...(settled ? { action: ev.settled } : {}), ...answer, ...questionWait(ev),
-        ...(call ? { toolId: ev.toolId, summary: call.summary || '' } : {}),
+        ...(call ? { toolId: call.toolId, summary: call.summary || '' } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
         ...(suggestionOf(ev.suggestion) ? { suggestion: suggestionOf(ev.suggestion) } : {}),
       });
@@ -2125,6 +2171,7 @@ function reduce(s, ev, now) {
          answer an engine gives with it stays too, for the row drawn again from the conversation's events. */
       const action = ['accept', 'decline', 'cancel'].includes(ev.action) ? { action: ev.action } : {};
       const given = ev.answer && typeof ev.answer === 'object' && !Array.isArray(ev.answer) ? { answer: { ...ev.answer } } : {};
+      s = endAskCall(s, itemId, ev.action === 'accept', at);
       const settled = settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed', ...action, ...given }), pending });
       /* The user answered it: the turn is the user's too, as Claude Code Plus counts a turn whose question card the user
          answered, so its end chimes though a notice or a scheduled prompt started it. */
