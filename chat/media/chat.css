@@ -3632,6 +3632,12 @@ body.vscode-high-contrast .input-marks .mention {
   padding: 5px;
   border-top: 0.5px solid var(--rule);
 }
+/* Claude Code's panel draws no line between the text and the row of buttons under it, the row starting where the
+   text's own space ends. */
+body:not([data-agent="Codex"]) #tools {
+  padding-top: 0;
+  border-top: none;
+}
 #tools .spacer {
   flex: 1 1 auto;
 }
@@ -3718,6 +3724,14 @@ button.pill:hover, .pill:hover {
 }
 .model-pill {
   max-width: 260px;
+}
+/* The model's name as plain words on the box, as Claude Code's panel writes it; a fill only under the pointer. */
+body:not([data-agent="Codex"]) .model-pill {
+  padding: 0 4px;
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .model-pill:hover {
+  background: var(--pill-hover);
 }
 /* The model button is styled like the drop-down lists beside it in the pill. */
 #model {
@@ -4174,6 +4188,30 @@ body[data-agent="Codex"] .ring.low {
 #menu .menu-item {
   line-height: 18px;
 }
+/* On a Claude Code or OpenCode page the / list is at most 44em wide and the @ list 56em, at the box's left end, as
+   Claude Code's panel's new look draws them; in a box less than 76px wider than that, each is as wide as the box. */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] {
+  --menu-widest: 44em;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="at"] {
+  --menu-widest: 56em;
+}
+body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) {
+  box-sizing: border-box;
+  max-width: clamp(var(--menu-widest), calc((var(--menu-widest) + 76px - 100%) * 999), 100%);
+}
+/* The @ list's lit row as the panel marks it: a ring in the theme's accent round a light fill, its icon and folder
+   staying quiet. */
+body:not([data-agent="Codex"]) #menu .menu-item.at.active {
+  background: var(--at-fill);
+  color: var(--at-ink-strong);
+  outline: 1px solid var(--at-accent);
+  outline-offset: -1px;
+}
+body:not([data-agent="Codex"]) #menu .menu-item.at.active :is(.codicon, .menu-desc) {
+  color: var(--muted);
+  opacity: 1;
+}
 /* As wide as the Claude Code panel's model popup, over the left end of the message box where the model pill is. */
 #modelMenu {
   max-width: min(100%, 480px);
@@ -4366,6 +4404,44 @@ body.vscode-high-contrast .menu-item.active {
 }
 .att-remove:hover {
   color: var(--vscode-foreground);
+}
+/* On a Claude Code or OpenCode page what goes with the message sits 11px under the box's top edge, in line with the
+   text, and an image is a small chip as Claude Code's panel's new look draws it: a thumbnail 24px by 18px, its name in
+   small type and × at the right end, on a light fill. */
+body:not([data-agent="Codex"]) #attachments {
+  gap: 4px;
+  padding: 11px 14px 5px;
+}
+body:not([data-agent="Codex"]) .att-chip.att-image {
+  box-sizing: border-box;
+  height: 24px;
+  gap: 4px;
+  padding: 0 0 0 2px;
+  border-color: transparent;
+  border-radius: 4px;
+  background: var(--at-fill-control);
+}
+body:not([data-agent="Codex"]) .att-chip.att-image:hover {
+  background: var(--at-fill-hover);
+}
+body:not([data-agent="Codex"]) .att-chip.att-image img {
+  width: 24px;
+  height: 18px;
+  border-radius: 2px;
+  object-position: top;
+  outline: 1px solid var(--at-hairline-strong);
+  outline-offset: -1px;
+}
+body:not([data-agent="Codex"]) .att-chip.att-image .att-name {
+  font-size: 11px;
+}
+body:not([data-agent="Codex"]) .att-chip.att-image .att-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
 }
 
 #infoBox {

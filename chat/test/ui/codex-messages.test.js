@@ -758,7 +758,8 @@ test('a picture in a Codex message box is named on its ×, "Remove chart.png", a
   chip.append(thumb, el('span', 'att-name', 'chart.png'), x);
   cm.imageChip(chip, { name: 'chart.png' });
   assert.deepEqual([x.title, x.getAttribute('aria-label'), thumb.alt], ['Remove chart.png', 'Remove chart.png', 'User attachment']);
-  assert.match(PAGE, /chip\.append\(thumb, el\('span', 'att-name', img\.name\), x\);\n\s*if \(CM\) CM\.imageChip\(chip, img\);/);
+  assert.match(PAGE, /chip\.append\(thumb, el\('span', 'att-name', imageLabel\(img\)\), x\);\n\s*if \(AGENT !== 'Codex'\) chip\.title = img\.name;\n\s*if \(CM\) CM\.imageChip\(chip, img\);/);
+  assert.match(PAGE, /if \(AGENT === 'Codex' \|\| img\.name !== 'image\.png'\) return img\.name;/, 'a Codex page names each image by its file');
 });
 
 test('a paste that went with a Codex message is its card on the message, "Pasted text" under its first words', () => {

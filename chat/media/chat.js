@@ -9179,8 +9179,9 @@
     if (caps.files) hints.push('@ for files');
     const busy = !!head && head.status !== 'idle';
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
-    /* A Claude Code page's idle box reads as Claude Code's panel has it; the hints stay in the tooltip. */
-    if (!busy && AGENT === 'Claude Code') input.placeholder = 'Ask Claude';
+    /* The idle box of a Claude Code or OpenCode page reads as Claude Code's panel has it, Ask and the agent's name; the
+       hints stay in the tooltip. */
+    if (!busy && AGENT !== 'Codex') input.placeholder = AGENT === 'Claude Code' ? 'Ask Claude' : `Ask ${AGENT}`;
     /* Claude Code's prompt suggestion stands in the empty, idle box; Tab takes it. */
     if (!busy && suggestion) input.placeholder = suggestion;
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
@@ -9278,6 +9279,13 @@
     else selBtn.title = goes ? `${item.label} goes with your message (${what}). Click to leave it out.` : `Send ${item.label} with the message`;
   }
 
+  /* An image's name on its chip in the box. On a Claude Code or OpenCode page it is written as Claude Code's panel writes
+     it: a pasted one (image.png) is Image, or Image 2 when it is the second of the images; another goes by its file's
+     name. Codex's own card names each by its file. */
+  const imageLabel = (img) => {
+    if (AGENT === 'Codex' || img.name !== 'image.png') return img.name;
+    return images.length > 1 ? `Image ${images.indexOf(img) + 1}` : 'Image';
+  };
   function renderAttachments() {
     const chips = [];
     for (const img of images) {
@@ -9291,7 +9299,8 @@
       x.title = AGENT === 'Codex' ? `Remove ${img.name}` : 'Remove this image';
       if (AGENT === 'Codex') x.setAttribute('aria-label', `Remove ${img.name}`);
       x.dataset.remove = `img:${img.id}`;
-      chip.append(thumb, el('span', 'att-name', img.name), x);
+      chip.append(thumb, el('span', 'att-name', imageLabel(img)), x);
+      if (AGENT !== 'Codex') chip.title = img.name;
       if (CM) CM.imageChip(chip, img);
       chips.push(chip);
     }
@@ -9468,6 +9477,7 @@
     clearTimeout(fileTimer);
     menuEl.hidden = true;
     menuEl.replaceChildren();
+    delete menuEl.dataset.kind;
   }
 
   /* The slash commands this page runs itself. The host names the ones it carries out (the `page` list of the
@@ -9529,8 +9539,9 @@
     if (!hostCommands.some((c) => c.name === 'plan')) button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
-    /* As Claude Code's panel lists them: Switch model with the model in use at its right, Focus view as a switch. */
-    if (AGENT === 'Claude Code') {
+    /* As Claude Code's panel lists them, on an OpenCode page too: Switch model with the model in use at its right, Focus
+       view as a switch. */
+    if (AGENT !== 'Codex') {
       const model = list.find((c) => c.name === 'model');
       if (model) model.trail = (modelSel.textContent || '').trim();
       const focus = list.find((c) => c.name === 'focus');
@@ -9564,10 +9575,10 @@
     if (!NEW_LOOK || q.length <= 2 || String(name || '').toLowerCase().includes(q)) return el('span', 'menu-desc', description || '');
     return matchName('', description, q, 'menu-desc');
   }
-  /* A row of a Claude Code conversation's command menu as its panel's new look lays it out (C.slashItems): its section's
-     name over the first of the section, with a line above it after another section; an action of the panel by its name,
-     with the words beside it, or what it shows at the right (the model in use), or its switch; a slash command by its
-     name and description; no icons. */
+  /* A row of a Claude Code or OpenCode conversation's command menu as Claude Code's panel's new look lays it out
+     (C.slashItems): its section's name over the first of the section, with a line above it after another section; an
+     action of the panel by its name, with the words beside it, or what it shows at the right (the model in use), or its
+     switch; a slash command by its name and description; no icons. */
   function panelRow(it, i) {
     const out = [];
     const prev = menu.items[i - 1];
@@ -9625,7 +9636,13 @@
         const title = CH ? CH.slashTitle(it) : '';
         row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), matchDesc(title || it.name, it.description, menu.token.query));
         if (CH) CH.slashRow(it, row);
-      } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
+      } else {
+        /* A file or folder by its name, then the folder it is in ("expenses/"), as Claude Code's panel lists them; none
+           for one at the top of the folder. */
+        const rel = String(it.rel || '');
+        const dir = rel.slice(0, Math.max(rel.lastIndexOf('/'), rel.lastIndexOf('\\')) + 1);
+        row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', dir));
+      }
       rows.push(row);
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : menu.error ? 'Unable to search files' : 'No file matches'));
@@ -9644,6 +9661,8 @@
       }
     }
     if (!rows.length) { closeMenu(); return; }
+    /* The kind of list sets how wide it is drawn (chat.css #menu[data-kind]). */
+    menuEl.dataset.kind = menu.kind;
     menuEl.hidden = false;
     menuEl.replaceChildren(...rows);
     /* Only the list scrolls: scrollIntoView would move the page too. */
