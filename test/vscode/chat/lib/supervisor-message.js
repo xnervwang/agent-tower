@@ -249,15 +249,18 @@ async function run(t) {
   const eight = await holdOne(EIGHT);
   await chat.hover('#queued .queued-msg');
   await press('send');
-  const sent = await until(async () => { const l = await look(chat); return l.status === 'idle' && l.replies.some((r) => /\beight\b/.test(r.text)) ? l : null; }, turnMs);
-  const sentRows = sent ? await chat.evaluate((w) => {
+  /* Where your message and the replies are in the log, and whether the turn is over. */
+  const sentLook = () => chat.evaluate((w) => {
     const kids = [...document.getElementById('log').children];
-    const mine = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].filter((m) => m.querySelector('.bubble').textContent === w);
-    const said = (word) => kids.findIndex((k) => k.classList.contains('reply') && new RegExp(`\\b${word}\\b`).test(k.textContent));
-    return { count: mine.length, at: mine.length ? kids.indexOf(mine[0]) : -1, reply: said('eight'), five: said('five') >= 0 };
-  }, EIGHT) : null;
-  check(!!eight && !!sent && !!sentRows && sentRows.count === 1 && sentRows.at >= 0 && sentRows.reply > sentRows.at && !sentRows.five && (await heldRows(chat)).length === 0,
-    'Send now stops the running turn and the message goes at once: one message in the log, answered, and the stopped turn gives no reply', sentRows);
+    const mine = kids.filter((k) => k.matches('.msg.user:not(.queued-msg)') && ((k.querySelector('.bubble') || {}).textContent || '') === w);
+    const said = (word) => kids.findIndex((k) => k.matches('.msg.reply') && new RegExp(`\\b${word}\\b`).test(k.textContent));
+    return { status: document.body.dataset.status, count: mine.length, at: mine.length ? kids.indexOf(mine[0]) : -1, reply: said('eight'), five: said('five') >= 0,
+      held: document.querySelectorAll('#queued .queued-msg').length };
+  }, EIGHT);
+  let seen = null;
+  const sentRows = await until(async () => { seen = await sentLook(); return seen.status === 'idle' && seen.reply >= 0 ? seen : null; }, turnMs);
+  check(!!eight && !!sentRows && sentRows.count === 1 && sentRows.at >= 0 && sentRows.reply > sentRows.at && !sentRows.five && sentRows.held === 0,
+    'Send now stops the running turn and the message goes at once: one message in the log, answered, and the stopped turn gives no reply', { eight: !!eight, rows: sentRows || seen });
   await toLast(chat);
   await picture('sm2c-own-sent-now', { features: ['queue', 'queued message buttons'],
     expect: 'The end of the conversation: the stopped turn (no reply "five"), then the user\'s own message "Reply with only the word eight." in the user\'s ordinary box with a blue bar and a solid edge, no dashed edge and no "Queued", followed by the reply "eight". The message box is empty.' });
