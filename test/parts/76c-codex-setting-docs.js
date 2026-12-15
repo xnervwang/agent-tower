@@ -47,4 +47,9 @@ module.exports = async ({ eq, root }) => {
     eq(/Interface features/.test(when) && /until Codex starts a new conversation/.test(when), true,
       'leaving Interface features reaches open Codex conversations only once Codex starts a new one');
   }
+
+  {
+    const ring = rowOf(doc('chat.md'), '| The context ring |');
+    eq(/work plan/.test(ring) && /since the last compaction/.test(ring), true, 'the context ring\'s hover is said to give what the work plan added since the last compaction');
+  }
 };
