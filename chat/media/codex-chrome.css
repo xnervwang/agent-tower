@@ -614,25 +614,10 @@ body.cx-chrome #model .cx-model-tier svg {
   font-weight: 600;
 }
 
-/* The effort as Codex's slider, in the first view of the model popup (the "Model popup" part below): the head, then
-   the track in its room. */
-.cx-mp-simple > .model-effort-box.cx-effort {
-  display: block;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.cx-mp-simple > .model-effort-box[hidden] {
-  display: none;
-}
 /* The mark of a sub-agent (codex-dots.js), its parts outlined in white, on a dark theme in its family's dark tone. In
-   the head 4px before the name with its middle on the name's, as Codex's; on a line of the timeline in the middle of
-   the 16px icon box, as Codex's. */
+   the head 4px before the name with its middle on the name's, as Codex's. */
 .cx-head-title .cx-dot {
   margin: 0;
-}
-.cx-row-icon > .cx-dot {
-  margin: 0 1px;
 }
 .cx-dot {
   --cx-dot-line: #fff;
@@ -651,133 +636,33 @@ body.cx-chrome #model .cx-model-tier svg {
 body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-light) .cx-dot {
   --cx-dot-line: var(--cx-dot-ring);
 }
-/* The effort's name as Codex's slider heads it: 14px, medium, in the theme's chart blue mixed with white (with black
-   on a light theme). On Codex's default slider the head is the pair in one line, the model and, dimmer, its effort. */
-.cx-effort-name {
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
-  color: var(--cx-effort-tint);
-}
-.cx-effort-pair-effort {
-  color: var(--vscode-descriptionForeground);
-}
-/* Codex's track: 24px, a faint fill of the text colour with a hairline inside, no focus ring of its own (the knob shows
-   where the arrow keys are); its stops 4px ticks, those under the fill lighter, and the effort a white 28px knob. */
-.cx-effort-track {
-  position: relative;
-  height: 24px;
-  margin: 0;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
-}
-.cx-effort-track:focus, .cx-effort-track:focus-visible {
-  outline: none;
-}
-.cx-effort-fill {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  border-radius: 12px;
-  background: var(--vscode-charts-blue);
-}
-.model-effort-box.cx-effort .cx-effort-stop {
-  position: absolute;
-  top: 50%;
-  width: 4px;
-  height: 4px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  background: color-mix(in srgb, var(--vscode-descriptionForeground) 50%, transparent);
-  opacity: 1;
-  cursor: pointer;
-}
-/* A tick is small; the place it takes a click is not. */
-.model-effort-box.cx-effort .cx-effort-stop:not(.current)::before {
-  content: "";
-  position: absolute;
-  inset: -10px -8px;
-}
-.model-effort-box.cx-effort .cx-effort-stop.filled {
-  background: rgb(255 255 255 / 0.3);
-}
-/* A tick under the pointer twice its size and a little darker, as Codex's, but not while the slider is pressed. */
-.model-effort-box.cx-effort .cx-effort-stop:not(.current) {
-  transition: filter 0.12s ease, transform 0.12s ease;
-}
-.model-effort-box.cx-effort .cx-effort-track:not([data-pointer-down="true"]) .cx-effort-stop:not(.current):hover {
-  filter: brightness(0.85);
-  transform: translate(-50%, -50%) scale(2);
-}
-/* The knob: white, with Codex's half-pixel edge of the text colour. */
-.model-effort-box.cx-effort .cx-effort-stop.current {
-  width: 28px;
-  height: 28px;
-  background: #fff;
-  border: 0.5px solid color-mix(in oklab, var(--vscode-foreground) 12%, transparent);
-  box-shadow: 0 0 2px rgb(0 0 0 / 0.1);
-  box-sizing: border-box;
-}
-/* Codex's colours for Ultra and Persistent, from the theme's chart purple and blue as Codex derives them: Persistent's
-   deep and solid purples, its title's tint (the solid purple on a light theme), and Ultra's blue to purple fill. */
+/* Codex's colours for Ultra and Persistent, from the theme's chart purple as Codex derives them: Persistent's solid
+   purple and its words' tint (the solid purple on a light theme). */
 body[data-agent="Codex"] {
   --cx-chart-purple: var(--vscode-charts-purple, #b180d7);
-  --cx-chart-blue: var(--vscode-charts-blue, #59a4f9);
-  --cx-purple-deep: color-mix(in srgb, var(--cx-chart-purple) 36%, black);
   --cx-persistent: color-mix(in srgb, var(--cx-chart-purple) 52%, black);
   --cx-persistent-text: color-mix(in srgb, var(--cx-chart-purple) 50%, white);
-  --cx-max-fill: linear-gradient(90deg, color-mix(in srgb, var(--cx-chart-blue) 60%, var(--cx-chart-purple)), var(--cx-chart-purple) 55%,
-    color-mix(in srgb, var(--cx-chart-purple) 72%, var(--cx-chart-blue)));
-  --cx-orbit-fill: linear-gradient(90deg, var(--cx-purple-deep) 0% 20%, var(--cx-persistent) 43%, var(--cx-purple-deep) 65% 84%, var(--cx-persistent) 100%);
-  --cx-effort-tint: color-mix(in srgb, var(--cx-chart-blue) 25%, white);
 }
 body.vscode-light[data-agent="Codex"], body.vscode-high-contrast-light[data-agent="Codex"] {
   --cx-persistent-text: var(--cx-persistent);
-  --cx-effort-tint: color-mix(in srgb, var(--cx-chart-blue) 68%, black);
 }
 /* Persistent's white button: its ring of the text colour, as the knob's, and on a light theme its mark in the text
    colour at 60%, as Codex's (black at 60% on a dark one). */
 body.vscode-light .cx-effort-persistent:not(.current), body.vscode-high-contrast-light .cx-effort-persistent:not(.current) {
   color: color-mix(in srgb, var(--vscode-foreground) 60%, transparent);
 }
-/* Ultra, Codex's highlighted effort: the title in chart purple, the track filled blue to purple, its stops faded out. */
-.cx-effort-name.cx-max, .cx-effort-pair-effort.cx-max {
-  color: var(--cx-chart-purple);
-}
-.cx-effort-track.max .cx-effort-fill {
-  background: var(--cx-max-fill);
-}
-.model-effort-box.cx-effort .cx-effort-track.max .cx-effort-stop:not(.current) {
-  opacity: 0;
-  transform: translate(-50%, -50%) scale(0.75);
-}
-/* Persistent apart from the track, as on Codex's slider: a round button 8px after it, with Codex's infinity mark; while
-   it is the effort, the track and the button are one band in Persistent's purples with lights orbiting along it
-   (codex-chrome.js orbitSparks), each stop a faint dot, and the effort's name in Persistent's tint. */
-.cx-effort-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  position: relative;
-}
-.cx-effort-row .cx-effort-track {
-  flex: 1 1 auto;
-}
+/* The efforts' row of the model popup (codex-chrome.js effortRow), as every agent's page draws it (chat.css), with
+   Codex's own in it: Persistent apart after the steps, Codex's white round button with its infinity mark, as high as
+   the steps, its mark in Persistent's purple while it is the effort; and Codex's words of a pick of Ultra or Persistent
+   on a line of their own under the row. */
 .cx-effort-persistent {
-  position: relative;
-  z-index: 1;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0 0 0 -6px;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
   border-radius: 50%;
@@ -786,42 +671,22 @@ body.vscode-light .cx-effort-persistent:not(.current), body.vscode-high-contrast
   cursor: pointer;
   box-sizing: border-box;
 }
+.cx-effort-persistent svg {
+  width: 12px;
+  height: 12px;
+}
 .cx-effort-persistent:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: 1px;
-}
-.cx-effort-row.orbit {
-  border-radius: 14px;
-  background: var(--cx-orbit-fill);
-}
-.cx-effort-row.orbit .cx-effort-track {
-  background: transparent;
-  box-shadow: none;
-}
-.cx-effort-row.orbit .cx-effort-fill {
-  display: none;
-}
-.model-effort-box.cx-effort .cx-effort-row.orbit .cx-effort-stop {
-  width: 4px;
-  height: 4px;
-  background: rgb(255 255 255 / 0.3);
-  opacity: 1;
-}
-.cx-effort-sparks {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 100%;
-  height: 24px;
-  transform: translateY(-50%);
-  pointer-events: none;
 }
 .cx-effort-persistent.current {
   border-color: transparent;
   color: var(--cx-persistent);
 }
-.cx-effort-name.cx-orbit {
-  color: var(--cx-persistent-text);
+.model-effort-note {
+  flex-basis: 100%;
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
 }
 /* A Codex page takes the background of where it is, as Codex's own page does: the editor's in a tab, the side bar's in
    the sidebar (data-cx-place, which the host says once the page has loaded); the body itself shows what VS Code draws
@@ -832,11 +697,11 @@ body[data-agent="Codex"] {
 body[data-agent="Codex"][data-cx-place="tab"] {
   --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
 }
-/* ---- Model popup: start ---- The model popup of a conversation's page (#modelMenu) and of the sidebar's home page
-   (#homePop), as Codex's composer draws it on both (codex-chrome.js pickerShell); the home page embeds this part of
-   the file in its own style (chat/src/host/chat-sidebar.js). The box: 254px wide, round, of the input's colour at 90%
+/* ---- Model popup: start ---- The model popup of the sidebar's home page (#homePop), as Codex's composer draws it
+   (codex-chrome.js pickerShell); the home page embeds this part of the file in its own style
+   (chat/src/host/chat-sidebar.js), and a conversation's page has the speed control's rules from it. The box: 254px wide, round, of the input's colour at 90%
    over a blur, with a hairline ring drawn twice, as Codex's, and a soft shadow; placed by the page next to its button. */
-#modelMenu.cx-mp-box, .home-pop.cx-mp-box {
+.home-pop.cx-mp-box {
   position: fixed;
   z-index: 30;
   box-sizing: border-box;
@@ -858,11 +723,7 @@ body[data-agent="Codex"][data-cx-place="tab"] {
   line-height: 1.5;
   outline: none;
 }
-#modelMenu.cx-mp-box[hidden], .home-pop.cx-mp-box[hidden] {
-  display: none;
-}
-/* What a page's own model list has besides the two views stays out of it. */
-#modelMenu.cx-mp-box > :not(.cx-mp) {
+.home-pop.cx-mp-box[hidden] {
   display: none;
 }
 /* The two views: one in the flow, the other laid over it; the box takes the height of the one in front, and changes
@@ -1098,12 +959,12 @@ body[data-agent="Codex"][data-cx-place="tab"] {
 .cx-mp-slide {
   padding: 6px 8px;
 }
-.cx-mp-slide > .cx-effort-track, .cx-mp-slide > .home-effort-track {
+.cx-mp-slide > .home-effort-track {
   margin: 2px 0;
 }
 /* While the keys gave the slider the focus (data-keyboard-focused, codex-chrome.js keyboardFocus), its knob has a 2px
    ring of the focus colour, as Codex's; opened or moved by the pointer, none. */
-.cx-mp-slide .cx-effort-track[data-keyboard-focused="true"]:focus .cx-effort-stop.current, .cx-mp-slide .home-effort-track[data-keyboard-focused="true"]:focus .home-effort-stop.current {
+.cx-mp-slide .home-effort-track[data-keyboard-focused="true"]:focus .home-effort-stop.current {
   outline: 2px solid var(--vscode-focusBorder);
   outline-offset: 0;
 }
@@ -1344,29 +1205,28 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
 }
 /* The knob under the pointer and while it is pressed 32/28 of its size, as Codex's, and a grabbing hand while it is
    dragged (codex-chrome.js pickerDrag). */
-.model-effort-box.cx-effort .cx-effort-stop.current, .home-effort-stop.current {
+.home-effort-stop.current {
   transition: transform 0.15s ease;
 }
-.model-effort-box.cx-effort .cx-effort-stop.current:hover, .model-effort-box.cx-effort .cx-effort-track[data-pointer-down="true"] .cx-effort-stop.current,
 .home-effort-stop.current:hover, .home-effort-track[data-pointer-down="true"] .home-effort-stop.current {
   transform: translate(-50%, -50%) scale(1.142857);
 }
-.cx-effort-track[data-dragging="true"], .cx-effort-track[data-dragging="true"] *, .home-effort-track[data-dragging="true"], .home-effort-track[data-dragging="true"] * {
+.home-effort-track[data-dragging="true"], .home-effort-track[data-dragging="true"] * {
   cursor: grabbing;
 }
 /* Pulled past the last stop towards Persistent: the knob and the stops give way, the fill reaches Persistent's button,
    whose infinity draws itself while the pull is held, and the effort's name in the head lights from left to right as
    the hold goes on (PULL.ms); with less motion asked for, the name as it is. */
-.model-effort-box.cx-effort .cx-effort-row.pulling .cx-effort-stop, .home-effort-row.pulling .home-effort-stop {
+.home-effort-row.pulling .home-effort-stop {
   opacity: 0;
 }
-.cx-effort-row.pulling .cx-effort-fill, .home-effort-row.pulling .home-effort-fill {
+.home-effort-row.pulling .home-effort-fill {
   width: 100% !important;
 }
-.cx-effort-row.pulling .cx-effort-persistent, .home-effort-row.pulling .home-effort-persistent {
+.home-effort-row.pulling .home-effort-persistent {
   color: var(--cx-persistent, var(--home-persistent));
 }
-.cx-effort-row.holding :is(.cx-effort-persistent, .home-effort-persistent) svg path, .home-effort-row.holding .home-effort-persistent svg path {
+.home-effort-row.holding .home-effort-persistent svg path {
   stroke-dasharray: 100;
   animation: cx-mp-draw 1s linear both;
 }
@@ -1409,6 +1269,19 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
   pointer-events: none;
 }
 /* ---- Model popup: end ---- */
+/* Codex's speed control in a row of its own under the efforts (codex-chrome.js speedRow): Speed and the speed in use
+   at the left, as the efforts' row has Effort, and the control at the right, in the row rather than over a head. */
+.model-speed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 8px;
+}
+.model-speed > .cx-mp-speed {
+  position: static;
+  height: 26px;
+}
 
 /* ---- The row under the box ---- */
 /* The row under the box has no button for the folder's other conversations, as Codex's composer footer has none; the

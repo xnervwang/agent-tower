@@ -44,7 +44,7 @@ test("a comment on a plan keeps where it is, and is numbered there and in the ca
 test("a compaction's line opens its summary in the new look, and says so with an arrow", () => {
   assert.match(PAGE, /line\.addEventListener\('click', \(\) => \{ if \(NEW_LOOK && !entry\.details\.hidden\) entry\.details\.open = !entry\.details\.open; \}\);/);
   assert.match(PAGE, /entry\.el\.className = `compaction status-\$\{item\.status\}\$\{item\.summary \? ' has-summary' : ''\}\$\{entry\.details\.open \? ' open' : ''\}`;/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.compaction-summary > summary \{\n\s*display: none;/, 'in place of the Summary under it');
+  assert.match(CSS, /\nbody \.compaction-summary > summary \{\n\s*display: none;/, 'in place of the Summary under it');
   assert.match(CSS, /\.compaction\.has-summary \.compaction-label::after \{\n\s*content: '\\eab6';/);
 });
 
@@ -54,7 +54,8 @@ test('while it compacts the line says "Compacting conversation", the working lin
 });
 
 test("a call's row counts no lines, the date goes only where the day changes, and a selection says how many lines", () => {
-  assert.match(PAGE, /label \|\| \(NEW_LOOK \? '' : `\$\{lines\} line\$\{lines === 1 \? '' : 's'\}`\)/, 'no "30 lines" at the end of a row');
+  assert.match(PAGE, /\(result && !todos \? label : ''\)/, 'no "30 lines" at the end of a row');
+  assert.ok(!PAGE.includes("`${lines} line${lines === 1 ? '' : 's'}`"), 'on any page');
   assert.match(PAGE, /if \(day !== last && last\) \{/, "not over the conversation's first message, on every agent's page");
   assert.match(CSS, /\nbody \.day-wave \{\n\s*height: 1px;\n\s*mask: none;/, 'between straight lines');
   assert.match(PAGE, /selBtn\.textContent = NEW_LOOK && lineCount \? `\$\{lineCount\} line\$\{lineCount === 1 \? '' : 's'\} selected` : item\.label;/, '"3 lines selected"');

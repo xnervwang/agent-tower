@@ -5,9 +5,8 @@
 'use strict';
 /*
  * A Codex conversation's log as Codex's own page draws it (media/codex-timeline.js), around a turn that did not end as
- * planned: a command that ended after the user stopped its turn; the line of a turn's reconnects, drawn again at each
- * reconnect, folded under the turn's Worked for line, and giving way to the error the turn failed with, which is a card
- * across the log; and a card of the agent map that opens the folds holding the call it names.
+ * planned: the line of a turn's reconnects, drawn again at each reconnect and giving way to the error the turn failed
+ * with, which is the page's own row; and a card of the agent map, whose click nothing of the log needs to catch.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,10 +18,6 @@ const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-tim
 
 const cmd = (command, extra = {}) => ({ kind: 'tool', id: extra.id || 'c1', turn: 't1', name: 'shell', at: 1000, state: 'done',
   input: JSON.stringify({ command, commandActions: [{ type: 'unknown', command }] }), ...extra });
-const read = (file, extra = {}) => ({ kind: 'tool', id: extra.id || 'r1', turn: 't1', name: 'shell', at: 1000, state: 'done',
-  input: JSON.stringify({ command: `cat ${file}`, commandActions: [{ type: 'read', command: `cat ${file}`, name: file, path: file }] }),
-  actions: [{ type: 'read', command: `cat ${file}`, name: file, path: file }], ...extra });
-const words = (w) => (w ? [w.name, w.summary, w.after].filter(Boolean).join(' ') : null);
 
 /* A small stand-in for the elements the page draws: children, classes, attributes and the text in them. */
 function fakeEl(tag = 'div') {
@@ -92,24 +87,6 @@ function page(list, head) {
 }
 const shown = (e) => !e.el.classList.contains('cx-work-out') && !e.el.classList.contains('cx-group-out') && !e.el.classList.contains('cx-unshown');
 
-/* ---------- a command that ended after its turn was stopped ---------- */
-
-test("a command that ended after the user stopped its turn is named by how it ended, as Codex's page names it once Codex says it ended", () => {
-  const u = user();
-  const late = toolRow(cmd('sleep 40; echo late', { id: 'c1', doneAt: 45000, display: { exitCode: 0, processId: 'p1' } }));
-  const end = figures('f1', 't1', 'aborted', 8000);
-  end.item.at = 8000;
-  const { p } = page([u, late, end], () => ({ status: 'idle' }));
-  p.paintTimeline();
-  p.paintTool(late, late.item);
-  assert.equal(`${late.name.textContent} ${late.summary.textContent}`.trim(), 'Ran sleep 40; echo late', 'drawn on the page, its turn stopped before it ended');
-  const stopped = { stopped: true, turnOver: true };
-  assert.equal(words(CT.callWords(cmd('sleep 40; echo late', { doneAt: 45000, display: { exitCode: 0, processId: 'p1' } }), stopped)), 'Ran sleep 40; echo late');
-  assert.equal(words(CT.callWords(cmd('sleep 40', { state: 'error', doneAt: 45000, display: { exitCode: 143, processId: 'p1' } }), stopped)), 'Command failed (sleep 40)');
-  assert.equal(CT.callWords(cmd('sleep 40', { state: 'running' }), stopped).name, CT.UNKNOWN_END, 'still running, its end not known');
-  assert.equal(words(CT.callWords(cmd('sleep 40', { state: 'aborted' }), { background: true, turnOver: true })), 'Background terminal stopped with sleep 40', 'one stopped where it ran');
-});
-
 /* ---------- a turn's reconnects ---------- */
 
 test('the line of reconnects is drawn as each reconnect comes, with the signal before it, though no row of the log changed', () => {
@@ -172,45 +149,6 @@ test('reconnects before the rest of a turn that went on stay where they came, no
   assert.ok(shown(run));
 });
 
-/* ---------- the agent map's cards ---------- */
-
-test("a card of the agent map opens what holds the call it names folded, before the map's own click takes the log to it", () => {
-  const listeners = [];
-  global.document = { addEventListener: (type, fn, capture) => listeners.push({ type, fn, capture }), getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
-  try {
-    const u = user();
-    const look = toolRow(read('a.txt', { id: 'r1' }));
-    const run = toolRow(cmd('sleep 120', { id: 'c1' }));
-    const r = reply();
-    const end = figures('f1', 't1', 'endTurn', 6000);
-    const { p } = page([u, look, run, r, end], () => ({ status: 'idle' }));
-    p.paintTimeline();
-    assert.ok(!shown(run), 'folded under the turn');
-    const click = listeners.find((l) => l.type === 'click' && l.capture === true);
-    assert.ok(click, 'a click is caught before it reaches the map');
-    const card = { dataset: { item: 'c1' } };
-    click.fn({ target: { closest: (sel) => (/#background \.map-card\[data-item\]/.test(sel) ? card : null) } });
-    assert.ok(shown(run), 'the call is in sight');
-    assert.ok(shown(look), 'with its group');
-    click.fn({ target: { closest: () => null } });
-    assert.equal(p.reveal('c1'), false, 'nothing more to open');
-    assert.equal(p.reveal('nope'), false);
-  } finally {
-    delete global.document;
-  }
-});
-
-test('a call whose row is split into parts is shown by its parts, nothing folding them once the turn is over', () => {
-  const u = user();
-  const two = { kind: 'tool', id: 'c2', turn: 't1', name: 'shell', at: 1000, state: 'done',
-    input: JSON.stringify({ command: 'cat a.txt && cat b.txt', commandActions: [{ type: 'read', command: 'cat a.txt', name: 'a.txt', path: 'a.txt' }, { type: 'read', command: 'cat b.txt', name: 'b.txt', path: 'b.txt' }] }) };
-  const run = toolRow(two);
-  const r = reply();
-  const end = figures('f1', 't1', 'endTurn', 6000);
-  const { p, log } = page([u, run, r, end], () => ({ status: 'idle' }));
-  p.paintTimeline();
-  const hidden = () => allIn(log, /\btool\b/).filter((x) => x.classList.contains('cx-work-out')).length;
-  assert.equal(hidden(), 0, 'no Worked for line folds them');
-  p.reveal('c2');
-  assert.equal(hidden(), 0, 'every part in sight');
+test("a card of the agent map is left to chat.js's own click: nothing of the log folds the call it names", () => {
+  assert.equal(page([user()], () => ({ status: 'idle' })).p.reveal, undefined, 'nothing to open first');
 });

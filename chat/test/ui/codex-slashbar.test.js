@@ -489,15 +489,16 @@ test('the slider\'s knob has its ring only while the keys gave the track the foc
   assert.equal(track.attrs['data-keyboard-focused'], 'true');
   fire('pointerdown');
   assert.equal(track.attrs['data-keyboard-focused'], 'false');
-  assert.ok(CSS.includes('.cx-mp-slide .cx-effort-track[data-keyboard-focused="true"]:focus .cx-effort-stop.current, .cx-mp-slide .home-effort-track[data-keyboard-focused="true"]:focus .home-effort-stop.current {'));
-  assert.equal(CSS.includes('.cx-mp-slide .cx-effort-track:focus .cx-effort-stop.current'), false, 'no ring for any focus');
+  assert.ok(CSS.includes('.cx-mp-slide .home-effort-track[data-keyboard-focused="true"]:focus .home-effort-stop.current {'), 'the home page\'s slider, the one left');
+  assert.equal(CSS.includes('.cx-mp-slide .home-effort-track:focus .home-effort-stop.current'), false, 'no ring for any focus');
   assert.match(read('media', 'codex-chrome.js'), /for \(const s of track\.querySelectorAll\('\.cx-effort-stop, \.home-effort-stop'\)\) \{[^\n]*\}\n\s+keyboardFocus\(track\);/, 'each slider either page draws');
 });
 
-test('the slider\'s ticks grow under the pointer while it is not pressed, and the knob has Codex\'s half-pixel edge', () => {
-  assert.match(rule('.model-effort-box.cx-effort .cx-effort-track:not([data-pointer-down="true"]) .cx-effort-stop:not(.current):hover'),
-    /filter: brightness\(0\.85\);\s*transform: translate\(-50%, -50%\) scale\(2\);/);
-  assert.match(rule('.model-effort-box.cx-effort .cx-effort-stop.current'), /border: 0\.5px solid color-mix\(in oklab, var\(--vscode-foreground\) 12%, transparent\);/);
+test('the home page\'s slider\'s ticks grow under the pointer while it is not pressed, and the knob has Codex\'s half-pixel edge', () => {
+  const side = read('src', 'host', 'chat-sidebar.js');
+  assert.match(side, /\.home-effort-track:not\(\[data-pointer-down="true"\]\) \.home-effort-stop:not\(\.current\):hover \{ transform: translate\(-50%, -50%\) scale\(2\); filter: brightness\(\.85\); \}/);
+  assert.match(side, /\.home-effort-stop\.current \{[^}]*border: 0\.5px solid color-mix\(in oklab, var\(--vscode-foreground\) 12%, transparent\);/);
+  assert.doesNotMatch(CSS, /\n\.model-effort-box\.cx-effort \.cx-effort-stop/, 'a conversation\'s page has the panel\'s steps (codex-shared-menus.test.js)');
 });
 
 test('IDE context\'s hover is centred 4px over it, broken after "such as", with /ide as a key', () => withPage({}, (p) => {

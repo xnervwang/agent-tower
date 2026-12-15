@@ -20,7 +20,8 @@ const pager = (PAGE.match(/function pageQuestions\(entry, boxes, labels, isAnswe
 
 test('a card of several questions pages them, headed by each question\'s header', () => {
   assert.ok(pager, 'the page has the pager');
-  assert.match(PAGE, /if \(cc && boxes\.length > 1\) pageQuestions\(entry, boxes, \(item\.fields \|\| \[\]\)\.map\(\(f, n\) => f\.description \|\| `Q\$\{n \+ 1\}`\)/, 'the header is the field\'s description');
+  assert.match(PAGE, /if \(cc && boxes\.length > 1\) pageQuestions\(entry, boxes, \(item\.fields \|\| \[\]\)\.map\(\(f, n\) => askedWords\(f\)\.header \|\| `Q\$\{n \+ 1\}`\)/, 'the header is the question\'s header');
+  assert.match(PAGE, /: \{ question: f\.title \|\| '', header: f\.description \|\| '' \}\);/, "Claude Code's engine gives the header as the field's description");
   assert.match(pager, /boxes\.forEach\(\(b, i\) => \{ b\.hidden = i !== entry\.qPage; \}\);/, 'one question shows at a time');
   assert.match(pager, /t\.classList\.toggle\('answered', isAnswered\(i\)\);/, 'an answered one is marked on its tab');
   assert.match(CSS, /\.question\.cc-ask \.q-tab\.answered::before \{\n\s*content: '\\eab2';/);

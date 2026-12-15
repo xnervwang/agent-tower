@@ -25,20 +25,18 @@
  *                  context only while it is on, a click turning it off and /ide (in Codex's words) on again, with its
  *                  two-line hover; on a narrow page the approval mode only its icon, and on a
  *                  narrower one the model and IDE context only theirs too (codex-chrome.css), as Codex's composer;
- *                  the model named as "5.5 Medium" with the effort on a slider (the efforts Codex's model controls
- *                  offer, and the one in use; the arrow keys go on stepping) and Codex's hover ("Select model" or
- *                  "Select effort", Ctrl+Shift+M), Ctrl+Shift+M for the model popup; a
- *                  model Codex does not list named "Custom Medium" after the effort Codex runs the conversation with,
- *                  which the host sends ('cxChromeEffort'), and that effort on the slider; Reset to default in the
- *                  slider's corner while the choice is explicit, Codex's default slider and model as the host sends
- *                  them ('cxChromeDefault'); while the model and effort are a pair of that slider and the choice is not
- *                  explicit, the slider is that one's pairs, as on Codex's page; Ultra or Persistent picked while it is
- *                  explicit, "Consumes usage limits faster" in the model's place for a while (usageNote); the popup
- *                  as a screen reader gets Codex's (the Power item and its live line), the slider dragged, pulled
- *                  towards Persistent and turned by the wheel (pickerDrag), the speeds at the head's left
- *                  (speedControl), the experimental models in a section of the list, and the pill while the models
- *                  load or, after Codex's own asks again (modelRetries), could not be listed (modelPillState), with
- *                  the bolt of the speed in use before the model's name
+ *                  the model named as "5.5 Medium" and Codex's hover ("Select model" or "Select effort",
+ *                  Ctrl+Shift+M), Ctrl+Shift+M for the model popup, which is the page's own as every agent's page
+ *                  draws it, with Codex's parts in it: in its list Default, the recommended set of Codex's default
+ *                  slider and model as the host sends them ('cxChromeDefault'), which a pick goes back to as Codex's
+ *                  Reset to default does, then the models by Codex's names, the experimental ones under Experiments;
+ *                  in its efforts' row the stops of Codex's slider by Codex's names with Persistent after them and,
+ *                  Ultra or Persistent picked while the choice is explicit, "Consumes usage limits faster" under them
+ *                  for a while (usageNote); Codex's speed control in a row of its own (speedControl); a model Codex
+ *                  does not list named "Custom Medium" after the effort Codex runs the conversation with, which the
+ *                  host sends ('cxChromeEffort'), and that effort in the row; and the pill while the models load or,
+ *                  after Codex's own asks again (modelRetries), could not be listed (modelPillState), with the bolt
+ *                  of the speed in use before the model's name
  *   the info box   Thread first, before the title
  *   slash menu     Codex's titles and words for its rows (Compact says how full the context is, as Codex counts it);
  *                  Branch chat, MCP, and where Codex's composer lists them Model (Recent models) and Reasoning open
@@ -753,8 +751,6 @@
   const CHEVRON_MARK = '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CHECK_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CHECK_IMAGE = CHECK_MARK.replace(' aria-hidden="true"', ' role="img"');
-  /* Reset to default's round arrow, the home page's too. */
-  const RESET_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   /* The controls of a view the keys move along, in their order. */
   const PICKER_FOCUS = '.cx-mp-toggle, .cx-mp-reset, .cx-effort-track, .home-effort-track, .cx-effort-persistent, .home-effort-persistent, .cx-mp-row, .cx-mp-more';
   /*
@@ -2186,8 +2182,6 @@
       if (!btn.querySelector('.cx-model-ico')) { const ico = icon('dashboard'); ico.classList.add('cx-model-ico'); btn.prepend(ico); }
       btn.removeAttribute('title');
       pillEffort = effort && typeof effort.value === 'string' ? effort.value : '';
-      /* The open popup's list follows the model and effort in use. */
-      if (listedModels && menuEl && !menuEl.hidden) paintModels({ ...listedModels, current });
     }
     /* The model pill's hover, as Codex's: "Select model", or "Select effort" while the choice is explicit, and its key as
        a badge after the words in their line. */
@@ -2207,63 +2201,45 @@
     /* The effort the pill names, as last painted. */
     let pillEffort = '';
     const modelNow = () => { const m = $('model'); return m ? m.dataset.current || '' : ''; };
-    /* The model popup as Codex's (pickerShell) in the page's #modelMenu: the efforts chat.js draws (paintEffort) in its
-       first view, the models (paintModels) in its second. Escape closes it and gives the focus back to the pill. */
-    const menuEl = $('modelMenu');
-    function closeModels(refocus) {
-      const m = $('model');
-      if (menuEl) menuEl.hidden = true;
-      if (m) { m.setAttribute('aria-expanded', 'false'); if (refocus) m.focus({ preventScroll: true }); }
-    }
-    const shell = menuEl ? pickerShell(menuEl, { doc: document, win: window, close: closeModels }) : null;
-    window.addEventListener('resize', () => { if (shell && menuEl && !menuEl.hidden && $('model')) shell.place($('model')); });
-    /* What the list was last drawn from, and the effort the slider was last drawn with. */
-    let listedModels = null;
-    let lastEffort = null;
-    /* A row of the list: Default goes back to Codex's default slider, as Reset to default does; a model, the one in use
-       too, makes the choice explicit, as on Codex's page, the conversation's engine picking its effort; either flips
-       back to the slider. */
-    function pickModelRow(r) {
-      if (r.kind === 'default') {
-        const t = r.checked ? null : resetTarget(defaults.set, defaults);
-        if (t) { picked = false; goTo(t.model, t.effort); if (lastEffort) followReset(lastEffort); }
-      } else if (r.id) {
-        picked = true;
-        if (r.id !== modelNow()) api.postMessage({ type: 'setModel', id: r.id });
-      }
-      if (typeof deps.repaintModel === 'function') deps.repaintModel();
-      if (listedModels) paintModels(listedModels);
-      if (shell) shell.flip('simple');
-    }
-    /* The list's rows from the models chat.js has ({ list, error, current, speed }): Codex's list, with the rows of
-       the speeds after them where Codex offers some. */
-    function paintModels(m) {
-      if (!shell) return false;
-      listedModels = m || {};
-      const { list = [], error = '', current = '' } = listedModels;
+    const repaint = () => { if (typeof deps.repaintModel === 'function') deps.repaintModel(); };
+    /*
+     * The model popup is the page's #modelMenu as every agent's page draws it after the Claude Code panel's new look
+     * (chat.js renderModelMenu): "Model" over the list, the efforts in a row under it, and the keys of its list. What is
+     * Codex's own is in it: the rows of Codex's list (listRows, pickRow), the stops of Codex's slider by Codex's names
+     * with Persistent after them (effortRow, pickEffort), and Codex's speed control in a row of its own (speedRow).
+     */
+    /* The list's rows from the models chat.js has ({ list, current, error }), as Codex's list has them (pickerRows):
+       Default, the recommended set, while there is one, checked while the choice is not explicit; each model in the order
+       Codex lists them by the name its composer gives it, the one in use checked while the choice is explicit; the
+       experimental ones after the others under a row of the kind 'group', Experiments. Where Codex could not list them
+       (`error`), Codex's words first ('unavailable') and Retry ('retry', the reason its hover). */
+    function listRows({ list = [], current = '', error = '' } = {}) {
       const s = sliderOf({ set: defaults.set, names: defaults.names, model: current, effort: pillEffort, picked: picked === true });
       const rows = pickerRows({ models: list, model: current, effort: pillEffort, set: defaults.set, explicit: s.kind !== 'default' });
-      /* The speeds are the head's (speedControl), not rows of the list, as on Codex's. */
-      shell.fill(rows, { pick: pickModelRow, error: String(error || ''), retry: () => api.postMessage({ type: 'reloadModels' }) });
-      return true;
+      const exp = rows.filter((r) => r.group === 'experiment');
+      return [
+        ...(error ? [{ kind: 'unavailable', name: PICKER_WORDS.unavailable }, { kind: 'retry', name: PICKER_WORDS.retry, title: String(error).slice(0, 300) }] : []),
+        ...rows.filter((r) => r.group !== 'experiment'),
+        ...(exp.length ? [{ kind: 'group', name: PICKER_WORDS.experiments }, ...exp] : []),
+      ];
     }
-    /* Called once chat.js has shown #modelMenu and drawn it: the popup opens on the slider over the pill, without the
-       words of a pick made while it was last open (usageNote). */
-    function modelsOpened() {
-      const m = $('model');
-      if (!shell || !m) return false;
-      if (usage.clear()) pickerHeadPlain(menuEl.querySelector('.cx-mp-top'));
-      shell.open(m);
+    /* The effort option the efforts' row was last drawn from (effortRow). */
+    let lastEffort = null;
+    /* A row of the list picked, by its data ({ action, modelId }) and whether it is checked (`current`): Default goes
+       back to Codex's default slider, as Codex's Reset to default does; a model, the one in use too, makes the choice
+       explicit, as on Codex's page, the conversation's engine picking its effort. True for a row of Codex's list. */
+    function pickRow({ action = '', modelId = '', current = false } = {}) {
+      if (action === 'default') {
+        const t = current ? null : resetTarget(defaults.set, defaults);
+        if (t) { picked = false; goTo(t.model, t.effort); if (lastEffort) followReset(lastEffort); }
+        repaint();
+        return true;
+      }
+      if (!modelId) return false;
+      picked = true;
+      if (modelId !== modelNow()) api.postMessage({ type: 'setModel', id: modelId });
+      repaint();
       return true;
-    }
-    /* Ultra or Persistent picked while the choice is explicit: Codex's words in the head for a while (usageNote); any
-       pick ends the words of an earlier one, which the head the page draws for the new stop then has no more, as on
-       Codex's, where the two change at once; should that head not come, they go shortly after. */
-    const usage = usageNote({ win: window, end: () => { if (menuEl) pickerHeadPlain(menuEl.querySelector('.cx-mp-top')); } });
-    function picking(model, effort, explicit) {
-      const was = usage.clear();
-      usage.pick(model, effort, explicit);
-      if (was) setTimeout(() => { if (!usage.active() && menuEl) pickerHeadPlain(menuEl.querySelector('.cx-mp-top')); }, 300);
     }
     /* Goes to `model` ('<id>') at `effort`: the model first, then its effort once the conversation offers that
        model's efforts (followReset). */
@@ -2271,33 +2247,8 @@
       pendingReset = { model, effort, at: Date.now() };
       if (slugOf(modelNow()) !== model) api.postMessage({ type: 'setModel', id: `codex/${model}` });
     }
-    function resetButton(e) {
-      if (!resetShown(defaults.set, { model: modelNow(), effort: e.value, picked: picked === true })) return null;
-      const b = el('button', 'cx-effort-reset');
-      b.type = 'button';
-      b.setAttribute('aria-label', RESET_WORDS);
-      /* Codex's 32px button with its 26px face round the mark. */
-      const face = el('span', 'cx-mp-reset-in');
-      face.innerHTML = RESET_MARK;
-      b.append(face);
-      tip(b, [RESET_WORDS]);
-      b.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        hideTip();
-        const t = resetTarget(defaults.set, defaults);
-        if (!t) return;
-        picked = false;
-        goTo(t.model, t.effort);
-        followReset(e);
-        if (typeof deps.repaintModel === 'function') deps.repaintModel();
-      });
-      return b;
-    }
     /* A reset under way: once the model is the one reset to, its effort is set too. */
     let pendingReset = null;
-    /* The effort Persistent was picked from, where its button goes back to; whether the box last drawn had Persistent. */
-    let persistentFrom = '';
-    let orbitWas = false;
     function followReset(e) {
       const r = pendingReset;
       if (!r) return;
@@ -2306,10 +2257,7 @@
       pendingReset = null;
       if (e.value !== r.effort && e.values.some((v) => v && v.value === r.effort)) api.postMessage({ type: 'setOption', id: 'effort', value: r.effort });
     }
-    /* The effort in the model popup as Codex's slider (sliderOf): the effort's name with the model under it and one stop
-       per effort, or, on Codex's default slider, the pair in one line ("5.6 Sol Light") and a stop per pair of the set;
-       Reset to default in the corner while the choice is explicit. */
-    /* The speeds as the host tells them (speedsNow): the pill draws its bolt again, and an open popup its head. */
+    /* The speeds as the host tells them (speedsNow): the pill draws its bolt again, and an open popup its speed's row. */
     window.addEventListener('message', (ev) => {
       const m = ev && ev.data;
       if (!m || m.type !== 'codexSpeeds') return;
@@ -2317,185 +2265,75 @@
         .map((t) => ({ id: t.id.slice(0, 80), name: String(t.name || t.id).slice(0, 80), description: String(t.description || '').slice(0, 200),
           command: typeof t.command === 'string' ? t.command.slice(0, 32) : '' })) : [];
       speedsNow = tiers.length ? { tiers, selected: typeof m.selected === 'string' && m.selected ? m.selected.slice(0, 80) : null } : null;
-      if (typeof deps.repaintModel === 'function') deps.repaintModel();
+      repaint();
     });
-    /* The slider's drag under way (pickerDrag): the box is drawn again once it is let go. */
-    let effortDrag = null;
-    let effortHeld = false;
-    let dragPicked = null;
-    function paintEffort(box, e, modelName) {
-      if (!e || !Array.isArray(e.values) || !e.values.length) return false;
-      if (effortDrag && effortDrag.dragging()) { effortHeld = true; lastEffort = e; return true; }
-      /* Let go after picks made on the way, the box keeps what it shows until the page has the last of them (or a few
-         seconds have gone), rather than drawing an older one for a moment. */
-      if (dragPicked && Date.now() - dragPicked.at < 3000 && (slugOf(modelNow()) !== dragPicked.model || e.value !== dragPicked.effort)) { lastEffort = e; return true; }
-      dragPicked = null;
-      if (shell && box.parentNode !== shell.simple) shell.simple.append(box);
+    /* Ultra or Persistent picked while the choice is explicit: Codex's words under the efforts for a while (usageNote). */
+    const usage = usageNote({ win: window, end: repaint });
+    /* The effort Persistent was picked from, where its button goes back to. */
+    let persistentFrom = '';
+    /*
+     * The efforts' row (chat.js renderEffort) from the effort option `e` as Codex's slider has them: the stops the model
+     * controls offer and the one in use (sliderOf), or for a model Codex does not list those its composer offers it
+     * (givenOption), by Codex's names; Persistent apart after them, Codex's button with its infinity mark, which goes to
+     * Persistent and again back to the effort it came from; while Codex's words of a pick of Ultra or Persistent last,
+     * a line of them under the row. { values: [{ value, name }], value, name, fixed, after: [elements] }, or null.
+     */
+    function effortRow(e) {
+      if (!e || !Array.isArray(e.values) || !e.values.length) return null;
       lastEffort = e;
       const current = slugOf(modelNow());
       /* The choice is explicit when, the first time the popup opens with the set known, it is no pair of the set. */
       if (picked === null && defaults.set.length) picked = !defaults.set.includes(`${current}:${e.value}`);
-      const s = e.given ? { kind: 'model', stops: e.values.map((v) => ({ model: current, effort: v.value, name: effortName(v.value) })), at: Math.max(0, e.values.findIndex((v) => v.value === e.value)) }
-        : sliderOf({ set: defaults.set, names: defaults.names, model: current, effort: e.value, picked: picked === true, efforts: e.values.map((v) => v.value) });
-      /* Persistent is apart from the track, as on Codex's slider (persistentApart). */
+      const s = e.given ? { kind: 'model', stops: e.values.map((v) => ({ model: current, effort: v.value, name: effortName(v.value) })), at: 0 }
+        : sliderOf({ model: current, effort: e.value, picked: true, efforts: e.values.map((v) => v.value) });
       const apart = persistentApart(s, e.value);
-      const stops = apart.track;
-      const n = stops.length;
-      const at = apart.at;
-      const all = n + (apart.persistent ? 1 : 0);
-      const max = !apart.on && !!stops[at] && isMax(stops[at].effort);
-      /* The head is the "Select model" button, as on Codex's popup (pickerHead): on the default slider the pair in one
-         line, else the effort's name over the model. */
-      const pair = s.kind === 'default';
-      /* The head for `value` (the effort in use, or one the pointer drags over), Persistent's words while it is held. */
-      const reset = resetButton(e);
-      /* The speed control, lit in the colour of the effort in use, as Codex's: Ultra's purple, Persistent's. */
-      let speedEl = null;
-      const headSpeed = (tone) => {
-        if (speedEl && speedEl.closeMenu) speedEl.closeMenu();
-        speedEl = speedControl(document, { speeds: speedsNow, set: (tier) => api.postMessage({ type: 'codexSpeed', tier: tier || '' }), tip, win: window });
-        if (speedEl) speedEl.dataset.tone = tone;
-        return speedEl;
-      };
-      const headFor = ({ value = e.value, model = current, note = '', held = false } = {}) => {
-        const onP = value === 'persistent';
-        const mx = !onP && isMax(value);
-        const h = pickerHead(document, {
-          pair,
-          effort: { text: effortName(value), cls: pair ? `cx-effort-pair-effort${mx ? ' cx-max' : ''}` : `cx-effort-name${onP ? ' cx-orbit' : mx ? ' cx-max' : ''}${held ? ' cx-mp-hold' : ''}` },
-          model: pair ? shortName(defaults.names[model] || model) : modelName || '',
-          usage: !pair && !note && usage.shows(current, value),
-          note,
-          reset,
-          speed: headSpeed(onP ? 'orbit' : mx ? 'max' : ''),
-        });
-        h.toggle.addEventListener('click', (c) => { c.stopPropagation(); hideTip(); if (shell) shell.flip('advanced', { keyboard: c.detail === 0 }); });
-        return h;
-      };
-      let { top } = headFor();
-      const track = el('div', `cx-effort-track${max ? ' max' : ''}`);
-      const place = apart.on ? all : at + 1;
-      /* The live line names the stop in use (powerSaid), on the default slider by its model. */
-      const said = powerSaid({ model: s.kind === 'default' ? shortName(defaults.names[s.stops[at].model] || s.stops[at].model) : modelName || '', effort: e.value, place, all });
-      track.tabIndex = 0;
-      const fill = el('span', 'cx-effort-fill');
-      fill.style.width = n > 1 ? stopPlace(at / (n - 1)) : '100%';
-      track.append(fill);
-      /* The stops before the knob are on the fill, which draws them lighter, as Codex's ticks. */
-      stops.forEach((v, i) => {
-        const b = el('button', `effort-step cx-effort-stop${apart.on ? '' : i === at ? ' current' : i < at ? ' filled' : ''}`);
-        b.type = 'button';
-        b.dataset.effort = v.effort;
-        b.dataset.model = v.model;
-        b.title = v.name;
-        b.style.left = n > 1 ? stopPlace(i / (n - 1)) : '50%';
-        track.append(b);
-      });
-      /* A stop of another model of the default slider goes to that model at that effort; a stop of this model sets its
-         effort. */
-      const pick = (stop) => {
-        if (!stop || (stop.model === current && stop.effort === e.value)) return;
-        picking(stop.model, stop.effort, !pair);
-        if (stop.model !== current) { goTo(stop.model, stop.effort); return; }
-        api.postMessage(e.given ? { type: 'cxChromeEffortPick', value: stop.effort } : { type: 'setOption', id: 'effort', value: stop.effort });
-      };
-      /* A stop of this model's slider clicked, which the page's own handler sets: Ultra's words as for a pick. */
-      if (!e.given && !pair) {
-        track.addEventListener('click', (c) => {
-          const b = c.target && c.target.closest ? c.target.closest('.cx-effort-stop') : null;
-          if (b && b.dataset.effort !== e.value) picking(current, b.dataset.effort, true);
-        });
-      }
-      /* The arrow keys go along the track, up to its last stop as on Codex's slider; Persistent is picked by its button.
-         Escape, Tab, Up and Down are the popup's (pickerShell). */
-      track.addEventListener('keydown', (k) => {
-        if (k.key !== 'ArrowLeft' && k.key !== 'ArrowRight') return;
-        k.preventDefault();
-        if (apart.on && k.key === 'ArrowRight') return;
-        pick(stops[apart.on ? n - 1 : Math.max(0, Math.min(n - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))]);
-      });
-      /* The stops are picked here, before the page's own handler, which sets only an effort of the model in use. */
-      if (e.given || s.kind === 'default') {
-        track.addEventListener('click', (c) => {
-          const b = c.target && c.target.closest ? c.target.closest('.cx-effort-stop') : null;
-          if (!b) return;
-          c.stopPropagation();
-          pick(s.stops.find((x) => x.model === b.dataset.model && x.effort === b.dataset.effort));
-        });
-      }
-      /* Persistent's button: a click goes to Persistent, and again back to the effort it came from (persistentBack). */
-      let row = track;
-      let persistentBtn = null;
+      const after = [];
       if (apart.persistent) {
-        row = el('div', `cx-effort-row${apart.on ? ' orbit' : ''}`);
         const b = el('button', `cx-effort-persistent${apart.on ? ' current' : ''}`);
-        persistentBtn = b;
         b.type = 'button';
-        b.setAttribute('role', 'menuitemcheckbox');
-        b.setAttribute('aria-checked', apart.on ? 'true' : 'false');
+        b.title = effortName('persistent');
         b.setAttribute('aria-label', effortName('persistent'));
+        b.setAttribute('aria-pressed', apart.on ? 'true' : 'false');
         b.innerHTML = PERSISTENT_MARK;
-        /* The slider keeps the focus, so that the arrow keys go on along the track once the box is drawn again. */
         b.addEventListener('click', (c) => {
           c.stopPropagation();
-          track.focus({ preventScroll: true });
-          if (apart.on) { pick(persistentBack(stops, persistentFrom)); return; }
+          if (apart.on) { const back = persistentBack(apart.track, persistentFrom); if (back) pickEffort(back.effort); return; }
           persistentFrom = e.value;
-          pick(apart.persistent);
+          pickEffort('persistent');
         });
-        row.append(track, b);
-        if (apart.on) {
-          const sparks = el('canvas', 'cx-effort-sparks');
-          sparks.setAttribute('aria-hidden', 'true');
-          row.append(sparks);
-          const joined = !orbitWas;
-          setTimeout(() => orbitSparks(sparks, { joined, stops: () => stopPlaces(row) }), 0);
-        }
+        after.push(b);
       }
-      orbitWas = apart.on;
-      /* The pointer and the wheel (pickerDrag): on this model's slider while the choice is explicit, the stops passed are
-         shown in the head until let go and a pull past the last one holds towards Persistent; elsewhere each is picked. */
-      const redrawHead = (opts) => { const next = headFor(opts).top; if (top.parentNode) top.replaceWith(next); top = next; };
-      effortDrag = pickerDrag(track, {
-        doc: document, win: window, persistent: persistentBtn, at, on: apart.on, pull: !pair && !e.given && !!apart.persistent,
-        start: () => { if (usage.clear()) pickerHeadPlain(top); },
-        show: (i, picked) => {
-          const st = i === null ? null : stops[i];
-          redrawHead(st ? { value: st.effort, model: st.model } : {});
-          /* Picked at once, the live line says it too, as Codex's. */
-          if (picked && st && shell) shell.said.textContent = powerSaid({ model: pair ? shortName(defaults.names[st.model] || st.model) : modelName || '', effort: st.effort, place: i + 1, all });
-        },
-        pick: (i) => {
-          const st = stops[i];
-          /* On the way the stop in use is the one last picked, which the page has not drawn yet. */
-          const was = dragPicked || { model: current, effort: e.value };
-          if (st.model === was.model && st.effort === was.effort) return;
-          dragPicked = { model: st.model, effort: st.effort, at: Date.now() };
-          picking(st.model, st.effort, !pair);
-          if (st.model !== current) goTo(st.model, st.effort);
-          else api.postMessage(e.given ? { type: 'cxChromeEffortPick', value: st.effort } : { type: 'setOption', id: 'effort', value: st.effort });
-          if (!pair && !e.given && apart.persistent) redrawHead({ value: st.effort });
-        },
-        pickPersistent: () => { persistentFrom = e.value; pick(apart.persistent); redrawHead({ value: 'persistent' }); },
-        confirm: () => { closeModels(false); const input = $('input'); if (input) input.focus(); },
-        hold: (state) => redrawHead(state === 'holding' ? { value: 'persistent', note: KEEP_WORDS, held: true } : state === 'ready' ? { value: 'persistent' } : { value: stops[Math.max(0, n - 1)].effort }),
-        end: () => { if (effortHeld) { effortHeld = false; if (typeof deps.repaintModel === 'function') deps.repaintModel(); } },
-      });
-      box.classList.add('cx-effort');
-      /* The slider keeps the focus as the box is drawn again after a step, so that the arrow keys go on stepping, as on
-         Codex's slider. */
-      const had = document.activeElement;
-      const focused = !!had && box.contains(had) && (had.classList.contains('cx-effort-track') || had.classList.contains('cx-effort-persistent'));
-      /* The slider in Codex's room round it: 6px over and under, 8px at its ends. */
-      const slide = el('div', 'cx-mp-slide');
-      slide.append(row);
-      /* The box is part of the popup's group rather than one of its own. */
-      box.removeAttribute('role');
-      box.removeAttribute('aria-label');
-      if (shell) shell.slider(box, top, slide, { track, persistent: persistentBtn, words: said });
-      else box.replaceChildren(top, slide);
-      if (focused) track.focus({ preventScroll: true });
-      return true;
+      if (usage.shows(current, e.value)) after.push(el('div', 'model-effort-note', USAGE_WORDS));
+      return { values: apart.track.map((x) => ({ value: x.effort, name: x.name })), value: e.value, name: effortName(e.value), fixed: e.fixed || '', after };
+    }
+    /* An effort picked on the row: the conversation's, or for a model Codex does not list the one the host runs it with
+       ('cxChromeEffortPick'); Ultra or Persistent picked while the choice is explicit has Codex's words (usageNote). */
+    function pickEffort(value) {
+      const e = lastEffort;
+      if (!e || typeof value !== 'string' || !value || value === e.value) return;
+      const current = slugOf(modelNow());
+      const explicit = sliderOf({ set: defaults.set, names: defaults.names, model: current, effort: e.value, picked: picked === true }).kind !== 'default';
+      usage.pick(current, value, explicit);
+      api.postMessage(e.given ? { type: 'cxChromeEffortPick', value } : { type: 'setOption', id: 'effort', value });
+    }
+    /* Codex's speed control (speedControl) in a row of its own under the efforts, as Codex's popup has it beside its
+       slider: Speed and the speed in use, then the control. Null without speeds. */
+    let speedEl = null;
+    function speedRow() {
+      if (speedEl && typeof speedEl.closeMenu === 'function') speedEl.closeMenu();
+      speedEl = speedControl(document, { speeds: speedsNow, set: (tier) => api.postMessage({ type: 'codexSpeed', tier: tier || '' }), tip, win: window });
+      if (!speedEl) return null;
+      const inUse = speedsNow.selected ? speedsNow.tiers.find((t) => t.id === speedsNow.selected) : null;
+      const row = el('div', 'model-speed');
+      const words = el('span', 'model-speed-words', `${SPEED_WORDS.speed} `);
+      words.append(el('span', 'model-effort-now', `(${inUse ? inUse.name || inUse.id : SPEED_WORDS.standard})`));
+      row.append(words, speedEl);
+      return row;
+    }
+    /* The popup closed: the speed control's menu goes with it, and Codex's words of a pick, as on Codex's popup. */
+    function modelsClosed() {
+      if (speedEl && typeof speedEl.closeMenu === 'function') speedEl.closeMenu();
+      usage.clear();
     }
     /* Ctrl+Shift+M opens the model popup, as on Codex's page (modelKey); where Codex's composer lists Model, Alt+M
        (Ctrl+Cmd+M on a Mac) opens its Recent models. Taken as the key reaches the window, before it bubbles there: VS
@@ -2879,7 +2717,7 @@
     }
 
     return {
-      paint, paintModel, paintEffort, paintModels, modelsOpened, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
+      paint, paintModel, listRows, pickRow, effortRow, pickEffort, speedRow, modelsClosed, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
       /* Model is Codex's own row where Codex's composer lists it (officialModel), else the page's /model. */
       slashTitle: (it) => (it && it.name === 'model' && it.page && officialModel() ? 'Model' : speedTitle(it) || slashTitle(it)),
       placeholder: (o) => placeholderOf({ ...o, agents: agentsShown(typeof deps.items === 'function' ? deps.items() : []) }),
@@ -2891,7 +2729,7 @@
     };
   }
 
-  return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE, RESET_MARK,
+  return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, agentsShown, approvalRows, approvalWord, AUTO_REVIEW_WORD, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,

@@ -506,7 +506,7 @@ test('a Codex message\'s time stays at the start of its words in its box, as on 
   assert.match(PAGE, /paintSentGoal\(entry, item\);\n\s*if \(CM\) CM\.userEntry\(entry\);\n\s*if \(!resetting\) paintFold\(entry\);/);
 });
 
-test('a supervisor\'s badge and another conversation\'s name go to the top of a Codex message\'s box, over its words', () => {
+test('a supervisor\'s line and another conversation\'s name stay where the other agents\' pages put them, not at the top of a Codex message\'s box', () => {
   const cm = M.create({ el, icon });
   const make = () => {
     const entry = { el: el('div', 'msg user supervisor'), item: { kind: 'user', text: 'x', supervisor: { title: 'S' } } };
@@ -520,22 +520,17 @@ test('a supervisor\'s badge and another conversation\'s name go to the top of a 
     return entry;
   };
   const sup = make();
-  sup.sup = { box: el('span', 'sup-from') };
-  sup.meta.append(sup.sup.box);
+  sup.sup = { box: el('div', 'relay-by') };
+  sup.el.append(sup.sup.box);
   cm.userEntry(sup);
-  assert.equal(sup.box.children[1].children[0], sup.meta, 'its time stays at the start of its words');
-  assert.deepEqual(sup.box.children.map((c) => c.className), ['cx-head', 'fold-clip']);
-  assert.equal(sup.box.children[0].children[0], sup.sup.box);
-  assert.equal(sup.meta.children.length, 1, 'the time alone before the words');
-  cm.userEntry(sup);
-  assert.equal(sup.box.children.filter((c) => c.className === 'cx-head').length, 1, 'once');
+  assert.deepEqual(sup.box.children.map((c) => c.className), ['fold-clip'], 'no line of its own at the top of its box');
+  assert.equal(sup.el.children[sup.el.children.length - 1], sup.sup.box, "the supervisor's line stays under the box");
   const peer = make();
   peer.peer = { box: el('span', 'peer-from') };
   peer.meta.append(peer.peer.box);
   cm.userEntry(peer);
-  assert.equal(peer.box.children[0].children[0], peer.peer.box);
-  const head = cssRule('body[data-agent="Codex"] .msg.user > .user-box > .cx-head');
-  assert.match(head, /margin: 0 0 6px;\n\s*font-size: 0\.85em;\n\s*line-height: 1\.6;/);
+  assert.equal(peer.meta.children[1], peer.peer.box, "the sender's name stays on the line over its words");
+  assert.ok(!CSS.includes('.cx-head'), 'and has no look of its own');
 });
 
 test('a long Codex message folds as on the other pages, with no fold of its own', () => {
@@ -573,32 +568,10 @@ test('with userMessageEdge off, a Codex supervisor\'s and another conversation\'
   assert.ok(!/body\[data-agent="Codex"\]\[data-off~="userMessageEdge"\]/.test(CSS), 'no rule of a Codex page\'s own for the setting');
 });
 
-test('on a Codex page the sender\'s name takes the label\'s colour, underlined', () => {
-  assert.match(cssRule('body[data-agent="Codex"] .cx-head a.peer-name,\nbody[data-agent="Codex"] .cx-head a.peer-name:hover'), /color: inherit;\n\s*text-decoration: underline;/);
-  assert.match(cssRule('body[data-agent="Codex"] .cx-head .peer-from'), /color: var\(--vscode-descriptionForeground\);/);
+test('a Codex supervisor\'s message and another conversation\'s take the colours every agent\'s page gives them', () => {
+  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user.supervisor'), 'no purples of its own');
+  assert.ok(!CSS.includes('.sup-badge'), 'no badge of its own');
 });
-
-test('a Codex supervisor\'s badge is a round pill on its own line, only its link opens it on a wide page, its name alone under 560px', () => {
-  assert.match(cssRule('body[data-agent="Codex"] .cx-head .sup-from'), /flex-wrap: wrap;[\s\S]*gap: 4px 10px;/);
-  const badge = cssRule('body[data-agent="Codex"] .cx-head .sup-badge');
-  assert.match(badge, /padding: 0 9px;/);
-  assert.match(badge, /border-radius: 9999px;/);
-  assert.match(badge, /pointer-events: none;/);
-  const narrow = CSS.slice(CSS.indexOf('@media (max-width: 560px) {'));
-  assert.ok(CSS.includes('@media (max-width: 560px) {'));
-  assert.match(narrow, /body\[data-agent="Codex"\] \.sup-short \{\n\s*display: inline;/);
-  assert.match(narrow, /body\[data-agent="Codex"\] \.cx-head \.sup-badge \{\n\s*pointer-events: auto;/);
-});
-
-test('a Codex supervisor\'s message takes purples of its own in dark and light themes, with only its left bar', () => {
-  const dark = cssRule('body[data-agent="Codex"] .msg.user.supervisor,\nbody.vscode-high-contrast[data-agent="Codex"] .msg.user.supervisor');
-  for (const c of ['#c084fc', '#2a2333', '#3d2f58', '#e3c8ff', '#3b2a52', '#e9d5ff', '#a78bfa']) assert.ok(dark.includes(c), c);
-  const light = cssRule('body.vscode-light[data-agent="Codex"] .msg.user.supervisor,\nbody.vscode-high-contrast-light[data-agent="Codex"] .msg.user.supervisor');
-  for (const c of ['#9333ea', '#f7f1fe', '#e6d6fb', '#581c87', '#ede3fd', '#6b21a8', '#7c3aed']) assert.ok(light.includes(c), c);
-  assert.match(cssRule('body[data-agent="Codex"] .msg.user.supervisor .user-box,\nbody.vscode-high-contrast[data-agent="Codex"] .msg.user.supervisor .user-box'),
-    /border-color: transparent;\n\s*border-left-color: var\(--sup\);/);
-});
-
 test('a Codex file link is judged and written as Codex\'s panel does', () => {
   assert.equal(M.looksLikeFile('a.code-workspace'), true, 'its longer extensions');
   for (const call of ['Foo::bar()', 'a?.b()', 'f(...)', 'vec<T>()']) assert.equal(M.looksLikeFile(`${call}`), false, call);

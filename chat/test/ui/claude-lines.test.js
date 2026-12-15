@@ -45,7 +45,8 @@ test("a Claude Code pill says Ultracode while it is on, and the command menu's M
   assert.match(PAGE, /const SLASH_SWITCHES = Object\.freeze\(\{ ultracode: \{ name: 'ultracode', icon: 'rocket' \}, thinking: \{ name: 'thinking', icon: 'lightbulb' \},\n\s*switchModelsOnFlag: \{ name: 'switch-models', icon: 'arrow-swap' \} \}\);/);
   assert.match(PAGE, /if \(AGENT === 'Claude Code'\) \{\n\s*const model = list\.find\(\(c\) => c\.name === 'model'\);\n\s*if \(model\) model\.section = 'Model';\n\s*for \(const o of switchesNow\(\)\.filter\(\(x\) => SLASH_SWITCHES\[x\.id\]\)\) \{/);
   assert.match(PAGE, /run: \(\) => api\.postMessage\(\{ type: 'setOption', id: o\.id, value: on \? 'off' : 'on' \}\) \}\);/);
-  assert.match(PAGE, /if \(menu\.kind === 'slash' && it\.section && \(i === 0 \|\| menu\.items\[i - 1\]\.section !== it\.section\)\) rows\.push\(el\('div', 'model-group-label', it\.section\)\);/);
+  assert.match(PAGE, /if \(menu\.kind === 'slash' && it\.section && \(i === 0 \|\| menu\.items\[i - 1\]\.section !== it\.section\)\) rows\.push\(el\('div', `model-group-label panel-section\$\{i > 0 \? ' after' : ''\}`, it\.section\)\);/,
+    "a section's name over its first command, drawn as the panel's sections are");
   assert.match(PAGE, /else if \(menu\.kind === 'slash' && typeof it\.toggle === 'boolean'\) \{[\s\S]{0,500}row\.append\(icon\(it\.icon \|\| 'symbol-event'\), matchName\('', it\.label \|\| it\.name, menu\.token\.query\), track\);/);
   assert.match(CSS, /\.menu-item\.menu-switch \.switch-track \{\n\s*flex: none;\n\s*margin-left: auto;/);
   assert.match(PAGE, /return \[\.\.\.list\.filter\(\(c\) => !c\.section\), \.\.\.list\.filter\(\(c\) => c\.section\)\];/, "the section comes after the page's other commands");
@@ -133,9 +134,9 @@ test("a Claude Code conversation's program starts once its page is up, once; oth
 });
 
 test("a Claude Code question is Claude Code's card: above the message box while it waits, numbered, Submit answer", () => {
-  assert.match(PAGE, /if \(AGENT === 'Claude Code'\) ccAskCard\(entry\);/);
+  assert.match(PAGE, /if \(AGENT === 'Claude Code' \|\| \(AGENT === 'Codex' && !cxOwn\)\) ccAskCard\(entry\);/);
   assert.match(PAGE, /dockAsk\(entry, !decided\);/, 'it stays above the box until answered, then goes back to the log');
-  assert.match(PAGE, /dock\.insertBefore\(entry\.el, form\);/);
+  assert.match(PAGE, /dock\.insertBefore\(entry\.el, over \|\| form\);/, "right over the message box, or over Codex's Work locally there");
   assert.match(PAGE, /if \(entry\.askSlot && entry\.askSlot\.parentElement\) entry\.askSlot\.replaceWith\(entry\.el\);/);
   assert.match(PAGE, /put\(entry\.submit, many \? 'Submit answers' : 'Submit answer'\);/);
   assert.match(PAGE, /put\(entry\.hint, 'Esc to cancel'\);/);
@@ -187,10 +188,10 @@ test("a Claude Code reply's figures are Claude Code Plus's: cost to three places
 });
 
 test("a Claude Code call's row as Claude Code's panel draws it: a blue dot while it waits, its name unbolded, a shell call as $ command, a new file as +N", () => {
-  assert.match(CSS, /body\[data-agent="Claude Code"\] \.tl\.state-running\.waiting::before, body\[data-agent="Claude Code"\] \.tool\.asking::before \{\n\s*background: var\(--vscode-focusBorder\);/);
+  assert.match(CSS, /body:is\(\[data-agent="Claude Code"\], \[data-agent="Codex"\]\) \.tl\.state-running\.waiting::before, body:is\(\[data-agent="Claude Code"\], \[data-agent="Codex"\]\) \.tool\.asking::before \{\n\s*background: var\(--vscode-focusBorder\);/);
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool-head \.tool-name \{\n\s*font-weight: 400;/);
   assert.match(CSS, /\.tool\.cc-shell \.tool-in pre::before \{\n\s*content: '\$ ';/);
-  assert.match(PAGE, /const ccShell = AGENT !== 'Codex' && P\.isShell\(item\.name\) && prompt == null;/, 'on an OpenCode page too');
+  assert.match(PAGE, /const ccShell = P\.isShell\(item\.name\) && prompt == null;/, 'on an OpenCode and a Codex page too');
   assert.match(PAGE, /if \(change\.kind === 'write' && AGENT !== 'Claude Code'\)/, "a new file's row is +N in Claude Code's words, its line count elsewhere");
 });
 

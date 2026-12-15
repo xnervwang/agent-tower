@@ -42,7 +42,7 @@ test('Reset to default goes to Codex\'s default model at its default effort, els
   assert.equal(CH.resetTarget([], { model: 'gpt-5.5', effort: 'low' }), null);
 });
 
-test('the box has the button while the choice is explicit: a model and effort outside the set, or a model picked from the list', () => {
+test('the home page\'s box has the button while the choice is explicit, a conversation\'s page Default in its list: a model and effort outside the set, or a model picked from the list', () => {
   const set = CH.defaultSet(MODELS);
   assert.equal(CH.resetShown(set, { model: 'codex/openai.gpt-6.1-sol', effort: 'medium' }), true, 'a model Codex does not list, as Custom Medium');
   assert.equal(CH.resetShown(set, { model: 'codex/gpt-5.5', effort: 'high' }), true);
@@ -50,10 +50,9 @@ test('the box has the button while the choice is explicit: a model and effort ou
   assert.equal(CH.resetShown(set, { model: 'codex/gpt-5.6-sol', effort: 'low', picked: true }), true, 'unless the model was picked from the list');
   assert.equal(CH.resetShown([], { model: 'codex/gpt-5.5', effort: 'high' }), false);
   const own = read('media', 'codex-chrome.js');
-  assert.match(own, /const reset = resetButton\(e\);[\s\S]{0,1600}\n\s+reset,\n/, 'in the head of the slider');
-  assert.match(own, /if \(reset\) \{ reset\.classList\.add\('cx-mp-reset'\); reset\.setAttribute\('role', 'menuitem'\); top\.append\(reset\); \}/, 'in its top right corner');
-  assert.match(own, /b\.setAttribute\('aria-label', RESET_WORDS\);[\s\S]{0,240}face\.innerHTML = RESET_MARK;\n\s+b\.append\(face\);\n\s+tip\(b, \[RESET_WORDS\]\);/, 'a ↺ named Reset to default');
-  assert.match(own, /picked = false;\n\s+goTo\(t\.model, t\.effort\);/, 'to the pair it goes to');
+  assert.match(own, /if \(reset\) \{ reset\.classList\.add\('cx-mp-reset'\); reset\.setAttribute\('role', 'menuitem'\); top\.append\(reset\); \}/, 'in the top right corner of the home page\'s head');
+  assert.match(read('media', 'codex-home.js'), /if \(CH\.resetShown\(set, \{ model: H\.model, effort: H\.effort, picked: explicit \}\)\) \{/);
+  assert.match(own, /const t = current \? null : resetTarget\(defaults\.set, defaults\);\n\s+if \(t\) \{ picked = false; goTo\(t\.model, t\.effort\);/, 'a conversation\'s page: Default, unless it is checked, to the pair it goes to');
   assert.match(own, /if \(slugOf\(modelNow\(\)\) !== model\) api\.postMessage\(\{ type: 'setModel', id: `codex\/\$\{model\}` \}\);/, 'the model first');
   assert.match(own, /if \(e\.value !== r\.effort && e\.values\.some\(\(v\) => v && v\.value === r\.effort\)\) api\.postMessage\(\{ type: 'setOption', id: 'effort', value: r\.effort \}\);/, 'then its effort');
 });

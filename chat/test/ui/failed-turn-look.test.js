@@ -112,5 +112,5 @@ test("a click on the log's empty room puts the focus in the message box, and not
   assert.match(h, /if \(onWords\(e\.clientX, e\.clientY\)\) return;\n\s*input\.focus\(\{ preventScroll: true \}\);/);
   for (const sel of ['a', 'button', 'summary', 'img', 'pre', 'code', '[role="button"]']) assert.ok(PAGE.includes(`const LOG_CONTROLS = '`) && new RegExp(`const LOG_CONTROLS = '[^']*${sel.replace(/[[\]]/g, '\\$&')}`).test(PAGE), sel);
   /* The rows that open on a click show the pointer, so the cursor test keeps them. */
-  for (const rule of [/\.tool-head \{[^}]*cursor: pointer;/, /details\.reasoning > summary \{[^}]*cursor: pointer;/, /body:not\(\[data-agent="Codex"\]\) \.compaction\.has-summary > \.compaction-line \{[^}]*cursor: pointer;/]) assert.match(CSS, rule);
+  for (const rule of [/\.tool-head \{[^}]*cursor: pointer;/, /details\.reasoning > summary \{[^}]*cursor: pointer;/, /\nbody \.compaction\.has-summary > \.compaction-line \{[^}]*cursor: pointer;/]) assert.match(CSS, rule);
 });

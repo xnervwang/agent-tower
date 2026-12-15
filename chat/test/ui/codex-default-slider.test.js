@@ -50,16 +50,13 @@ test('the model\'s own efforts otherwise: a model picked from the list, a pair o
   assert.equal(CH.sliderOf({ set: [], model: 'codex/gpt-5.6-sol', effort: 'low', efforts: MODELS[2].efforts }).kind, 'model');
 });
 
-test('a conversation\'s page draws the pair in one line on the default slider, and a stop of another model goes to it', () => {
+test('a conversation\'s page checks Default while on a pair of the default slider, and its efforts are the model\'s own', () => {
   const own = read('media', 'codex-chrome.js');
-  assert.match(own, /: sliderOf\(\{ set: defaults\.set, names: defaults\.names, model: current, effort: e\.value, picked: picked === true, efforts: e\.values\.map\(\(v\) => v\.value\) \}\);/);
-  assert.match(own, /const pair = s\.kind === 'default';[\s\S]{0,900}const h = pickerHead\(document, \{\n\s+pair,/);
-  assert.match(own, /effort: \{ text: effortName\(value\), cls: pair \? `cx-effort-pair-effort\$\{mx \? ' cx-max' : ''\}` : /);
-  assert.match(own, /model: pair \? shortName\(defaults\.names\[model\] \|\| model\) : modelName \|\| '',/);
-  assert.match(own, /const said = powerSaid\(\{ model: s\.kind === 'default' \? shortName\(defaults\.names\[s\.stops\[at\]\.model\] \|\| s\.stops\[at\]\.model\) : modelName \|\| '', effort: e\.value, place, all \}\);/, 'the live line names the stop in use, on the default slider by its model');
-  assert.match(own, /const place = apart\.on \? all : at \+ 1;/);
-  assert.match(own, /if \(shell\) shell\.slider\(box, top, slide, \{ track, persistent: persistentBtn, words: said \}\);/);
-  assert.match(own, /if \(stop\.model !== current\) \{ goTo\(stop\.model, stop\.effort\); return; \}/, 'another model\'s stop: that model, then that effort');
+  assert.match(own, /const s = sliderOf\(\{ set: defaults\.set, names: defaults\.names, model: current, effort: pillEffort, picked: picked === true \}\);\n\s+const rows = pickerRows\(\{ models: list, model: current, effort: pillEffort, set: defaults\.set, explicit: s\.kind !== 'default' \}\);/,
+    'Default checked while the choice is not explicit, as on Codex\'s list');
+  assert.match(own, /: sliderOf\(\{ model: current, effort: e\.value, picked: true, efforts: e\.values\.map\(\(v\) => v\.value\) \}\);/,
+    'the efforts\' row is the model\'s own, the list goes to another model');
+  assert.match(own, /if \(t\) \{ picked = false; goTo\(t\.model, t\.effort\); if \(lastEffort\) followReset\(lastEffort\); \}/, 'Default: that model, then that effort');
   assert.match(own, /if \(picked === null && defaults\.set\.length\) picked = !defaults\.set\.includes\(`\$\{current\}:\$\{e\.value\}`\);/,
     'explicit from the first opening when the model and effort are no pair of the set, as Codex\'s composer keeps it');
   const css = read('media', 'codex-chrome.css');

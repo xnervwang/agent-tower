@@ -88,6 +88,10 @@ const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
 const { filesHead, mentionsOf, requestOf, goalShown } = require('./mapper');
 const { refusal: folderRefusal } = require('./no-folder');
+/* What send() answers a conversation made for a page that waits for its first message (opts.standby), whose window
+   starts a conversation of its own for that message: nothing reaches Codex. */
+const STANDBY_REFUSAL = 'This conversation has no thread yet: its first message starts a new conversation';
+const standbyRefusal = (at) => ({ type: 'turnEnd', turnId: '', reason: 'error', at, error: { kind: 'unavailable', message: STANDBY_REFUSAL, standby: true } });
 const { mcpServerTitleOf } = require('./items');
 const pasted = require('./pasted');
 const firstTitle = require('./first-title');
@@ -337,7 +341,9 @@ function markAsks(events) {
  * Codex reported as it opened the conversation); windowFrom(window) (where the window Codex reports comes from, as a
  * usage event's contextWindowFrom, or null: page-info.js); commandProcesses() (the processes Codex runs for it,
  * [{ pid, argv }], which name the process of each command it left running); noFolder (the sentence a conversation
- * started with no folder refuses each message with, '' for one that sends: no-folder.js); memories ({ useMemories,
+ * started with no folder refuses each message with, '' for one that sends: no-folder.js); standby (true for one made
+ * for a page that waits for its first message, which has no thread, sends nothing and keeps what is picked on it here:
+ * standsBy); memories ({ useMemories,
  * generateMemories }, the memory switches its thread runs with) and keepMemories(m) (the switches picked before its
  * first message, for the next new conversation).
  */
@@ -541,8 +547,9 @@ function createConversation(opts) {
      backgroundWork, stopBackground, stopAllBackground and checkBackground take them in; abort() does not. */
   let family = null;
   /* Whether the app-server keeps a pick of model and effort in the conversation's own settings: false once it has
-     answered that it has no thread/settings/update. */
-  let settingsKept = true;
+     answered that it has no thread/settings/update, and for a conversation made for a page that waits for its first
+     message (opts.standby), which has no thread: its picks stay here. */
+  let settingsKept = opts.standby !== true;
   let windowSent = Number(opts.windowSent) > 0 ? Number(opts.windowSent) : 0;
   /* The model the conversation ran with before the user changed it, until the next turn says so (modelChangeRow). */
   let modelBefore = null;
@@ -1153,8 +1160,9 @@ function createConversation(opts) {
 
   async function send(text, extra = {}) {
     if (disposed) return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The conversation is closed' } };
-    /* No folder: nothing reaches Codex, nor the page's log (no-folder.js). */
+    /* No folder: nothing reaches Codex, nor the page's log (no-folder.js); nor for a page that waits. */
     if (opts.noFolder) return folderRefusal(now());
+    if (opts.standby) return standbyRefusal(now());
     /* As Codex's panel, the conversation is not compacted while a turn runs. */
     if (/^\/compact\s*$/.test(String(text || ''))) {
       if (turnId || starting) return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'badRequest', message: COMPACT_IN_TURN } };
@@ -1263,7 +1271,7 @@ function createConversation(opts) {
      server), with the message's context. The app-server is started again first when it exited (live). Resolves as
      send() does, or with null while a turn runs or starts, or nothing can be sent. */
   async function resumeTurn(o = {}) {
-    if (disposed || opts.noFolder || turnId || starting || pending.size || noticeText !== null) return null;
+    if (disposed || opts.noFolder || opts.standby || turnId || starting || pending.size || noticeText !== null) return null;
     const trigger = o && typeof o.turnTrigger === 'string' && o.turnTrigger ? o.turnTrigger : 'resume_interrupted_task';
     resumable = false;
     return startTurn([], { turnTrigger: trigger, ...contextOf({}) });
@@ -1345,10 +1353,11 @@ function createConversation(opts) {
   }
 
   /* Turns making memories from this conversation on or off (`mode` 'enabled' or 'disabled'), as Codex's /memories
-     dialog's Generate memories does: Promise that rejects when Codex refuses. */
+     dialog's Generate memories does: Promise that rejects when Codex refuses. One made for a page that waits for its
+     first message has no thread to tell: the switch stays here, and is kept for the next new conversation. */
   async function setMemoryMode(mode) {
     if (mode !== 'enabled' && mode !== 'disabled') throw new Error(`Unknown memory mode: ${mode}`);
-    await (await live()).request('thread/memoryMode/set', { threadId: id, mode });
+    if (!opts.standby) await (await live()).request('thread/memoryMode/set', { threadId: id, mode });
     memoryState.generateMemories = mode === 'enabled';
   }
 
@@ -1413,7 +1422,7 @@ function createConversation(opts) {
   /* Starts a turn with `text`, which begins with NOTICE_HEAD, when no turn runs and nothing waits: resolves with the
      turn's turnEnd, or with null when the notice was not sent. */
   async function sendNotice(text) {
-    if (disposed || opts.noFolder || turnId || starting || pending.size || queued.length || noticeText !== null || nudgeOpen) return null;
+    if (disposed || opts.noFolder || opts.standby || turnId || starting || pending.size || queued.length || noticeText !== null || nudgeOpen) return null;
     const body = String(text || '');
     noticeText = body;
     /* The notice's line is given as its turn starts, so its message is one this conversation gave. */
@@ -1828,16 +1837,18 @@ function createConversation(opts) {
   }
 
   /* Puts the conversation in permission profile `pid` of config.toml's own, as Codex's panel does: the profile alone,
-     whose settings Codex reports back. */
+     whose settings Codex reports back. One made for a page that waits for its first message keeps it here. */
   async function setProfile(pid) {
     if (!pid || (policy && policy.profile === pid)) return false;
-    if (!settingsKept) return false;
-    try {
-      await (await live()).request('thread/settings/update', { threadId: id, permissions: pid });
-    } catch (e) {
-      if (!unknownMethod(e)) throw e;
-      settingsKept = false;
-      return false;
+    if (!settingsKept && !opts.standby) return false;
+    if (!opts.standby) {
+      try {
+        await (await live()).request('thread/settings/update', { threadId: id, permissions: pid });
+      } catch (e) {
+        if (!unknownMethod(e)) throw e;
+        settingsKept = false;
+        return false;
+      }
     }
     policy = { ...(policy || { approvalPolicy: 'on-request', sandbox: null, approvalsReviewer: 'user' }), profile: pid };
     mode = modeOf(policy);
@@ -1846,19 +1857,21 @@ function createConversation(opts) {
 
   /* Puts the conversation in config.toml's own approval settings, as Codex's composer does when Custom is picked:
      its approval policy, reviewer and sandbox, the sandbox writing to the conversation's workspace roots as well as
-     the ones config.toml names. */
+     the ones config.toml names. One made for a page that waits for its first message keeps them here. */
   async function setCustom() {
-    if (!picks || !settingsKept) return false;
+    if (!picks || (!settingsKept && !opts.standby)) return false;
     const own = permissionPicks.configSettings(picks.config);
     const roots = policy && policy.sandbox && policy.sandbox.type === 'workspaceWrite' && Array.isArray(policy.sandbox.writableRoots) ? policy.sandbox.writableRoots
       : thread.cwd ? [String(thread.cwd)] : [];
     const sandbox = own.sandbox.type === 'workspaceWrite' ? { ...own.sandbox, writableRoots: [...roots, ...own.sandbox.writableRoots] } : own.sandbox;
-    try {
-      await (await live()).request('thread/settings/update', { threadId: id, approvalPolicy: own.approvalPolicy, approvalsReviewer: own.approvalsReviewer, sandboxPolicy: sandbox });
-    } catch (e) {
-      if (!unknownMethod(e)) throw e;
-      settingsKept = false;
-      return false;
+    if (!opts.standby) {
+      try {
+        await (await live()).request('thread/settings/update', { threadId: id, approvalPolicy: own.approvalPolicy, approvalsReviewer: own.approvalsReviewer, sandboxPolicy: sandbox });
+      } catch (e) {
+        if (!unknownMethod(e)) throw e;
+        settingsKept = false;
+        return false;
+      }
     }
     policy = { approvalPolicy: own.approvalPolicy, sandbox, approvalsReviewer: own.approvalsReviewer };
     mode = modeOf(policy);
@@ -2045,6 +2058,10 @@ function createConversation(opts) {
     /* '' when a message can be sent, else the sentence it is refused with: Codex's words for a conversation started with
        no folder open, which its page says before it sends anything (no-folder.js). */
     sendBlocked: () => String(opts.noFolder || ''),
+    /* Whether the conversation was made for a page that waits for its first message (index.js standby()): it has no
+       thread and sends nothing, and its window starts a conversation of its own for that message, with the model,
+       effort and modes picked here. */
+    standsBy: () => opts.standby === true,
     /* Codex's queue of follow-up messages as the queue event gives it: { items: [{ id, text, attachments?, mine }],
        paused? }. */
     queued: () => { const ev = queueEvent(); delete ev.type; return ev; },

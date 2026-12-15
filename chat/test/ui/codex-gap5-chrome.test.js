@@ -59,7 +59,7 @@ test('a model\'s slider has the efforts the model controls offer, and the one in
   assert.deepEqual(CH.sliderOf({ model: PAGE.five.id, effort: 'high', efforts: PAGE.five.efforts }).stops.length, 4);
 });
 
-test('a conversation\'s page: IDE context only while it is on, /ide in Codex\'s words, the slider keeping the focus', () => {
+test('a conversation\'s page: IDE context only while it is on, /ide in Codex\'s words', () => {
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /ideBtn\.classList\.toggle\('cx-off', !ideBtn\.classList\.contains\('on'\)\);\n\s+ideBtn\.setAttribute\('aria-label', IDE_OFF\);\n\s+ideBtn\.removeAttribute\('aria-pressed'\);/,
     'hidden by its class while off, so that /ide, which lists the button while it is not hidden, stays in the slash menu');
@@ -68,8 +68,6 @@ test('a conversation\'s page: IDE context only while it is on, /ide in Codex\'s 
   assert.equal(CH.IDE_OFF, 'Turn off IDE context');
   assert.deepEqual([CH.ideSlashWords(true), CH.ideSlashWords(false)], ['Turn IDE context off', 'Include current selection, open files, and other context from your IDE']);
   assert.match(own, /const d = row\.querySelector\('\.menu-desc'\);\n[\s\S]*?if \(it\.name === 'ide' && d\) d\.textContent = ideSlashWords\(!!ideBtn && ideBtn\.classList\.contains\('on'\)\);/);
-  assert.match(own, /const focused = !!had && box\.contains\(had\) && \(had\.classList\.contains\('cx-effort-track'\) \|\| had\.classList\.contains\('cx-effort-persistent'\)\);\n[\s\S]*?\n\s+else box\.replaceChildren\(top, slide\);\n\s+if \(focused\) track\.focus\(\{ preventScroll: true \}\);/,
-    'a step redraws the box and the slider keeps the focus, so the arrow keys go on to its end');
 });
 
 test('the home page: IDE context only while it is on, and "/" with Goal, IDE context and Plan mode among its rows', () => {

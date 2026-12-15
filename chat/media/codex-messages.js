@@ -9,8 +9,7 @@
  * reply's images as small pictures side by side and their larger view, an image at a relative path as an empty square
  * with an image's icon, images turned off as "[Image]", the review comments a reply leaves (::code-comment) as a card,
  * a message that set a goal (/goal <objective>) as its objective and one that carries out the plan as "Yes, implement
- * this plan", a message's time on a line above it and a supervisor's badge or a sender's name at the top of its box,
- * what went with a message above it (its pictures, then Parent chat, a pill for each file and selection and a card for
+ * this plan", what went with a message above it (its pictures, then Parent chat, a pill for each file and selection and a card for
  * each paste), the message box's cards for a selection added from the editor and for a picture, and a long paste that
  * goes with the message as a file of its own. The functions with no DOM are for the tests; create() gives the page
  * (media/chat.js) what it calls. The page loads this as window.CodexMessages before chat.js, and uses it only in a
@@ -400,10 +399,10 @@
       att.replaceChildren(...all.map((a) => (a.kind === PARENT_KIND ? parentPill() : a.kind === 'paste' ? sentPasteCard(a) : card(a))));
     }
     /*
-     * Lays message `entry` (media/chat.js) out once it is drawn: the heading only a screen reader reads before it, and a
-     * supervisor's badge or the name of the conversation it came from at the top of its box, above its words. Its time
-     * stays at the start of its words, as the Claude Code panel's new look writes it. A message that carries out the
-     * plan is marked so that it offers no Edit message.
+     * Lays message `entry` (media/chat.js) out once it is drawn: the heading only a screen reader reads before it. The
+     * name of the conversation it came from stays on the line over its box and a supervisor's line under it, as on the
+     * other agents' pages; its time stays at the start of its words, as the Claude Code panel's new look writes it. A
+     * message that carries out the plan is marked so that it offers no Edit message.
      */
     /* The heading only a screen reader reads before a message (ROLE_WORDS), put before `before`, its message's own
        part: a reply's may take the focus. */
@@ -422,15 +421,6 @@
     function userEntry(entry) {
       if (!entry || !entry.el || !entry.box) return;
       roleHeading(entry.el, 'user', entry.box);
-      const from = [entry.sup && entry.sup.box, entry.peer && entry.peer.box].filter(Boolean);
-      if (from.length && !entry.cxHead) {
-        entry.cxHead = el('div', 'cx-head');
-        entry.box.prepend(entry.cxHead);
-      }
-      if (entry.cxHead) {
-        for (const b of from) if (b.parentElement !== entry.cxHead) entry.cxHead.append(b);
-        entry.cxHead.hidden = !from.length;
-      }
       entry.el.classList.toggle('cx-implement', !!(entry.item && entry.item.implementPlan));
     }
     /* A card in the message box for a selection that goes with the message, as Codex's panel draws one: the file's icon
