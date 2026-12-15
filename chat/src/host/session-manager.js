@@ -281,6 +281,8 @@ function createSessionManager(deps) {
         break;
       case 'userMessage': {
         if (ev.synthetic === true) { e.owner.event(ev); return; }
+        /* A message held behind the running turn counts once a turn takes it up. */
+        if (ev.held === true) return;
         endWaitAfterTurn(e);
         /* Whose message it is (turn-owner.js); a message that comes before its turn starts, as Codex sends it, belongs
            to the turn that starts next. */

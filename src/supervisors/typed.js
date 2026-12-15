@@ -109,7 +109,8 @@ function createLastTyped({ onEvent, dir = '' } = {}) {
   try {
     sub = typeof onEvent === 'function' ? onEvent((x) => {
       const ev = x && x.ev;
-      if (!ev || ev.type !== 'userMessage' || typeof x.key !== 'string') return;
+      /* A message held behind the running turn reaches the conversation once a turn takes it up. */
+      if (!ev || ev.type !== 'userMessage' || ev.held === true || typeof x.key !== 'string') return;
       const text = typeof ev.text === 'string' ? ev.text : '';
       if (!text.trim()) return;
       const at = Number(ev.at) || Date.now();

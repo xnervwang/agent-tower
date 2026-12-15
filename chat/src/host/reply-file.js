@@ -46,6 +46,8 @@ function createReplyState() {
       if (!ev || typeof ev !== 'object') return false;
       if (ev.type === 'userMessage') {
         if (ev.synthetic === true) { st.joinNext = true; return false; }
+        /* A message held behind the running turn is said once a turn takes it up. */
+        if (ev.held === true) return false;
         const at = Number(ev.at) || 0;
         const text = String(ev.text || '');
         if (!notTyped(text) && !senderOf(text) && !taskNoticeOf(text) && !WAKEUP_LINE.test(text)) {

@@ -210,8 +210,8 @@ function cleanTitle(title, strip) {
   return titles.cleanTitle(t);
 }
 
-/* `synthetic` marks a message a plugin added. */
-const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && !supervisorOf(ev.text) && !notTyped(ev.text) && !senderOf(ev.text) && !taskNoticeOf(ev.text);
+/* `synthetic` marks a message a plugin added; one `held` behind the running turn comes again once a turn takes it up. */
+const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && ev.held !== true && !supervisorOf(ev.text) && !notTyped(ev.text) && !senderOf(ev.text) && !taskNoticeOf(ev.text);
 
 /*
  * deps:

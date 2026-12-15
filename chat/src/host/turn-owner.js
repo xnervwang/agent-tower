@@ -48,7 +48,8 @@ function createTurnOwner() {
         return '';
       }
       if (ev.type === 'turnEnd') { running = false; early = false; return ''; }
-      if (ev.type !== 'userMessage') return '';
+      /* A message held behind the running turn is in no turn yet: the one that takes it up says so. */
+      if (ev.type !== 'userMessage' || ev.held === true) return '';
       const owner = messageOwner(ev);
       if (ev.synthetic !== true && (stopped === undefined ? !running : stopped) && !early) { early = true; user = false; other = false; }
       if (owner === 'other') other = true;
