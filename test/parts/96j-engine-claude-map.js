@@ -20,6 +20,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const M = require(path.join(C, 'mapper.js'));
   const St = require(path.join(C, 'stop.js'));
   const N = require(path.join(C, 'notices.js'));
+  const { NOTICE_END } = require(path.join(root, 'chat', 'src', 'notices.js'));
   const F = require(path.join(C, 'follow.js'));
   const S = '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a';
   const W = '0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d';
@@ -312,6 +313,8 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(/A command this conversation left running detached is no longer running\. Its exit code cannot be known[^]*`python3 job\.py` \(pid 200, started 2026-12-14 03:19 UTC, ran for about 1 min/.test(sent[0]), true,
       'and the command that stopped, its exit code unknown');
     eq([/old one/.test(sent[0]), /otel/.test(sent[0])], [false, false], 'a session already over when first seen, and a tool\'s helper, are not told');
+    eq([sent[0].endsWith(`\n${NOTICE_END}`), sent[0].split(NOTICE_END).length], [true, 2],
+      'its last line, once, says where the notice ends, so that words the user typed while it waited are not read as part of it');
     eq(n.rows(), [{ label: 'Detached sessions', value: '2 · $0.05 so far', tooltip: 'old one: $0.05\nsleep 100 bg-done: no cost until its process ends' }],
       'the Detached sessions row counts the sessions and the cost of those that ended');
     eq(rows > 0, true, 'and says when it changed');

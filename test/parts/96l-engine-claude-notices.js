@@ -16,6 +16,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const M = require(path.join(root, 'src', 'engines', 'claude', 'mapper.js'));
   const H = require(path.join(root, 'src', 'engines', 'claude', 'history.js'));
   const VM = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
+  const Ss = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+  const { NOTICE_END, withEnd } = require(path.join(root, 'chat', 'src', 'notices.js'));
   const S = 'a9b8c7d6-e5f4-4a3b-9c2d-1e0f9a8b7c6d';
   const T0 = Date.parse('2026-12-02T08:00:00.000Z');
   const iso = (ms) => new Date(T0 + ms).toISOString();
@@ -61,6 +63,43 @@ module.exports = async ({ eq, tmp, root }) => {
       .map((e) => (e.type === 'turnStart' ? `start${e.unsolicited ? ' on its own' : ''}` : e.synthetic ? 'notice' : `user: ${e.text}`));
     eq(shape, ['start', 'user: Start the sort.', 'start on its own', 'notice'], 'a replay gives the notice as a message nobody typed, in a turn the conversation began on its own');
     eq(page(h).filter((it) => it.kind === 'aside').map((it) => it.label), ['Agent Tower notice'], 'and the page draws it as it does while the conversation runs');
+  }
+
+  /* The line that ends a notice (chat/src/notices.js NOTICE_END): the program joins what the user typed while a notice
+     waited to it, with nothing between them */
+  {
+    const ENDED = withEnd(NOTICE);
+    const SAID = 'Stop the sort, it is reading the wrong folder.';
+    const m = mapper();
+    m.startTurn('t4');
+    const live = page(feedAll(m, [
+      { type: 'user', message: { role: 'user', content: ENDED }, parent_tool_use_id: null, session_id: S, uuid: 'u-e', timestamp: iso(1000), isReplay: true },
+    ]));
+    const row = live.find((it) => it.kind === 'aside');
+    eq([live.filter((it) => it.kind === 'user').length, !!row && row.text.includes(NOTICE_END), !!row && row.raw.includes(NOTICE_END)], [0, false, false],
+      'the page draws a notice that ends with the end line folded as before, without the line');
+    const dir = tmp('claude-notice-end-replay');
+    const proj = path.join(dir, 'projects', '-work-here');
+    fs.mkdirSync(proj, { recursive: true });
+    const R = 'd3e4f5a6-b7c8-4d9e-8f0a-2b3c4d5e6f7a';
+    let n = 0;
+    const rec = (ms, o) => JSON.stringify({ sessionId: R, cwd: '/work/here', uuid: `e-${++n}`, timestamp: iso(ms), ...o });
+    const asst = (ms, id, text) => rec(ms, { type: 'assistant', message: { id, model: 'claude-x', role: 'assistant', content: [{ type: 'text', text }], stop_reason: 'end_turn',
+      usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 10, cache_creation_input_tokens: 0 } } });
+    const user = (ms, texts) => rec(ms, { type: 'user', message: { role: 'user', content: texts.map((text) => ({ type: 'text', text })) } });
+    fs.writeFileSync(path.join(proj, `${R}.jsonl`), [user(0, ['Start the sort.']), asst(1000, 'e1', 'Started.'), user(60000, [ENDED]), asst(61000, 'e2', 'Noted.'),
+      user(120000, [ENDED, SAID]), asst(121000, 'e3', 'Stopped.')].join('\n') + '\n');
+    const h = await H.historyOf(path.join(proj, `${R}.jsonl`));
+    const shape = h.filter((e) => e.type === 'turnStart' || e.type === 'userMessage').map((e) => (e.type === 'turnStart' ? `start${e.unsolicited ? ' on its own' : ''}` : e.synthetic ? 'notice' : 'user'));
+    eq(shape, ['start', 'user', 'start on its own', 'notice', 'start', 'notice'],
+      'a replayed notice alone begins a turn of the conversation\'s own; one the program joined with the user\'s words begins the user\'s');
+    const items = page(h);
+    eq(items.filter((it) => it.kind === 'user' || it.kind === 'aside').map((it) => [it.kind, it.kind === 'user' ? it.text : '', it.messageId || '']),
+      [['user', 'Start the sort.', 'e-1'], ['aside', '', ''], ['aside', '', ''], ['user', SAID, 'e-5']],
+      'and the page draws the joined one as the notice, then the user\'s message under the record\'s id');
+    eq(items.filter((it) => it.kind === 'aside').some((it) => it.text.includes(NOTICE_END) || it.raw.includes(NOTICE_END)), false, 'neither notice shows the end line');
+    eq([Ss.byUser(ENDED), Ss.byUser(`${ENDED}\n${SAID}`), Ss.byUser(`${ENDED}\n${withEnd(NOTICE)}`)], [false, true, false],
+      'the conversation list takes the words after the end line for the user\'s, unless they are another notice');
   }
 
   /* A model change the program carried out for the chat page, and a local command's output, are no messages of the user */

@@ -36,6 +36,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { withEnd } = require('../../../chat/src/notices');
 
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 const BATCH_QUIET_MS = 15000;
@@ -107,7 +108,8 @@ function stoppedPart(stops) {
 }
 
 /* The notice for `ends`, oldest first: the work that stopped with another process, the `claude --bg` sessions' news,
-   then the detached commands that stopped. */
+   then the detached commands that stopped; its last line says where it ends (withEnd), since the program joins it with
+   a message the user typed while it waited. */
 function noticeText(ends) {
   const list = ends.slice().sort((a, b) => a.goneAt - b.goneAt);
   const sessions = list.filter((e) => e.type === 'session'), cmds = list.filter((e) => e.type === 'detached');
@@ -124,7 +126,7 @@ function noticeText(ends) {
     parts.push(`${one ? 'A command' : 'Commands'} this conversation left running detached ${one ? 'is' : 'are'} no longer running. `
       + `${one ? 'Its exit code' : 'Their exit codes'} cannot be known; look at ${one ? 'its' : 'their'} output if you need the result.\n${cmds.map(detachedLine).join('\n')}`);
   }
-  return `${NOTICE_HEAD} ${parts.join('\n\n')}`;
+  return withEnd(`${NOTICE_HEAD} ${parts.join('\n\n')}`);
 }
 
 /* The work in `work` (background.js stopped()), each entry kept as the notice reads it. */

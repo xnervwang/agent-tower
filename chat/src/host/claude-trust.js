@@ -31,6 +31,7 @@ const os = require('os');
 const path = require('path');
 const { writeAtomic } = require('../shared/files');
 const noticeTime = require('../shared/notice-time');
+const { withEnd } = require('../notices');
 
 const ASK = 'Trust this folder in Claude Code?';
 const TRUST = 'Trust Folder';
@@ -143,7 +144,7 @@ function createClaudeTrust({ vscode, env = () => process.env, home = os.homedir(
       const mark = own ? () => Promise.resolve().then(() => own.trustFolder()).then((t) => !!t && t.trusted === true, (e) => { log(`Claude Code trust: ${e.message}`); return false; }) : trust;
       return known.then((yes) => (yes ? true : ask(where, `A command of a Claude Code conversation stopped: Claude Code has not trusted ${where}.`, mark).then((ok) => {
         if (!ok) return false;
-        const text = `${NOTICE_HEAD} The user trusted ${where} in Claude Code. A \`claude --bg\` or \`claude -p\` that stopped with "Workspace not trusted" can be started again.`;
+        const text = withEnd(`${NOTICE_HEAD} The user trusted ${where} in Claude Code. A \`claude --bg\` or \`claude -p\` that stopped with "Workspace not trusted" can be started again.`);
         const tell = () => { try { send(id, text); } catch (e) { log(`telling ${id} the folder is trusted: ${e.message}`); } };
         if (idle(id) || typeof onIdle !== 'function') tell();
         else onIdle(id, tell);

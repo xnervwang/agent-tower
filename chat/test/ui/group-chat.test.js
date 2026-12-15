@@ -17,6 +17,7 @@ const P = require('../../media/chat.js');
 const messageLine = require('../../src/shared/message-line');
 const supervisorLine = require('../../src/shared/supervisor-line');
 const claudeNotices = require('../../../src/engines/claude/notices');
+const { splitEnd } = require('../../src/notices');
 
 const LEAD = '7a1d0c2e-2222-4a8b-9c41-2a6d8e0f1b02';
 const CX = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
@@ -126,7 +127,7 @@ test('a Claude Code conversation: SendMessage\'s message, a subagent\'s report a
   assert.equal(items.find((i) => i.sender && i.text === '17 files.').sender.toolId, 'toolu_9', 'the report names the call that started the subagent, for its card');
   assert.deepEqual(items.find((i) => i.sender && i.sender.kind === 'job').sender, { kind: 'job', sourceId: '', sessionId: '', title: 'Nightly soak', job: 'a1b2c3d4' });
   const rest = items.find((i) => i.system && i.kind === 'aside');
-  assert.equal(rest.raw, bg, 'the notice also tells of a session waiting, and opens to all of it');
+  assert.equal(rest.raw, splitEnd(bg)[0], 'the notice also tells of a session waiting, and opens to all of it, without its end line');
   assert.equal(rest.text, '"Deploy check" (e5f6a7b8) is waiting for an answer: a permission for Bash', 'its line says what else it tells of');
   assert.equal(items.find((i) => i.sender && i.sender.sessionId === PEER_CC).sender.nameOnly, true, 'SendMessage\'s sender, named in the list by its session');
   /* A transcript the engine replays without its marks (an older one) brings the envelope and the task's end as text, and

@@ -68,7 +68,7 @@ const { claudeRecordElsewhere } = require('./machine');
 const history = require('./history');
 const { messageFrom } = require('../../message-line');
 const supervisorLine = require('../../supervisor-line');
-const { isNotice } = require('../../../chat/src/notices');
+const { isNotice, splitEnd } = require('../../../chat/src/notices');
 
 const { originOf, shownText } = history;
 
@@ -102,10 +102,14 @@ const isTyped = (rec) => isMessage(rec) && originOf(rec) === 'typed' && !!userTe
    another session's message and a task's end notice. */
 const NOT_TYPED_HEADS = ['<cross-session-message', '<task-notification'];
 /* Whether the text of a message is one the user did not type: a message from another conversation (src/message-line.js),
-   a notice or a hand-off (chat/src/notices.js), or a notice the engine sent (mapper.js NOTICE_HEAD). */
+   a notice or a hand-off (chat/src/notices.js), or a notice the engine sent (mapper.js NOTICE_HEAD). A notice the
+   program joined with what came after it is judged by the words after its end line (splitEnd). */
 function notByUser(text) {
   const t = String(text == null ? '' : text).replace(/^\s+/, '');
-  return !!messageFrom(t) || isNotice(t) || t.startsWith(NOTICE_HEAD) || NOT_TYPED_HEADS.some((h) => t.startsWith(h));
+  const notice = isNotice(t) || t.startsWith(NOTICE_HEAD);
+  const after = notice ? splitEnd(t)[1] : '';
+  if (after) return notByUser(after);
+  return !!messageFrom(t) || notice || NOT_TYPED_HEADS.some((h) => t.startsWith(h));
 }
 /* Whether the text of a typed message is the user's own words. */
 const byUser = (text) => !!String(text == null ? '' : text).trim() && !notByUser(text);

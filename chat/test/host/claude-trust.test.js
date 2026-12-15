@@ -14,6 +14,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createClaudeTrust, configFile, trustedIn, untrustedFolderOf, TRUST, DONT } = require('../../src/host/claude-trust');
+const { NOTICE_END } = require('../../src/notices');
 
 const FAILED = (dir) => `Can't start a background session: Workspace not trusted. Run \`claude\` in ${dir} once and accept the trust prompt, then retry.`;
 
@@ -57,6 +58,7 @@ test('trusting the folder from the notice writes it as Claude Code does, keeps t
   assert.equal(sent.length, 1);
   assert.equal(sent[0][0], 'ses_a');
   assert.match(sent[0][1], /^Agent Tower notice, not a message from the user: The user trusted .*proj in Claude Code\. A `claude --bg` or `claude -p` that stopped/);
+  assert.equal(sent[0][1].endsWith(`\n${NOTICE_END}`), true, 'the notice ends with the line that says where it ends');
   assert.equal(await t.heard('ses_a', { type: 'toolResult', id: 'toolu_1', content: FAILED(dir) }, dir), null, 'the same result heard again, from a second tab, asks nothing');
   assert.equal(await t.heard('ses_a', { type: 'toolResult', id: 'toolu_2', content: FAILED(dir) }, dir), true, 'a folder trusted already is not asked about');
   assert.equal(shown.length, 1);

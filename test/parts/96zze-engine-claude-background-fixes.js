@@ -30,6 +30,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const LR = require(path.join(C, 'left-running.js'));
   const ST = require(path.join(C, 'stop.js'));
   const N = require(path.join(C, 'notices.js'));
+  const { NOTICE_END } = require(path.join(root, 'chat', 'src', 'notices.js'));
   const T0 = Date.parse('2026-12-14T10:00:00.000Z');
   let clock = T0;
   const now = () => clock;
@@ -219,7 +220,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(sent.length, 1, 'a record written as the other process exits, after the conversation was taken up, is found on a later look and told');
     eq(sent[0], `${N.NOTICE_HEAD} Another process was also running this conversation and has been stopped. The background work below was running in it and stopped `
       + 'with it; this process does not have it. Start again whatever is still needed.\nProcess 9001 in window "deploy", stopped 2026-12-14 10:00 UTC:\n'
-      + '- command b1 - Wait for the deploy: `sleep 600`\n- subagent a1 - Read the notes', 'in Claude Code Plus\'s words');
+      + '- command b1 - Wait for the deploy: `sleep 600`\n- subagent a1 - Read the notes\n' + NOTICE_END, 'in Claude Code Plus\'s words, then the line that ends a notice');
     on = false;
     N.recordStopped({ dir, session: S, pid: 9004, work: w.stopped(), host: 111, now: clock });
     for (const fn of [...listeners]) fn({ type: 'turnEnd' });

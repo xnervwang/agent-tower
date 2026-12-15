@@ -94,6 +94,7 @@ const { patchOf } = require('./edit-patch');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
 const { imageAttachmentsOf, withoutNamedFiles } = require('./attachments');
+const { splitEnd } = require('../../../chat/src/notices');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -830,8 +831,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       end('endTurn', before);
       release();
       /* A notice the engine sent (mapper.js NOTICE_HEAD) is a message nobody typed, and the turn it began the
-         conversation's own, as they were while it ran. */
-      start(at, offset, '', shown.startsWith(NOTICE_HEAD), typeof r.uuid === 'string' ? r.uuid : '');
+         conversation's own, as they were while it ran; unless the program joined words the user typed meanwhile after
+         its end line (chat/src/notices.js splitEnd), when the turn is the user's. */
+      start(at, offset, '', shown.startsWith(NOTICE_HEAD) && !splitEnd(shown)[1], typeof r.uuid === 'string' ? r.uuid : '');
       out.push(typedMessage(r, at));
       lineUp(at);
       if (compacted) { out.push(compacted); compaction = null; }
