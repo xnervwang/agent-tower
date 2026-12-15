@@ -354,6 +354,8 @@ function start(context, log, gate, channel, core) {
     ask('Reload the window to change where conversations run.', 'Reload Window')
       .then((pick) => { if (pick === 'Reload Window') vscode.commands.executeCommand('workbench.action.reloadWindow'); });
   }));
+  /* A Codex conversation's tab keeps its whole title, as Codex's own does (agenttower-source.js tabTitle). */
+  ap.showWholeTitle((id) => (backend.engineOf(id) || hostEngine(id)) === 'codex');
   backend = createBackend({
     host: inHost,
     options: () => ({
@@ -1859,7 +1861,7 @@ function start(context, log, gate, channel, core) {
     const tab = chatTabs(id).find((t) => t.isActive && t.group.isActive);
     const s = manager.snapshot(id);
     if (!retitling || renaming.has(id) || !title || !tab || !s || s.activity === 'working' || s.activity === 'waiting') return;
-    if (ap.nameOfUri(tab.input.uri) === ap.tabName(title)) return;
+    if (ap.nameOfUri(tab.input.uri) === ap.tabName(title, id)) return;
     const chat = [...chats].find((c) => c.conversation && c.conversation.id === id);
     if (chat && tabsShowPanelTitles() && Math.max(s.lastUserAt || 0, s.lastReplyAt || 0) >= (chat.builtAt || 0)) return;
     renaming.add(id);
@@ -2152,7 +2154,7 @@ function start(context, log, gate, channel, core) {
     },
     knownTitle: (id) => titleOf(id),
     titleOf: (id) => {
-      const t = tabTitle(titleOf(id));
+      const t = ap.keepsWholeTitle(id) ? titleOf(id) : tabTitle(titleOf(id));
       if (!t) return t;
       const crowned = crowns.has(id) ? marks.withMarks(t, { steward: true }) : t;
       return temporaries.is(id) ? marks.withTemporary(crowned) : crowned;

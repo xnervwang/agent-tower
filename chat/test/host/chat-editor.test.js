@@ -18,6 +18,7 @@ const { createLocks } = require('../../src/host/locks');
 const { uriOf } = require('../../src/host/agenttower-source');
 
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
+const B = '3f2b6c1e-0000-4000-8000-00000000000b';
 
 function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null, goesOn, refresh = null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ce-'));
@@ -83,6 +84,26 @@ test('a tab shows a long title as Claude Code\'s panel shortens its own, its fir
   await open(s.provider, uriOf(A), panel);
   s.convs[0].fire({ type: 'title', title: 'Python containers Markdown and CPython list memory' });
   assert.strictEqual(panel.title, 'Python containers Markdo… \u{1F4E9}');
+});
+
+test('a Codex conversation\'s tab keeps its whole title, as Codex\'s own does, and so does the resource it opens with', async () => {
+  const ap = require('../../src/host/agenttower-source');
+  const long = 'Budget check with Codex-only items';
+  const s = setup();
+  s.provider.deps.engineOf = (id) => (id === A ? 'codex' : '');
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  s.convs[0].fire({ type: 'title', title: long });
+  assert.strictEqual(panel.title, long, 'the tab shows the whole title');
+  ap.showWholeTitle((id) => id === A);
+  try {
+    assert.deepStrictEqual([ap.nameOfUri(ap.uriOf(A, long)), ap.nameOfUri(ap.uriOf(B, long))], [long, 'Budget check with Codex-…'],
+      'its resource carries the whole title, another conversation\'s the shortened one');
+    assert.deepStrictEqual([ap.tabName(long, A), ap.tabName(long, B), ap.tabName(long)], [long, 'Budget check with Codex-…', 'Budget check with Codex-…']);
+  } finally {
+    ap.showWholeTitle(null);
+  }
+  assert.strictEqual(ap.nameOfUri(ap.uriOf(A, long)), 'Budget check with Codex-…', 'with nothing said, every tab is shortened');
 });
 
 test('closing the tab disposes the page and closes the conversation', async () => {
