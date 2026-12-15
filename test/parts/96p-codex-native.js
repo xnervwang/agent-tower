@@ -188,11 +188,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const events = [];
     conv.on((ev) => events.push(ev));
     const asking = conv._onServerRequest('item/commandExecution/requestApproval', { threadId: 'th', turnId: 't1', itemId: 'c1', command: 'npm test', cwd: '/w/app',
-      availableDecisions: ['accept', { acceptWithExecpolicyAmendment: { execpolicy_amendment: ['npm', 'test'] } }, 'decline', 'cancel'] }, 7);
+      proposedExecpolicyAmendment: ['npm', 'test'], availableDecisions: ['accept', 'acceptForSession', { acceptWithExecpolicyAmendment: { execpolicy_amendment: ['npm', 'test'] } }, 'cancel'] }, 7);
     const req = (events.find((e) => e.type === 'permission') || {}).request || {};
     eq([(req.choices || []).map((c) => [c.id, c.label]), req.cwd],
       [[['accept', 'Allow once'], ['acceptWithExecpolicyAmendment', 'Allow similar commands'], ['decline', 'Deny'], ['cancel', 'Deny and stop the turn']], '/w/app'],
-      'a command approval offers the choices Codex lists, in its order and in the words of Codex\'s panel, the rule it proposes among them, and names the folder the command runs in');
+      'a command approval offers the answers Codex\'s panel offers for a command, whatever Codex lists, in the words of that panel, the rule it proposes among them, and names the folder the command runs in');
     eq(conv.respondPermission('7', 'acceptWithExecpolicyAmendment'), true, 'a choice\'s id answers it');
     eq(await asking, { decision: { acceptWithExecpolicyAmendment: { execpolicy_amendment: ['npm', 'test'] } } }, 'and Codex is sent that choice\'s decision');
     eq(events.filter((e) => e.type === 'permissionSettled').map((e) => [e.decision, e.choice]), [['allowSession', 'acceptWithExecpolicyAmendment']],
@@ -200,9 +200,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
     events.length = 0;
     const network = conv._onServerRequest('item/commandExecution/requestApproval', { threadId: 'th', turnId: 't1', itemId: 'c2', command: 'curl example.com',
-      proposedNetworkPolicyAmendments: [{ action: 'allow', host: 'example.com' }] }, 8);
+      networkApprovalContext: { host: 'example.com', protocol: 'https' }, proposedNetworkPolicyAmendments: [{ action: 'allow', host: 'example.com' }] }, 8);
     const ids = (((events.find((e) => e.type === 'permission') || {}).request || {}).choices || []).map((c) => c.id);
-    eq(ids, ['accept', 'acceptForSession', 'applyNetworkPolicyAmendment:allow:example.com', 'decline', 'cancel'], 'a network rule Codex proposes, without a list of choices, is offered among the usual ones');
+    eq(ids, ['accept', 'acceptForSession', 'applyNetworkPolicyAmendment:allow:example.com', 'decline', 'cancel'], 'a network approval offers the rule Codex proposes as Always allow, among the answers Codex\'s panel offers for one');
     conv.respondPermission('8', 'cancel');
     eq(await network, { decision: 'cancel' }, 'and stopping the turn is one of them');
 
@@ -210,8 +210,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const plain = conv._onServerRequest('item/commandExecution/requestApproval', { threadId: 'th', turnId: 't1', itemId: 'c3', command: 'ls' }, 9);
     const bare = ((events.find((e) => e.type === 'permission') || {}).request || {});
     conv.respondPermission('9', 'allowOnce');
-    eq([(bare.choices || []).map((c) => c.id), await plain], [['accept', 'acceptForSession', 'decline', 'cancel'], { decision: 'accept' }],
-      'an approval with neither offers the four answers Codex takes for any command, and a common decision still answers it');
+    eq([(bare.choices || []).map((c) => c.id), await plain], [['accept', 'decline', 'cancel'], { decision: 'accept' }],
+      'an approval with neither offers Allow once, Deny and Deny and stop the turn, with no Allow this conversation, and a common decision still answers it');
     conv.dispose();
   });
 
@@ -239,8 +239,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       conv.on((ev) => events.push(ev));
       await conv.send('goal');
       await until(() => events.filter((e) => e.type === 'turnEnd').length >= 2);
-      /* The pending list a turn's end sends may come before or after this is read, so it is left out. */
-      eq(events.filter((e) => e.type !== 'pending').map((e) => (e.type === 'turnStart' ? `turnStart${e.unsolicited ? ':unsolicited' : ''}` : e.type === 'other' ? `other:${e.kind}:${e.status}` : e.type)),
+      /* The pending list a turn's end sends may come before or after this is read, so it is left out, as are the slash
+         commands a turn changes (96u-codex-thread). */
+      eq(events.filter((e) => e.type !== 'pending' && e.type !== 'commands').map((e) => (e.type === 'turnStart' ? `turnStart${e.unsolicited ? ':unsolicited' : ''}` : e.type === 'other' ? `other:${e.kind}:${e.status}` : e.type)),
         ['userMessage', 'turnStart', 'other:worktreeInit:running', 'other:worktreeInit:done', 'text', 'turnEnd', 'turnStart:unsolicited', 'text', 'turnEnd'],
         'an item of an unknown type reaches the page as a row, and the turn Codex starts after the message\'s turn ends is marked unsolicited');
       conv.dispose();

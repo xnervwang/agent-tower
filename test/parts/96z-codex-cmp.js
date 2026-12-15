@@ -61,7 +61,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     });
     await section('a command approval that lists decline', async () => {
       const { end, ev } = await ask(conv, 'run-declines');
-      eq([(ev.request.choices || []).map((c) => c.id), ev.request.command], [['accept', 'decline'], 'make test'], 'Deny is not offered twice, and a command without commandActions keeps its line');
+      eq([(ev.request.choices || []).map((c) => c.id), ev.request.command], [['accept', 'decline', 'cancel'], 'make test'],
+        'Deny is offered once, Deny and stop the turn after it whatever Codex lists, and a command without commandActions keeps its line');
       conv.respondPermission(ev.requestId, 'decline');
       await end;
     });

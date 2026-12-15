@@ -9,11 +9,16 @@
  *
  *   persistentModels(o)   the models that take the "persistent" reasoning effort, which Codex's /persistent (Persistent
  *                         mode, "keep working on long-running tasks") switches to; the composer offers the command only
- *                         when one of the models it lists takes that effort. The conversation method usePersistent(model?)
- *                         moves the conversation to such a model and puts it on that effort.
+ *                         when its model commands are on, which needs a model source that takes an OpenAI sign-in
+ *                         (account/read's requiresOpenaiAuth), when the efforts it shows include persistent, which for a
+ *                         ChatGPT sign-in the ChatGPT backend decides and otherwise they always do, and when one of the
+ *                         models it lists without a disabledReason takes that effort. The backend's choice is not in the
+ *                         app-server, so a ChatGPT sign-in has the default set, which has no persistent. The conversation
+ *                         method usePersistent(model?) moves the conversation to such a model and puts it on that effort.
  *   modelUpgrade(o)       a model Codex's catalog is retiring or replacing (its upgradeInfo), when its replacement is a
  *                         model the account can use: the data of the composer's upgrade banner ("<model> is retiring",
- *                         "<model> retires on <date>", "<model> was retired") and of its Switch now.
+ *                         "<model> retires on <date>", "<model> was retired") and of its Switch now, which the composer
+ *                         shows only for a ChatGPT sign-in.
  *
  * `o` is { sessionId?, channel?, model? }: a conversation open in this window, whose app-server and model are used, or
  * else the channel (the default one when not named) and `model`. Both read model/list with the hidden models, as
@@ -71,19 +76,28 @@ function create(api) {
 
   /* The hidden ones among them, read as the rest of the engine reads them (model-catalog.js). */
   const models = (s) => catalog(s);
+  /* account/read's answer, or null when Codex could not say. */
+  const accountOf = (s) => Promise.resolve(s.request('account/read', {})).catch(() => null);
 
   return {
     engine: {
       /* { models: [{ id, model, displayName, current }] }: `current` for the model `o` names. */
       async persistentModels(o = {}) {
         const { s, model } = await where(o);
-        const list = (await models(s)).filter((m) => !m.hidden && takesPersistent(m));
+        /* Asked together, so that the model list is the one read shared by every part asking meanwhile. */
+        const [acct, all] = await Promise.all([accountOf(s), models(s)]);
+        const requiresAuth = !acct || acct.requiresOpenaiAuth !== false;
+        const chatgpt = !!(acct && acct.account && acct.account.type === 'chatgpt');
+        if (!requiresAuth || chatgpt) return { models: [] };
+        const list = all.filter((m) => !m.hidden && !m.disabledReason && takesPersistent(m));
         return { models: list.map((m) => ({ id: str(m.id), model: str(m.model) || str(m.id), displayName: str(m.displayName) || str(m.model) || str(m.id), current: sameModel(m, model) })) };
       },
       async modelUpgrade(o = {}) {
         const { s, model } = await where(o);
         if (!model) return null;
-        return upgradeOf(await models(s), model, now());
+        const [acct, all] = await Promise.all([accountOf(s), models(s)]);
+        if (!acct || !acct.account || acct.account.type !== 'chatgpt') return null;
+        return upgradeOf(all, model, now());
       },
     },
     conversation(conv) {

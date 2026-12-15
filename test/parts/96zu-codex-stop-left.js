@@ -46,7 +46,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: extra } }],
     env: process.env, proc, now: () => 1797000500000, codexSettings: () => ({ detachedEndNotices: false }),
     timers: { setInterval: () => ({ unref() {} }), clearInterval: () => {} },
-    kill: (pid, sig) => { killed.push(`${pid}:${sig}`); if (sig === 'SIGTERM') drop(pid); }, wait: async () => {},
+    kill: (pid, sig) => { killed.push(`${pid}:${sig}`); if (sig === 'SIGTERM') drop(Math.abs(pid)); }, wait: async () => {},
   });
   try {
     const conv = await engine.createSession('/w', {});
@@ -79,7 +79,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const all = typeof conv.stopAllLeftRunning === 'function' ? await conv.stopAllLeftRunning() : null;
     await until(() => conv.backgroundWork().length === 0);
     eq([all, of('thread/backgroundTerminals/clean').length, conv.backgroundWork().length, killed.slice().sort(), (conv.remoteCalls || []).includes('stopAllLeftRunning')],
-      [{ ok: true, said: '' }, 2, 0, [`${FP(30)}:SIGTERM`, `${FP(31)}:SIGTERM`], true],
+      [{ ok: true, said: '' }, 2, 0, [`-${FP(30)}:SIGTERM`, `-${FP(31)}:SIGTERM`], true],
       'stopAllLeftRunning() stops the commands Codex runs with one clean and then each command that left Codex, read from /proc again; its codex exec and another conversation\'s command go on');
     eq([fs.existsSync(path.join(proc, String(FP(50)))), fs.existsSync(path.join(proc, String(FP(60))))], [true, true], 'the codex exec and the other conversation\'s command are still there');
 
@@ -87,8 +87,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     await leave(3);
     put(FP(32), { comm: 'sleep', argv: ['sleep', '723'], env: id, start: 320 });
     const refused = typeof conv.stopAllLeftRunning === 'function' ? await conv.stopAllLeftRunning() : null;
-    eq([refused, conv.backgroundWork().length, killed.filter((k) => k.startsWith(`${FP(32)}:`))],
-      [{ ok: false, said: 'This Codex cannot stop the commands it left running.' }, 1, [`${FP(32)}:SIGTERM`]],
+    eq([refused, conv.backgroundWork().length, killed.filter((k) => k.startsWith(`-${FP(32)}:`))],
+      [{ ok: false, said: 'This Codex cannot stop the commands it left running.' }, 1, [`-${FP(32)}:SIGTERM`]],
       'a Codex without the clean says so, and the command that left Codex is stopped all the same');
     await conv._server.request('test/stopNoClean', { on: false });
     conv.dispose();

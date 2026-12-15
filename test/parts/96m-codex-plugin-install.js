@@ -174,9 +174,11 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const pick = (o) => [o.enabled, o.brief, o.tellTimeZone, o.replyImages, o.skillSearch, o.unloaded];
     eq([pick(v({ mode: 'interface', skillSearch: 'on' })), pick(v({ mode: 'essential' })), pick(v({ mode: 'all', skillSearch: 'on' })),
       pick(v({ mode: 'custom', workPlan: false, conversationBrief: true, timeZone: false, skillSearch: 'nonsense' })), pick(v({}))],
-    [[false, false, false, false, 'off', true], [true, false, true, true, 'auto', false], [true, true, true, true, 'on', false],
+    [[false, false, false, true, 'off', true], [true, false, true, true, 'auto', false], [true, true, true, true, 'on', false],
       [false, true, false, true, 'auto', false], [true, true, true, true, 'auto', false]],
-    'Interface turns everything off and marks the plugin unloaded, Essential keeps the plan and the time zone, All everything, and Custom follows each setting');
+    'Interface turns the plan, the brief, the time zone and the search off and marks the plugin unloaded, Essential keeps the plan and the time zone, All everything, and Custom follows each setting');
+    eq([v({ mode: 'interface' }).replyImages, v({ mode: 'interface', replyImages: false }).replyImages, v({ mode: 'all', replyImages: false }).replyImages],
+      [true, false, false], 'the reply images follow agentTower.chat.replyImages alone, in Interface features too');
     const n = v({ offerMinTurns: 5, offerMinToolCalls: -1, quietWhenReplyMatches: '^relay', compactTokenLimit: 200000 });
     eq([n.offerMinTurns, n.offerMinToolCalls, n.quietWhenReplyMatches, n.compactTokenLimit, v({}).compactTokenLimit],
       [5, 25, '^relay', 200000, 0], 'the thresholds and the quiet pattern are passed on, an unusable one falls back to the plugin\'s default');
@@ -337,6 +339,19 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const both = await engine.pluginStatus({ source: tree });
     eq([both.others, both.load], [['agent-work-plan@elsewhere'], 'loaded'], 'the status names the other copy Codex loads');
     eq(await engine.setPluginLoaded({ enabled: false }), { enabled: false }, 'this one can still be stopped');
+    const stepped = await engine.pluginStatus({ source: tree });
+    const loadsOf = (id) => /enabled = (true|false)/.exec(config().split(`[plugins."${id}"]`)[1] || '');
+    eq([stepped.load, stepped.others, (loadsOf('agent-work-plan@agent-tower') || [])[1], (loadsOf('agent-work-plan@elsewhere') || [])[1]],
+      ['not loaded', ['agent-work-plan@elsewhere'], 'false', 'true'],
+      'with both copies loaded, stopping this one is written for this one alone, without the other being stopped first');
+    /* Both loaded again, as the user may set them by hand: Interface features unloads this one, and the other stays. */
+    await raw((s) => s.request('config/batchWrite', { edits: [{ keyPath: 'plugins."agent-work-plan@agent-tower".enabled', value: true, mergeStrategy: 'upsert' }],
+      filePath: null, expectedVersion: null, reloadUserConfig: true }));
+    const asInterface = await engine.pluginTokenMode({ unload: true, source: tree });
+    const afterInterface = await engine.pluginStatus({ source: tree });
+    eq([asInterface, afterInterface.load, afterInterface.unloadedByTokenMode, afterInterface.others, (loadsOf('agent-work-plan@elsewhere') || [])[1]],
+      ['unloaded', 'not loaded', true, ['agent-work-plan@elsewhere'], 'true'],
+      'and Interface features unloads this one beside a loaded other copy, which stays loaded');
     const held = config();
     const asked = requests().length;
     const refusedInstall = await engine.installPlugin({ source: tree, python: S, load: true });
@@ -363,13 +378,49 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     await engine.setPluginLoaded({ enabled: true });
     await engine.trustPluginHooks({ shown: (await engine.pluginHooks()).review });
     const un = await engine.uninstallPlugin({ source: tree });
-    const backups = fs.readdirSync(names.backupRoot(aph));
-    eq([path.dirname(path.dirname(un.kept)) === names.backupRoot(aph), path.basename(un.kept), backups.length, fs.existsSync(path.join(un.kept, `${A}.json`)), fs.existsSync(path.join(un.kept, 'WHAT-THIS-IS.txt')),
+    const saved = fs.readdirSync(home).filter((n) => n.startsWith('agent-work-plan-plans-'));
+    eq([path.dirname(un.kept) === home, /^agent-work-plan-plans-\d{4}-\d\d-\d\dT/.test(path.basename(un.kept)), saved.length, fs.existsSync(path.join(un.kept, `${A}.json`)),
+      fs.existsSync(path.join(un.kept, 'WHAT-THIS-IS.txt')), fs.existsSync(names.backupRoot(aph)),
       /agent-tower/.test(config()), fs.existsSync(names.cacheDir(home)), fs.existsSync(path.join(names.planDir(home), `${A}.json`))],
-    [true, 'codex', 1, true, true, false, false, true],
-    'removing the plugin copies the plans into a folder of their own in the Agent Tower backup folder first, then leaves nothing of the plugin in config.toml or the cache');
+    [true, true, 1, true, true, false, false, false, true],
+    'removing the plugin copies the plans into a folder of their own in CODEX_HOME first, each named by its thread id beside WHAT-THIS-IS.txt, then leaves nothing of the plugin in config.toml or the cache');
   } finally {
     await engine.dispose();
+  }
+
+  /* ── a copy of the plugin from another marketplace that the user stopped, and the way back from Interface features ── */
+  {
+    const h3 = tmp('codex-home-other-off');
+    const a3 = tmp('agent-tower-other-off');
+    const log3 = path.join(tmp('codex-fake-log-off'), 'requests.jsonl');
+    const env3 = { FAKE_CODEX_EXTRA: extra, CODEX_HOME: h3, FAKE_CODEX_LOG: log3 };
+    const e3 = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fakeServer], env: env3 }], env: process.env, agentTowerHome: a3 });
+    try {
+      fs.writeFileSync(path.join(h3, 'config.toml'), '[plugins."agent-work-plan@codex-plus"]\nenabled = false\n');
+      const first = await e3.installPlugin({ source: tree, python: plugin.SHIPPED_PYTHON, load: 'keep' });
+      const st3 = await e3.pluginStatus({ source: tree });
+      eq([first.loaded, st3.load, st3.installed.why], [false, 'not loaded', 'current'],
+        'the start-up install that takes the place of a copy the user had Codex stop loading installs this one not loaded');
+      await e3.installPlugin({ source: tree, python: plugin.SHIPPED_PYTHON, load: true });
+      eq((await e3.pluginStatus({ source: tree })).load, 'loaded', 'and the install command loads it');
+
+      await e3.installPlugin({ source: tree, python: null, load: true });
+      const cache3 = path.join(names.cacheDir(h3), '1.0.0');
+      const hooksNow = () => JSON.parse(read(path.join(cache3, 'hooks', 'hooks.json'))).hooks;
+      const before3 = [Object.keys(hooksNow()).length, await e3.pluginTokenMode({ unload: true, source: tree })];
+      const asked3 = readJsonLines(log3).length;
+      const back = await e3.pluginTokenMode({ unload: false, source: tree, python: plugin.SHIPPED_PYTHON });
+      const sent3 = readJsonLines(log3).slice(asked3).map((r) => r.method);
+      eq([before3, back, sent3.includes('plugin/install'), Object.keys(hooksNow()).length > 0, (await e3.pluginStatus({ source: tree, python: plugin.SHIPPED_PYTHON })).installed.why,
+        (await e3.pluginStatus({ source: tree })).load],
+      [[0, 'unloaded'], 'loaded', true, true, 'current', 'loaded'],
+      'installed with no Python and unloaded by Interface features, the way back with a Python found now installs it again with its hooks and loads it');
+      const asked4 = readJsonLines(log3).length;
+      await e3.pluginTokenMode({ unload: true, source: tree });
+      const again = await e3.pluginTokenMode({ unload: false, source: tree, python: plugin.SHIPPED_PYTHON });
+      eq([again, readJsonLines(log3).slice(asked4).map((r) => r.method).includes('plugin/install')], ['loaded', false],
+        'with Codex\'s copy current for that Python, the way back only loads it again');
+    } finally { await e3.dispose(); }
   }
 
   /* ── when Codex keeps what it was asked to remove ── */

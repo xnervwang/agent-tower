@@ -139,8 +139,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => events.some((e) => e.type === 'turnEnd'));
       const asked = requests().filter((r) => r.method === 'thread/compact/start');
       eq([asked.length, asked[0] && asked[0].params.threadId === conv.id], [1, true], 'compacting asks Codex to compact this conversation now');
-      /* pending.js's list after each turn is left out: it is not part of the compaction. */
-      eq(events.filter((e) => e.type !== 'pending').map((e) => (e.type === 'compaction' ? `compaction:${e.status}` : e.type === 'usage' ? `usage:${e.contextUsed}` : e.type)),
+      /* pending.js's list after each turn is left out, and so are the commands a turn changes (96u-codex-thread): they
+         are not part of the compaction. */
+      eq(events.filter((e) => e.type !== 'pending' && e.type !== 'commands').map((e) => (e.type === 'compaction' ? `compaction:${e.status}` : e.type === 'usage' ? `usage:${e.contextUsed}` : e.type)),
         ['turnStart', 'compaction:running', 'usage:60', 'compaction:completed', 'turnEnd'], 'its progress comes as Codex\'s compaction turn, which leaves the compacted context in use');
 
       const running = conv.send('wait');

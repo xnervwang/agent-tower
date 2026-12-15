@@ -88,7 +88,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       mapper.subagentEventsOf({ type: 'collabAgentToolCall', id: 'w2', tool: 'sendInput', receiverThreadIds: ['k1'], agentsStates: {} }),
       mapper.subagentEventsOf({ type: 'subAgentActivity', id: 'v', agentThreadId: 'k1', agentPath: '/root/explorer', kind: 'interrupted' })],
     [[{ type: 'subagent', childId: 'k1', title: '', status: 'done' }], [],
-      [{ type: 'subagent', childId: 'k1', title: 'Explorer', status: 'stopped' }]],
+      [{ type: 'subagent', childId: 'k1', title: 'Explorer', status: 'interrupted' }]],
     'a later call on a sub-agent gives its state with no title, one with no state gives none, and a sub-agent activity gives its kind as the state');
     const live = [];
     const lm = mapper.createLiveMapper((e) => live.push(e), { now: () => 5 });
@@ -100,7 +100,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq([kids(live), kids(played)], [[['k1', 'running'], ['k2', 'failed'], ['k1', 'done']], [['k1', 'running'], ['k2', 'failed'], ['k1', 'done']]],
       'the sub-agent events come both live and in a replayed thread');
     const failed = mapper.toolResultOf({ type: 'commandExecution', id: 'c', command: 'false', status: 'failed', aggregatedOutput: 'boom', exitCode: 2 });
-    eq(failed, { id: 'c', content: 'boom\nExit code 2', isError: true, display: { exitCode: 2 } }, 'a failed command\'s result has its output and exit code and is marked as an error');
+    eq(failed, { id: 'c', content: 'boom\nExit code 2', isError: true, display: { exitCode: 2, durationMs: null, processId: null } }, 'a failed command\'s result has its output and exit code and is marked as an error');
     const info = mapper.sessionInfoOf({ id: 'x', name: null, preview: 'First line\nsecond', cwd: '/w', createdAt: 1797000000, updatedAt: 1797000100, status: { type: 'active', activeFlags: ['waitingOnUserInput'] } });
     eq([info.title, info.createdAt, info.lastActiveAt, info.status, info.waitingFor], ['First line', 1797000000000, 1797000100000, 'waiting', { kind: 'question', tool: '' }],
       'a listed thread has the first line of its preview as title, its times in milliseconds, and the status waiting while a question to the user is open');
@@ -189,7 +189,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
 
     const end = await conv.send('hello');
     eq(end && [end.type, end.reason], ['turnEnd', 'endTurn'], 'a message resolves with the end of its turn');
-    const kinds = events.map((e) => (e.type === 'toolCall' || e.type === 'toolResult' ? `${e.type}:${e.name || e.id}` : e.type));
+    /* The slash commands a turn changes (no /init while it runs, 96u-codex-thread) come as events of their own. */
+    const kinds = events.filter((e) => e.type !== 'commands').map((e) => (e.type === 'toolCall' || e.type === 'toolResult' ? `${e.type}:${e.name || e.id}` : e.type));
     eq(kinds, ['userMessage', 'turnStart', 'reasoning', 'text', 'text', 'toolCall:shell', 'toolResult:c1', 'toolCall:apply_patch', 'toolResult:f1', 'toolCall:todowrite', 'toolResult:plan:turn-2:1', 'usage', 'other', 'turnEnd'],
       'the page gets each event of the turn in order, streamed text is not repeated when its item completes, and the change Codex gave no turn diff for is the turn\'s change row before its end');
     const changed = events.find((e) => e.type === 'other');
@@ -400,31 +401,48 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       } finally { await three.dispose(); }
     }
 
-    /* The contextWindow, skillsListBudget and disabledSkills settings go with each request that opens a conversation. */
+    /* The contextWindow setting goes with each request that opens a conversation; skillsListBudget and disabledSkills
+       are written into config.toml, and what was written there is taken out again when they go back to their defaults. */
     {
       const logCfg = path.join(tmp('codex-fake-config'), 'requests.jsonl');
-      const userSkills = [{ name: 'Mine:two', enabled: false }, { name: 'Plug:one', enabled: true }];
-      const settings = { contextWindow: { 'gpt-test': '400K', 'openai.gpt-mini': '2M' }, skillsListBudget: 5000, disabledSkills: ['Plug:one', ' Plug:one '] };
-      const cfgEngine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: logCfg, FAKE_CODEX_THREAD_MODEL: 'gpt-mini', FAKE_CODEX_SKILLS: JSON.stringify(userSkills) } }],
-        env: process.env, codexSettings: () => settings });
+      const stateFile = path.join(tmp('codex-fake-config-state'), 'settings.json');
+      fs.writeFileSync(stateFile, JSON.stringify({ config: { skills: { config: [{ name: 'Mine:two', enabled: false }] } } }));
+      let settings = { contextWindow: { 'gpt-test': '400K', 'openai.gpt-mini': '2M' }, skillsListBudget: 5000, disabledSkills: ['Plug:one', ' Plug:one '] };
+      let changed = null;
+      const cfgEngine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+        env: { FAKE_CODEX_LOG: logCfg, FAKE_CODEX_THREAD_MODEL: 'gpt-mini', FAKE_CODEX_EXTRA: path.join(root, 'test', 'fake-codex', 'settings.js'), FAKE_CODEX_SETTINGS_FILE: stateFile } }],
+        env: process.env, codexSettings: () => settings, onDidChangeSettings: (fn) => { changed = fn; return { dispose: () => {} }; } });
+      const writes = () => readJsonLines(logCfg).filter((r) => r.method === 'config/value/write' || r.method === 'skills/config/write').map((r) => ({ method: r.method, ...r.params }));
+      const skillsNow = () => JSON.parse(fs.readFileSync(stateFile, 'utf8')).config.skills;
       try {
         const c1 = await cfgEngine.createSession('/w', {});
         const old = await cfgEngine.session('01a2dddd-0000-7000-8000-0000000000c1', { cwd: '/w' });
         await cfgEngine.forkSession('01a2dddd-0000-7000-8000-0000000000c1');
         const sent = readJsonLines(logCfg);
-        const skills = { max_context_tokens: 5000, config: [{ name: 'Mine:two', enabled: false }, { name: 'Plug:one', enabled: false }] };
         eq([sent.find((r) => r.method === 'thread/start').params.config, sent.find((r) => r.method === 'thread/resume').params.config, sent.find((r) => r.method === 'thread/fork').params.config],
-          [{ model_context_window: 400000, skills }, { model_context_window: 2000000, skills }, { model_context_window: 2000000, skills, model_reasoning_effort: 'high' }],
-          'a new conversation gets the window set for the default model; one opened again or forked gets its own model\'s, read from Codex, and a fork its source\'s effort; each gets the skills budget and config.toml\'s skill entries with the turned-off one');
-        eq(sent.filter((r) => r.method === 'config/read' && !(r.params && r.params.cwd)).length, 1, 'config.toml\'s skill entries are read once for the app-server');
+          [{ model_context_window: 400000 }, { model_context_window: 2000000 }, { model_context_window: 2000000, model_reasoning_effort: 'high' }],
+          'a new conversation gets the window set for the default model; one opened again or forked gets its own model\'s, read from Codex, and a fork its source\'s effort');
+        const first = sent.findIndex((r) => r.method === 'thread/start');
+        eq([writes(), sent.findIndex((r) => r.method === 'skills/config/write') < first, skillsNow()],
+          [[{ method: 'config/value/write', keyPath: 'skills.max_context_tokens', value: 5000, mergeStrategy: 'upsert' }, { method: 'skills/config/write', name: 'Plug:one', enabled: false }],
+            true, { config: [{ name: 'Mine:two', enabled: false }, { name: 'Plug:one', enabled: false }], max_context_tokens: 5000 }],
+          'the skills budget and the skill turned off are written into config.toml once, before the first conversation opens, beside the user\'s own entry');
+        settings = { contextWindow: settings.contextWindow, skillsListBudget: 0, disabledSkills: [] };
+        if (changed) changed();
+        const until = Date.now() + 5000;
+        while (writes().length < 4 && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
+        eq([writes().slice(2), skillsNow()],
+          [[{ method: 'config/value/write', keyPath: 'skills.max_context_tokens', value: null, mergeStrategy: 'replace' }, { method: 'skills/config/write', name: 'Plug:one', enabled: true }],
+            { config: [{ name: 'Mine:two', enabled: false }] }],
+          'back at their defaults, what was written is taken out, and the user\'s own entry stays');
         c1.dispose(); old.dispose();
       } finally { await cfgEngine.dispose(); }
       eq(requests().filter((r) => r.method === 'thread/start').every((r) => r.params.config === undefined), true, 'with none of the settings a conversation opens with no config of its own');
       eq([codexConfig.windowFor({ 'openai.gpt-6.1-sol': '1.05M' }, 'gpt-6.1-sol'), codexConfig.windowFor({ 'gpt-6.1-sol': '2M' }, 'gpt-6.1-sol'),
         codexConfig.windowFor({ 'gpt-6.1-sol': '100K' }, 'gpt-6.1-sol'), codexConfig.windowFor({ m: '512K' }, 'm'), codexConfig.windowFor({ m: 'lots' }, 'm'),
-        codexConfig.configFor({}, 'm'), codexConfig.configFor({ skillsListBudget: 99999 }, 'm')],
-        [921000, 921000, 0, 512000, 0, null, { skills: { max_context_tokens: 10000 } }],
-        'a published window loses the model\'s output and stays under the largest input Bedrock takes, one too small for that is none, another model gets the value as written, and the budget is at most 10,000');
+        codexConfig.configFor({}, 'm'), codexConfig.configFor({ skillsListBudget: 99999 }, 'm'), codexConfig.tidy({ skillsListBudget: 99999 }).skillsListBudget],
+        [921000, 921000, 0, 512000, 0, null, null, 10000],
+        'a published window loses the model\'s output and stays under the largest input Bedrock takes, one too small for that is none, another model gets the value as written, the skills budget is no part of the request, and it is at most 10,000');
     }
 
     /* A conversation started with no message is gone once its app-server stops: after a restart the engine still owns
@@ -472,10 +490,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
         'after a restart, a conversation started with no message is still Codex\'s and the old app-server\'s lock does not count as open elsewhere; opening it fails with notKept, and the engine then drops it');
       const refusedOf = (pr) => pr.then(() => null, (e) => e && [e.code, e.message]);
       eq([await refusedOf(restarted.deleteSession(sent)), await refusedOf(restarted.renameSession(sent, 'New name'))],
-        [['elsewhere', `Not deleted: it is open in another Codex process (pid ${HOLDER}). Close it there first.`],
-          ['elsewhere', `Not renamed: it is open in another Codex process (pid ${HOLDER}). Close it there first.`]],
-        'a conversation another process has loaded is neither deleted nor renamed, and the refusal says where it is open');
-      eq(requests().some((r) => (r.method === 'thread/delete' || r.method === 'thread/name/set') && r.params.threadId === sent), false, 'and neither request reaches Codex');
+        [['elsewhere', `Not deleted: it is open in another Codex process (pid ${HOLDER}). Close it there first.`], null],
+        'a conversation another process has loaded is not deleted, the refusal saying where it is open, and is renamed, as Codex renames one whoever has it open');
+      eq([requests().some((r) => r.method === 'thread/delete' && r.params.threadId === sent), requests().some((r) => r.method === 'thread/name/set' && r.params.threadId === sent && r.params.name === 'New name')],
+        [false, true], 'so the delete does not reach Codex and the rename does');
       fs.mkdirSync(path.join(heldProc, String(HOLDER)), { recursive: true });
       fs.writeFileSync(path.join(heldProc, String(HOLDER), 'cmdline'), '/usr/bin/codex\0app-server\0');
       fs.writeFileSync(path.join(heldProc, String(HOLDER), 'environ'), `${HOST_ENV}=${OTHER_HOST}\0`);
@@ -491,7 +509,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const withChild = createEngine({ channels: withEnv({ FAKE_CODEX_CHILD: `${parent}:${child}` }), env: { ...process.env, CODEX_HOME: codexHome }, version: '9.9.9', proc: heldProc, hostPid: HERE });
     try {
       const r = await withChild.deleteSession(parent).then(() => null, (e) => e && [e.code, e.message]);
-      eq(r, ['elsewhere', `Not deleted: its sub-agent is open in another Codex process (pid ${KID_HOLDER}). Close it there first.`], 'nor is one whose sub-agent another process has loaded');
+      eq(r, ['elsewhere', `Not deleted: its sub-agent "Fix the parser" is open in another Codex process (pid ${KID_HOLDER}). Close it there first.`], 'nor is one whose sub-agent another process has loaded, which is named');
       fs.writeFileSync(path.join(heldProc, 'locks'), '');
       await withChild.deleteSession(parent);
       eq(requests().filter((x) => x.method === 'thread/delete' && x.params.threadId === parent).length, 1, 'once nothing else holds them, it is deleted');

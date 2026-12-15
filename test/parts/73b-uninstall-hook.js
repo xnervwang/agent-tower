@@ -170,8 +170,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const installed = fs.existsSync(names.cacheDir(u.env.CODEX_HOME));
       const lines = [];
       const said = await run({ extensionPath: u.ext, env, home: u.home, agentTowerHome: u.agentTowerHome, log: (l) => lines.push(l) });
-      const backups = (() => { try { return fs.readdirSync(names.backupRoot(u.agentTowerHome)); } catch (_) { return []; } })();
-      const copied = backups.length === 1 && fs.existsSync(path.join(names.backupRoot(u.agentTowerHome), backups[0], 'codex', path.basename(plan)));
+      const backups = (() => { try { return fs.readdirSync(u.env.CODEX_HOME).filter((n) => n.startsWith('agent-work-plan-plans-')); } catch (_) { return []; } })();
+      const copied = backups.length === 1 && fs.existsSync(path.join(u.env.CODEX_HOME, backups[0], path.basename(plan)));
       eq([installed, said.codex, fs.existsSync(names.cacheDir(u.env.CODEX_HOME)), copied, /its plans were copied to /.test(lines.join('\n'))],
         [true, 'removed', false, true, true], 'with the codex on PATH, the hook removes the plugin the window installed and copies its plans first');
     }

@@ -66,7 +66,7 @@ test("a Codex page is sent the detail mode once it says it is there, and again w
 
 test("the window joins the detail mode to each Codex page's part, and package.json has the setting with Codex's values and default", () => {
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(index, /if \(cxComposer\) codexCmds\.page\(cxComposer, \{ panel, post: \(m\) => chat\.post\(m\) \}\);\n.*\n {4}if \(cxComposer\) require\('\.\/src\/host\/codex-timeline'\)\.detailPage\(cxComposer, \{ vscode, post: \(m\) => chat\.post\(m\) \}\);/);
+  assert.match(index, /if \(cxComposer\) codexCmds\.page\(cxComposer, \{ panel, post: \(m\) => chat\.post\(m\) \}\);\n.*\n {4}if \(cxComposer\) require\('\.\/src\/host\/codex-timeline'\)\.detailPage\(cxComposer, \{ vscode, post: \(m\) => chat\.post\(m\), conversation: conv \}\);/);
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const s = pkg.contributes.configuration.properties['agentTower.chat.codex.conversationDetailMode'];
   assert.ok(s, 'the setting is there');

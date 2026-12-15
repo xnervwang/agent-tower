@@ -938,8 +938,8 @@ function start(context, log, gate, channel, core) {
       undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo }) : null;
     /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior (src/host/codex-cmds.js). */
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m) });
-    /* Its log's conversation detail mode (src/host/codex-timeline.js). */
-    if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m) });
+    /* Its log's conversation detail mode, and Retry under a turn a busy server failed (src/host/codex-timeline.js). */
+    if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv });
     /* A Claude Code page's session changes, prompt cache, /status, /sandbox, /skills and /plugin dialogs and auto mode
        cards (src/host/claude-extras.js). */
     const clExtras = conv.engine === 'claude' ? require('./src/host/claude-extras').createClaudeExtras({ vscode, conversation: conv,
@@ -1104,7 +1104,9 @@ function start(context, log, gate, channel, core) {
     links.settingChanged();
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
-    const historyPage = history.attach(panel.webview, { where: () => (panel.inSidebar === true ? 'sidebar' : 'tab'), self: () => entry.id });
+    /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
+       progress from them (media/codex-chrome.js). */
+    const historyPage = history.attach(panel.webview, { where: () => (panel.inSidebar === true ? 'sidebar' : 'tab'), self: () => entry.id, always: conv.engine === 'codex' });
     /* The chat tab in front is the one the editor's commands add to. */
     const noteFront = () => { if (panel.active) { frontId = entry.id; otherChatLast(false); } };
     noteFront();

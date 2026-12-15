@@ -14,30 +14,50 @@
  *   /feedback    Codex's Share feedback dialog, as Codex's own has it in VS Code: no copy of the report kept on this
  *                machine. Sending puts the report, the conversation and maybe Codex's logs on OpenAI's servers, so the
  *                host asks the user once more before sendFeedback
- *   speeds       with a ChatGPT or Amazon Bedrock sign-in, a slash command for each speed the model offers (/fast,
- *                /ultrafast: serviceTiers), which turns it on, or off again when it is on, and the Speed rows of the
- *                model popup
+ *   speeds       with a sign-in that has them, a slash command for each speed the model offers (Fast, Ultrafast:
+ *                serviceTiers), which turns it on, or off again when it is on, and the Speed rows of the model popup
  *   /persistent  Persistent mode, while a model Codex offers takes the "persistent" effort (persistentModels): the
- *                conversation's own model when it does, or the only one, else the one the user picks
- *   the banner   of a model Codex is retiring, when its replacement is one the account can use (modelUpgrade), read
- *                again each time the conversation's model changes
- *   /approve     while the conversation has actions automatic review denied (deniedReviews), the list of them; the one
- *                picked is approved for one retry (approveDenied)
+ *                conversation's own model when it does, else the list of those that do, from which the page picks one
+ *   the banners  of a model Codex is retiring, when its replacement is one the account can use (modelUpgrade), read
+ *                again each time the conversation's model changes, its × and Switch now kept for every conversation in
+ *                the extension's global state; and of the account's usage, as Codex's backend words it (rateLimitUpsell)
+ *   /approve     in Approve for me mode while the conversation has actions automatic review denied (deniedReviews),
+ *                the list of them; the one picked is approved for one retry (approveDenied)
+ *   /memories    while Codex's memories feature is on, the Chat memories box: Generate memories is set for the
+ *                conversation (setMemoryMode)
+ *   held replies Retry of a reply Codex holds back for a safety check sends its message again with the faster model
+ *                (retrySafetyBuffered) once the user says yes; Don’t show again is kept in the global state
+ *   Reasoning    the slash menu's row of the efforts, as Codex's composer lists it where the model provider takes an
+ *                OpenAI sign-in and it is not Copilot's (the engine's authState), whose list the page draws; the page
+ *                then has Codex's Model row too (media/codex-chrome.js)
  *   approvals    Open link of a server's Action required card opens its https page in the browser; Keep manual
  *                approvals on the suggestion of Approve for me is kept in the extension's global state, for every
  *                conversation
  *   stop all     Stop all background terminals on the agent map stops every command Codex still runs after its turn
- *                (stopAllBackground)
+ *                (stopAllBackground); a failure is said on the page in Codex's words, and why goes into the log
+ *   `$` apps     the apps Codex can use (the engine's appList), after the skills, each picked going with the message
+ *                as its app:// mention
+ *   agents       the conversation's sub-agents, for the "@" menu's Agents and the background agents panel over the
+ *                message box (src/host/codex-agents.js)
+ *   hooks        Review hooks in the message box's tools, while the folder has hooks waiting for the user's trust
+ *                (src/host/codex-hooks.js)
  *
  * The page says 'codexReady' once it has loaded, asks with 'codexSkills', 'codexPlugins', 'codexFeedback',
- * 'codexSpeed', 'codexOpenUrl', 'codexNudgeOff', 'codexApproveDenied' and 'codexStopAll', and hears 'codexSkills',
+ * 'codexSpeed', 'codexOpenUrl', 'codexNudgeOff', 'codexApproveDenied', 'codexStopAll', 'codexUpgradeDecided',
+ * 'codexUsePersistent', 'codexRetryBuffered', 'codexBufferingOff' and 'codexMemoryMode', and hears 'codexSkills',
  * 'codexPlugins', 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone', 'codexStale' (Codex's skills or plugins
- * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexNudge', 'codexDenials' and
- * 'codexStopAllDone'; the prompt to reconnect an MCP server whose sign-in expired is src/host/codex-mcp-reauth.js's.
+ * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexUpsell', 'codexNudge',
+ * 'codexBuffering', 'codexDenials', 'codexApproveDone', 'codexPersistent', 'codexPersistentModels', 'codexMemoriesOpen',
+ * 'codexMemoriesDone', 'codexToast' and 'codexStopAllDone'; the prompt to reconnect an MCP server whose sign-in
+ * expired is src/host/codex-mcp-reauth.js's.
  */
+const fs = require('fs');
+const path = require('path');
 const brand = require('../brand');
 const { createCodexChrome } = require('./codex-chrome');
 const { createCodexMcpReauth } = require('./codex-mcp-reauth');
+const { createCodexAgents } = require('./codex-agents');
+const { createCodexHooks } = require('./codex-hooks');
 
 const MAX_SKILLS = 500;
 const MAX_PLUGINS = 100;
@@ -50,11 +70,30 @@ const FEEDBACK_KINDS = Object.freeze([
 ]);
 const SEND = 'Send to OpenAI';
 /* The page's own command names, which a speed does not take. */
-const TAKEN = new Set(['new', 'history', 'rename', 'fork', 'archive', 'goal', 'mcp', 'settings', 'status', 'feedback', 'persistent', 'compact', 'approve']);
-const PERSISTENT = Object.freeze({ name: 'persistent', description: 'Persistent mode: keep working on long-running tasks', icon: 'sync' });
-/* /approve, as Codex's composer offers it while the conversation has an action automatic review denied. */
+const TAKEN = new Set(['new', 'history', 'rename', 'fork', 'archive', 'goal', 'mcp', 'settings', 'status', 'feedback', 'persistent', 'compact', 'approve', 'memories', 'model', 'reasoning']);
+/* The page's own slash commands, in Codex's composer's words (chat/media/codex-chrome.js titles the rows). */
+const STATUS = Object.freeze({ name: 'status', description: 'Show chat ID, context usage, and rate limits', icon: 'pulse' });
+const FEEDBACK = Object.freeze({ name: 'feedback', description: 'Send feedback about this chat', icon: 'feedback' });
+const PERSISTENT = Object.freeze({ name: 'persistent', description: 'Keep working on long-running tasks', icon: 'sync' });
+/* /approve, as Codex's composer offers it in Approve for me mode while the conversation has an action automatic review
+   denied. */
 const APPROVE = Object.freeze({ name: 'approve', description: 'Approve a recent auto-review denial', icon: 'shield' });
-const DENIALS_MAX = 20;
+/* /memories, as Codex's composer offers it while Codex's memories feature is on; it has no description there. */
+const MEMORIES = Object.freeze({ name: 'memories', description: '', icon: 'book' });
+const DENIALS_MAX = 10;
+/* What /approve's pick says once Codex has answered, as Codex's composer's toasts say it. */
+const APPROVED = 'Approval recorded';
+const NOT_APPROVED = 'Could not record auto-review approval';
+/* What the retry of a reply Codex holds back for a safety check asks and says, in Codex's words. */
+const RETRY_WORDS = Object.freeze({ title: 'Stop this attempt and retry?', confirm: 'Stop and retry',
+  model: (name) => `Your message will be sent again using ${name}, which may be less capable on complex tasks.`,
+  history: 'This will replace the current attempt in the conversation. Any file changes or other actions already taken will remain.',
+  failed: 'Couldn’t retry with the faster model' });
+/* Reasoning, as Codex's composer offers it; the page words its description with the effort in use. */
+const REASONING = Object.freeze({ name: 'reasoning', description: 'Change the reasoning effort', icon: 'lightbulb' });
+/* Whether Codex's composer lists Model and Reasoning for the sign-in authState() gives: a model provider that takes an
+   OpenAI sign-in (requiresAuth), and not Copilot's. */
+const takesModelRows = (auth) => !!auth && auth.requiresAuth === true && auth.authMethod !== 'copilot';
 
 /* The denied actions the page lists for /approve, from the conversation's deniedReviews(), the most recent first. */
 function denialsForPage(list) {
@@ -90,9 +129,31 @@ function skillsForPage(list) {
   return out;
 }
 
-/* The plugins of pluginList() the "+" menu offers, those with a mention: { id, name, description, mention }. Plugins of
-   one name are told apart by their ids where they have no description. */
-function pluginsForPage(list) {
+/* A plugin's own icon (pluginList()'s icon.path, a file of the plugin) as a data: URL the page can draw, or '' for none,
+   one that is not an image of a kind a page shows, or one larger than MAX_ICON_BYTES. Read once per file and change. */
+const MAX_ICON_BYTES = 256 * 1024;
+const ICON_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' });
+const icons = new Map();
+function iconData(file) {
+  const p = str(file, 4096);
+  const type = p && path.isAbsolute(p) ? ICON_TYPES[path.extname(p).toLowerCase()] : '';
+  if (!type) return '';
+  let st = null;
+  try { st = fs.statSync(p); } catch (_) { return ''; }
+  if (!st.isFile() || st.size > MAX_ICON_BYTES) return '';
+  const key = `${p}\n${st.size}\n${st.mtimeMs}`;
+  if (icons.has(key)) return icons.get(key);
+  let url = '';
+  try { url = `data:${type};base64,${fs.readFileSync(p).toString('base64')}`; } catch (_) { url = ''; }
+  if (icons.size > MAX_PLUGINS * 2) icons.clear();
+  icons.set(key, url);
+  return url;
+}
+
+/* The plugins of pluginList() the "+" menu offers, those with a mention: { id, name, description, mention, icon?,
+   keywords? }, `icon` the plugin's own as a data: URL (iconOf). Plugins of one name are told apart by their ids where
+   they have no description. */
+function pluginsForPage(list, iconOf = iconData) {
   const out = [];
   const all = (Array.isArray(list) ? list : []).filter((p) => p && p.mention);
   const named = (n) => all.filter((p) => str(p.mention.name) === n).length;
@@ -100,8 +161,25 @@ function pluginsForPage(list) {
     const m = p.mention;
     if (!str(m.name) || !/^plugin:\/\//.test(str(m.path, 4096))) continue;
     const description = oneLine(p.description) || (named(str(m.name)) > 1 ? str(p.id, 200).split('@')[0] : '');
-    out.push({ id: str(p.id, 200), name: str(m.name), description, mention: { kind: 'plugin', name: str(m.name), path: str(m.path, 4096) } });
+    const icon = p.icon && typeof p.icon === 'object' && p.icon.path ? iconOf(p.icon.path) : '';
+    const keywords = (Array.isArray(p.keywords) ? p.keywords : []).filter((k) => typeof k === 'string' && k).slice(0, 20).map((k) => k.slice(0, 80));
+    out.push({ id: str(p.id, 200), name: str(m.name), description, mention: { kind: 'plugin', name: str(m.name), path: str(m.path, 4096) },
+      ...(icon ? { icon } : {}), ...(keywords.length ? { keywords } : {}) });
     if (out.length >= MAX_PLUGINS) break;
+  }
+  return out;
+}
+
+/* The apps of appList() the `$` list offers after the skills: { name, description, developer, mention }, each with an
+   app:// mention. */
+const MAX_APPS = 200;
+function appsForPage(list) {
+  const out = [];
+  for (const a of Array.isArray(list) ? list : []) {
+    const m = a && a.mention;
+    if (!a || !str(a.name) || !m || !/^app:\/\/\S+$/.test(str(m.path, 4096))) continue;
+    out.push({ name: str(a.name), description: oneLine(a.description), developer: str(a.developer, 200), mention: { kind: 'app', name: str(m.name) || str(a.name), path: str(m.path, 4096) } });
+    if (out.length >= MAX_APPS) break;
   }
   return out;
 }
@@ -122,24 +200,44 @@ function statusForPage(st) {
     reached: str(s.reached, 80),
     spendCapReached: s.spendCapReached === true,
     why: str(s.why),
+    alert: alertForPage(s.alert),
   };
 }
 
-/* The slash commands for the speeds of serviceTiers()'s answer `st`, as Codex's composer offers them: each named by its
-   id, its description saying how to turn it off while it is the one in use. */
-function speedCommands(st) {
-  if (!st || st.available !== true || !Array.isArray(st.tiers)) return [];
-  return st.tiers.filter((t) => t && /^[a-z][a-z0-9_-]{0,31}$/i.test(String(t.id || '')) && !TAKEN.has(String(t.id).toLowerCase())).map((t) => ({
-    name: String(t.id).toLowerCase(), icon: 'zap',
-    description: t.id === st.selected ? `Turn off ${str(t.name, 80) || t.id} and return to standard speed` : str(t.description, 200) || `${str(t.name, 80) || t.id} speed`,
-  }));
+/* The limit Codex warns of, for the /status box's Alert: { remainingPercent, window }, or null. */
+function alertForPage(a) {
+  if (!a || typeof a !== 'object' || !Number.isFinite(a.remainingPercent)) return null;
+  return { remainingPercent: Math.max(0, Math.min(100, a.remainingPercent)), window: str(a.window, 80) || 'Rate limit' };
 }
 
-/* What the page's Speed rows show: Standard, then each speed, and which is in use. */
+/* The icons of the speeds Codex's composer draws one for. */
+const SPEED_ICONS = Object.freeze({ fast: 'zap', ultrafast: 'rocket' });
+
+/* The command a speed is typed as: Fast and Ultrafast by their kind (the engine's tiers[].kind, as Codex's composer
+   tells them), whatever their id, which the page titles by those names (chat/media/codex-chrome.js); another by its
+   id. */
+const speedName = (t) => (SPEED_ICONS[t && t.kind] ? t.kind : String((t && t.id) || '').toLowerCase());
+
+/* The slash commands for the speeds of serviceTiers()'s answer `st`, as Codex's composer offers them, with Codex's
+   description of each, which says how to turn it off while it is the one in use; the icon of its kind (Fast's,
+   Ultrafast's), none for another. The page titles each row by the speed's name (speedsForPage's `command`). */
+function speedCommands(st) {
+  if (!st || st.available !== true || !Array.isArray(st.tiers)) return [];
+  const seen = new Set();
+  return st.tiers.filter((t) => t && /^[a-z][a-z0-9_-]{0,31}$/i.test(String(t.id || '')) && !TAKEN.has(speedName(t)) && !seen.has(speedName(t)) && seen.add(speedName(t))).map((t) => {
+    const name = speedName(t);
+    return { name, icon: SPEED_ICONS[t.kind] || '',
+      description: t.id === st.selected ? `Turn off ${str(t.name, 80) || String(t.id)} and return to standard speed` : str(t.description, 200) };
+  });
+}
+
+/* What the page's Speed rows show: Standard, then each speed, and which is in use; with each speed's kind and the
+   slash command it is typed as (speedCommands), whose row the page titles by its name. */
 function speedsForPage(st) {
   if (!st || st.available !== true || !Array.isArray(st.tiers) || !st.tiers.length) return { available: false, tiers: [], selected: null };
   return { available: true, selected: str(st.selected, 80) || null,
-    tiers: st.tiers.filter((t) => t && str(t.id, 80)).map((t) => ({ id: str(t.id, 80), name: str(t.name, 80) || str(t.id, 80), description: str(t.description, 200) })) };
+    tiers: st.tiers.filter((t) => t && str(t.id, 80)).map((t) => ({ id: str(t.id, 80), name: str(t.name, 80) || str(t.id, 80), description: str(t.description, 200),
+      kind: SPEED_ICONS[t.kind] ? t.kind : null, command: speedName(t) })) };
 }
 
 /* modelUpgrade()'s answer for the page's banner, every field checked; null for none. */
@@ -152,6 +250,45 @@ function upgradeForPage(u) {
 
 /* Where the extension keeps the user's Keep manual approvals. */
 const NUDGE_OFF_KEY = `${brand.prefix}.codexKeepManualApprovals`;
+/* Where it keeps the pairs of a retiring model and its replacement whose banner the user dismissed or switched from,
+   as "<model>><replacement>", for every conversation, as Codex keeps that decision in the app's state. */
+const UPGRADE_KEY = `${brand.prefix}.codexModelUpgradeDecisions`;
+const UPGRADES_KEPT = 50;
+/* Where it keeps Don’t show again of the row of a reply Codex holds back for a safety check. */
+const BUFFERING_OFF_KEY = `${brand.prefix}.codexSafetyBufferingOff`;
+/* Generate memories as each conversation last set it (conversation id -> true | false), while the extension runs, as
+   Codex's page keeps it while it is open: Codex gives no way to read it back. */
+const MEMORY_MODES = new Map();
+
+/* rateLimitUpsell as the page's banner takes it, every field checked (Codex keeps the backend's snake_case keys):
+   { type, title, description, markdown, resetAt (epoch milliseconds) | null, dismissible, scope, policy (whether the
+   backend gave a dismissal policy), model, ctas: [{ action, label, url, placement }] }; null for none. */
+function upsellForPage(u) {
+  if (!u || typeof u !== 'object') return null;
+  const title = str(u.title, 400);
+  const description = str(u.description, 2000);
+  const markdown = str(u.description_markdown, 4000);
+  if (!title && !description && !markdown) return null;
+  const reset = Number(u.reset_at);
+  const ctas = (Array.isArray(u.ctas) ? u.ctas : []).filter((c) => c && typeof c === 'object' && str(c.action, 80) && str(c.label, 200)).slice(0, 6)
+    .map((c) => ({ action: str(c.action, 80), label: str(c.label, 200), url: /^https:\/\/\S+$/i.test(str(c.url, 2000)) ? str(c.url, 2000) : '', placement: str(c.placement, 40) }));
+  return { type: str(u.banner_type, 80), title, description, markdown, resetAt: Number.isFinite(reset) && reset > 0 ? reset * 1000 : null,
+    dismissible: u.presentation === 'dismissible', scope: str(u.dismissal_policy && u.dismissal_policy.scope, 40), model: str(u.model_slug, 200), ctas,
+    ...(u.dismissal_policy && typeof u.dismissal_policy === 'object' ? { policy: true } : {}) };
+}
+
+/* Whether the usage banner `u` (upsellForPage's) is for the conversation on `model` ('codex/<slug>' or a slug), as
+   Codex's composer shows one the backend names a model for only while that model is the one picked. */
+const upsellFor = (u, model) => !!u && (!u.model || u.model === String(model || '').replace(/^codex\//, ''));
+
+/* What the usage banner's × puts away, as Codex's composer keys it: with the backend's dismissal policy, the banner's
+   kind, model and scope, and for the scope of a thread this conversation, whatever the reset; without one, the
+   banner's kind for the reset it names (`resetAt`, which the page matches within a few seconds). */
+function upsellDismissal(u, conversationId) {
+  if (!u || !u.dismissible) return null;
+  if (u.policy) return { key: JSON.stringify(['policy', u.type, u.model || null, u.scope, u.scope === 'thread' ? String(conversationId || '') : null]), resetAt: null };
+  return { key: JSON.stringify(['reset', u.type]), resetAt: u.resetAt };
+}
 
 /* The fields of the page's 'codexFeedback' that the engine takes, or { error } for one it does not. */
 function feedbackOf(msg, kinds = FEEDBACK_KINDS) {
@@ -179,13 +316,20 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   let disposed = false;
   /* The header's Copy deeplink and Keyboard shortcuts, the "+" menu's Files and folders, the slash menu's MCP
      submenu (src/host/codex-chrome.js). */
-  const chrome = createCodexChrome({ conversation, engine, post: say, vscode, log });
+  const chrome = createCodexChrome({ conversation, engine, post: say, vscode, log, memo, tiers: () => speedsForPage(speeds) });
   /* The prompt to reconnect an MCP server whose sign-in expired (src/host/codex-mcp-reauth.js). */
   const reauth = createCodexMcpReauth({ conversation, engine, post: say, vscode, log });
+  /* The conversation's sub-agents for the "@" menu and the background agents panel (src/host/codex-agents.js), and
+     Review hooks (src/host/codex-hooks.js). */
+  const agents = createCodexAgents({ conversation, engine, post: say, log });
+  const hookReview = createCodexHooks({ conversation, engine, post: say, vscode, log });
   const nudgeOff = () => !!(memo && typeof memo.get === 'function' && memo.get(NUDGE_OFF_KEY, false) === true);
+  const bufferingOff = () => !!(memo && typeof memo.get === 'function' && memo.get(BUFFERING_OFF_KEY, false) === true);
+  const keep = (key, value) => { if (memo && typeof memo.update === 'function') Promise.resolve(memo.update(key, value)).catch(() => {}); };
 
   /* Codex says its skills changed, or a plugin was switched: the page reads its list again when it next shows it. A
-     speed or the account changed: the speeds and Persistent mode are read again. */
+     speed, the memories or the account changed: the speeds, Persistent mode and /memories are read again; the account
+     changed: the usage banner too. */
   let off = null;
   let offAccount = null;
   const follow = () => {
@@ -196,48 +340,107 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       off = e.onDidChangeCodexSettings((ev) => {
         const what = ev && ev.what;
         if (what === 'skills' || what === 'plugins') say({ type: 'codexStale', what });
-        if (what === 'serviceTier' || what === 'account') readOffers();
+        if (what === 'serviceTier' || what === 'account' || what === 'memories') readOffers();
       });
     } catch (_) { off = null; }
-    try { if (typeof e.onDidChangeAccountInfo === 'function') offAccount = e.onDidChangeAccountInfo(() => readOffers()); } catch (_) { offAccount = null; }
+    try { if (typeof e.onDidChangeAccountInfo === 'function') offAccount = e.onDidChangeAccountInfo(() => { readOffers(); readUpsell(); }); } catch (_) { offAccount = null; }
   };
 
-  /* What only some sign-ins and models have: the speeds, the models of Persistent mode, the retiring model's banner. */
+  /* The conversation's approval mode, which /approve is offered in. */
+  const modeOf = () => {
+    try {
+      const o = typeof conversation.options === 'function' ? (conversation.options() || []).find((x) => x && x.id === 'mode') : null;
+      return o ? String(o.value || '') : '';
+    } catch (_) { return ''; }
+  };
+  const approvable = () => denials.length > 0 && modeOf() === 'auto-review' && typeof conversation.approveDenied === 'function';
+
+  /* What only some sign-ins and models have: the speeds, the models of Persistent mode, the retiring model's banner;
+     and Codex's memories feature, which /memories goes with. */
   let speeds = null;
   let persistent = [];
+  let memories = null;
   let reading = null;
   let again = false;
-  const commandsKey = () => JSON.stringify([speedCommands(speeds), persistent.length > 0]);
+  const commandsKey = () => JSON.stringify([speedCommands(speeds), persistent.length > 0, !!(memories && memories.featureEnabled === true), approvable(), modelRows()]);
+  /* Tells the page its commands changed when what they are made of has. */
+  let shownKey = null;
+  const tellCommands = () => {
+    const k = commandsKey();
+    if (disposed || k === shownKey) return;
+    shownKey = k;
+    try { onCommands(); } catch (_) { /* the page has gone */ }
+  };
+  /* Whether the page lists Reasoning (and Codex's Model): from the sign-in as Codex last reported it, read with the
+     speeds (readOffers). */
+  let auth = null;
+  const modelRows = () => takesModelRows(auth);
   async function readOffers() {
     if (disposed) return;
     if (reading) { again = true; return; }
     const e = codex();
     if (!e) return;
-    const before = commandsKey();
+    if (shownKey === null) shownKey = commandsKey();
     reading = (async () => {
       const o = { sessionId: sid() };
+      if (typeof e.authState === 'function') auth = await e.authState(o).catch((err) => { log(`sign-in of ${sid()}: ${messageOf(err)}`); return null; });
       if (typeof e.serviceTiers === 'function') speeds = await e.serviceTiers(o).catch((err) => { log(`speeds of ${sid()}: ${messageOf(err)}`); return null; });
       if (typeof e.persistentModels === 'function') {
         const r = await e.persistentModels(o).catch(() => null);
         persistent = r && Array.isArray(r.models) ? r.models.filter((m) => m && str(m.model, 200)) : [];
       }
+      if (typeof e.personalization === 'function') {
+        const p = await e.personalization(o).catch(() => null);
+        memories = p && p.memories && p.memories.available === true ? p.memories : null;
+      }
       say({ type: 'codexSpeeds', ...speedsForPage(speeds) });
+      /* Whether /persistent opens its list of models (› on its row), as Codex's composer has it but where the
+         conversation's own model takes the persistent effort. */
+      say({ type: 'codexPersistent', submenu: persistent.length > 0 && !persistent.some((m) => m.current) });
     })();
     try { await reading; } finally { reading = null; }
-    if (!disposed && commandsKey() !== before) { try { onCommands(); } catch (_) { /* the page has gone */ } }
+    tellCommands();
     if (again) { again = false; readOffers(); }
   }
+  const decided = () => { const v = memo && typeof memo.get === 'function' ? memo.get(UPGRADE_KEY, []) : []; return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; };
   let upgradeOf = null;
   async function readUpgrade() {
     const e = codex();
     const model = String((conversation && typeof conversation.getModel === 'function' && conversation.getModel()) || '');
     if (disposed || !e || typeof e.modelUpgrade !== 'function' || model === upgradeOf) return;
     upgradeOf = model;
-    const u = await e.modelUpgrade({ sessionId: sid() }).catch(() => null);
-    if (!disposed && upgradeOf === model) say({ type: 'codexUpgrade', upgrade: upgradeForPage(u) });
+    const u = upgradeForPage(await e.modelUpgrade({ sessionId: sid() }).catch(() => null));
+    if (!disposed && upgradeOf === model) say({ type: 'codexUpgrade', upgrade: u && !decided().includes(`${u.model}>${u.replacement.model}`) ? u : null });
+  }
+  /* The banner's × or Switch now: the decision on this pair of models is kept for every conversation. */
+  function decideUpgrade(model, replacement) {
+    const pair = `${str(model, 200)}>${str(replacement, 200)}`;
+    if (pair === '>' || decided().includes(pair)) return;
+    keep(UPGRADE_KEY, [...decided(), pair].slice(-UPGRADES_KEPT));
+  }
+  /* The usage banner Codex's backend gives with the account's rate limits, shown while it names no model or the
+     conversation's (sent again when that changes), with what its × puts away. */
+  let upsell = null;
+  let upsellShown;
+  const sendUpsell = () => {
+    const model = typeof conversation.getModel === 'function' ? conversation.getModel() : '';
+    const u = upsellFor(upsell, model) ? upsell : null;
+    const k = JSON.stringify(u);
+    if (disposed || k === upsellShown) return;
+    upsellShown = k;
+    say({ type: 'codexUpsell', upsell: u && { ...u, dismissal: upsellDismissal(u, sid()) } });
+  };
+  async function readUpsell() {
+    const e = codex();
+    if (disposed || !e || typeof e.rateLimitUpsell !== 'function') return;
+    const r = await e.rateLimitUpsell({ sessionId: sid() }).catch(() => null);
+    upsell = upsellForPage(r && r.upsell);
+    upsellShown = undefined;
+    sendUpsell();
   }
   /* The actions automatic review denied in the conversation, for /approve: read again when a review ends, an approval
-     is recorded or a turn ends; the page's commands change when the conversation comes to have some or none. */
+     is recorded or a turn ends; the page's commands change when the conversation comes to have some or none, or goes
+     in or out of Approve for me mode. */
   let denials = [];
   let readingDenials = null;
   let denialsAgain = false;
@@ -245,13 +448,13 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   async function readDenials() {
     if (disposed || typeof conversation.deniedReviews !== 'function') return denials;
     if (readingDenials) { denialsAgain = true; return readingDenials; }
-    const had = denials.length > 0;
+    if (shownKey === null) shownKey = commandsKey();
     readingDenials = (async () => {
       try { denials = denialsForPage(await conversation.deniedReviews()); } catch (err) { log(`denied reviews of ${sid()}: ${messageOf(err)}`); }
       return denials;
     })();
     try { await readingDenials; } finally { readingDenials = null; }
-    if (!disposed && had !== denials.length > 0) { try { onCommands(); } catch (_) { /* the page has gone */ } }
+    tellCommands();
     if (denialsAgain) { denialsAgain = false; return readDenials(); }
     return denials;
   }
@@ -260,13 +463,17 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     if (!list.length) { say({ type: 'note', text: 'No recent auto-review denial to approve.' }); return; }
     say({ type: 'codexDenials', denials: list });
   }
+  /* The page shows how it went as Codex's composer does, in a toast that names no reason. */
   async function approveDenied(reviewId) {
     if (typeof conversation.approveDenied !== 'function') return;
+    let ok = true;
     try {
       await conversation.approveDenied(reviewId);
     } catch (err) {
-      say({ type: 'note', text: `Could not record auto-review approval: ${messageOf(err)}` });
+      ok = false;
+      log(`approving the denied review of ${sid()}: ${messageOf(err)}`);
     }
+    say({ type: 'codexApproveDone', reviewId, ok, text: ok ? APPROVED : NOT_APPROVED });
     await readDenials();
   }
 
@@ -276,7 +483,26 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       r = typeof conversation.stopAllBackground === 'function' ? await conversation.stopAllBackground()
         : { ok: false, said: 'This Codex cannot stop the commands it left running.' };
     } catch (err) { r = { ok: false, said: messageOf(err) }; }
-    say({ type: 'codexStopAllDone', ok: !!(r && r.ok === true), said: str(r && r.said, MAX_TEXT) });
+    const ok = !!(r && r.ok === true);
+    /* The page says only that they could not be stopped, as Codex's does; why goes into the log. */
+    if (!ok) log(`stopping the background terminals of ${sid()}: ${str(r && r.said, MAX_TEXT) || 'unknown error'}`);
+    say({ type: 'codexStopAllDone', ok, said: str(r && r.said, MAX_TEXT) });
+  }
+
+  /* Resume, which the send button of Codex's panel becomes after an interrupted turn: the page is offered it on its
+     'codexReady' ('codexResumeOffer' { on }) when the conversation can resume one (the engine's resumeInterrupted),
+     asks with 'codexResume', and hears 'codexResumeEnd' once the resumed turn is over or did not start. A refusal is
+     said as Codex's panel says a message it could not submit. */
+  const canResume = () => !!conversation && typeof conversation.resumeInterrupted === 'function';
+  async function resume() {
+    if (!canResume()) return;
+    try {
+      await conversation.resumeInterrupted();
+    } catch (err) {
+      log(`resume of ${sid()}: ${messageOf(err)}`);
+      if (!disposed) say({ type: 'note', text: `Error submitting message: ${messageOf(err).slice(0, MAX_TEXT)}` });
+    }
+    if (!disposed) say({ type: 'codexResumeEnd' });
   }
 
   /* The conversation's model changed: its banner and its place in Persistent mode are read again. */
@@ -287,7 +513,12 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
         if (ev && (ev.type === 'ui.model' || ev.type === 'turnStart' || ev.type === 'options')) {
           const model = String((typeof conversation.getModel === 'function' && conversation.getModel()) || '');
           if (model !== upgradeOf) { readUpgrade(); readOffers(); }
+          if (upsell) sendUpsell();
+          /* The approval mode may have changed, which /approve goes with. */
+          if (ev.type === 'options' && shownKey !== null) tellCommands();
         }
+        /* A suggestion of Approve for me the user has turned off holds no turn back. */
+        if (ev && ev.type === 'other' && ev.kind === 'autoReviewNudge' && nudgeOff()) dismissNudge();
         /* After the event's own turn of the engine, which notes the denial once it has sent the review's row. */
         if (ev && (ev.type === 'turnEnd' || (ev.type === 'other' && (ev.kind === 'item/autoApprovalReview/completed' || ev.kind === 'autoReviewApproval')))) setTimeout(readDenials, 0);
       });
@@ -308,34 +539,92 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     await readOffers();
   }
 
-  async function usePersistent() {
+  /* Persistent mode, as Codex's composer has it: straight on when the conversation's own model takes the persistent
+     effort, else the page lists the models that do, by their names, in the slash menu's place, and the one picked is
+     put on (usePersistent with it). Nothing is said once it is on; only a failure is. */
+  async function usePersistent(model) {
     if (typeof conversation.usePersistent !== 'function') return;
     const list = persistent;
-    let model;
-    if (list.length > 1 && !list.some((m) => m.current)) {
-      const pick = await vscode.window.showQuickPick(list.map((m) => ({ label: str(m.displayName, 200) || m.model, description: m.model, model: m.model })),
-        { placeHolder: 'The model to put this conversation on for Persistent mode' });
-      if (!pick) return;
-      model = pick.model;
+    if (!model && !list.some((m) => m.current)) {
+      say({ type: 'codexPersistentModels', models: list.map((m) => ({ model: str(m.model, 200), name: str(m.displayName, 200) || str(m.model, 200) })) });
+      return;
     }
     try {
-      const on = await (model ? conversation.usePersistent(model) : conversation.usePersistent());
-      say({ type: 'note', text: `Persistent mode is on: ${on}, with the persistent effort.` });
+      await (model ? conversation.usePersistent(model) : conversation.usePersistent());
     } catch (err) {
       say({ type: 'note', text: messageOf(err) });
     }
   }
 
+  /* Retry of a reply Codex holds back for a safety check, as Codex's panel has it: once the user says yes, the turn
+     is stopped and its message sent again with the faster model Codex named; a failure is said in a toast. */
+  async function retryBuffered(turnId, model) {
+    if (typeof conversation.retrySafetyBuffered !== 'function' || !turnId || !model) return;
+    const detail = `${RETRY_WORDS.model(model)}\n\n${RETRY_WORDS.history}`;
+    const yes = await Promise.resolve(vscode.window.showWarningMessage(RETRY_WORDS.title, { modal: true, detail }, RETRY_WORDS.confirm)).catch(() => undefined);
+    if (yes !== RETRY_WORDS.confirm || disposed) return;
+    try {
+      await conversation.retrySafetyBuffered({ turnId, model });
+    } catch (err) {
+      log(`retrying the held reply of ${sid()}: ${messageOf(err)}`);
+      say({ type: 'codexToast', level: 'danger', text: RETRY_WORDS.failed });
+    }
+  }
+
+  /* Chat memories, as Codex's composer has them for a conversation: its switches as the conversation has them
+     (memories(): Use memories only until its first turn), else Use memories as Codex's configuration says, fixed, and
+     Generate memories, which Codex sets for this conversation (thread/memoryMode/set) and is kept here once it did. */
+  const memoryModes = MEMORY_MODES;
+  function memoryState() {
+    const m = memories || {};
+    let own = null;
+    try { own = typeof conversation.memories === 'function' ? conversation.memories() : null; } catch (_) { own = null; }
+    if (own && typeof own === 'object') return { use: own.useMemories !== false, generate: own.generateMemories !== false, started: own.started !== false };
+    return { use: m.use !== false, generate: memoryModes.has(sid()) ? memoryModes.get(sid()) : m.generate !== false, started: true };
+  }
+  function openMemories() {
+    say({ type: 'codexMemoriesOpen', ...memoryState() });
+  }
+  async function setMemories(change) {
+    const id = sid();
+    const before = memoryState();
+    try {
+      if ('use' in change) {
+        if (typeof conversation.setMemories !== 'function' || before.started) throw new Error('Use memories cannot be changed after the conversation has started.');
+        await conversation.setMemories({ useMemories: change.use });
+      } else {
+        if (typeof conversation.setMemoryMode !== 'function') throw new Error('This Codex cannot set the conversation\'s memories.');
+        await conversation.setMemoryMode(change.generate ? 'enabled' : 'disabled');
+        memoryModes.set(id, change.generate);
+      }
+    } catch (err) {
+      log(`memories of ${id}: ${messageOf(err)}`);
+      say({ type: 'codexMemoriesDone', ...before });
+      return;
+    }
+    say({ type: 'codexMemoriesDone', ...memoryState(), ...('use' in change && typeof conversation.memories !== 'function' ? { use: change.use } : {}) });
+  }
+
+  /* The suggestion of Approve for me answered, or not to be shown: the engine starts its own turns again. */
+  const dismissNudge = () => { try { if (typeof conversation.dismissNudge === 'function') conversation.dismissNudge(); } catch (_) { /* gone */ } };
+
+  /* The apps Codex can use, for the `$` list after its skills; none from an engine without appList or when it fails. */
+  async function listApps(e) {
+    if (!e || typeof e.appList !== 'function') return [];
+    try { const r = await e.appList({ sessionId: sid(), cwd: cwd() }); return appsForPage(r && r.apps); } catch (err) { log(`apps of ${sid()}: ${messageOf(err)}`); return []; }
+  }
+
   async function listSkills(seq) {
     follow();
     const e = codex();
-    if (!e || typeof e.skillList !== 'function') { say({ type: 'codexSkills', seq, skills: [], error: 'Codex has not started yet.' }); return; }
+    if (!e || typeof e.skillList !== 'function') { say({ type: 'codexSkills', seq, skills: [], apps: [], error: 'Codex has not started yet.' }); return; }
+    const apps = listApps(e);
     try {
       const r = await e.skillList({ sessionId: sid(), cwd: cwd() });
-      say({ type: 'codexSkills', seq, skills: skillsForPage(r && r.skills) });
+      say({ type: 'codexSkills', seq, skills: skillsForPage(r && r.skills), apps: await apps });
     } catch (err) {
       log(`skills of ${sid()}: ${messageOf(err)}`);
-      say({ type: 'codexSkills', seq, skills: [], error: messageOf(err).slice(0, MAX_TEXT) });
+      say({ type: 'codexSkills', seq, skills: [], apps: await apps, error: messageOf(err).slice(0, MAX_TEXT) });
     }
   }
 
@@ -385,7 +674,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     if (yes !== SEND) return { ok: false, cancelled: true };
     const r = await e.sendFeedback({ sessionId: sid(), ...fields });
     const id = str(r && r.feedbackId, 200);
-    return { ok: true, said: id ? `Feedback sent to OpenAI. Its ID is ${id}.` : 'Feedback sent to OpenAI.' };
+    /* The dialog turns into Codex's Feedback submitted box, with the report's ID. */
+    return { ok: true, feedbackId: id };
   }
 
   async function feedback(msg) {
@@ -405,20 +695,26 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     /* The slash commands this part adds to the page's own. */
     pageCommands() {
       const list = [];
-      if (has('statusInfo')) list.push({ name: 'status', description: 'Show the conversation ID, context usage and rate limits', icon: 'pulse' });
-      if (has('sendFeedback')) list.push({ name: 'feedback', description: 'Share feedback with OpenAI about this conversation', icon: 'feedback' });
+      if (has('statusInfo')) list.push({ ...STATUS });
+      if (has('sendFeedback')) list.push({ ...FEEDBACK });
       list.push(...speedCommands(speeds));
       if (persistent.length && typeof conversation.usePersistent === 'function') list.push({ ...PERSISTENT });
-      if (denials.length && typeof conversation.approveDenied === 'function') list.push({ ...APPROVE });
+      if (approvable()) list.push({ ...APPROVE });
+      if (memories && memories.featureEnabled === true) list.push({ ...MEMORIES });
+      if (modelRows()) list.push({ ...REASONING });
       return list;
     },
-    runs: (name) => name === 'status' || name === 'feedback' || name === PERSISTENT.name || name === APPROVE.name || speedCommands(speeds).some((c) => c.name === name),
+    /* Reasoning's list is the page's: the host has nothing to run for it. */
+    runs: (name) => name === STATUS.name || name === FEEDBACK.name || name === PERSISTENT.name || name === APPROVE.name || name === MEMORIES.name
+      || name === REASONING.name || speedCommands(speeds).some((c) => c.name === name),
     run(name) {
-      if (name === 'status') return showStatus();
+      if (name === REASONING.name) return undefined;
+      if (name === STATUS.name) return showStatus();
       if (name === APPROVE.name) return showDenials();
-      if (name === 'feedback') return openFeedback();
+      if (name === FEEDBACK.name) return openFeedback();
       if (name === PERSISTENT.name) return usePersistent();
-      const tier = speeds && Array.isArray(speeds.tiers) ? speeds.tiers.find((t) => String(t.id).toLowerCase() === name) : null;
+      if (name === MEMORIES.name) return openMemories();
+      const tier = speeds && Array.isArray(speeds.tiers) ? speeds.tiers.find((t) => t && speedName(t) === name) : null;
       if (tier) return setSpeed(speeds.selected === tier.id ? null : tier.id);
       return undefined;
     },
@@ -427,16 +723,41 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (!msg || typeof msg.type !== 'string' || disposed) return false;
       if (undo && undo.onMessage(msg)) return true;
       if (reauth.onMessage(msg)) return true;
+      if (agents.onMessage(msg)) return true;
+      if (hookReview.onMessage(msg)) return true;
       const seq = Number(msg.seq) || 0;
       /* The page has loaded: what the sign-in and the model offer is read, and sent to it. */
       if (msg.type === 'codexReady') {
-        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready(); reauth.ready();
+        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready(); reauth.ready(); readUpsell(); agents.ready(); hookReview.ready();
         say({ type: 'codexNudge', off: nudgeOff() });
+        say({ type: 'codexBuffering', retry: typeof conversation.retrySafetyBuffered === 'function', off: bufferingOff() });
         readDenials();
+        say({ type: 'codexResumeOffer', on: canResume() });
         return true;
       }
+      /* The retiring model's banner closed by its × or left by Switch now: not shown again for that pair of models. */
+      if (msg.type === 'codexUpgradeDecided') { decideUpgrade(msg.model, msg.replacement); return true; }
+      /* The model picked in Persistent mode's list. */
+      if (msg.type === 'codexUsePersistent') {
+        const model = str(msg.model, 200);
+        if (model && persistent.some((m) => m.model === model)) usePersistent(model);
+        return true;
+      }
+      /* Retry and Don’t show again of the row of a reply Codex holds back for a safety check. */
+      if (msg.type === 'codexRetryBuffered') { retryBuffered(str(msg.turnId, 200), str(msg.model, 200)); return true; }
+      if (msg.type === 'codexBufferingOff') {
+        keep(BUFFERING_OFF_KEY, true);
+        say({ type: 'codexBuffering', retry: typeof conversation.retrySafetyBuffered === 'function', off: true });
+        return true;
+      }
+      /* A switch of the Chat memories box: Generate memories, or Use memories before the conversation's first turn. */
+      if (msg.type === 'codexMemoryMode') { setMemories(typeof msg.use === 'boolean' ? { use: msg.use } : { generate: msg.enabled === true }); return true; }
+      /* Approve for me picked on the suggestion. */
+      if (msg.type === 'codexNudgeDismiss') { dismissNudge(); return true; }
       /* Stop all background terminals on the agent map: every command Codex still runs after its turn is stopped. */
       if (msg.type === 'codexStopAll') { stopAll(); return true; }
+      /* Resume on the send button: the interrupted turn goes on, with no new message. */
+      if (msg.type === 'codexResume') { resume(); return true; }
       /* An action picked in /approve's list: Codex records the approval, and lets the model retry it once. */
       if (msg.type === 'codexApproveDenied') {
         const id = str(msg.reviewId, 200);
@@ -445,7 +766,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       }
       /* Keep manual approvals: Codex's suggestion of Approve for me is not shown again, in any conversation. */
       if (msg.type === 'codexNudgeOff') {
-        if (memo && typeof memo.update === 'function') Promise.resolve(memo.update(NUDGE_OFF_KEY, true)).catch(() => {});
+        keep(NUDGE_OFF_KEY, true);
+        dismissNudge();
         say({ type: 'codexNudge', off: true });
         return true;
       }
@@ -471,17 +793,21 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (offAccount) { try { offAccount.dispose(); } catch (_) { /* gone */ } offAccount = null; }
       if (offConv) { try { offConv(); } catch (_) { /* gone */ } offConv = null; }
       reauth.dispose();
+      agents.dispose();
+      hookReview.dispose();
       chrome.dispose();
     },
   };
 }
 
-/* The mentions of the page's 'send' the engine takes: [{ kind: 'skill' | 'plugin', name, path }], each once. */
+/* The mentions of the page's 'send' the engine takes: [{ kind: 'skill' | 'plugin' | 'app', name, path }], each once: a
+   plugin by its plugin:// path, an app by its app:// path. */
 function mentionsOf(list) {
   const out = [];
   for (const m of Array.isArray(list) ? list : []) {
-    if (!m || (m.kind !== 'skill' && m.kind !== 'plugin') || !str(m.name) || !str(m.path, 4096)) continue;
+    if (!m || (m.kind !== 'skill' && m.kind !== 'plugin' && m.kind !== 'app') || !str(m.name) || !str(m.path, 4096)) continue;
     if (m.kind === 'plugin' && !/^plugin:\/\//.test(m.path)) continue;
+    if (m.kind === 'app' && !/^app:\/\//.test(m.path)) continue;
     if (out.some((x) => x.kind === m.kind && x.path === m.path)) continue;
     out.push({ kind: m.kind, name: str(m.name), path: str(m.path, 4096) });
     if (out.length >= 50) break;
@@ -489,5 +815,6 @@ function mentionsOf(list) {
   return out;
 }
 
-module.exports = { createCodexComposer, skillsForPage, pluginsForPage, statusForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
-  speedsForPage, upgradeForPage, denialsForPage, FEEDBACK_KINDS, SEND, PERSISTENT, APPROVE, NUDGE_OFF_KEY };
+module.exports = { createCodexComposer, skillsForPage, pluginsForPage, appsForPage, iconData, statusForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
+  speedsForPage, upgradeForPage, denialsForPage, upsellForPage, upsellFor, upsellDismissal, alertForPage, takesModelRows, FEEDBACK_KINDS, SEND, STATUS, FEEDBACK, PERSISTENT, APPROVE,
+  MEMORIES, REASONING, NUDGE_OFF_KEY, UPGRADE_KEY, BUFFERING_OFF_KEY, RETRY_WORDS, APPROVED, NOT_APPROVED, MAX_ICON_BYTES };

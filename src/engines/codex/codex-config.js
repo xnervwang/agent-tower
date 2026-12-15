@@ -4,19 +4,19 @@
 
 'use strict';
 /*
- * Three settings that change how Codex runs a conversation, given to it as the `config` of each request that starts,
- * resumes or forks one, so that Codex's config.toml is left as the user wrote it:
+ * Three settings that change how Codex runs a conversation:
  *
- *   contextWindow       model_context_window for each model listed: the window Codex uses instead of its own default
+ *   contextWindow       model_context_window for each model listed: the window Codex uses instead of its own default,
+ *                       given to Codex as the `config` of each request that starts, resumes or forks a conversation,
+ *                       so that config.toml is left as the user wrote it
  *   skillsListBudget    skills.max_context_tokens: the tokens Codex may spend on its list of skills each turn. Without
  *                       it Codex spends 2% of the model's context window; 10,000 is the most it takes
  *   disabledSkills      a skills.config entry with enabled = false for each skill named: Codex leaves the skill out of
  *                       its list and does not run it when it is named with $name. A plugin's skill is named with its
  *                       plugin in front ("Plugin:skill"), which is the only form Codex matches
  *
- * The override's skills.config list carries config.toml's own entries as well as those for the skills turned off
- * here, so that the user's entries hold whether Codex adds the override's list to config.toml's or puts it in its
- * place.
+ * The two skill settings are written into config.toml (skill-settings.js), so that they hold for every Codex session
+ * of that CODEX_HOME, Codex's own skills/list among them; configFor gives only the window.
  *
  * Codex reads the window when it starts or loads a conversation and keeps it for as long as that conversation stays
  * loaded, even through a change of model.
@@ -75,24 +75,11 @@ function tidy(settings) {
   return { contextWindow: s.contextWindow && typeof s.contextWindow === 'object' ? s.contextWindow : {}, skillsListBudget: budget, disabledSkills: disabled };
 }
 
-/*
- * The `config` for a request that opens a conversation running `model`, or null when the settings change nothing.
- * `userSkills` is config.toml's skills.config list (config/read), kept in the override.
- */
-function configFor(settings, model, userSkills = []) {
+/* The `config` for a request that opens a conversation running `model`, or null when the settings change nothing. */
+function configFor(settings, model) {
   const s = tidy(settings);
-  const out = {};
   const win = windowFor(s.contextWindow, model);
-  if (win) out.model_context_window = win;
-  const skills = {};
-  if (s.skillsListBudget) skills.max_context_tokens = s.skillsListBudget;
-  if (s.disabledSkills.length) {
-    const off = new Set(s.disabledSkills);
-    const kept = (Array.isArray(userSkills) ? userSkills : []).filter((e) => e && typeof e === 'object' && !off.has(String(e.name || '')));
-    skills.config = kept.concat(s.disabledSkills.map((name) => ({ name, enabled: false })));
-  }
-  if (Object.keys(skills).length) out.skills = skills;
-  return Object.keys(out).length ? out : null;
+  return win ? { model_context_window: win } : null;
 }
 
 /* config.toml's skills.config list from a config/read answer, [] when it has none. */

@@ -72,7 +72,7 @@ test('a refusal comes back as Codex\'s dialog, with the files opening by their a
   undo.onMessage({ type: 'codexUndo', turnId: 't1', action: 'undo' });
   await tick(); await tick();
   assert.deepEqual(posted.pop(), { type: 'codexUndoDone', turnId: 't1', action: 'undo', ok: false, title: 'No changes reverted', detail: 'There were issues reverting some files',
-    lists: [{ heading: 'Skipped (1)', paths: [{ label: 'src/a.txt', path: path.join('/w/repo', 'src/a.txt') }] }] });
+    lists: [{ kind: 'skipped', heading: 'Skipped (1)', paths: [{ label: 'src/a.txt', path: path.join('/w/repo', 'src/a.txt') }] }] });
   const plain = hostWith({ ...fine, rewindStage: async () => { throw refusal('Undo requires a Git repository', { detail: 'This action only works when running in a Git repository.' }); } });
   plain.undo.onMessage({ type: 'codexUndo', turnId: 't1', action: 'undo' });
   await tick(); await tick();
@@ -156,8 +156,10 @@ function pageWith() {
   const el = (tag, cls, text) => new Node(tag, cls, text);
   const icon = (name) => new Node('i', `codicon codicon-${name}`);
   const later = [];
-  const u = page.create({ api: { postMessage: (m) => sent.push(m) }, el, icon, setTimeout: (fn, ms) => later.push([fn, ms]) });
-  /* What a toast said, as it shows at the top of the page; and it goes after Codex's four seconds. */
+  const cleared = [];
+  const clock = { now: 0 };
+  const u = page.create({ api: { postMessage: (m) => sent.push(m) }, el, icon, setTimeout: (fn, ms) => later.push([fn, ms]), clearTimeout: (h) => cleared.push(h), now: () => clock.now });
+  /* What a toast said, as it shows at the top of the page; and it goes after Codex's five seconds. */
   const toasts = () => global.document.body.children.filter((c) => /^cx-undo-toast/.test(c.className)).map((c) => `${c.className.includes('failed') ? 'red: ' : ''}${c.textContent}`);
   Object.defineProperty(notes, 'now', { get: toasts });
   /* A card as chat.js's createChanges makes it: a head with View changes. */
@@ -169,7 +171,7 @@ function pageWith() {
   document.body.append(card);
   const entry = { el: card, viewBtn };
   u.mount(entry);
-  return { u, entry, sent, notes, head, later };
+  return { u, entry, sent, notes, head, later, cleared, clock };
 }
 const iconOf = (b) => (b.children.find((c) => c.tagName === 'I') || {}).className || '';
 
@@ -218,10 +220,9 @@ test('pressing Undo sends it at once, with a spinner; done, it says Changes reve
   assert.equal(sent.length, 1, 'one press at a time');
   u.onMessage({ type: 'codexUndoDone', turnId: 't1', action: 'undo', ok: true, files: [] });
   assert.deepEqual(notes.now, ['Changes reverted'], 'a toast at the top of the page, with a green tick');
-  assert.equal(later.pop()[1], 4000);
-  assert.deepEqual([b.textContent, iconOf(b)], ['Reapply', 'codicon codicon-sync']);
-  assert.deepEqual(sent.pop(), { type: 'codexUndoCheck', turnId: 't1', action: 'reapply' }, 'and asks whether Reapply can be pressed');
-  u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'reapply', ok: true, why: '' });
+  assert.equal(later.pop()[1], 5000);
+  assert.deepEqual([b.textContent, iconOf(b), b.disabled], ['Reapply', 'codicon codicon-sync', false], 'Reapply at once, as on Codex\'s card');
+  assert.deepEqual(sent.pop(), { type: 'codexUndo', turnId: 't1', action: 'undo' }, 'with no new check first');
   b.click();
   assert.deepEqual(sent.pop(), { type: 'codexUndo', turnId: 't1', action: 'reapply' });
   u.onMessage({ type: 'codexUndoDone', turnId: 't1', action: 'reapply', ok: true, files: [] });
@@ -258,4 +259,76 @@ test('the page\'s words are Codex\'s', () => {
     ['Undo', 'Reapply', 'Changes reverted', 'Changes reapplied', 'Close']);
   assert.deepEqual(page.buttonOf(false, true, { action: 'undo' }), { shown: false });
   assert.equal(page.dialogOf({ title: '' }), null);
+});
+
+const fire = (node, type) => { for (const fn of node.listeners[type] || []) fn({ type, target: node, stopPropagation() {} }); };
+
+test('Codex\'s green toast goes after five seconds; its red one is held while the pointer is on it, then goes after the time it had left', () => {
+  const { u, entry, notes, later, cleared, clock } = pageWith();
+  u.onMessage({ type: 'codexUndoOn', on: true });
+  u.fill(entry, { turn: 't1' }, true);
+  u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'undo', ok: true, why: '' });
+  entry.undoBtn.click();
+  u.onMessage({ type: 'codexUndoDone', turnId: 't1', action: 'undo', ok: false, toast: 'Failed to revert changes' });
+  const [gone, ms] = later[later.length - 1];
+  const handle = later.length;
+  assert.equal(ms, 5000);
+  const red = document.body.children.find((c) => /failed/.test(c.className));
+  clock.now = 3000;
+  fire(red, 'mouseenter');
+  assert.deepEqual(cleared, [handle], 'held under the pointer');
+  clock.now = 9000;
+  fire(red, 'mouseleave');
+  assert.deepEqual(later[later.length - 1][1], 2000, 'the two seconds it had left');
+  later[later.length - 1][0]();
+  assert.deepEqual(notes.now, []);
+  gone();
+  const green = pageWith();
+  green.u.onMessage({ type: 'codexUndoOn', on: true });
+  green.u.fill(green.entry, { turn: 't1' }, true);
+  green.u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'undo', ok: true, why: '' });
+  green.entry.undoBtn.click();
+  green.u.onMessage({ type: 'codexUndoDone', turnId: 't1', action: 'undo', ok: true, files: [] });
+  const t = document.body.children.find((c) => /^cx-undo-toast/.test(c.className));
+  fire(t, 'mouseenter');
+  assert.deepEqual(green.cleared, [], 'Codex\'s success toast keeps its time');
+});
+
+test('the refusal\'s groups are told apart as on Codex\'s dialog: each its kind, its colour and weight, and a file\'s link mark on hover', () => {
+  const r = host.dialogOf(refusal('No changes reverted', { detail: 'There were issues reverting some files\n\nx', root: '/w', result: { appliedPaths: ['a.txt'], skippedPaths: ['b.txt'], conflictedPaths: ['c.txt'] } }));
+  assert.deepEqual(r.lists.map((l) => [l.kind, l.heading]), [['applied', 'Applied cleanly (1)'], ['skipped', 'Skipped (1)'], ['conflicts', 'Conflicts (1)']]);
+  assert.deepEqual(page.dialogOf({ title: 'x', lists: [...r.lists, { kind: 'odd', heading: 'H', paths: [] }] }).lists.map((l) => l.kind), ['applied', 'skipped', 'conflicts', '']);
+  const { u, entry } = pageWith();
+  u.onMessage({ type: 'codexUndoOn', on: true });
+  u.fill(entry, { turn: 't1' }, true);
+  u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'undo', ok: true, why: '' });
+  entry.undoBtn.click();
+  u.onMessage({ type: 'codexUndoDone', turnId: 't1', action: 'undo', ok: false, title: r.title, detail: r.detail, lists: r.lists });
+  const cover = document.body.children.find((c) => c.className === 'cx-cover');
+  const heads = [];
+  cover.find((n) => { if (/^cx-undo-heading/.test(n.className)) heads.push(n.className); return false; });
+  assert.deepEqual(heads, ['cx-undo-heading cx-undo-applied', 'cx-undo-heading cx-undo-skipped', 'cx-undo-heading cx-undo-conflicts']);
+  const file = cover.find((n) => n.className === 'cx-undo-path');
+  assert.ok(file.find((n) => n.className === 'codicon codicon-link-external'), 'the link mark in each file\'s button');
+  assert.ok(file.find((n) => n.className === 'cx-undo-path-name' && n.textContent === 'a.txt'));
+  const css = read(ROOT, 'media', 'codex-composer.css');
+  assert.match(css, /\.cx-undo-heading \{[^}]*font-weight: 500;/);
+  assert.match(css, /\.cx-undo-heading\.cx-undo-applied \{\n\s+color: var\(--vscode-foreground\);/);
+  assert.match(css, /\.cx-undo-heading\.cx-undo-skipped \{\n\s+color: var\(--muted\);/);
+  assert.match(css, /\.cx-undo-heading\.cx-undo-conflicts \{\n\s+color: var\(--vscode-errorForeground\);/);
+  assert.match(css, /\.cx-undo-path \.codicon-link-external \{\n\s+display: none;/);
+  assert.match(css, /\.cx-undo-path:hover \.codicon-link-external,\n\.cx-undo-path:focus-visible \.codicon-link-external \{\n\s+display: inline-block;/);
+});
+
+test('a turn\'s end asks the cards nothing again: the engine answers a card\'s check the same whether or not a turn runs', () => {
+  const { u, entry, sent } = pageWith();
+  u.onMessage({ type: 'codexUndoOn', on: true });
+  u.fill(entry, { turn: 't1' }, true);
+  assert.deepEqual(sent, [{ type: 'codexUndoCheck', turnId: 't1', action: 'undo' }], 'asked once');
+  u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'undo', ok: false, why: 'notGitRepo' });
+  sent.length = 0;
+  u.ended('t2');
+  u.turns(new Set(['t1', 't2', 't3']));
+  assert.deepEqual(sent, [], 'not asked again as other turns end');
+  assert.equal(entry.undoBtn.disabled, true);
 });

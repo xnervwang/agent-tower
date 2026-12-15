@@ -16,8 +16,8 @@
  *                                       again, for the Codex of the chat tab in front; with a ChatGPT or Amazon Bedrock
  *                                       sign-in only
  *
- * and what Show MCP Servers writes for a Codex conversation (mcpText), and the Settings and Log out links of Codex's
- * part of Account & usage (accountLinks).
+ * and what Show MCP Servers writes for a Codex conversation (mcpText), and Codex's part of Account & usage without
+ * links of its own (accountLinks).
  */
 const brand = require('../brand');
 const { createCodexSettings } = require('./codex-settings-panel');
@@ -42,18 +42,12 @@ const LOG_OUT = 'Log out';
 const messageOf = (e) => String((e && e.message) || e || 'unknown error');
 
 /*
- * Codex's part of Account & usage with its links: Settings always, Log out while an account is signed in (an email,
- * or a sign-in of a kind such as an API key), named for the channel the part is about when it names one.
+ * Codex's part of Account & usage as Codex's own account and usage part has it: its rows and no links of its own; the
+ * Log out and Settings links are left out, which Log Out of Codex and Codex Settings in the command palette stand for.
  */
 function accountLinks(info) {
   if (!info || typeof info !== 'object') return info;
-  const rows = Array.isArray(info.rows) ? info.rows : [];
-  const links = Array.isArray(info.links) ? info.links.slice() : [];
-  const ch = rows.find((r) => r && r.label === 'Channel');
-  const args = ch && typeof ch.value === 'string' && ch.value ? [ch.value] : [];
-  const signedIn = rows.some((r) => r && (r.label === 'Email' || (r.label === 'Sign-in' && !['Reading', 'Not signed in', 'Not needed'].includes(String(r.value)))));
-  if (signedIn && !links.some((l) => l && l.command === COMMANDS.signOut)) links.push({ label: 'Log out', command: COMMANDS.signOut, arguments: args });
-  if (!links.some((l) => l && l.command === COMMANDS.openSettings)) links.push({ label: 'Settings', command: COMMANDS.openSettings, arguments: args.length ? [{ channel: args[0] }] : [] });
+  const links = (Array.isArray(info.links) ? info.links : []).filter((l) => l && l.command !== COMMANDS.signOut && l.command !== COMMANDS.openSettings);
   return { ...info, links: links.slice(0, 3) };
 }
 
@@ -160,7 +154,8 @@ function createCodexCommands(deps) {
     const channel = await channelToSignOut(arg);
     if (channel === null) return false;
     const many = channels().length > 1;
-    const detail = `You’ll need to sign in again to keep using Codex${many && channel ? ` on the channel ${channel}` : ''}.`;
+    /* Codex's words, with no full stop after them; once signed out, Account & usage shows it and nothing else is said. */
+    const detail = `You’ll need to sign in again to keep using Codex${many && channel ? ` on the channel ${channel}` : ''}`;
     const yes = await vscode.window.showWarningMessage('Log out?', { modal: true, detail }, LOG_OUT);
     if (yes !== LOG_OUT) return false;
     try {
@@ -170,7 +165,6 @@ function createCodexCommands(deps) {
       notices.error(vscode, `Codex could not log out: ${messageOf(err)}`);
       return false;
     }
-    tell(many && channel ? `Logged out of Codex on the channel ${channel}.` : 'Logged out of Codex.');
     return true;
   }
 

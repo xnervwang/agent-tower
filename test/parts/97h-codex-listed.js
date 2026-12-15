@@ -40,7 +40,7 @@ module.exports = async ({ eq, root, tmp }) => {
     { id: OLD, title: 'Long ago', cwd: '/w', createdAt: 1, lastActiveAt: t0 - 60 * MIN, status: 'idle', kind: 'user' },
     { id: PLANNED, title: 'Long ago, with a plan', cwd: '/w', createdAt: 1, lastActiveAt: t0 - 60 * MIN, status: 'idle', kind: 'user' },
     { id: ELSEWHERE, title: 'codex exec in it', cwd: '/w', createdAt: 1, lastActiveAt: t0 - 30 * MIN, status: 'working', kind: 'user' },
-    { id: ASKING, title: 'Waits in a terminal', cwd: '/w', createdAt: 1, lastActiveAt: t0 - 30 * MIN, status: 'waiting', kind: 'user', waitingFor: { kind: 'permission' } },
+    { id: ASKING, title: 'Waits in a terminal', cwd: '/w', createdAt: 1, lastActiveAt: t0 - 30 * MIN, status: 'waiting', kind: 'user', waitingFor: { kind: 'permission', tool: 'Bash' } },
     { id: LEFT, title: 'Left a command', cwd: '/w', createdAt: 1, lastActiveAt: t0 - 30 * MIN, status: 'idle', kind: 'user', leftRunning: { detached: 1, codexExec: 0 } },
     { id: CHILD, title: 'Hubble', cwd: '/w', createdAt: 1, lastActiveAt: t0 - MIN, status: 'idle', kind: 'subagent', parentId: RECENT },
     { id: HERE, title: 'Open here', cwd: '/w', createdAt: 1, lastActiveAt: t0 - 60 * MIN, status: 'idle', kind: 'user' },
@@ -112,7 +112,7 @@ module.exports = async ({ eq, root, tmp }) => {
     [[true, 'stopped'], [true, 'stopped'], [true, 'working'], [true, 'waiting'], [true, 'background']],
     'besides the ones open here, a Codex conversation active in the last fifteen minutes, one another process runs or that waits there, and one that left something running are listed as running');
   eq([by.get(ASKING) && by.get(ASKING).waitingFor, by.get(ASKING) && by.get(ASKING).state, by.get(ELSEWHERE) && by.get(ELSEWHERE).state],
-    [{ kind: 'permission' }, 'prompt', 'working'], 'with what it waits for, and the state that goes with it');
+    [{ kind: 'permission', tool: 'Bash' }, 'prompt', 'working'], 'with what it waits for, the tool an approval is for, and the state that goes with it');
   eq([shape(PLANNED), by.has(OLD), by.has(CHILD)], [[false, 'stopped'], false, false],
     'an older one is listed stopped only while it keeps a plan file, and a sub-agent is not listed');
   eq(by.get(RECENT) && [by.get(RECENT).title, by.get(RECENT).cwd], ['Ran in a terminal', '/w'], 'a listed one carries its title and folder');
@@ -135,7 +135,7 @@ module.exports = async ({ eq, root, tmp }) => {
     eq([of(RECENT), of(ELSEWHERE), of(ASKING), of(LEFT), of(OLD), of(CC)],
       [[false, true, 'stopped'], [false, true, 'working'], [false, true, 'waiting'], [false, true, 'background'], [false, false, 'stopped'], [false, false, 'stopped']],
       'in the host, a Codex conversation not open there is running by the same rule, so the list to message names it as not seen open; an older one and a Claude Code one stay stopped');
-    eq(table.get(ASKING) && table.get(ASKING).waitingFor, { kind: 'permission' }, 'and says what one waits for');
+    eq(table.get(ASKING) && table.get(ASKING).waitingFor, { kind: 'permission', tool: 'Bash' }, 'and says what one waits for, with its tool');
     now = t0 + 20 * MIN;
     eq(api.sessions().find((r) => r.sessionId === RECENT).running, false, 'fifteen minutes after its last activity it is stopped again');
   }

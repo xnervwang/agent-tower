@@ -80,19 +80,32 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([folds.size, titles, fold && fold.denied], [1, ['Auto-review approved', "Command declined by auto-review: /bin/bash -lc 'rm -rf /var/tmp/ledger-cache'"], 1],
         'the turn\'s two reviews fold into one Worked for line, which counts the denied one');
       eq(CX.foldWords(fold, false, 0, (ms) => `${Math.round(ms / 1000)}s`).denied, '1 denied action', 'and says so');
+      await t.conv.setOption('mode', 'ask');
+      await wait(30);
+      eq([(await t.conv.deniedReviews()).length, t.part.pageCommands().some((c) => c.name === 'approve')], [1, false],
+        'outside Approve for me mode the page is not given /approve, though Codex has denied an action');
+      const before = t.changes();
+      await t.conv.setOption('mode', 'auto-review');
       await until(() => t.part.pageCommands().some((c) => c.name === 'approve'));
-      eq([t.part.pageCommands().find((c) => c.name === 'approve'), t.changes() > 0], [{ name: 'approve', description: 'Approve a recent auto-review denial', icon: 'shield' }, true],
-        'the page is given /approve once Codex has denied an action');
+      eq([t.part.pageCommands().find((c) => c.name === 'approve'), t.changes() > before], [{ name: 'approve', description: 'Approve a recent auto-review denial', icon: 'shield' }, true],
+        'in Approve for me mode the page is given /approve once Codex has denied an action');
       await t.part.run('approve');
       const list = t.last('codexDenials');
       eq(list && list.denials.map((d) => [d.reviewId, d.action, d.rationale]), [['rv-no', "/bin/bash -lc 'rm -rf /var/tmp/ledger-cache'", 'Deleting files outside the workspace was not asked for.']],
         '/approve lists the denied action and why');
       t.part.onMessage({ type: 'codexApproveDenied', reviewId: 'rv-no' });
-      await until(() => t.evs.some((e) => e.type === 'other' && e.kind === 'autoReviewApproval'));
-      eq([sent('thread/approveGuardianDeniedAction').map((p) => [p.threadId, p.event.id]), t.evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewApproval').map((e) => e.title)],
-        [[[t.conv.id, 'rv-no']], ['Approval recorded']], 'picking it asks Codex to approve it for a retry, and the conversation says the approval was recorded');
+      await until(() => t.last('codexApproveDone'));
+      eq([sent('thread/approveGuardianDeniedAction').map((p) => [p.threadId, p.event.id]), t.last('codexApproveDone'),
+        t.evs.some((e) => e.type === 'other' && e.kind === 'autoReviewApproval')],
+        [[[t.conv.id, 'rv-no']], { type: 'codexApproveDone', reviewId: 'rv-no', ok: true, text: 'Approval recorded' }, false],
+        'picking it asks Codex to approve it for a retry, the page is told to say Approval recorded in a toast, and no row is added to the conversation');
       await until(() => !t.part.pageCommands().some((c) => c.name === 'approve'));
       eq(t.part.pageCommands().some((c) => c.name === 'approve'), false, 'and /approve is gone with nothing left to approve');
+      t.page.length = 0;
+      t.part.onMessage({ type: 'codexApproveDenied', reviewId: 'rv-gone' });
+      await until(() => t.last('codexApproveDone'));
+      eq([t.last('codexApproveDone'), t.page.filter((m) => m.type === 'note')], [{ type: 'codexApproveDone', reviewId: 'rv-gone', ok: false, text: 'Could not record auto-review approval' }, []],
+        'one Codex cannot approve is said in a toast of Codex\'s words alone, with no reason and no note');
       t.done();
     });
 
@@ -159,7 +172,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       t.part.onMessage({ type: 'codexStopAll' });
       await until(() => t.last('codexStopAllDone'));
       eq(t.last('codexStopAllDone'), { type: 'codexStopAllDone', ok: false, said: 'This Codex cannot stop the commands it left running.' },
-        'a Codex that cannot stop them says why, which the page puts after "Unable to stop background terminals"');
+        'a Codex that cannot stop them says why, which goes into the log while the page says "Unable to stop background terminals"');
       await t.inner._server.request('test/stopNoClean', { on: false });
       await t.conv.stopAllBackground();
       t.done();

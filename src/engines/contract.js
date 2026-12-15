@@ -23,6 +23,11 @@
  *   onDidChangeSettings(fn)    optional (Codex's and Claude Code's): { dispose }; fn() after the user changes one of the
  *                              engine's own settings (codexSettings(), claudeSettings()), so that an engine in the
  *                              conversation host is configured again
+ *   codexSettings()            optional (Codex's): chat/src/host/codex-settings.js lists its fields. Among them, beside
+ *                              wakeUps: wakeUpsOff, while wakeUps is false, why: 'restricted' | 'switch' |
+ *                              'mode:<the token mode's label>' (Show Status words its NOT SENT from it); and trusted,
+ *                              false while the window's workspace is not trusted, when no skill list is written for
+ *                              skill search (src/engines/codex/skill-list.js)
  *   claudeSettings()           optional (Claude Code's): the window's settings for its conversations, read anew on each
  *                              call (chat/src/host/claude-settings.js): { detachedEndNotices, initialPermissionMode,
  *                              allowDangerouslySkipPermissions, thinkingLevel, promptSuggestions }. `initialPermissionMode` is the mode a new
@@ -87,13 +92,16 @@
  *                                unseen     true while Codex holds the conversation as marked unread
  *                                goal       its Goal, the objective cut to 240 characters, when it has one; a row listed
  *                                           for the first time waits a little for it
- *                                hover      lines for the row's hover, at most 6 of at most 200 characters, each saying
- *                                           what still runs for it: "A sub-agent is still running:", "A background
- *                                           command is still running:", "A command it detached is still running:" or
- *                                           "A codex exec it started is still running:", then its name or the first
- *                                           line of its command
- *                                leftRunning  { detached, codexExec }, for one not open in this window: how many
- *                                           commands it detached and `codex exec` runs it started still run
+ *                                hover      lines for the row's hover, at most 6 of at most 200 characters, one for
+ *                                           each kind of thing that still runs for it: "A
+ *                                           sub-agent is still running", "A background command is still running", "A
+ *                                           command it detached is still running", "A codex exec it started is still
+ *                                           running", "A claude -p worker it started is still running", "A claude --bg
+ *                                           session it started is still busy"
+ *                                leftRunning  { detached, codexExec, workers, sessions, commands }, for one not open
+ *                                           in this window: how many commands it detached, `codex exec` runs, `claude
+ *                                           -p` workers and `claude --bg` sessions it started still run, and commands
+ *                                           another Codex process still runs for it
  *                                named      true once Codex has named it, from its first message or by a rename;
  *                                           without it the title is the start of its first message
  *                                namedAt    when Codex last named it, epoch milliseconds: the time of its line in
@@ -120,7 +128,8 @@
  *                              Codex's own page refuses it (src/engines/codex/no-folder.js): its id has the shape of
  *                              Codex's, its cwd is '', its sendBlocked() says why, and session() opens it again as it
  *                              was, still refusing, after the engine restarts (as adding the window's first folder
- *                              restarts the extension host).
+ *                              restarts the extension host). Codex's also takes `memories` ({ useMemories,
+ *                              generateMemories }, the /memories dialog's switches), which its thread/start carries.
  *   session(id, { cwd, folders })   Promise of a Conversation for an existing conversation id. `folders`, the
  *                              opening window's, are where Codex's goes on when the folder it was recorded in is gone
  *                              (src/engines/codex/missing-cwd.js), also for one already open; the others ignore them.
@@ -145,13 +154,14 @@
  *   renameSession(id, title), deleteSession(id), forkSession(id), userMessages(id)   optional, with canRename(),
  *                              canFork() saying whether they work. Codex's renameSession rejects with an EngineError
  *                              'unsupported' for a conversation Codex keeps no record of to hold the name (one started
- *                              as ephemeral).
+ *                              as ephemeral). Codex's deleteSession resolves with { children }, the ids of the
+ *                              subagents deleted with it, and refuses one whose subagent is open or running.
  *   keepSupervisorChoice(id, { model, effort })   optional: keeps the model and effort a supervisor chose for a
  *                              conversation no window shows, for whichever window opens it next to set (Codex's also
  *                              sets it at once on one open in this window); true, or a Promise of it (Claude Code's and
  *                              Codex's), once kept, false for an id that is not one of the engine's conversations (or,
  *                              for Codex, with no storage folder or nothing chosen). All three engines have it.
- *   goalOf(id), setGoal(id, { objective?, status?, tokenBudget? }), pauseGoal(id), resumeGoal(id), clearGoal(id)
+ *   goalOf(id), setGoal(id, { objective?, status?, tokenBudget?, edit? }), pauseGoal(id), resumeGoal(id), clearGoal(id)
  *                              optional (Codex, src/engines/codex/goals.js): the conversation's Goal. goalOf Promise of
  *                              it read anew, or null when it has none; setGoal, pauseGoal (to 'paused') and resumeGoal
  *                              (to 'active') Promise of the Goal after the change; clearGoal Promise of whether there
@@ -159,7 +169,9 @@
  *                              `elsewhere` error; a Codex without goals, or a status or token budget Codex does not
  *                              take, with 'unsupported', as does resumeGoal (or setGoal to 'active') on a goal that
  *                              spent its token budget, which Codex keeps stopped. setGoal with an objective that leaves
- *                              the goal active gives the conversation, when it is open here, a userMessage with `goal`.
+ *                              the goal active gives the conversation, when it is open here, a userMessage with `goal`,
+ *                              unless `edit` says the user edited the goal. A "/goal <objective>" message is given and
+ *                              read back as a userMessage of the objective with `goal`.
  *   markSeen(ids, seen)        optional (Codex): writes the session list's read mark into Codex's own read receipt,
  *                              read unless `seen` is false and unread then, so that Codex's app agrees with the list;
  *                              Promise of [{ sessionId, outcome: 'done' | 'skipped' | 'failed', reason }], 'skipped' for
@@ -186,8 +198,9 @@
  *   statusRows(opts)           optional (Codex, src/engines/codex/status.js): Promise of the lines for Show Status, each
  *                              starting with what it is about: the program, each channel's app-server, the work plan
  *                              plugin, then the lines of the engine's other parts. It starts nothing unless opts.start
- *                              is true, which starts the default channel's app-server first. Called as a method of the
- *                              engine.
+ *                              is true, which starts the default channel's app-server first; opts.python (findPython's
+ *                              answer, null for none) is the Python the plugin's copy is checked against, found anew when
+ *                              not given. Called as a method of the engine.
  *   protocolCheck()            optional (Codex): { checked, channels: [{ channel, version, checked }] }, `checked` the
  *                              Codex version its protocol was checked against, and for each app-server started the
  *                              version it reported ('' when it said none) and whether that is the checked one
@@ -253,7 +266,8 @@
  *                              conflictedPaths, output }, the paths relative to `root`
  *   rewindCheck(id, messageId, opts)   optional (Codex's): whether rewindStage with the same options would put the
  *                              files back, changing nothing: resolves { ok, why, files }, `why` '' when ok, else one of
- *                              'running', 'notGitRepo', 'outsideRepo', 'tooLarge', 'unknownChange', 'noTurn'. Codex's
+ *                              'running' (not for a card's Undo, mode 'code' with scope 'turn', which goes on while a
+ *                              turn runs), 'notGitRepo', 'outsideRepo', 'tooLarge', 'unknownChange', 'noTurn'. Codex's
  *                              forkBefore rejects opts.code with 'unsupported': the new conversation works in the same
  *                              folder as this one
  *   accountInfo(sessionId)     optional: the engine's part of the session list's Account & usage section, returned at
@@ -286,7 +300,9 @@
  *     skillList(o)             { skills: [{ name, displayName, description, longDescription, path, scope, pluginId,
  *                              source: { kind: 'builtIn' | 'plugin' | 'project' | 'admin' | 'local', label }, mention }],
  *                              errors: [{ path, message }] }: the skills Codex has on, for `$` in the message box;
- *                              `mention` is { kind: 'skill', name, path }. o.forceReload makes Codex look again.
+ *                              `mention` is { kind: 'skill', name, path }. o.forceReload makes Codex look again; o.all
+ *                              gives the skills Codex has off too, each skill having `enabled`.
+ *     setSkillEnabled({ path, enabled, ...o })   { effectiveEnabled }: skills/config/write, a 'skills' change
  *     mcpServers(o)            { servers: [{ name, enabled, configured, listed, pluginId, transport, command, args, url,
  *                              authStatus, status, startup, tools: [{ name, title, description }], toolsError,
  *                              serverInfo }] }: config.toml's servers with those plugins bring, `status` the state the
@@ -295,8 +311,15 @@
  *                              the app-server has not loaded (one started with no folder has none) has the window's
  *                              servers, with no state of its own. A server that fails to start for a conversation gives
  *                              that conversation no event, as on Codex's page: these lists (`startup`) are where it
- *                              shows.
+ *                              shows. Each server also has `config`, config.toml's entry as it is (env and headers
+ *                              included, null for one not configured), for the edit form of Codex's settings page.
  *     setMcpServerEnabled({ name, enabled, ...o })   { filePath, status }
+ *     writeMcpServer({ name, value, previous?, changedFields?, ...o })   { filePath, status }: writes server `name`'s entry
+ *                              as Codex's MCP form does, whole when it is new (no `previous`) or removed (`value` null),
+ *                              else field by field
+ *     loginMcpServer({ name, clientRegistration?, ...o })   { authorizationUrl, loginId }: Codex's page's Authenticate,
+ *                              the address for the caller to open; the end comes as a 'mcpServers' change with `login`
+ *     reloadMcpServers(o)      {}: config/mcpServer/reload, the settings page's Restart extension; a 'mcpServers' change
  *     hookList(o)              { hooks: [{ key, eventName, handlerType, command, server, tool, matcher, source,
  *                              sourcePath, pluginId, enabled, trustStatus: 'managed' | 'untrusted' | 'trusted' |
  *                              'modified', currentHash, isManaged, timeoutSec, statusMessage }], errors, warnings }
@@ -304,9 +327,20 @@
  *                              hook's currentHash and trusts it, so that it runs outside the sandbox: only once the user
  *                              said yes to that
  *     pluginList(o)            { plugins: [{ id, name, displayName, description, marketplace, marketplacePath,
- *                              installed, enabled, version, source, ours, mention }], errors }: `mention`, { kind:
- *                              'plugin', name, path: 'plugin://<id>' }, for an installed plugin that loads, else null
+ *                              installed, enabled, version, source, ours, mention, icon }], errors }: `mention`, { kind:
+ *                              'plugin', name, path: 'plugin://<id>' }, for an installed plugin that loads, else null;
+ *                              `icon` { path, url } of the plugin's own icon, or null. Also `featureEnabled` (Codex's
+ *                              plugins feature, on when not listed) and `marketplaces` [{ name, displayName, path,
+ *                              pluginCount, configured, git, builtIn }] as Codex's Marketplace tab lists them
  *     setPluginEnabled({ id, enabled, ...o })   { filePath, status }
+ *     installCodexPlugin({ pluginName, marketplacePath?, remoteMarketplaceName?, ...o })   { appsNeedingAuth, authPolicy },
+ *     uninstallCodexPlugin({ id, ...o })   {}, addMarketplace({ source, refName?, sparsePaths?, ...o }),
+ *     removeMarketplace({ name, ...o }), upgradeMarketplace({ name?, ...o })   { selectedMarketplaces, upgradedRoots,
+ *                              errors }: Codex's plugin/install, plugin/uninstall and marketplace/ requests, each a
+ *                              'plugins' change
+ *     appList(o)               { apps: [{ id, name, description, developer, mention }] }: the apps (connectors) the
+ *                              conversation can use, for `$` after the skills (app/list, those accessible and enabled);
+ *                              `mention` is { kind: 'app', name, path: 'app://<id>' }, which send() takes as the others
  *     personalization(o)       { instructions: { path, exists, contents, hasOverride, overridePath }, memories:
  *                              { available: false } | { available: true, enabled, featureEnabled, generate, use,
  *                              fromToolAssisted, consolidatedThreads, ready } }: <CODEX_HOME>/AGENTS.md and Codex's
@@ -315,19 +349,31 @@
  *     saveInstructions({ contents, ...o })   { path }: writes <CODEX_HOME>/AGENTS.md
  *     setMemories({ enabled?, fromToolAssisted?, ...o })   the memories part after the change
  *     resetMemories(o)         {}: deletes every memory Codex keeps for the CODEX_HOME; only once the user said yes
- *     configFile({ create?, ...o })   { path, exists, created }: <CODEX_HOME>/config.toml, made empty with create
+ *     configFile({ create?, ...o })   { path, exists, created, warnings: [{ summary, details, path, range }] }:
+ *                              <CODEX_HOME>/config.toml, made empty with create, and the configWarning notifications the
+ *                              channel's app-server sent, one for each summary and file, the last 20
  *     signOut(o)               {}: signs the channel's Codex out of its account; only once the user said yes. Account &
  *                              usage changes with the account/updated that follows.
  *     feedbackKinds()          [{ id, label }], the six kinds of Codex's Share feedback dialog
  *     sendFeedback({ sessionId, classification, reason, includeLogs })   { feedbackId }: sends the report, the
- *                              conversation and, with includeLogs, Codex's logs to OpenAI; only once the user said yes
+ *                              conversation, the extension's version (tags.app_version) and, with includeLogs, Codex's
+ *                              logs to OpenAI; only once the user said yes
  *     saveFeedback({ sessionId, classification, reason, includeLogs, savePath })   { savedPath, feedbackId }: the same
  *                              report kept in a ZIP file at `savePath` (absolute, not there yet), sent nowhere
- *     statusInfo(sessionId)    { sessionId, threadIds, channel, context: { used, window, percentLeft } | null, limits:
- *                              [{ limitId, limitName, section, windowMins, label, usedPercent, remainingPercent,
- *                              resetsAt }], reached, spendCapReached, why }: what Codex's /status shows; `section` heads
- *                              another limit's windows, `resetsAt` is epoch milliseconds (0 when Codex gave none), `why`
- *                              says why there are no limits
+ *     statusInfo(sessionId, { model? })   { sessionId, threadIds, channel, context: { used, window, percentLeft } | null,
+ *                              limits: [{ limitId, limitName, section, windowMins, label, usedPercent, remainingPercent,
+ *                              resetsAt }], alert: { severity: 'warning' | 'blocked', usedPercent, remainingPercent,
+ *                              windowMins, window, resetsAt } | null, reached, spendCapReached, rateLimitUpsell, why }:
+ *                              what Codex's /status shows: the main limit's windows with a length and those of the limit
+ *                              named for the conversation's model (or `model`); `section` heads that limit's windows,
+ *                              `resetsAt` is epoch milliseconds (0 when Codex gave none), `alert` the window nearly used
+ *                              up, `why` says why there are no limits
+ *     authState(o)             { channel, authMethod: 'chatgpt' | 'apikey' | 'personalAccessToken' | 'amazonBedrock' |
+ *                              'gcp' | null, openAIAuth, requiresAuth, email, planType, planName, workspace, userId }: how
+ *                              the channel is signed in, as Codex's page tells its menus; changes come as
+ *                              onDidChangeAccountInfo
+ *     rateLimitUpsell(o)       { channel, upsell }: the usage banner the ChatGPT backend gave with the last reading of the
+ *                              limits, its keys as Codex gives them, or null
  *     usageAndBilling(o | sessionId)   what Codex's Usage & billing settings show of the account: { channel, signIn:
  *                              { kind: '' | 'chatgpt' | 'apiKey' | 'amazonBedrock' | 'gcp', email, plan, planName,
  *                              workspace, required }, limits (as statusInfo's), reached, spendCapReached, usageAllowed,
@@ -337,28 +383,32 @@
  *                              tokens: { today, lifetime, peakDaily, currentStreakDays, longestStreakDays, daily: [{ date,
  *                              tokens }] } | null, links: [{ id: 'plans', label, url }] for a personal plan, why }; `why`
  *                              says why there is no usage of a ChatGPT plan ('' when there is), and times are epoch
- *                              milliseconds
+ *                              milliseconds; also `rateLimitUpsell` as rateLimitUpsell()'s, and `limits` every window of every
+ *                              limit
  *     useLimitReset({ sessionId?, channel?, creditId?, idempotencyKey? })   { outcome: 'reset' | 'nothingToReset' |
  *                              'noCredit' | 'alreadyRedeemed' }: spends one of the account's usage resets (the one named,
  *                              else the next); only once the user confirmed, and with the same idempotencyKey to retry
  *                              that one attempt
- *     serviceTiers(o)          { available, model, tiers: [{ id, name, description }], selected, saved, defaultTier,
+ *     serviceTiers(o)          { available, model, tiers: [{ id, name, description, kind }], selected, saved, defaultTier,
  *                              profile }: the speeds Codex offers the model (the conversation's, or `o.model`, a
- *                              '[codex/]<id>' of model/list, such as the one a new conversation would run), `selected` the
- *                              one in use (null for standard speed); `available` is false but for a ChatGPT or Amazon
- *                              Bedrock sign-in
+ *                              '[codex/]<id>' of model/list, such as the one a new conversation would run), named as
+ *                              Codex's page names them (`kind` 'fast', 'ultrafast' or null), without those the account's
+ *                              requirements turn off, `selected` the one in use (null for standard speed); `available` is
+ *                              false but for a ChatGPT, personal access token or Amazon Bedrock sign-in
  *     setServiceTier({ sessionId?, channel?, tier })   { filePath, status, tier, threads }: writes config.toml's
  *                              service_tier (`tier` an id, or null for standard speed) and gives it to the channel's open
  *                              conversations, listed in `threads`, for their next turns
  *     persistentModels(o)      { models: [{ id, model, displayName, current }] }: the models that take the "persistent"
- *                              effort (Codex's Persistent mode), `current` for the conversation's own
+ *                              effort (Codex's Persistent mode), `current` for the conversation's own; none for a model
+ *                              provider that takes no OpenAI sign-in or for a ChatGPT sign-in, as Codex's page offers it
  *     modelUpgrade({ sessionId?, channel?, model? })   null, or what a retiring model's banner says: { model, modelName,
  *                              replacement: { id, model, displayName, defaultReasoningEffort, efforts }, retirementAt
  *                              (epoch milliseconds) | null, hasRetired, upgradeCopy, modelLink, migrationMarkdown }; only
- *                              when the replacement is a model the account can use
+ *                              for a ChatGPT sign-in, and when the replacement is a model the account can use
  *     onDidChangeCodexSettings(fn)   { dispose }; fn({ what, channel, ... }), `what` 'skills' (Codex says its skills
  *                              changed), 'mcpServers' (a server started or failed, with name, status, error, threadId,
- *                              or one was switched), 'serviceTier' (with `tier`, after setServiceTier, or with `threadId`
+ *                              or one was switched or written, or its sign-in ended, with `login` { success, error,
+ *                              loginId }), 'serviceTier' (with `tier`, after setServiceTier, or with `threadId`
  *                              and `tier` when another client changed a conversation's speed), or 'hooks', 'plugins',
  *                              'memories', 'instructions', 'account' after one of the writes above
  *   A write that another layer of Codex's configuration overrides rejects, saying so.
@@ -486,6 +536,8 @@
  *   { kind: 'notStarted', message: string } |
  *   { kind: 'exited', message: string }
  * )} ProviderError
+ * Codex's error of a turn that failed in a way its panel offers to resume carries `resumable: true`, live and replayed.
+ * Codex's error of a turn that failed because the server was overloaded or out of capacity carries `busy: true`.
  * 'usageLimit' is a turn stopped at the account's usage limit: its message is the whole line the page shows, with no
  * label in front, and the page's notice of it is information (level 'info'), as Codex's page tells of it, carrying
  * `errorKind: 'usageLimit'` (chat/src/ui/view-model.js).
@@ -511,14 +563,23 @@
  *   heading?: string,
  *   title?: string,
  *   url?: string,
+ *   destinationUrl?: string,
+ *   paths?: string[],
+ *   toolName?: string,
+ *   riskLevel?: string,
+ *   subtitle?: string,
+ *   params?: Array<{ name: string, label: string, value: any }>,
  *   question?: string,
  *   questionClassic?: string,
  *   query?: string,
  *   allowedDomains?: string[],
  *   blockedDomains?: string[],
  *   host?: string,
- *   outsideSandbox?: true
+ *   outsideSandbox?: true,
+ *   files?: Array<{ path: string, movePath?: string, kind: 'add' | 'delete' | 'update', added: number, removed: number, tooLarge?: true, patch?: string }>
  * }} PermissionRequest
+ * Codex's approval to edit files lists each file in `files`: its lines added and removed, and its git-style diff in `patch`
+ * unless it is past the preview limit (`tooLarge`).
  * `other` is any permission outside the four, such as fetching a web page or starting a subagent: `summary` names it and
  * `detail` carries its input.
  * `allowSession`, from Claude Code, says what the allowSession decision grants: `label` one line without a verb, such as
@@ -535,11 +596,18 @@
  * `choices`, from Codex, are the answers it offers, in its order, for a page to draw in place of the three decisions:
  * `id` is what respondPermission() takes in place of a decision, `label` the answer in words, `description` a line more
  * for its hover, such as that Codex keeps the rule in its own settings. A file change has four: accept,
- * acceptForSession, decline (Codex carries on) and cancel (the turn stops). A command has those Codex lists, when it
- * lists them, and else the same four, with each rule Codex proposes between acceptForSession and decline, a rule being
- * that later commands starting the same way run without asking, or that a host is always allowed or blocked. A request
- * for permissions (network access, folders to read or write) has three: allowOnce, allowSession and deny. Without
- * `choices`, the three decisions are all there is.
+ * acceptForSession, decline (Codex carries on) and cancel (the turn stops). A command has accept, a rule for the
+ * commands that start the same way when Codex proposes one that fits on a line (acceptWithExecpolicyAmendment), decline
+ * and cancel; a command that asks for network access has accept, acceptForSession, Always allow for the first host rule
+ * Codex proposes that allows one (applyNetworkPolicyAmendment:allow:<host>), decline and cancel. Both go by the kind of
+ * request as Codex's panel does, not by the decisions Codex lists. A request for permissions (network access, folders
+ * to read or write) has three: allowOnce, allowSession and deny. Without `choices`, the three decisions are all there
+ * is. Codex's `destinationUrl` is the web address a network approval asks to connect to (`<protocol>://<host>`, for
+ * http and https only), which `title` names; its `paths` are the paths a permissions request names in `title`, in that
+ * order, for a page to draw them. An MCP tool's call gives `riskLevel` (Codex's 'low' or 'high'), `subtitle` (Codex's
+ * line under the question), `params` (the call's parameters, each { name, label, value }, `value` as Codex gives it)
+ * and, for a connector's tool, `toolName`, the tool's name in `title` ("Allow <connector> to run <tool> tool?"), which
+ * Codex's panel sets in bold.
  * `heading` and `title`, from Codex, are what its own panel shows: `heading` the card's top line (Terminal, Internet
  * access, Edit files, Permissions), `title` the question the card asks, which a page shows in place of its own "Allow
  * <tool>?". A command's `title` is the reason Codex gave for it when it gave one, and is then the same as `detail`.
@@ -551,7 +619,8 @@
  * searches and `blockedDomains` those it leaves out; `host` the host SandboxNetworkAccess connects to. `outsideSandbox`
  * marks a command the model asks to run outside the sandbox.
  * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
- * in the browser before it answers with the choice that opens it.
+ * in the browser before it answers with the choice that opens it. Such a request names no tool (`tool` ''), and the
+ * conversation waits for it with waitingKind 'choice'.
  * `plan`, from Claude Code, marks a request to accept a plan (an ExitPlanMode call): the plan's Markdown, '' when the
  * call brought none, with `path` the file the program keeps it in. `summary` is then the question Claude Code's plan
  * card asks ("Accept this plan?", "Exit plan mode?" without a plan), and `choices` its answers, also taken by
@@ -585,6 +654,9 @@
  *                    `goal: true` (Codex) marks the objective of a goal the user set with words of its own,
  *                    sent when the goal is set and before the turn Codex starts toward it, which Codex's page marks
  *                    "Sent as goal"; Codex does not record it, so a replay has no such message.
+ *                    A Codex subagent's report, its last answer when a wait call finds it completed, is a synthetic
+ *                    userMessage of `origin` 'subagent-report', `from` the subagent's name as its subagent events name
+ *                    it and `fromTool` the call that spawned it, once per completion, live and replayed.
  *   goal             (Codex) the conversation's goal changed: `goal` is the Goal, or null once it is cleared. When the
  *                    model marks the goal complete, the event carries `achieved`, an Achievement, and the goal is then
  *                    cleared, as Codex's panel clears it; the page writes "Goal achieved in <time>" under the turn it
@@ -599,20 +671,23 @@
  *                    `permissionSettled.backToPlan`, from Claude Code, says that a plan the user kept planning on
  *                    brought the conversation back to plan mode, which a page may tell a screen reader.
  *   usage            when the agent reports `contextWindow`, the share in use can be shown before the model list knows
- *                    the window. Codex also gives `reasoning`, the part of the last call's output spent reasoning;
+ *                    the window. Codex also gives `lastTotal`, the last call's whole token count, its output too, from
+ *                    which Codex's page reckons the context share /compact names; `reasoning`, the part of the last call's output spent reasoning;
  *                    `totals`, the conversation's tokens so far; and `compactAt`, the tokens in context at which the
  *                    agent compacts, with `compactSource` 'limit' when config.toml's model_auto_compact_token_limit sets
  *                    it and 'window' when it is the share of the model's window Codex compacts at. After a compaction,
  *                    `contextUsed` is the compacted context.
  *                    Codex's `contextWindowFrom` says where the window came from: { kind: 'setting' | 'config' |
- *                    'default', value, asked?, file? }, `value` the whole window, `asked` the value set when Codex cut it
- *                    to the model's limit, and `file` the config.toml that set it, when known. A replayed turn's usage
+ *                    'default', value, asked?, most?, file? }, `value` the whole window, `asked` the value set when Codex
+ *                    cut it to the model's limit (with `most` true), and `file` the config.toml that set it, when known. A replayed turn's usage
  *                    has none. `model`, where the agent gives it, is the model the call came from (Claude Code's with its
  *                    [1m] mark, named as turnStart's `modelId`). A Claude Code usage may also come outside any turn,
  *                    with the newest reply's context and the window learned after that reply, which gives it its share.
  *                    Claude Code's `fast` is true when the reply was made in fast mode, and absent otherwise or when it
  *                    is not known.
- *   toolCall         Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool
+ *   toolCall         Codex's file change (apply_patch) gives `input.offset`, the line its first file opens at: the first
+ *                    line it added, else the first it removed, else 1, as Codex's page opens it from the row.
+ *                    Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
  *   toolResult       Claude Code's `outcome` says what the user's answer did to the call: 'declined' (denied),
@@ -625,6 +700,10 @@
  *                    Claude Code's Edit and MultiEdit give `display.patch`, { path, rows: [{ k, t, o?, n? }], added,
  *                    removed, more? }: the lines changed (`k` ' ', '-' or '+'), numbered in the old file (`o`) and the new
  *                    (`n`), { k: '@', t: '' } between two runs; a declined edit and an older transcript give none.
+ *                    A Codex command gives `display.durationMs` and `display.processId`, how long it ran and its process
+ *                    as Codex gives them (null when not). A Codex MCP call that did not fail gives `display.mcp`,
+ *                    { content: its result's content blocks as the tool gave them, a block too large marked
+ *                    `truncated`, structuredContent? }, for a page to draw each kind of block its own way.
  *                    A Codex command gives `display.exitCode`, its exit code (null when none), by which a page folds the
  *                    runs of a command that ended with 0; a declined one's `content` ends with the line "The command was
  *                    declined.", by which a page names it Declined. Its toolCall's `input.commandActions` are what Codex
@@ -637,10 +716,19 @@
  *                    [{ kind: 'warning' | 'stop' | 'feedback' | 'context' | 'error', text }], durationMs }]; a replayed one
  *                    has none, as Codex keeps no hook runs. Codex's turnEnd, live and replayed, carries `durationMs`, how
  *                    long the turn took as Codex measured it, for the time a "Worked for" line says, when Codex gives it.
+ *                    Codex's live turnEnd also carries, when the turn has them, what Codex's panel lists beside the
+ *                    reply: `autoReviewStats` { acceptedCount, rejectedCount, totalDurationMs, commands: [{ command,
+ *                    decision: 'accepted' | 'rejected', durationMs, rationale }] }, `memoryCitations` [{ path, lineStart,
+ *                    lineEnd, note }] and `skills` [{ name, path }] (the skills the turn used, by folder). A replayed
+ *                    turnEnd carries the `memoryCitations` its replies keep, and the `autoReviewStats` of a turn this
+ *                    process saw end: Codex keeps no reviews in the history, so one from before has none.
  *                    A turn that ran names itself (`turnId`); the turnEnd a refused send resolves with has '', and only
  *                    the first is a turn's end to the conversation host's supervisor notices (src/supervisors/turn-ends.js).
  *                    Claude Code's turnEnd carries `effort`, the effort its reply ran at, when the program says it.
- *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
+ *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started. Codex's
+ *                    says which reconnect of how many as its page reads them from the message (`attempt`,
+ *                    `maxAttempts`, null when the message says none), `serverBusy` when the server is overloaded or out
+ *                    of capacity, Codex's own `message` and `details`, and `errorInfo`, its error kind as given.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
  *   compaction       the agent compacting the conversation: 'running', then 'completed' with the summary it wrote,
@@ -654,7 +742,9 @@
  *                    conversation that started it. `noLine`: an end the agent's own page draws no line for (Codex: a
  *                    subagent a stop interrupted once its parent's turn was over, which Codex reports no item of;
  *                    src/engines/codex/subagent-stop.js), so the subagent's line keeps its words while it counts as
- *                    ended. Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
+ *                    ended. Codex's `status` is also 'interrupted' or 'unavailable' (one Codex cannot find), each an end,
+ *                    and one with `sent: true` and no status is a message the conversation sent the subagent (to the
+ *                    parent when `title` is ''), which leaves its state as it was. Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
  *                    path of its own transcript, `model`, the model it runs on, `startedAt`, when its call was made, and
  *                    `at`, when the message the event comes from was written, live and replayed.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
@@ -662,10 +752,17 @@
  *                    enums, arrays of enums, numbers, integers or booleans. A string may offer its answers as `oneOf`,
  *                    each { const, title, description? }, in place of `enum`. A property named `<key>_custom` is the
  *                    free answer of property `<key>` ("No, and tell Codex what to do differently" in Codex's): it is
- *                    not required, and the answer gives it only when none of `<key>`'s answers was picked. A question from a replay comes settled:
+ *                    not required, and the answer gives it only when none of `<key>`'s answers was picked. Codex's
+ *                    model's questions (requestUserInput) require none: each may be skipped, its answer left empty. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content. Codex's `blocking: false`
  *                    marks one the agent answers by itself when nobody does, after `autoResolveMs` when it says; the
- *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`. A
+ *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`; a
+ *                    Codex `permission` with `blocking: false` (an MCP approval or a page to open with a countdown) is
+ *                    declined so when `autoResolveMs` has passed, its `permissionSettled` carrying `timedOut: true`. A
+ *                    Codex's `source` says which request a question came from: 'requestUserInput' (the model asking,
+ *                    an MCP tool's approval among them) or 'elicitation' (an MCP server's form). One from
+ *                    requestUserInput that waits for the user, answered with respondQuestion's cancel (Codex's panel's
+ *                    × and Esc), stops the turn as a stop does; decline answers it with nothing. A
  *                    `questionSettled` may carry the `answer` given, by property, for the page to write it again when
  *                    the conversation is opened anew (Codex's for the model's questions). Its `approval` marks one asking to approve an MCP tool's
  *                    call, `tool` named as Codex's hooks name it (`mcp__<server>__<tool>`) when Codex says which; the
@@ -710,7 +807,13 @@
  *                    sent no such row for ends with the one a replay gives it. Codex's `kind` 'agentMessage' with `detail.questions`, [{ id, title,
  *                    options }] (`id` 'q0', 'q1'... by position, `options` the answers it offers, [] for a free one), is
  *                    a reply's questions for the user; when the reply's text is only those questions, no `text` event
- *                    comes for it. Codex's `kind` 'cwdMissing' says the conversation's working folder is gone: `title`
+ *                    comes for it. Codex's `kind` 'item/autoApprovalReview/started' and '…/completed' is one automatic
+ *                    review's row: beside `title` and `text` it gives its parts as Codex's panel shows them, `action`
+ *                    (what the action was), `verdict` (how the review went), `explain` (the reviewer's rationale, or
+ *                    the outcome's sentence), `command` (the command reviewed) and, for a denied command or file
+ *                    change, whose title is "Command declined by auto-review: …" or "File change declined by
+ *                    auto-review: …", `authorization` (why it needs the user). Its kinds 'cyberPolicy', 'bioPolicy',
+ *                    'misalignmentPolicyViolation' and 'tooManyDenials' are a turn stopped for a safety reason. Codex's `kind` 'cwdMissing' says the conversation's working folder is gone: `title`
  *                    'Working folder changed', 'Working folder missing' or 'Current working directory missing', `text`
  *                    what Codex does now, `detail` { from, to, worktree } (`to` '' when it could not move on, with
  *                    `status` 'failed'), in a conversation's history where it happened and live once for an open one.
@@ -732,7 +835,8 @@
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true,
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event' } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string,
- *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string, goal?: true } |
+ *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string,
+ *     fromTool?: string, goal?: true } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number } |
@@ -740,24 +844,27 @@
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string },
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,
  *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string } |
- *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
- *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string, backToPlan?: true } |
- *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
+ *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string },
+ *     blocking?: false, autoResolveMs?: number } |
+ *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string, backToPlan?: true, timedOut?: true } |
+ *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string }, source?: 'requestUserInput' | 'elicitation',
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string }, server?: string, serverTitle?: string,
  *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |
  *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', timedOut?: true, answer?: object } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
  *     compactAt?: number, compactSource?: 'limit' | 'window',
- *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string }, model?: string, fast?: true } |
- *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number, effort?: string } |
+ *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, most?: true, file?: string }, model?: string, fast?: true } |
+ *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number, effort?: string,
+ *     autoReviewStats?: object, memoryCitations?: object[], skills?: Array<{ name: string, path: string }> } |
  *   { type: 'title', title: string } |
- *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
+ *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number, maxAttempts?: number | null, serverBusy?: boolean, message?: string,
+ *     details?: string, errorInfo?: any } |
  *   { type: 'options', options: ConfigOption[] } |
  *   { type: 'commands', commands: Array<{ name: string, description: string, aliases?: string[] }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,
  *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number } |
- *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent, noLine?: true,
+ *   { type: 'subagent', childId: string, title: string, status?: 'running' | 'done' | 'stopped' | 'failed' | 'interrupted' | 'unavailable', sent?: true, toolId?: string, error?: string, event?: AgentEvent, noLine?: true,
  *     tokens?: number, transcript?: string, model?: string, startedAt?: number, at?: number } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
  *     subagent?: { childId: string, title: string } } |
@@ -766,6 +873,8 @@
  *   { type: 'pending', items: PendingItem[] } |
  *   { type: 'queue', messageIds?: string[], items?: Array<{ id: string, text: string, attachments?: Attachment[], mine?: boolean }>, paused?: 'interrupted' } |
  *   { type: 'promptSuggestion', suggestion: string } |
+ *   { type: 'toast', level: 'info', text: string, at: number } |
+ *   { type: 'historyFailed', message: string, at: number } |
  *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', level?: string, at: number }
  * )} AgentEvent
  */
@@ -773,7 +882,8 @@
 /**
  * Something a conversation waits for after its turn: a timer or a scheduled wake-up (`until`, epoch milliseconds, when
  * it is due), a loop, a monitor, a goal, a background command or a subagent. `label` is what the user would call it.
- * @typedef {{ kind: 'timer' | 'loop' | 'monitor' | 'wakeUp' | 'goal' | 'command' | 'subagent', until?: number, label: string }} PendingItem
+ * Codex's wakeUp also carries its `prompt`, `firedAt` and `armed` (whether it will be sent), as Claude Code's timers do.
+ * @typedef {{ kind: 'timer' | 'loop' | 'monitor' | 'wakeUp' | 'goal' | 'command' | 'subagent', until?: number, label: string, prompt?: string, firedAt?: number, armed?: boolean }} PendingItem
  */
 
 /**
@@ -801,8 +911,10 @@
  * Something sent along with a message's text, as the chat page names it: an image, a file the agent reads itself,
  * or a selection. An image carries what the page draws it from, when the agent says: `path`, a file on the machine
  * the agent runs on (absolute, unless the agent was given a relative one), or `url`, the image itself as a data: URL,
- * or the web address it was sent as, which the page does not fetch. Codex's carry them live and replayed.
- * @typedef {{ kind: 'image' | 'file' | 'selection', name: string, path?: string, url?: string }} Attachment
+ * or the web address it was sent as, which the page does not fetch. Codex's carry them live and replayed. Codex's long
+ * paste is a 'paste' named by its start, and the first message of a Codex subagent that took over its parent's turns
+ * carries a 'parent-context' first, named "Parent chat" (src/engines/codex/subagent-open.js).
+ * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context', name: string, path?: string, url?: string }} Attachment
  */
 
 /**
@@ -813,7 +925,11 @@
 
 /**
  * A per-conversation setting the agent offers, such as OpenCode's mode (build / plan) or effort.
- * @typedef {{ id: string, name: string, value: string, values: Array<{ value: string, name: string, description?: string }> }} ConfigOption
+ * @typedef {{ id: string, name: string, value: string, values: Array<{ value: string, name: string, description?: string,
+ *   disabledBy?: 'requirements' | 'config', kind?: 'profile' | 'managed', autoReview?: true }> }} ConfigOption
+ * Codex's mode option lists its permission profiles (kind 'profile', value 'profile:<id>') and Managed (kind 'managed'),
+ * marks a choice its requirements or config.toml rule out with `disabledBy`, and Custom settings whose approvals Codex's
+ * reviewer gives with `autoReview` (src/engines/codex/permission-picks.js).
  */
 
 /**
@@ -835,7 +951,7 @@
  *                    files and selections under "# Files mentioned by the user:", then a long paste the page wrote
  *                    ("Pasted text.txt" in an attachments/<new id>/ folder, src/engines/codex/pasted.js) under "# Files
  *                    pasted by the user:", named by the start of its words; the userMessage's Attachment for such a
- *                    paste is a 'file' with that start as its name, live and replayed. The first message of a
+ *                    paste is a 'paste' with that start as its name, live and replayed. The first message of a
  *                    conversation Codex has not named names it before its turn starts, as Codex's page names one
  *                    (src/engines/codex/first-title.js: the words, then the start of each paste, one line of 60
  *                    characters at most), asked for before the turn starts without waiting for the answer: Codex keeps
@@ -890,6 +1006,9 @@
  *                    the conversation's Goal as last known (null before the first read, or without one), readGoal() is
  *                    a Promise of it read anew, onGoal(fn) calls fn(goal) each time it changes and returns a function
  *                    that stops it; the other four are the engine's calls of the same names for this conversation.
+ *   setShown         optional (Codex): setShown(shown), the conversation host telling the conversation whether a window
+ *                    is attached to it now (src/agent-host/host.js); a Codex conversation sends its wake-ups only while
+ *                    one is, and never told it takes one as attached.
  *   achievedGoal     optional (Codex): the Achievement of the goal achieved last while the conversation was open here,
  *                    null before one; setting a new goal keeps it, since the turn it labels is still there. Through the
  *                    conversation host it is a call, a Promise of the same.
@@ -925,7 +1044,8 @@
  *                    from the others. With { estimate: true }
  *                    the program counts without asking the model, sooner and less exactly.
  *   waitingKind      what a waiting conversation waits for: 'permission' a tool call's approval, 'question' an
- *                    answer, 'plan' (Claude Code) a plan to review, a permission request with `plan`.
+ *                    answer, 'plan' (Claude Code) a plan to review, a permission request with `plan`, 'choice' (Codex)
+ *                    a choice that lets no tool run, such as a page an MCP server asks the user to open.
  *   waitingInput     optional (Claude Code): while a permission prompt or a question waits, what the call is about: its
  *                    command, its file, its address or pattern, or the question asked; '' otherwise.
  *   queued, takeBack, sendNow, queueActions   optional (Claude Code): queued() gives the messages its program keeps
@@ -973,15 +1093,42 @@
  *                    its subagents' among them, its `codex exec`s going on); the conversation host calls it in place of
  *                    stopAllBackground() when its background conversations are stopped. Promise of { ok, said }, as
  *                    stopBackground's.
+ *   detached, stopDetached   optional (Codex): detached() resolves what the conversation left running outside the
+ *                    agent, { detached, runs, codexExec, workers, sessions }: its `claude -p` workers and the busy
+ *                    `claude --bg` sessions it launched among them (src/engines/codex/background.js); stopDetached(entry)
+ *                    stops one, by SIGTERM to its process group when it leads one, else to it, and a session (an entry
+ *                    with `job`) with `claude stop <job>`.
+ *   turnCommands     optional (Codex): the unified exec commands its running turn runs, [{ id, command, cwd, processId,
+ *                    startedMs }], for Show Status.
  *   deniedReviews, approveDenied   optional (Codex, among its remoteCalls): deniedReviews() lists the actions automatic
  *                    review denied in this conversation, the most recent first, [{ reviewId, action, rationale,
  *                    riskLevel, at }]; approveDenied(reviewId) records the user's approval of one, as Codex's panel's
  *                    /approve does: the model may retry it once, still through automatic review, and nothing runs by
- *                    itself. Promise of true, after an `other` row of kind autoReviewApproval; rejects for a review it
- *                    does not know.
+ *                    itself. It keeps the ten latest, as that panel lists them. Promise of true, with nothing added to
+ *                    the conversation (Codex's panel says so in a toast); rejects for a review it does not know or that
+ *                    Codex could not record.
+ *   resumeInterrupted, resumeTurn, resumable   optional (Codex, among its remoteCalls and remoteFields): a turn with
+ *                    no input, of trigger resume_interrupted_task or the `turnTrigger` given, as Codex's panel's
+ *                    Resume; Promise of its turnEnd, or null while a turn runs. resumable() says whether the last turn
+ *                    was stopped or failed with a turnEnd whose error has `resumable` true.
+ *   memories, setMemories, setMemoryMode   optional (Codex): the /memories dialog's switches { useMemories,
+ *                    generateMemories, started }; setMemoryMode('enabled' | 'disabled') sends thread/memoryMode/set,
+ *                    setMemories changes either, useMemories only before the first turn.
+ *   dismissNudge     optional (Codex): the suggestion of Approve for me was answered; until then the turns the engine
+ *                    starts on its own (wake-ups, notices) wait.
+ *   retrySafetyBuffered   optional (Codex): Retry of a reply Codex holds back for a safety check ({ turnId, model },
+ *                    model the row's detail.fasterModel): a running turn is stopped, taken back and sent again on
+ *                    `model` (turnTrigger safety_buffer_retry), one that ended only sets the next turn's model and
+ *                    effort; the effort is kept where `model` supports it, else 'low'. Promise as send()'s (null when
+ *                    only the settings changed); rejects when it cannot.
+ *   stopSubagents    optional (Codex): stops the turns its sub-agents still run, at any depth, as after a stop, and
+ *                    not its own. Promise; never rejects.
+ *   subagents        optional (Codex): Promise of its sub-agents' cards [{ id, title, dot, lastActiveMs, createdMs, role?,
+ *                    model?, linesAdded?, linesRemoved? }]: role (not 'default') and the model it was spawned with
+ *                    when known, and the lines its latest turn added and removed when there are some.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
- *   waitingKind: '' | 'permission' | 'question' | 'plan', waitingInput?: string, turnRunning?: boolean,
+ *   waitingKind: '' | 'permission' | 'question' | 'plan' | 'choice', waitingInput?: string, turnRunning?: boolean,
  *   lastUserAt: number, lastReplyAt: number,
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[],
@@ -1015,8 +1162,9 @@
  *   goal?(): Goal | null,
  *   readGoal?(): Promise<Goal | null>,
  *   onGoal?(fn: (goal: Goal | null) => void): () => void,
- *   setGoal?(wish: { objective?: string, status?: string, tokenBudget?: number | null }): Promise<Goal | null>,
+ *   setGoal?(wish: { objective?: string, status?: string, tokenBudget?: number | null, edit?: boolean }): Promise<Goal | null>,
  *   achievedGoal?(): Achievement | null | Promise<Achievement | null>,
+ *   setShown?(shown: boolean): void,
  *   pauseGoal?(): Promise<Goal | null>,
  *   resumeGoal?(): Promise<Goal | null>,
  *   clearGoal?(): Promise<boolean>,
@@ -1027,6 +1175,15 @@
  *   sendNow?(messageId: string): Promise<boolean>,
  *   queueActions?(): { takeBack: boolean, sendNow: boolean },
  *   sendBlocked?(): string,
+ *   resumeInterrupted?(): Promise<AgentEvent | null>,
+ *   resumeTurn?(o?: { turnTrigger?: string }): Promise<AgentEvent | null>,
+ *   resumable?(): boolean,
+ *   memories?(): { useMemories: boolean, generateMemories: boolean, started: boolean },
+ *   setMemories?(m: { useMemories?: boolean, generateMemories?: boolean }): Promise<boolean>,
+ *   setMemoryMode?(mode: 'enabled' | 'disabled'): Promise<void>,
+ *   dismissNudge?(): void,
+ *   retrySafetyBuffered?(o: { turnId: string, model: string }): Promise<AgentEvent | null>,
+ *   stopSubagents?(): Promise<void>,
  *   dispose(): void
  * }} Conversation
  */

@@ -113,7 +113,7 @@ test('the mark is a span holding a 16-unit drawing at the dot\'s size, filled wi
 test('the page draws it in the sub-agent\'s head and on its line, and not on its agent map card', () => {
   const panel = read('src', 'ui', 'chat-panel.js');
   assert.ok(panel.indexOf("media('codex-dots.js')") > 0 && panel.indexOf("media('codex-dots.js')") < panel.indexOf("media('codex-chrome.js')"), 'the page loads it before codex-chrome.js');
-  assert.match(read('media', 'codex-timeline.js'), /entry\.cxChildIcon\.append\(D && child && child\.childId \? D\.dotEl\(document, child\.childId, 14\) : icon\('hubot'\)\);/, 'the line of the conversation that started it');
+  assert.match(read('media', 'codex-timeline.js'), /entry\.cxChildIcon\.append\(message \? icon\('comment'\) : D && c\.childId \? D\.dotEl\(document, c\.childId, 14\) : icon\('hubot'\)\);/, 'the line of the conversation that started it');
   assert.ok(!/CodexDots|cx-dot/.test(read('media', 'chat.js')), 'the agent map draws no dot');
 });
 

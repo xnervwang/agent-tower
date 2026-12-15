@@ -14,8 +14,9 @@ const fs = require('fs');
 const path = require('path');
 const { readJsonLines } = require('../lib/jsonl');
 
-module.exports = async ({ eq, bad, tmp, root, wait }) => {
+module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
+  const { writeThreads } = require('../lib/codex-state-db');
   const mapper = require(path.join(dir, 'mapper.js'));
   const { createEngine } = require(path.join(dir, 'index.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
@@ -89,6 +90,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const home = path.join(top, 'codex-home');
   fs.mkdirSync(home, { recursive: true });
   const requests = () => { try { return readJsonLines(logFile); } catch (_) { return []; } };
+  /* The session list's own reads of when a reply landed; the latest-reply file of a conversation not open here reads
+     the turns' items (reply-unopened.js), after the listing. */
+  const listRead = (q) => !(q.params && q.params.itemsView === 'full');
   const env = { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_THREADS: file, FAKE_CODEX_LOG: logFile, CODEX_HOME: home };
   const logged = [];
   const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1, log: (l) => logged.push(l) });
@@ -97,14 +101,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   try {
     let rows = [];
     await step('listing', async () => {
-      const unread = (await engine.statusRows()).filter((l) => l.startsWith('Codex conversations'));
       rows = await engine.listSessions({ folders: [proj] });
       const counts = {};
-      for (const x of rows) counts[x.kind] = (counts[x.kind] || 0) + 1;
-      const kinds = ['user', 'background', 'subagent'].filter((k) => counts[k]).map((k) => `${counts[k]} ${k}`).join(', ');
-      eq([unread, (await engine.statusRows()).filter((l) => l.startsWith('Codex conversations'))],
-        [['Codex conversations: the session list has not read them in this window yet'], [`Codex conversations the session list last read: ${rows.length} (${kinds})`]],
-        'Show Status counts the conversations the session list last read, by kind, and says when it has read none yet');
+      const kindOf = (x) => (x.kind !== 'background' ? x.kind : x.id === EX ? 'background' : x.id === GU ? 'guardian' : 'other');
+      for (const x of rows) counts[kindOf(x)] = (counts[kindOf(x)] || 0) + 1;
+      const kinds = ['user', 'subagent', 'guardian', 'other', 'background'].filter((k) => counts[k]).map((k) => `${counts[k]} ${k}`).join(', ');
+      eq([kinds.includes('1 guardian'), (await engine.statusRows()).filter((l) => l.startsWith('Codex conversations'))],
+        [true, [`Codex conversations the session list last read: ${rows.length} (${kinds})`]],
+        'Show Status counts the conversations the session list last read by kind, the reviews of approval requests among them');
       const m = byId(rows);
       const r = (x) => m.get(x) || {};
       eq([r(SA).kind, r(SA).parentId, r(SA).title, r(EX).kind, r(EX).parentId, r(GU).kind, r(GU).parentId, r(U1).kind, m.has(AR)],
@@ -122,22 +126,22 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([lists.some((q) => q.params.cwd && [].concat(q.params.cwd).includes(real)), lists.some((q) => q.params.archived === true),
         lists.some((q) => (q.params.sourceKinds || []).includes('exec') && (q.params.sourceKinds || []).includes('subAgentThreadSpawn'))],
       [true, true, true], 'Codex is asked for the other worktree\'s folder, for its archived conversations, and for background runs and sub-agents');
-      const read = requests().filter((q) => q.method === 'thread/turns/list').map((q) => q.params.threadId);
+      const read = requests().filter((q) => q.method === 'thread/turns/list' && listRead(q)).map((q) => q.params.threadId);
       eq([read.includes(U1), read.includes(SA), read.includes(EX), read.includes(GU), read.includes(OUT)], [true, true, true, false, false],
         'when the last reply landed is read for the project\'s conversations, sub-agents and exec runs, not for approval reviews or conversations outside the window\'s folders');
     });
 
     await step('a turn that ended elsewhere', async () => {
-      const before = requests().filter((q) => q.method === 'thread/turns/list').length;
+      const before = requests().filter((q) => q.method === 'thread/turns/list' && listRead(q)).length;
       await engine.listSessions({ folders: [proj] });
-      const again = requests().filter((q) => q.method === 'thread/turns/list').length;
+      const again = requests().filter((q) => q.method === 'thread/turns/list' && listRead(q)).length;
       const d = load();
       const u = d.threads.find((x) => x.id === U1);
       u.updatedAt = 1797000500; u.recencyAt = 1797000450;
       d.turns[U1].unshift(turn(1797000450, 1797000500));
       save(d);
       const rows2 = byId(await engine.listSessions({ folders: [proj] }));
-      const read = requests().filter((q) => q.method === 'thread/turns/list').slice(again).map((q) => q.params.threadId);
+      const read = requests().filter((q) => q.method === 'thread/turns/list' && listRead(q)).slice(again).map((q) => q.params.threadId);
       eq([again - before, read, rows2.get(U1).lastReplyAt, rows2.get(U1).lastActiveAt], [0, [U1], 1797000500000, 1797000500000],
         'an unchanged conversation is not read again; one whose turn ended in another process is, and its row has the new reply\'s time');
     });
@@ -177,11 +181,19 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
     await step('import', async () => {
       if (typeof engine.importSessions !== 'function') { bad('the engine has no importSessions()'); return; }
-      const got = await engine.importSessions({ folders: [proj] });
-      eq(got, { archived: [{ sessionId: AR, at: 0 }], groups: [{ name: 'Parser work', sessionIds: [GR] }], pinned: [PN], colors: {} },
+      const bare = await engine.importSessions({ folders: [proj] });
+      eq(bare, { archived: [{ sessionId: AR, at: 0 }], groups: [{ name: 'Parser work', sessionIds: [GR] }], pinned: [PN], colors: {} },
         'the import has the folder\'s conversations Codex archived, its sections as groups and its Pinned section as pins, and nothing from outside the folders');
       eq(logged.filter((l) => /session list: import:/.test(l)), ['session list: import: 1 archived, 1 group(s), 1 pinned'],
         'the log says once what the import brought: how many archived, groups and pinned');
+      /* Codex's state database keeps when each was archived and its pin mark, which thread/list does not give. */
+      if (!writeThreads(path.join(home, 'state_5.sqlite'), [{ id: AR, cwd: proj, archived: 1, archived_at: 1797000400 }, { id: UN, cwd: proj, is_pinned: 1 }, { id: U1, cwd: proj }])) {
+        note('the import of archive times and pin marks needs python3 or sqlite3 to write a state database, and neither is here');
+      } else {
+        const got = await engine.importSessions({ folders: [proj] });
+        eq([got.archived, [...got.pinned].sort(), got.groups], [[{ sessionId: AR, at: 1797000400000 }], [PN, UN].sort(), [{ name: 'Parser work', sessionIds: [GR] }]],
+          'with Codex\'s state database, an archived conversation is imported with when Codex archived it, and one with Codex\'s pin mark is pinned though it is in no Pinned section');
+      }
       const d = load();
       d.failList = true;
       save(d);
@@ -191,27 +203,79 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     });
 
     await step('a rename while a listing runs', async () => {
+      /* The stand-in answers requests in the order they come: once it has answered this one, the lists an earlier step
+         left on their way (an import that failed at its first list sends the rest all the same) are all in its log, so
+         the next thread/list it logs is this listing's, whose lists all go out before the rename does. */
+      await engine.owns(U1);
       const d = load();
       d.holdList = true;
       save(d);
-      const count = () => requests().filter((q) => q.method === 'thread/list').length;
+      const count = () => requests().filter((q) => q.method === 'thread/list' && !q.params.ancestorThreadId).length;
       const before = count();
-      /* Held with a handler from the start: a listing that fails while the step does other things fails the step, not
-         the whole run. */
-      const listing = engine.listSessions({ folders: [proj] }).then((rows) => ({ rows }), (error) => ({ error }));
-      for (let i = 0; i < 500 && count() === before; i++) await wait(10);
-      await engine.renameSession(GR, 'Renamed here');
-      const listed = await listing;
-      if (listed.error) throw listed.error;
-      const r = byId(listed.rows).get(GR);
-      const d2 = load();
-      delete d2.holdList;
-      save(d2);
-      const next = byId(await engine.listSessions({ folders: [proj] })).get(GR);
-      eq([r && r.title, next && next.title], ['Renamed here', 'Renamed here'],
-        'a listing Codex read before a rename made here does not put the old title back, and the next one has it from Codex');
+      try {
+        /* Held with a handler from the start: a listing that fails while the step does other things fails the step,
+           not the whole run. */
+        const listing = engine.listSessions({ folders: [proj] }).then((rows) => ({ rows }), (error) => ({ error }));
+        for (let i = 0; i < 500 && count() === before; i++) await wait(10);
+        await engine.renameSession(GR, 'Renamed here');
+        const listed = await listing;
+        if (listed.error) throw listed.error;
+        const r = byId(listed.rows).get(GR);
+        const d2 = load();
+        delete d2.holdList;
+        save(d2);
+        const next = byId(await engine.listSessions({ folders: [proj] })).get(GR);
+        eq([r && r.title, next && next.title], ['Renamed here', 'Renamed here'],
+          'a listing Codex read before a rename made here does not put the old title back, and the next one has it from Codex');
+      } finally {
+        /* So that the steps after it list as usual, whatever became of this one. */
+        const d3 = load();
+        if (d3.holdList) { delete d3.holdList; save(d3); }
+      }
+    });
+
+    await step('an older conversation in a sub-folder', async () => {
+      const sub = path.join(proj, 'sub');
+      fs.mkdirSync(sub, { recursive: true });
+      const SUB = id(900);
+      const d = load();
+      /* More conversations elsewhere, all newer, than the newest the engine reads of the whole machine. */
+      for (let k = 0; k < 301; k++) d.threads.push(t(id(1000 + k), other, { updatedAt: 1797100000 + k, recencyAt: 1797100000 + k }));
+      d.threads.push(t(SUB, fs.realpathSync.native(sub), { updatedAt: 1797000001, recencyAt: 1797000001 }));
+      d.turns[SUB] = [turn(1797000000, 1797000001)];
+      save(d);
+      if (!writeThreads(path.join(home, 'state_5.sqlite'), [{ id: SUB, cwd: fs.realpathSync.native(sub) }])) {
+        note('listing an older conversation of a sub-folder reads Codex\'s state database, which needs python3 or sqlite3 to write here, and neither is here');
+        return;
+      }
+      const listed = byId(await engine.listSessions({ folders: [proj] }));
+      eq([listed.has(SUB), (listed.get(SUB) || {}).cwd], [true, fs.realpathSync.native(sub)],
+        'a conversation started in a sub-folder of the window\'s folder is listed though more than the newest the engine reads are newer, its folder found in Codex\'s state database');
     });
   } finally {
     await engine.dispose();
   }
+
+  await step('Show Status before the list has read anything', async () => {
+    const blank = path.join(top, 'codex-home-blank');
+    fs.mkdirSync(blank, { recursive: true });
+    /* Show Status gives each part 5 s, which a part that starts the app-server and reads every conversation then may
+       pass on a busy machine; how long it takes is not what is looked at here, so the wait is the run's. */
+    const read = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { ...env, CODEX_HOME: blank } }], env: { ...process.env, CODEX_HOME: blank }, hostPid: 1,
+      statusWaitMs: 120000 });
+    try {
+      const line = (await read.statusRows()).filter((l) => l.startsWith('Codex conversations'));
+      eq([line.length, /^Codex conversations the session list last read: \d+ \(\d+ user/.test(line[0] || '') || line[0]], [1, true],
+        'with no state database, Show Status reads the conversations then rather than say the list has not read them');
+    } finally { await read.dispose(); }
+    if (!fs.existsSync(path.join(home, 'state_5.sqlite'))) return;
+    if (!writeThreads(path.join(home, 'state_5.sqlite'), [{ id: GU, cwd: proj, source: '{"subagent":{"other":"guardian"}}' }, { id: SA, cwd: proj, source: '{"subagent":{"thread_spawn":{"parent_thread_id":"x"}}}' },
+      { id: EX, cwd: proj, source: 'exec' }, { id: GR, cwd: proj, source: '{"subagent":"compact"}' }])) return;
+    const fresh = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1, statusWaitMs: 120000 });
+    try {
+      const line = (await fresh.statusRows()).filter((l) => l.startsWith('Codex conversations'));
+      eq(line, [`Codex conversations in ${home}: 8 (4 user, 1 subagent, 1 guardian, 1 other, 1 background)`],
+        'with Codex\'s state database it counts every thread there by kind, as Codex\'s own records have them');
+    } finally { await fresh.dispose(); }
+  });
 };

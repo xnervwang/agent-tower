@@ -58,6 +58,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       ['start:u1', 'user:Set a goal', 'text:Goal set.', 'end:u1', 'start:g2:unsolicited', 'text:One test still red.', 'end:g2', 'start:g3:unsolicited', 'text:All green.', 'end:g3',
         'start:rv', 'text:Looks fine.', 'end:rv'],
       'replayed, each next turn of a goal is a turn of its own that Codex began, after the turn that began the chain; a review\'s own turn, kept before the turn that asked for it, still replays inside that one');
+    const begun = mapper.historyEvents({ id: 'th', turns: [
+      { id: 'u1', rootTurnId: 'u1', status: 'completed', items: [{ type: 'userMessage', id: 'm1', content: [{ type: 'text', text: '/goal Keep it green' }] }] },
+      { id: 'u2', rootTurnId: 'u2', status: 'completed', items: [{ type: 'userMessage', id: 'm2', content: [{ type: 'text', text: '/goalie is a word' }] }] },
+    ] });
+    eq(begun.filter((e) => e.type === 'userMessage').map((e) => [e.text, e.goal === true]), [['Keep it green', true], ['/goalie is a word', false]],
+      'replayed, the "/goal <objective>" message that began a goal is the objective marked as the goal, and no other message is');
   }
 
   /* ── what the user can do to a goal Codex stopped ── */
@@ -113,7 +119,26 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     eq([refused, conv.goal().status], [['EngineError', 'unsupported', 'Not resumed: its goal has spent its token budget, and Codex keeps it stopped. Clear it and set a new goal.'], 'budgetLimited'],
       'Resume on it is refused with the reason, since Codex answers with the goal still stopped');
     await conv.clearGoal();
+
+    /* ── an edited goal adds no message ── */
+    const em = evs.length;
+    await engine.setGoal(conv.id, { objective: 'Keep the docs current', status: 'active' });
+    await engine.setGoal(conv.id, { objective: 'Keep the docs current and short', status: 'active', edit: true });
+    eq(evs.slice(em).filter((e) => e.type === 'userMessage').map((e) => [e.text, e.goal === true]), [['Keep the docs current', true]],
+      'a goal set is the user\'s message, and the same goal edited afterwards is none');
+    await conv.clearGoal();
     conv.dispose();
+
+    /* ── a conversation begun with "/goal <objective>" ── */
+    const fresh = await engine.createSession('/w');
+    const fev = [];
+    fresh.on((ev) => fev.push(ev));
+    await fresh.send('/goal Keep it green');
+    await engine.setGoal(fresh.id, { objective: 'Keep it green', status: 'active' });
+    eq(fev.filter((e) => e.type === 'userMessage').map((e) => [e.text, e.goal === true]), [['Keep it green', true]],
+      'a conversation begun with "/goal <objective>" shows that message once, as the objective marked as the goal');
+    await fresh.clearGoal();
+    fresh.dispose();
   } catch (e) {
     bad(`the goal turn checks failed: ${(e && e.stack) || e}`);
   } finally {

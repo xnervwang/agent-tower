@@ -16,26 +16,29 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   const PLAN_OPTION = 'collaborationMode';
   /* Codex's panel's words for the box while plan mode is on. */
-  const PLAN_PLACEHOLDER = 'Describe your task to generate a plan…';
-  const PLAN_TITLE_ON = 'Plan mode is on: Codex works out a plan with you and changes nothing. Click to turn it off';
-  const PLAN_TITLE_OFF = 'Turn on plan mode: Codex works out a plan with you before it changes anything';
+  const PLAN_PLACEHOLDER = 'Describe your task to generate a plan...';
+  /* The switch's hover, in Codex's words: it shows only while plan mode is on, so a click turns it off. */
+  const PLAN_TITLE_ON = 'Turn plan mode off';
+  const PLAN_TITLE_OFF = 'Turn plan mode on';
   const IMPLEMENT_QUESTION = 'Implement this plan?';
   const IDE_LABEL = 'IDE context';
   const IDE_TITLE_ON = 'IDE context is on: each message tells Codex the file in front, its selection and the files opened last. Click to turn it off';
   const IDE_TITLE_OFF = 'IDE context is off: messages go without the state of the editor. Click to turn it on';
   const BRANCH_TITLE = 'Branch in new chat: a new conversation with everything up to this reply, in a new tab';
-  /* Codex's own page's words for its queue. */
-  const QUEUE_WORDS = Object.freeze({ label: 'Queued', steer: 'Submit without interrupting the model', remove: 'Remove from the queue; its words go back to the message box',
-    more: 'More', edit: 'Edit message', turnOff: 'Turn off queueing', paused: 'Queue paused because you interrupted', resume: 'Resume' });
+  /* Codex's own page's words for its queue: its rows' buttons as a screen reader names them, and its menu's items. */
+  const QUEUE_WORDS = Object.freeze({ label: 'Queued', steer: 'Submit without interrupting the model', remove: 'Delete queued message',
+    more: 'Queued message actions', edit: 'Edit message', turnOff: 'Turn off queueing', turnOn: 'Turn on queueing', paused: 'Queue paused because you interrupted', resume: 'Resume' });
 
   /* Codex's own page's words for its goal mode, which the next message sets as the conversation's goal. */
   const GOAL_PLACEHOLDER = 'Describe your goal, define measurable outcomes for best results';
   const GOAL_SENT = 'Sent as goal';
 
-  /* The two ways /review runs, as Codex's own page lists them under it; the second opens the list of branches. */
+  /* The two ways /review runs, as Codex's own page lists them under Code review: Review uncommitted changes in a
+     section with no title, then the section titled Review against a base branch (`section`), whose rows are the
+     branches; a page that draws it as a row opens the list of branches from it (`next`). */
   const REVIEW_ROWS = Object.freeze([
     Object.freeze({ id: 'uncommitted', label: 'Review uncommitted changes', text: '/review' }),
-    Object.freeze({ id: 'base', label: 'Review against a base branch', next: true }),
+    Object.freeze({ id: 'base', label: 'Review against a base branch', next: true, section: true }),
   ]);
 
   /* Whether a key press sends the message with the other follow-up behaviour (agentTower.chat.codex.followUpQueueMode),

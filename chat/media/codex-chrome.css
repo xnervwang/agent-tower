@@ -17,6 +17,9 @@
   min-width: 0;
   padding: 4px 8px 2px 12px;
 }
+.cx-head[hidden] {
+  display: none;
+}
 .cx-head-back {
   flex: none;
   width: 18px;
@@ -135,6 +138,26 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   background: var(--vscode-toolbar-hoverBackground, var(--pill));
   outline: none;
 }
+/* A conversation Codex has not named yet: New chat, a heading there rather than a button. */
+.cx-head-title.cx-untitled {
+  cursor: default;
+}
+.cx-head-title.cx-untitled:hover, .cx-head-title.cx-untitled:focus-visible {
+  background: transparent;
+}
+/* What only a screen reader has: the header's count of the conversations in progress, the heading before the message
+   box. */
+.cx-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
 
 /* A popup menu, and the submenu that opens beside one of its rows. */
 .cx-pop {
@@ -189,6 +212,16 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop-item.warn {
   color: var(--vscode-editorWarning-foreground);
 }
+/* A line between a menu's groups, and a row drawn faint, as the Settings menu's email. */
+.cx-pop-sep {
+  flex: none;
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--vscode-menu-separatorBackground, var(--vscode-widget-border, var(--rule)));
+}
+.cx-pop-item.dim {
+  opacity: 0.5;
+}
 .cx-pop-words {
   display: flex;
   flex-direction: column;
@@ -202,6 +235,44 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop-desc {
   font-size: 0.9em;
   opacity: 0.7;
+}
+/* A row's name with words beside it (an MCP server and Enabled), the key that picks it in place of its icon (Recent
+   models' 1 to 3), and what it shows at its right (the speed). */
+.cx-pop-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.cx-pop-side {
+  flex: none;
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+.cx-pop-key, .cx-pop-keys {
+  flex: none;
+  min-width: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--vscode-keybindingLabel-border, var(--rule));
+  border-radius: 4px;
+  background: var(--vscode-keybindingLabel-background, transparent);
+  color: var(--vscode-keybindingLabel-foreground, inherit);
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  box-sizing: border-box;
+}
+.cx-pop-trail {
+  flex: none;
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+/* The MCP list's rows are none to pick: each dimmed to half, as Codex's. */
+.cx-pop.cx-mcp .cx-pop-item:disabled {
+  opacity: 0.5;
 }
 .cx-pop-title {
   display: flex;
@@ -244,6 +315,26 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 }
 .cx-tip-sub {
   color: var(--vscode-descriptionForeground);
+}
+/* IDE context's hover as Codex's lays it out: its lines centred, close together, and /ide as a key before "to toggle". */
+.cx-tip.cx-tip-centre {
+  text-align: center;
+  line-height: 1.25;
+}
+.cx-tip-keyline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cx-tip-key {
+  padding: 0 4px;
+  border: 1px solid var(--vscode-keybindingLabel-border, var(--rule));
+  border-radius: 4px;
+  background: var(--vscode-keybindingLabel-background, transparent);
+  color: var(--vscode-keybindingLabel-foreground, inherit);
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
 }
 
 /* Work locally, a tab over the message box. */
@@ -293,6 +384,14 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 }
 .cx-mode[hidden], body.cx-chrome .mode-pick:has(> #mode), body.cx-chrome #planToggle.cx-off, body.cx-chrome #ideCtx.cx-off, body.cx-chrome .reply-branch {
   display: none;
+}
+/* Codex's page has no Bookmark under a reply: Copy and … only. */
+body.cx-chrome .reply-mark {
+  display: none;
+}
+/* Before the …, while the turn's auto-review rejected a command: its stats, in the warning colour. */
+body.cx-chrome .cx-review-btn .codicon {
+  color: var(--vscode-editorWarning-foreground);
 }
 /* IDE context shows only while it is on, as on Codex's composer, so it is drawn as a plain control there rather than as a
    lit switch. */
@@ -529,11 +628,20 @@ body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-li
 .model-effort-box.cx-effort .cx-effort-stop.filled {
   background: rgb(255 255 255 / 0.3);
 }
+/* A tick under the pointer twice its size and a little darker, as Codex's, but not while the slider is pressed. */
+.model-effort-box.cx-effort .cx-effort-stop:not(.current) {
+  transition: filter 0.12s ease, transform 0.12s ease;
+}
+.model-effort-box.cx-effort .cx-effort-track:not([data-pointer-down="true"]) .cx-effort-stop:not(.current):hover {
+  filter: brightness(0.85);
+  transform: translate(-50%, -50%) scale(2);
+}
+/* The knob: white, with Codex's half-pixel edge of the text colour. */
 .model-effort-box.cx-effort .cx-effort-stop.current {
   width: 28px;
   height: 28px;
   background: #fff;
-  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+  border: 0.5px solid color-mix(in oklab, var(--vscode-foreground) 12%, transparent);
   box-shadow: 0 0 2px rgb(0 0 0 / 0.1);
   box-sizing: border-box;
 }
@@ -915,8 +1023,9 @@ body[data-agent="Codex"][data-cx-place="tab"] {
 .cx-mp-slide > .cx-effort-track, .cx-mp-slide > .home-effort-track {
   margin: 2px 0;
 }
-/* While the slider has the focus, as it has when the box opens, its knob has a 2px ring of the focus colour, as Codex's. */
-.cx-mp-slide .cx-effort-track:focus .cx-effort-stop.current, .cx-mp-slide .home-effort-track:focus .home-effort-stop.current {
+/* While the keys gave the slider the focus (data-keyboard-focused, codex-chrome.js keyboardFocus), its knob has a 2px
+   ring of the focus colour, as Codex's; opened or moved by the pointer, none. */
+.cx-mp-slide .cx-effort-track[data-keyboard-focused="true"]:focus .cx-effort-stop.current, .cx-mp-slide .home-effort-track[data-keyboard-focused="true"]:focus .home-effort-stop.current {
   outline: 2px solid var(--vscode-focusBorder);
   outline-offset: 0;
 }

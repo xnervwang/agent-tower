@@ -36,7 +36,7 @@ test('the home page\'s "/" has Codex\'s home page\'s rows, in its order and word
   assert.deepEqual(HOME.slashRows('', {}).filter((r) => r.submenu).map((r) => r.id), ['mcp'], 'MCP opens a list of its own');
   assert.deepEqual(HOME.slashRows('st', {}).map((r) => r.name), ['Status']);
   const own = read('media', 'codex-home.js');
-  assert.match(own, /const items = slashRows\(token\.query, \{ ide: H\.ide === true, plan: H\.plan, goal: H\.goal, init: !!\(H\.codex && H\.codex\.init\) \}\);/);
+  assert.match(own, /const items = slashRows\(token\.query, \{ ide: H\.ide === true, plan: H\.plan, goal: H\.goal, init: !!\(H\.codex && H\.codex\.init\), whole: box\.value \}\);/);
   assert.match(own, /init: m\.init === true, modelState: \['loading', 'failed'\]\.includes\(m\.modelState\) \? m\.modelState : '' \} : null;/, 'the host says whether the folder takes Init');
 });
 
@@ -44,7 +44,7 @@ test('what each new row does: Feedback\'s dialog, Status\'s box, MCP\'s list wit
   const own = read('media', 'codex-home.js');
   assert.match(own, /box\.addEventListener\('keyup', \(e\) => \{ if \(\['ArrowLeft', 'ArrowRight', 'Home', 'End'\]\.includes\(e\.key\)\) onInput\(\); \}\);/, 'the caret moved into a "/" by the keys opens its menu');
   assert.match(own, /else if \(it\.id === 'feedback'\) api\.postMessage\(\{ type: 'homeFeedback', open: true \}\);/);
-  assert.match(own, /else if \(it\.id === 'status'\) api\.postMessage\(\{ type: 'homeStatus' \}\);/);
+  assert.match(own, /else if \(it\.id === 'status'\) api\.postMessage\(\{ type: 'homeStatus', model: H\.model \}\);/, 'with the model picked, whose limit Codex\'s /status shows');
   assert.match(own, /else if \(it\.id === 'mcp'\) \{ openMcp\(null\); api\.postMessage\(\{ type: 'homeMcp', seq: \+\+mcpSeq \}\); return; \}/);
   assert.match(own, /put\(it\.id === 'mcp' \? \{ text: `\/\$\{text\.slice\(m\.token\.end\)\}`, caret: 1 \} :/, 'MCP keeps the "/" in the box, as Codex\'s does');
   assert.match(own, /else if \(it\.id === 'init'\) \{ const \{ goal, \.\.\.picked \} = picksOf\(H, box\.value\); api\.postMessage\(\{ type: 'homeInit', \.\.\.picked \}\); \}/);
@@ -56,7 +56,7 @@ test('what each new row does: Feedback\'s dialog, Status\'s box, MCP\'s list wit
   assert.deepEqual(rows.map((r) => [r.label, r.value]), [['Rate limit:', 'Unavailable']], 'no conversation, so no session row');
   assert.deepEqual(HOME.FEEDBACK_WORDS, { title: 'Share feedback', details: 'Share details (required)', logs: 'Include ChatGPT diagnostic logs',
     fine: 'Your feedback can be used to improve ChatGPT.', learn: 'Learn more', submit: 'Submit', close: 'Close dialog' });
-  assert.equal(HOME.TOAST_MS, 4000);
+  assert.equal(HOME.TOAST_MS, 5000);
   assert.match(own, /if \(m\.type === 'homeToast' && typeof m\.text === 'string'\) \{ toast\(m\.text\); return true; \}/);
   const html = sidebarMod.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   for (const name of ['feedback', 'doc', 'server', 'status', 'info', 'close', 'plus', 'check']) assert.ok(html.includes(`"${name}":"<svg`), `the ${name} icon`);

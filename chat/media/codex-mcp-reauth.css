@@ -51,6 +51,14 @@
   align-items: center;
   line-height: 20px;
 }
+/* A green note, as Codex's success toasts (codex-composer.js says "Approval recorded" so). */
+.cx-toast.success {
+  --cx-toast-base: var(--vscode-charts-green, #89d185);
+  --cx-toast-words: color-mix(in srgb, var(--cx-toast-base) 25%, white);
+  align-items: center;
+  line-height: 20px;
+}
+.cx-toast.success .cx-toast-mark { padding-top: 0; }
 body.vscode-light .cx-toast, body.vscode-high-contrast-light .cx-toast { --cx-toast-words: color-mix(in srgb, var(--cx-toast-base) 70%, black); }
 .cx-toast-mark { display: inline-flex; padding-top: 4px; }
 .cx-toast.danger .cx-toast-mark { padding-top: 0; }
