@@ -529,7 +529,9 @@ function start(context, log, gate, channel, core) {
       let events = [];
       /* What comes while the rest is read below goes with the history: nothing else here listens to it yet. */
       let took = () => [];
-      try { ({ events, took } = await historyFrom(inner)); } catch (e) { log(`history of ${id}: ${(e && e.message) || e}`); }
+      /* Why the history could not be read, for the page's Couldn't load messages bar (ChatPanel reloadHistory). */
+      let historyFailed = '';
+      try { ({ events, took } = await historyFrom(inner)); } catch (e) { historyFailed = String((e && e.message) || e || 'unknown'); log(`history of ${id}: ${(e && e.message) || e}`); }
       /* The goal achieved last while the conversation was open, which its engine keeps and Codex's replay lacks
          (contract.js achievedGoal()): the replay ends with it, so that the page labels the turn that achieved it. */
       if (typeof inner.achievedGoal === 'function') {
@@ -564,6 +566,7 @@ function start(context, log, gate, channel, core) {
       const since = took();
       events = [...events, ...since];
       conv.saved = historyFor(events);
+      conv.historyFailed = historyFailed;
       /* What the engine sent while the history was read, such as the background terminals Codex reports for a
          conversation it opens again, which the session manager takes in as they came (sinceHistory). */
       conv.sinceHistory = since;
@@ -978,6 +981,7 @@ function start(context, log, gate, channel, core) {
       history: conv.saved ? conv.saved.records : [],
       /* Earlier turns a tab loaded are kept, for the conversation's tabs opened later in this window. */
       onEarlier: (older, before) => { conv.saved = keepEarlier(conv.saved, older, before); },
+      reloadHistory: async () => { conv.saved = historyFor(await conv.reload()); return conv.saved.events; },
       model: conv.model || infoOf(conv.modelName),
       modelInfo: (providerId, modelId) => models.cached(providerId ? `${providerId}/${modelId}` : modelId) || models.cached(modelId),
       findFiles: (vscode.workspace.workspaceFolders || []).some((f) => f.uri.scheme === 'file') ? (query) => files.search(query) : undefined,
@@ -985,6 +989,12 @@ function start(context, log, gate, channel, core) {
       addFiles: (paths) => mentions.refsOfFiles(paths.map((p) => vscode.Uri.file(p).fsPath), { folders: folderPaths() }),
       selection,
       onPage: () => { pageHeardAt = Date.now(); },
+      /* A Codex page with Codex's own find bar: Ctrl+F in a Codex tab then opens it (findInConversation). */
+      onOwnFind: () => {
+        if (conv.engine !== 'codex' || codexOwnFind) return;
+        codexOwnFind = true;
+        Promise.resolve(vscode.commands.executeCommand('setContext', `${brand.prefix}.codexOwnFind`, true)).catch(() => {});
+      },
       onTimeZone: (zone) => {
         if (zone === timeZone) return;
         timeZone = zone;
@@ -1141,6 +1151,8 @@ function start(context, log, gate, channel, core) {
   };
   /* The chat page a key or the Command Palette means: the chat sidebar's when the key was pressed there (`where`
      'sidebar'), else the active chat tab's, else the chat tab used last. */
+  /* Whether a Codex page has said it has a find bar of its own, which the Ctrl+F of Codex tabs opens. */
+  let codexOwnFind = false;
   const pageMeant = (arg) => {
     const list = [...chats];
     const side = list.find((c) => sidebar.isSidebar(c.panel)) || null;
@@ -2258,7 +2270,9 @@ function start(context, log, gate, channel, core) {
       if (!backend.canRename(id)) { tell(`${engineLabel(id)} cannot rename this conversation from here.`); return false; }
       if (unnamable(id)) { tell('A temporary Codex conversation cannot be renamed: Codex keeps no record of it to hold the name. Keep it first.'); return false; }
       const s = manager.snapshot(id);
-      const title = await vscode.window.showInputBox({ prompt: 'New title for the conversation', value: plainTitle((s && s.named && s.title) || titleOf(id)),
+      /* A Codex conversation's box asks as Codex Plus's does; the title it starts with is selected whole. */
+      const prompt = backend.engineOf(id) === 'codex' ? 'A new title for this Codex conversation' : 'New title for the conversation';
+      const title = await vscode.window.showInputBox({ prompt, value: plainTitle((s && s.named && s.title) || titleOf(id)),
         validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
       if (title === undefined || !plainTitle(title).trim()) return false;
       try { await titleRecords.rename(id, cleanTitle(title), { by: 'user' }, renameConversation); } catch (e) { fail("Couldn't rename the conversation", e); return false; }
@@ -2391,6 +2405,9 @@ function start(context, log, gate, channel, core) {
        to your next or previous message, as its rail's arrows do. */
     vscode.commands.registerCommand(`${brand.prefix}.nextPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: 1 }); return !!c; }),
     vscode.commands.registerCommand(`${brand.prefix}.previousPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: -1 }); return !!c; }),
+    /* Ctrl+F in a Codex tab once its page has Codex's own find bar (package.json keybindings): that bar opens, in place
+       of VS Code's find box, as on Codex's own page. */
+    vscode.commands.registerCommand(`${brand.prefix}.findInConversation`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'find' }); return !!c; }),
     /* Focus Last Message, as the Claude Code panel's: the keyboard's focus on the conversation's last message. */
     vscode.commands.registerCommand(`${brand.prefix}.focusLastMessage`, (arg) => {
       const c = pageMeant(arg);

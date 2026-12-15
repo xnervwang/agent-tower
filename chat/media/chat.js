@@ -849,15 +849,20 @@
     return !!box && active === box && !listOpen && sinceTyped >= TYPING_MS;
   }
   /* Which way a key steps between your messages, as Claude Code Plus's , and . do: -1 for ',', 1 for '.', and 0 for
-     any other key, for one held with a modifier or typed while composing, and while the focus `active` is in a text
-     field, where the key is typed. */
-  function stepKey(e, active) {
+     any other key, for one held with a modifier or typed while composing, while the focus `active` is in a text
+     field, where the key is typed, and while the parts turned `off` hold the conversation's navigation, as on both
+     Plus extensions. */
+  function stepKey(e, active, off) {
     if (!e || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return 0;
+    if ((off || []).includes('conversationNavigation')) return 0;
     if (e.key !== ',' && e.key !== '.') return 0;
     if (inTextField(active)) return 0;
     if (active && typeof active.closest === 'function' && active.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return 0;
     return e.key === ',' ? -1 : 1;
   }
+  /* The turn a row belongs to, for the card that takes a turn's place once one of its rows could not be drawn: its
+     turn's id, or the row's own id for a row in no turn. */
+  const turnKey = (item) => (item && item.turn != null && item.turn !== '' ? `turn:${item.turn}` : `row:${item ? item.id : ''}`);
   /* Whether `e` is Ctrl+O, the key that opens or closes every thinking row on the Claude Code panel's new look: Ctrl
      alone on every system, as there, and not while the focus is in a text field. */
   function thoughtsKey(e, active) {
@@ -1223,13 +1228,20 @@
     return { kind, name, label, icon: ATT_ICONS[kind] || 'file', path: kind === 'image' ? '' : p, thumb, dataUrl, webUrl, line: lines ? Number(lines.split('-')[0]) : 0 };
   }
 
-  /* The zoom of an image's larger view one step in (dir > 0) or out from `scale`, 1 being the image's own size, among
-     ZOOMS, as Codex's own page steps it with its - and + buttons. */
-  const ZOOMS = Object.freeze([0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5]);
-  function zoomStep(scale, dir) {
+  /* The zooms of an image's larger view, 1 being the image's own size, as Codex's own page steps them with its - and +
+     buttons: ZOOMS, and the scale `fit` that fits the image to the panel when it opens, never above its own size. */
+  const ZOOMS = Object.freeze([0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]);
+  function zoomLevels(fit) {
+    const f = Number(fit) > 0 ? Math.min(1, Number(fit)) : 0;
+    if (!f || ZOOMS.some((z) => Math.abs(z - f) < 1e-3)) return [...ZOOMS];
+    return [...ZOOMS, f].sort((a, b) => a - b);
+  }
+  /* The zoom one step in (dir > 0) or out from `scale` among zoomLevels(fit), no further than the first or last. */
+  function zoomStep(scale, dir, fit) {
+    const levels = zoomLevels(fit);
     const s = Number(scale) > 0 ? Number(scale) : 1;
-    if (dir > 0) return ZOOMS.find((z) => z > s + 1e-3) || ZOOMS[ZOOMS.length - 1];
-    return [...ZOOMS].reverse().find((z) => z < s - 1e-3) || ZOOMS[0];
+    if (dir > 0) return levels.find((z) => z > s + 1e-3) || levels[levels.length - 1];
+    return [...levels].reverse().find((z) => z < s - 1e-3) || levels[0];
   }
   /* The name a downloaded image is saved under: its file's name from the path or file: URL the reply gave, else
      image.<type> from its data: URL. */
@@ -1554,7 +1566,7 @@
     return { head, text: text === undefined ? null : text };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX };
 }));
 
 (function () {
@@ -2174,12 +2186,18 @@
     const open = streaming(e) && P.openFence(e.text);
     filesSeen = e.paths = new Set();
     linksSeen = e.links = new Set();
-    /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. A Codex
-       page draws it as Markdown, as Codex's panel does (codex-messages.css draws that empty list as a dim dash). */
-    if (e.item && e.item.quiet === true && !CM) { e.body.textContent = e.text; e.body.classList.add('plain'); }
-    else { e.body.classList.remove('plain'); renderMarkdown(e.body, e.text, open); }
-    filesSeen = null;
-    linksSeen = null;
+    try {
+      /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. A Codex
+         page draws it as Markdown, as Codex's panel does (codex-messages.css draws that empty list as a dim dash). */
+      if (e.item && e.item.quiet === true && !CM) { e.body.textContent = e.text; e.body.classList.add('plain'); }
+      else { e.body.classList.remove('plain'); renderMarkdown(e.body, e.text, open); }
+    } catch (err) {
+      turnBroke(e.item, err);
+      return;
+    } finally {
+      filesSeen = null;
+      linksSeen = null;
+    }
     e.rendered = e.text;
     if (open) plainOpen.add(e); else plainOpen.delete(e);
     if (e.plan) repaintPlanMarks(e);
@@ -5033,7 +5051,8 @@
           if (made) {
             const img = el('img');
             img.setAttribute('src', made);
-            img.alt = viewed ? P.pathParts(viewed).name : summarizedPrompt(item);
+            /* Codex's own page names an image it looked at Inspected image, whatever its file. */
+            img.alt = viewed ? 'Inspected image' : summarizedPrompt(item);
             entry.madeBox.append(img);
             placeImages(entry.madeBox);
           } else if (failed) entry.madeBox.append(el('div', 'image-failed', failed));
@@ -5771,10 +5790,10 @@
     const count = el('span', 'iv-count');
     caption.append(alt, count);
     const zoom = el('div', 'iv-zoom iv-ctl');
-    const out = ivButton('iv-out', 'zoom-out', 'Zoom out', () => zoomImage(-1));
+    const out = ivButton('iv-out', 'zoom-out', 'Zoom out image', () => zoomImage(-1));
     const pct = el('span', 'iv-pct');
     pct.title = 'Zoom (0 fits the image to the panel)';
-    const inn = ivButton('iv-in', 'zoom-in', 'Zoom in', () => zoomImage(1));
+    const inn = ivButton('iv-in', 'zoom-in', 'Zoom in image', () => zoomImage(1));
     zoom.append(out, pct, inn);
     zoom.addEventListener('click', (e) => e.stopPropagation());
     foot.append(caption, zoom);
@@ -5782,7 +5801,7 @@
     box.addEventListener('click', (e) => { e.stopPropagation(); closeImage(); });
     shown.addEventListener('load', () => paintZoom());
     document.body.append(box);
-    imageView = { box, stage, shown, alt, count, pct, prev, next, download, list: [], at: 0, scale: 0 };
+    imageView = { box, stage, shown, alt, count, pct, prev, next, download, out, inn, list: [], at: 0, scale: 0, fit: 0 };
     if (CM) CM.dressViewer(imageView, closeImage);
   }
   function openImage(img) {
@@ -5801,6 +5820,7 @@
     const img = list[i];
     imageView.at = i;
     imageView.scale = 0;
+    imageView.fit = 0;
     imageView.shown.src = img.currentSrc || img.src;
     imageView.shown.alt = img.alt || '';
     imageView.box.setAttribute('aria-label', img.alt || 'Image');
@@ -5815,7 +5835,8 @@
     paintZoom();
   }
   /* 0 is fitted to the panel; any other scale draws the image at that many times its own size, scrolling past the
-     panel's edges. */
+     panel's edges. The scale that fits it is kept for the zoom's steps, and - and + are disabled at its first and
+     last, as on Codex's own page. */
   function paintZoom() {
     if (!imageView) return;
     const img = imageView.shown;
@@ -5826,12 +5847,16 @@
     img.style.width = s > 0 && w ? `${Math.round(w * s)}px` : '';
     img.style.height = s > 0 && h ? `${Math.round(h * s)}px` : '';
     const now = s > 0 ? s : (w ? img.clientWidth / w : 0);
+    if (!(s > 0) && now > 0) imageView.fit = now;
     put(imageView.pct, now > 0 ? `${Math.round(now * 100)}%` : '');
+    const levels = P.zoomLevels(imageView.fit);
+    imageView.out.disabled = now > 0 && now <= levels[0] + 1e-3;
+    imageView.inn.disabled = now > 0 && now >= levels[levels.length - 1] - 1e-3;
   }
   function zoomImage(dir) {
     if (!imageView || !imageView.shown.naturalWidth) return;
     if (dir === 0) imageView.scale = 0;
-    else imageView.scale = P.zoomStep(imageView.scale > 0 ? imageView.scale : imageView.shown.clientWidth / imageView.shown.naturalWidth, dir);
+    else imageView.scale = P.zoomStep(imageView.scale > 0 ? imageView.scale : imageView.shown.clientWidth / imageView.shown.naturalWidth, dir, imageView.fit);
     paintZoom();
   }
   function saveShownImage() {
@@ -5869,17 +5894,91 @@
 
   function upsert(item) {
     let entry = nodes.get(item.id);
-    if (!entry) {
-      entry = create(item);
-      nodes.set(item.id, entry);
-      ordered.push(entry);
-      if (item.kind === 'user') userEntries.push(entry);
-      /* A row of the agent's own or an aside after the reply (a turn's diff, a hook) leaves the reply its figures. */
-      else if (item.kind !== 'figures' && item.kind !== 'other' && item.kind !== 'aside') turnLast.set(item.turn, entry);
-      if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);
+    try {
+      if (!entry) {
+        entry = create(item);
+        nodes.set(item.id, entry);
+        ordered.push(entry);
+        if (item.kind === 'user') userEntries.push(entry);
+        /* A row of the agent's own or an aside after the reply (a turn's diff, a hook) leaves the reply its figures. */
+        else if (item.kind !== 'figures' && item.kind !== 'other' && item.kind !== 'aside') turnLast.set(item.turn, entry);
+        if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);
+      }
+      fill(entry, item);
+    } catch (err) {
+      turnBroke(item, err);
+      return;
     }
-    fill(entry, item);
+    if (brokenTurns.has(P.turnKey(item))) hideTurn(P.turnKey(item));
     if (thinking.size) paintThinking(item.at);
+  }
+
+  /* ---------- a turn that could not be drawn ---------- */
+
+  /* The turns one of whose rows threw while it was drawn, by P.turnKey, with the items of the rows that threw. A card
+     takes such a turn's place, as on Codex's own page, until Try again draws those rows anew; the turn's rows still
+     get their updates meanwhile, hidden. */
+  const brokenTurns = new Map();
+  function turnBroke(item, err) {
+    const key = P.turnKey(item);
+    let broken = brokenTurns.get(key);
+    if (!broken) {
+      try { console.error(err); } catch (_) { /* no console */ }
+      const card = el('div', 'turn-broken');
+      card.setAttribute('role', 'alert');
+      const again = el('button', 'error-act turn-broken-again', 'Try again');
+      again.type = 'button';
+      again.addEventListener('click', () => retryTurn(key));
+      card.append(el('span', 'turn-broken-words', "This turn couldn't render"), again);
+      broken = { card, failed: new Map() };
+      brokenTurns.set(key, broken);
+    }
+    if (item) broken.failed.set(item.id, item);
+    hideTurn(key);
+  }
+  /* The rows of a broken turn hidden, and its card before the first of them. */
+  function hideTurn(key) {
+    const broken = brokenTurns.get(key);
+    const rows = ordered.filter((e) => e.item && P.turnKey(e.item) === key);
+    for (const e of rows) e.el.classList.add('turn-hidden');
+    const first = rows.find((e) => e.el.parentNode);
+    if (first) first.el.before(broken.card);
+    else if (!broken.card.parentNode) (resetting ? staged : log).appendChild(broken.card);
+  }
+  function retryTurn(key) {
+    const broken = brokenTurns.get(key);
+    if (!broken) return;
+    brokenTurns.delete(key);
+    broken.card.remove();
+    for (const e of ordered) if (e.item && P.turnKey(e.item) === key) e.el.classList.remove('turn-hidden');
+    for (const item of broken.failed.values()) redrawRow(item);
+    for (const e of ordered) if (e.item && P.turnKey(e.item) === key && e.text != null) scheduleRender(e);
+  }
+  /* A row that threw while it was drawn, drawn anew from `item` in its place among the rows. */
+  function redrawRow(item) {
+    const old = nodes.get(item.id);
+    let place = null;
+    let index = -1;
+    let userAt = -1;
+    if (old) {
+      place = old.el && old.el.parentNode ? { parent: old.el.parentNode, next: old.el.nextSibling } : null;
+      index = ordered.indexOf(old);
+      userAt = userEntries.indexOf(old);
+      if (old.el) old.el.remove();
+      nodes.delete(item.id);
+      if (index >= 0) ordered.splice(index, 1);
+      if (userAt >= 0) userEntries.splice(userAt, 1);
+      if (turnLast.get(item.turn) === old) turnLast.delete(item.turn);
+      toRender.delete(old);
+      plainOpen.delete(old);
+      thinking.delete(old);
+    }
+    upsert(item);
+    const now = nodes.get(item.id);
+    if (!now || now === old) return;
+    if (index >= 0) { ordered.splice(ordered.indexOf(now), 1); ordered.splice(index, 0, now); }
+    if (userAt >= 0) { userEntries.splice(userEntries.indexOf(now), 1); userEntries.splice(userAt, 0, now); }
+    if (place && now.el.parentNode) place.parent.insertBefore(now.el, place.next);
   }
 
   /* ---------- links to other conversations ---------- */
@@ -6268,15 +6367,18 @@
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
   }
   /* The user's message before (`dir` -1) or after (1) the one at the top of the log; before the first is the first,
-     after the last is the end. The staged rows all come before those in the log, so only a step back from the log's
-     first message goes to one of them: the last of your messages that is still staged. */
-  function stepTo(dir) {
+     and after the last is the last, as both Plus extensions' , and . and rail arrows stop there, or the end when
+     `toEnd`, as Claude Code's Next Prompt command scrolls there. The staged rows all come before those in the log, so
+     only a step back from the log's first message goes to one of them: the last of your messages that is still
+     staged. */
+  function stepTo(dir, toEnd) {
     const top = log.getBoundingClientRect().top;
     /* A subagent's entry in the filter hides your messages too (sub-out). */
     const users = [...nodes.values()].filter((e) => !e.el.classList.contains('sub-out'))
       .filter((e) => e.item && e.item.kind === 'user' && !e.el.hidden && !staged.contains(e.el));
     const off = (e) => e.el.getBoundingClientRect().top - top - 8;
-    const target = dir < 0 ? users.filter((e) => off(e) < -4).pop() || lastStagedUser() || users[0] : users.find((e) => off(e) > 4);
+    const target = dir < 0 ? users.filter((e) => off(e) < -4).pop() || lastStagedUser() || users[0]
+      : users.find((e) => off(e) > 4) || (toEnd ? null : users[users.length - 1]);
     if (target) jumpTo(target);
     else scrollEnd();
   }
@@ -7808,7 +7910,7 @@
         return;
       }
     }
-    const step = P.stepKey(e, document.activeElement);
+    const step = P.stepKey(e, document.activeElement, partsOff());
     if (step) { e.preventDefault(); stepTo(step); return; }
     /* Ctrl+O opens every thinking row, or closes them all once all are open, as on the Claude Code panel's new look. */
     if (NEW_LOOK && P.thoughtsKey(e, document.activeElement)) {
@@ -7854,7 +7956,8 @@
       }
       return;
     }
-    const r = head.retry;
+    /* Codex's panel says nothing of a retry under the conversation, so a Codex page's line says what the turn does. */
+    const r = AGENT === 'Codex' ? null : head.retry;
     statusEl.hidden = head.status === 'waiting' && !r;
     if (r) {
       const left = Math.ceil((r.at + r.waitMs - hostNow()) / 1000);
@@ -9760,6 +9863,27 @@
     if (window.ResumeFailed) window.ResumeFailed.composer(form);
   }
 
+  /* 'historyFailed' { failed, busy }: the conversation opened but its messages could not be read, and a bar above the
+     log says Couldn't load messages with Retry, as Codex's own page has it; Retry asks the extension to read them again
+     ('reloadHistory') and waits while `busy`. The bar goes once they are read. */
+  let loadBar = null;
+  function applyHistoryFailed(m) {
+    if (m.failed !== true) { if (loadBar) loadBar.hidden = true; return; }
+    if (!loadBar) {
+      loadBar = el('div', 'held-bar load-bar');
+      loadBar.id = 'loadBar';
+      loadBar.setAttribute('role', 'alert');
+      const retry = el('button', 'held-retry load-retry', 'Retry');
+      retry.type = 'button';
+      retry.title = 'Read the messages of this conversation again';
+      retry.addEventListener('click', () => { retry.disabled = true; api.postMessage({ type: 'reloadHistory' }); });
+      loadBar.append(icon('warning'), el('span', 'held-text', "Couldn't load messages"), retry);
+      document.body.insertBefore(loadBar, $('middle'));
+    }
+    loadBar.hidden = false;
+    loadBar.querySelector('.load-retry').disabled = m.busy === true;
+  }
+
   /* 'parent' { parent: { id, title, agentName? }, open }: a sub-agent's tab has a line above the log with a back arrow to the
      conversation that started it, as Codex's own page has; a click opens that conversation. */
   let parentBar = null;
@@ -9898,6 +10022,8 @@
       if (claudeBusy.delete(String(m.id || '')) && head) paintQueued(head);
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
+    } else if (m.type === 'historyFailed') {
+      applyHistoryFailed(m);
     } else if (m.type === 'parent') {
       applyParent(m);
     } else if (m.type === 'editFailed') {
@@ -9956,7 +10082,7 @@
     } else if (m.type === 'focus') {
       input.focus();
     } else if (m.type === 'step') {
-      stepTo(m.dir < 0 ? -1 : 1);
+      stepTo(m.dir < 0 ? -1 : 1, true);
     } else if (m.type === 'focusLast') {
       /* Focus Last Message: the conversation's last message or reply takes the keyboard's focus, for a screen reader. */
       const last = P.lastMessage(ordered.filter((e) => log.contains(e.el)));

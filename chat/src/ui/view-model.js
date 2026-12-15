@@ -672,10 +672,12 @@ const ERROR_LABELS = {
    program quit while a turn ran) have no label: their messages say what happened and what to change, and the model is
    not at fault. */
 
-function errorText(error) {
+/* The agents whose own panels show an error's words with no label before them: Claude Code's and Codex's. */
+const UNLABELLED = new Set(['claude', 'codex']);
+function errorText(error, engine) {
   if (!error) return 'The turn failed.';
   if (typeof error === 'string') return error;
-  const label = ERROR_LABELS[error.kind];
+  const label = UNLABELLED.has(engine) ? '' : ERROR_LABELS[error.kind];
   const msg = error.message || '';
   return label ? (msg ? `${label}: ${msg}` : label) : msg || 'The turn failed.';
 }
@@ -929,7 +931,7 @@ function endTurn(s, ev, at) {
     /* Codex's page tells of its usage limit as information, not as an error. `turnError`: an error's notice has Copy
        error, Try again and Show Logs drawn under it, as the Claude Code panel does. */
     const limit = !!ev.error && ev.error.kind === 'usageLimit';
-    s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error), ...(limit ? { errorKind: 'usageLimit' } : { turnError: true }) }).s;
+    s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine), ...(limit ? { errorKind: 'usageLimit' } : { turnError: true }) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
@@ -2063,8 +2065,14 @@ function reduce(s, ev, now) {
         retry: {
           attempt: ev.attempt || 1,
           waitMs: typeof ev.waitMs === 'number' ? ev.waitMs : 0,
-          error: errorText(ev.error),
+          error: errorText(ev.error, s.engine),
           at,
+          /* What Codex says of its reconnects, for its page's line in the timeline: of how many attempts, whether its
+             server is busy, the details it gave and its own words. */
+          ...('maxAttempts' in ev ? { maxAttempts: Number.isFinite(ev.maxAttempts) ? ev.maxAttempts : null } : {}),
+          ...(typeof ev.serverBusy === 'boolean' ? { serverBusy: ev.serverBusy } : {}),
+          ...(typeof ev.details === 'string' ? { details: ev.details } : {}),
+          ...(typeof ev.message === 'string' ? { message: ev.message } : {}),
         },
       };
 
@@ -2074,7 +2082,7 @@ function reduce(s, ev, now) {
         /* The messages waiting for a turn that ended before it began went with it. */
         if (s.loose) s = { ...s, loose: null };
         if (ev.reason !== 'error') return s;
-        return append(s, { kind: 'notice', turn: null, at, level: 'error', text: errorText(ev.error) }).s;
+        return append(s, { kind: 'notice', turn: null, at, level: 'error', text: errorText(ev.error, s.engine) }).s;
       }
       return endTurn(s, ev, at);
 

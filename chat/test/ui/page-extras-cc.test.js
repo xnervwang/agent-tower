@@ -130,7 +130,7 @@ test(', and . go to your message before and after, unless a modifier is held or 
 });
 
 test('the page steps with the keys as the rail arrows do, after Esc and not under the agent map', () => {
-  assert.match(PAGE, /if \(bgEl\.open\) return;\n\s*if \(\(e\.key === 'ArrowLeft' \|\| e\.key === 'ArrowRight'\)[^\n]*\n(?:\s{6}.*\n)+\s{4}\}\n\s*const step = P\.stepKey\(e, document\.activeElement\);\n\s*if \(step\) \{ e\.preventDefault\(\); stepTo\(step\); return; \}/);
+  assert.match(PAGE, /if \(bgEl\.open\) return;\n\s*if \(\(e\.key === 'ArrowLeft' \|\| e\.key === 'ArrowRight'\)[^\n]*\n(?:\s{6}.*\n)+\s{4}\}\n\s*const step = P\.stepKey\(e, document\.activeElement, partsOff\(\)\);\n\s*if \(step\) \{ e\.preventDefault\(\); stepTo\(step\); return; \}/);
   assert.match(PAGE, /\$\('railPrev'\)\.addEventListener\('click', \(\) => stepTo\(-1\)\);/);
   assert.match(PAGE, /entry\.el\.classList\.add\('flash'\);\n\s*setTimeout\(\(\) => entry\.el\.classList\.remove\('flash'\), 1200\);/, 'the message it lands on is marked for a moment');
 });

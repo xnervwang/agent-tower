@@ -452,7 +452,9 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   const palette = (id) => c.menus.commandPalette.find((m) => m.command === id);
   assert.equal(palette('agentTower.chat.newCodexConversationInSidebar').when, 'isWorkspaceTrusted');
   assert.equal(palette('agentTower.chat.openCodex').when, 'isWorkspaceTrusted');
-  for (const id of ['agentTower.chat.openCodexSidebar', 'agentTower.chat.addFileToConversation', 'agentTower.chat.implementTodo']) assert.equal(palette(id).when, 'false', id);
+  assert.equal(palette('agentTower.chat.openCodexSidebar').when, 'agentTower.chat.codexFound && isWorkspaceTrusted', 'listed once Codex is found, as Codex\'s own');
+  assert.equal(palette('agentTower.chat.addFileToConversation').when, 'editorIsOpen && isWorkspaceTrusted', 'listed with a file open, as Codex\'s own');
+  assert.equal(palette('agentTower.chat.implementTodo').when, 'false');
   const tabMenu = c.menus['editor/title/context'].find((m) => m.command === 'agentTower.chat.addFileToConversation');
   assert.match(tabMenu.when, /resourceScheme == file/);
   const title = c.menus['editor/title'];

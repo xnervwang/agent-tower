@@ -56,7 +56,7 @@ test('a Claude Code page shows its thinking rows and its folded notice lines', (
 
 test('the page writes a row again when the next row of its turn comes or the turn ends, and only a row it saw run gets a time', () => {
   assert.match(PAGE, /if \(item\.kind === 'reasoning'\) paintThought\(entry\);/);
-  assert.match(PAGE, /fill\(entry, item\);\n\s*if \(thinking\.size\) paintThinking\(item\.at\);\n\s*\}/, 'a row after it ends it at that row\'s time');
+  assert.match(PAGE, /fill\(entry, item\);\n\s*\} catch \(err\) \{\n\s*turnBroke\(item, err\);\n\s*return;\n\s*\}\n\s*if \(brokenTurns\.has\(P\.turnKey\(item\)\)\) hideTurn\(P\.turnKey\(item\)\);\n\s*if \(thinking\.size\) paintThinking\(item\.at\);\n\s*\}/, 'a row after it ends it at that row\'s time');
   assert.match(PAGE, /if \(h\.status === 'idle'\) turnEnded\(\);\n\s*if \(thinking\.size\) paintThinking\(hostNow\(\)\);/, 'and so does a change of status');
   assert.match(PAGE, /if \(running\) \{ if \(!resetting\) entry\.thoughtLive = true; thinking\.add\(entry\); \}/, 'a replayed row is not one it saw run');
   assert.match(PAGE, /const ms = typeof item\.durationMs === 'number' \? item\.durationMs\n\s*: entry\.thoughtLive && entry\.thoughtEnd != null && typeof item\.at === 'number' \? entry\.thoughtEnd - item\.at : null;/,

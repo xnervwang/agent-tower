@@ -150,7 +150,7 @@
     "steps": ["steward"], "looks": ["S04-handoff", "S06-no-steward"], "settings": [], "commands": [], "views": [] },
   { "id": "title-order", "what": "With Claude Code and Codex installed, their editor title buttons and the chat's New Conversation button come one after another, in that order",
     "steps": ["title-order"], "looks": ["title-order"], "settings": [], "commands": [], "views": [] },
-  { "id": "claude-and-codex", "what": "Conversations on Claude Code and Codex in the chat pages: New Claude Code Conversation, New Codex Conversation, Sign In, the agent of new conversations (agentTower.chat.engine) and each agent's channels",
+  { "id": "claude-and-codex", "what": "Conversations on Claude Code and Codex in the chat pages: New Claude Code Conversation, New Codex Conversation in a Tab, Sign In, the agent of new conversations (agentTower.chat.engine) and each agent's channels",
     "steps": [], "looks": [], "settings": ["agentTower.chat.engine", "agentTower.chat.claude.channels", "agentTower.chat.codex.channels"],
     "commands": ["agentTower.chat.newClaudeConversation", "agentTower.chat.newCodexConversation", "agentTower.chat.signIn"], "views": [],
     "notInWindow": "The window test has neither the claude program nor Codex's app-server, only the fake OpenCode backend, so a Claude Code or Codex conversation would have nothing to start. test/parts/96-engines.js covers which engine a conversation, a model and a new conversation get and the channels a setting gives, test/parts/96b-engine-claude.js and 96c-engine-codex.js the two engines and their sign-in against stand-in programs, test/parts/97b-engine-source.js their Agent Tower sources." },
@@ -258,5 +258,8 @@
     "notInWindow": "The window test has no claude program that answers side questions. chat/test/ui/side-question.test.js covers the box, its thread and words and how the page opens it, chat/test/host/side-question-panel.test.js the panel's asking and withdrawing, test/parts/98p-agent-host-side-question.js the conversation host's." },
   { "id": "prompt-suggestions", "what": "A Claude Code conversation's prompt suggestion, as the Claude Code panel's: the message Claude Code expects next in the empty, idle message box, Tab taking it, made only while the tab can be seen and while agentTower.chat.promptSuggestions is on",
     "steps": [], "looks": [], "settings": ["agentTower.chat.promptSuggestions"], "commands": [], "views": [],
-    "notInWindow": "The window test has no claude program that makes suggestions. chat/test/host/prompt-suggestions.test.js covers the panel's suggestion, the pausing and the setting, and the page's box and Tab." }
+    "notInWindow": "The window test has no claude program that makes suggestions. chat/test/host/prompt-suggestions.test.js covers the panel's suggestion, the pausing and the setting, and the page's box and Tab." },
+{ "id": "codex-own-find", "what": "Ctrl+F (Cmd+F on macOS) in a Codex chat tab opens the page's own find bar in place of VS Code's find box, once the Codex page has said it has one (Find in Conversation), as on Codex's own page",
+  "steps": [], "looks": [], "settings": [], "commands": ["agentTower.chat.findInConversation"], "views": [],
+  "notInWindow": "No window step runs a Codex conversation, which needs Codex's program. chat/test/host/codex-own-find.test.js covers the key's condition, the command, the message the page gets and the context key the page's word sets." }
 ]

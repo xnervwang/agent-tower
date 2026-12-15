@@ -570,6 +570,10 @@ class ChatPanel {
     this.listModels = opts.listModels;
     this.modelsErrorOf = typeof opts.modelsError === 'function' ? opts.modelsError : null;
     this.respond = opts.respond;
+    /* Reads the conversation's history again for Retry on the page's Couldn't load messages bar: a Promise of the
+       events to draw, which the panel shows while the conversation's `historyFailed` names why the first read failed. */
+    this.reloadEvents = typeof opts.reloadHistory === 'function' ? opts.reloadHistory : null;
+    this.reloadingHistory = false;
     this.onDidChangeState = opts.onDidChangeState || null;
     this.now = opts.now || Date.now;
     this.extensionUri = opts.extensionUri;
@@ -606,6 +610,8 @@ class ChatPanel {
     this.selection = opts.selection || null;
     this.planBar = opts.planBar || null;
     this.onTimeZone = typeof opts.onTimeZone === 'function' ? opts.onTimeZone : null;
+    /* Told when the page says it has a find bar of its own, which Ctrl+F then opens in place of VS Code's. */
+    this.onOwnFind = typeof opts.onOwnFind === 'function' ? opts.onOwnFind : null;
     this.onPage = typeof opts.onPage === 'function' ? opts.onPage : null;
     this.rewind = typeof opts.rewind === 'function' ? opts.rewind : null;
     /* What a rewind of the conversation can take back, once its engine has said (setRewindModes). */
@@ -1423,6 +1429,26 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.ready) this.sendReset();
   }
 
+  /* Retry on the page's Couldn't load messages bar: the history read again and the view built from it, with the bar
+     gone; the bar back, out of its wait, when that read fails too. */
+  async reloadHistory() {
+    if (this.disposed || this.reloadingHistory || !this.reloadEvents) return;
+    this.reloadingHistory = true;
+    this.post({ type: 'historyFailed', failed: true, busy: true });
+    let events = null;
+    try {
+      events = await this.reloadEvents();
+    } catch (e) {
+      this.logLine(`reading the history again: ${(e && e.message) || e}`);
+    }
+    this.reloadingHistory = false;
+    if (this.disposed) return;
+    if (!Array.isArray(events)) { this.post({ type: 'historyFailed', failed: true, busy: false }); return; }
+    if (this.conversation) this.conversation.historyFailed = '';
+    this.replaceHistory(events);
+    this.post({ type: 'historyFailed', failed: false });
+  }
+
   /* After a rewind: rebuilds the view from `events`, sends it whole, and offers `draft` for the input. */
   replaceHistory(events, draft) {
     if (this.disposed) return;
@@ -1679,8 +1705,8 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* A key of the page's that a command gives it: { type: 'step', dir } for Go to Next or Previous Prompt, { type:
      'focusLast' } for Focus Last Message. */
   pageKey(msg) {
-    if (this.disposed || !msg || (msg.type !== 'step' && msg.type !== 'focusLast')) return;
-    const m = msg.type === 'step' ? { type: 'step', dir: msg.dir < 0 ? -1 : 1 } : { type: 'focusLast' };
+    if (this.disposed || !msg || (msg.type !== 'step' && msg.type !== 'focusLast' && msg.type !== 'find')) return;
+    const m = msg.type === 'step' ? { type: 'step', dir: msg.dir < 0 ? -1 : 1 } : { type: msg.type };
     if (this.ready) this.post(m); else this.waiting.push(m);
   }
 
@@ -2181,6 +2207,15 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.readClaudeQueue();
         this.postTrust();
         this.startProgram();
+        if (this.conversation && this.conversation.historyFailed && this.reloadEvents) this.post({ type: 'historyFailed', failed: true, busy: this.reloadingHistory });
+        break;
+      /* Retry on the Couldn't load messages bar. */
+      case 'reloadHistory':
+        this.reloadHistory();
+        break;
+      /* A page with a find bar of its own, as a Codex page has Codex's: Ctrl+F opens it ('find') in place of VS Code's. */
+      case 'ownFind':
+        if (this.onOwnFind) { try { this.onOwnFind(); } catch (_) { /* the caller's */ } }
         break;
       /* The Review trust of the page's line about a folder that is not trusted: asked again. */
       case 'reviewTrust':
