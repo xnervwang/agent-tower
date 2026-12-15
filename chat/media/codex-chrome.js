@@ -2178,8 +2178,7 @@
         if (!tier) { tier = el('span', 'cx-model-tier'); if (name && name.parentNode === btn) btn.insertBefore(tier, name); else btn.prepend(tier); }
         tier.innerHTML = mark;
       }
-      /* Its icon, which alone shows on a narrow page; the hover is Codex's (modelTip) rather than the page's title. */
-      if (!btn.querySelector('.cx-model-ico')) { const ico = icon('dashboard'); ico.classList.add('cx-model-ico'); btn.prepend(ico); }
+      /* The hover is Codex's (modelTip) rather than the page's title. */
       btn.removeAttribute('title');
       pillEffort = effort && typeof effort.value === 'string' ? effort.value : '';
     }
