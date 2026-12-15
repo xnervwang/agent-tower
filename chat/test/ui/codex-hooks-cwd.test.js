@@ -67,7 +67,7 @@ test('once the page\'s settings come, the images of the calls a replay drew befo
   assert.match(PAGE, /if \(imagesWere !== caps\.replyImages\) for \(const e of nodes\.values\(\)\) if \(e\.madeBox && e\.item && e\.made\) \{ e\.made = null; fill\(e, e\.item\); \}/);
   /* Before the settings, an image of a call is drawn as the words for it (imageOff); fill() draws it again once
      entry.made no longer matches. */
-  assert.match(PAGE, /if \(!caps\.replyImages && \(CM \? !\/\^\(\?:https\?:\)\?\\\/\\\/\/i\.test\(src\) : C\.imageKind\(src, true\) !== 'link'\)\) \{ img\.replaceWith\(imageOff\(src, img\.alt\)\); continue; \}/);
+  assert.match(PAGE, /if \(!caps\.replyImages && C\.imageKind\(src, true\) !== 'link'\) \{ img\.replaceWith\(imageOff\(src, img\.alt\)\); continue; \}/);
   assert.match(PAGE, /if \(made !== \(entry\.made \|\| ''\) \|\| failed !== \(entry\.madeFailed \|\| ''\)\) \{/);
 });
 

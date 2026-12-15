@@ -282,11 +282,11 @@ test('a conversation that takes nothing back offers no buttons and takes none to
 
 test('the page draws each held message as your message\'s box with Queued, and its buttons as Claude Code\'s own', () => {
   for (const words of ["'Remove from queue'", "'Edit'", "'Send all now'", "'Send now'", "'Answer first, then send.'", "`${label}. ${AGENT === 'Claude Code' ? 'Claude' : AGENT} may stop what it’s doing.`",
-    "remove: 'Removing…', edit: 'Moving…', send: 'Sending…'", 'const row = QUEUE_IN_LOG ? queuedBox(it) : queuedChip(it);',
+    "remove: 'Removing…', edit: 'Moving…', send: 'Sending…'", 'const row = queuedBox(it);',
     "if (busy) { row.dataset.busy = busy; state.textContent = HELD_BUSY[busy]; } else row.dataset.canChange = '';",
     "api.postMessage({ type: 'heldAction', action, id: it.messageId })", "if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
     'if (h.heldActions.sendNow && it === changeable[changeable.length - 1]) {', "m.type === 'heldSettled'",
-    'const rows = [...heldRows(h), ...(h.queued || []).map((q) => (QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q)))];',
+    'const rows = [...heldRows(h), ...(h.queued || []).map(queuedBox)];',
     "rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });",
     "showNote(many ? `Your ${what} weren’t sent. They’re back in the message box.` : `Your ${what} wasn’t sent. It’s back in the message box.`);",
     "showNote(many ? `These ${what} weren’t sent. Press Up in the empty message box to bring them back.` : `This ${what} wasn’t sent. Press Up in the empty message box to bring it back.`);",
@@ -301,10 +301,11 @@ test('the page draws each held message as your message\'s box with Queued, and i
   assert.match(CSS, /\.queued-act \{[^}]*width: 24px;[^}]*height: 24px;/);
 });
 
-test('on a Claude Code or OpenCode page the queue is the log\'s last row, each message in it your message\'s box with Queued; a Codex page keeps its queue over the message box', () => {
-  for (const words of ["const QUEUE_IN_LOG = AGENT !== 'Codex';", 'if (QUEUE_IN_LOG && (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl)) log.append(statusEl, queuedEl);',
+test('on every agent\'s page the queue is the log\'s last row, each message in it your message\'s box with Queued', () => {
+  assert.ok(!PAGE.includes('QUEUE_IN_LOG'), 'a Codex page too: no queue of its own over the message box');
+  for (const words of ['if (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl) log.append(statusEl, queuedEl);',
     "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) keepQueuedLast();",
-    '      staged.replaceChildren();\n      keepQueuedLast();', '(QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q))',
+    '      staged.replaceChildren();\n      keepQueuedLast();', '(h.queued || []).map(queuedBox)',
     "const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);", "const by = el('div', 'relay-by queued-from', w.full);", "row.append(el('span', 'queued-state', 'Queued'));",
     "box.append(clip, el('span', 'queued-state', 'Queued'));",
     "clip.append(meta, el('div', 'bubble', C.queuedText(q)));", "time.textContent = q.at ? stamp(q.at) : '';"]) {
@@ -316,11 +317,10 @@ test('on a Claude Code or OpenCode page the queue is the log\'s last row, each m
     "another conversation's in its own look with the queue's dashed edge");
 });
 
-test('on a Claude Code or OpenCode page the working line is in the log, after its rows and over the queue; a Codex page keeps it over the message box', () => {
-  assert.ok(PAGE.includes("if (QUEUE_IN_LOG) { statusEl.setAttribute('aria-live', 'off'); keepQueuedLast(); }"), 'moved there once the page starts, and quiet to a screen reader as it ticks');
-  assert.ok(PAGE.includes('if (QUEUE_IN_LOG) sized.observe(statusEl);'), 'a log at its end stays there as the line shows, hides or wraps');
+test('on every agent\'s page the working line is in the log, after its rows and over the queue', () => {
+  assert.ok(PAGE.includes("statusEl.setAttribute('aria-live', 'off');\n  keepQueuedLast();"), 'moved there once the page starts, and quiet to a screen reader as it ticks');
+  assert.ok(PAGE.includes('    sized.observe(statusEl);'), 'a log at its end stays there as the line shows, hides or wraps');
   assert.ok(PAGE.includes('if (stick && endTop >= 0 && log.scrollTop > endTop) { scheduleEnd(); return; }'),
     'nor does the browser moving it down as the line hides and a request comes in make it leave its end');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #log > #status \{\n\s*min-height: 24px;\n\s*margin: 4px 0 0;\n\}/, "at the column's left edge, a row's height");
-  assert.match(CSS, /\n#status \{\n\s*display: flex;[^}]*margin: 0 0 29px 6px;/, "a Codex page's line keeps its place over the message box");
+  assert.match(CSS, /\nbody #log > #status \{\n\s*min-height: 24px;\n\s*margin: 4px 0 0;\n\}/, "at the column's left edge, a row's height, on every agent's page");
 });

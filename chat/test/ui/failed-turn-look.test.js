@@ -68,7 +68,7 @@ test('the box over the log once the program quit says so in the panel\'s words, 
   assert.equal(P.exitWords('OpenCode', { by: 'exit code 1' }).fold, 'Details · exit code 1');
   assert.equal(P.exitWords('Claude Code', { by: '' }).fold, 'Details');
   const exit = body('applyExit');
-  assert.match(exit, /const x = NEW_LOOK && exited && typeof exited === 'object' \? exited : null;/, 'a Claude Code or OpenCode page only');
+  assert.match(exit, /const x = exited && typeof exited === 'object' \? exited : null;/, 'on every agent\'s page');
   assert.match(exit, /if \(!x \|\| x\.at === exitClosed\) \{ if \(exitBox\) exitBox\.box\.hidden = true; return; \}/, 'gone with the next message, or once closed');
   assert.match(exit, /box\.append\(icon\('error'\), words, close\);\n\s*document\.body\.insertBefore\(box, \$\('middle'\)\);/, 'over the log');
   assert.match(exit, /words\.append\(title, next, fold, detail, acts\);/);
@@ -80,8 +80,8 @@ test('the box over the log once the program quit says so in the panel\'s words, 
   assert.match(CSS, /\.exit-logs \{[\s\S]*?text-decoration: underline;/);
 });
 
-test('another error is a row with a red dot, its time, the error and the ways on; a Codex page keeps its own', () => {
-  assert.match(PAGE, /entry\.el\.className = `notice level-\$\{item\.level \|\| 'info'\}`;\n\s*if \(NEW_LOOK && item\.turnError === true && item\.system !== true\) fillTurnError\(entry, item\);\n\s*else fillNotice\(entry, item\);/);
+test('another error is a row with a red dot, its time, the error and the ways on, on every agent\'s page', () => {
+  assert.match(PAGE, /entry\.el\.className = `notice level-\$\{item\.level \|\| 'info'\}`;\n\s*if \(item\.turnError === true && item\.system !== true\) fillTurnError\(entry, item\);\n\s*else fillNotice\(entry, item\);/);
   const fill = body('fillTurnError');
   assert.match(fill, /entry\.el\.classList\.add\('turn-error', 'tl', 'state-error'\);\n\s*stampIn\(entry\.fail\.time, item\);/, 'a red dot, the time and the delay');
   assert.match(fill, /const said = P\.errorHead\(item\.text\);\n\s*put\(entry\.fail\.lead, said\.head\);\n\s*put\(entry\.fail\.rest, said\.rest\);/);
@@ -89,13 +89,13 @@ test('another error is a row with a red dot, its time, the error and the ways on
   assert.match(fill, /const model = way\('error-model', 'Switch model', \(\) => \{ if \(modelMenu\.hidden\) openModels\(\); \}\);/, 'Switch model opens the model list');
   assert.match(fill, /if \(asked && \(!head \|\| head\.status === 'idle'\)\) api\.postMessage\(\{ type: 'send', text: asked \}\);/, 'Try again sends the message again while idle');
   assert.match(fill, /entry\.fail\.model\.hidden = !ways\.includes\('model'\) \|\| modelSel\.hidden;\n\s*entry\.fail\.again\.hidden = !ways\.includes\('again'\) \|\|/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.notice\.level-error\.turn-error\.tl \{[\s\S]*?background: none;\n\s*border: none;/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.notice\.level-error\.turn-error\.tl > \.meta \{\n\s*display: block;/);
+  assert.match(CSS, /\nbody \.notice\.level-error\.turn-error\.tl \{[\s\S]*?background: none;\n\s*border: none;/);
+  assert.match(CSS, /\nbody \.notice\.level-error\.turn-error\.tl > \.meta \{\n\s*display: block;/);
   assert.match(CSS, /\.turn-error \.error-head \{\n\s*color: var\(--vscode-errorForeground\);/);
 });
 
-test('a turn that failed has no figures on a Claude Code or OpenCode page, and no line under a reply it cut short', () => {
-  assert.match(PAGE, /const unfigured = \(item\) => NEW_LOOK && item\.reason === 'error';/);
+test('a turn that failed has no figures on any agent\'s page, and no line under a reply it cut short', () => {
+  assert.match(PAGE, /const unfigured = \(item\) => item\.reason === 'error';/);
   const place = body('placeFigures');
   assert.match(place, /const host = unfigured\(item\) \? null : figuresHost\(item\);/);
   assert.match(place, /\n\s*if \(unfigured\(item\)\) entry\.row\.classList\.add\('quiet'\);/);
@@ -105,7 +105,7 @@ test("a click on the log's empty room puts the focus in the message box, and not
   const m = /log\.addEventListener\('click', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(PAGE.slice(PAGE.indexOf('const LOG_CONTROLS')));
   assert.ok(m, 'the handler');
   const h = m[1];
-  assert.match(h, /if \(!NEW_LOOK \|\| e\.button !== 0 \|\| e\.detail > 1 \|\| e\.defaultPrevented \|\| form\.inert \|\| input\.disabled\) return;/, 'not on a Codex page, a double click, or a read-only page');
+  assert.match(h, /if \(e\.button !== 0 \|\| e\.detail > 1 \|\| e\.defaultPrevented \|\| form\.inert \|\| input\.disabled\) return;/, 'on every agent\'s page, not on a double click or a read-only page');
   assert.match(h, /if \(!t \|\| t\.nodeType !== 1 \|\| t\.closest\(LOG_CONTROLS\)\) return;/);
   assert.match(h, /if \(sel && !sel\.isCollapsed && String\(sel\)\.trim\(\)\) return;/, 'a selection stays');
   assert.match(h, /if \(cursor !== 'auto' && cursor !== 'default'\) return;/, 'a row that opens shows the pointer');

@@ -106,14 +106,14 @@ test('a picture you sent is read for the page whatever agentTower.chat.replyImag
   for (const call of saves) assert.doesNotMatch(call, /attachments|dataUrl|url|items/, call);
 });
 
-test("on a Claude Code or OpenCode page a sent card names the file and the selection's lines, without the file's type, as Claude Code's panel does", () => {
+test("a sent card names the file and the selection's lines, without the file's type, as Claude Code's panel does, on every agent's page", () => {
   const typeless = { type: false };
   assert.equal(P.attachmentCard({ kind: 'file', name: 'notes.txt', path: '/w/notes.txt' }, typeless).label, '', 'notes.txt, no TXT');
   const lines = P.attachmentCard({ kind: 'selection', name: 'notes.txt', path: '/w/notes.txt', startLine: 3, endLine: 5 }, typeless);
   assert.deepEqual([lines.name, lines.label], ['notes.txt#3-5', ''], 'notes.txt#3-5, no TXT');
   assert.equal(P.attachmentCard({ kind: 'selection', name: 'notes.txt:10-12', path: '/w/notes.txt' }, typeless).label, '10-12', 'lines only in the label stay');
   assert.equal(P.attachmentCard({ kind: 'selection', name: 'notes.txt:10-12', path: '/w/notes.txt' }).label, 'TXT · 10-12', 'the other pages keep the type');
-  assert.match(PAGE, /const c = P\.attachmentCard\(a, \{ type: AGENT === 'Codex' \}\);/);
+  assert.match(PAGE, /const c = P\.attachmentCard\(a, \{ type: false \}\);/);
 });
 
 test('images pasted or dropped together count against the limit of eight while they are still being read', () => {
@@ -163,8 +163,9 @@ test('a file your words name with an @ has no card of its own; the editor\'s fil
   assert.deepEqual(P.cardsBesideWords([{ kind: 'file', name: 'a.py', path: 'C:\\w\\a.py' }], '@a.py'), [], 'a Windows path');
 });
 
-test('on a Claude Code or OpenCode page your words draw a file named with an @ as a chip that opens it, and what went with them sits above them', () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) box\.append\(fold, entry\.less, entry\.att\);\n\s*else box\.append\(entry\.att, fold, entry\.less\);/);
+test('on a Claude Code or OpenCode page your words draw a file named with an @ as a chip that opens it; on every page what went with them sits above them', () => {
+  assert.match(PAGE, /box\.append\(entry\.att, fold, entry\.less\);/);
+  assert.doesNotMatch(PAGE, /box\.append\(fold, entry\.less, entry\.att\)/, 'a Codex page too');
   assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text\)\);/);
   const words = /function userWords\(text\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(words, /if \(AGENT !== 'Codex'\) \{\n\s*for \(const m of P\.userMentions\(s\)\) if \(!marks\.some\(\(c\) => c\.code && m\.start < c\.end && c\.start < m\.end\)\) marks\.push\(m\);/,
@@ -174,18 +175,18 @@ test('on a Claude Code or OpenCode page your words draw a file named with an @ a
   assert.match(PAGE, /const atts = CM \? item\.attachments \|\| \[\] : P\.cardsBesideWords\(withSentPictures\(entry, item\), item\.supervisor \? '' : item\.text\);/);
 });
 
-test("on a Claude Code or OpenCode page a picture's chip is its thumbnail and Image, or an image's icon as wide when there is nothing to draw", () => {
+test("a picture's chip is its thumbnail and Image, or an image's icon as wide when there is nothing to draw, on every agent's page", () => {
   const draw = /function attachmentEl\(a\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(draw, /if \(AGENT !== 'Codex' && c\.kind === 'image'\) \{[\s\S]*?c\.name = 'Image';\n\s*if \(!c\.dataUrl && !c\.thumb\) \{\n\s*const slot = el\('span', 'att-slot'\);\n\s*slot\.append\(icon\('file-media'\)\);/);
+  assert.match(draw, /if \(c\.kind === 'image'\) \{[\s\S]*?c\.name = 'Image';\n\s*if \(!c\.dataUrl && !c\.thumb\) \{\n\s*const slot = el\('span', 'att-slot'\);\n\s*slot\.append\(icon\('file-media'\)\);/);
   const rule = (sel) => { const i = CSS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
-  const chip = rule('body:not([data-agent="Codex"]) .msg.user .att-card');
+  const chip = rule('.msg.user .att-card');
   assert.match(chip, /height: calc\(var\(--vscode-chat-font-size, 13px\) \+ 11px\);/);
   assert.match(chip, /padding: 0 7px 0 5px;/);
   assert.match(chip, /border-radius: 6px;/);
-  const thumb = rule('body:not([data-agent="Codex"]) .msg.user .att-card .att-img,\nbody:not([data-agent="Codex"]) .msg.user .att-card .att-slot');
+  const thumb = rule('.msg.user .att-card .att-img,\n.msg.user .att-card .att-slot');
   assert.match(thumb, /width: calc\(2 \* var\(--vscode-chat-font-size, 13px\) - 2px\);/, 'the icon takes the thumbnail\'s width, so both chips are as large');
   assert.match(thumb, /height: calc\(100% - 4px\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) .msg.user .mention-chip'), /background: color-mix\(in srgb, var\(--vscode-textLink-foreground, var\(--vscode-focusBorder\)\) 13%, transparent\);/);
+  assert.match(rule('.msg.user .mention-chip'), /background: color-mix\(in srgb, var\(--vscode-textLink-foreground, var\(--vscode-focusBorder\)\) 13%, transparent\);/);
 });
 
 test('a picture you sent from the page is drawn from its own copy in the message that comes back with its name alone', () => {

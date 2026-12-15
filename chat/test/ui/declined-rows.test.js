@@ -59,13 +59,13 @@ test("the outcome the engine gives names the row's end in Claude Code's words, w
   assert.equal(st.items.some((it) => it.kind === 'notice' && it.text === 'Stopped.'), true, 'Codex keeps it');
 });
 
-test('a turn you stopped or that ended as you declined a request ends with an Interrupted row on a Claude Code or OpenCode page, as the new look ends it', () => {
+test('a turn you stopped or that ended as you declined a request ends with an Interrupted row on every agent\'s page, as the new look ends it', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   assert.ok(PAGE.includes('paintAchieved(entry, item);\n        paintInterrupted(entry, item);'), "drawn with the turn's figures");
-  assert.ok(PAGE.includes("if (!(NEW_LOOK && item.reason === 'aborted')) {"), 'only for a turn stopped, and not on a Codex page');
+  assert.ok(PAGE.includes("if (item.reason !== 'aborted') {"), 'only for a turn stopped, a Codex page\'s too');
   assert.ok(PAGE.includes("entry.stopRow = el('div', 'interrupted-row tl');"), 'a row of the line down the reply, as a step');
   assert.ok(PAGE.includes("entry.stopRow.append(el('span', 'interrupted-words', 'Interrupted'));"));
   assert.ok(PAGE.includes('if (row) { if (row.previousElementSibling !== entry.stopRow) { row.before(entry.stopRow); moved = true; } }'), "before the figures' own row");
   assert.ok(PAGE.includes('else if (after && after.nextElementSibling !== entry.stopRow) { after.after(entry.stopRow); moved = true; }'), "else after the turn's last row");
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.interrupted-row::before \{\n\s*box-sizing: border-box;\n\s*background: none;\n\s*border: 1\.5px solid var\(--muted\);/, 'a hollow dot');
+  assert.match(CSS, /\nbody \.interrupted-row::before \{\n\s*box-sizing: border-box;\n\s*background: none;\n\s*border: 1\.5px solid var\(--muted\);/, 'a hollow dot');
 });

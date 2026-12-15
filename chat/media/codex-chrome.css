@@ -3,12 +3,33 @@
    All rights reserved. */
 
 /* What a Codex conversation's page has around its log and message box (codex-chrome.js), drawn as Codex's own page
-   draws it: the header over the log, the popup menus with their submenus, the hover boxes, Work locally over the
-   message box, the approval mode's button, the meter's box and the effort slider. The page's body carries cx-chrome
-   while these are on. */
+   draws it: the header over the log in the sidebar, the popup menus with their submenus, the hover boxes, Work locally
+   over the message box, the approval mode's button, the meter's box and the effort slider. The page's body carries
+   cx-chrome while these are on. */
 
-/* The header: the title at the left, its four buttons at the right; a sub-agent's page has a back button before the
-   title. The title is Codex's 12px, its first letter 13px from the page's edge, as on Codex's page. */
+/* In a tab the page has the header every page has there (#pageHead, chat.css), with Codex's More and Settings among
+   its buttons (codex-chrome.js): Bookmarks, which a Codex conversation has none of, stays hidden; a button whose menu
+   is open is lit as a pressed one; and on a sub-agent's page its mark and name take the title's place. */
+body.cx-chrome #pageHead .head-btn[hidden] {
+  display: none;
+}
+body.cx-chrome #pageHead .head-btn[aria-expanded="true"] {
+  background: var(--vscode-toolbar-hoverBackground, var(--at-fill-hover));
+}
+body.cx-chrome #pageHead .cx-page-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+body.cx-chrome #pageHead .cx-page-child[hidden], body.cx-chrome.cx-child-head #pageHead > .page-title:not(.cx-page-child) {
+  display: none;
+}
+.cx-page-child .cx-dot {
+  margin: 0;
+}
+
+/* The header in the sidebar: the title at the left, its four buttons at the right; a sub-agent's page has a back
+   button before the title. The title is Codex's 12px, its first letter 13px from the page's edge, as on Codex's page. */
 .cx-head {
   flex: none;
   display: flex;
@@ -411,21 +432,46 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   background: var(--pill);
 }
 
-/* The approval mode's button, after "+"; the select it stands for is not shown. */
+/* The approval mode's button, where the Claude Code panel has its mode and drawn as its mode is (chat.css .mode-pick):
+   the mode's icon, then its name, no fill but under the pointer; in a row of buttons no wider than 460px only its icon,
+   as the mode's pill keeps only its icon there. The select it stands for is not shown. */
 .cx-mode {
-  flex: none;
-  height: 22px;
-  padding: 0 7px;
+  flex: 0 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px 0 4px;
+  overflow: hidden;
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--vscode-descriptionForeground);
+  color: inherit;
   font-size: var(--small, 12px);
+  white-space: nowrap;
   cursor: pointer;
+}
+.cx-mode .codicon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.cx-mode .cx-mode-words {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 .cx-mode:hover, .cx-mode[aria-expanded="true"] {
   background: var(--pill);
-  color: var(--vscode-foreground);
+}
+@container tools (max-width: 460px) {
+  body.cx-chrome #tools .cx-mode .cx-mode-words {
+    display: none;
+  }
+  body.cx-chrome #tools .cx-mode {
+    padding-right: 4px;
+  }
 }
 .cx-mode.warn {
   color: var(--vscode-editorWarning-foreground);
@@ -448,26 +494,10 @@ body.cx-chrome #tools #ideCtx.on {
   color: var(--vscode-descriptionForeground);
   box-shadow: none;
 }
-/* As Codex's composer on a narrow page: the approval mode shows only its icon while the page is no wider than 494px,
-   where Codex's composer footer is 440px wide; the model and IDE context show only theirs too while it is no wider
+/* As Codex's composer on a narrow page: the model and IDE context show only their icons while the page is no wider
    than 302px, where Codex's composer has no room left for their words. */
-body.cx-chrome .cx-mode .codicon, body.cx-chrome #model .cx-model-ico {
+body.cx-chrome #model .cx-model-ico {
   display: none;
-}
-@media (max-width: 494px) {
-  body.cx-chrome .cx-mode:not([hidden]) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    padding: 0;
-  }
-  body.cx-chrome .cx-mode .codicon {
-    display: inline-flex;
-  }
-  body.cx-chrome .cx-mode .cx-mode-words {
-    display: none;
-  }
 }
 @media (max-width: 302px) {
   body.cx-chrome #model .cx-model-ico {
@@ -1380,19 +1410,10 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
 }
 /* ---- Model popup: end ---- */
 
-/* ---- The empty page and the row under the box ---- */
-/* A new conversation's page is empty above the message box, as Codex's is: no mark, no question and no list of recent
-   conversations. */
-body.cx-chrome #welcome {
-  display: none;
-}
+/* ---- The row under the box ---- */
 /* The row under the box has no button for the folder's other conversations, as Codex's composer footer has none; the
-   page lists them under its header's Recent chats. */
+   page lists them under its header's history button. */
 body.cx-chrome #tools #historyBtn {
-  display: none;
-}
-/* The context meter shows once the conversation has a context use to show, as the meter beside Codex's composer does. */
-body.cx-chrome #tools #ring.empty {
   display: none;
 }
 /* The stop button a first Esc armed shows "Esc" in place of its mark until a second press stops the turn, as Codex's

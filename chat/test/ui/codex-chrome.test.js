@@ -110,12 +110,12 @@ test('the header\'s Chat actions and Settings menus have Codex\'s rows', () => {
   for (const name of ['Chat actions', 'Recent chats', 'Settings', 'New chat']) assert.ok(OWN.includes(`'${name}'`), name);
 });
 
-test('the placeholder is Codex\'s', () => {
-  assert.equal(CH.placeholderOf({ started: true }), 'Ask for follow-up changes');
-  assert.equal(CH.placeholderOf({ started: false }), 'Ask Codex anything. @ to use plugins or mention files');
+test('the box keeps Codex\'s own placeholder only for what is Codex\'s own: plan mode, and tagging an agent', () => {
   assert.equal(CH.placeholderOf({ plan: true, started: true }), 'Describe your task to generate a plan...', 'three full stops, as Codex writes it');
   assert.equal(CH.placeholderOf({ goal: true }), 'Describe your goal, define measurable outcomes for best results');
-  assert.match(PAGE, /if \(CH\) input\.placeholder = CH\.placeholder\(\{ plan: T\.planOn\(lastOptions\), started: userEntries\.length > 0 \}\);\n\s*if \(goalMode\)/);
+  assert.equal(CH.placeholderOf({ started: true, agents: true }), 'Ask for follow up changes or @ to tag an agent');
+  assert.match(PAGE, /if \(CH && !busy && \(T\.planOn\(lastOptions\) \|\| window\.CodexChrome\.agentsShown\(ordered\.map\(\(e\) => e\.item\)\)\)\) \{\n\s*input\.placeholder = CH\.placeholder\(\{ plan: T\.planOn\(lastOptions\), started: userEntries\.length > 0 \}\);\n\s*\}\n\s*if \(goalMode\)/,
+    'otherwise the box reads Ask Codex, as the Claude Code panel reads Ask Claude');
 });
 
 test('the model pill names the model and the effort as Codex does', () => {

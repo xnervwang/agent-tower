@@ -6,8 +6,8 @@
 /*
  * The row of buttons under a Codex page's message box stays one row however narrow the page, as Codex's composer
  * footer does (media/chat.css): it does not wrap, the model's words are cut short, the buttons this extension adds give
- * way at the widths they do on the other agents' pages, and the send button keeps its size; the approval mode, the
- * model and IDE context keep only their icons at Codex's widths (media/codex-chrome.css).
+ * way at the widths they do on the other agents' pages, and the send button keeps its size; the approval mode keeps
+ * only its icon where the other pages' mode does, the model and IDE context at Codex's width (media/codex-chrome.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,5 +29,5 @@ test("a Codex page's toolbar is one row, its model cut short and this extension'
     }
   }
   const own = read('media', 'codex-chrome.css');
-  assert.ok(own.includes('@media (max-width: 494px) {') && own.includes('@media (max-width: 302px) {'), "Codex's own widths for the icons");
+  assert.ok(own.includes('@container tools (max-width: 460px) {') && own.includes('@media (max-width: 302px) {'), 'the widths for the icons');
 });

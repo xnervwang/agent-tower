@@ -247,17 +247,19 @@ test("the panel sends the policy with the options of a conversation whose engine
   other.chat.dispose();
 });
 
-test('on Codex\'s page a code block\'s Wrap button says Enable word wrap and Disable word wrap, and its head names the language or Plain text', () => {
+test('on Codex\'s page a code block keeps its Wrap button, Codex\'s own, which says Enable word wrap and Disable word wrap; its head is named as on the other pages', () => {
   assert.equal(X.codeWrapTitle(false, true), 'Enable word wrap');
   assert.equal(X.codeWrapTitle(true, true), 'Disable word wrap');
   assert.deepEqual(['bash', 'sh', 'JSON', 'ts', 'yml', 'html', 'text', '', 'tsv'].map((l) => X.codeLangName(l, true)),
     ['Bash', 'Bash', 'JSON', 'TypeScript', 'YAML', 'XML', 'Plain text', 'Plain text', 'tsv'], 'a language it has no name for keeps its id');
   assert.equal(X.codeLangName('tsv', true, 'one line'), 'tsv', 'a block of one line is headed there too');
   const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', AGENT === 'Codex', code \? code\.textContent : ''\);\n\s+if \(langName\) wrap\.appendChild\(el\('span', 'code-lang', langName\)\);/);
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, wrappedBlocks\.has\(block\+\+\)\);/, 'the Wrap button on a Codex page only');
+  assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', false, code \? code\.textContent : ''\);\n\s+if \(langName\) wrap\.appendChild\(el\('span', 'code-lang', langName\)\);/,
+    'the head named as the Claude Code panel\'s new look names it, a Codex page\'s too');
 });
 
-test("elsewhere a code block's head names its language as the Claude Code panel's new look does, at the top left", () => {
+test("on every agent's page a code block's head names its language as the Claude Code panel's new look does, at the top left", () => {
   const two = 'def f():\n    return 1\n';
   assert.deepEqual(['python', 'py', 'PY', 'js', 'ts', 'sh', 'zsh', 'bash', 'yml', 'c++', 'json', 'html', 'golang', 'objc'].map((l) => X.codeLangName(l, false, two)),
     ['Python', 'Python', 'Python', 'JavaScript', 'TypeScript', 'Shell', 'Shell', 'Bash', 'YAML', 'C++', 'JSON', 'HTML', 'Go', 'Objective-C'], 'capitalised as that panel writes them');
@@ -268,8 +270,9 @@ test("elsewhere a code block's head names its language as the Claude Code panel'
   assert.equal(X.codeLangName('python', false, ''), '');
   assert.equal(X.codeLangName('', false, 'Output:\nsum(2, 3) = 5\n'), '', 'nor a Text block whose first line has 14 plain characters or fewer');
   assert.equal(X.codeLangName('python', false, 'Output:\nsum(2, 3) = 5\n'), 'Python', 'that is for Text only');
-  const head = CSS.slice(CSS.indexOf('\nbody:not([data-agent="Codex"]) .code > .code-lang {'));
-  assert.match(head, /^\nbody:not\(\[data-agent="Codex"\]\) \.code > \.code-lang \{\n  top: 6px;\n  left: 10px;\n  right: auto;\n  font-family: var\(--vscode-font-family\);\n  font-weight: 500;/);
-  assert.match(head, /body:not\(\[data-agent="Codex"\]\) \.code:has\(> \.code-lang\) > pre \{\n  padding-top: calc\(11px \+ var\(--small\) \* 1\.4\);/, 'the code starts under it');
-  assert.match(head, /body:not\(\[data-agent="Codex"\]\) details \.code > \.code-lang \{\n  display: none;/, 'a thinking row draws none');
+  const head = CSS.slice(CSS.indexOf('\n.code > .code-lang {'));
+  assert.match(head, /^\n\.code > \.code-lang \{\n  top: 6px;\n  left: 10px;\n  right: auto;\n  font-family: var\(--vscode-font-family\);\n  font-weight: 500;/);
+  assert.match(head, /\n\.code:has\(> \.code-lang\) > pre \{\n  padding-top: calc\(11px \+ var\(--small\) \* 1\.4\);/, 'the code starts under it');
+  assert.match(head, /\ndetails \.code > \.code-lang \{\n  display: none;/, 'a thinking row draws none');
+  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .code > .code-lang'), 'a Codex page too');
 });

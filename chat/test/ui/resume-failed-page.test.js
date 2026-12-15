@@ -35,11 +35,11 @@ test('the header and placeholder of such a page', () => {
   assert.equal(RF.active(), false);
 });
 
-test('chat.js draws them: the close button with each banner, the header through it, and the placeholder of a conversation under way', () => {
+test('chat.js draws them: the close button with each banner and the header through it; the box reads Ask Codex as any idle one does', () => {
   const fn = PAGE.slice(PAGE.indexOf('function applyReadOnly(m)'), PAGE.indexOf('/* ---------- messages from the extension ---------- */'));
   assert.match(fn, /window\.ResumeFailed\.decorate\(heldBar, failed, icon\)/);
   assert.match(PAGE, /head: \(\) => \(window\.ResumeFailed \? window\.ResumeFailed\.head\(head\) : head\)/);
-  assert.match(PAGE, /if \(CH && !goalMode && !childNote && window\.ResumeFailed && window\.ResumeFailed\.active\(\)\) input\.placeholder = CH\.placeholder\(\{ plan: T\.planOn\(lastOptions\), started: true \}\);/);
+  assert.ok(!/window\.ResumeFailed\.active\(\)\) input\.placeholder/.test(PAGE), 'no placeholder of its own, as an idle box of the Claude Code panel reads Ask Claude whether or not it is under way');
   assert.ok(PANEL.indexOf("media('resume-failed.js')") > 0 && PANEL.indexOf("media('resume-failed.js')") < PANEL.indexOf("media('chat.js')"));
   assert.match(PANEL, /media\('resume-failed\.css'\)/);
 });
