@@ -872,8 +872,8 @@ body.vscode-high-contrast .md table {
   border-top: none;
 }
 /* A link to a web page ends in a small arrow out of a box, as in the Claude Code panel's new look, kept on the line of
-   the link's last word. */
-body:not([data-agent="Codex"]) .md a:is([href^="http://" i], [href^="https://" i]):not(.image-link, .conv-link)::after {
+   the link's last word, on every agent's page. */
+.md a:is([href^="http://" i], [href^="https://" i]):not(.image-link, .conv-link)::after {
   content: "\2060\eb14";
   margin: 0 1px 0 2px;
   font-family: codicon;

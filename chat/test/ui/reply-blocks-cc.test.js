@@ -17,6 +17,7 @@ const P = require('../../media/chat.js');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const text = (html) => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 test('each line of a code block is a span of its own that hangs its broken parts under its indent and three columns more', () => {
@@ -69,8 +70,9 @@ test("a table on every agent's page has no lines between its columns, a rounded 
   assert.match(CSS, /\.md-table > \.table-scroll table \{\n\s*margin: 0;\n\}/, 'its table right under the button');
 });
 
-test('a web link ends in the arrow out of a box, kept with its last word; a link to a file, a conversation or a web image does not', () => {
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md a:is\(\[href\^="http:\/\/" i\], \[href\^="https:\/\/" i\]\):not\(\.image-link, \.conv-link\)::after \{\n\s*content: "\\2060\\eb14";\n\s*margin: 0 1px 0 2px;\n\s*font-family: codicon;/);
+test("a web link on every agent's page ends in the arrow out of a box, kept with its last word; a link to a file, a conversation or a web image does not", () => {
+  assert.match(CSS, /\n\.md a:is\(\[href\^="http:\/\/" i\], \[href\^="https:\/\/" i\]\):not\(\.image-link, \.conv-link\)::after \{\n\s*content: "\\2060\\eb14";\n\s*margin: 0 1px 0 2px;\n\s*font-family: codicon;/);
+  assert.doesNotMatch(read('media', 'codex-messages.css'), /\.md a[^{]*::after/, 'nothing of Codex\'s own takes it off');
 });
 
 test('a thinking row on a Claude Code or OpenCode page shows its arrow without the pointer over it', () => {
