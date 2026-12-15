@@ -15,6 +15,8 @@
  * turns off or trusts; mcpServerStatus/list and experimentalFeature/list answer in two pages.
  * account/logout answers {} and sends account/updated with no auth mode; feedback/upload answers with the thread it was
  * given; feedback/save writes a small file at savePath. fake/notify { method, params } sends that notification.
+ * plugin/install, plugin/uninstall and the three marketplace/ requests answer in their shapes and change nothing;
+ * mcpServer/oauth/login answers with an address and then sends mcpServer/oauthLogin/completed, a success.
  */
 const fs = require('fs');
 
@@ -37,7 +39,8 @@ const MARKETPLACES = [
   { name: 'agent-tower', path: '/s/marketplace.json', interface: null, plugins: [
     { id: PLUGIN_ID, name: 'agent-work-plan', installed: true, enabled: true, localVersion: '1.0.0', source: { type: 'local', path: '/s/agent-work-plan' },
       interface: { displayName: 'Work plan', shortDescription: 'A per-conversation tree of what is still to do', capabilities: [] } },
-    { id: 'spare@agent-tower', name: 'spare', installed: false, enabled: false, localVersion: null, source: { type: 'local', path: '/s/spare' }, interface: null },
+    { id: 'spare@agent-tower', name: 'spare', installed: false, enabled: false, localVersion: null, source: { type: 'local', path: '/s/spare' },
+      interface: { composerIcon: '/s/spare/assets/icon.svg', logoUrl: 'https://example.com/spare.png', capabilities: [], screenshots: [], screenshotUrls: [] } },
   ] },
 ];
 const MCP_STATUS = [
@@ -136,6 +139,15 @@ module.exports = {
       case 'feedback/save':
         fs.writeFileSync(p.savePath, 'PK');
         fake.reply({ savedPath: p.savePath, threadId: p.threadId || 'feedback-2', promptHash: null });
+        return true;
+      case 'plugin/install': fake.reply({ appsNeedingAuth: [], authPolicy: 'ON_INSTALL' }); return true;
+      case 'plugin/uninstall': fake.reply({}); return true;
+      case 'marketplace/add': fake.reply({ marketplaceName: 'added', installedRoot: '/m/added', alreadyAdded: false }); return true;
+      case 'marketplace/remove': fake.reply({ marketplaceName: p.marketplaceName, installedRoot: `/m/${p.marketplaceName}` }); return true;
+      case 'marketplace/upgrade': fake.reply({ selectedMarketplaces: p.marketplaceName ? [p.marketplaceName] : ['agent-tower'], upgradedRoots: [], errors: [] }); return true;
+      case 'mcpServer/oauth/login':
+        fake.reply({ authorizationUrl: `https://auth.example.com/authorize?server=${encodeURIComponent(p.name)}`, loginId: 'login-1' });
+        fake.send({ method: 'mcpServer/oauthLogin/completed', params: { name: p.name, success: true, error: null, loginId: 'login-1', threadId: null } });
         return true;
       case 'fake/notify':
         fake.send({ method: p.method, params: p.params || {} });

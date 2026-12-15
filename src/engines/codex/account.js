@@ -16,22 +16,25 @@
  * has one. accountInfo() answers at once from the last reading, and onDidChangeAccountInfo's listeners
  * are called once a reading or a notification changes what it would answer. The part is the channel's of the conversation in front, or the default channel's without one.
  *
- * Between readings, account/rateLimits/updated is merged into the last reading; one that leaves out a window the
- * reading had, account/updated, account/login/completed and a finished account/gatewayOAuth/changed have the account
- * read again, at most once every DIRTY_MS. These notifications do not say which app-server sent them: with one running
- * they are its channel's, and with more they are merged into none and have every channel read again.
+ * Between readings, account/rateLimits/updated is merged into the last reading, and one that leaves out a window the
+ * reading had has the account read again at once, since the window may be gone from the account; account/updated,
+ * account/login/completed and a finished account/gatewayOAuth/changed have it read again, at most once every DIRTY_MS.
+ * These notifications do not say which app-server sent them: with one running they are its channel's, and with more
+ * they are merged into none and have every channel read again.
  *
  * A conversation's tokens are the totals of the last thread/tokenUsage/updated Codex sent for it, which it also sends
  * when a conversation is opened again.
  *
  * statusInfo(sessionId) is what Codex's /status shows (statusOf()): the conversation and its subagents, the context
- * left, and each rate-limit window with the share left and when it resets, read anew when the reading is old.
+ * left, each window of the main rate limit and of the one named for the conversation's model with the share left and
+ * when it resets, and the alert Codex's box shows for a limit nearly used up, read anew when the reading is old.
+ * authState(o) is how the channel is signed in, as Codex's page tells its menus (signInOf()).
  *
  * Codex reads the rate limits and the account's tokens only for a ChatGPT sign-in: for an API key, Amazon Bedrock or
  * Google Cloud it answers that a Codex account is needed, and the part has no bars and no token rows of the account.
- * The part has the credit balance and the count of usage resets available as rows; prices are left out. Signing out
- * (account/updated with no auth mode) takes the account's limits, credits and tokens out at once, ahead of the reading
- * it asks for.
+ * The part has the sign-in, the main limit's windows and the account's tokens; prices, credit balances and other
+ * limits are left out. Signing out (account/updated with no auth mode) takes the account's limits and tokens out at
+ * once, ahead of the reading it asks for.
  *
  * usageAndBilling(o) is what Codex's Usage & billing settings show of the account (usageOf()), read anew with the reset
  * credits' details; useLimitReset(o) redeems one of those resets with account/rateLimitResetCredit/consume, which spends
@@ -52,7 +55,6 @@ const DIRTY_MS = 10e3;
 const SETTLE_MS = 3000;
 /* The conversations whose token usage is kept: those of this window's app-servers, the newest last. */
 const USAGE_KEEP = 200;
-const SIGN_IN = Object.freeze({ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: [] });
 
 const ACCOUNT_KINDS = { apiKey: 'API key', amazonBedrock: 'Amazon Bedrock', gcp: 'Google Cloud Vertex AI', chatgpt: 'ChatGPT' };
 /* account/updated names the sign-in by its auth mode, not by account type. */
@@ -87,13 +89,6 @@ function windowName(mins) {
   if (m % 60 === 0) return `${m / 60}h`;
   return `${m}m`;
 }
-function spanOf(mins) {
-  const m = Number(mins);
-  if (!Number.isFinite(m) || m <= 0) return '';
-  if (m % 1440 === 0) return m === 1440 ? 'a day' : `${m / 1440} days`;
-  if (m % 60 === 0) return m === 60 ? 'an hour' : `${m / 60} hours`;
-  return `${m} minutes`;
-}
 
 /* `into` with every value of `over` that is not null or missing; windows are replaced whole. */
 function mergeLimits(into, over) {
@@ -126,71 +121,34 @@ function providerOf(config) {
 }
 const providerLine = (p) => (p ? `${p.name}${p.region ? ` · ${p.region}` : ''}` : '');
 
-/* `channel` is named when there is more than one, so that Sign In opens that channel's program without asking which. */
-function signInRows(st, links, channel = '') {
-  if (!st.read) return [st.failed ? { label: 'Codex', value: 'Not available', tooltip: String(st.failed).slice(0, 300) } : { label: 'Sign-in', value: 'Reading' }];
+/* The Sign-in line as Codex's own list block has it: "Not known yet" until Codex has answered, then the kind of sign-in;
+   a provider that takes no OpenAI sign-in is named instead. */
+function signInRows(st) {
+  if (!st.read) return [{ label: 'Sign-in', value: 'Not known yet' }];
   const a = st.account;
   if (!a) {
     if (!st.requiresOpenaiAuth) {
       return [st.provider ? { label: 'Account', value: providerLine(st.provider), tooltip: `The model provider in config.toml (${st.provider.id}), which takes no OpenAI sign-in` }
         : { label: 'Sign-in', value: 'Not needed', tooltip: 'Codex\'s model provider takes no OpenAI sign-in' }];
     }
-    links.push({ ...SIGN_IN, arguments: ['codex', ...(channel ? [channel] : [])] });
     return [{ label: 'Sign-in', value: 'Not signed in' }];
   }
   if (a.type === 'chatgpt') {
     const rows = [a.email ? { label: 'Email', value: String(a.email) } : { label: 'Sign-in', value: 'ChatGPT' }];
     const plan = planName(a.planType);
     if (plan) rows.push({ label: 'Plan', value: plan });
-    if (a.workspaceName) rows.push({ label: 'Workspace', value: String(a.workspaceName) });
     return rows;
   }
-  const kind = ACCOUNT_KINDS[a.type] || 'Signed in';
-  const region = st.provider && st.provider.region && a.type !== 'apiKey' ? ` · ${st.provider.region}` : '';
-  return [{ label: 'Sign-in', value: `${kind}${region}` }];
+  return [{ label: 'Sign-in', value: ACCOUNT_KINDS[a.type] || 'Signed in' }];
 }
 
+/* A bar for each window of the main limit, named "<window> limit" ("Limit" for a window with no length). */
 function barsOf(st) {
-  const bars = [];
   const limits = st.limits || {};
-  const add = (w, prefix) => {
-    if (!hasWindow(w)) return;
-    const used = percent(w.usedPercent);
-    const span = spanOf(w.windowDurationMins);
-    bars.push({ label: prefix ? `${prefix} ${windowName(w.windowDurationMins)}` : windowName(w.windowDurationMins), percent: used, resetsAt: resetMs(w.resetsAt),
-      tooltip: `${prefix ? `${prefix}: ` : ''}${used}% of the limit${span ? ` for ${span}` : ''} used` });
-  };
-  add(limits.primary);
-  add(limits.secondary);
-  const mainId = limits.limitId || 'codex';
-  for (const [id, snap] of Object.entries(st.byId || {})) {
-    if (id === mainId || !snap) continue;
-    const name = String(snap.limitName || id);
-    add(snap.primary, name);
-    add(snap.secondary, name);
-  }
-  const cap = limits.individualLimit;
-  if (cap && cap.limit !== 'unlimited' && Number.isFinite(num(cap.remainingPercent))) {
-    bars.push({ label: 'Spend cap', percent: percent(100 - num(cap.remainingPercent)), resetsAt: resetMs(cap.resetsAt),
-      tooltip: `${cap.used} of ${cap.limit} ${cap.unit === 'usd' ? 'USD' : 'credits'} used` });
-  }
-  return bars.slice(0, 4);
-}
-
-function limitRows(st) {
-  const rows = [];
-  const limits = st.limits || {};
-  const reached = REACHED[limits.rateLimitReachedType] || (st.allowed === false ? 'Reached' : '');
-  if (reached) rows.push({ label: 'Limit', value: reached, tooltip: 'Codex does not run turns on the included usage until the limit resets' });
-  if (limits.spendControlReached === true) rows.push({ label: 'Spend cap', value: 'Reached' });
-  const credits = limits.credits;
-  if (credits && credits.unlimited === true) rows.push({ label: 'Credits', value: 'Unlimited' });
-  else if (credits && credits.hasCredits === true && typeof credits.balance === 'string' && credits.balance) {
-    rows.push({ label: 'Credits', value: credits.balance, tooltip: 'The credits Codex uses once the included usage is used up' });
-  }
-  const resets = st.resets && Number.isFinite(num(st.resets.availableCount)) ? num(st.resets.availableCount) : 0;
-  if (resets > 0) rows.push({ label: 'Usage resets', value: `${resets} available`, tooltip: 'Each restores the 5-hour limit, the weekly limit or both' });
-  return rows;
+  return [limits.primary, limits.secondary].filter(hasWindow).map((w) => {
+    const name = windowName(w.windowDurationMins);
+    return { label: name === 'Limit' ? name : `${name} limit`, percent: percent(w.usedPercent), resetsAt: resetMs(w.resetsAt) };
+  });
 }
 
 /* `today` is the day of Codex's daily buckets to show, as YYYY-MM-DD. */
@@ -200,31 +158,23 @@ function tokenRows(st, today) {
   const days = Array.isArray(usage.dailyUsageBuckets) ? usage.dailyUsageBuckets : [];
   /* A startDate may carry a time of day. */
   const bucket = today ? days.find((d) => d && String(d.startDate || '').slice(0, 10) === today) : null;
-  if (bucket && Number.isFinite(num(bucket.tokens))) rows.push({ label: 'Tokens today', value: count(num(bucket.tokens)), tooltip: `${exact(num(bucket.tokens))} tokens Codex counted for the account on ${today}` });
+  if (bucket && Number.isFinite(num(bucket.tokens))) rows.push({ label: 'Tokens today', value: exact(num(bucket.tokens)) });
   const total = num(usage.summary && usage.summary.lifetimeTokens);
-  if (Number.isFinite(total) && total > 0) rows.push({ label: 'Tokens in all', value: count(total), tooltip: `${exact(total)} tokens Codex counted for the account` });
+  if (Number.isFinite(total) && total > 0) rows.push({ label: 'Tokens in all', value: exact(total) });
   return rows;
 }
 
-/* The conversation's rows: `conv` is { title, model, effort } of the open conversation or null, `usage` its last token
-   usage { total, last, window } or null. */
+/* The conversation's rows: `conv` is { title } of the open conversation or null, `usage` its last token usage
+   { total, last, window } or null. Its one row is the tokens Codex counted for it, none before it counted any. */
 function conversationOf(conv, usage) {
   if (!conv && !usage) return undefined;
   const rows = [];
-  if (conv && conv.model) rows.push({ label: 'Model', value: conv.effort ? `${conv.model} · ${conv.effort}` : conv.model });
   const t = usage && usage.total;
   if (t) {
     const n = (k) => (Number.isFinite(num(t[k])) ? num(t[k]) : 0);
     rows.push({ label: 'Tokens', value: `${count(n('inputTokens'))} in · ${count(n('outputTokens'))} out`,
       tooltip: `Cached input ${count(n('cachedInputTokens'))}, cache write ${count(n('cacheWriteInputTokens'))}, reasoning ${count(n('reasoningOutputTokens'))}; ${exact(n('totalTokens'))} in all` });
-    const used = num(usage.last && usage.last.inputTokens);
-    if (Number.isFinite(used)) {
-      const share = usage.window > 0 ? used / usage.window * 100 : NaN;
-      rows.push(Number.isFinite(share)
-        ? { label: 'Context', value: `${share > 0 && share < 1 ? '<1' : Math.round(share)}% of ${count(usage.window)}`, tooltip: `${exact(used)} of the ${exact(usage.window)} tokens of the model's context window, as of its last call` }
-        : { label: 'Context', value: count(used), tooltip: 'The tokens in the model\'s context as of its last call' });
-    }
-  } else rows.push({ label: 'Tokens', value: 'None yet' });
+  }
   return { title: (conv && conv.title) || 'New conversation', rows };
 }
 
@@ -237,53 +187,93 @@ function conversationOf(conv, usage) {
  */
 function viewOf({ state, channel = '', conv = null, usage = null, today = '' } = {}) {
   const st = state || {};
-  const links = [];
   const rows = [];
   if (channel) rows.push({ label: 'Channel', value: channel });
-  rows.push(...signInRows(st, links, channel));
-  if (st.read) rows.push(...limitRows(st), ...tokenRows(st, today));
+  rows.push(...signInRows(st));
+  if (st.read) rows.push(...tokenRows(st, today));
   const conversation = conversationOf(conv, usage);
-  return { rows: rows.slice(0, 12), bars: st.read ? barsOf(st) : [], links: links.slice(0, 3), ...(conversation ? { conversation } : {}) };
+  return { rows: rows.slice(0, 12), bars: st.read ? barsOf(st) : [], links: [], ...(conversation ? { conversation } : {}) };
+}
+
+/* A length of `m` minutes that Codex's /status names by months or years: within 5% of a whole number of them. */
+function longSpan(m) {
+  for (const [at, unit] of [[525600, 'year'], [43200, 'month']]) {
+    const k = Math.round(m / at);
+    if (k > 0 && m >= 0.95 * k * at && m <= 1.05 * k * at) return [k, unit];
+  }
+  return null;
 }
 
 /* What a rate-limit window is called in Codex's /status: "5 hour limit", "Weekly limit", else "<length> usage limit". */
 function limitLabel(mins) {
   const m = Number(mins);
   if (mins === null || mins === undefined || !Number.isFinite(m) || m <= 0) return 'Rate limit';
-  if (Math.abs(m - 300) <= Math.max(1, 300 * 0.05)) return '5 hour limit';
+  if (m >= 300 * 0.95 && m <= 300 * 1.05) return '5 hour limit';
   if (Math.abs(m - 10080) <= 1) return 'Weekly limit';
-  const [n, unit] = m % 1440 === 0 ? [m / 1440, 'day'] : m % 60 === 0 ? [m / 60, 'hour'] : [m, 'minute'];
+  const [n, unit] = longSpan(m) || (m % 1440 === 0 ? [m / 1440, 'day'] : m % 60 === 0 ? [m / 60, 'hour'] : [m, 'minute']);
   return `${new Intl.NumberFormat('en-US', { style: 'unit', unit }).format(n)} usage limit`;
+}
+
+/* A limit's or a model's name as Codex's /status matches the two: lower case, each run of "_", space and "." a "-". */
+const limitKey = (v) => {
+  const k = typeof v === 'string' ? v.trim().toLowerCase().replace(/[_\s.]+/g, '-') : '';
+  return k || null;
+};
+const isCodexLimit = (v) => v === null || v === undefined || String(v).trim().toLowerCase() === 'codex';
+
+/* The alert Codex's /status shows for limit snapshot `snap`: the window of the two used most, once 90% of it is used. */
+function alertOf(snap) {
+  const p = (snap && snap.primary) || null;
+  const s = (snap && snap.secondary) || null;
+  const pu = num(p && p.usedPercent) || 0;
+  const su = num(s && s.usedPercent) || 0;
+  const pm = num(p && p.windowDurationMins) || 0;
+  const sm = num(s && s.windowDurationMins) || 0;
+  const most = Math.max(pu, su);
+  if (most < 90) return null;
+  const [used, mins, w] = su > pu || (pu === su && sm > pm) ? [su, sm, s] : [pu, pm, p];
+  return { severity: most >= 100 ? 'blocked' : 'warning', usedPercent: used, remainingPercent: Math.min(Math.max(100 - used, 0), 100),
+    windowMins: mins > 0 ? mins : null, window: limitLabel(mins), resetsAt: resetMs(w && w.resetsAt) };
 }
 
 /*
  * What Codex's /status shows, from one channel's reading `state` (viewOf()): { sessionId, threadIds, channel, context,
- * limits, reached, spendCapReached, why }. `threadIds` are the conversation's subagents, `context` { used, window,
- * percentLeft } as of its last call or null, and `limits` each window of each limit, the main one first:
- * { limitId, limitName, section, windowMins, label, usedPercent, remainingPercent, resetsAt }, `section` the heading
- * Codex puts over another limit's windows ("<name> limit:") and resetsAt in epoch milliseconds, 0 when Codex gives none.
- * `why` says why there are no limits ('' when there are).
+ * limits, alert, reached, spendCapReached, rateLimitUpsell, why }. `threadIds` are the conversation's subagents,
+ * `context` { used, window, percentLeft } as of its last call or null, and `limits` the windows with a length of the
+ * main limit and of the limit named for `model` (the conversation's), or without a model the one Codex names in use
+ * when it is not the main one: { limitId, limitName, section, windowMins, label, usedPercent, remainingPercent,
+ * resetsAt }, `section` the heading Codex puts over another limit's windows ("<name> limit:") and resetsAt in epoch
+ * milliseconds, 0 when Codex gives none. `alert` is { severity, usedPercent, remainingPercent, windowMins, window,
+ * resetsAt } of the limit Codex's box warns about, or null. `why` says why there are no limits ('' when there are).
  */
-function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel = '' } = {}) {
+function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel = '', model = '' } = {}) {
   const st = state || {};
-  const limits = [];
-  const add = (w, limitId, limitName) => {
-    if (!hasWindow(w)) return;
-    const used = percent(w.usedPercent);
-    const mins = num(w.windowDurationMins);
-    limits.push({ limitId, limitName: limitName || null, section: limitName ? `${String(limitName).replace(/_/g, '-')} limit:` : '',
-      windowMins: Number.isFinite(mins) && mins > 0 ? mins : null, label: limitLabel(w.windowDurationMins), usedPercent: used, remainingPercent: 100 - used,
-      resetsAt: resetMs(w.resetsAt) });
-  };
   const main = st.limits || {};
   const mainId = main.limitId || 'codex';
-  add(main.primary, mainId, null);
-  add(main.secondary, mainId, null);
+  /* Codex's choice of limits: the main one, and the one whose name is the model's, or the one in use. */
+  const inUse = limitKey(main.limitName);
+  const want = limitKey(model) || (inUse && !isCodexLimit(inUse) ? inUse : null);
+  const entries = [{ limitId: mainId, limitName: null, snap: main, blocked: !!main.rateLimitReachedType || st.allowed === false || main.spendControlReached === true }];
   for (const [lid, snap] of Object.entries(st.byId || {})) {
     if (lid === mainId || !snap) continue;
-    add(snap.primary, lid, snap.limitName || lid);
-    add(snap.secondary, lid, snap.limitName || lid);
+    const name = snap.limitName || lid;
+    if (want && limitKey(name) === want) entries.push({ limitId: lid, limitName: name, snap, blocked: !!snap.rateLimitReachedType });
   }
+  const limits = [];
+  for (const { limitId, limitName, snap } of entries) {
+    for (const w of [snap.primary, snap.secondary]) {
+      const mins = num(w && w.windowDurationMins);
+      if (!hasWindow(w) || !(mins > 0)) continue;
+      const used = percent(w.usedPercent);
+      limits.push({ limitId, limitName: limitName || null, section: limitName ? `${String(limitName).replace(/_/g, '-')} limit:` : '',
+        windowMins: mins, label: limitLabel(mins), usedPercent: used, remainingPercent: 100 - used, resetsAt: resetMs(w.resetsAt) });
+    }
+  }
+  /* The alert is the main limit's unless it is free and the model's or the one in use is used up. */
+  const [first, ...more] = entries;
+  const blockedOther = first.blocked ? null : more.find((e) => e.blocked && limitKey(e.limitName) === limitKey(model))
+    || more.find((e) => e.blocked && !isCodexLimit(e.limitName) && limitKey(e.limitName) === inUse) || null;
+  const alert = st.read && st.limits ? alertOf((blockedOther || first).snap) : null;
   let context = null;
   const used = num(usage && usage.last && usage.last.inputTokens);
   if (usage && usage.window > 0 && Number.isFinite(used)) context = { used, window: usage.window, percentLeft: Math.max(0, 100 - Math.round(used / usage.window * 100)) };
@@ -291,8 +281,39 @@ function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel
   const why = limits.length ? ''
     : !st.read ? (st.failed ? `Codex could not be asked: ${String(st.failed).slice(0, 200)}` : 'Codex has not been read yet')
       : !a || a.type !== 'chatgpt' ? 'Codex reads rate limits only for a ChatGPT sign-in' : 'Codex reported no rate limits';
-  return { sessionId, threadIds: (Array.isArray(threadIds) ? threadIds : []).filter((t) => t && t !== sessionId), channel, context, limits,
-    reached: REACHED[main.rateLimitReachedType] || (st.allowed === false ? 'Reached' : ''), spendCapReached: main.spendControlReached === true, why };
+  return { sessionId, threadIds: (Array.isArray(threadIds) ? threadIds : []).filter((t) => t && t !== sessionId), channel, context, limits, alert,
+    reached: REACHED[main.rateLimitReachedType] || (st.allowed === false ? 'Reached' : ''), spendCapReached: main.spendControlReached === true,
+    rateLimitUpsell: upsellOf(st), why };
+}
+
+/* The banner the ChatGPT backend gives with a reading (rateLimitUpsell), as Codex gives it, or null. */
+const upsellOf = (st) => (st && st.upsell && typeof st.upsell === 'object' && !Array.isArray(st.upsell) ? st.upsell : null);
+
+/*
+ * How the channel is signed in, as Codex's page tells its menus (its authState): { channel, authMethod, openAIAuth,
+ * requiresAuth, email, planType, planName, workspace, userId }. openAIAuth is the OpenAI sign-in ('chatgpt', 'apikey',
+ * 'personalAccessToken') or null, authMethod that or 'amazonBedrock' / 'gcp' for those accounts, null signed out;
+ * requiresAuth whether Codex needs an OpenAI sign-in, true until Codex has said. A personal access token is known from
+ * account/updated's auth mode, as account/read has no account type of its own for it.
+ */
+function signInOf(st, channel = '') {
+  const s = st || {};
+  const a = s.read ? s.account : null;
+  const type = a ? String(a.type || '') : '';
+  const openAIAuth = !s.read ? null : s.authMode === 'personalAccessToken' ? 'personalAccessToken' : type === 'apiKey' ? 'apikey' : type === 'chatgpt' ? 'chatgpt' : null;
+  const authMethod = type === 'amazonBedrock' || type === 'gcp' ? type : openAIAuth;
+  const chatgpt = type === 'chatgpt';
+  return {
+    channel,
+    authMethod,
+    openAIAuth,
+    requiresAuth: s.read ? s.requiresOpenaiAuth !== false : true,
+    email: chatgpt && a.email ? String(a.email) : null,
+    planType: chatgpt && a.planType ? String(a.planType) : null,
+    planName: chatgpt ? planName(a.planType) || null : null,
+    workspace: chatgpt && a.workspaceName ? String(a.workspaceName) : null,
+    userId: authMethod === 'personalAccessToken' && s.userId ? String(s.userId) : null,
+  };
 }
 
 const ms = (sec) => (Number.isFinite(num(sec)) && num(sec) > 0 ? num(sec) * 1000 : null);
@@ -300,10 +321,12 @@ const textOr = (v) => (typeof v === 'string' ? v : null);
 
 /*
  * What Codex's Usage & billing settings show of the account, from one channel's reading `state` (viewOf()):
- * { channel, signIn, limits, reached, spendCapReached, usageAllowed, spendCap, credits, resets, tokens, links, why }.
+ * { channel, signIn, limits, reached, spendCapReached, usageAllowed, spendCap, credits, resets, tokens, links,
+ * rateLimitUpsell, why }.
  *   signIn      { kind, email, plan, planName, workspace, required }: kind the account's type ('' signed out), plan its
  *               plan type, required whether Codex needs an OpenAI sign-in
- *   limits      statusOf()'s windows
+ *   limits      every window of every limit, the main one first, in the shape of statusOf()'s
+ *   rateLimitUpsell  the banner the ChatGPT backend gave with the reading, its keys as Codex gives them, or null
  *   usageAllowed Codex's ordinaryUsageAllowed, null when it gives none
  *   spendCap    { used, limit, unit, remainingPercent, resetsAt, unlimited } of a provider's spend cap, or null
  *   credits     { hasCredits, unlimited, balance } or null
@@ -320,6 +343,24 @@ function usageOf({ state, channel = '', today = '' } = {}) {
   const chatgpt = !!(a && a.type === 'chatgpt');
   const status = statusOf({ state: st, channel });
   const limits = st.limits || {};
+  /* Every window of every limit, the main one first, for the settings to sort into their sections. */
+  const all = [];
+  const add = (w, limitId, limitName) => {
+    if (!hasWindow(w)) return;
+    const used = percent(w.usedPercent);
+    const mins = num(w.windowDurationMins);
+    all.push({ limitId, limitName: limitName || null, section: limitName ? `${String(limitName).replace(/_/g, '-')} limit:` : '',
+      windowMins: Number.isFinite(mins) && mins > 0 ? mins : null, label: limitLabel(w.windowDurationMins), usedPercent: used, remainingPercent: 100 - used,
+      resetsAt: resetMs(w.resetsAt) });
+  };
+  const mainId = limits.limitId || 'codex';
+  add(limits.primary, mainId, null);
+  add(limits.secondary, mainId, null);
+  for (const [lid, snap] of Object.entries(st.byId || {})) {
+    if (lid === mainId || !snap) continue;
+    add(snap.primary, lid, snap.limitName || lid);
+    add(snap.secondary, lid, snap.limitName || lid);
+  }
   const cap = limits.individualLimit;
   const r = st.resets;
   const usage = st.usage || {};
@@ -336,7 +377,7 @@ function usageOf({ state, channel = '', today = '' } = {}) {
     channel,
     signIn: { kind: a ? String(a.type || '') : '', email: a && a.email ? String(a.email) : null, plan: a && a.planType ? String(a.planType) : null,
       planName: a ? planName(a.planType) || null : null, workspace: a && a.workspaceName ? String(a.workspaceName) : null, required: !!st.requiresOpenaiAuth },
-    limits: status.limits,
+    limits: all,
     reached: status.reached,
     spendCapReached: status.spendCapReached,
     usageAllowed: typeof st.allowed === 'boolean' ? st.allowed : null,
@@ -349,6 +390,7 @@ function usageOf({ state, channel = '', today = '' } = {}) {
         resetType: String(c.resetType || 'unknown'), status: String(c.status || 'unknown'), grantedAt: ms(c.grantedAt), expiresAt: ms(c.expiresAt) })) : null } : null,
     tokens,
     links: chatgpt && PERSONAL_PLANS.has(String(a.planType || '').toLowerCase()) ? [{ id: 'plans', label: 'View plans', url: PLANS_URL }] : [],
+    rateLimitUpsell: upsellOf(st),
     why,
   };
 }
@@ -370,7 +412,10 @@ function create(api) {
   const sayOnce = (key, text) => { if (said.get(key) !== text) { said.set(key, text); log(text); } };
 
   const stateOf = (name) => {
-    if (!states.has(name)) states.set(name, { read: false, failed: '', account: null, requiresOpenaiAuth: false, limits: null, byId: null, allowed: null, usage: null, resets: null, provider: null, loadedAt: 0, loading: null, dirty: false });
+    if (!states.has(name)) {
+      states.set(name, { read: false, failed: '', account: null, requiresOpenaiAuth: false, userId: null, authMode: null, limits: null, byId: null, allowed: null, usage: null,
+        resets: null, upsell: null, provider: null, loadedAt: 0, loading: null, dirty: false });
+    }
     return states.get(name);
   };
   const channelNames = () => {
@@ -404,11 +449,15 @@ function create(api) {
       today: new Date(now()).toISOString().slice(0, 10) });
   }
 
+  /* The sign-in and the usage banner of every channel read, which the conversation pages show beside the part. */
+  let shownKey = '';
+  const shown = () => JSON.stringify([...states].map(([n, st]) => [n, signInOf(st), upsellOf(st)]));
   function fire() {
-    if (!asked) return;
-    const key = JSON.stringify(partOf(asked.id));
-    if (key === asked.key) return;
-    asked.key = key;
+    const others = shown();
+    const part = asked ? JSON.stringify(partOf(asked.id)) : '';
+    if ((!asked || part === asked.key) && others === shownKey) return;
+    if (asked) asked.key = part;
+    shownKey = others;
     for (const fn of [...listeners]) { try { fn(); } catch (e) { log(`listener: ${e.message}`); } }
   }
 
@@ -437,6 +486,7 @@ function create(api) {
       if (a.result) {
         st.account = a.result.account || null;
         st.requiresOpenaiAuth = !!a.result.requiresOpenaiAuth;
+        st.userId = typeof a.result.userId === 'string' && a.result.userId ? a.result.userId : null;
         st.read = true;
         st.failed = '';
       } else {
@@ -447,6 +497,7 @@ function create(api) {
       st.limits = r && r.rateLimits ? r.rateLimits : null;
       st.byId = r && r.rateLimitsByLimitId && typeof r.rateLimitsByLimitId === 'object' ? r.rateLimitsByLimitId : null;
       st.allowed = r && typeof r.ordinaryUsageAllowed === 'boolean' ? r.ordinaryUsageAllowed : null;
+      st.upsell = r && r.rateLimitUpsell && typeof r.rateLimitUpsell === 'object' && !Array.isArray(r.rateLimitUpsell) ? r.rateLimitUpsell : null;
       /* A background read keeps the details an earlier detailed one gave, while the count stays the same. */
       const resets = r && r.rateLimitResetCredits && typeof r.rateLimitResetCredits === 'object' ? r.rateLimitResetCredits : null;
       st.resets = resets && !Array.isArray(resets.credits) && st.resets && Array.isArray(st.resets.credits) && st.resets.availableCount === resets.availableCount
@@ -465,10 +516,12 @@ function create(api) {
   }
 
   /* Channel `name`'s reading is old: read again now when its app-server runs and it was read DIRTY_MS ago or more, else
-     by the next accountInfo() once it was. */
-  function touch(name) {
+     by the next accountInfo() once it was. `soon` is false for a reading that may have lost a window, which is read
+     again at once. */
+  function touch(name, { soon = true } = {}) {
     const st = stateOf(name);
     st.dirty = true;
+    if (!soon) st.loadedAt = Math.min(st.loadedAt, now() - RELOAD_MS);
     if (st.loadedAt && !st.loading && now() - st.loadedAt >= DIRTY_MS && isLive(name)) load(name);
   }
 
@@ -506,14 +559,15 @@ function create(api) {
     if (method === 'account/rateLimits/updated') {
       if (!p.rateLimits || typeof p.rateLimits !== 'object') return;
       if (st) {
-        if (heardLimits(st, p.rateLimits)) touch(name);
+        if (heardLimits(st, p.rateLimits)) touch(name, { soon: false });
       } else for (const n of [...states.keys()]) touch(n);
     } else {
       if (st && method === 'account/updated') {
         const type = MODE_KINDS[p.authMode];
+        st.authMode = typeof p.authMode === 'string' ? p.authMode : null;
         if (type) st.account = { ...(st.account && st.account.type === type ? st.account : {}), type, planType: p.planType || (st.account || {}).planType };
-        else if (p.authMode === null) Object.assign(st, { account: null, limits: null, byId: null, allowed: null, usage: null, resets: null });
-        if (type || p.authMode === null) st.read = true;
+        else if (p.authMode === null) Object.assign(st, { account: null, limits: null, byId: null, allowed: null, usage: null, resets: null, upsell: null, userId: null });
+        if (type || p.authMode === null || p.authMode === 'personalAccessToken') st.read = true;
       }
       /* Another sign-in may have other limits. */
       for (const n of name ? [name] : [...states.keys()]) touch(n);
@@ -537,9 +591,10 @@ function create(api) {
       },
       /*
        * For /status: a Promise of what Codex's own /status shows for conversation `sessionId` (statusOf()), read anew
-       * when the last reading is DIRTY_MS old or a notification made it old.
+       * when the last reading is DIRTY_MS old or a notification made it old. `o.model` is the model the box is for when
+       * there is no conversation (the home page's); a conversation's own model is used otherwise.
        */
-      async statusInfo(sessionId = '') {
+      async statusInfo(sessionId = '', o = {}) {
         const id = typeof sessionId === 'string' ? sessionId : '';
         const name = channelOf(id);
         const st = stateOf(name);
@@ -548,7 +603,32 @@ function create(api) {
         const c = convOf(id);
         let threadIds = [];
         if (c && typeof api.subAgentsOf === 'function') { try { threadIds = await api.subAgentsOf(c._server, id); } catch (_) { threadIds = []; } }
-        return statusOf({ state: st, sessionId: id, threadIds, usage: (id && tokens.get(id)) || null, channel: channelNames().length > 1 ? name : '' });
+        const model = c ? convInfo(c).model : String((o && typeof o.model === 'string' && o.model) || '').replace(/^codex\//, '');
+        return statusOf({ state: st, sessionId: id, threadIds, usage: (id && tokens.get(id)) || null, channel: channelNames().length > 1 ? name : '', model });
+      },
+      /* A Promise of how the channel `o` names is signed in (signInOf()), read first when it never was; a change is told
+         to onDidChangeAccountInfo's listeners. `o` is a conversation's id, or { sessionId?, channel? }. */
+      async authState(o = '') {
+        const name = nameOf(o);
+        const st = stateOf(name);
+        if (st.loading) await st.loading;
+        else if (!st.read) await load(name);
+        return signInOf(st, name);
+      },
+      /* A Promise of { channel, upsell }: the usage banner the ChatGPT backend gave with the channel's last reading
+         (account/rateLimits/read's rateLimitUpsell, its keys as Codex gives them), or null; read first when it never
+         was. A change is told to onDidChangeAccountInfo's listeners. */
+      async rateLimitUpsell(o = '') {
+        const name = nameOf(o);
+        const st = stateOf(name);
+        if (st.loading) await st.loading;
+        else if (!st.loadedAt) await load(name);
+        return { channel: name, upsell: upsellOf(st) };
+      },
+      /* The auth mode account/updated last named for channel `name`, for the parts that tell a personal access token. */
+      _authModeOf(name) {
+        const st = states.get(typeof name === 'string' && name ? name : api.pick().name);
+        return st ? st.authMode : null;
       },
       /* The part once the channel has been read at least once, for the information box, which should not say Reading;
          it waits SETTLE_MS at most. */
@@ -608,4 +688,4 @@ function create(api) {
   };
 }
 
-module.exports = { create, viewOf, statusOf, usageOf, limitLabel, providerOf, windowName, planName, mergeLimits, RELOAD_MS, DIRTY_MS, PLANS_URL };
+module.exports = { create, viewOf, statusOf, usageOf, signInOf, alertOf, limitLabel, limitKey, providerOf, windowName, planName, mergeLimits, RELOAD_MS, DIRTY_MS, PLANS_URL };

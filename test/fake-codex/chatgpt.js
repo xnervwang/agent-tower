@@ -19,6 +19,7 @@
  *                                        idempotency key again answers `alreadyRedeemed`, none available `noCredit`
  *   account/logout                       signs out: no account, no limits or token use, and account/updated with no
  *                                        auth mode
+ *   configRequirements/read              `requirements` (ConfigRequirementsReadResponse), when the state has it
  *   model/list                           `models`, when the state has them
  *   config/read                          `config`, when the state has it
  *   config/batchWrite                    sets each edit's dotted key path in `config` ("default" is kept as written)
@@ -92,6 +93,7 @@ module.exports = {
         fake.reply({});
         fake.send({ method: 'account/updated', params: { authMode: null, planType: null } });
         return true;
+      case 'configRequirements/read': return state.requirements ? answer(state.requirements, fake) : false;
       case 'model/list': return state.models ? answer({ data: state.models, nextCursor: null }, fake) : false;
       case 'config/read': return state.config ? answer({ config: state.config, origins: {}, layers: null }, fake) : false;
       case 'config/batchWrite':

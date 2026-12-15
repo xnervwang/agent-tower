@@ -94,8 +94,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => lastOf('codexSpeeds') && lastOf('codexUpgrade') !== undefined, 'what the sign-in offers');
       eq(lastOf('codexSpeeds'), { type: 'codexSpeeds', available: true, selected: 'fast', tiers: [{ id: 'fast', name: 'Fast', description: '1.5x speed, increased usage' },
         { id: 'ultrafast', name: 'Ultrafast', description: 'The fastest available responses' }] }, 'the Speed rows get each speed, the one in use marked');
-      eq([commandsChanged > 0, names().filter((n) => ['fast', 'ultrafast', 'persistent'].includes(n))], [true, ['fast', 'ultrafast', 'persistent']],
-        'the page is given /fast, /ultrafast and /persistent once they are read');
+      eq([commandsChanged > 0, names().filter((n) => ['fast', 'ultrafast', 'persistent'].includes(n))], [true, ['fast', 'ultrafast']],
+        'the page is given /fast and /ultrafast once they are read, and no /persistent, which Codex\'s page gives a ChatGPT sign-in only when the backend shows that effort');
       eq(composer.pageCommands().find((c) => c.name === 'fast').description, 'Turn off Fast and return to standard speed', 'the speed in use says how to turn it off');
       const up = lastOf('codexUpgrade').upgrade;
       eq([up && up.modelName, up && up.replacement.displayName, up && up.hasRetired, up && up.retirementAt > T0], ['GPT Test', 'GPT Next', false, true],
@@ -111,9 +111,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => lastOf('codexSpeeds').selected === 'fast', 'the Speed row');
       eq(sent('config/batchWrite').pop().edits[0].value, 'fast', 'a Speed row sets its speed');
 
-      await composer.run('persistent');
+      await conv.usePersistent();
       eq([conv.getModel().replace(/^codex\//, ''), (conv.options().find((o) => o.id === 'effort') || {}).value], ['gpt-next', 'persistent'],
-        '/persistent puts the conversation on the only model with the persistent effort, on that effort');
+        'Persistent mode puts the conversation on the only model with the persistent effort, on that effort');
       await until(() => lastOf('codexUpgrade') && lastOf('codexUpgrade').upgrade === null, 'the banner read again for the new model');
       eq(lastOf('codexUpgrade').upgrade, null, 'and a model with no replacement has no banner');
     });

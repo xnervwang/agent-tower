@@ -278,9 +278,13 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     eq(fork && fork.code, 'unsupported', 'a fork does not put the files back: it would change the folder its source works in');
     const holding = conv.send('hold');
     await until(() => conv.status === 'working');
-    eq((await engine.rewindCheck(conv.id, message, { mode: 'code' })).why, 'running', 'while a turn runs the files are not put back');
+    eq((await engine.rewindCheck(conv.id, message, { mode: 'code' })).why, 'running', 'while a turn runs the files of that turn and later ones are not put back');
     const busy = await refusalOf(engine.rewindStage(conv.id, message, { mode: 'code' }));
     eq(busy && busy.message, 'Stop the turn or wait for it to end before rewinding.', 'staging is refused then');
+    const card = await engine.rewindCheck(conv.id, message, { mode: 'code', scope: 'turn' });
+    const cardStage = await refusalOf(engine.rewindStage(conv.id, message, { mode: 'code', scope: 'turn' }));
+    eq([card.why, cardStage && cardStage.message, cardStage && cardStage.why], ['outsideRepo', 'Failed to revert changes', 'outsideRepo'],
+      'the Undo of one turn\'s card is judged as it would be with no turn running, as Codex\'s card is: here refused only for the file outside the repository');
     conv.abort();
     await holding;
     conv.dispose();

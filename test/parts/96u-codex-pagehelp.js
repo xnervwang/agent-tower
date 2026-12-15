@@ -163,7 +163,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   eq(await fromOf({ name: 'a window from the setting', settings: { contextWindow: { 'gpt-test': 600000 } } }, userConfig(300000)),
     [[570000, { kind: 'setting', value: 600000 }]], 'a usage event says the window comes from the contextWindow setting, which wins over config.toml, with the full window given');
   eq(await fromOf({ name: 'a window above the model\'s', settings: { contextWindow: { 'gpt-test': 1000000 } } }, {}),
-    [[828400, { kind: 'setting', value: 872000, asked: 1000000 }]], 'a window Codex caps is the one it works with, with the one asked for');
+    [[828400, { kind: 'setting', value: 872000, asked: 1000000, most: true }]], 'a window Codex caps is the one it works with, with the one asked for and that it is Codex\'s maximum');
   eq(await fromOf({ name: 'a window from config.toml' }, userConfig(300000)),
     [[285000, { kind: 'config', value: 300000, file: '/h/.codex/config.toml' }]], 'config.toml\'s model_context_window, naming the file');
   eq(await fromOf({ name: 'a window from a project\'s config.toml' }, { config: { '': { config: {}, origins: {} },
