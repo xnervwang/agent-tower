@@ -557,6 +557,14 @@ function callFigures(s) {
   return { callFigures: figuresText(waits ? { ...facts, contextUsed: 0 } : facts, s.engine), callFacts: waits ? facts : null };
 }
 
+/* The model a row of the turn in progress came from, with its effort, as Claude Code Plus writes it after a thinking
+   row's time: "sonnet-5-5 medium"; '' outside a turn. */
+function rowModel(s) {
+  const turn = s.turn;
+  if (!turn) return '';
+  return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
+}
+
 /* The calls of the turn in progress that waited for its window, with their shares of it once it is known. */
 function callShares(s) {
   const turn = s.turn;
@@ -698,6 +706,9 @@ function errorText(error, engine) {
 const stuckEnd = (ev) => ev.reason === 'error' && !!ev.error && ev.error.kind === 'stuck';
 
 /* Claude Code's panel ends a turn the user stopped with no line of its own: the call it stopped says Stopped. */
+/* The engines whose page ends a turn you stopped with its own Interrupted row (chat.js paintInterrupted), as the Claude
+   Code panel's new look does, so that it takes no Stopped. notice besides. */
+const STOP_ROW_ENGINES = new Set(['claude', 'opencode']);
 const END_NOTICES = {
   aborted: ['info', 'Stopped.'],
   maxTokens: ['info', "The reply reached the model's output limit and was cut off."],
@@ -950,7 +961,7 @@ function endTurn(s, ev, at) {
     const busy = !limit && !!ev.error && ev.error.busy === true;
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
       ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : {}) }) }).s;
-  } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
+  } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(s.engine))) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
   }
@@ -1845,6 +1856,8 @@ function reduce(s, ev, now) {
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
       if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
+      /* The model that thought, which the page writes after the row's time as Claude Code Plus writes it there. */
+      if (last && last.kind === 'reasoning' && last.rowModel == null) s = replace(s, last.id, { rowModel: rowModel(s) });
       return s;
     }
 

@@ -19,14 +19,25 @@ async function run(t) {
   if (!check(!!chat, 'a new conversation opens for the retry')) return;
   await chat.fill('#input', 'Retry once, then reply with only the word ready.');
   await chat.press('#input', 'Enter');
-  const status = () => chat.evaluate(() => { const s = document.getElementById('status'); return s && !s.hidden ? { cls: s.className, text: s.textContent } : null; });
+  /* Where the line is: in the log after the rows, over the queue, starting at the left of your message. */
+  const status = () => chat.evaluate(() => {
+    const s = document.getElementById('status');
+    if (!s || s.hidden) return null;
+    const mine = [...document.querySelectorAll('#log .msg.user')].pop();
+    const q = document.getElementById('queued');
+    return { cls: s.className, text: s.textContent, inLog: s.parentElement === document.getElementById('log'), beforeQueue: s.nextElementSibling === q,
+      left: Math.round(s.getBoundingClientRect().left), mineLeft: mine ? Math.round(mine.getBoundingClientRect().left) : null,
+      below: !!mine && s.getBoundingClientRect().top >= mine.getBoundingClientRect().bottom };
+  });
   const retrying = await until(async () => { const s = await status(); return s && s.cls === 'retry' ? s : null; }, 15000, 100);
   check(!!retrying && /^Retrying, attempt 2 in \d+s · .*Too many requests/.test(retrying.text),
     'while OpenCode waits to retry, the status line gives the attempt, the seconds left and the error', retrying);
+  check(!!retrying && retrying.inLog && retrying.beforeQueue && retrying.below && retrying.left === retrying.mineLeft,
+    'the status line is in the log, under your message and at its left, over the queue', retrying);
   if (retrying) {
     await page.mouse.move(2, 450);
     await shot('r1-retrying', { features: ['retry notice'],
-      expect: 'Above the message box, the status line reads "Retrying, attempt 2 in Ns" followed by the error about too many requests. The user message is in the log and no reply has started.',
+      expect: 'In the log, right under the user message, the status line reads "Retrying, attempt 2 in Ns" followed by the error about too many requests. No reply has started.',
       part: '#workbench\\.parts\\.editor', settle: 0 });
   }
   /* "ready" is in the message too, so the reply is the second one. */
