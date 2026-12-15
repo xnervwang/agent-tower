@@ -95,7 +95,7 @@
 .goal-bar[hidden] { display: none; }
 .goal-bar .goal-icon { color: var(--vscode-descriptionForeground); flex: none; }
 .goal-bar .goal-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.goal-bar .goal-label { font-weight: 600; }
+.goal-bar .goal-label { color: var(--vscode-foreground); }
 .goal-bar .goal-objective, .goal-bar .goal-figure { color: var(--vscode-descriptionForeground); }
 .goal-bar .goal-figure { font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
 .goal-bar .goal-buttons { display: flex; gap: 4px; margin-left: auto; flex: none; }
@@ -104,9 +104,9 @@
 .goal-bar button:hover { background: var(--vscode-toolbar-hoverBackground); }
 .goal-bar button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 .goal-bar button:disabled { opacity: 0.5; cursor: default; }
-.goal-achieved { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: var(--small, 12px);
+.goal-achieved { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; font-size: var(--small, 12px);
   color: var(--faint, var(--vscode-descriptionForeground)); white-space: nowrap; }
-.goal-achieved-rule { width: 0; height: 12px; margin-right: 4px; border-left: 1px solid var(--rule, var(--vscode-widget-border, currentColor)); }
+.goal-achieved-rule { width: 0; height: 12px; border-left: 1px solid var(--rule, var(--vscode-widget-border, currentColor)); }
 .goal-achieved .codicon, .sent-goal .codicon { font-size: 12px; }
 .sent-goal { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
 `;
