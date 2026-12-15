@@ -1480,13 +1480,15 @@ function start(context, log, gate, channel, core) {
     ];
   }
 
-  /* Connect a Model Provider. OpenCode is restarted only when no turn in this window is running, since a restart would
-     end the turn. */
+  /* Connect a Model Provider. OpenCode is restarted only when no turn of an OpenCode conversation in this window is
+     running, since a restart would end the turn; Claude Code's and Codex's run in programs of their own. The models it
+     counts are OpenCode's, listed without waiting for the other engines. */
   /* Restarting OpenCode stops the background commands and subagents that run in it, but not a detached command. */
   /* A message held in the page's box is not in OpenCode, so a restart does not wait for it. */
   /* Nor does the wait for the answer to a question a reply left: no turn runs for it (afterTurn). */
   const asking = (s) => s.activity === 'waiting' && !(s.waitingFor && (s.waitingFor.kind === 'heldMessage' || s.waitingFor.afterTurn === true));
-  const idleHere = () => manager.list().every((s) => s.activity !== 'working' && !asking(s) && !(s.background && s.background.length));
+  const ofOpenCode = (s) => { const e = manager.get(s.sessionId); const en = e && e.conversation ? e.conversation.engine : ''; return !en || en === 'opencode'; };
+  const idleHere = () => manager.list().filter(ofOpenCode).every((s) => s.activity !== 'working' && !asking(s) && !(s.background && s.background.length));
   const whenIdle = () => new Promise((resolve) => {
     if (idleHere()) { resolve(); return; }
     const d = manager.onDidChange(() => { if (idleHere()) { d.dispose(); resolve(); } });
@@ -1501,21 +1503,21 @@ function start(context, log, gate, channel, core) {
       return loginLaunch({ found: loginProgram ? { ...found, path: loginProgram } : found, env: plan.launch(settings.options()).env, authMethods: info && info.authMethods });
     },
     done: async () => {
-      const before = await models.list().catch(() => []);
+      const before = await backend.listModels('opencode').catch(() => []);
       const credsBefore = await (credsAtStart || Promise.resolve(null));
       credsAtStart = null;
       if (!idleHere()) {
-        tell('OpenCode will restart for the new provider when the turns running in this window have ended.');
+        tell('OpenCode will restart for the new provider when the OpenCode turns running in this window have ended.');
         await whenIdle();
       }
       await backend.restart(plan.launch(settings.options()));
       let list = [];
-      try { list = await backend.refreshModels(); } catch (e) { log(`listing the models after the sign-in failed: ${(e && e.message) || e}`); }
+      try { list = await backend.refreshModels('opencode'); } catch (e) { log(`listing the models after the sign-in failed: ${(e && e.message) || e}`); }
+      const said = loginOutcome({ before: credsBefore, after: await backend.credentials(), had: before, now: list });
+      tell(manager.ids().length ? said : `${said} Open a conversation to see the updated model list.`);
       await models.list().catch(() => null);
       for (const c of chats) c.reloadModels();
       logins.refreshed++;
-      const said = loginOutcome({ before: credsBefore, after: await backend.credentials(), had: before, now: list });
-      tell(manager.ids().length ? said : `${said} Open a conversation to see the updated model list.`);
     },
     fail,
     log,
@@ -2306,7 +2308,7 @@ function start(context, log, gate, channel, core) {
       try { found = await backend.detect(); } catch (e) { return settings.show(settings.describe({ error: e })); }
       plan.checkVersion(found.version);
       try {
-        const [list, status] = await Promise.all([models.list(), backend.bedrockStatus()]);
+        const [list, status] = await Promise.all([backend.listModels('opencode'), backend.bedrockStatus()]);
         return settings.show(settings.describe({ status, models: list, found }));
       } catch (e) { return fail('The connection test failed', e); }
     }),
@@ -2321,13 +2323,22 @@ function start(context, log, gate, channel, core) {
   subs.push(...codexCommands.register());
 
   /* `opencode mcp list` in an output channel of its own; servers are added and removed in OpenCode's configuration. For a
-     Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js). */
+     Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js); for a Claude
+     Code conversation, its program's (src/host/claude-extras.js mcpText). */
   let mcpChannel = null;
   async function showMcp(sessionId) {
     if (!mcpChannel) { mcpChannel = vscode.window.createOutputChannel(`${brand.displayName}: MCP Servers`); subs.push(mcpChannel); }
     const of = typeof sessionId === 'string' && sessionId ? sessionId : (conversationOf(undefined) || frontId);
     if (of && backend.engineOf(of) === 'codex') {
       const listed = await codexCommands.mcpText(of);
+      mcpChannel.clear();
+      mcpChannel.appendLine(listed);
+      mcpChannel.show(true);
+      return listed;
+    }
+    if (of && backend.engineOf(of) === 'claude') {
+      const e = manager.get(of);
+      const listed = await require('./src/host/claude-extras').mcpText(e && e.conversation, { title: String((e && e.conversation && e.conversation.title) || '') });
       mcpChannel.clear();
       mcpChannel.appendLine(listed);
       mcpChannel.show(true);

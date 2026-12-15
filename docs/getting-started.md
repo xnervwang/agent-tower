@@ -6,11 +6,14 @@ Agent Tower is an extension for VS Code and for editors that install extensions 
 
 - VS Code 1.96 or later on Linux, macOS or Windows.
 - The program of each agent you use: OpenCode, `claude` or `codex`.
+- The work plan needs Python 3.7 or later on the machine where the agent runs. On Windows, Agent Tower offers to download Python.
 - If you use Remote-SSH, install Agent Tower on the remote machine, and the extension that uses it if you have one. They run there.
 
 ## Install
 
 Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower). In a trusted workspace it starts its chat pages, and its [views](#what-you-see-after-installing) list conversations from those pages. In Restricted Mode the views show, and the chat pages wait until you trust the workspace.
+
+You can also install Agent Tower from the command line with `code --install-extension xnervwang.agent-tower`.
 
 If you install from `.vsix` files, start with Agent Tower, then the extension that uses it. To build a `.vsix` file, follow [the build instructions](../CONTRIBUTING.md).
 
