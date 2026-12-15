@@ -428,7 +428,10 @@ function connectHost(options = {}) {
           try {
             await p.live();
             const r = await c.request('send', params());
-            return (r && r.end) || null;
+            /* The host took it but its turn gave no end: nothing, which a receipt counts as sent (src/delivery-receipt.js);
+               null when it did not take it. */
+            if (r && r.end) return r.end;
+            return r && r.taken === true ? undefined : null;
           } catch (e) {
             if (i === 0 && e && e.code === 'stopping') { await gone(20000); continue; }
             /* Sent again once with the same operation id, which a host takes only once, also one that came after a

@@ -49,8 +49,10 @@
  *                                         event of each background command, subagent and the like still running, and
  *                                         the latest pending event
  *   detach { key }
- *   send { key, text, extra, op }         { end }: the turnEnd once the turn is over. A second send with the same `op`
- *                                         gets the first one's answer instead of sending again
+ *   send { key, text, extra, op }         { end }: the turnEnd once the turn is over, or null with `taken` true when
+ *                                         the conversation took the message and its turn gave no end. A second send
+ *                                         with the same `op` gets the first one's answer instead of sending again; one
+ *                                         this host stopped before the conversation took it fails as `stopping`
  *   abort, setModel, preferEffort, setOption, respondPermission, respondQuestion, checkBackground { key, ... }
  *   reload { key }                        { epoch, seq, events }: the conversation read again; other windows get reset
  *   history { key, before }               { events }: the turns before an earlierHistory event's place (contract.js)
@@ -769,8 +771,9 @@ function createHost(deps) {
       const rec = recordOrThrow(p && p.key);
       const op = typeof p.op === 'string' && p.op ? p.op : '';
       if (op && rec.ops.has(op)) return rec.ops.get(op);
-      /* A message an earlier host took: answered with the end of the turn that runs, if one does, not sent again. */
-      if (op && rec.journal.hasOp(op)) return turnOver(rec.conv) ? { end: null } : new Promise((resolve) => rec.endWaiters.push((end) => resolve({ end: end || null })));
+      /* A message an earlier host took: answered with the end of the turn that runs, if one does, not sent again; with
+         none, `taken` says it was taken. */
+      if (op && rec.journal.hasOp(op)) return turnOver(rec.conv) ? { end: null, taken: true } : new Promise((resolve) => rec.endWaiters.push((end) => resolve({ end: end || null, taken: true })));
       const extra = p.extra && typeof p.extra === 'object' && Object.keys(p.extra).length ? p.extra : undefined;
       rec.lastActiveAt = now();
       /* The message counts as this host's once the conversation took it, or may have (src/delivery-receipt.js), so
@@ -779,7 +782,8 @@ function createHost(deps) {
       const got = hand(rec, String(p.text || ''), extra);
       got.done.then((x) => { if ((x.taken || x.unsure) && op) rec.journal.noteOp(op); });
       const never = new Promise(() => {});
-      const r = Promise.race([got.end.then((end) => ({ end: end || null })),
+      /* An end of nothing (null, or none at all) comes with `taken` when the receipt says the conversation took it. */
+      const r = Promise.race([got.end.then((end) => (end ? { end } : got.done.then((x) => ({ end: null, ...(x.taken ? { taken: true } : {}) })))),
         got.done.then((x) => (!x.taken && !x.unsure && x.reason === STOPPING ? Promise.reject(new HostError('stopping', 'the conversation host is stopping')) : never))]);
       if (op) {
         rec.ops.set(op, r);

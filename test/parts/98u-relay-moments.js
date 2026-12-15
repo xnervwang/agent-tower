@@ -92,6 +92,9 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     return { engine, got, kill, long, startHost, window, hosts, cwd: tmp(`relay-${engine}-cwd`) };
   }
 
+  /* Whether the reason of a message that came as the program was killed says so. OpenCode's stand-in keeps no
+     conversation across its restarts, so a message that reaches the one started after it fails as no such session. */
+  const exitedWhy = (engine, why) => (/exited/.test(why) || (engine === 'opencode' && /no such session/.test(why)) ? 'says it exited' : why);
   /* 'submitted' only with the message there, 'notReceived' only without it; what did not match, said. */
   const matching = (r, there) => ((r.outcome === 'submitted' ? there : r.outcome === 'notReceived' ? !there : r.outcome === 'uncertain') ? 'matches'
     : `${r.outcome} (${r.reason || ''}) though the program ${there ? 'got' : 'did not get'} the message`);
@@ -127,7 +130,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       }
       s.kill(host.records.get(key));
       r = await api.deliver(key, 'relay-exited');
-      eq([r.outcome, /exited/.test(r.reason), await reached(r, 'relay-exited')], ['notReceived', true, false],
+      eq([r.outcome, exitedWhy(engine, r.reason), await reached(r, 'relay-exited')], ['notReceived', 'says it exited', false],
         `${label}, through the host: with the program killed just before, it is not received, and the reason says the program exited`);
       await idle(key);
       await api.send(key, 'warm again');
@@ -186,6 +189,20 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
         await idle(key2);
         await m.backend.dispose();
       }
+      /* ── A conversation that gives no end for its turn ── */
+      {
+        const m = managed();
+        await m.manager.openUnshown(c2.id);
+        const rec = host.records.get(key2);
+        const send = rec.conv.send;
+        rec.conv.send = (...a) => { send.apply(rec.conv, a); return Promise.resolve(); };
+        r = await m.deliver('win-noend');
+        rec.conv.send = send;
+        eq([r.outcome, await reached(r, 'win-noend')], ['submitted', true], `${label}, through a window: a conversation whose send gives no end is told as sent, not as dropped`);
+        await idle(key2);
+        await m.backend.dispose();
+      }
+
       {
         const m = managed();
         await m.manager.open(c2.id);
@@ -193,7 +210,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
         await idle(key2);
         s.kill(host.records.get(key2));
         r = await m.deliver('win-exited');
-        eq([r.outcome, /exited/.test(r.reason), await reached(r, 'win-exited')], ['notReceived', true, false],
+        eq([r.outcome, exitedWhy(engine, r.reason), await reached(r, 'win-exited')], ['notReceived', 'says it exited', false],
           `${label}, through a window: with the program killed just before, it is not received, and the reason says the program exited`);
         await idle(key2);
         m.manager.disposeAll({ abort: false });
