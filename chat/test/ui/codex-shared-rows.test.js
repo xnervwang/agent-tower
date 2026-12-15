@@ -11,7 +11,7 @@
  * call (Shell, Edit, Update plan, Agent) and its command without the shell's wrapper; a plan update drawn with its list;
  * no line gathering a turn's calls; a sub-agent's row keeping the shared box with a button that opens its own
  * conversation; and a message from another conversation keeping its sender on the line over its box and a
- * supervisor's line under it. What only Codex has on those rows (Copy output, a stopped command's unknown end, why a
+ * supervisor's line under it. What only Codex has on those rows (Copy output, a stopped command's Stopped end, why a
  * change shows no lines, the everyday detail mode) stays.
  */
 const test = require('node:test');
@@ -92,10 +92,10 @@ test("a message from another conversation keeps its sender on the line over its 
   assert.match(PAGE, /entry\.box\.after\(box\);/, "the supervisor's line under it");
 });
 
-test("what only Codex has on a call's row stays: Copy output, a stopped command's unknown end, why a change shows no lines, the everyday detail mode", () => {
+test("what only Codex has on a call's row stays: Copy output, a stopped command's Stopped end, why a change shows no lines, the everyday detail mode", () => {
   const tool = /    function paintTool\(entry, item\) \{([\s\S]*?)\n    \}\n/.exec(TL)[1];
   assert.match(tool, /copyOutput\(entry, item\)/);
-  assert.match(tool, /put\(entry\.endWords, UNKNOWN_END\);/);
+  assert.match(tool, /put\(entry\.endWords, STOPPED_END\);/);
   assert.match(tool, /paintEmptyDiff\(entry, item\)/);
   assert.match(tool, /const noOpen = prose\(\) && \(shell \|\| item\.name === 'apply_patch'\);/);
   assert.ok(!/markIcon|callWords|putSummary|paintStats|\btip\(/.test(tool), "nothing of Codex's own row: no icon, no words, no counts, no tips");

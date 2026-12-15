@@ -641,13 +641,13 @@ body .question.cx-form:not(.settled) .perm-title .perm-label {
   display: none;
 }
 /* A command's card that says No output says it in the card's own type, medium weight, as Codex's page writes it; a
-   command whose turn was stopped while it ran, its end not known, ends its card with Background terminal status unknown
-   in the page's own type, on the left, as Codex's page ends that card. */
+   command whose turn was stopped while it ran, its end not known, ends its card with Stopped in the page's own type, on
+   the left, as Codex's page ends that card. */
 body.cx-tl #log .tool-out.no-output pre {
   font-family: var(--vscode-editor-font-family, monospace);
   font-weight: 500;
 }
-body.cx-tl #log .tool-end.cx-unknown {
+body.cx-tl #log .tool-end.cx-stopped {
   justify-content: flex-start;
   padding: 2px 10px 4px;
   border-top: 0;
