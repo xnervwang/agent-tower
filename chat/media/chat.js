@@ -3439,7 +3439,6 @@
   function paintReview(entry, item) {
     if (!item.review) { if (entry.reviewMark) { entry.reviewMark.remove(); entry.reviewMark = null; } return; }
     if (!entry.reviewMark) { entry.reviewMark = el('span', 'wake-badge review-badge', 'Review mode'); entry.meta.appendChild(entry.reviewMark); }
-    entry.reviewMark.title = 'This message asked Codex for a code review';
   }
   function paintWakeup(entry, item) {
     paintFired(entry, item.wakeup && typeof item.fired === 'string' ? item.fired : '');

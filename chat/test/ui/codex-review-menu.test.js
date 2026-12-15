@@ -56,3 +56,11 @@ test('a request for a code review is marked Review mode', () => {
   assert.match(PAGE, /entry\.reviewMark = el\('span', 'wake-badge review-badge', 'Review mode'\);/);
   assert.match(PAGE, /paintWakeup\(entry, item\);\n\s*paintReview\(entry, item\);/);
 });
+
+test('Review mode is small words in the description colour, with no box and no hover, as Codex\'s page writes it', () => {
+  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const rule = CSS.slice(CSS.indexOf('.wake-badge.review-badge {'), CSS.indexOf('}', CSS.indexOf('.wake-badge.review-badge {')));
+  assert.match(rule, /padding: 0;\n\s+border: none;\n\s+color: var\(--vscode-descriptionForeground, var\(--muted\)\);/);
+  const paint = PAGE.slice(PAGE.indexOf('  function paintReview(entry, item) {'), PAGE.indexOf('  function paintWakeup(entry, item) {'));
+  assert.ok(paint.length > 0 && !/\.title = /.test(paint), 'no title');
+});
