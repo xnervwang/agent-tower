@@ -7844,7 +7844,8 @@
     input.title = [sendKey, ...more].join('; ');
     sendBtn.title = `Send (${composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter` : 'Enter'})`;
     if (CC) CC.placeholder(input, sendBtn, mac);
-    slashBtn.hidden = !anyCommand;
+    /* Codex's own message box has no / button: / in the box opens the list. */
+    slashBtn.hidden = !anyCommand || AGENT === 'Codex';
     if (CH) CH.paint();
   }
 
@@ -7859,7 +7860,9 @@
      context goes with each message: it already names the active file and its selection, as Codex's own panel has it. */
   function ctxNow() {
     if (!caps.selection && !caps.files) return null;
-    if (ideState.shown && ideState.on) return null;
+    /* A page with Codex's IDE context switch tells the agent about the editor through it alone: with the switch off,
+       as in Codex's own page, nothing of the editor goes with a message and no pill shows. */
+    if (ideState.shown) return null;
     const pinned = new Set(selections.map((x) => `${x.path}:${x.startLine}-${x.endLine}`));
     return C.contextPill(editorCtx, { selection: composerSet.attachSelection, file: composerSet.attachFile }, dropped, pinned);
   }
@@ -8077,7 +8080,9 @@
   function pageCommands() {
     const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon,
       run: () => api.postMessage({ type: 'pageCommand', name: c.name }) }));
+    /* Codex's own / list has none of the page's buttons but Plan mode and IDE context. */
     const button = (name, description, iconName, btn) => {
+      if (AGENT === 'Codex' && name !== 'plan' && name !== 'ide') return;
       if (btn && !btn.hidden && !btn.disabled) list.push({ name, description, icon: iconName, run: () => btn.click() });
     };
     button('model', 'Choose the model', 'sparkle', modelSel);
@@ -8129,8 +8134,9 @@
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
     const rows = [];
-    /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name. */
-    const grouped = menu.kind === 'slash' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
+    /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name; Codex's own list
+       has no such headings. */
+    const grouped = menu.kind === 'slash' && AGENT !== 'Codex' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
     if (menu.kind === 'review') rows.push(el('div', 'model-group-label', menu.branches ? 'Review against a base branch' : '/review'));
     if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
@@ -8159,7 +8165,8 @@
       } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
     });
-    if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : 'No file matches'));
+    if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : menu.error ? 'Unable to search files' : 'No file matches'));
+    if (!rows.length && menu.kind === 'skill') rows.push(el('div', 'menu-empty', 'No skills or apps found'));
     if (menu.kind === 'review' && menu.branches && !menu.items.length) rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for branches…' : 'No branch to compare with'));
     if (!rows.length) { closeMenu(); return; }
     menuEl.hidden = false;
@@ -8192,7 +8199,8 @@
     const dollar = CX ? CX.dollarToken(text, caret) : null;
     if (dollar) {
       const got = CX.skillMenu(dollar);
-      if (!got.items.length && !got.loading && !got.error) { closeMenu(); return; }
+      /* Codex's own list stays open with no match and says so. */
+      if (!got.items.length && !got.loading && !got.error && AGENT !== 'Codex') { closeMenu(); return; }
       const keep = menu && menu.kind === 'skill' && menu.items[menu.index];
       const index = keep ? Math.max(0, got.items.findIndex((x) => x.name === keep.name)) : 0;
       menu = { kind: 'skill', items: got.items, index, token: dollar, loading: got.loading, error: got.error };
@@ -9241,7 +9249,9 @@
       const at = C.atToken(input.value, input.selectionStart);
       if (!at) { closeMenu(); return; }
       const files = Array.isArray(m.items) ? m.items : [];
-      menu = { kind: 'at', items: CX ? CX.atItems(at.query, files) : files, index: 0, token: at, loading: false, files };
+      /* `error`: the search failed, which the Files part of the list says (Unable to search files). */
+      menu = { kind: 'at', items: CX ? CX.atItems(at.query, files) : files, index: 0, token: at, loading: false, files,
+        ...(typeof m.error === 'string' && m.error ? { error: m.error } : {}) };
       renderMenu();
     } else if (m.type === 'fold') {
       setFold(m.lines);

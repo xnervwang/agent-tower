@@ -82,3 +82,21 @@ test('a Codex conversation\'s meter box opens after the pointer rests 300 ms, en
   assert.match(PAGE, /ctxBox\.style\.bottom = `\$\{Math\.round\(d\.bottom - r\.top \+ \(codex \? 6 : 4\)\)\}px`;\n\s*const left = codex \? r\.right - d\.left - ctxBox\.offsetWidth : r\.left - d\.left;/);
   assert.match(PAGE, /const METER_INFO_MS = AGENT === 'Codex' \? 15000 : 30000;/);
 });
+
+test('a Codex conversation\'s / list has of the page\'s buttons only Plan mode and IDE context, with no group headings, and no / button', () => {
+  assert.match(PAGE, /const button = \(name, description, iconName, btn\) => \{\n\s*if \(AGENT === 'Codex' && name !== 'plan' && name !== 'ide'\) return;/);
+  assert.match(PAGE, /const grouped = menu\.kind === 'slash' && AGENT !== 'Codex' && menu\.items\.some/);
+  assert.match(PAGE, /slashBtn\.hidden = !anyCommand \|\| AGENT === 'Codex';/);
+});
+
+test('a failed file search reaches the @ list as its error, and a Codex $ list with no match stays open and says so', () => {
+  assert.match(PAGE, /\.\.\.\(typeof m\.error === 'string' && m\.error \? \{ error: m\.error \} : \{\}\) \};/);
+  assert.match(PAGE, /menu\.loading \? 'Looking for files…' : menu\.error \? 'Unable to search files' : 'No file matches'/);
+  assert.match(PAGE, /if \(!got\.items\.length && !got\.loading && !got\.error && AGENT !== 'Codex'\) \{ closeMenu\(\); return; \}/);
+  assert.match(PAGE, /if \(!rows\.length && menu\.kind === 'skill'\) rows\.push\(el\('div', 'menu-empty', 'No skills or apps found'\)\);/);
+  assert.match(PANEL, /this\.post\(\{ type: 'files', seq, query, items: \[\], error: \(err && err\.message\) \|\| String\(err\) \}\)/, 'the panel sends the error');
+});
+
+test('with Codex\'s IDE context switch off nothing of the editor goes with a message and no pill shows', () => {
+  assert.match(PAGE, /function ctxNow\(\) \{\n\s*if \(!caps\.selection && !caps\.files\) return null;\n(\s*\/\*[\s\S]*?\*\/\n)?\s*if \(ideState\.shown\) return null;/);
+});
