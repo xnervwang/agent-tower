@@ -1774,14 +1774,17 @@ function holdMessage(s, ev, messageId, at) {
 }
 
 /* What a userMessageWithdrawn takes away: the held row it names, or, for a message the agent did not give at all
-   ('unsent': its program did not start, or the message could not be written), the earliest of the page's own rows of
-   the messages it sent, as it showed one sent while idle (ui.sending) or queued (ui.queued). { kind: 'held' | 'sending'
-   | 'queued', id, text, typed, queued } with the words as sent, or null for none. */
+   ('unsent': its program did not start, or the message could not be written), the row of the message it named by an
+   id of its own (OpenCode's, shown as its turn began), else the earliest of the page's own rows of the messages it
+   sent, as it showed one sent while idle (ui.sending) or queued (ui.queued). { kind: 'held' | 'shown' | 'sending' |
+   'queued', id, text, typed, queued } with the words as sent, or null for none. */
 function withdrawnOf(s, ev) {
   const messageId = messageIdOf(ev || {});
   const held = messageId ? (s.held || []).find((x) => x.messageId === messageId) : null;
   if (held) return { kind: 'held', id: messageId, text: held.full, typed: held.typed, queued: true };
   if (!ev || ev.reason !== 'unsent') return null;
+  const shown = messageId ? s.items.find((x) => x.kind === 'user' && x.ownMessageId === messageId && !x.hidden) : null;
+  if (shown) return { kind: 'shown', id: shown.id, text: shown.text, typed: !shown.supervisor && !shown.sender && !shown.wakeup, queued: false };
   const sending = (s.sending || [])[0];
   const page = (s.queued || [])[0];
   const sentAt = sending ? (s.items[indexOf(sending.id)] || {}).at || 0 : 0;
@@ -1974,8 +1977,10 @@ function reduce(s, ev, now) {
       if (woke) item.wakeup = true;
       if (from) item.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
       if (peer) item.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
-      /* An id of the agent core's own (`ownId`) only paired the held row with this message. */
+      /* An id of the agent core's own (`ownId`) only paired the held row with this message, and names it to a
+         userMessageWithdrawn (withdrawnOf). */
       if (typeof ev.messageId === 'string' && ev.messageId && ev.ownId !== true) item.messageId = ev.messageId;
+      if (typeof ev.messageId === 'string' && ev.messageId && ev.ownId === true) item.ownMessageId = ev.messageId.slice(0, 200);
       /* The id a Codex conversation sent the message under, which names the row its record comes to
          (userMessageRecorded). */
       if (s.engine === 'codex' && typeof ev.clientId === 'string' && ev.clientId) item.clientId = ev.clientId.slice(0, 200);
@@ -2452,6 +2457,7 @@ function reduce(s, ev, now) {
       if (!w) return s;
       if (w.kind === 'held') return unhold(s, w.id);
       if (w.kind === 'queued') return { ...s, queued: s.queued.filter((q) => q.id !== w.id) };
+      if (w.kind === 'shown') return replace(s, w.id, { hidden: true });
       return replace({ ...s, sending: s.sending.filter((x) => x.id !== w.id) }, w.id, { sending: false, hidden: true });
     }
 

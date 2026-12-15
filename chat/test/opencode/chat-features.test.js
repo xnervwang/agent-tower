@@ -163,10 +163,11 @@ test('messages sent during a turn each go as their own prompt, in the order sent
     'Sent by the supervisor "Docs" for the user:\nSecond message.', 'end',
     'Third message, typed by the user.', 'end',
   ], 'each starts once the one before it has ended, held from when it was sent');
-  assert.equal(ids.length, 4);
-  assert.deepEqual(ids.map(([held, , own]) => [held, own]), [[true, true], [true, true], [false, true], [false, true]]);
-  assert.deepEqual([ids[2][1], ids[3][1]], [ids[0][1], ids[1][1]], 'each taken up under the id it was held by');
-  assert.notEqual(ids[0][1], ids[1][1]);
+  assert.equal(ids.length, 5);
+  assert.deepEqual(ids.map(([held, , own]) => [held, own]), [[false, true], [true, true], [true, true], [false, true], [false, true]]);
+  assert.match(ids[0][1], /^sent:/, 'the first, which begins its turn at once, has an id of the engine\'s own as well');
+  assert.deepEqual([ids[3][1], ids[4][1]], [ids[1][1], ids[2][1]], 'each taken up under the id it was held by');
+  assert.notEqual(ids[1][1], ids[2][1]);
 });
 
 test('a selection goes as text when OpenCode takes no embedded context; a file link names its type', () => {
