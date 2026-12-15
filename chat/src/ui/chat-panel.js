@@ -177,6 +177,8 @@ const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
+/* The tab Editor problems' list opens in. */
+const PROBLEMS_TITLE = 'Diagnostics: editor problems';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
 /* The right sides of the diffs whose changes can be accepted or rejected one at a time (diff-review.js). */
 const REVIEW_DIFFS_KEY = 'agentTower.chat.reviewDiffs';
@@ -2117,6 +2119,15 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'openFetched': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool' && it.fetched === true);
         if (item) codexTimeline.openPlan(this.vscode, fetchedText(item)).catch((err) => this.showError(err));
+        break;
+      }
+      /* Editor problems' Found N new problems: the list, in an editor titled as the Claude Code panel titles it. */
+      case 'openProblems': {
+        const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'other' && it.otherKind === 'ideDiagnostics');
+        if (!item || !item.text || !this.vscode.window || typeof this.vscode.window.showTextDocument !== 'function') break;
+        const uri = this.vscode.Uri.from({ scheme: DIFF_SCHEME, path: `/${item.id}/${PROBLEMS_TITLE}` });
+        putDiffDoc(uri, item.text);
+        Promise.resolve(this.vscode.window.showTextDocument(uri, { preview: true })).catch((err) => this.showError(err));
         break;
       }
       case 'openChanges': {

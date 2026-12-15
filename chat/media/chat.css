@@ -5157,6 +5157,18 @@ body.outline-open .user-actions {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Claude Code's Editor problems line: its count opens the list. */
+.ide-problems .tool-head {
+  gap: 6px;
+}
+button.problems-found {
+  padding: 0 4px;
+  color: var(--vscode-textLink-foreground);
+  border-radius: 6px;
+}
+button.problems-found:hover {
+  background: var(--pill);
+}
 button.cwd-path {
   padding: 0 4px;
   font-family: var(--mono);

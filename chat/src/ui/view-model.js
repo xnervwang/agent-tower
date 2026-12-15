@@ -1485,6 +1485,8 @@ function onOther(s, ev, at) {
      Claude Code's panel draws as a line across the log naming the model (`switchedTo`); a /model typed in a message
      stays its turn's line. */
   const run = ev.detail && typeof ev.detail === 'object' ? ev.detail : null;
+  /* The new problems the editor reported after Claude Code changed a file (its Editor problems line): how many. */
+  if (otherKind === 'ideDiagnostics' && run && Array.isArray(run.problems)) patch.problemCount = run.problems.length;
   if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
     patch.switchedTo = oneLine(run.args.trim(), 200);
   }

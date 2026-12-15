@@ -2565,6 +2565,7 @@
     if (style === 'changes') { createChanges(entry); return; }
     if (style === 'forked') { createForked(entry); return; }
     if (style === 'cwd') { createCwd(entry); return; }
+    if (style === 'problems') { createProblems(entry); return; }
     /* The model the model box switched to between turns: the model's name between two wavy lines, as Claude Code's
        panel draws it. */
     if (style === 'switch') {
@@ -2640,6 +2641,7 @@
     if (entry.changes) { fillChanges(entry, item); return; }
     if (entry.forked) { fillForked(entry, item); return; }
     if (entry.cwd) { fillCwd(entry, item); return; }
+    if (entry.problems) { fillProblems(entry, item); return; }
     if (entry.line === 'switch') {
       const id = String(item.switchedTo || '');
       const known = models.list.find((x) => x && (x.id === id || String(x.id).endsWith(`/${id}`)));
@@ -2758,6 +2760,27 @@
       });
       return b;
     }));
+  }
+
+  /* The new problems the editor reported after Claude Code changed a file, as the Claude Code panel's Editor problems
+     line has them: Diagnostics, Editor problems, and "Found N new problems", which opens the list in the editor. */
+  function createProblems(entry) {
+    entry.problems = true;
+    entry.el = el('div', 'tool other tl other-bare ide-problems');
+    const { meta, time } = metaRow();
+    entry.time = time;
+    const head = el('div', 'tool-head');
+    entry.found = el('button', 'problems-found');
+    entry.found.type = 'button';
+    entry.found.addEventListener('click', () => { if (entry.item && entry.item.id) api.postMessage({ type: 'openProblems', itemId: entry.item.id }); });
+    head.append(el('span', 'tool-name', 'Diagnostics'), el('span', 'tool-summary', 'Editor problems'), entry.found);
+    entry.el.append(meta, head);
+  }
+  function fillProblems(entry, item) {
+    stampIn(entry.time, item);
+    const n = Number(item.problemCount) || 0;
+    put(entry.found, n ? `Found ${n} new problem${n === 1 ? '' : 's'}` : String(item.title || 'Found new problems'));
+    entry.found.title = 'Open the list in the editor';
   }
 
   /* The line a forked conversation starts with: Continued from chat and the other conversation's title, a link to it. */
