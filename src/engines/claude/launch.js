@@ -43,6 +43,8 @@ const EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 const MODES = Object.freeze(['dontAsk', 'default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions']);
 /* The folders VS Code and its remote servers install extensions in, under the home folder. */
 const EXTENSION_DIRS = Object.freeze(['.vscode/extensions', '.vscode-server/extensions', '.vscode-insiders/extensions', '.vscode-server-insiders/extensions']);
+/* Claude Code's VS Code extension, whose folder a window reports (claudeSettings().extensionPath). */
+const EXTENSION_ID = 'anthropic.claude-code';
 
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
@@ -176,9 +178,28 @@ function installedPrograms({ env = process.env, home = os.homedir(), platform = 
   ];
 }
 
-/* The programs inside Claude Code's VS Code extension, the newest version first. */
-function extensionPrograms({ home = os.homedir(), platform = process.platform, readdir = (d) => fs.readdirSync(d) } = {}) {
-  const exe = platform === 'win32' ? 'claude.exe' : 'claude';
+/* The program inside the Claude Code extension installed in folder `dir`, where the extension's own panel runs it. */
+function programIn(dir, platform = process.platform) {
+  return path.join(dir, 'resources', 'native-binary', platform === 'win32' ? 'claude.exe' : 'claude');
+}
+
+/*
+ * The folder of Claude Code's extension as the window that gave `ctx` reports it, the one VS Code runs
+ * (ctx.claudeSettings().extensionPath), as a list for extensionPrograms()'s `given`: [] when the window reports none, as
+ * a window without the extension, or a context without a window, does. VS Code started with --extensions-dir, or a
+ * portable VS Code, installs extensions in none of EXTENSION_DIRS.
+ */
+function givenExtension(ctx) {
+  let s = null;
+  try { s = ctx && typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; } catch (_) { s = null; }
+  const dir = s && typeof s.extensionPath === 'string' ? s.extensionPath.trim() : '';
+  return dir && path.isAbsolute(dir) ? [dir] : [];
+}
+
+/* The programs inside Claude Code's VS Code extension: those of the extension folders `given` (givenExtension()), then
+   those under EXTENSION_DIRS, the newest version first. */
+function extensionPrograms({ home = os.homedir(), platform = process.platform, readdir = (d) => fs.readdirSync(d), given = [] } = {}) {
+  const first = (Array.isArray(given) ? given : []).filter((d) => typeof d === 'string' && d).map((d) => programIn(d, platform));
   const found = [];
   for (const rel of EXTENSION_DIRS) {
     const dir = path.join(home, ...rel.split('/'));
@@ -186,22 +207,24 @@ function extensionPrograms({ home = os.homedir(), platform = process.platform, r
     try { names = readdir(dir); } catch (_) { continue; }
     for (const n of names) {
       const m = /^anthropic\.claude-code-(\d+)\.(\d+)\.(\d+)/.exec(n);
-      if (m) found.push({ v: [Number(m[1]), Number(m[2]), Number(m[3])], p: path.join(dir, n, 'resources', 'native-binary', exe) });
+      if (m) found.push({ v: [Number(m[1]), Number(m[2]), Number(m[3])], p: programIn(path.join(dir, n), platform) });
     }
   }
   found.sort((a, b) => b.v[0] - a.v[0] || b.v[1] - a.v[1] || b.v[2] - a.v[2]);
-  return found.map((f) => f.p);
+  return [...new Set([...first, ...found.map((f) => f.p)])];
 }
 
 /*
- * The engine's own program, as { file, place }: the newest program inside Claude Code's VS Code extension, the one its
- * panel runs ('extension'), else the first `claude` on PATH ('path'), else the first in the places its installers use
- * (installedPrograms, 'installer'); { file: '', place: '' } when there is none. `extensions` and `fallbacks` replace the
- * first and the last list. On Windows PATH is looked in as cmd.exe does, with the extensions of PATHEXT, of those that
- * start a program (.com, .exe, .bat, .cmd); a .cmd or .bat is started as the program it runs (link.js).
+ * The engine's own program, as { file, place }: the program inside Claude Code's VS Code extension, the one its panel
+ * runs ('extension'), that of the extension folder the window reports (`given`, givenExtension()) first, else the
+ * newest under the home folder's extension folders; else the first `claude` on PATH ('path'), else the first in the
+ * places its installers use (installedPrograms, 'installer'); { file: '', place: '' } when there is none. `extensions`
+ * and `fallbacks` replace the first and the last list. On Windows PATH is looked in as cmd.exe does, with the
+ * extensions of PATHEXT, of those that start a program (.com, .exe, .bat, .cmd); a .cmd or .bat is started as the
+ * program it runs (link.js).
  */
-function programAndPlace({ env = process.env, platform = process.platform, exists = fileExists, fallbacks = null, extensions = null, home = os.homedir() } = {}) {
-  for (const f of extensions || extensionPrograms({ home, platform })) if (exists(f)) return { file: f, place: 'extension' };
+function programAndPlace({ env = process.env, platform = process.platform, exists = fileExists, fallbacks = null, extensions = null, home = os.homedir(), given = [] } = {}) {
+  for (const f of extensions || extensionPrograms({ home, platform, given })) if (exists(f)) return { file: f, place: 'extension' };
   const win = platform === 'win32';
   const P = win ? path.win32 : path;
   const exts = win ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map((e) => e.trim().toLowerCase()).filter((e) => /^\.(com|exe|bat|cmd)$/.test(e)) : [''];
@@ -223,6 +246,6 @@ const NOT_FOUND = 'Claude Code was not found: install Claude Code\'s VS Code ext
   + 'terminal, or set "program" in a channel of the agentTower.chat.claude.channels setting to the path of the claude program.';
 
 module.exports = {
-  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, argsFor, cleanEnv, atStart,
-  sessionNamed, pythonActivated, findProgram, programAndPlace, extensionPrograms, installedPrograms, npmPrefix,
+  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, EXTENSION_ID, argsFor, cleanEnv, atStart,
+  sessionNamed, pythonActivated, findProgram, programAndPlace, extensionPrograms, programIn, givenExtension, installedPrograms, npmPrefix,
 };

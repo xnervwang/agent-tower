@@ -23,14 +23,19 @@
  *   windowName           the window's workspace name, '' for none: the notice of the background work that stopped when
  *                        another window took a conversation over names the window it ran in (src/engines/claude/notices.js)
  *   promptSuggestions    agentTower.chat.promptSuggestions: false has the program make no prompt suggestions
+ *   extensionPath        the folder of Claude Code's VS Code extension as this window runs it, '' without one: the
+ *                        engine starts the program inside it first (src/engines/claude/launch.js givenExtension), which
+ *                        is in none of the home folder's extension folders when VS Code was started with
+ *                        --extensions-dir or is a portable one
  *
  * The choices are kept in `memo` (the extension's globalState), as Claude Code keeps them in its own; without one they
  * are left out. onDidChangeSettings(vscode, fn) calls fn when any of these may have changed: a setting, the token mode,
- * the workspace being trusted, or a choice noted. The conversation host keeps the values of the window's latest
- * configure, which the window sends again then (src/agent-host/remote.js).
+ * the workspace being trusted, a choice noted, or an extension installed or removed. The conversation host keeps the
+ * values of the window's latest configure, which the window sends again then (src/agent-host/remote.js).
  */
 const brand = require('../brand');
 const tokenMode = require('../shared/token-mode');
+const { EXTENSION_ID } = require('../../../src/engines/claude/launch');
 
 const KEYS = Object.freeze({
   detachedEndNotices: `${brand.prefix}.claude.detachedEndNotices`,
@@ -44,6 +49,14 @@ const MEMO = Object.freeze({ thinkingLevel: 'claude.thinkingLevel', lastMode: 'c
 const INITIAL_MODES = Object.freeze(['', 'manual', 'acceptEdits', 'plan', 'bypassPermissions', 'default']);
 /* The modes a conversation's choice is remembered for as the one used last. */
 const KEPT_MODES = Object.freeze(['default', 'acceptEdits', 'auto']);
+
+/* The folder of Claude Code's extension as VS Code runs it in this window, or ''. */
+function extensionPath(vscode) {
+  try {
+    const ext = vscode.extensions && typeof vscode.extensions.getExtension === 'function' ? vscode.extensions.getExtension(EXTENSION_ID) : null;
+    return ext && typeof ext.extensionPath === 'string' ? ext.extensionPath : '';
+  } catch (_) { return ''; }
+}
 
 function claudeSettings(vscode, memo) {
   const trusted = vscode.workspace.isTrusted !== false;
@@ -59,6 +72,7 @@ function claudeSettings(vscode, memo) {
     thinkingLevel: off ? 'off' : 'default_on',
     windowName: String(vscode.workspace.name || ''),
     promptSuggestions: config.get('promptSuggestions', true) !== false,
+    extensionPath: extensionPath(vscode),
   };
 }
 
@@ -74,6 +88,7 @@ const noted = new Set();
 function onDidChangeSettings(vscode, fn) {
   const subs = [vscode.workspace.onDidChangeConfiguration((e) => { if (affects(e)) fn(); })];
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => fn()));
+  if (vscode.extensions && typeof vscode.extensions.onDidChange === 'function') subs.push(vscode.extensions.onDidChange(() => fn()));
   noted.add(fn);
   subs.push({ dispose: () => noted.delete(fn) });
   return { dispose: () => { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } } };
@@ -94,4 +109,4 @@ async function noteChoice(memo, id, value) {
   return true;
 }
 
-module.exports = { claudeSettings, onDidChangeSettings, noteChoice, affects, KEYS, MEMO, INITIAL_MODES, KEPT_MODES };
+module.exports = { claudeSettings, onDidChangeSettings, noteChoice, affects, extensionPath, KEYS, MEMO, INITIAL_MODES, KEPT_MODES };
