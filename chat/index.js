@@ -977,7 +977,9 @@ function start(context, log, gate, channel, core) {
     links.settingChanged();
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
-    const historyPage = history.attach(panel.webview, { where: () => (panel.inSidebar === true ? 'sidebar' : 'tab'), self: () => entry.id });
+    /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
+       progress from them (media/codex-chrome.js). */
+    const historyPage = history.attach(panel.webview, { where: () => (panel.inSidebar === true ? 'sidebar' : 'tab'), self: () => entry.id, always: conv.engine === 'codex' });
     /* The chat tab in front is the one the editor's commands add to. */
     const noteFront = () => { if (panel.active) { frontId = entry.id; otherChatLast(false); } };
     noteFront();

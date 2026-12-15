@@ -6,13 +6,18 @@
 /*
  * What a Codex conversation's page has around its log and message box, as Codex's own page has it:
  *
- *   the header     the conversation's title, which opens Recent chats, then Chat actions (Rename, Copy › Copy deeplink /
- *                  Copy as Markdown / Copy working directory, Archive), Recent chats, Settings (Codex settings, Keyboard
- *                  shortcuts) and New chat. A sub-agent's page whose parent names its agent path ('parent' message,
+ *   the header     the conversation's title, which opens Recent chats (New chat, no button, before Codex names it), then
+ *                  Chat actions (Rename, Copy › Copy deeplink / Copy as Markdown / Copy working directory, Archive),
+ *                  Recent chats, which turns and reads out the count while any of Codex's conversations is in progress,
+ *                  Settings (how Codex is signed in, Codex settings, Keyboard shortcuts, Log out) and New chat, each
+ *                  with Codex's hover and name. A sub-agent's page whose parent names its agent path ('parent' message,
  *                  `parent.agentName`) is headed as Codex's is, in one line: a back arrow, the sub-agent's dot
  *                  (codex-dots.js) and that name, which open the conversation that started it; the line chat.js draws
  *                  over the log for it then stays hidden
- *   a reply's …    Branch in new chat and Hook stats; the copies are the header's
+ *   a reply's …    Branch in new chat, Auto-review stats, Hook stats and the turn's memory citations; the copies are the
+ *                  header's
+ *   the foot       first, a heading only a screen reader sees, "Latest response", whose focus goes to the latest reply
+ *   find           Codex's own find bar, "Search chat…", which Ctrl+F (Cmd+F) opens in place of VS Code's
  *   the meter      a click compacts the conversation; the box it opens on hover is Codex's: the model and the share in
  *                  use, a bar across the window with a mark where Codex compacts, a row per figure with where the window
  *                  comes from, this conversation's tokens, what the work plan has added, and "Click to compact now."
@@ -274,12 +279,13 @@
     return out;
   }
 
-  /* The header's Chat actions: Rename and Archive where the page has those commands, and the copies. */
+  /* The header's Chat actions: Rename and Archive where the page has those commands, and the copies; Copy working
+     directory greyed while the conversation has no folder, as on Codex's page. */
   function chatActions({ rename = false, archive = false, cwd = false, link = true } = {}) {
     const copy = [
       ...(link ? [{ id: 'deeplink', label: 'Copy deeplink', icon: 'copy' }] : []),
       { id: 'markdown', label: 'Copy as Markdown', icon: 'copy' },
-      ...(cwd ? [{ id: 'cwd', label: 'Copy working directory', icon: 'copy' }] : []),
+      { id: 'cwd', label: 'Copy working directory', icon: 'copy', disabled: !cwd },
     ];
     return [
       ...(rename ? [{ id: 'rename', label: 'Rename', icon: 'edit' }] : []),
@@ -290,6 +296,172 @@
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings', icon: 'settings-gear' }, { id: 'shortcuts', label: 'Keyboard shortcuts', icon: 'keyboard' }]);
   /* What a sub-agent's page with no message box turns away (create's noBox): text for its box and the focus. */
   const NO_BOX_TAKES = Object.freeze(['draftMessage', 'prefill', 'compose', 'focus']);
+
+  /*
+   * The header's buttons as Codex's page words them: each one's hover (`tip`) and the name a screen reader reads
+   * (`label`). Recent chats reads out how many of Codex's conversations are in progress (recentLabel) and says it again in
+   * a live region inside the button as the count changes (recentLive).
+   */
+  const HEAD_WORDS = Object.freeze({
+    more: Object.freeze({ tip: 'More', label: 'Chat actions' }),
+    recent: Object.freeze({ tip: 'Chat history', label: 'Recent chats' }),
+    settings: Object.freeze({ tip: 'Settings', label: 'Settings' }),
+    new: Object.freeze({ tip: 'New chat', label: 'New chat' }),
+  });
+  const countOf = (n) => Math.max(0, Math.floor(Number(n) || 0));
+  const recentLabel = (n) => `${HEAD_WORDS.recent.label}. ${countOf(n)} in progress`;
+  const recentLive = (n) => { const k = countOf(n); return k === 0 ? 'No chats in progress' : k === 1 ? '1 chat in progress' : `${k} chats in progress`; };
+  /* The header's title: a conversation Codex has not named yet is New chat, as Codex's page heads one. */
+  const titleWords = (title) => (String(title || '').trim() ? String(title) : 'New chat');
+  /*
+   * How many of Codex's conversations are in progress, as the header's Recent chats counts them to say so and to turn:
+   * those of the history list's rows (the session list's, src/session-history.js) of the page's own agent, Codex's when
+   * the page's own conversation is not listed yet, that run a turn or work left running or wait on their user; the page's
+   * own conversation counts by whether its own turn runs (`busy`), which the page knows before the list does.
+   */
+  function runningCount(list, busy) {
+    const rows = list && Array.isArray(list.rows) ? list.rows : [];
+    const self = list && typeof list.self === 'string' ? list.self : '';
+    const own = rows.find((r) => r && r.id === self);
+    const source = own && own.s ? own.s : 'codex';
+    return rows.filter((r) => r && r.s === source && r.id !== self && (r.runs || r.needs)).length + (busy ? 1 : 0);
+  }
+
+  /*
+   * The header's Settings menu, as Codex's profile menu has it on its VS Code page. `auth` is what the host sends
+   * ('cxChromeAuth', the engine's authState()), or null before Codex has answered. First how Codex is signed in: with
+   * ChatGPT the email, a click on which copies the user ID, then the workspace or else Personal account; with an API key
+   * or Amazon Bedrock a greyed "Logged in with ..."; Sign in with ChatGPT where Codex needs an OpenAI sign-in and has no
+   * ChatGPT, API key or token sign-in nor an OpenAI one kept. Then a line, Codex settings and Keyboard shortcuts, then
+   * Log out while Codex is signed in through Amazon Bedrock or needs an OpenAI sign-in. A provider of config.toml that
+   * needs no OpenAI sign-in, and Vertex AI, have the two rows.
+   */
+  const AUTH_WORDS = Object.freeze({ apiKey: 'Logged in with API key', amazonBedrock: 'Logged in with Amazon Bedrock' });
+  const OPENAI_KINDS = Object.freeze(['chatgpt', 'apiKey', 'personalAccessToken']);
+  function settingsRows(auth) {
+    const a = auth && typeof auth === 'object' && auth.read === true ? auth : null;
+    const top = [];
+    if (a && a.kind === 'chatgpt') {
+      if (a.email) top.push({ id: 'email', label: String(a.email), icon: 'account', dim: true, ariaLabel: `Copy user ID for ${a.email}`, disabled: !a.userId });
+      top.push({ id: 'account', label: a.workspace ? String(a.workspace) : 'Personal account', icon: 'organization', disabled: true });
+    }
+    if (a && Object.prototype.hasOwnProperty.call(AUTH_WORDS, a.kind)) top.push({ id: 'auth', label: AUTH_WORDS[a.kind], icon: 'account', disabled: true });
+    if (a && a.required && !OPENAI_KINDS.includes(a.kind) && !a.openAIAuth) top.push({ id: 'signin', label: 'Sign in with ChatGPT', icon: 'sign-in' });
+    const out = [...top, ...(top.length ? [{ kind: 'sep', id: 'sep' }] : []), ...SETTINGS_ROWS];
+    if (a && (a.kind === 'amazonBedrock' || a.required)) out.push({ id: 'logout', label: 'Log out', icon: 'sign-out' });
+    return out;
+  }
+  /* The host's 'cxChromeAuth', every field checked. */
+  function authOf(m) {
+    const s = (v, n = 200) => (typeof v === 'string' && v ? v.slice(0, n) : null);
+    return { read: m.read === true, kind: ['apiKey', 'chatgpt', 'personalAccessToken', 'amazonBedrock', 'gcp'].includes(m.kind) ? m.kind : '', openAIAuth: m.openAIAuth === true,
+      required: m.required === true, email: s(m.email), userId: s(m.userId), plan: s(m.plan, 40), workspace: s(m.workspace) };
+  }
+
+  /* What a copy says once the host has written it ('cxChromeCopied' { what, ok }), in Codex's words: '' where Codex's
+     page says nothing, as of a link it could not copy. */
+  const COPIED_WORDS = Object.freeze({ markdown: ['Copied conversation as Markdown', 'Failed to copy conversation as Markdown'],
+    cwd: ['Copied working directory', 'Unable to copy working directory'], deeplink: ['Link copied!', ''], userId: ['Copied user ID', ''] });
+  const copiedNote = (what, ok) => (Object.prototype.hasOwnProperty.call(COPIED_WORDS, what) ? COPIED_WORDS[what][ok ? 0 : 1] : '');
+
+  /* The heading only a screen reader sees before the message box, which takes the focus to the latest reply. */
+  const LATEST_WORDS = Object.freeze({ heading: 'Latest response', none: 'No response available' });
+
+  /*
+   * The find bar, Codex's own over its page in place of VS Code's: its words, and the matching. A query matches, trimmed,
+   * in any case, and matches do not overlap; at most FIND_MAX are marked, and the count then says there are more.
+   */
+  const FIND_WORDS = Object.freeze({ placeholder: 'Search chat…', label: 'Find in chat', previous: 'Previous result', next: 'Next result', close: 'Close find' });
+  const FIND_MAX = 250;
+  /* `text` in lower case letter by letter, so that its places stay the text's own. */
+  const folded = (text) => String(text || '').split('').map((c) => { const l = c.toLowerCase(); return l.length === 1 ? l : c; }).join('').replace(/ς/g, 'σ');
+  /* Where `query` is in `text`: { offsets: [{ start, end }] (the first `max`), total, capped }. */
+  function findMatches(text, query, max = FIND_MAX) {
+    const q = folded(String(query || '').trim());
+    const offsets = [];
+    let total = 0;
+    if (!q) return { offsets, total, capped: false };
+    const t = folded(text);
+    for (let at = t.indexOf(q); at >= 0; at = t.indexOf(q, at + q.length)) {
+      total++;
+      if (offsets.length < max) offsets.push({ start: at, end: at + q.length });
+    }
+    return { offsets, total, capped: total > offsets.length };
+  }
+  /*
+   * The matches of `query` in the page's text, which comes in pieces ([{ text, block }], each piece a text node and
+   * `block` the paragraph, list item or the like holding it): the pieces of one block read as one text, and two blocks
+   * with a space between them, as Codex's find reads its page. Each match is the parts of the pieces it covers, in
+   * order: [[{ seg, start, end }]].
+   */
+  function findRanges(segments, query, max = FIND_MAX) {
+    const { text, starts } = findText(segments);
+    return findParts(segments, starts, findMatches(text, query, max).offsets);
+  }
+  /* The text the pieces read as, and where each piece starts in it. */
+  function findText(segments) {
+    const segs = Array.isArray(segments) ? segments : [];
+    let text = '';
+    const starts = [];
+    segs.forEach((s, i) => {
+      const t = String((s && s.text) || '');
+      const prev = i > 0 ? segs[i - 1] : null;
+      if (prev && prev.block !== s.block && text && !/\s$/.test(text) && !/^\s/.test(t)) text += ' ';
+      starts.push(text.length);
+      text += t;
+    });
+    return { text, starts };
+  }
+  /* The parts of the pieces each match of `offsets` covers. */
+  function findParts(segments, starts, offsets) {
+    const segs = Array.isArray(segments) ? segments : [];
+    return (Array.isArray(offsets) ? offsets : []).map(({ start, end }) => {
+      const parts = [];
+      segs.forEach((s, i) => {
+        const from = starts[i], to = from + String((s && s.text) || '').length;
+        if (to > start && from < end) parts.push({ seg: i, start: Math.max(0, start - from), end: Math.min(to, end) - from });
+      });
+      return parts;
+    });
+  }
+  /* What the bar says under its field: nothing without a query, then "0 results" or "2 / 5 results" ("250+" capped). */
+  function findLabel({ query = '', active = 0, total = 0, capped = false } = {}) {
+    if (!String(query || '').trim()) return '';
+    if (!total) return '0 results';
+    return `${active} / ${total}${capped ? '+' : ''} results`;
+  }
+  /* What a key does to the find bar: Ctrl+F (Cmd+F on macOS) 'open', Ctrl+G 'next' and Shift+Ctrl+G 'previous'. */
+  function findKey(e, mac) {
+    if (!e || e.altKey || e.isComposing) return null;
+    if (!(mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return null;
+    const k = String(e.key || '').toLowerCase();
+    if (k === 'f') return e.shiftKey ? null : 'open';
+    if (k === 'g') return e.shiftKey ? 'previous' : 'next';
+    return null;
+  }
+  /* The query the bar opens with from what is selected: undefined keeps the last one, a selection of several lines
+     empties it, as Codex's find does. */
+  function findPrefill(selected) {
+    const t = String(selected || '').trim();
+    if (!t) return undefined;
+    return /[\r\n]/.test(t) ? '' : t;
+  }
+
+  /* A reply's … menu with the rows Codex's adds for its turn, after replyRows: Auto-review stats after Branch in new chat
+     while the turn's auto-review rejected nothing, and its memory citations last. Codex's page draws no Skills row. */
+  const memoryWords = (n) => (countOf(n) === 1 ? '1 memory citation' : `${countOf(n)} memory citations`);
+  /* The button before a reply's … while its turn's auto-review rejected any, in place of the menu's row. */
+  const reviewWords = (n) => `Auto-review stats (${countOf(n)} rejected)`;
+  function replyMenuRows(rows, opts = {}) {
+    const out = replyRows(rows, opts);
+    const review = opts && opts.autoReview;
+    if (review && typeof review === 'object' && review.rejectedCount === 0) out.splice(out[0] && out[0].id === 'branch' ? 1 : 0, 0, { id: 'autoReview', label: 'Auto-review stats', icon: 'shield' });
+    const cites = opts && Array.isArray(opts.memories) ? opts.memories.length : 0;
+    if (cites) out.push({ id: 'memories', label: memoryWords(cites), icon: 'book' });
+    return out;
+  }
+  const HEADER_PARTS = { HEAD_WORDS, recentLabel, recentLive, titleWords, runningCount, AUTH_WORDS, settingsRows, authOf, COPIED_WORDS, copiedNote, LATEST_WORDS,
+    FIND_WORDS, FIND_MAX, findMatches, findRanges, findText, findParts, findLabel, findKey, findPrefill, memoryWords, reviewWords, replyMenuRows };
 
   /*
    * The lights that orbit Persistent's band while it is the effort, drawn as Codex's slider draws them: 29 lights, each
@@ -398,8 +570,7 @@
     const p = m && m.parent && typeof m.parent === 'object' ? m.parent : null;
     if (!p || typeof p.id !== 'string' || !p.id) return null;
     const title = clip(p.title);
-    return { name: clip(p.agentName) || clip(p.nickname), nickname: clip(p.nickname), ownTitle: clip(p.ownTitle) || title, open: m.open === true,
-      tip: `Open the conversation that started this sub-agent${title ? `: ${title}` : ''}` };
+    return { name: clip(p.agentName) || clip(p.nickname), nickname: clip(p.nickname), ownTitle: clip(p.ownTitle) || title, open: m.open === true };
   }
   /* What the header shows for `child` (childHead): { dotName } while the parent lists it, else { words, nick } with the
      nickname after its own title, or { words } alone without a nickname. */
@@ -1361,11 +1532,13 @@
       box.setAttribute('role', 'menu');
       for (const r of rows) {
         if (r.kind === 'title') { box.append(r.el); continue; }
-        const b = el('button', `cx-pop-item${r.warn ? ' warn' : ''}${r.current ? ' current' : ''}`);
+        if (r.kind === 'sep') { const line = el('div', 'cx-pop-sep'); line.setAttribute('role', 'separator'); box.append(line); continue; }
+        const b = el('button', `cx-pop-item${r.warn ? ' warn' : ''}${r.current ? ' current' : ''}${r.dim ? ' dim' : ''}`);
         b.type = 'button';
         b.setAttribute('role', 'menuitem');
         if (r.disabled) b.disabled = true;
         if (r.title) b.title = r.title;
+        if (r.ariaLabel) b.setAttribute('aria-label', r.ariaLabel);
         const words = el('span', 'cx-pop-words');
         words.append(el('span', 'cx-pop-name', r.label));
         if (r.description) words.append(el('span', 'cx-pop-desc', r.description));
@@ -1511,30 +1684,53 @@
     titleBtn.type = 'button';
     titleBtn.setAttribute('aria-haspopup', 'dialog');
     const acts = el('div', 'cx-head-acts');
-    const headBtn = (name, label, act) => {
+    /* Each button with its hover and its name for a screen reader (HEAD_WORDS); no hover while its menu is open, as on
+       Codex's page. */
+    const headBtn = (name, words, act) => {
       const b = el('button', `cx-head-btn cx-${act}`);
       b.type = 'button';
       b.dataset.act = act;
-      b.setAttribute('aria-label', label);
+      b.setAttribute('aria-label', words.label);
       b.append(icon(name));
-      tip(b, [label]);
+      tip(b, () => (b.getAttribute('aria-expanded') === 'true' ? [] : [words.tip]));
       return b;
     };
-    const moreBtn = headBtn('ellipsis', 'Chat actions', 'actions');
+    const moreBtn = headBtn('ellipsis', HEAD_WORDS.more, 'actions');
     moreBtn.setAttribute('aria-haspopup', 'menu');
-    const recentBtn = headBtn('history', 'Recent chats', 'recent');
+    const recentBtn = headBtn('history', HEAD_WORDS.recent, 'recent');
     recentBtn.setAttribute('aria-haspopup', 'dialog');
-    const gearBtn = headBtn('settings-gear', 'Settings', 'settings');
+    /* Says how many of Codex's conversations are in progress as the count changes, inside the button (recentLive). */
+    const recentSaid = el('span', 'cx-sr-only');
+    recentSaid.setAttribute('aria-live', 'polite');
+    recentSaid.setAttribute('aria-atomic', 'true');
+    recentBtn.append(recentSaid);
+    const gearBtn = headBtn('settings-gear', HEAD_WORDS.settings, 'settings');
     gearBtn.setAttribute('aria-haspopup', 'menu');
-    const newBtn = headBtn('edit', 'New chat', 'new');
+    const newBtn = headBtn('edit', HEAD_WORDS.new, 'new');
     acts.append(moreBtn, recentBtn, gearBtn, newBtn);
     bar.append(backBtn, titleBtn, acts);
     const middle = $('middle');
     if (middle && middle.parentNode) middle.parentNode.insertBefore(bar, middle);
     /* A sub-agent's page (childHead), else null. */
     let child = null;
-    tip(backBtn, () => [child ? child.tip : 'Back']);
-    tip(titleBtn, () => ['Recent chats']);
+    tip(backBtn, () => ['Back']);
+    /* The history list's rows as the host last sent them ('historyRows', which a Codex page gets while its list is
+       closed too), for Recent chats' count of the conversations in progress (runningCount). */
+    let historyRows = null;
+    function paintRecent() {
+      const h = deps.head();
+      const n = runningCount(historyRows, !!h && h.status !== 'idle');
+      if (recentBtn.getAttribute('aria-label') !== recentLabel(n)) recentBtn.setAttribute('aria-label', recentLabel(n));
+      if (recentSaid.textContent !== recentLive(n)) recentSaid.textContent = recentLive(n);
+      /* While any of them is in progress, Recent chats turns into a spinner, as on Codex's page. */
+      const ic = recentBtn.querySelector('.codicon');
+      const cls = n > 0 ? 'codicon codicon-loading codicon-modifier-spin' : 'codicon codicon-history';
+      if (ic && ic.className !== cls) ic.className = cls;
+    }
+    window.addEventListener('message', (ev) => {
+      const m = ev && ev.data;
+      if (m && m.type === 'historyRows' && m.list && typeof m.list === 'object') { historyRows = m.list; paintRecent(); }
+    });
     const dotOf = () => {
       /* The sub-agent's dot, picked by this page's conversation, the sub-agent's thread. */
       const own = document.body.dataset.conversation || '';
@@ -1542,6 +1738,9 @@
     };
     function paintTitle() {
       backBtn.hidden = !child;
+      /* A conversation with no message yet has no header, as Codex's page opened for a new chat has none. */
+      const fresh = !child && !String((deps.head() && deps.head().title) || '').trim() && !(typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
+      if (bar.hidden !== fresh) bar.hidden = fresh;
       if (child) {
         const h = deps.head();
         const items = typeof deps.items === 'function' ? deps.items() : [];
@@ -1563,7 +1762,15 @@
         return;
       }
       const h = deps.head();
-      const title = (h && h.title) || '';
+      const raw = (h && h.title) || '';
+      const title = titleWords(raw);
+      /* New chat, Codex's words for a conversation it has not named, is a heading there rather than a button. */
+      const untitled = !String(raw).trim();
+      if (titleBtn.classList.contains('cx-untitled') !== untitled) {
+        titleBtn.classList.toggle('cx-untitled', untitled);
+        titleBtn.tabIndex = untitled ? -1 : 0;
+        if (untitled) titleBtn.removeAttribute('aria-haspopup'); else titleBtn.setAttribute('aria-haspopup', 'dialog');
+      }
       if (titleBtn.dataset.child || titleBtn.textContent !== title) { delete titleBtn.dataset.child; titleBtn.textContent = title; }
     }
     /* A sub-agent that takes no message of its own ('readOnly' with `child`) has no message box on Codex's page, and no
@@ -1601,6 +1808,7 @@
       if (was) { if (listOpen()) H.close(); return; }
       H.open('top', { recent: true, top: Math.round(bar.getBoundingClientRect().bottom + 2) });
     }
+    titleBtn.addEventListener('click', (e) => { if (titleBtn.classList.contains('cx-untitled') && !child) e.stopImmediatePropagation(); });
     titleBtn.addEventListener('click', openRecent);
     backBtn.addEventListener('click', () => {
       closePop(false);
@@ -1613,15 +1821,219 @@
         if (r.id === 'rename') page('rename');
         else if (r.id === 'archive') page('archive');
         else if (r.id === 'deeplink') api.postMessage({ type: 'cxChromeCopyLink' });
-        else if (r.id === 'markdown') { api.postMessage({ type: 'copy', text: deps.markdown() }); deps.showNote('Copied'); }
-        else if (r.id === 'cwd') { api.postMessage({ type: 'copyCwd' }); deps.showNote('Copied'); }
+        /* The host writes these two and says whether it could ('cxChromeCopied'), which the page then says. */
+        else if (r.id === 'markdown') api.postMessage({ type: 'cxChromeCopy', what: 'markdown', text: deps.markdown() });
+        else if (r.id === 'cwd') api.postMessage({ type: 'cxChromeCopyCwd' });
       });
     });
-    gearBtn.addEventListener('click', () => openPop(gearBtn, SETTINGS_ROWS, (r) => {
+    /* How Codex is signed in, as the host last said ('cxChromeAuth'), for the Settings menu (settingsRows). */
+    let auth = null;
+    gearBtn.addEventListener('click', () => openPop(gearBtn, settingsRows(auth), (r) => {
       if (r.id === 'settings') page('settings');
       else if (r.id === 'shortcuts') api.postMessage({ type: 'cxChromeShortcuts' });
+      else if (r.id === 'email' && auth && auth.userId) api.postMessage({ type: 'cxChromeCopy', what: 'userId', text: auth.userId });
+      else if (r.id === 'signin') api.postMessage({ type: 'cxChromeSignIn' });
+      else if (r.id === 'logout') api.postMessage({ type: 'cxChromeLogOut' });
     }));
     newBtn.addEventListener('click', () => page('new'));
+
+    /* ---- the heading only a screen reader sees, first in the page's foot: its focus goes to the latest reply ---- */
+    const bottom = $('bottom');
+    const latest = el('h4', 'cx-sr-only cx-latest', LATEST_WORDS.heading);
+    latest.tabIndex = 0;
+    const latestSaid = el('span', 'cx-sr-only');
+    latestSaid.setAttribute('aria-live', 'polite');
+    if (bottom) { bottom.insertBefore(latest, bottom.firstChild); latest.after(latestSaid); }
+    latest.addEventListener('focus', () => {
+      latest.tabIndex = -1;
+      const replies = [...document.querySelectorAll('#log .msg.reply')].filter((r) => r.getClientRects().length);
+      const reply = replies[replies.length - 1];
+      if (reply) {
+        if (!reply.hasAttribute('tabindex')) reply.tabIndex = -1;
+        reply.scrollIntoView({ block: 'nearest' });
+        reply.focus({ preventScroll: true });
+        return;
+      }
+      if (typeof latest.ariaNotify === 'function') latest.ariaNotify(LATEST_WORDS.none);
+      else { latestSaid.textContent = ''; setTimeout(() => { latestSaid.textContent = LATEST_WORDS.none; }, 50); }
+    });
+    /* Tab forward passes over it; from the message box and the rest of the foot, Shift+Tab comes back to it. */
+    document.addEventListener('keydown', (e) => { if (e.key === 'Tab' && !e.shiftKey && !e.defaultPrevented) latest.tabIndex = -1; });
+    if (bottom) {
+      bottom.addEventListener('focusin', (e) => {
+        if (e.target !== latest && e.target instanceof Node && (latest.compareDocumentPosition(e.target) & Node.DOCUMENT_POSITION_FOLLOWING)) latest.tabIndex = 0;
+      });
+    }
+
+    /* ---- the find bar: Codex's "Search chat…" at the page's top right, which Ctrl+F (Cmd+F) opens ---- */
+    const MAC = /Mac/.test((typeof navigator === 'object' && navigator && navigator.platform) || '');
+    const find = { bar: null, input: null, count: null, nav: null, prev: null, next: null, marks: [], at: -1, total: 0, capped: false, before: null,
+      timer: 0, watch: null };
+    /* Where the page's text is looked for, and what of it is not: what is not drawn, and the bar's own. */
+    const FIND_SKIP = 'script, style, textarea, [hidden], [inert], [contenteditable="true"], .cx-find';
+    const FIND_BLOCK = 'p, li, td, th, pre, h1, h2, h3, h4, h5, h6, blockquote, div, fieldset, summary';
+    function findButton(cls, name, label) {
+      const b = el('button', `cx-find-btn ${cls}`);
+      b.type = 'button';
+      b.setAttribute('aria-label', label);
+      b.append(icon(name));
+      return b;
+    }
+    function findBar() {
+      if (find.bar) return find.bar;
+      const bar = el('div', 'cx-find');
+      bar.setAttribute('role', 'search');
+      bar.hidden = true;
+      const field = el('div', 'cx-find-field');
+      const input = el('input', 'cx-find-input');
+      input.type = 'text';
+      input.id = 'cxFindInput';
+      input.placeholder = FIND_WORDS.placeholder;
+      input.setAttribute('aria-label', FIND_WORDS.label);
+      input.spellcheck = false;
+      input.autocomplete = 'off';
+      const label = el('label', 'cx-sr-only', FIND_WORDS.label);
+      label.htmlFor = input.id;
+      field.append(icon('search'), label, input);
+      const end = el('div', 'cx-find-end');
+      const close = findButton('cx-find-close', 'close', FIND_WORDS.close);
+      end.append(el('div', 'cx-find-rule'), close);
+      const nav = el('div', 'cx-find-nav');
+      const prev = findButton('cx-find-prev', 'chevron-up', FIND_WORDS.previous);
+      const next = findButton('cx-find-next', 'chevron-down', FIND_WORDS.next);
+      nav.append(prev, next);
+      const count = el('span', 'cx-find-count');
+      bar.append(field, end, nav, count);
+      document.body.append(bar);
+      input.addEventListener('input', () => { clearTimeout(find.timer); find.timer = setTimeout(() => runFind(0), 60); });
+      input.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === 'Escape') && (e.isComposing || e.keyCode === 229)) { e.stopPropagation(); return; }
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); stepFind(e.shiftKey ? -1 : 1); }
+      });
+      bar.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closeFind(); } });
+      close.addEventListener('click', () => closeFind());
+      prev.addEventListener('click', () => stepFind(-1));
+      next.addEventListener('click', () => stepFind(1));
+      Object.assign(find, { bar, input, count, nav, prev, next });
+      return bar;
+    }
+    /* Takes the marks out of the page, putting their text back as it was. */
+    function unmark() {
+      const parents = new Set();
+      for (const group of find.marks) {
+        for (const m of group) {
+          const p = m.parentNode;
+          if (!p) continue;
+          while (m.firstChild) p.insertBefore(m.firstChild, m);
+          p.removeChild(m);
+          parents.add(p);
+        }
+      }
+      for (const p of parents) if (p.isConnected) p.normalize();
+      find.marks = [];
+    }
+    function paintFind() {
+      const query = find.input ? find.input.value : '';
+      const has = !!query.trim();
+      find.bar.classList.toggle('cx-find-has', has);
+      find.count.textContent = findLabel({ query, active: find.at + 1, total: find.total, capped: find.capped });
+      find.prev.disabled = !find.total;
+      find.next.disabled = !find.total;
+      find.marks.forEach((g, i) => g.forEach((m) => m.toggleAttribute('data-active', i === find.at)));
+    }
+    /* Looks for the query in the page's log again, marking each match; `keep` the match to be the active one, scrolled
+       to unless the log changed under the bar (`scroll` false). */
+    function runFind(keep, scroll = true) {
+      if (!find.bar || find.bar.hidden) return;
+      if (find.watch) find.watch.disconnect();
+      unmark();
+      find.total = 0;
+      find.capped = false;
+      const query = find.input.value;
+      const root = $('log');
+      if (root && query.trim()) {
+        const segments = [];
+        const drawn = new Map();
+        const shown = (p) => { if (!drawn.has(p)) drawn.set(p, !p.closest(FIND_SKIP) && p.getClientRects().length > 0); return drawn.get(p); };
+        const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.data && n.parentElement && shown(n.parentElement) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) segments.push({ node: n, text: n.data, block: n.parentElement.closest(FIND_BLOCK) || root });
+        const { text, starts } = findText(segments);
+        const found = findMatches(text, query);
+        const ranges = findParts(segments, starts, found.offsets);
+        find.capped = found.capped;
+        /* Each piece is wrapped from the last backwards, so that the pieces still to wrap keep their places. */
+        const groups = ranges.map(() => []);
+        const pieces = [];
+        ranges.forEach((parts, i) => parts.forEach((part) => pieces.push({ ...part, group: i })));
+        pieces.sort((a, b) => b.seg - a.seg || b.start - a.start);
+        for (const piece of pieces) {
+          const node = segments[piece.seg].node;
+          if (!node.isConnected || piece.end > node.length) continue;
+          const r = document.createRange();
+          r.setStart(node, piece.start);
+          r.setEnd(node, piece.end);
+          const mark = document.createElement('mark');
+          mark.className = 'cx-find-mark';
+          try { r.surroundContents(mark); } catch (_) { continue; }
+          groups[piece.group].unshift(mark);
+        }
+        find.marks = groups.filter((g) => g.length);
+        find.total = find.marks.length;
+      }
+      find.at = find.total ? Math.max(0, Math.min(find.total - 1, Number.isInteger(keep) ? keep : 0)) : -1;
+      paintFind();
+      if (find.at >= 0 && scroll) find.marks[find.at][0].scrollIntoView({ block: 'center' });
+      if (root) {
+        find.watch = find.watch || new MutationObserver(() => { clearTimeout(find.timer); find.timer = setTimeout(() => runFind(find.at >= 0 ? find.at : 0, false), 150); });
+        find.watch.observe(root, { childList: true, subtree: true, characterData: true });
+      }
+    }
+    function stepFind(by) {
+      if (!find.total) return;
+      find.at = (find.at + by + find.total) % find.total;
+      paintFind();
+      find.marks[find.at][0].scrollIntoView({ block: 'center' });
+    }
+    function openFind(prefill) {
+      const bar = findBar();
+      if (bar.hidden) {
+        find.before = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+        bar.hidden = false;
+      }
+      if (prefill !== undefined && prefill !== find.input.value) { find.input.value = prefill; runFind(0); }
+      else if (!find.marks.length) runFind(0);
+      find.input.focus({ preventScroll: true });
+      find.input.select();
+    }
+    function closeFind() {
+      if (!find.bar || find.bar.hidden) return;
+      clearTimeout(find.timer);
+      if (find.watch) find.watch.disconnect();
+      unmark();
+      find.total = 0;
+      find.at = -1;
+      find.bar.hidden = true;
+      const back = find.before && find.before.isConnected ? find.before : $('input');
+      find.before = null;
+      if (back && typeof back.focus === 'function') back.focus({ preventScroll: true });
+    }
+    /* What is selected, for the query the bar opens with: in a text field, its selection; else the page's. */
+    function selectedText() {
+      const a = document.activeElement;
+      if (a && a !== find.input && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && typeof a.selectionStart === 'number') return a.value.slice(a.selectionStart, a.selectionEnd);
+      if (a === find.input) return '';
+      const s = window.getSelection && window.getSelection();
+      return s ? s.toString() : '';
+    }
+    /* The page takes its keys before VS Code does, so that a tab's Ctrl+F opens this bar and not the editor's. */
+    window.addEventListener('keydown', (e) => {
+      const k = findKey(e, MAC);
+      if (!k || (k !== 'open' && (!find.bar || find.bar.hidden))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (k === 'open') openFind(findPrefill(selectedText()));
+      else stepFind(k === 'next' ? 1 : -1);
+    }, true);
 
     /* ---- Work locally, over the message box ---- */
     const where = el('div', 'cx-where');
@@ -1694,12 +2106,8 @@
       }
       paintMode();
       paintTitle();
-      const h = deps.head();
-      /* While a turn runs, Recent chats turns into a spinner, as on Codex's page. */
-      const busy = !!h && h.status !== 'idle';
-      const ic = recentBtn.querySelector('.codicon');
-      const cls = busy ? 'codicon codicon-loading codicon-modifier-spin' : 'codicon codicon-history';
-      if (ic && ic.className !== cls) ic.className = cls;
+      paintRecent();
+      if (turnExtras.size) paintReviewMarks();
     }
     /* Where Codex's models are, for the pill (modelPillState): 'loading' until the host tells the page the list
        ('models') and again from a retry until it tells it again, 'failed' while it could not list them, after the
@@ -2171,7 +2579,16 @@
         defaults = { set: (Array.isArray(m.set) ? m.set : []).filter((x) => typeof x === 'string' && x.includes(':')).slice(0, 40),
           model: typeof m.model === 'string' ? m.model.slice(0, 200) : '', effort: typeof m.effort === 'string' ? m.effort.slice(0, 40) : '', names };
         if (typeof deps.repaintModel === 'function') deps.repaintModel();
-      } else if (m.type === 'cxChromeCopied') deps.showNote('Copied');
+      } else if (m.type === 'cxChromeCopied') { const n = copiedNote(m.what, m.ok !== false); if (n) deps.showNote(n); }
+      else if (m.type === 'cxChromeAuth') auth = authOf(m);
+      else if (m.type === 'cxChromeTurnExtras') {
+        for (const t of (Array.isArray(m.turns) ? m.turns : []).slice(0, 2000)) {
+          if (!t || typeof t.turnId !== 'string' || !t.turnId) continue;
+          turnExtras.set(t.turnId.slice(0, 200), { autoReview: t.autoReview && typeof t.autoReview === 'object' ? t.autoReview : null,
+            memories: Array.isArray(t.memoryCitations) ? t.memoryCitations.slice(0, 200) : [] });
+        }
+        paintReviewMarks();
+      }
       else if (m.type === 'cxChromePicked') {
         const paths = Array.isArray(m.paths) ? m.paths.filter((p) => typeof p === 'string' && p) : [];
         if (paths.length) api.postMessage({ type: 'dropFiles', paths });
@@ -2189,20 +2606,122 @@
       deps.addImageFile(new File([bytes], String(img.name || 'image').slice(0, 200), { type: m[1] }));
     }
 
-    /* A reply's … menu as chat.js filled it (copyMenuRows), made Codex's: Branch in new chat, then Hook stats. */
+    /* Each turn's auto-review and memory citations, as the host sends them ('cxChromeTurnExtras'), by the turn's id. */
+    const turnExtras = new Map();
+    /* The box a reply's Auto-review stats or memory citations open, in the look of the page's Hook stats: Esc, Close
+       or a click outside it closes it, and the focus goes back to the reply's … */
+    let turnBox = null;
+    function openTurnBox(kind, extras, back) {
+      if (!turnBox) {
+        const cover = el('div', 'goal-edit-cover cx-turn-cover');
+        cover.hidden = true;
+        const box = el('div', 'goal-edit cx-turn-box');
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-modal', 'true');
+        const title = el('div', 'goal-edit-title');
+        const body = el('div', 'cx-turn-body');
+        const close = el('button', 'secondary cx-turn-close', 'Close');
+        close.type = 'button';
+        const row = el('div', 'edit-actions');
+        row.append(close);
+        box.append(title, body, row);
+        cover.append(box);
+        document.body.append(cover);
+        turnBox = { cover, box, title, body, close, back: null };
+        const shut = () => { cover.hidden = true; const b = turnBox.back; turnBox.back = null; if (b && b.isConnected) b.focus({ preventScroll: true }); };
+        close.addEventListener('click', shut);
+        cover.addEventListener('mousedown', (e) => { if (e.target === cover) shut(); });
+        window.addEventListener('keydown', (e) => { if (!cover.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); shut(); } }, true);
+      }
+      const words = kind === 'autoReview' ? 'Auto-review stats' : 'Memories cited';
+      turnBox.title.textContent = words;
+      turnBox.box.setAttribute('aria-label', words);
+      if (kind === 'autoReview') {
+        const st = extras.autoReview || {};
+        const counts = el('div', 'hook-counts');
+        counts.append(...[['Accepted', st.acceptedCount], ['Rejected', st.rejectedCount]].map(([k, v]) => {
+          const c = el('div', 'hook-count');
+          c.append(el('span', 'hook-count-k', k), el('span', 'hook-count-n', String(countOf(v))));
+          return c;
+        }));
+        const list = el('ul', 'hook-list cx-review-list');
+        for (const c of (Array.isArray(st.commands) ? st.commands : []).slice(0, 200)) {
+          if (!c || typeof c.command !== 'string') continue;
+          const li = el('li', `cx-review-${c.decision === 'rejected' ? 'rejected' : 'accepted'}`);
+          const head = el('div', 'cx-review-head');
+          head.append(el('span', 'cx-review-decision', c.decision === 'rejected' ? 'Rejected' : 'Accepted'), el('code', 'cx-review-command', c.command.slice(0, 2000)),
+            el('span', 'cx-review-time', `${(countOf(c.durationMs) / 1000).toFixed(1)}s`));
+          li.append(head);
+          if (typeof c.rationale === 'string' && c.rationale) li.append(el('p', 'hook-message', c.rationale.slice(0, 4000)));
+          list.append(li);
+        }
+        turnBox.body.replaceChildren(counts, list);
+      } else {
+        const list = el('ul', 'cx-cites');
+        for (const c of extras.memories || []) if (c && typeof c.note === 'string') list.append(el('li', '', c.note.slice(0, 2000)));
+        turnBox.body.replaceChildren(list);
+      }
+      turnBox.back = back || null;
+      turnBox.cover.hidden = false;
+      turnBox.close.focus();
+    }
+    /* Before the … of each reply whose turn's auto-review rejected any, its own Auto-review stats button, as on Codex's
+       page; the reply is found by its item's id (chat.js marks each reply with it), its turn by the item. */
+    function paintReviewMarks() {
+      const items = typeof deps.items === 'function' ? deps.items() : [];
+      const turnOf = new Map((Array.isArray(items) ? items : []).filter((it) => it && it.id != null).map((it) => [String(it.id), it.turn]));
+      for (const acts of document.querySelectorAll('#log .reply-acts')) {
+        const msg = acts.closest('[data-id]');
+        const turn = msg ? turnOf.get(msg.dataset.id) : null;
+        const x = turn != null ? turnExtras.get(String(turn)) : null;
+        const n = x && x.autoReview ? countOf(x.autoReview.rejectedCount) : 0;
+        let b = acts.querySelector('.cx-review-btn');
+        if (!n) { if (b) b.remove(); continue; }
+        if (!b) {
+          b = el('button', 'reply-act cx-review-btn');
+          b.type = 'button';
+          b.append(icon('shield'));
+          tip(b, () => [b.getAttribute('aria-label') || '']);
+          b.addEventListener('click', () => { const t = b._turn && turnExtras.get(b._turn); if (t) openTurnBox('autoReview', t, b); });
+          acts.insertBefore(b, acts.querySelector('.reply-more'));
+        }
+        b._turn = String(turn);
+        if (b.getAttribute('aria-label') !== reviewWords(n)) b.setAttribute('aria-label', reviewWords(n));
+      }
+    }
+    /* chat.js's menu closed as its own pick closes it. */
+    function shutCopyMenu(box) {
+      const btn = box.btn;
+      box.hidden = true;
+      box.host = null;
+      box.btn = null;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+      return btn;
+    }
+    /* A reply's … menu as chat.js filled it (copyMenuRows), made Codex's (replyMenuRows): Branch in new chat,
+       Auto-review stats, Hook stats and the memory citations of the reply's turn. With none of them there is no … */
     function replyMenu(box, opts) {
       const rows = [...box.querySelectorAll('.menu-item')];
-      const keep = replyRows(rows.map((b) => ({ id: b.dataset.copy })), opts);
+      const turn = box.host && box.host.item && box.host.item.turn != null ? String(box.host.item.turn) : '';
+      const extras = (turn && turnExtras.get(turn)) || null;
+      const keep = replyMenuRows(rows.map((b) => ({ id: b.dataset.copy })), { ...(opts || {}), ...(extras ? { autoReview: extras.autoReview, memories: extras.memories } : {}) });
+      if (!keep.length) {
+        box.replaceChildren();
+        /* chat.js shows the menu after this; it goes once chat.js is done. */
+        queueMicrotask(() => { const btn = shutCopyMenu(box); if (btn) btn.hidden = true; });
+        return;
+      }
       const out = [];
       for (const r of keep) {
-        if (r.id !== 'branch') { const b = rows.find((x) => x.dataset.copy === r.id); if (b) out.push(b); continue; }
+        if (r.id !== 'branch' && r.id !== 'autoReview' && r.id !== 'memories') { const b = rows.find((x) => x.dataset.copy === r.id); if (b) out.push(b); continue; }
         const b = el('button', 'menu-item');
         b.type = 'button';
         b.setAttribute('role', 'menuitem');
-        b.dataset.copy = 'branch';
-        b.title = r.title;
+        b.dataset.copy = r.id;
+        if (r.title) b.title = r.title;
         b.disabled = !!r.disabled;
         b.append(icon(r.icon), el('span', 'menu-name', r.label));
+        if (r.id !== 'branch') b.addEventListener('click', (e) => { e.stopPropagation(); openTurnBox(r.id, extras || {}, shutCopyMenu(box)); });
         out.push(b);
       }
       box.replaceChildren(...out);
@@ -2218,7 +2737,7 @@
     };
   }
 
-  return { PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE, RESET_MARK,
+  return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE, RESET_MARK,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, SLASH_TITLES, slashTitle, create };
