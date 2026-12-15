@@ -23,20 +23,26 @@ function editor(file, selected = '') {
   return { document: { uri: { scheme: 'file', fsPath: file }, getText: () => selected }, selection: { isEmpty: !selected } };
 }
 
-test('it reads the file the user was in, its selection and the files activated last, relative to the folders', async () => {
+test('it reads the text editor in front, its selection and the files activated last, relative to the folders', async () => {
   const changed = [];
   let onActive = null;
   const a = editor('/w/app/src/a.js', 'let x;');
   const vscode = { window: { activeTextEditor: editor('/w/app/README.md'), onDidChangeActiveTextEditor: (fn) => { onActive = fn; return { dispose() {} }; } } };
   const store = new Map();
   const memo = { get: (k, d) => (store.has(k) ? store.get(k) : d), update: async (k, v) => { store.set(k, v); } };
-  const ide = createIdeContext({ vscode, memo, selection: { lastEditor: () => a }, folders: () => ['/w/app'] });
+  const ide = createIdeContext({ vscode, memo, folders: () => ['/w/app'] });
   ide.onDidChange((v) => changed.push(v));
   onActive(editor('/elsewhere/notes.txt'));
+  vscode.window.activeTextEditor = a;
   onActive(a);
   assert.equal(ide.on(), true, 'on until turned off');
   assert.equal(ide.text('/w/app'),
     '# Context from my IDE setup:\n\n## Active file: src/a.js\n\n## Active selection of the file:\nlet x;\n## Open tabs:\n- a.js: src/a.js\n- notes.txt: /elsewhere/notes.txt\n- README.md: README.md');
+  /* A chat tab in front, as while you type in it: no text editor is active, so only the files activated last go, as
+     Codex's panel in an editor tab sends them. */
+  vscode.window.activeTextEditor = undefined;
+  onActive(undefined);
+  assert.equal(ide.text('/w/app'), '# Context from my IDE setup:\n\n## Open tabs:\n- a.js: src/a.js\n- notes.txt: /elsewhere/notes.txt\n- README.md: README.md');
   await ide.set(false);
   assert.deepEqual([ide.on(), changed], [false, [false]]);
   await ide.set(true);

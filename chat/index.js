@@ -843,7 +843,7 @@ function start(context, log, gate, channel, core) {
   const selection = createSelectionTracker({ vscode });
   subs.push(selection);
   /* One IDE context toggle for every chat page; each page that shows it hears a change. */
-  const ideContext = createIdeContext({ vscode, memo, selection,
+  const ideContext = createIdeContext({ vscode, memo, section: brand.prefix,
     folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath) });
   subs.push(ideContext);
   /* Claude Code's trust in a conversation's folder, offered when a command stopped for want of it. The conversation is
