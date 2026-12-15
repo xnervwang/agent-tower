@@ -498,3 +498,15 @@ test('on Codex\'s page Edit, Fork and Rewind sit under your message, clear of it
   assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user > \.user-actions \{\n\s+top: calc\(100% - 2px\);\n\}/);
   assert.match(CSS, /\.msg\.user \{\n\s+position: relative;\n\s+margin: 18px 0 14px;/, 'in the room under the message');
 });
+
+test('on Codex\'s page a wide log\'s whole supervisor badge takes neither the focus nor a click; its link opens the supervisor', () => {
+  const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  assert.match(CSS, /@container \(max-width: 480px\) \{\n\s+\.sup-full, button\.sup-open \{/, 'narrow is 480px, as chat.css draws the badge short');
+  assert.match(PAGE, /const SUP_NARROW = 480;/);
+  const fn = PAGE.slice(PAGE.indexOf('  function supBadgeReach(badge) {'), PAGE.indexOf('\n  }\n', PAGE.indexOf('  function supBadgeReach(badge) {')));
+  assert.match(fn, /if \(AGENT !== 'Codex'\) return;/, 'the other pages keep their badge');
+  assert.match(fn, /badge\.tabIndex = wide \? -1 : 0;/);
+  assert.match(PAGE, /const from = sup && !\(sup\.classList\.contains\('sup-badge'\) && sup\.dataset\.wide === '1'\) && sup\.closest\('\.sup-from'\);/, 'a click on it opens nothing');
+  assert.match(PAGE, /supBadgeReach\(s\.badge\);/);
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) window\.addEventListener\('resize', \(\) => \{ for \(const e of nodes\.values\(\)\) if \(e\.sup\) supBadgeReach\(e\.sup\.badge\); \}\);/, 'and again as the page is resized');
+});

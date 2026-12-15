@@ -4185,7 +4185,20 @@
     s.badge.title = w.tip;
     s.open.title = w.tip;
     s.badge.setAttribute('aria-label', w.tip);
+    supBadgeReach(s.badge);
   }
+  /* On Codex's page the whole badge of a wide log is no control, as Codex Plus has it, its link opening the supervisor;
+     a narrow one's (SUP_NARROW, as chat.css draws it there, its compass and name) is the control. */
+  const SUP_NARROW = 480;
+  function supBadgeReach(badge) {
+    if (AGENT !== 'Codex') return;
+    /* The width chat.css's container query reads: the log's, inside its padding. */
+    const cs = getComputedStyle(log);
+    const wide = log.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) > SUP_NARROW;
+    badge.tabIndex = wide ? -1 : 0;
+    if (wide) badge.dataset.wide = '1'; else delete badge.dataset.wide;
+  }
+  if (AGENT === 'Codex') window.addEventListener('resize', () => { for (const e of nodes.values()) if (e.sup) supBadgeReach(e.sup.badge); });
   function paintSupervisors() {
     for (const entry of nodes.values()) if (entry.sup || (entry.item && entry.item.supervisor)) paintSupervisor(entry);
     for (const entry of userEntries) if (entry.wake) paintWakeup(entry, entry.item);
@@ -8681,7 +8694,7 @@
       return;
     }
     const sup = target.closest('.sup-badge, .sup-open');
-    const from = sup && sup.closest('.sup-from');
+    const from = sup && !(sup.classList.contains('sup-badge') && sup.dataset.wide === '1') && sup.closest('.sup-from');
     if (from && from.dataset.session) {
       e.preventDefault();
       api.postMessage({ type: 'openSupervisor', sourceId: from.dataset.source || '', sessionId: from.dataset.session, title: from.dataset.title || '' });
