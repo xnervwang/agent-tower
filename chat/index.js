@@ -1217,6 +1217,17 @@ function start(context, log, gate, channel, core) {
     }
     return staging;
   };
+  /* Whether conversation `id` of `engine` is to be archived now: a Codex one once the user says so (archiveQuestion),
+     its running turn stopped first; any other at once. */
+  const archiveAsked = async (id, engine) => {
+    const live = id ? manager.get(id) : null;
+    const running = !!live && (live.state === 'working' || live.state === 'waiting');
+    const asked = archiving.archiveQuestion(engine, running);
+    if (!asked) return true;
+    if ((await showModal('warning', asked.question, asked.detail, asked.button)) !== asked.button) return false;
+    if (running) { try { if (typeof live.conversation.abort === 'function') await live.conversation.abort(); } catch (_) { /* already stopped */ } }
+    return true;
+  };
   /* A modal message of `kind` ('warning' or 'info'); resolves with the button picked, or undefined. */
   const showModal = (kind, message, detail, ...buttons) => {
     told.push(String(message));
@@ -2155,12 +2166,13 @@ function start(context, log, gate, channel, core) {
       return true;
     }),
     /* Archive, as the conversation list's button does (src/host/archive-here.js): the tab stays open, and a turn that
-       runs goes on. */
+       runs goes on, except that a Codex conversation is archived once the user says so, a turn of it stopped first. */
     vscode.commands.registerCommand(`${brand.prefix}.archiveConversation`, async (arg) => {
       const id = conversationOf(arg);
       const engine = id ? backend.engineOf(id) : '';
       const agent = engineAgents.AGENTS.find((a) => a.engine === engine);
-      const r = await archiving.archiveHere(core, agent ? agent.id : ap.ID, id);
+      const r = await archiveAsked(id, engine) ? await archiving.archiveHere(core, agent ? agent.id : ap.ID, id) : null;
+      if (!r) return false;
       if (r.outcome === 'archived') log(`archived ${id}`);
       const words = archiving.archiveWords(r, id ? titleOf(id) : '');
       if (words.error) fail("Couldn't archive the conversation", new Error(r.reason)); else tell(words.text);
