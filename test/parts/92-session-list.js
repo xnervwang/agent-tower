@@ -133,6 +133,30 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.dispose();
   }
 
+  /* ── The conversation in front is not seen while the window does not have the focus, as Codex Plus counts it ── */
+  {
+    const t = setup();
+    const codex = source('codex', [conv('a', { title: 'Alpha', lastReplyAt: now0 - 60e3 })]);
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    t.vscode.window.state = { focused: false };
+    t.control.setTabs([{ label: 'Alpha', input: { source: 'codex', sid: 'a' } }, { label: 'x', input: {} }], 0);
+    await list.refresh();
+    clock = now0 + 2000;
+    await list.refresh();
+    const alpha = () => list.model().sections.flatMap((x) => x.rows).find((r) => r.title === 'Alpha');
+    eq([list.model().front, codex.seen, alpha().unread], ['["codex","a"]', [], true],
+      'while the window does not have the focus, the conversation in its active tab is in front but not seen');
+    t.vscode.window.state = { focused: true };
+    await list.refresh();
+    eq(codex.seen, [], 'nor at once when the window has the focus again');
+    clock = now0 + 4000;
+    await list.refresh();
+    eq([codex.seen, alpha().unread], [[[['a'], true]], false], 'once it has stayed in front a moment after that, it is seen');
+    clock = now0;
+    list.dispose();
+  }
+
   /* ── Rows, the conversation in front, and what was closed here ── */
   {
     const t = setup();

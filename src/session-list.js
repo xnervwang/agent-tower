@@ -422,12 +422,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
    * The conversation in front is seen once it has stayed in front SEEN_AFTER_MS: a tab brought forward for a moment, as
    * a loader does to every restored tab, or passed over on the way to another, is not read. One the user marked unread
    * while it was in front is held unread until another comes to the front or openRow lets it go. A source's own `unseen`
-   * is the source's to clear, as it does when the user looks at the conversation in its agent.
+   * is the source's to clear, as it does when the user looks at the conversation in its agent. While the window does
+   * not have the focus, nothing is in front to be seen, as Codex Plus counts it: a reply that lands while the user is in
+   * another program or window is seen once they come back and it has stayed in front again.
    */
   let frontKey = '', frontSince = 0, seenTimer = 0;
   const heldUnread = new Set();
+  const windowFocused = () => !(vscode.window.state && vscode.window.state.focused === false);
   function markSeen() {
-    const k = look.front || '';
+    const k = windowFocused() ? look.front || '' : '';
     if (k !== frontKey) { frontKey = k; frontSince = now(); heldUnread.clear(); }
     const r = k && rows.get(k);
     if (!r || !r.detail || heldUnread.has(k) || !(r.lastReplyAt > r.seenAt || r.unreadMark)) return;
@@ -1413,6 +1416,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function attach() { for (const e of entries()) if (!watched.has(e)) { watched.add(e); watch(e); const st = lists.get(e.id); if (st) st.dirty = true; } }
   subs.push(store.onDidChange(() => schedule(30)));
   if (vscode.window.tabGroups && typeof vscode.window.tabGroups.onDidChangeTabs === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabs(() => schedule(50)));
+  /* The window coming back to the focus puts its conversation in front again (markSeen). */
+  if (typeof vscode.window.onDidChangeWindowState === 'function') subs.push(vscode.window.onDidChangeWindowState(() => schedule(50)));
 
   const sessionList = {
     refresh: (o) => { attach(); return refresh(o); },
