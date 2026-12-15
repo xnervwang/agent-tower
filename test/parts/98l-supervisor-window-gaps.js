@@ -70,8 +70,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const h1 = await api.setModel(`claude:${CL}`, { model: 'sonnet-x', effort: '' });
   eq([h1.outcome, /rememberModelPerConversation is off/.test(h1.reason), choices], ['refused', true, []], 'the host refuses it the same way, keeping nothing');
   hostRemember = { model: true, effort: true };
-  const h2 = await api.setModel(`claude:${CL}`, { model: 'sonnet-x', effort: '' });
+  const h2 = await api.setModel(`claude:${CL}`, { model: 'sonnet-x', effort: '', by: { key: LEAD.sessionId, title: 'Lead' } });
   eq([h2.outcome, choices.length], ['set', 1], 'and keeps the choice once the setting is on');
+  {
+    const { planOf } = require(path.join(root, 'src', 'agent-host', 'module-api.js'));
+    const file = path.join(path.dirname(planOf('claude', CL)), `${CL}.model.json`);
+    const kept = (() => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return { error: e.code }; } })();
+    const change = kept.change || {};
+    eq([kept.agent, kept.model, change.by, change.byTitle, change.told], ['claude-code', 'sonnet-x', LEAD.sessionId, 'Lead', false],
+      'its model file records the new model and the supervisor\'s change, not told yet, for the window that next shows it');
+  }
 
   /* A tab shows the new model at once. */
   const { ChatPanel } = require(path.join(root, 'chat', 'src', 'ui', 'chat-panel.js'));
