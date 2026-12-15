@@ -233,12 +233,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     });
 
     await section('the Account & usage links', async () => {
-      const signedIn = commandsPart.accountLinks({ rows: [{ label: 'Email', value: 'someone@example.com' }], bars: [], links: [] });
-      eq(signedIn.links, [], 'signed in: no Log out or Settings link, as Codex\'s own account and usage part has none');
+      const signedIn = commandsPart.accountLinks({ rows: [{ label: 'Email', value: 'someone@example.com' }], bars: [],
+        links: [{ label: 'Log out', command: 'agentTower.chat.logOutOfCodex', arguments: [] }, { label: 'Settings', command: 'agentTower.chat.openCodexSettings', arguments: [] }] });
+      eq(signedIn.links.map((l) => l.label), ['Log out'], 'signed in: the engine\'s Log out stays and no Settings link, as Claude Code\'s part has it');
       const out = commandsPart.accountLinks({ rows: [{ label: 'Channel', value: 'Work' }, { label: 'Sign-in', value: 'Not signed in' }], bars: [],
         links: [{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['codex', 'Work'] }] });
       eq(out.links.map((l) => [l.label, l.arguments]), [['Sign in', ['codex', 'Work']]], 'signed out: Sign in stays');
-      eq(commandsPart.accountLinks({ rows: [{ label: 'Account', value: 'Made-up model' }], links: [] }).links, [], 'a provider without a sign-in has none either');
+      eq(commandsPart.accountLinks({ rows: [{ label: 'Sign-in', value: 'Made-up model' }], links: [] }).links, [], 'a provider without a sign-in has none');
     });
   } finally {
     if (conv) { try { conv.dispose(); } catch (_) { /* gone */ } }

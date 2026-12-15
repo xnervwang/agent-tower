@@ -148,7 +148,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     eq([rows({ account: null, requiresOpenaiAuth: false, provider: { id: 'made', name: 'Made-up model', region: '' } }),
       rows({ account: { type: 'amazonBedrock' }, provider: { id: 'amazon-bedrock', name: 'Amazon Bedrock', region: 'us-west-2' } }),
       rows({ account: null, requiresOpenaiAuth: false })],
-    [['Account: Made-up model'], ['Sign-in: Amazon Bedrock'], ['Sign-in: Not needed']],
+    [['Sign-in: Made-up model'], ['Sign-in: Amazon Bedrock'], ['Sign-in: Not needed']],
     'a provider that takes no OpenAI sign-in is named in place of "Not needed", and an Amazon Bedrock sign-in has no region after it');
   });
 
@@ -406,7 +406,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         const conv = pass === 'live' ? await engine.createSession('/w') : await engine.session(convId, { cwd: '/w' });
         const info = await conv.info();
         eq([(info.find((r) => r.label === 'Account') || {}).value, (typeof engine._accountSettled === 'function' ? await engine._accountSettled(conv.id) : engine.accountInfo(conv.id)).rows.map((r) => `${r.label}: ${r.value}`)],
-          ['Made-up model', ['Account: Made-up model']], `${pass}: the information box and Account & usage name the provider, not "Reading" or "Not needed"`);
+          ['Made-up model', ['Sign-in: Made-up model']], `${pass}: the information box and Account & usage name the provider, not "Reading" or "Not needed"`);
       } finally { await engine.dispose(); }
     }
   });

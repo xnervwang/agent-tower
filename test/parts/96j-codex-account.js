@@ -58,8 +58,16 @@ module.exports = async ({ eq, tmp, root }) => {
       [['Sign-in: Not known yet'], ['Sign-in: Not known yet']], 'before Codex has answered, or when it could not be asked, the sign-in is not known yet, as in Codex\'s own list block');
     const signedOut = view({ account: null, requiresOpenaiAuth: true });
     eq([rowsOf(signedOut), linksOf(signedOut), rowsOf(view({ account: null, requiresOpenaiAuth: false })), linksOf(view({ account: null, requiresOpenaiAuth: false }))],
-      [['Sign-in: Not signed in'], [], ['Sign-in: Not needed'], []],
-      'no account is "Not signed in" when Codex needs an OpenAI sign-in and "Not needed" when its provider does not, with no link either way');
+      [['Sign-in: Not signed in'], ['Sign in -> agentTower.chat.signIn'], ['Sign-in: Not needed'], []],
+      'no account is "Not signed in" with a Sign in link when Codex needs an OpenAI sign-in, and "Not needed" with no link when its provider does not');
+    eq([view({ account: null, requiresOpenaiAuth: true }, { channel: 'Work' }).links, view({ account: { type: 'apiKey' } }, { channel: 'Work' }).links],
+      [[{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['codex', 'Work'] }], [{ label: 'Log out', command: 'agentTower.chat.logOutOfCodex', arguments: ['Work'] }]],
+      'with more than one channel, Sign in and Log out name the channel of the part');
+    eq(['chatgpt', 'apiKey', 'amazonBedrock', 'gcp'].map((type) => linksOf(view({ account: { type }, requiresOpenaiAuth: type === 'chatgpt' || type === 'apiKey' }))),
+      [['Log out -> agentTower.chat.logOutOfCodex'], ['Log out -> agentTower.chat.logOutOfCodex'], [], []],
+      'a ChatGPT account or an API key has Log out, as Claude Code\'s part has it for a claude.ai account; Amazon Bedrock and Google Cloud have none');
+    eq(linksOf(view({ account: null, requiresOpenaiAuth: false, provider: { id: 'amazon-bedrock', name: 'Amazon Bedrock', region: 'us-west-2' } })), [],
+      'a provider that takes no OpenAI sign-in has no link');
     eq(['apiKey', 'amazonBedrock', 'gcp', 'somethingNew'].map((type) => rowsOf(view({ account: { type }, provider: { id: 'amazon-bedrock', name: 'Amazon Bedrock', region: 'us-west-2' } }))),
       [['Sign-in: API key'], ['Sign-in: Amazon Bedrock'], ['Sign-in: Google Cloud Vertex AI'], ['Sign-in: Signed in']],
       'an API key, Amazon Bedrock, Google Cloud and a sign-in of a kind not known here each have their Sign-in line, with no region after it');
@@ -177,8 +185,8 @@ module.exports = async ({ eq, tmp, root }) => {
       await notify('account/updated', { authMode: null, planType: null });
       eq(await changed, 'changed', 'account/updated tells the listeners');
       const out = engine.accountInfo('');
-      eq([rowsOf(out)[0], linksOf(out), barsOf(out), (await engine.authState('')).authMethod], ['Sign-in: Not signed in', [], [], null],
-        'account/updated without a sign-in shows it signed out at once, with none of the account\'s limits, and authState() says so');
+      eq([rowsOf(out)[0], linksOf(out), barsOf(out), (await engine.authState('')).authMethod], ['Sign-in: Not signed in', ['Sign in -> agentTower.chat.signIn'], [], null],
+        'account/updated without a sign-in shows it signed out at once, with Sign in and none of the account\'s limits, and authState() says so');
       /* statusInfo() waits for the reading the notification started. */
       await engine.statusInfo('');
       const after = engine.accountInfo('');
