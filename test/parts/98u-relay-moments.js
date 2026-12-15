@@ -39,7 +39,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     const base = tmp(`relay-${engine}`);
     const d = dirs(base);
     const logs = [];
-    let ctx, win, got, kill, long = '';
+    let ctx, win, got, kill, runs = null, long = '';
     if (engine === 'claude') {
       const { fakeProgram } = require('./96b-engine-claude.js');
       const fake = path.join(base, 'fake-claude.js');
@@ -52,6 +52,8 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       ctx = (runners) => createRouter({ engines: { claude: { channels: () => [chan], env, storageDir: store, spawn: runners.spawn, log: () => {} } } });
       win = { claude: { channels: () => [chan], storageDir: base } };
       got = (t) => json(log).some((r) => typeof r.ran === 'string' && r.ran.split('\n').includes(t));
+      /* How many times its programs started on `t`, one line each. */
+      runs = (t) => json(log).filter((r) => typeof r.ran === 'string' && r.ran.split('\n').includes(t)).length;
       kill = () => { const p = json(log).filter((r) => r.args).map((r) => r.pid).pop(); try { process.kill(p, 'SIGKILL'); } catch (_) { /* gone */ } };
       long = 'pause long';
     } else if (engine === 'codex') {
@@ -89,7 +91,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       return host;
     };
     const window = () => remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 8000, engines: win });
-    return { engine, got, kill, long, startHost, window, hosts, cwd: tmp(`relay-${engine}-cwd`) };
+    return { engine, got, runs, kill, long, startHost, window, hosts, cwd: tmp(`relay-${engine}-cwd`) };
   }
 
   /* Whether the reason of a message that came as the program was killed says so. OpenCode's stand-in keeps no
@@ -139,6 +141,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
           `${label}, through the host: with the program killed just before, it is not received, and the reason says the program exited`);
       }
       await idle(key);
+      if (s.runs) eq(s.runs('relay-exited'), 1, `${label}: and its programs run it once`);
       await api.send(key, 'warm again');
       await idle(key);
       {
@@ -224,6 +227,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
             `${label}, through a window: with the program killed just before, it is not received, and the reason says the program exited`);
         }
         await idle(key2);
+        if (s.runs) eq(s.runs('win-exited'), 1, `${label}: and its programs run it once`);
         m.manager.disposeAll({ abort: false });
         await m.backend.dispose();
       }

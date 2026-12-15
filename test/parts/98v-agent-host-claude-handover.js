@@ -123,12 +123,14 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     eq(seen.filter((e) => e.type === 'userMessage' && e.text === 'second').map((e) => !!e.held), [true], 'the message sent while the turn runs is given held');
 
     await hostA.close({ handoff: true });
+    /* What a window's send() gave: nothing for a message sent, null for one dropped, else the turn's end. */
+    const what = (end) => (end === 'unanswered' ? end : end === undefined ? 'sent' : end === null ? 'dropped' : end.type);
     const settled = (p) => Promise.race([p, wait(3000).then(() => 'unanswered')]);
-    /* What each answer says is the host's (its receipt of the message); that there is one is what keeps the window from
-       sending it again. */
-    const answers = [await settled(first), await settled(second)];
-    if (answers.includes('unanswered')) note(`window log: ${winLog.join(' | ').slice(-2500)}; host log: ${hostLog.slice(-10).join(' | ').slice(-2500)}`);
-    eq(answers.map((a) => a !== 'unanswered'), [true, true], 'the window\'s two sends are answered as the host goes, so that it does not send them again to the next one');
+    /* The program has both messages and runs them: each is answered as sent before the host goes, so that the window
+       neither sends it again to the next host nor reports it as dropped, which would have whoever sent it send it again. */
+    const answers = [what(await settled(first)), what(await settled(second))];
+    if (!answers.every((a) => a === 'sent')) note(`window log: ${winLog.join(' | ').slice(-2500)}; host log: ${hostLog.slice(-10).join(' | ').slice(-2500)}`);
+    eq(answers, ['sent', 'sent'], 'the window\'s two sends, the message the turn began with and the one that waits, are answered as sent as the host goes');
     eq([alive(pid), lines().some((l) => l.pid === pid && l.inputEnded)], [true, true], 'the host handing over leaves the program running, its input closed');
     eq(seen.filter((e) => e.type === 'userMessageWithdrawn').length, 0, 'the window hears no withdrawal of the message that waits in the program');
     eq(hostLog.some((l) => /claude could not leave its programs running/.test(l)), false, 'the engine suspended without an error');
