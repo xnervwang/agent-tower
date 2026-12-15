@@ -240,8 +240,9 @@
  *                              rewinds the conversation to before a typed message, taking back what `mode` (one of
  *                              rewindModes(), 'conversation' when not given) names. Staging resolves { messageId,
  *                              tracked, files: [{ file, status, additions, deletions, patch }], insertions?, deletions?,
- *                              modes?, error?, restored?, forks?, conversationOnly? }: `files` the files the rewind
- *                              lists, a status of 'added', 'deleted' or 'modified' saying what it does to the file, and
+ *                              modes?, error?, restored?, forks?, conversationOnly?, skippedForFailedBackup? }: `files`
+ *                              the files the rewind lists, a status of 'added', 'deleted' or 'modified' saying what it
+ *                              does to the file, and
  *                              'skipped' (one it will not write: a link, a second hard link, a file whose folder moved)
  *                              or 'unknown' (one whose copy it cannot read) one it leaves as it is; `insertions` and
  *                              `deletions` the lines it adds and removes across the files it changes; `modes` the modes
@@ -251,7 +252,10 @@
  *                              goes back); `restored` true when staging has already put them back (OpenCode's does;
  *                              Claude Code's only works out what commit will do, which can take a few seconds when the
  *                              conversation's program has to start first); `forks` true when commit will go on in a new
- *                              conversation (below); and for 'conversation' `files` empty with `conversationOnly: true`.
+ *                              conversation (below); `skippedForFailedBackup` (Claude Code's, only when above 0) the
+ *                              number of files the rewind will not restore or delete because their backup failed, which
+ *                              the page says before the files ("N file(s) won’t be restored or deleted, because a backup
+ *                              failed."); and for 'conversation' `files` empty with `conversationOnly: true`.
  *                              Commit carries it out, in its `mode` when given (one of the staging's `modes`): 'both'
  *                              and 'conversation' remove the messages, 'code' leaves them and puts the files back. It
  *                              resolves undefined when the conversation goes on in place, or { id, cwd?, warning? } when
@@ -260,7 +264,9 @@
  *                              `warning` (files left alone) as a warning. Clear undoes the staging, putting back what
  *                              staging restored. Each rejects when it cannot, with words the page shows as they are; an
  *                              EngineError 'unsupported' for a mode the conversation does not take, 'busy' for putting
- *                              files back while a turn runs, 'rewindFailed' when the engine could not put them back.
+ *                              files back while a turn runs where the engine waits for the turn (Claude Code's puts them
+ *                              back then, as its panel does, and refuses only a rewind of the conversation in place),
+ *                              'rewindFailed' when the engine could not put them back.
  *                              Once the files are back the engine sends the conversation an other event of kind
  *                              'codeRewind' whose title is its line on it, which the page draws as a line.
  *                              Codex's options also take

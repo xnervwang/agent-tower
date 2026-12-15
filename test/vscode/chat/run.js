@@ -2341,11 +2341,23 @@ async function main() {
             const beforeEdit = await figures();
             await chat.fill('#input', REWIND_TEXT);
             await chat.press('#input', 'Enter');
-            let titled = null, viaTitle = false;
+            let titled = null, viaTitle = false, busyMenu = null;
             await waitTurn(beforeEdit, '16', async () => {
               if (titled) return;
               const card = await chat.$('#log .permission:not(.settled) button.diff:not([hidden])');
               if (!card) return;
+              /* While the turn waits, an earlier message's Fork or rewind menu holds only what does not take the
+                 conversation back, as in the Claude Code panel: on OpenCode the fork from it alone, and no button where
+                 the fork is not offered either. */
+              busyMenu = await chat.evaluate((t) => {
+                const msg = [...document.querySelectorAll('#log .msg.user')].reverse().find((m) => m.querySelector('.bubble').textContent !== t);
+                const b = msg && msg.querySelector('button.msg-actions');
+                if (!b || b.hidden) return { shown: false, acts: [] };
+                b.click();
+                const acts = [...document.querySelectorAll('.msg-menu:not([hidden]) .menu-item')].map((r) => r.dataset.act);
+                b.click();
+                return { shown: true, acts, closed: !document.querySelector('.msg-menu:not([hidden])') };
+              }, REWIND_TEXT);
               titled = 'opened';
               await card.click();
               await focusDiff();
@@ -2363,6 +2375,8 @@ async function main() {
             const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return null; } };
             const settledWords = await chat.evaluate(() => [...document.querySelectorAll('#log .permission .perm-result')].map((e) => e.textContent).filter(Boolean));
             check(titled === 'answered' && viaTitle && settledWords.includes('Allowed once'), "Allow Once in a diff's title bar answers the request it shows, and the diff closes", { titled, viaTitle, settledWords });
+            check(!!busyMenu && (busyMenu.shown ? JSON.stringify(busyMenu.acts) === '["fork"]' && busyMenu.closed : !busyMenu.acts.length),
+              'while the turn waits an earlier message offers no rewind of the conversation: its Fork or rewind menu has Fork session from here alone, or there is no menu', busyMenu);
             const endGap = () => chat.evaluate(() => { const l = document.getElementById('log'); return l.scrollHeight - l.scrollTop - l.clientHeight; }).catch(() => null);
             const atEnd = await until(async () => { const g = await endGap(); return g !== null && g < 40 ? { gap: g } : null; }, 5000);
             check(!!atEnd, 'the diff hid the page while the turn went on, and once it shows again the log still follows the turn to its last row', atEnd || { gap: await endGap() });

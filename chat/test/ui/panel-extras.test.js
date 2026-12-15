@@ -130,6 +130,40 @@ test('rewinding: offered when a rewinder is given, it passes on the message and 
   none.chat.dispose();
 });
 
+test('while a turn runs, Rewind code to here and the forks go through, as in the Claude Code panel; on a Codex page they wait for the turn to end', async () => {
+  const rewound = [];
+  const forked = [];
+  const run = async (engine) => {
+    const s = setup({ rewind: (t, how) => { rewound.push([engine, t.text, how]); }, forkFrom: (t) => { forked.push([engine, t.text, t.code === true]); } }, []);
+    s.conversation.engine = engine;
+    s.panel.fromPage({ type: 'ready' });
+    await settle();
+    s.chat.setRewindModes(['both', 'conversation', 'code']);
+    s.conversation.emit({ type: 'turnStart', turnId: 't1', at: 10 });
+    s.conversation.emit({ type: 'userMessage', text: 'first', at: 10 });
+    const first = s.chat.state.items.find((i) => i.kind === 'user');
+    assert.notEqual(s.chat.state.status, 'idle');
+    s.panel.fromPage({ type: 'rewind', itemId: first.id, mode: 'code' });
+    s.panel.fromPage({ type: 'forkFrom', itemId: first.id });
+    s.panel.fromPage({ type: 'forkFrom', itemId: first.id, code: true });
+    s.panel.fromPage({ type: 'rewind', itemId: first.id, mode: 'conversation' });
+    s.panel.fromPage({ type: 'rewind', itemId: first.id });
+    await settle(5);
+    const errors = s.vscode.rec.errors.slice();
+    s.chat.dispose();
+    return errors;
+  };
+  const claude = await run('claude');
+  assert.deepEqual(rewound, [['claude', 'first', { mode: 'code' }]], 'Rewind code to here reaches the rewinder; the conversation\'s rewinds do not');
+  assert.deepEqual(forked, [['claude', 'first', false], ['claude', 'first', true]], 'Fork session from here and Fork session and rewind code reach the forker');
+  assert.equal(claude.filter((e) => /wait for it to end before rewinding/.test(e)).length, 2, 'the two rewinds of the conversation say why they wait');
+  rewound.length = 0;
+  forked.length = 0;
+  const codex = await run('codex');
+  assert.deepEqual([rewound, forked], [[], []], 'a Codex page takes none of them while its turn runs');
+  assert.ok(codex.some((e) => /wait for it to end before forking/.test(e)));
+});
+
 test('a new history redraws the page whole, keeps the model, and puts the rewound message back in the box', async () => {
   const { panel, chat, conversation } = setup({ rewind: () => {} }, []);
   panel.fromPage({ type: 'ready' });

@@ -14,14 +14,17 @@ const path = require('path');
 /*
  * The stand-in. A message is a list of steps separated by ';': `write <file> <word>` writes the word and a newline to
  * the file in the program's folder, `rm <file>` removes it, anything else does nothing; `slow` takes a second and a
- * half; a message with `nocheck` in it keeps no checkpoint. Each message and its reply go to the session's transcript
+ * half, `wait <ms>` that long; a message with `nocheck` in it keeps no checkpoint. Each message and its reply go to the session's transcript
  * as forkingProgram in 96r does it, --resume, --resume-session-at and --fork-session included. Before a message's
  * steps run, the program keeps a checkpoint of the files it has written so far; a file it writes for the first time
  * joins the checkpoints of every earlier message with what it held then. The checkpoints are kept in the transcript
  * (a record of the stand-in's own), so a program started again has them. rewind_files answers as 2.1.346 does: with no
  * checkpoint { canRewind: false, error }, a dry run { canRewind, filesChanged, insertions, deletions } with absolute
  * paths and the lines the rewind would add and remove, and a rewind { canRewind, skippedLinks } after putting the files
- * back, leaving alone a file that is now a link. rename_session keeps the title in the transcript as Claude Code does.
+ * back, leaving alone a file that is now a link. A file whose name ends in .nobackup stands for one whose backup failed:
+ * it is left out of a dry run's files and left alone by a rewind, and both answers count it in skippedForFailedBackup,
+ * which they carry only when it is above 0 (an answer made up for the checks: 2.1.347 sent none in the runs seen).
+ * rename_session keeps the title in the transcript as Claude Code does.
  * Each start, rewind_files and rename_session is logged to FAKE_LOG.
  */
 function rewindingProgram() {
@@ -79,6 +82,7 @@ function rewindingProgram() {
       if (step[0] === 'write' && step[1]) { const f = path.join(process.cwd(), step[1]); touch(f); fs.writeFileSync(f, `${step[2] || ''}\n`); }
       if (step[0] === 'rm' && step[1]) { const f = path.join(process.cwd(), step[1]); touch(f); try { fs.unlinkSync(f); } catch (_) { /* gone */ } }
       if (step[0] === 'slow') await new Promise((r) => setTimeout(r, 1500));
+      if (step[0] === 'wait') await new Promise((r) => setTimeout(r, Number(step[1]) || 0));
     }
     const msgId = `msg_fake_${crypto.randomUUID().slice(0, 8)}`;
     const reply = `done: ${text}`;
@@ -106,22 +110,24 @@ function rewindingProgram() {
     const files = checkpoints.get(req.user_message_id);
     if (!files) return { canRewind: false, error: 'No file checkpoint found for this message.' };
     const changed = [];
-    let insertions = 0, deletions = 0;
+    let insertions = 0, deletions = 0, failed = 0;
     for (const [f, then] of Object.entries(files)) {
       const now = held(f);
       if (!now.link && now.text === then) continue;
+      if (f.endsWith('.nobackup')) { failed++; continue; }
       changed.push({ f, then, now });
       insertions += lines(then);
       deletions += lines(now.text);
     }
-    if (req.dry_run === true) return { canRewind: true, filesChanged: changed.map((c) => c.f), insertions, deletions };
+    const backups = failed ? { skippedForFailedBackup: failed } : {};
+    if (req.dry_run === true) return { canRewind: true, filesChanged: changed.map((c) => c.f), insertions, deletions, ...backups };
     let skippedLinks = 0;
     for (const c of changed) {
       if (c.now.link) { skippedLinks++; continue; }
       if (c.then === null) fs.unlinkSync(c.f);
       else fs.writeFileSync(c.f, c.then);
     }
-    return { canRewind: true, skippedLinks };
+    return { canRewind: true, skippedLinks, ...backups };
   };
   const onControl = (m) => {
     const req = m.request || {};
@@ -179,6 +185,14 @@ module.exports = async ({ eq, tmp, root }) => {
     R.checkOf({ canRewind: true, error: 'x', filesChanged: ['/w/a'] }).canRewind],
   [['both', 'code', 'conversation'], ['conversation'], ['conversation'], false],
   'as in the panel, the code can be rewound only where the dry run found a checkpoint and files that differ from it; the conversation always');
+  eq([R.checkOf({ canRewind: true, filesChanged: ['/w/a'], skippedForFailedBackup: 2 }).skippedForFailedBackup, R.checkOf({ canRewind: true, filesChanged: ['/w/a'] }).skippedForFailedBackup,
+    R.checkOf({ skippedForFailedBackup: -1 }).skippedForFailedBackup, R.checkOf({ skippedForFailedBackup: '3' }).skippedForFailedBackup, R.checkOf({ skippedForFailedBackup: 1.6 }).skippedForFailedBackup,
+    R.checkOf(null).skippedForFailedBackup],
+  [2, 0, 0, 0, 2, 0],
+  'a dry run\'s answer says how many files a rewind leaves alone because their backup failed, a count as the skipped links are');
+  eq([R.doneOf({ canRewind: true, skippedLinks: 1, skippedForFailedBackup: 2 }), R.doneOf({ canRewind: true }), R.doneOf({ canRewind: false, error: 'x', skippedForFailedBackup: 'many' })],
+    [{ ok: true, error: '', skippedLinks: 1, skippedForFailedBackup: 2 }, { ok: true, error: '', skippedLinks: 0, skippedForFailedBackup: 0 }, { ok: false, error: 'x', skippedLinks: 0, skippedForFailedBackup: 0 }],
+    'and so does a rewind\'s');
 
   let engine = make();
   let id = '';
@@ -219,13 +233,12 @@ module.exports = async ({ eq, tmp, root }) => {
     await engine.rewindClear(id);
     eq(await refusal(engine.rewindCommit(id, { mode: 'conversation' })), 'badRequest: No rewind of this conversation is staged.', 'a cleared rewind commits nothing');
 
-    /* A rewind while a turn runs */
-    await engine.rewindStage(id, u[1], { mode: 'code' });
+    /* A dry run while a turn runs changes nothing (a rewind then is in the last section) */
     const slow = c.send('slow');
     await new Promise((r) => setTimeout(r, 400));
-    const busy = await refusal(engine.rewindCommit(id));
+    const during = await engine.rewindStage(id, u[1], { mode: 'code' });
     await withTimeout(slow, 20000, 'the slow message');
-    eq([busy, disk()['a.txt']], ['busy: Couldn’t rewind code: Stop the turn that runs before rewinding the code.', 'beta\n'], 'the code is not rewound while a turn runs');
+    eq([during.files.map((f) => f.file).sort(), disk()], [['a.txt', 'c.txt'], { 'a.txt': 'beta\n', 'b.txt': 'one\n', 'c.txt': 'gamma\n' }], 'a dry run while a turn runs lists the files and changes none');
     await engine.rewindClear(id);
     await c.rename('Named here');
   } finally {
@@ -339,5 +352,83 @@ module.exports = async ({ eq, tmp, root }) => {
       'committing it makes a copy of the copy from before the message');
   } finally {
     await engine.dispose();
+  }
+
+  /* While a turn runs, as in Claude Code's panel: the code is rewound, and a copy is made from before a message, with
+     its code rewound or not, while the turn goes on in the original. Rewinding the conversation in place stays refused
+     then. A file whose backup failed is counted in the stage. */
+  {
+    const cwd2 = tmp('claude-rewind-mid-cwd');
+    const config2 = tmp('claude-rewind-mid-config');
+    const proj2 = path.join(config2, 'projects', cwd2.replace(/[^a-zA-Z0-9]/g, '-'));
+    const typed2 = (sid) => {
+      const f = path.join(proj2, `${sid}.jsonl`);
+      return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.type === 'user') : [];
+    };
+    const disk2 = () => Object.fromEntries(fs.readdirSync(cwd2).sort().map((f) => [f, fs.readFileSync(path.join(cwd2, f), 'utf8')]));
+    const until = async (f, ms, what) => {
+      const end = Date.now() + ms;
+      while (!f()) { if (Date.now() > end) throw new Error(`${what} timed out`); await new Promise((r) => setTimeout(r, 25)); }
+    };
+    const mid = createEngine({ env: { ...process.env, CLAUDE_CONFIG_DIR: config2 }, storageDir: tmp('claude-rewind-mid-store'), channels, log: () => {}, checkpointDiff: null });
+    try {
+      const c = await mid.createSession(cwd2, {});
+      const sid = c.id;
+      const events = [];
+      c.on((ev) => events.push(ev));
+      await withTimeout(c.send('write a.txt alpha'), 20000, 'the first message');
+
+      /* Rewind code to here, while the message's own turn runs */
+      const running = c.send('write a.txt beta; write b.txt one; wait 3000; write c.txt late');
+      await until(() => typed2(sid).length === 2 && disk2()['b.txt'] === 'one\n', 10000, 'the second message\'s first steps');
+      const m2 = typed2(sid)[1].uuid;
+      const status = c.status;
+      const staged = await mid.rewindStage(sid, m2, { mode: 'code' });
+      const from = events.length;
+      const done = await mid.rewindCommit(sid);
+      const notice = events.slice(from).find((ev) => ev.type === 'other' && ev.kind === 'codeRewind');
+      const back = disk2();
+      const still = c.status;
+      await withTimeout(running, 20000, 'the second message');
+      eq([status, staged.files.map((f) => f.file).sort(), staged.modes, done, back, notice && notice.title, still, disk2()],
+        ['working', ['a.txt', 'b.txt'], ['both', 'code', 'conversation'], undefined, { 'a.txt': 'alpha\n' }, 'Code rewind successful', 'working', { 'a.txt': 'alpha\n', 'c.txt': 'late\n' }],
+        'while a turn runs, the code is rewound to before its message as when none runs, and the turn goes on: what it writes after that stays');
+
+      /* Fork session from here, and Fork session and rewind code, while the message's own turn runs */
+      const running2 = c.send('write d.txt four; wait 3000');
+      await until(() => typed2(sid).length === 3 && disk2()['d.txt'] === 'four\n', 10000, 'the third message\'s first step');
+      const m3 = typed2(sid)[2].uuid;
+      const plain = await mid.forkBefore(sid, m3);
+      const withCode = await mid.forkBefore(sid, m3, { code: true });
+      const after = disk2();
+      const busy = c.status;
+      await withTimeout(running2, 20000, 'the third message');
+      const firstTwo = ['write a.txt alpha', 'write a.txt beta; write b.txt one; wait 3000; write c.txt late'];
+      eq([busy, plain.id !== sid && withCode.id !== sid && plain.id !== withCode.id, await shown(plain), await shown(withCode), withCode.codeRewind, after, typed2(sid).length],
+        ['working', true, firstTwo, firstTwo, { skippedLinks: 0, text: 'Code rewind successful' }, { 'a.txt': 'alpha\n', 'c.txt': 'late\n' }, 3],
+        'while a turn runs, a copy is made from before its message, with the files rewound first when asked; the original keeps the message and its turn');
+      await withTimeout(c.send('write e.txt five'), 20000, 'a message after the copies');
+      eq([(await shown(c)).length, disk2()['e.txt']], [4, 'five\n'], 'the original goes on after its copies were made');
+
+      /* The conversation alone is not rewound in place while a turn runs */
+      const running3 = c.send('wait 1500');
+      await until(() => typed2(sid).length === 5, 10000, 'the fifth message');
+      await mid.rewindStage(sid, m2);
+      const refused = await refusal(mid.rewindCommit(sid));
+      await withTimeout(running3, 20000, 'the fifth message');
+      eq(refused, 'busy: Stop the turn that runs before rewinding the conversation.', 'rewinding the conversation in place waits for the turn to end');
+      await mid.rewindClear(sid);
+
+      /* A file whose backup failed */
+      await withTimeout(c.send('write k.nobackup one; write f.txt one'), 20000, 'a message with a file whose backup fails');
+      await withTimeout(c.send('write k.nobackup two; write f.txt two'), 20000, 'a message that changes it');
+      const last = typed2(sid).pop().uuid;
+      const st = await mid.rewindStage(sid, last, { mode: 'code' });
+      eq([st.files.map((f) => f.file), st.skippedForFailedBackup, st.modes], [['f.txt'], 1, ['both', 'code', 'conversation']],
+        'a stage says how many files the rewind leaves alone because their backup failed (a stage without such files does not have the field, as in the first section)');
+      await mid.rewindClear(sid);
+    } finally {
+      await mid.dispose();
+    }
   }
 };

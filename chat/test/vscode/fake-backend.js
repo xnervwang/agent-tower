@@ -26,7 +26,8 @@
  * rewindModes): a comma-separated list of 'both', 'conversation' and 'code', and 'forks' among them for one that goes on
  * in a new conversation, as Claude Code's panel does, 'slow' for a staging of the code that takes a second. Its staging only works out what goes back and answers as Claude
  * Code's engine does (the totals, the modes commit can take, a link listed as skipped): the files go back when the
- * rewind is committed, in the mode commit names, and the conversation then gets the engine's codeRewind line. It can
+ * rewind is committed, in the mode commit names, and the conversation then gets the engine's codeRewind line. A file
+ * written with `backupFailed` is neither listed nor put back, and counted as the engine's skippedForFailedBackup. It can
  * also fork from before a message, with the files or without.
  */
 const crypto = require('crypto');
@@ -469,8 +470,15 @@ function laterWrites(s, messageId) {
   if (at < 0) return null;
   const later = new Set(order.slice(at));
   const first = new Map();
-  for (const w of s.writes || []) if (later.has(w.msg) && !first.has(w.file)) first.set(w.file, w.before);
+  for (const w of s.writes || []) if (later.has(w.msg) && !w.backupFailed && !first.has(w.file)) first.set(w.file, w.before);
   return [...first];
+}
+/* How many files the turns from `messageId` on wrote whose backup failed (a write marked `backupFailed`), which a
+   rewind neither restores nor deletes, as Claude Code's engine counts them (skippedForFailedBackup). */
+function failedBackups(s, messageId) {
+  const order = s.events.filter((e) => e.type === 'userMessage' && e.messageId).map((e) => e.messageId);
+  const later = new Set(order.slice(Math.max(0, order.indexOf(messageId))));
+  return new Set((s.writes || []).filter((w) => later.has(w.msg) && w.backupFailed).map((w) => w.file)).size;
 }
 
 /* The events of `s` before the turn of its user message `messageId`. */
@@ -556,8 +564,9 @@ function createOpenCode() {
         s.staged = { messageId, mode, pairs: mode === 'conversation' ? [] : pairs, modes: modes.filter((m) => REWIND_MODES.includes(m)), turnId: opts.turnId || '' };
         write(db);
         if (mode === 'conversation') return { messageId, tracked: false, files: [], conversationOnly: true, ...(REWIND_FORKS ? { forks: true } : {}) };
+        const failed = failedBackups(s, messageId);
         return { messageId, tracked: true, files, insertions: changes.reduce((n, f) => n + f.additions, 0), deletions: changes.reduce((n, f) => n + f.deletions, 0),
-          modes: s.staged.modes, ...(REWIND_FORKS && mode !== 'code' ? { forks: true } : {}) };
+          modes: s.staged.modes, ...(failed ? { skippedForFailedBackup: failed } : {}), ...(REWIND_FORKS && mode !== 'code' ? { forks: true } : {}) };
       },
       async rewindClear(id) {
         const { db, s } = session(id);

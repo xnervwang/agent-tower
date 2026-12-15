@@ -2025,12 +2025,12 @@ function createConversation(opts) {
    * Has the program put the files back as they were before the user's message `messageId`, from its checkpoints of
    * them (its rewind_files request), or with `dryRun` only say what that would change. Resolves with the program's
    * answer (rewind.js says what it holds). A program that does not run is started first, without a message: it reads
-   * the checkpoints from the transcript and its file-history folder. A rewind, not a dry run, is refused while a turn
-   * runs, whose edits it would cross.
+   * the checkpoints from the transcript and its file-history folder. While a turn runs the request goes to the program
+   * as it is, as Claude Code's panel sends it then: the program answers at once, even while the turn runs a command,
+   * and the turn goes on from the files as the rewind left them.
    */
   conv.rewindFiles = async (messageId, { dryRun = false } = {}) => {
     if (!SESSION_ID.test(String(messageId || ''))) throw new Error('Not a message of this conversation.');
-    if (!dryRun && current) throw Object.assign(new Error('Stop the turn that runs before rewinding the code.'), { code: 'busy' });
     await conv.start();
     if (!proto || proto.closed) throw Object.assign(new Error('Claude Code is not running.'), { code: 'closed' });
     return proto.request('rewind_files', { user_message_id: messageId, ...(dryRun ? { dry_run: true } : {}) });

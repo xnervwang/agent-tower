@@ -75,3 +75,19 @@ test('Esc declines a waiting permission request and cancels a waiting question w
   const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));
   assert.match(props['agentTower.chat.escapeStops'].description, /declines permission requests and questions/);
 });
+
+test('Esc twice within 800 ms in the empty box of an idle Claude Code conversation opens the list of /rewind, as in the Claude Code panel', () => {
+  assert.deepEqual(C.escTwice({ last: 0, now: 1000, counts: true }), { open: false, last: 1000 }, 'the first Esc is kept');
+  assert.deepEqual(C.escTwice({ last: 1000, now: 1800, counts: true }), { open: true, last: 0 }, 'the second within 800 ms opens the list');
+  assert.deepEqual(C.escTwice({ last: 1000, now: 1801, counts: true }), { open: false, last: 1801 }, 'a later one counts as a first');
+  assert.deepEqual(C.escTwice({ last: 1000, now: 1200, closes: true, counts: true }), { open: false, last: 0 }, 'an Esc that closes a list or a box starts again');
+  assert.deepEqual(C.escTwice({ last: 1000, now: 1200, counts: false }), { open: false, last: 1000 }, 'one that may not count leaves the count as it is');
+  const keys = /input\.addEventListener\('keydown', \(e\) => \{([\s\S]*?)\n  \}\);\n/.exec(PAGE)[1];
+  assert.match(keys, /if \(e\.key !== 'Escape'\) escAt = 0;/, 'any other key starts again');
+  assert.match(keys, /!e\.repeat && !goalMode\) \{\n\s*const twice = C\.escTwice\(\{ last: escAt, now: Date\.now\(\), closes: !nothingOpen\(\), counts: rewindsOnEsc\(\) \}\);/, 'a held Esc does not count');
+  assert.match(keys, /if \(twice\.open\) \{\n\s*e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);\n\s*CL\.openRewind\(\);/);
+  assert.match(PAGE, /const rewindsOnEsc = \(\) => AGENT === 'Claude Code' && !!CL && typeof CL\.openRewind === 'function' && caps\.rewind === true && !input\.value\n\s*&& !!head && head\.status === 'idle' && !pageAsk && !CL\.dialogOpen\(\) && !openPermission\(\) && !dockedAsk\(\);/,
+    'only on a Claude Code page that can rewind, with the box empty, the conversation idle and nothing asked');
+  const EXTRAS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
+  assert.match(EXTRAS, /openRewind: \(\) => openDialog\('rewind'\),/, 'the same list as /rewind');
+});

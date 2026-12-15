@@ -3449,6 +3449,7 @@
         entry.lineWords = said;
         const skipped = /^Code rewind completed/.exec(said);
         if (rewound) {
+          if (codeRewindAt && Date.now() - codeRewindAt < 60000) { codeRewindAt = 0; stick = true; scheduleEnd(); }
           const words = entry.lineBody;
           words.classList.add('cr-words');
           if (skipped) words.replaceChildren(el('b', null, skipped[0]), ...spans(said.slice(skipped[0].length)));
@@ -5767,13 +5768,13 @@
 
   /* Shows Rewind and Fork from here on a user message only while the conversation is idle, and Edit message on the
      latest of your own then. A Claude Code or OpenCode page has only the Claude Code panel's Fork or rewind, whose
-     menu holds them both. */
+     menu holds them both; it shows while a turn runs too, with what its menu offers then (msgMenuRows). */
   function showRewind(entry) {
     const idle = !!head && head.status === 'idle';
     if (NEW_LOOK) {
       if (entry.rewindBtn) entry.rewindBtn.hidden = true;
       if (entry.forkBtn) entry.forkBtn.hidden = true;
-      if (entry.menuBtn) entry.menuBtn.hidden = !(idle && msgMenuRows(entry).some((r) => r.act));
+      if (entry.menuBtn) entry.menuBtn.hidden = !msgMenuRows(entry).some((r) => r.act);
     } else {
       if (entry.rewindBtn) { entry.rewindBtn.hidden = !(caps.rewind && idle); entry.rewindBtn.title = rewindTitle(); }
       if (entry.forkBtn) entry.forkBtn.hidden = !(caps.forkFrom && idle);
@@ -5839,7 +5840,8 @@
     if (key === rewindKey) return;
     rewindKey = key;
     for (const entry of userEntries) showRewind(entry);
-    if (msgMenu && !msgMenu.hidden && !((NEW_LOOK || caps.codeRewind === 'menu') && !!head && head.status === 'idle')) closeMsgMenu();
+    /* An open menu closes once what it offers changes, as when a turn starts or ends. */
+    if (msgMenu && !msgMenu.hidden && (NEW_LOOK ? menuActs(msgMenu.entry) !== msgMenu.acts : !(caps.codeRewind === 'menu' && !!head && head.status === 'idle'))) closeMsgMenu();
   }
 
   /* What Rewind to here does, by what the agent's rewind takes back (caps.rewindModes): OpenCode's puts the files back as
@@ -5877,39 +5879,50 @@
      back to before the message with nothing to confirm, the message back in the box and the files as they are. The
      forks need an agent that forks from a message; the session's rewind a message before this one, as there is
      nothing to go back to before the first, and, in the new look, a conversation that holds no work (C.holdsWork: its
-     turn, or what the background pill counts), as a rewind in place would leave that behind. Placed and closed as the
-     Copy menu is. */
+     turn, or what the background pill counts), as a rewind in place would leave that behind. While a turn runs the
+     menu keeps the forks and Rewind code to here, as the Claude Code panel's does, and what takes the conversation
+     back waits for the turn to end. Placed and closed as the Copy menu is. */
   let msgMenu = null;
   function msgMenuRows(entry) {
     const modes = caps.rewindModes || [];
+    const idle = !!head && head.status === 'idle';
     const rewinds = [];
     if (caps.rewind && caps.codeRewind === 'menu') {
       rewinds.push({ act: 'rewind-code', label: 'Rewind code to here' });
       if (caps.forkFrom) rewinds.push({ act: 'fork-code', label: 'Fork session and rewind code' });
     }
     const first = userEntries[0] === entry && !(head && head.earlier === true);
-    if (caps.rewind && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
+    if (caps.rewind && idle && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
     /* An agent whose rewind takes back the files and the conversation at once (OpenCode's) has that one. */
-    if (caps.rewind && !rewinds.length && NEW_LOOK) rewinds.push({ act: 'rewind', label: 'Rewind to here', title: rewindTitle() });
+    if (caps.rewind && idle && !rewinds.length && NEW_LOOK) rewinds.push({ act: 'rewind', label: 'Rewind to here', title: rewindTitle() });
     const rows = caps.forkFrom ? [{ act: 'fork', label: 'Fork session from here' }] : [];
     if (rows.length && rewinds.length) rows.push({ line: true });
     return rows.concat(rewinds);
   }
+  /* What the menu of `entry` offers, as one string to compare. */
+  const menuActs = (entry) => (entry ? msgMenuRows(entry).filter((r) => r.act).map((r) => r.act).join() : '');
   /* A question the host asks on the page (ChatPanel ask), as the Claude Code panel's new look asks before a rewind: a
      raised box at the top of the page with its title, the message it is about, its words (the lines removed in red and
      added in green, the files listed, the warning in a block of its own) and its answers numbered, then Cancel. Keys 1
      to 9 pick one, Enter the first, Esc cancels. A second question takes the place of the first, which is cancelled. */
   let pageAsk = null;
+  /* When the user last confirmed a rewind of the code alone (Rewind code to here, or Code only), whose line, once the
+     code went back, takes the log to its end, as the Claude Code panel's new look does; 0 for none. */
+  let codeRewindAt = 0;
   function answerPageAsk(pick) {
     if (!pageAsk) return;
     const { id, box } = pageAsk;
     pageAsk = null;
+    const title = box.getAttribute('aria-label') || '';
+    if ((title === 'Rewind code' && pick === 'Rewind') || (title === 'Rewind' && pick === 'Code only')) codeRewindAt = Date.now();
     box.remove();
     api.postMessage({ type: 'askAnswer', id, pick });
     input.focus();
   }
   const ASK_COUNTS = /^([\d,]+ lines?) will be removed and ([\d,]+ lines?) will be added/;
   const ASK_WARNING = /^(This file is|These files are) replaced or deleted/;
+  /* With no file to put back, the Claude Code panel says what a rewind never undoes in a grey block with an info sign. */
+  const ASK_INFO = /^Changes by commands and agents aren\u2019t undone\.$/;
   function askDetail(detail) {
     const blocks = [];
     let files = null;
@@ -5922,6 +5935,7 @@
       }
       files = null;
       if (ASK_WARNING.test(line)) { blocks.push(el('div', 'ask-warn ask-code', line)); continue; }
+      if (ASK_INFO.test(line)) { blocks.push(el('div', 'ask-info ask-code', line)); continue; }
       const p = el('p', 'ask-line');
       const m = ASK_COUNTS.exec(line);
       if (m) {
@@ -5977,8 +5991,10 @@
     if (m.note && typeof m.note.text === 'string' && m.note.text) box.append(el('div', m.note.kind === 'error' ? 'ask-note ask-error' : 'ask-note ask-said', m.note.text));
     const answers = el('div', 'ask-answers');
     const list = [...(Array.isArray(m.buttons) ? m.buttons : []).filter((b) => b && typeof b.label === 'string'), { label: 'Cancel', cancel: true }];
+    /* The first answer is the main one; where it cannot be picked, Cancel is, as in the Claude Code panel. */
+    const main = list[0] && !list[0].disabled ? 0 : list.length - 1;
     list.forEach((b, i) => {
-      const row = el('button', i === 0 && !b.disabled ? 'ask-answer primary' : 'ask-answer');
+      const row = el('button', i === main ? 'ask-answer primary' : 'ask-answer');
       row.type = 'button';
       row.dataset.key = String(i + 1);
       row.disabled = b.disabled === true;
@@ -6043,6 +6059,8 @@
     }
     msgMenu.itemId = entry.item ? entry.item.id : '';
     msgMenu.btn = btn;
+    msgMenu.entry = entry;
+    msgMenu.acts = menuActs(entry);
     msgMenu.replaceChildren(...msgMenuRows(entry).map((r) => {
       if (r.line) { const line = el('div', 'menu-line'); line.setAttribute('role', 'separator'); return line; }
       const row = el('button', 'menu-item');
@@ -6070,6 +6088,7 @@
     const btn = msgMenu.btn;
     msgMenu.itemId = '';
     msgMenu.btn = null;
+    msgMenu.entry = null;
     if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('open'); if (btn.isConnected) btn.focus({ preventScroll: true }); }
   }
   window.addEventListener('keydown', (e) => {
@@ -10392,6 +10411,17 @@
 
   input.addEventListener('keydown', (e) => {
     const composing = e.isComposing || e.keyCode === 229;
+    if (e.key !== 'Escape') escAt = 0;
+    else if (!composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
+      const twice = C.escTwice({ last: escAt, now: Date.now(), closes: !nothingOpen(), counts: rewindsOnEsc() });
+      escAt = twice.last;
+      if (twice.open) {
+        e.preventDefault();
+        e.stopPropagation();
+        CL.openRewind();
+        return;
+      }
+    }
     if (menu && menu.items.length && !composing) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -10497,6 +10527,12 @@
   });
   input.addEventListener('click', () => updateMenu());
   input.addEventListener('blur', () => closeMenu());
+  /* Esc pressed twice in the empty box of an idle Claude Code conversation opens the list /rewind opens, as in the
+     Claude Code panel (C.escTwice): when the first Esc came, 0 for none. Any other key starts the count again. */
+  let escAt = 0;
+  const rewindsOnEsc = () => AGENT === 'Claude Code' && !!CL && typeof CL.openRewind === 'function' && caps.rewind === true && !input.value
+    && !!head && head.status === 'idle' && !pageAsk && !CL.dialogOpen() && !openPermission() && !dockedAsk();
+  const nothingOpen = () => !menu && infoBox.hidden && !bgEl.open && subMenu.hidden && ctxBox.hidden && !(outlineOpen && !outlineEl.hidden);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     submit();

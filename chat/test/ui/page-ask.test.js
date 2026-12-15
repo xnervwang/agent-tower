@@ -46,9 +46,23 @@ test("the host asks the background pill's map whether a conversation holds work,
   assert.match(HOST, /rewinding\.choicePage\(\{ modes, staged, error, cwd, first, held \}\)/);
   assert.match(HOST, /return rewound\(id, e, chat, target, mid, chosen\.mode, staged, false, first \|\| held\);/);
   assert.match(HOST, /'conversation', await backend\.rewindStage\(id, mid, \{ mode: 'conversation' \}\), false, holdsWork\(chat\)\);/, 'Rewind session to here, should work start by then');
-  assert.match(HOST, /if \(beside\) \{\n\s*await openSession\(r\.id, 'tab'\);/, 'a tab of its own, this one left as it is');
+  assert.match(HOST, /if \(beside\) \{\n\s*await nameFork\(id, r\.id, mid, target\);\n\s*await openSession\(r\.id, 'tab'\);/, 'a tab of its own, this one left as it is');
   assert.match(PAGE, /!first && !\(NEW_LOOK && C\.holdsWork\(agentMap, head\)\)\) rewinds\.push\(\{ act: 'rewind-session', label: 'Rewind session to here' \}\);/,
     'no Rewind session to here in the message menu meanwhile');
+});
+
+test('while a turn runs the Fork or rewind button stays, its menu the forks and Rewind code to here, as the Claude Code panel has it', () => {
+  const show = /function showRewind\(entry\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(show, /if \(entry\.menuBtn\) entry\.menuBtn\.hidden = !msgMenuRows\(entry\)\.some\(\(r\) => r\.act\);/, 'the new look shows the button whenever its menu has a row');
+  const rows = /function msgMenuRows\(entry\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(rows, /const idle = !!head && head\.status === 'idle';/);
+  assert.match(rows, /if \(caps\.rewind && caps\.codeRewind === 'menu'\) \{\n\s*rewinds\.push\(\{ act: 'rewind-code'/, 'Rewind code to here and the fork with the code whatever the turn');
+  assert.match(rows, /if \(caps\.rewind && idle && modes\.includes\('conversation'\)/, 'Rewind session to here only once the turn ends');
+  assert.match(rows, /if \(caps\.rewind && idle && !rewinds\.length && NEW_LOOK\) rewinds\.push\(\{ act: 'rewind'/, "and OpenCode's rewind of the files and the conversation too");
+  assert.match(rows, /const rows = caps\.forkFrom \? \[\{ act: 'fork', label: 'Fork session from here' \}\] : \[\];/, 'Fork session from here whatever the turn');
+  assert.match(PAGE, /if \(msgMenu && !msgMenu\.hidden && \(NEW_LOOK \? menuActs\(msgMenu\.entry\) !== msgMenu\.acts : /, 'an open menu closes once what it offers changes');
+  assert.match(PANEL, /if \(this\.state\.status !== 'idle' && !\(how && how\.mode === 'code' && this\.busyRewinds\(\)\)\)/, 'the panel takes Rewind code to here during a turn');
+  assert.match(PANEL, /if \(this\.state\.status !== 'idle' && !this\.busyRewinds\(\)\) \{ this\.showError\(new Error\('Stop the turn or wait for it to end before forking\.'\)\)/, 'and the forks');
 });
 
 test('the page draws the question at its top: the title, the message quoted, the counts coloured, the files and the warning apart, the answers numbered', () => {
@@ -74,6 +88,22 @@ test('the page draws the question at its top: the title, the message quoted, the
   assert.match(CSS, /\.page-ask \.ask-answer::before \{\n\s*content: attr\(data-key\);/);
 });
 
+test('with no file to put back, what a rewind never undoes is a grey block with an info sign, and Cancel the main answer, as in the Claude Code panel', () => {
+  const rewinding = require('../../src/host/rewind');
+  const page = rewinding.codePage({ messageId: 'm1', tracked: true, files: [], modes: ['conversation'] });
+  assert.deepEqual([page.detail.split('\n'), page.buttons], [['No edits can be undone from here.', 'Changes by commands and agents aren\u2019t undone.'], [{ label: 'Rewind', disabled: true }]]);
+  const ASK_INFO = new RegExp(/const ASK_INFO = \/(.*)\/;/.exec(PAGE)[1].replace(/\\\\/g, '\\'));
+  assert.ok(ASK_INFO.test(page.detail.split('\n')[1]) && !ASK_INFO.test(page.detail.split('\n')[0]), "the page knows the core's second line, and only it");
+  const detail = /function askDetail\(detail\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(detail, /if \(ASK_INFO\.test\(line\)\) \{ blocks\.push\(el\('div', 'ask-info ask-code', line\)\); continue; \}/);
+  const show = /function showAsk\(m\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(show, /const main = list\[0\] && !list\[0\]\.disabled \? 0 : list\.length - 1;/, 'Cancel is the main answer where the first cannot be picked');
+  assert.match(show, /const row = el\('button', i === main \? 'ask-answer primary' : 'ask-answer'\);/);
+  assert.match(show, /\(answers\.querySelector\('\.ask-answer:not\(:disabled\)'\) \|\| answers\.lastChild\)\.focus\(\);/, 'and has the focus');
+  assert.match(CSS, /\.page-ask \.ask-info \{[^}]*border-radius: 6px;[^}]*background: var\(--at-fill\);/, 'grey, with the warning block\'s shape');
+  assert.match(CSS, /\.page-ask \.ask-info::before \{\n\s*content: '\\ea74';/, 'and the info sign');
+});
+
 test('the host asks on the page only where the page can show it, and in a modal of the window otherwise', () => {
   assert.match(PANEL, /if \(this\.disposed \|\| !this\.ready \|\| !list\.length \|\| \(this\.panel && this\.panel\.visible === false\)\) return Promise\.resolve\(null\);/,
     'a Codex conversation\'s page asks too, as the other agents\' do');
@@ -88,7 +118,7 @@ test('the host asks on the page only where the page can show it, and in a modal 
 
 test('on the first message the copy opens beside the conversation, which stays as it is', () => {
   assert.match(HOST, /return rewound\(id, e, chat, target, mid, chosen\.mode, staged, true, first \|\| held\);/);
-  assert.match(HOST, /if \(beside\) \{\n\s*await openSession\(r\.id, 'tab'\);/);
+  assert.match(HOST, /if \(beside\) \{\n\s*await nameFork\(id, r\.id, mid, target\);\n\s*await openSession\(r\.id, 'tab'\);/, 'a fork of it, named before it opens');
   assert.match(HOST, /async function firstMessage\(id, mid, target\) \{/);
   assert.match(HOST, /return \(users\[0\]\.id \|\| users\[0\]\.messageId\) === mid;/, "by OpenCode's id or Claude Code's messageId");
 });
@@ -110,14 +140,16 @@ test('a Claude Code conversation without a title is "Claude Code" on its tab', (
 });
 
 test('a Claude Code fork is named after the conversation, with " (fork)"', () => {
-  assert.match(HOST, /const from = backend\.engineOf\(id\) === 'claude' && [^\n]* \? plainTitle\(titleOf\(id\)\) : '';\n\s*if \(from\) await renameConversation\(f\.id, \/ \\\(fork\\\)\$\/\.test\(from\) \? from : `\$\{from\} \(fork\)`\)/);
+  assert.match(HOST, /const from = backend\.engineOf\(id\) === 'claude' && [^\n]* \? plainTitle\(titleOf\(id\)\) : '';\n\s*if \(from\) await renameConversation\(copyId, \/ \\\(fork\\\)\$\/\.test\(from\) \? from : `\$\{from\} \(fork\)`\)/);
+  const fork = /async function forkFromMessage\(id, target, chat = null\) \{([\s\S]*?)\n  \}\n/.exec(HOST)[1];
+  assert.ok(fork.indexOf('await nameFork(id, f.id, mid, target);') >= 0 && fork.indexOf('await nameFork(') < fork.indexOf('await openSession(f.id)'), 'Fork from here names its copy before it opens');
 });
 
 test('a Claude Code fork from the first message is a new conversation, left untitled as the panel leaves it', () => {
-  const fork = /async function forkFromMessage\(id, target, chat = null\) \{([\s\S]*?)\n  \}\n/.exec(HOST)[1];
-  assert.match(fork, /const from = backend\.engineOf\(id\) === 'claude' && !\(await firstMessage\(id, mid, target\)\) \? plainTitle\(titleOf\(id\)\) : '';/,
+  const name = /async function nameFork\(id, copyId, mid, target\) \{([\s\S]*?)\n  \}\n/.exec(HOST)[1];
+  assert.match(name, /const from = backend\.engineOf\(id\) === 'claude' && !\(await firstMessage\(id, mid, target\)\) \? plainTitle\(titleOf\(id\)\) : '';/,
     'no " (fork)" name for the copy made from before the first message');
-  assert.ok(fork.indexOf('firstMessage(id, mid, target)') < fork.indexOf('renameConversation('), 'decided before the copy is named');
+  assert.ok(name.indexOf('firstMessage(id, mid, target)') < name.indexOf('renameConversation('), 'decided before the copy is named');
 });
 
 test('a Codex conversation\'s page asks its rewind question itself, with its list and keys, rather than a modal', async () => {
@@ -139,4 +171,11 @@ test('a Codex conversation\'s page asks its rewind question itself, with its lis
     panel.fromPage({ type: 'askAnswer', id: q.id, pick: 'Conversation only' });
     assert.equal(await asked, 'Conversation only');
   } finally { chat.dispose(); }
+});
+
+test('once the code alone went back, its line takes the log to its end, as the Claude Code panel\'s new look does; a fork does not', () => {
+  const answer = /function answerPageAsk\(pick\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(answer, /if \(\(title === 'Rewind code' && pick === 'Rewind'\) \|\| \(title === 'Rewind' && pick === 'Code only'\)\) codeRewindAt = Date\.now\(\);/,
+    'Rewind code to here and Code only, not Fork and rewind nor Code and conversation');
+  assert.match(PAGE, /if \(rewound\) \{\n\s*if \(codeRewindAt && Date\.now\(\) - codeRewindAt < 60000\) \{ codeRewindAt = 0; stick = true; scheduleEnd\(\); \}/, 'the line it brings, once');
 });

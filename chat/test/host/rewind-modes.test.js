@@ -142,6 +142,27 @@ test('a staging of Claude Code\'s engine: its totals, files left alone said as s
   assert.equal(rewinding.codePage(CLAUDE_STAGED, { fork: true }).title, 'Fork and rewind');
 });
 
+test('files whose backup failed are said in the Claude Code panel\'s words before the counts, in each of the rewind\'s boxes', () => {
+  const ONE = '1 file won’t be restored or deleted, because a backup failed.';
+  const TWO = '2 files won’t be restored or deleted, because a backup failed.';
+  assert.deepEqual([rewinding.backupLines({ skippedForFailedBackup: 1 }), rewinding.backupLines({ skippedForFailedBackup: 2 }), rewinding.backupLines({ skippedForFailedBackup: 0 }), rewinding.backupLines(null)],
+    [[ONE], [TWO], [], []]);
+  const staged = { ...CLAUDE_STAGED, skippedForFailedBackup: 2 };
+  assert.deepEqual(rewinding.fileLines(staged, '/w').slice(0, 2), [TWO, '2 lines will be removed and 4 lines will be added across 4 files:'], 'before the counts');
+  assert.deepEqual(rewinding.codePage(staged).detail.split('\n').slice(0, 2), [TWO, '2 lines will be removed and 4 lines will be added across 4 files:'], 'Rewind code to here');
+  assert.deepEqual(rewinding.codePage(staged, { fork: true }).detail.split('\n').slice(0, 3), ['A new forked session will be created after rewinding.', '', TWO], 'Fork session and rewind code');
+  assert.equal(rewinding.choicePage({ modes: ['both', 'conversation', 'code'], staged: { ...staged, forks: true } }).detail.split('\n')[0], TWO, "/rewind's choices");
+  const none = { messageId: 'u2', tracked: true, files: [], modes: ['conversation'], skippedForFailedBackup: 1, forks: true };
+  assert.deepEqual(rewinding.choicePage({ modes: ['both', 'conversation', 'code'], staged: none }).detail.split('\n'),
+    ['This rewinds only the conversation, not your files. It continues in this session. The later messages stay in an archived copy.', ONE], 'and with the conversation alone to take back');
+  assert.deepEqual(rewinding.codePage({ ...none, modes: undefined }).detail.split('\n'), [ONE, 'No edits can be undone from here.', 'Changes by commands and agents aren’t undone.'], 'or with no file to put back');
+  const refused = { messageId: 'u2', tracked: false, files: [], error: 'No file checkpoint found for this message.', skippedForFailedBackup: 1 };
+  assert.deepEqual([rewinding.codePage(refused).detail, rewinding.codePage(refused).note.text], [ONE, 'No file checkpoint found for this message.'], 'after the program\'s words where it refuses');
+  assert.deepEqual(rewinding.codeConfirmation(refused).detail.split('\n'), ['No file checkpoint found for this message.', ONE], 'and in the modals');
+  assert.deepEqual(rewinding.choiceConfirmation({ modes: ['both', 'conversation', 'code'], staged: none }).detail.split('\n').slice(-1), [ONE]);
+  assert.ok(!rewinding.fileLines(CLAUDE_STAGED, '/w').some((l) => /backup failed/.test(l)), 'nothing said when every backup was made');
+});
+
 /* An engine for the router with the calls a rewind uses, recording them. */
 function fakeEngine(id, calls, extra = {}) {
   return {

@@ -11,7 +11,9 @@
  * The program answers a dry run with { canRewind, filesChanged, insertions, deletions }: the absolute paths of the files
  * a rewind would change, and the lines it would add and remove across them. With no checkpoint for the message it
  * answers { canRewind: false, error }. A rewind is answered with { canRewind, skippedLinks }, the number of files it
- * left alone because a link or a changed folder made putting them back unsafe.
+ * left alone because a link or a changed folder made putting them back unsafe. Either answer may also carry
+ * skippedForFailedBackup, the number of files the rewind does not restore or delete because their backup failed, which
+ * Claude Code's panel says in its box before the rewind.
  *
  * As in the panel, a message's code can be rewound only when the dry run found a checkpoint and files that differ from
  * it now; the conversation can always be. The files a stage lists come from checkpoint-diff.js when it is there (each
@@ -49,19 +51,20 @@ function failedText(reason) {
   return r ? `Couldn’t rewind code: ${r}` : 'Couldn’t rewind code';
 }
 
-/* A dry run's answer as { canRewind, error, filesChanged, insertions, deletions }. */
+/* A dry run's answer as { canRewind, error, filesChanged, insertions, deletions, skippedForFailedBackup }. */
 function checkOf(answer) {
   const a = answer && typeof answer === 'object' ? answer : {};
   const error = typeof a.error === 'string' ? a.error.trim() : '';
   const files = Array.isArray(a.filesChanged) ? [...new Set(a.filesChanged.filter((f) => typeof f === 'string' && f))] : [];
-  return { canRewind: a.canRewind === true && !error, error, filesChanged: files, insertions: count(a.insertions), deletions: count(a.deletions) };
+  return { canRewind: a.canRewind === true && !error, error, filesChanged: files, insertions: count(a.insertions), deletions: count(a.deletions),
+    skippedForFailedBackup: count(a.skippedForFailedBackup) };
 }
 
-/* A rewind's answer as { ok, error, skippedLinks }. */
+/* A rewind's answer as { ok, error, skippedLinks, skippedForFailedBackup }. */
 function doneOf(answer) {
   const a = answer && typeof answer === 'object' ? answer : {};
   const error = typeof a.error === 'string' ? a.error.trim() : '';
-  return { ok: a.canRewind === true && !error, error, skippedLinks: count(a.skippedLinks) };
+  return { ok: a.canRewind === true && !error, error, skippedLinks: count(a.skippedLinks), skippedForFailedBackup: count(a.skippedForFailedBackup) };
 }
 
 /* The modes a page can confirm for a message after its dry run `check`, as the panel offers them. */

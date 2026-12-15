@@ -1335,15 +1335,19 @@ function start(context, log, gate, channel, core) {
     if (f.cwd) folders.set(f.id, f.cwd);
     if (target.text && target.branch !== true) drafts.set(f.id, target.text);
     log(`forked ${id} before ${mid} as ${f.id}${target.code === true ? ', its files put back' : ''}`);
-    /* A Claude Code copy is named as the Claude Code panel names it, the conversation's title and " (fork)". From the
-       first message the panel starts a new conversation instead, untitled ("Claude Code" on its tab), so that one is
-       left unnamed. */
-    const from = backend.engineOf(id) === 'claude' && !(await firstMessage(id, mid, target)) ? plainTitle(titleOf(id)) : '';
-    if (from) await renameConversation(f.id, / \(fork\)$/.test(from) ? from : `${from} (fork)`).catch((e) => log(`naming the fork ${f.id}: ${(e && e.message) || e}`));
+    await nameFork(id, f.id, mid, target);
     const opened = await openSession(f.id);
     const skipped = target.code === true && f.codeRewind && typeof f.codeRewind === 'object' ? f.codeRewind : null;
     if (skipped && Number(skipped.skippedLinks) > 0 && typeof skipped.text === 'string' && skipped.text) warn(skipped.text);
     return opened;
+  }
+
+  /* A Claude Code copy `copyId` of conversation `id` from before its message `mid` is named as the Claude Code panel
+     names a fork, the conversation's title and " (fork)". From the first message the panel starts a new conversation
+     instead, untitled ("Claude Code" on its tab), so that one is left unnamed. */
+  async function nameFork(id, copyId, mid, target) {
+    const from = backend.engineOf(id) === 'claude' && !(await firstMessage(id, mid, target)) ? plainTitle(titleOf(id)) : '';
+    if (from) await renameConversation(copyId, / \(fork\)$/.test(from) ? from : `${from} (fork)`).catch((e) => log(`naming the fork ${copyId}: ${(e && e.message) || e}`));
   }
 
   /* What a copy `f` of conversation `from` brings along, as Claude Code's panel finishes a fork, before the copy opens:
@@ -1545,8 +1549,10 @@ function start(context, log, gate, channel, core) {
       copyMade(id, r);
       log(`rewound ${id} to before ${mid} (${mode}); it goes on as ${r.id}${beside ? ', beside it' : ''}`);
       /* From the conversation's first message, or while it holds work (`beside`), the Claude Code panel opens the new
-         conversation in a tab of its own and leaves this one as it is, in its tab and in the list. */
+         conversation in a tab of its own and leaves this one as it is, in its tab and in the list; the one beside it is
+         a fork of it, and named so. */
       if (beside) {
+        await nameFork(id, r.id, mid, target);
         await openSession(r.id, 'tab');
         if (typeof r.warning === 'string' && r.warning) warn(r.warning);
         return true;
