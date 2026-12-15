@@ -42,7 +42,10 @@
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
  *                                         one loads the engines
- *   listSessions { opts }                 SessionInfo[] with each row's engine; opts.folders, the window's folders
+ *   listSessions { opts }                 SessionInfo[] with each row's engine; opts.folders, the window's folders. The
+ *                                         listings run one at a time, shared by a connection's asks with the same
+ *                                         options, and wait while a message handed to a conversation lately has not
+ *                                         reached its program (listings.js)
  *   createSession { cwd, opts }, open { id, cwd, folders? }
  *                                         a record: { key, id, engine, epoch, seq, snap }
  *   attach { key, since, epoch }          { epoch, seq, snap, full, events, pending, work }: with full, every event so
@@ -132,6 +135,7 @@ const { familyToLetGo } = require('./unshown');
 const { historyFrom } = require('../../chat/src/host/history-from');
 const { createTurnOwner } = require('../../chat/src/host/turn-owner');
 const { receive } = require('../delivery-receipt');
+const { createListings } = require('./listings');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -147,6 +151,8 @@ const MAX_ENDED_WORK = 20;
 const MAX_OVER = 200;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
+/* How long after a message was handed to a conversation the listings wait for its program to take it (listings.js). */
+const LISTING_HOLD_MS = 10000;
 /* How long a host handing over waits, once its engines let go of their conversations, for the answers to windows' sends
    that they ended to be written, before it closes its connections. */
 const ANSWERS_WAIT_MS = 3000;
@@ -260,6 +266,13 @@ function createHost(deps) {
   const owing = new Set();
   /* When the newest window of this host's build loaded. */
   let buildAt = 0;
+  /* When each message handed to a conversation was handed (hand()), until its program took it or the host let go of
+     it: the listings wait for such a message for at most LISTING_HOLD_MS. */
+  const handedAt = new Map();
+  const listings = createListings({ now, holding: () => { const t = now(); for (const at of handedAt.values()) if (t - at < LISTING_HOLD_MS) return true; return false; } });
+  let listingKeys = 0;
+  /* A listing shared by the asks of one connection with the same options (listings.js). */
+  const listingKey = (c, opts) => { if (c && !c.listingKey) c.listingKey = String(++listingKeys); return `${c ? c.listingKey : 'host'}\0${JSON.stringify(opts || {})}`; };
   const handoff = createHandoff({
     log,
     now,
@@ -528,11 +541,13 @@ function createHost(deps) {
   function hand(rec, text, extra) {
     const got = receive(rec.conv, () => (extra ? rec.conv.send(text, extra) : rec.conv.send(text)), { engine: rec.engine, text, log: (l) => log(`${rec.key}: ${l}`) });
     rec.receipts.add(got);
+    handedAt.set(got, now());
     /* The latest ones, for deliver() to find what a window handed on through this host (module-api.js). */
     rec.handed.push({ seq: ++rec.handedSeq, text, got });
     while (rec.handed.length > HANDED_KEPT) rec.handed.shift();
     got.done.then((r) => {
       rec.receipts.delete(got);
+      handedAt.delete(got);
       if (r && r.taken === false) log(`${rec.key} did not take a message: ${r.reason}`);
       if (records.get(rec.key) === rec) review(rec);
     });
@@ -774,7 +789,11 @@ function createHost(deps) {
         return r === undefined ? null : r;
       } finally { pushSnap(rec); }
     },
-    listSessions(p) { return backendOrThrow().listSessions((p && p.opts) || {}); },
+    listSessions(p, c) {
+      const opts = (p && p.opts) || {};
+      const env = (c && c.env) || null;
+      return listings.run(listingKey(c, opts), () => withEnv(env, () => backendOrThrow().listSessions(opts)));
+    },
     async createSession(p, c) { const rec = await createRecord(String((p && p.cwd) || ''), p && p.opts); if (c && c.env) rec.env = c.env; return recordOut(rec); },
     /* A conversation opened again from another window goes on with that window's environment. */
     async open(p, c) { const rec = await openRecord(p && p.id, p && p.cwd, p && p.folders); if (c && c.env) rec.env = c.env; return recordOut(rec); },
@@ -1112,6 +1131,7 @@ function createHost(deps) {
     if (!moduleParts) {
       moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, recordOut,
         send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log,
+        listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts)),
         hand: (key, text, extra) => { const rec = records.get(String(key || '')); return rec ? hand(rec, String(text || ''), extra && Object.keys(extra).length ? extra : undefined) : null; } });
     }
     return moduleParts;
@@ -1274,6 +1294,8 @@ function createHost(deps) {
       /* Handing over, the requests being answered get their answers first (new ones are refused as stopping, and their
          windows send them to the next host); for at most HANDOVER_WAIT_MS. */
       if (handingOver) { const until = now() + HANDOVER_WAIT_MS; while (inflight > 0 && now() < until) await new Promise((r) => setTimeout(r, 50)); }
+      /* The listings still waiting are refused as stopping: their windows ask the next host. */
+      listings.stop(new HostError('stopping', 'the conversation host is stopping'));
       broadcast('stopping', { byUser, handoff: handingOver });
       for (const s of moduleSubs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
       /* Handing over, an engine that can suspend() leaves its programs running for the next host. */

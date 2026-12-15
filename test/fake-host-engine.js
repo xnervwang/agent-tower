@@ -26,12 +26,14 @@
  * engine that sends events while it reads (Codex asking for the background terminals of a conversation it opens again).
  * Given `processId(id)`, each conversation also has processId(), as a Claude Code conversation does, where it is the
  * pid of the program that runs only that conversation; Codex and OpenCode conversations share a program and have none.
+ * emitTo(id, ev) gives event `ev` as conversation `id`'s, for a check that scripts a conversation's events itself.
  */
 
 function createFakeEngine({ reportsPending = true, duringHistory = null, processId = null } = {}) {
   const records = new Map();
   const live = new Map();
   const answers = [];
+  const emitters = new Map();
   let n = 0;
 
   function conversation(id, cwd) {
@@ -147,6 +149,7 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
     };
     function emit(ev) { if (c.disposed) return; rec.events.push(ev); for (const fn of [...subs]) fn(ev); }
     if (processId) c.processId = () => processId(id);
+    emitters.set(id, emit);
     live.set(id, c);
     return c;
   }
@@ -173,7 +176,7 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
     renameSession: async (id, title) => { records.get(id).title = title; },
     dispose: async () => { for (const c of [...live.values()]) c.dispose(); },
   };
-  return { engine, records, live, answers };
+  return { engine, records, live, answers, emitTo: (id, ev) => { const e = emitters.get(id); if (e) e(ev); } };
 }
 
 module.exports = { createFakeEngine };
