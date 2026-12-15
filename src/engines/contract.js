@@ -690,8 +690,8 @@
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true,
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' } |
- *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string, goal?: true,
- *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled', from?: string, fromSession?: string, agentId?: string } |
+ *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string,
+ *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled', from?: string, fromSession?: string, agentId?: string, goal?: true } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number } |
