@@ -78,4 +78,21 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   } finally {
     await engine.dispose();
   }
+
+  /* config.toml setting how Codex asks, and no mode picked yet: the one that waits shows the mode those settings are, as
+     the conversation its first message starts then reports. */
+  const own = createEngine({ home: tmp('codex-standby-home2'), storageDir: tmp('codex-standby-store2'),
+    channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_MODES_STATE: state,
+      FAKE_MODES_CONFIG: JSON.stringify({ approval_policy: 'never', sandbox_mode: 'danger-full-access' }) } }],
+    env: process.env });
+  try {
+    const conv = await own.createSession('/w', { standby: true });
+    const mode = (conv.options().find((o) => o && o.id === 'mode') || {}).value;
+    eq([mode, conv.runsUnasked()], ['full-access', true], 'with config.toml\'s approval settings it is in the mode they are');
+    conv.dispose();
+  } catch (e) {
+    bad(`a Codex conversation for a page that waits, with config.toml's approval settings, threw: ${(e && e.stack) || e}`);
+  } finally {
+    await own.dispose();
+  }
 };

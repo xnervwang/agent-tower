@@ -48,6 +48,7 @@ const { createUnsentIds } = require('../unsent-ids');
 const { createMissingCwd, gone: folderGone } = require('./missing-cwd');
 const { realPath } = require('../../folders');
 const noFolder = require('./no-folder');
+const { configSettings } = require('./permission-picks');
 const FEATURES = require('./features');
 const { usageLimitText } = require('./usage-limit');
 const { UNSENT_NAME } = require('./first-title');
@@ -994,7 +995,8 @@ function createEngine(ctx = {}) {
    * A conversation in folder `cwd` on handle `s` of channel `channelName` for a page that waits for its first message
    * (createSession opts.standby): no thread is started and nothing of it is kept. It takes the model and effort asked
    * for, else config.toml's for the folder, else model/list's default; the approval mode a new conversation starts
-   * with; and the memory switches of config.toml with the ones picked last for a new conversation, as createSession
+   * with, else, where config.toml sets how Codex asks, the settings it sets, which Codex reports for a thread it starts
+   * there; and the memory switches of config.toml with the ones picked last for a new conversation, as createSession
    * gives them to thread/start. A mode or memory switch picked on it is kept for the next new conversation, as on any
    * conversation before its first message; the window starts that one for the message (conversation.js standsBy).
    */
@@ -1005,8 +1007,9 @@ function createEngine(ctx = {}) {
     const model = (opts.model ? String(opts.model).replace(/^codex\//, '') : '') || String(own.model || '') || (def ? String(def.model || def.id || '') : '');
     const effort = String(opts.effort || own.model_reasoning_effort || '');
     const approval = await startSettings(s, cwd);
+    const fromConfig = !approval && (own.approval_policy != null || own.sandbox_mode != null) ? configSettings(own) : null;
     const policy = approval ? { approvalPolicy: approval.approvalPolicy, approvalsReviewer: approval.approvalsReviewer, sandbox: null, profile: approval.permissions }
-      : own.approval_policy ? { approvalPolicy: own.approval_policy, sandbox: null } : null;
+      : fromConfig ? { approvalPolicy: fromConfig.approvalPolicy, approvalsReviewer: fromConfig.approvalsReviewer, sandbox: fromConfig.sandbox } : null;
     const picked = opts.memories && typeof opts.memories === 'object' ? opts.memories : readMemories();
     const memories = { ...memoriesOfConfig(config), ...(picked || {}) };
     return wrap(s, channelName, { id: noFolder.threadId(), cwd, name: null, preview: '', model, reasoningEffort: effort }, { model, effort, policy, memories, standby: true });
