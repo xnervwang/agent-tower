@@ -1686,7 +1686,7 @@
   /* A Codex page's file links, reply images and their larger view, a goal's message and long pastes, as Codex's own
      panel draws them (codex-messages.js). */
   const CM = AGENT === 'Codex' && window.CodexMessages ? window.CodexMessages.create({ el, icon, linkFile: P.linkFile, api, input,
-    render: () => renderAttachments(), note: (t) => showNote(t) }) : null;
+    render: () => renderAttachments(), note: (t) => showNote(t), inFolder: (t) => inFolder(t) }) : null;
   /* A Codex page's message box as Codex's panel has it: the focus Ctrl+N reads, Enter's three behaviors, and Persistent
      mode's Sleeping (codex-cmds.js). */
   const CC = AGENT === 'Codex' && window.CodexCmds ? window.CodexCmds.create({ api, form, input, busy: () => !!head && head.status !== 'idle',
@@ -2019,7 +2019,7 @@
       return;
     }
     const wrappedBlocks = wrappedCodeBlocks(target);
-    target.innerHTML = P.markdownHtml(md, C.driveSlashes(text), plainOpen);
+    target.innerHTML = P.markdownHtml(md, C.driveSlashes(CM ? CM.takeComments(text) : text), plainOpen);
     placeImages(target);
     linkConversations(target);
     linkFiles(target);
@@ -2095,8 +2095,9 @@
     const open = streaming(e) && P.openFence(e.text);
     filesSeen = e.paths = new Set();
     linksSeen = e.links = new Set();
-    /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. */
-    if (e.item && e.item.quiet === true) { e.body.textContent = e.text; e.body.classList.add('plain'); }
+    /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. A Codex
+       page draws it as Markdown, as Codex's panel does (codex-messages.css draws that empty list as a dim dash). */
+    if (e.item && e.item.quiet === true && !CM) { e.body.textContent = e.text; e.body.classList.add('plain'); }
     else { e.body.classList.remove('plain'); renderMarkdown(e.body, e.text, open); }
     filesSeen = null;
     linksSeen = null;
@@ -4633,6 +4634,7 @@
         paintWakeup(entry, item);
         paintReview(entry, item);
         paintSentGoal(entry, item);
+        if (CM) CM.userEntry(entry);
         if (!resetting) paintFold(entry);
         break;
       case 'text':
@@ -5373,7 +5375,7 @@
   }
   /* With agentTower.chat.replyImages off, an image shows as its words and its path, as Claude Code Plus shows one with its
      images turned off. */
-  const imageOff = (src, alt) => (CM ? CM.imageOff(src) : imageNote(IMG_DATA.test(src) ? '' : src, alt || 'Image', 'image-off'));
+  const imageOff = (src, alt) => (CM ? CM.imageOff(src, alt) : imageNote(IMG_DATA.test(src) ? '' : src, alt || 'Image', 'image-off'));
   function placeImages(target) {
     for (const img of [...target.querySelectorAll('img')]) {
       if (img.classList.contains('reply-image')) continue;
@@ -8255,6 +8257,7 @@
       x.title = 'Remove this image';
       x.dataset.remove = `img:${img.id}`;
       chip.append(thumb, el('span', 'att-name', img.name), x);
+      if (CM) CM.imageChip(chip, img);
       chips.push(chip);
     }
     for (const sel of selections) {
