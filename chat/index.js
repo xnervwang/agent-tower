@@ -698,7 +698,7 @@ function start(context, log, gate, channel, core) {
     else if ([...PAGE_PARTS, 'spinnerVerbs'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
     const typed = color ? String(view.userColor() || '').trim() : '';
     if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
-      noticeTime.warning(vscode, `"${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); your messages keep their colour.`);
+      noticeTime.warning(vscode, `Agent Tower: "${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); the colour of your own messages is left as the page draws it.`);
     }
   }));
 

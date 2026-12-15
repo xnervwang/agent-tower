@@ -230,7 +230,8 @@ test('the panel sends the colour with the view, checked, and the extension sends
   assert.match(INDEX, /userColor: \(\) => vscode\.workspace\.getConfiguration\(brand\.prefix\)\.get\('userMessageColor', ''\),/);
   assert.match(INDEX, /const color = e\.affectsConfiguration\(`\$\{brand\.prefix\}\.userMessageColor`\);\n\s*if \(color \|\| e\.affectsConfiguration\(`\$\{brand\.prefix\}\.focusView`\)[^\n]*for \(const c of chats\) c\.postView\(\);/,
     'every page gets it again as it changes');
-  assert.match(INDEX, /if \(typed && !require\('\.\/src\/ui\/chat-panel'\)\.ownColor\(typed\)\) \{\n\s*noticeTime\.warning\(vscode, `"\$\{typed\}" is not a CSS colour/);
+  assert.match(INDEX, /if \(typed && !require\('\.\/src\/ui\/chat-panel'\)\.ownColor\(typed\)\) \{\n\s*noticeTime\.warning\(vscode, `Agent Tower: "\$\{typed\}" is not a CSS colour \(use for example #90EE90, lightgreen, rgb\(144,238,144\) or var\(--vscode-charts-green\)\); the colour of your own messages is left as the page draws it\.`\);/,
+    'named by the extension, and saying what happens to the colour, as Codex Plus says it');
 });
 
 test("the page colours your messages' words and their pinned copy with it, and keeps the theme's colour without it", () => {
