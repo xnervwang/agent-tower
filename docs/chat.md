@@ -187,6 +187,30 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 
 If `agentTower.chat.runInBackground` is on and every conversation on this machine belongs to one of Agent Tower's own chat pages, the background process handles supervisors' requests, sends notices and passes messages even with all windows closed. Otherwise VS Code windows do this. If another conversation messages one that runs tools without asking, the message stays unsent in its message box in a VS Code window that shows it. You decide whether to send it. Without such a window, the message is not delivered. See [Supervisor panel](supervisor.md#supervisors-in-the-background).
 
+## Coming from OpenCode Agent Plus
+
+In Agent Tower, your OpenCode and Claude Code conversations use the same chat page, with controls and rows where you see them in Claude Code's own panel. That's why your OpenCode conversation looks different from one in OpenCode Agent Plus. Some controls are in different places.
+
+| In OpenCode Agent Plus | In Agent Tower |
+| --- | --- |
+| The selection chip under the message box shows the file and lines, such as `extension.js:12-20` | It shows `N lines selected`; hover over it for the file and lines |
+| A sent message lists its attachments as `Image`, `Selection <file>:<lines>` or a file name | Each attachment is a card: an image with its thumbnail, a selection as `<file>#12-20` with the file's type, and a file you can click to open |
+| The effort is a drop-down of its own beside the model | The model pill shows `<model> · <effort>`. Click it to open the model list, whose bottom row sets the effort: click a level, or click `Effort (<level>)` for the next one |
+| The model list is as wide as the message box | The list is titled `Model` and lines up with the model pill; its filter works the same |
+| The mode is a drop-down | The mode pill opens a menu titled `Mode`, with each mode's description and the current one checked. Shift+Tab in the message box moves to the next mode |
+| A permission request names the file to edit | An edit request shows the whole change in the card. A path shows as the file's name with its folder in grey, without the conversation's folder |
+| Each answered permission request leaves a line such as `Allowed once` | Answered requests leave no line: the tool's row shows what ran. A denied request keeps its line only when its call has no row of its own |
+| An answered question shows the whole form | It shows only what you chose; **Show all options** and **Show only the answer** switch between the two |
+| Hover over your message for **Rewind to here** and **Fork from here** | Hover over it for one **Fork or rewind** button, whose menu has **Fork session from here** and **Rewind to here**, while no turn runs. Each reply also has **Fork from here**, which forks the conversation with everything up to that reply |
+| A rewind asks for confirmation in a VS Code dialog | It asks at the top of the chat page and quotes the message; a VS Code dialog asks only when the page cannot |
+| Clicking a subagent's card in the Agent map scrolls to the call that started it | Clicking it opens the subagent's details. The card shows the subagent's latest step (`Working` before its first), how long it has run and its tokens, updated every second. The conversation's own card reads `Main agent · <model> · <tokens> tokens in context`. A background command's card still scrolls to its call |
+| The copy of your current message pinned at the top folds to `agentTower.chat.foldedMessageLines` | It shows two lines; **Show more of the message** unfolds it to that height |
+| A dot marks each line of a reply, with a line from the first dot to the last | Reply text has no dot; a line joins only tool calls and requests that follow one another |
+| A date line sits above the first message of each day | There is none above the conversation's first message, only where the day changes |
+| A finished edit row is folded, and unfolds into red and green lines in one column | It starts unfolded, and a change that deletes lines shows the two versions side by side |
+| A compaction shows `Compacting the conversation…` | It shows `Compacting conversation` |
+| A `Summary` row under the compaction line shows the summary | Click the compaction line itself |
+
 ## Choose how each program starts
 
 `agentTower.chat.claude.channels` and `agentTower.chat.codex.channels` list the ways to start each program. Set `name` to the channel name and `program` to the program to start, or leave `program` empty to let Agent Tower find it. Use `args` for arguments that go before Agent Tower's own and `env` for environment variables. New conversations use the first channel in the list.
