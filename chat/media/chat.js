@@ -2545,9 +2545,10 @@
     /* Codex's own rows around approvals (codex-composer.js). */
     if (CX && CX.ownsOther(item)) { CX.createOther(entry, item); return; }
     const style = O.otherStyle(item);
-    /* The new look shows a plan to review only by its call's row, which opens the plan's tab (planOfCall): the plan
-       Claude Code's engine puts beside the call takes no room of its own. */
-    if (style === 'plan' && NEW_LOOK) { entry.planHidden = true; entry.el = el('div', 'plan-card tl'); entry.el.hidden = true; return; }
+    /* A Claude Code page in the new look shows a plan to review only by its call's row, which opens the plan's tab
+       (planOfCall): the plan Claude Code's engine puts beside the call takes no room of its own. A plan Codex proposes
+       stays a card on any page, as Codex's own page draws it. */
+    if (style === 'plan' && NEW_LOOK && AGENT === 'Claude Code') { entry.planHidden = true; entry.el = el('div', 'plan-held'); entry.el.hidden = true; return; }
     if (style === 'plan') { createPlan(entry); return; }
     if (style === 'review') { createReview(entry); return; }
     if (style === 'changes') { createChanges(entry); return; }
