@@ -617,6 +617,21 @@
     return agent !== 'Codex' && !!item && item.kind === 'tool' && item.state !== 'error' && !!item.change && (item.change.kind === 'edit' || item.change.kind === 'write');
   }
 
+  /* The pages a WebSearch call found, [{ title, url, host }], from the "Links: [...]" line Claude Code's search gives
+     its result, as the Claude Code panel lists them on the call's row; [] for any other result. */
+  function searchHits(result) {
+    const m = /(?:^|\n)Links: (\[.*\])\s*(?:\n|$)/.exec(String(result || ''));
+    if (!m) return [];
+    let list = [];
+    try { list = JSON.parse(m[1]); } catch (_) { return []; }
+    return (Array.isArray(list) ? list : []).filter((h) => h && typeof h.url === 'string' && /^https?:\/\//i.test(h.url)).slice(0, 50).map((h) => {
+      let host = '';
+      try { host = new URL(h.url).hostname.replace(/^www\./, ''); } catch (_) { host = ''; }
+      return { title: typeof h.title === 'string' ? h.title.trim() : '', url: h.url, host };
+    });
+  }
+  const HITS_SHOWN = 4;
+
   /* The page an Artifact call published or opened, as Claude Code's panel links it on the call's row: its result says
      so ("Published …", "Created a new Artifact at …") and names one web address; '' for any other call. */
   const ARTIFACT_SAID = ['Published ', 'Created a new Artifact at http', 'An earlier attempt of this call already created the Artifact at http', 'Opened the Artifact at http'];
@@ -1269,7 +1284,7 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField };
 }));
 
 (function () {
@@ -2432,6 +2447,7 @@
     if ((item.name === 'Write' || item.name === 'Edit') && PLAN_FILE.test(path)) return { name: item.name, summary: 'plan', planFile: true };
     if (item.name === 'ExitPlanMode') return { name: 'Claude’s plan', summary: String(item.summary || '').replace(/^#{1,6}\s*/, '').replace(/^Plan:\s*/i, '').trim() };
     if (item.name === 'WebFetch') return { name: 'Web fetch', summary: String(item.summary || '') };
+    if (item.name === 'WebSearch') return { name: 'Web search', summary: String(item.summary || '') };
     if (item.name === 'EnterPlanMode') return { name: 'Plan mode', summary: '', entered: true };
     return null;
   }
@@ -4316,6 +4332,7 @@
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered);
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT);
+        if (item.name === 'WebSearch' && AGENT === 'Claude Code') paintHits(entry, item);
         if (entry.artifactAct) {
           const href = P.artifactLink(item);
           entry.artifactAct.hidden = !href;
@@ -5727,6 +5744,33 @@
     stopBtn.hidden = !busy;
     sendBtn.hidden = busy && !typed;
     sendBtn.classList.toggle('empty', !typed);
+  }
+
+  /* A WebSearch call's pages in its row's body (P.searchHits): a link by its title and the site beside it, the first
+     HITS_SHOWN and the rest under "N more", as the Claude Code panel lists them. */
+  function paintHits(entry, item) {
+    const hits = item.state === 'done' ? P.searchHits(item.result) : [];
+    const key = JSON.stringify(hits);
+    if (entry.hitsKey === key) return;
+    entry.hitsKey = key;
+    if (!hits.length) { if (entry.hitsBox) entry.hitsBox.hidden = true; return; }
+    if (!entry.hitsBox) { entry.hitsBox = el('div', 'tool-hits'); entry.bodyBox.prepend(entry.hitsBox); }
+    entry.hitsBox.hidden = false;
+    const row = (h) => {
+      const r = el('div', 'tool-hit');
+      const a = el('a', 'hit-title', h.title || h.host || h.url);
+      a.href = h.url;
+      a.title = h.url;
+      r.append(a, el('span', 'hit-host', h.host));
+      return r;
+    };
+    const rows = hits.slice(0, P.HITS_SHOWN).map(row);
+    if (hits.length > P.HITS_SHOWN) {
+      const more = el('details', 'hit-more');
+      more.append(el('summary', null, `${hits.length - P.HITS_SHOWN} more`), ...hits.slice(P.HITS_SHOWN).map(row));
+      rows.push(more);
+    }
+    entry.hitsBox.replaceChildren(...rows);
   }
 
   /* Learn Claude Code on a Claude Code page's empty page (learn.js), made the first time it is asked for. */

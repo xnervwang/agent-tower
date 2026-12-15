@@ -152,7 +152,8 @@
   const STATUS_LABELS = Object.freeze({ cwd: 'Working folder', 'Peer address': 'Messaging address', 'Session kind': 'Session type' });
   const MCP_STATES = Object.freeze({ connected: 'Connected', failed: 'Failed', 'needs-auth': 'Needs Auth', pending: 'Connecting…', disabled: 'Disabled', unused: 'Not connected' });
   /* The sections the Status dialog draws, [{ title, rows: [{ label, value, warn }] }]: the program's own, with its labels
-     named as Claude Code's panel names them, then the MCP servers and the settings files' errors when there are any. */
+     named as Claude Code's panel names them, then the MCP servers, unless the program's have them, and the settings
+     files' errors when there are any. */
   function statusSections(info) {
     const d = info && typeof info === 'object' ? info : {};
     const str = (v) => (v == null ? '' : String(v));
@@ -160,7 +161,8 @@
       title: str(s.title), rows: s.rows.filter((r) => r && r.label).map((r) => ({ label: STATUS_LABELS[r.label] || str(r.label), value: str(r.value) })),
     }));
     const mcp = (Array.isArray(d.mcpServers) ? d.mcpServers : []).filter((m) => m && m.name);
-    if (mcp.length) {
+    /* Not a second time where the program's own sections have its MCP servers. */
+    if (mcp.length && !out.some((x) => /^MCP\b/i.test(x.title))) {
       out.push({ title: 'MCP servers', rows: mcp.map((m) => ({
         label: str(m.name),
         value: [MCP_STATES[m.status] || str(m.status), m.scope ? str(m.scope) : '', Number(m.tools) > 0 ? plural(Number(m.tools), 'tool') : '', m.error ? str(m.error) : ''].filter(Boolean).join(' · '),

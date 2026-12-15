@@ -5867,6 +5867,32 @@ body.vscode-high-contrast:not([data-agent="Codex"])[data-off~="userMessageEdge"]
   border-radius: 6px;
   cursor: pointer;
 }
+/* A web search's pages in its row's body (chat.js paintHits): a link and its site a line each. */
+.tool-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0;
+}
+.tool-hits[hidden] {
+  display: none;
+}
+.tool-hit {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.tool-hit .hit-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-hit .hit-host {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--small);
+}
 /* Open artifact ↗ at the end of an Artifact call's row, a link in the row's small type. */
 .tool-head .tool-artifact {
   flex: none;
