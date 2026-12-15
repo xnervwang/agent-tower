@@ -119,33 +119,35 @@ test('the copies say what Codex says once the host has written them, or that the
   assert.equal(CH.copiedNote('deeplink', false), '', "Codex's page says nothing of a link it could not copy");
   assert.equal(CH.copiedNote('userId', true), 'Copied user ID');
   assert.doesNotMatch(OWN, /showNote\('Copied'\)/, 'no copy says only "Copied"');
-  assert.match(OWN, /else if \(m\.type === 'cxChromeCopied'\) \{ const n = copiedNote\(m\.what, m\.ok !== false\); if \(n\) deps\.showNote\(n\); \}/);
-  assert.match(OWN, /api\.postMessage\(\{ type: 'cxChromeCopy', what: 'markdown', text: deps\.markdown\(\) \}\)/);
-  assert.match(OWN, /api\.postMessage\(\{ type: 'cxChromeCopyCwd' \}\)/);
+  assert.equal(CH.copiedNote('', true), '', 'nor a copy of the page\'s own without a tag of these');
+  assert.match(OWN, /else if \(m\.type === 'copied'\) \{ const n = copiedNote\(typeof m\.tag === 'string' \? m\.tag : '', m\.ok === true\); if \(n\) deps\.showNote\(n\); \}/,
+    'the page reads the host\'s answer to each copy, under its tag');
+  assert.match(OWN, /handles: \(type\) => [^\n]*type === 'copied'/, 'which only this page takes');
+  assert.match(OWN, /api\.postMessage\(\{ type: 'copy', text: deps\.markdown\(\), tag: 'markdown' \}\)/, 'Copy as Markdown is the page\'s copy, tagged');
+  assert.match(OWN, /api\.postMessage\(\{ type: 'copy', text: auth\.userId, tag: 'userId' \}\)/);
+  assert.match(OWN, /else if \(r\.id === 'cwd'\) api\.postMessage\(\{ type: 'copyCwd' \}\);/, 'Copy working directory the page\'s copyCwd, answered under the tag cwd');
+  assert.doesNotMatch(OWN, /cxChromeCopy'|cxChromeCopyCwd|cxChromeCopied/, 'no second way of copying beside the chat page\'s');
 });
 
-test('the host writes the copies and says whether each was written', async () => {
+test('the Codex host writes Copy deeplink and answers it as the chat page\'s host answers the page\'s copies; the others are the chat page\'s', async () => {
   const posts = [];
   let fail = false;
   const copied = [];
   const vscode = { env: { clipboard: { writeText: async (t) => { if (fail) throw new Error('no clipboard'); copied.push(t); } } }, commands: { executeCommand: async () => {} }, window: {}, Uri: { file: (p) => ({ fsPath: p }) } };
   const c = host.createCodexChrome({ conversation: { id: '019a-77ff', cwd: '/w/repo' }, engine: () => null, post: (m) => posts.push(m), vscode });
-  c.onMessage({ type: 'cxChromeCopy', what: 'markdown', text: '# Fix\n\nDone.' });
-  c.onMessage({ type: 'cxChromeCopyCwd' });
-  await tick();
-  fail = true;
-  c.onMessage({ type: 'cxChromeCopy', what: 'markdown', text: 'x' });
-  c.onMessage({ type: 'cxChromeCopyCwd' });
   c.onMessage({ type: 'cxChromeCopyLink' });
   await tick();
-  assert.deepEqual(copied, ['# Fix\n\nDone.', '/w/repo']);
-  assert.deepEqual(posts, [{ type: 'cxChromeCopied', what: 'markdown', ok: true }, { type: 'cxChromeCopied', what: 'cwd', ok: true },
-    { type: 'cxChromeCopied', what: 'markdown', ok: false }, { type: 'cxChromeCopied', what: 'cwd', ok: false }, { type: 'cxChromeCopied', what: 'deeplink', ok: false }]);
-  const none = [];
-  const d = host.createCodexChrome({ conversation: { id: '019a-77ff', cwd: '' }, engine: () => null, post: (m) => none.push(m), vscode: { ...vscode, env: { clipboard: { writeText: async () => {} } } } });
-  d.onMessage({ type: 'cxChromeCopyCwd' });
+  fail = true;
+  c.onMessage({ type: 'cxChromeCopyLink' });
   await tick();
-  assert.deepEqual(none, [], 'nothing to copy without a folder, and nothing said');
+  assert.deepEqual(copied, ['codex://threads/019a-77ff']);
+  assert.deepEqual(posts, [{ type: 'copied', tag: 'deeplink', ok: true }, { type: 'copied', tag: 'deeplink', ok: false, error: 'no clipboard' }]);
+  fail = false;
+  posts.length = 0;
+  c.onMessage({ type: 'cxChromeCopy', what: 'markdown', text: '# Fix' });
+  c.onMessage({ type: 'cxChromeCopyCwd' });
+  await tick();
+  assert.deepEqual([copied.length, posts], [1, []], 'Copy as Markdown and Copy working directory are not written here');
 });
 
 test('a hidden heading "Latest response" before the message box takes the focus to the latest reply', () => {

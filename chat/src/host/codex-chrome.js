@@ -39,9 +39,10 @@
  * option the conversation lists, and this one is set only while the conversation lists no effort, to one of the
  * efforts Codex's composer offers then (media/codex-chrome.js GIVEN_EFFORTS).
  *
- * The page asks with 'cxChromeCopyLink', 'cxChromeCopy' { what: 'markdown' | 'userId', text }, 'cxChromeCopyCwd',
- * 'cxChromeLogOut', 'cxChromeSignIn', 'cxChromeShortcuts', 'cxChromePick', 'cxChromeMcp' { seq }, 'cxChromeCompact'
- * { seq } and 'cxChromeRecent' { seq }, and hears 'cxChromeCopied' { what, ok } (`ok` left out for a link copied),
+ * The page asks with 'cxChromeCopyLink', 'cxChromeLogOut', 'cxChromeSignIn', 'cxChromeShortcuts', 'cxChromePick',
+ * 'cxChromeMcp' { seq }, 'cxChromeCompact' { seq } and 'cxChromeRecent' { seq }, and hears 'copied' { tag: 'deeplink',
+ * ok, error? } once the link is written or could not be, as the chat page's host answers the page's other copies
+ * (chat/src/ui/chat-panel.js copyAnswered),
  * 'cxChromeAuth' { read, kind, required, email, userId, plan, workspace }, 'cxChromeTurnExtras' { turns: [{ turnId,
  * autoReview?, memoryCitations? }] }, 'cxChromePicked' { paths, images: [{ name, dataUrl }] }, 'cxChromeMcp' { seq,
  * servers: [{ name, state, how }], error? }, 'cxChromeCompacted' { seq, outcome: 'started' | 'failed', reason },
@@ -144,31 +145,15 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
   const messageOf = (err) => String((err && err.message) || err || 'unknown error');
 
+  /* Copy deeplink: the link is Codex's, so it is made and written here; Copy as Markdown, the user ID and Copy working
+     directory are the page's 'copy' and 'copyCwd', which the chat page's host writes and answers in the same shape. */
   async function copyLink() {
     const link = deeplinkOf(conversation && conversation.id);
     if (!link) return;
     try {
       await vscode.env.clipboard.writeText(link);
-      say({ type: 'cxChromeCopied', what: 'deeplink' });
-    } catch (err) { log(`copy deeplink: ${messageOf(err)}`); say({ type: 'cxChromeCopied', what: 'deeplink', ok: false }); }
-  }
-  /* The header's Copy as Markdown and the Settings menu's user ID, and Copy working directory: written here, so that
-     the page can say whether they were, as Codex's page does. */
-  const COPIES = Object.freeze(['markdown', 'userId']);
-  async function copyText(what, text, max = 2000000) {
-    if (!COPIES.includes(what) || typeof text !== 'string' || !text) return;
-    try {
-      await vscode.env.clipboard.writeText(text.slice(0, max));
-      say({ type: 'cxChromeCopied', what, ok: true });
-    } catch (err) { log(`copy ${what}: ${messageOf(err)}`); say({ type: 'cxChromeCopied', what, ok: false }); }
-  }
-  async function copyCwd() {
-    const cwd = (conversation && typeof conversation.cwd === 'string' && conversation.cwd) || '';
-    if (!cwd) return;
-    try {
-      await vscode.env.clipboard.writeText(cwd);
-      say({ type: 'cxChromeCopied', what: 'cwd', ok: true });
-    } catch (err) { log(`copy working directory: ${messageOf(err)}`); say({ type: 'cxChromeCopied', what: 'cwd', ok: false }); }
+      say({ type: 'copied', tag: 'deeplink', ok: true });
+    } catch (err) { log(`copy deeplink: ${messageOf(err)}`); say({ type: 'copied', tag: 'deeplink', ok: false, error: messageOf(err).slice(0, 300) }); }
   }
 
   /* How Codex is signed in, sent once the page has loaded and again each time the engine says the account changed. */
@@ -377,8 +362,6 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
       else if (msg.type === 'cxChromeEffortPick') pickEffort(String(msg.value || ''));
       else if (msg.type === 'cxChromeCompact') compact(Number(msg.seq) || 0);
       else if (msg.type === 'cxChromeRecent') sendRecent(Number(msg.seq) || 0);
-      else if (msg.type === 'cxChromeCopy') copyText(String(msg.what || ''), msg.text);
-      else if (msg.type === 'cxChromeCopyCwd') copyCwd();
       else if (msg.type === 'cxChromeLogOut') { const ch = channelOf(); run(LOG_OUT, ...(ch ? [{ channel: ch }] : [])); }
       else if (msg.type === 'cxChromeSignIn') run(SIGN_IN);
       return true;
