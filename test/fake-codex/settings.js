@@ -17,6 +17,8 @@
  * given; feedback/save writes a small file at savePath. fake/notify { method, params } sends that notification.
  * plugin/install, plugin/uninstall and the three marketplace/ requests answer in their shapes and change nothing;
  * mcpServer/oauth/login answers with an address and then sends mcpServer/oauthLogin/completed, a success.
+ * config/mcpServer/reload answers {}; skills/config/write keeps the skill's switch in the configuration's
+ * skills.state, which skills/list then answers with; the plugins feature is on unless the configuration turns it off.
  */
 const fs = require('fs');
 
@@ -49,7 +51,7 @@ const MCP_STATUS = [
   { name: 'work_plan', pluginId: PLUGIN_ID, serverInfo: null, tools: { plan_read: { name: 'plan_read', inputSchema: {} } }, toolsError: null, authStatus: 'unsupported', resources: [], resourceTemplates: [] },
   { name: 'broken', pluginId: null, serverInfo: null, tools: {}, toolsError: 'MCP startup failed: No such file or directory (os error 2)', authStatus: 'unsupported', resources: [], resourceTemplates: [] },
 ];
-const FEATURES = [{ name: 'analytics_plan_history', stage: 'beta' }, { name: 'memories', stage: 'stable' }];
+const FEATURES = [{ name: 'analytics_plan_history', stage: 'beta' }, { name: 'memories', stage: 'stable' }, { name: 'plugins', stage: 'stable', defaultOn: true }];
 
 const file = () => process.env.FAKE_CODEX_SETTINGS_FILE || '';
 function load() {
@@ -94,9 +96,20 @@ module.exports = {
         return true;
       case 'config/value/write': return write([{ keyPath: p.keyPath, value: p.value }], fake);
       case 'config/batchWrite': return write(p.edits || [], fake);
-      case 'skills/list':
-        fake.reply({ data: [{ cwd: (p.cwds && p.cwds[0]) || '/w', skills: SKILLS, errors: [{ path: '/home/u/.codex/skills/bad/SKILL.md', message: 'missing description' }] }] });
+      case 'skills/list': {
+        const switched = get(cfg(), 'skills', 'state') || {};
+        const skills = SKILLS.map((x) => (x.path in switched ? { ...x, enabled: switched[x.path] === true } : x));
+        fake.reply({ data: [{ cwd: (p.cwds && p.cwds[0]) || '/w', skills, errors: [{ path: '/home/u/.codex/skills/bad/SKILL.md', message: 'missing description' }] }] });
         return true;
+      }
+      case 'skills/config/write': {
+        const state = load();
+        state.config.skills = { ...(state.config.skills || {}), state: { ...get(state.config, 'skills', 'state'), [p.path]: p.enabled === true } };
+        save(state);
+        fake.reply({ effectiveEnabled: p.enabled === true });
+        return true;
+      }
+      case 'config/mcpServer/reload': fake.reply({}); return true;
       case 'hooks/list': {
         const states = get(cfg(), 'hooks', 'state') || {};
         const hooks = HOOKS.map((h) => {
@@ -124,7 +137,8 @@ module.exports = {
       }
       case 'experimentalFeature/list': {
         const on = cfg().features || {};
-        const all = FEATURES.map((f) => ({ ...f, displayName: null, description: null, announcement: null, defaultEnabled: false, enabled: on[f.name] === true }));
+        const all = FEATURES.map(({ defaultOn, ...f }) => ({ ...f, displayName: null, description: null, announcement: null, defaultEnabled: !!defaultOn,
+          enabled: f.name in on ? on[f.name] === true : !!defaultOn }));
         if (p.cursor === 'f2') fake.reply({ data: all.slice(1), nextCursor: null });
         else fake.reply({ data: all.slice(0, 1), nextCursor: 'f2' });
         return true;

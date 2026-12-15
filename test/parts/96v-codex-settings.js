@@ -201,6 +201,17 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         ['demo (Local file)', 'agent-work-plan:maintain (From Agent Work Plan)', 'imagegen (Built-in)', 'repo-skill (Project)'],
         [{ path: '/home/u/.codex/skills/bad/SKILL.md', message: 'missing description' }], { cwds: ['/w'] }],
       'skills/list for the folder gives the skills Codex has on, with where each comes from, and the skills it could not read');
+      const every = await engine.skillList({ cwd: '/w', all: true });
+      eq(every.skills.map((s) => `${s.name} ${s.enabled}`), ['demo true', 'agent-work-plan:maintain true', 'imagegen true', 'repo-skill true', 'off-skill false'],
+        'with `all` the settings page\'s Skills has the ones Codex has off too, each saying whether it is on');
+      const heardSkills = heard.length;
+      const switched = await engine.setSkillEnabled({ cwd: '/w', path: '/home/u/.codex/skills/demo/SKILL.md', enabled: false });
+      eq([switched, sent('skills/config/write').pop(), heard.slice(heardSkills).map((e) => e.what),
+        (await engine.skillList({ cwd: '/w', all: true })).skills.find((s) => s.name === 'demo').enabled, (await engine.skillList({ cwd: '/w' })).skills.some((s) => s.name === 'demo')],
+      [{ effectiveEnabled: false }, { path: '/home/u/.codex/skills/demo/SKILL.md', enabled: false }, ['skills'], false, false],
+      'a skill turned off is written with skills/config/write, heard as a change of the skills, and leaves the `$` list');
+      await engine.setSkillEnabled({ cwd: '/w', path: '/home/u/.codex/skills/demo/SKILL.md', enabled: true });
+      heard.length = 0;
 
       /* The other parts of the engine read the MCP tools' titles for the conversations of the section before. */
       const mark = requests().length;
@@ -249,6 +260,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await engine.writeMcpServer({ name: 'docs', value: null, previous: { url: 'https://docs.example.com/mcp' } });
       eq([sent('config/batchWrite').pop().edits, (await engine.mcpServers({})).servers.some((s) => s.name === 'docs')],
         [[{ keyPath: 'mcp_servers.docs', value: null, mergeStrategy: 'replace' }], false], 'and one it uninstalls is taken out of config.toml');
+      heard.length = 0;
+      eq([await engine.reloadMcpServers({}), sent('config/mcpServer/reload').length, heard.map((e) => e.what)], [{}, 1, ['mcpServers']],
+        'Restart extension has Codex read its MCP servers\' configuration again, and the settings hear of it');
       /* The end of the sign-in, or null when none is heard in 15 seconds, which fails the check. */
       const ended = new Promise((resolve) => {
         const timer = setTimeout(() => resolve(null), 15000);
@@ -277,6 +291,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         [[PLUGIN_ID, true, true, null], ['spare@agent-tower', false, false, { path: '/s/spare/assets/icon.svg', url: 'https://example.com/spare.png' }]],
         [{ path: '/bad/marketplace.json', message: 'not JSON' }], { cwds: ['/w'], marketplaceKinds: ['local'] }],
       'plugin/list of the local marketplaces gives the plugins, the loaded ones with their mention, and a plugin\'s own icon when it has one');
+      eq([pl.featureEnabled, pl.marketplaces], [true, [{ name: 'agent-tower', displayName: null, path: '/s/marketplace.json', pluginCount: 2, configured: false, git: false, builtIn: false }]],
+        'the plugins feature is on, and the marketplace is listed with its plugins\' count, as one config.toml does not name');
+      const st = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+      fs.writeFileSync(stateFile, JSON.stringify({ ...st, config: { ...st.config, marketplaces: { 'agent-tower': { source_type: 'git', source: 'https://example.com/m.git' } }, features: { ...(st.config.features || {}), plugins: false } } }));
+      const named = await engine.pluginList({ cwd: '/w' });
+      eq([named.featureEnabled, named.marketplaces.map((m) => [m.name, m.configured, m.git, m.builtIn])], [false, [['agent-tower', true, true, false]]],
+        'a marketplace config.toml has from Git is one the user may remove and upgrade, and the plugins feature turned off is said');
+      fs.writeFileSync(stateFile, JSON.stringify(st));
       heard.length = 0;
       const inst = await engine.installCodexPlugin({ pluginName: 'spare', marketplacePath: '/s/marketplace.json' });
       await engine.uninstallCodexPlugin({ id: 'spare@agent-tower' });
@@ -308,12 +330,23 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await engine.resetMemories({});
       eq(sent('memory/reset').length, 1, 'deleting the memories is memory/reset');
 
+      const warn = (summary, file, line) => conv._server.request('fake/notify', { method: 'configWarning',
+        params: { summary, details: 'expected a table', path: file, range: { start: { line, column: 1 }, end: { line, column: 9 } } } });
+      await warn('Unknown key `modle`', path.join(home, 'config.toml'), 3);
+      await warn('Unknown key `modle`', path.join(home, 'config.toml'), 4);
+      await warn('Rules file could not be read', null, 0);
       const cf = await engine.configFile({});
       const made = await engine.configFile({ create: true });
-      eq([cf, made, fs.readFileSync(path.join(home, 'config.toml'), 'utf8')], [{ path: path.join(home, 'config.toml'), exists: false, created: false },
-        { path: path.join(home, 'config.toml'), exists: true, created: true }, ''], 'config.toml\'s path, made empty when asked, as Codex\'s Open config.toml does');
+      eq([cf, made, fs.readFileSync(path.join(home, 'config.toml'), 'utf8')], [{ path: path.join(home, 'config.toml'), exists: false, created: false, warnings: [
+        { summary: 'Unknown key `modle`', details: 'expected a table', path: path.join(home, 'config.toml'), range: { start: { line: 4, column: 1 }, end: { line: 4, column: 9 } } },
+        { summary: 'Rules file could not be read', details: 'expected a table', path: null, range: { start: { line: 0, column: 1 }, end: { line: 0, column: 9 } } }] },
+      { ...made, path: path.join(home, 'config.toml'), exists: true, created: true }, ''],
+      'config.toml\'s path, made empty when asked, as Codex\'s Open config.toml does, with the warnings Codex sent of the configuration, one for each summary and file, the latest kept');
+      for (let i = 0; i < 25; i++) await warn(`Warning ${i}`, null, i);
+      const many = (await engine.configFile({})).warnings;
+      eq([many.length, many[0].summary, many[many.length - 1].summary], [20, 'Warning 5', 'Warning 24'], 'at most twenty warnings are kept, the latest');
       fs.writeFileSync(path.join(home, 'config.toml'), 'model = "x"\n');
-      eq([await engine.configFile({ create: true }), fs.readFileSync(path.join(home, 'config.toml'), 'utf8')],
+      eq([(({ warnings: _, ...rest }) => rest)(await engine.configFile({ create: true })), fs.readFileSync(path.join(home, 'config.toml'), 'utf8')],
         [{ path: path.join(home, 'config.toml'), exists: true, created: false }, 'model = "x"\n'], 'and one that is there is left as it is');
 
       eq((await engine.feedbackKinds()).map((k) => k.id), ['bug', 'bad-result', 'good-result', 'safety_check', 'research-failure', 'other'], 'the kinds of Codex\'s Share feedback');

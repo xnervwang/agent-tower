@@ -288,7 +288,9 @@
  *     skillList(o)             { skills: [{ name, displayName, description, longDescription, path, scope, pluginId,
  *                              source: { kind: 'builtIn' | 'plugin' | 'project' | 'admin' | 'local', label }, mention }],
  *                              errors: [{ path, message }] }: the skills Codex has on, for `$` in the message box;
- *                              `mention` is { kind: 'skill', name, path }. o.forceReload makes Codex look again.
+ *                              `mention` is { kind: 'skill', name, path }. o.forceReload makes Codex look again; o.all
+ *                              gives the skills Codex has off too, each skill having `enabled`.
+ *     setSkillEnabled({ path, enabled, ...o })   { effectiveEnabled }: skills/config/write, a 'skills' change
  *     mcpServers(o)            { servers: [{ name, enabled, configured, listed, pluginId, transport, command, args, url,
  *                              authStatus, status, startup, tools: [{ name, title, description }], toolsError,
  *                              serverInfo }] }: config.toml's servers with those plugins bring, `status` the state the
@@ -305,6 +307,7 @@
  *                              else field by field
  *     loginMcpServer({ name, clientRegistration?, ...o })   { authorizationUrl, loginId }: Codex's page's Authenticate,
  *                              the address for the caller to open; the end comes as a 'mcpServers' change with `login`
+ *     reloadMcpServers(o)      {}: config/mcpServer/reload, the settings page's Restart extension; a 'mcpServers' change
  *     hookList(o)              { hooks: [{ key, eventName, handlerType, command, server, tool, matcher, source,
  *                              sourcePath, pluginId, enabled, trustStatus: 'managed' | 'untrusted' | 'trusted' |
  *                              'modified', currentHash, isManaged, timeoutSec, statusMessage }], errors, warnings }
@@ -314,7 +317,9 @@
  *     pluginList(o)            { plugins: [{ id, name, displayName, description, marketplace, marketplacePath,
  *                              installed, enabled, version, source, ours, mention, icon }], errors }: `mention`, { kind:
  *                              'plugin', name, path: 'plugin://<id>' }, for an installed plugin that loads, else null;
- *                              `icon` { path, url } of the plugin's own icon, or null
+ *                              `icon` { path, url } of the plugin's own icon, or null. Also `featureEnabled` (Codex's
+ *                              plugins feature, on when not listed) and `marketplaces` [{ name, displayName, path,
+ *                              pluginCount, configured, git, builtIn }] as Codex's Marketplace tab lists them
  *     setPluginEnabled({ id, enabled, ...o })   { filePath, status }
  *     installCodexPlugin({ pluginName, marketplacePath?, remoteMarketplaceName?, ...o })   { appsNeedingAuth, authPolicy },
  *     uninstallCodexPlugin({ id, ...o })   {}, addMarketplace({ source, refName?, sparsePaths?, ...o }),
@@ -329,7 +334,9 @@
  *     saveInstructions({ contents, ...o })   { path }: writes <CODEX_HOME>/AGENTS.md
  *     setMemories({ enabled?, fromToolAssisted?, ...o })   the memories part after the change
  *     resetMemories(o)         {}: deletes every memory Codex keeps for the CODEX_HOME; only once the user said yes
- *     configFile({ create?, ...o })   { path, exists, created }: <CODEX_HOME>/config.toml, made empty with create
+ *     configFile({ create?, ...o })   { path, exists, created, warnings: [{ summary, details, path, range }] }:
+ *                              <CODEX_HOME>/config.toml, made empty with create, and the configWarning notifications the
+ *                              channel's app-server sent, one for each summary and file, the last 20
  *     signOut(o)               {}: signs the channel's Codex out of its account; only once the user said yes. Account &
  *                              usage changes with the account/updated that follows.
  *     feedbackKinds()          [{ id, label }], the six kinds of Codex's Share feedback dialog

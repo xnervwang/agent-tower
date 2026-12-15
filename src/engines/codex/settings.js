@@ -9,16 +9,19 @@
  *
  *   skillList(o)             the skills for `$` in the message box: skills/list for the folder, the ones Codex has on,
  *                            each with where it comes from as Codex's list says it; the same answer skill-list.js reads
- *                            for the list beside the plans
+ *                            for the list beside the plans. With `all` the ones Codex has off too, for the settings
+ *                            page's Skills; setSkillEnabled switches one with skills/config/write
  *   mcpServers(o)            MCP servers: config.toml's mcp_servers with mcpServerStatus/list (toolsAndAuthOnly, as Codex's
  *                            page asks), with the conversation's thread when one is named so that the state is the one
  *                            it runs with; setMcpServerEnabled writes mcp_servers.<name>.enabled with config/value/write,
  *                            writeMcpServer adds, changes or removes a server's entry with config/batchWrite as the form
  *                            of Codex's page does, and loginMcpServer starts a server's OAuth sign-in
- *                            (mcpServer/oauth/login), whose end comes as mcpServer/oauthLogin/completed
+ *                            (mcpServer/oauth/login), whose end comes as mcpServer/oauthLogin/completed;
+ *                            reloadMcpServers is the settings page's Restart extension (config/mcpServer/reload)
  *   hookList(o)              hooks/list for the folder; setHookState writes hooks.state."<key>".enabled and .trusted_hash
  *                            with config/batchWrite, reloading the user's config
- *   pluginList(o)            plugin/list of the local marketplaces for the folder; setPluginEnabled writes
+ *   pluginList(o)            plugin/list of the local marketplaces for the folder, with the marketplaces as Codex's
+ *                            Marketplace tab lists them and whether Codex's plugins feature is on; setPluginEnabled writes
  *                            plugins.<id>.enabled; installCodexPlugin and uninstallCodexPlugin are plugin/install and
  *                            plugin/uninstall, addMarketplace, removeMarketplace and upgradeMarketplace the three
  *                            marketplace/ requests. An installed plugin that loads has the `mention` the message box sends
@@ -29,7 +32,9 @@
  *                            AGENTS.md, setMemories writes the two
  *                            switches as that page does, resetMemories sends memory/reset
  *   configFile(o)            <CODEX_HOME>/config.toml, which { create: true } makes empty when it is not there, as
- *                            Codex's "Open config.toml" does before it opens the file
+ *                            Codex's "Open config.toml" does before it opens the file, with the configWarning
+ *                            notifications the channel's app-server sent, one for each summary and file, the last
+ *                            WARNINGS_KEPT of them
  *   signOut(o)               account/logout; the account part (account.js) hears account/updated and reads again
  *   serviceTiers(o)          the speeds Codex offers the conversation's model, or o.model's (model/list's serviceTiers, read with the
  *                            hidden models as Codex's page reads them) and the one in use: config.toml's service_tier (the
@@ -82,6 +87,15 @@ const STANDARD_TIER = 'default';
 /* The words Codex's page gives the two speeds it knows, whatever Codex's model list calls them. */
 const FAST_WORDS = Object.freeze({ name: 'Fast', description: '1.5x speed, increased usage' });
 const ULTRAFAST_WORDS = Object.freeze({ name: 'Ultrafast', description: 'The fastest available responses for latency-sensitive work' });
+/* The configWarning notifications kept for each channel. */
+const WARNINGS_KEPT = 20;
+/* The marketplaces Codex's Marketplace tab marks as built in, which it does not let the user upgrade or remove, by
+   the name it compares (lower case, each run of anything but a letter or a digit a "-"). */
+const BUILT_IN_MARKETPLACES = new Set(['codex-official', 'openai-bundled', 'openai-curated', 'openai-curated-remote', 'openai-primary-runtime']);
+const marketplaceKey = (name) => String(name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+/* The plugins feature of Codex's page, on when experimentalFeature/list does not list it. */
+const PLUGINS_FEATURE = 'plugins';
+
 /* The fields of an MCP server's entry the form of Codex's page writes key by key. */
 const MAP_FIELDS = new Set(['env', 'http_headers', 'env_http_headers']);
 
@@ -163,18 +177,19 @@ const errorsOf = (list, at = 'path') => (Array.isArray(list) ? list : []).filter
  * is the one line the list shows (the short description when the skill has one), `longDescription` all of it, and
  * `mention` what the message box sends with the message, { kind: 'skill', name, path }.
  */
-function skillsOf(entry) {
+function skillsOf(entry, { all = false } = {}) {
   const out = [];
   const seen = new Set();
   for (const s of (entry && Array.isArray(entry.skills) ? entry.skills : [])) {
-    if (!s || s.enabled === false || !str(s.name) || !str(s.path)) continue;
+    if (!s || (s.enabled === false && !all) || !str(s.name) || !str(s.path)) continue;
     const key = `${s.name}\0${s.path}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const face = table(s.interface);
     const short = str(s.shortDescription) || str(s.short_description) || str(face.shortDescription);
     out.push({ name: s.name, displayName: str(face.displayName) || s.name, description: short || str(s.description), longDescription: str(s.description),
-      path: s.path, scope: str(s.scope) || 'user', pluginId: str(s.pluginId) || null, source: sourceOf(s), mention: { kind: 'skill', name: s.name, path: s.path } });
+      path: s.path, scope: str(s.scope) || 'user', pluginId: str(s.pluginId) || null, source: sourceOf(s), mention: { kind: 'skill', name: s.name, path: s.path },
+      enabled: s.enabled !== false });
   }
   return out;
 }
@@ -242,6 +257,26 @@ function pluginsOf(marketplaces) {
   return out;
 }
 
+/*
+ * The marketplaces of plugin/list's answer as Codex's Marketplace tab lists them: once each by name and file, by
+ * display name, each with its plugins' count, whether config.toml names it (`configured`, which it may remove),
+ * whether config.toml has it from Git (`git`, which it may upgrade), and whether it is one of Codex's own (`builtIn`).
+ */
+function marketplacesOf(list, config) {
+  const conf = table(table(config).marketplaces);
+  const byKey = new Map();
+  for (const m of Array.isArray(list) ? list : []) {
+    if (!m || !str(m.name)) continue;
+    const key = `${m.name}\0${str(m.path)}`;
+    if (byKey.has(key)) continue;
+    const own = conf[m.name] && typeof conf[m.name] === 'object' ? conf[m.name] : null;
+    byKey.set(key, { name: m.name, displayName: str(table(m.interface).displayName) || null, path: str(m.path) || null,
+      pluginCount: Array.isArray(m.plugins) ? m.plugins.length : 0, configured: !!own, git: !!own && str(own.source_type).toLowerCase() === 'git',
+      builtIn: BUILT_IN_MARKETPLACES.has(marketplaceKey(m.name)) });
+  }
+  return [...byKey.values()].sort((a, b) => ((a.displayName || '').trim() || a.name).localeCompare((b.displayName || '').trim() || b.name));
+}
+
 /* config.toml's memories table as Codex's page reads it. */
 function memoryConfigOf(config) {
   const m = table(config && config.memories);
@@ -303,6 +338,8 @@ function create(api) {
   const listeners = new Set();
   /* `${channel}\0${name}` -> the last startup state Codex reported for that MCP server. */
   const startups = new Map();
+  /* channel -> Map of `${summary}\0${path}` -> the configWarning its app-server sent last with them. */
+  const warnings = new Map();
   /* The speed each thread last reported in thread/settings/updated. */
   const threadTiers = new Map();
   const fire = (ev) => { for (const fn of [...listeners]) { try { fn(ev); } catch (e) { api.log(`settings listener: ${e.message}`); } } };
@@ -364,7 +401,16 @@ function create(api) {
       const r = await s.request('skills/list', { ...cwdsOf(cwd), ...(o && o.forceReload ? { forceReload: true } : {}) });
       const data = (r && Array.isArray(r.data)) ? r.data : [];
       const entry = data.find((e) => e && e.cwd === cwd) || data[0] || {};
-      return { skills: skillsOf(entry), errors: errorsOf(entry.errors) };
+      return { skills: skillsOf(entry, { all: !!(o && o.all === true) }), errors: errorsOf(entry.errors) };
+    },
+    /* Turns the skill at `path` on or off for the user, as Codex's Skills settings do: { effectiveEnabled }. */
+    async setSkillEnabled(o = {}) {
+      const file = str(o && o.path);
+      if (!file || !path.isAbsolute(file)) throw new Error('setSkillEnabled needs the absolute path of a skill');
+      const { s, channel } = await where(o);
+      const r = await s.request('skills/config/write', { path: file, enabled: o.enabled === true });
+      fire({ what: 'skills', channel });
+      return { effectiveEnabled: !!(r && r.effectiveEnabled) };
     },
 
     async mcpServers(o = {}) {
@@ -410,6 +456,13 @@ function create(api) {
     },
     /* Starts the OAuth sign-in of MCP server `name`: { authorizationUrl, loginId }, the address the user opens in the
        browser; Codex reports the end as mcpServer/oauthLogin/completed. */
+    /* The settings page's Restart extension: Codex reads its MCP servers' configuration again. */
+    async reloadMcpServers(o = {}) {
+      const { s, channel } = await where(o);
+      await s.request('config/mcpServer/reload', undefined);
+      fire({ what: 'mcpServers', channel });
+      return {};
+    },
     async loginMcpServer(o = {}) {
       const name = str(o && o.name);
       if (!name) throw new Error('loginMcpServer needs the name of an MCP server');
@@ -458,8 +511,11 @@ function create(api) {
 
     async pluginList(o = {}) {
       const { s, cwd } = await where(o);
-      const r = await s.request('plugin/list', { ...cwdsOf(cwd), marketplaceKinds: ['local'] });
-      return { plugins: pluginsOf(r && r.marketplaces), errors: errorsOf(r && r.marketplaceLoadErrors, 'marketplacePath') };
+      const [r, cfg, list] = await Promise.all([s.request('plugin/list', { ...cwdsOf(cwd), marketplaceKinds: ['local'] }),
+        s.request('config/read', { includeLayers: false, ...(cwd ? { cwd } : {}) }).catch(() => null), features(s).catch(() => null)]);
+      const feature = Array.isArray(list) ? list.find((f) => f && f.name === PLUGINS_FEATURE) : null;
+      return { plugins: pluginsOf(r && r.marketplaces), errors: errorsOf(r && r.marketplaceLoadErrors, 'marketplacePath'),
+        featureEnabled: feature ? feature.enabled === true : true, marketplaces: marketplacesOf(r && r.marketplaces, cfg && cfg.config) };
     },
     async setPluginEnabled(o = {}) {
       const id = str(o && o.id);
@@ -562,7 +618,7 @@ function create(api) {
     },
 
     async configFile(o = {}) {
-      const { s } = await where(o);
+      const { s, channel } = await where(o);
       const file = path.join(homeOf(s), 'config.toml');
       let exists = fs.existsSync(file);
       let created = false;
@@ -571,7 +627,7 @@ function create(api) {
         try { fs.writeFileSync(file, '', { flag: 'wx' }); created = true; } catch (e) { if (!e || e.code !== 'EEXIST') throw e; }
         exists = true;
       }
-      return { path: file, exists, created };
+      return { path: file, exists, created, warnings: [...(warnings.get(channel) || new Map()).values()] };
     },
 
     /* Signs the channel's Codex out of its account: for a caller holding the user's yes. */
@@ -677,6 +733,16 @@ function create(api) {
         while (threadTiers.size > 500) threadTiers.delete(threadTiers.keys().next().value);
         if (was !== undefined && was !== tier) fire({ what: 'serviceTier', channel: channel || '', threadId: p.threadId, tier: tier === STANDARD_TIER ? null : tier });
       }
+      else if (method === 'configWarning' && p && str(p.summary)) {
+        const ch = channel || '';
+        if (!warnings.has(ch)) warnings.set(ch, new Map());
+        const kept = warnings.get(ch);
+        const key = `${p.summary}\0${str(p.path)}`;
+        kept.delete(key);
+        const r = p.range && typeof p.range === 'object' ? p.range : null;
+        kept.set(key, { summary: p.summary, details: str(p.details) || null, path: str(p.path) || null, range: r });
+        while (kept.size > WARNINGS_KEPT) kept.delete(kept.keys().next().value);
+      }
       else if (method === 'mcpServer/oauthLogin/completed' && p && str(p.name)) {
         fire({ what: 'mcpServers', channel: channel || '', name: p.name, login: { success: p.success === true, error: str(p.error) || null, loginId: str(p.loginId) || null } });
       }
@@ -686,8 +752,9 @@ function create(api) {
         fire({ what: 'mcpServers', channel: channel || '', name: p.name, ...startup });
       }
     },
-    dispose() { listeners.clear(); startups.clear(); threadTiers.clear(); },
+    dispose() { listeners.clear(); startups.clear(); threadTiers.clear(); warnings.clear(); },
   };
 }
 
-module.exports = { create, FEEDBACK_KINDS, skillsOf, sourceOf, pluginWords, serverOf, hookOf, pluginsOf, memoryConfigOf, tiersOf, savedTierOf, mcpEdits, tierKind, speedsAllowed, STANDARD_TIER };
+module.exports = { create, FEEDBACK_KINDS, skillsOf, sourceOf, pluginWords, serverOf, hookOf, pluginsOf, marketplacesOf, memoryConfigOf, tiersOf, savedTierOf, mcpEdits, tierKind,
+  speedsAllowed, STANDARD_TIER };
