@@ -33,7 +33,7 @@ import re
 import time
 
 from plan_common import (OPEN_STATES, STEWARD_NOTICES, TITLE_EVERY, children, listed, model_choice, model_name, open_tail,
-                         read_model, read_title, utc_minute)
+                         past_notices, read_model, read_title, utc_minute)
 from messaging import is_message
 from proc_alive import alive, claude_record_elsewhere
 import agent_states
@@ -264,7 +264,7 @@ def user_said(path, limit=MAX_SAID):
             continue
         if not isinstance(row, dict) or row.get("isSidechain"):
             continue
-        text = prompt_text(row)
+        text = past_notices(prompt_text(row))
         if not text or text.startswith(NOT_TYPED) or is_message(text) or (out and out[-1][1] == text):
             continue
         out.append((str(row.get("timestamp") or "")[:19].replace("T", " "), text))

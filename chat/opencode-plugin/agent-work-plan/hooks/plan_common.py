@@ -879,9 +879,23 @@ PEER_WRAPPER = re.compile(r"\s*(?:%s\s*)?(?:%s\s*)?" % (PEER_LEAD, PEER_TAG))
 PEER_START = re.compile(r"\s*(?:%s|%s)" % (PEER_LEAD, PEER_TAG))
 
 
+# The last line of every notice and hand-off Agent Tower sends (chat/src/notices.js NOTICE_END). Claude Code joins the
+# messages that waited for a turn to end into one, so what follows that line is a message of its own.
+NOTICE_END = ("[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, "
+              "unless it begins as another notice, a handoff or a message from another conversation.]")
+
+
+def past_notices(text):
+    """`text` after its last NOTICE_END, stripped: the message Claude Code joined to the notices before it. `text` itself
+    when it has no NOTICE_END."""
+    return text.rsplit(NOTICE_END, 1)[1].strip() if isinstance(text, str) and NOTICE_END in text else text
+
+
 def steward_notice(prompt):
-    """Whether the text a turn began with starts with one of STEWARD_NOTICES, wrapped or not; quoting one does not count."""
-    return isinstance(prompt, str) and prompt.startswith(STEWARD_NOTICES, PEER_WRAPPER.match(prompt).end())
+    """Whether the text a turn began with starts with one of STEWARD_NOTICES, wrapped or not; quoting one does not count,
+    nor does a notice with a message joined after it (past_notices)."""
+    return (isinstance(prompt, str) and prompt.startswith(STEWARD_NOTICES, PEER_WRAPPER.match(prompt).end())
+            and not (NOTICE_END in prompt and past_notices(prompt)))
 
 
 def peer_message(prompt):

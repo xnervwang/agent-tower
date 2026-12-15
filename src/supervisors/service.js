@@ -37,6 +37,7 @@ const leads = require('./leads');
 const keys = require('./keys');
 const relay = require('./relay');
 const notices = require('./notices');
+const { withEnd } = require('../../chat/src/notices');
 
 /* How long a supervisor no window shows keeps its leads. */
 const DEAD_AFTER_MS = 10 * 60000;
@@ -227,8 +228,8 @@ function create(deps) {
     return r.outcome === 'ticked' ? true : (r.outcome === 'full' && table.manages(table.read(dir), s, key)) || r.reason || false;
   };
 
-  /* The notice text for supervisor `s`. */
-  const notice = (s, text) => Promise.resolve(deps.deliver(s, text)).catch(() => ({ outcome: 'notReceived', reason: 'it could not be delivered' }));
+  /* The notice text for supervisor `s`, or for a conversation `s`, ending with the line that says where it stops. */
+  const notice = (s, text) => Promise.resolve(deps.deliver(s, withEnd(text))).catch(() => ({ outcome: 'notReceived', reason: 'it could not be delivered' }));
   /* A supervisor is told when it takes a conversation over from another lead, or as the user chose; not for the first
      lead a conversation is given. */
   const TOLD_WHY = new Set(['takeover', 'panel', 'handover', 'dead', 'dropped', 'archived']);
