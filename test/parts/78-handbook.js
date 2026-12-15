@@ -46,4 +46,12 @@ module.exports = async ({ eq, root }) => {
     }
   }
   eq(broken, [], 'every relative link in the README, CONTRIBUTING.md and docs/ reaches its file and heading');
+
+  /* Getting started lists a row for each container Agent Tower puts in the bottom panel, and counts them. */
+  const start = fs.readFileSync(path.join(root, 'docs', 'getting-started.md'), 'utf8');
+  const panels = (pkg.contributes.viewsContainers.panel || []).map((c) => c.title);
+  const rows = start.split('\n').filter((l) => l.startsWith('| Bottom panel |'));
+  const words = ['no', 'a tab', 'two tabs', 'three tabs'];
+  eq([rows.length, panels.filter((t) => !rows.some((r) => r.includes(`**${t}**`))), start.includes(`${words[panels.length]} in the bottom panel`)], [panels.length, [], true],
+    'getting started has a row for each tab Agent Tower adds to the bottom panel, and says how many there are');
 };
