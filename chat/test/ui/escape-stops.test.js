@@ -42,7 +42,7 @@ test('the setting goes from package.json through the panel to the page\'s Esc an
     chat.postComposer();
     assert.equal(panel.posted.filter((m) => m.type === 'composer').pop().escapeStops, false);
   } finally { chat.dispose(); }
-  assert.match(PAGE, /stops: composerSet\.escapeStops !== false \}\);/);
+  assert.match(PAGE, /stops: composerSet\.escapeStops !== false,\n\s+request: /);
   assert.match(PAGE, /const escHint = \(\) => \(composerSet\.escapeStops !== false \? ' · Esc stops the turn' : ''\);/);
   const hints = PAGE.match(/to answer[^`'\n]*`/g) || [];
   assert.ok(hints.length >= 2 && hints.every((h) => h === 'to answer${escHint()}`'), `every hint: ${hints.join(' | ')}`);
@@ -58,4 +58,19 @@ test('the context ring stays hidden until more of the window than agentTower.cha
   assert.equal(props['agentTower.chat.contextUsageThreshold'].default, 0);
   assert.match(HOST, /contextThreshold: Math\.max\(0, Math\.min\(100, Number\(cfg\(\)\.get\('contextUsageThreshold'\)\) \|\| 0\)\)/);
   assert.match(PAGE, /ring\.classList\.toggle\('below-threshold', C\.belowThreshold\(ringPct, composerSet\.contextThreshold\)\);/);
+});
+
+test('Esc declines a waiting permission request and cancels a waiting question whether or not it stops the turn', () => {
+  assert.equal(C.escapeAction({ status: 'running', stops: false, request: true }), 'deny');
+  assert.equal(C.escapeAction({ status: 'running', stops: false, ask: true }), 'cancelAsk');
+  assert.equal(C.escapeAction({ status: 'idle', request: true }), 'deny', 'a background agent\'s request after the turn ended');
+  assert.equal(C.escapeAction({ status: 'idle', stops: false, ask: true }), 'cancelAsk');
+  assert.equal(C.escapeAction({ status: 'running', request: true }), 'abort', 'stopping the turn answers it the same way');
+  assert.equal(C.escapeAction({ status: 'running', stops: false, request: true, menu: true }), 'closeMenu', 'an open list first');
+  assert.match(PAGE, /request: !!waiting, ask: !!asked \}\);/);
+  assert.match(PAGE, /else if \(act === 'deny'\) \{ e\.preventDefault\(\); answer\(waiting, 'deny'\); \}/);
+  assert.match(PAGE, /else if \(act === 'cancelAsk'\) \{ e\.preventDefault\(\); answerAsk\(asked, false\); \}/);
+  assert.match(PAGE, /if \(no && NEW_LOOK\) no\.dataset\.esc = 'Esc';/, 'No names Esc with the setting off too');
+  const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));
+  assert.match(props['agentTower.chat.escapeStops'].description, /declines permission requests and questions/);
 });

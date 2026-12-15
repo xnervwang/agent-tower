@@ -339,12 +339,16 @@
   /* What Esc does: close the open box, else close the list, else close the list of your messages, else stop a
      running turn. Null when there is nothing to do. */
   /* `stops` false (agentTower.chat.escapeStops off): Esc only closes, as Claude Code's panel with
-     claudeCode.escapeStopsClaude off; the Stop button stops the turn. */
-  function escapeAction({ box = false, menu = false, outline = false, status = 'idle', stops = true } = {}) {
+     claudeCode.escapeStopsClaude off; the Stop button stops the turn. Either way, as on that panel, Esc declines a
+     permission request waiting for an answer (`request`) and cancels a question waiting above the message box (`ask`);
+     while the turn runs and Esc stops it, stopping it answers them the same way. */
+  function escapeAction({ box = false, menu = false, outline = false, status = 'idle', stops = true, request = false, ask = false } = {}) {
     if (box) return 'closeBox';
     if (menu) return 'closeMenu';
     if (outline) return 'closeOutline';
-    return stops !== false && status && status !== 'idle' ? 'abort' : null;
+    const running = !!status && status !== 'idle';
+    if ((request || ask) && !(stops !== false && running)) return request ? 'deny' : 'cancelAsk';
+    return stops !== false && running ? 'abort' : null;
   }
 
   /* The chime for a change from head `was` to `now` ({ status, pending, waitingFor }): 'permission' or 'question' for a
