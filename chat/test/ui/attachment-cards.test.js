@@ -157,6 +157,9 @@ test('a file your words name with an @ has no card of its own; the editor\'s fil
   assert.deepEqual(P.cardsBesideWords(list, '@expenses/report.py and @src/app.js#L3-9 please').map((a) => a.name), ['image 1', 'app.js', 'app.js:20-22', 'other.py']);
   assert.deepEqual(P.cardsBesideWords(list, '@src/app.js#L20-22').map((a) => a.name), ['image 1', 'report.py', 'app.js', 'app.js', 'other.py'], "OpenCode's name:from-to");
   assert.deepEqual(P.cardsBesideWords(list, 'no mentions'), list);
+  const claudes = [{ kind: 'selection', name: 'app.js', path: '/w/demo/src/app.js' }, { kind: 'file', name: 'app.js', path: '/w/demo/src/app.js' }];
+  assert.deepEqual(P.cardsBesideWords(claudes, 'see @src/app.js#L3-9'), [claudes[1]], "Claude's selection, which comes without its lines, is the mention with lines; the file is not");
+  assert.deepEqual(P.cardsBesideWords(claudes, 'see @src/app.js'), [claudes[0]], 'and the mention without lines is the file');
   assert.deepEqual(P.cardsBesideWords([{ kind: 'file', name: 'a.py', path: 'C:\\w\\a.py' }], '@a.py'), [], 'a Windows path');
 });
 

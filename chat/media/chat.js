@@ -1293,7 +1293,8 @@
       if (!a || (a.kind !== 'file' && a.kind !== 'selection') || a.opened === true) return true;
       const p = String(a.path || '').replace(/\\/g, '/').replace(/\/+$/, '');
       const from = a.kind === 'selection' ? Number(a.startLine) || Number((/:(\d+)(?:-\d+)?$/.exec(String(a.name || '')) || [])[1]) || 0 : 0;
-      return !p || !said.some((m) => (p === m.path || p.endsWith(`/${m.path}`)) && m.line === from);
+      /* Claude gives a selection that went with a message without its lines: any mention of its file with lines names it. */
+      return !p || !said.some((m) => (p === m.path || p.endsWith(`/${m.path}`)) && (a.kind === 'file' ? !m.line : m.line > 0 && (!from || m.line === from)));
     });
   }
 
