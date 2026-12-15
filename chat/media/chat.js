@@ -2202,7 +2202,8 @@
     return a;
   }
   /* Links the paths in `target` that are files: inline code that is just a path, a web link markdown-it guessed from a
-     file name (README.md), and paths in the text. Code blocks and other links stay as they are. */
+     file name (README.md), and paths in the text. Code blocks and other links stay as they are, and so does the box an
+     image that is not shown leaves (imageNote), whose path stays dimmed as Claude Code Plus draws it. */
   function linkFiles(target) {
     if (!P) return;
     for (const code of [...target.querySelectorAll('code')]) {
@@ -2225,7 +2226,7 @@
     /* Codex's page makes no link of a path in the reply's words. */
     if (CM) return;
     const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT,
-      { acceptNode: (n) => (n.parentElement && n.parentElement.closest('a, pre, code') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      { acceptNode: (n) => (n.parentElement && n.parentElement.closest('a, pre, code, .image-missing') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
     const texts = [];
     for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n);
     for (const node of texts) {
