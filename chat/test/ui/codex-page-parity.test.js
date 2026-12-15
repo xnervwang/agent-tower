@@ -67,3 +67,19 @@ test("on a Codex page your messages have Copy message, its icon alone, which cop
   assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: \(entry\.item && entry\.item\.text\) \|\| '' \}\);\n\s*copyWords\('Copied'\);/);
   assert.match(PAGE, /actions\.append\(entry\.copyMsgBtn, entry\.editBtn, entry\.forkBtn, entry\.rewindBtn, entry\.menuBtn\);/, 'before Edit message, as there');
 });
+
+test("a subagent's view keeps each change of its state as an event of its own, for a Codex page to draw a row per event as Codex's page does", () => {
+  const vm = require('../../src/ui/view-model');
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  s = vm.reduceAll([
+    { type: 'turnStart', turnId: 't1', at: 1 },
+    { type: 'subagent', childId: 'th_1', title: 'Verify totals', status: 'running', at: 2 },
+    { type: 'subagent', childId: 'th_1', title: 'Verify totals', status: 'running', at: 3, event: { type: 'text', delta: 'checking' } },
+    { type: 'subagent', childId: 'th_1', title: '', status: 'done', at: 4 },
+  ], s, 10);
+  const card = vm.toView(s).items.find((i) => i.kind === 'subagent');
+  assert.deepEqual(card.events, [{ status: 'running', at: 2 }, { status: 'done', at: 4 }], 'a start and an end, not the step between');
+  let many = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  for (let i = 0; i < 30; i++) many = vm.reduce(many, { type: 'subagent', childId: 'th_2', title: 'Loop', status: i % 2 ? 'done' : 'running', at: i + 1 }, 100);
+  assert.equal(vm.toView(many).items.find((i) => i.kind === 'subagent').events.length, 20, 'the latest 20');
+});
