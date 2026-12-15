@@ -141,7 +141,6 @@ const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-act
 const autoEditing = require('./src/host/auto-edit');
 const detaching = require('./src/host/detached');
 const agentStop = require('./src/host/agent-stop');
-const loadTabs = require('./src/shared/load-tabs');
 const fs = require('fs');
 const childProcess = require('child_process');
 const { createSessionIndex } = require('./src/opencode/session-index');
@@ -1630,7 +1629,6 @@ function start(context, log, gate, channel, core) {
    * where they check it, since it replaces the page the other steps hold.
    */
   let retitling = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
-  let loadingTabs = false;
   const renaming = new Set();
   const tabsShowPanelTitles = () => {
     const [major, minor] = String(vscode.version || '').split('.').map(Number);
@@ -1640,7 +1638,7 @@ function start(context, log, gate, channel, core) {
     const title = titleOf(id);
     const tab = chatTabs(id).find((t) => t.isActive && t.group.isActive);
     const s = manager.snapshot(id);
-    if (!retitling || loadingTabs || renaming.has(id) || !title || !tab || !s || s.activity === 'working' || s.activity === 'waiting') return;
+    if (!retitling || renaming.has(id) || !title || !tab || !s || s.activity === 'working' || s.activity === 'waiting') return;
     if (ap.nameOfUri(tab.input.uri) === ap.tabName(title)) return;
     const chat = [...chats].find((c) => c.conversation && c.conversation.id === id);
     if (chat && tabsShowPanelTitles() && Math.max(s.lastUserAt || 0, s.lastReplyAt || 0) >= (chat.builtAt || 0)) return;
@@ -1664,41 +1662,6 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.window.tabGroups.onDidChangeTabs((e) => {
     for (const t of (e && e.changed) || []) if (ap.isChatTab(t) && t.isActive) retitleSoon(ap.sessionOfUri(t.input.uri));
   }));
-
-  /*
-   * agentTower.chat.loadRestoredTabs: each chat tab VS Code restored behind another is shown for a moment, which
-   * builds its page and opens its conversation (src/shared/load-tabs.js), a few seconds after the start so that the
-   * window has settled. The tabs are not opened again under their titles meanwhile: that would move them under the
-   * positions the loading goes through. With the setting off, only the tabs whose conversations have messages kept
-   * from a window that closed (src/host/unsent.js) are loaded: those messages go once the page is built, and would
-   * otherwise wait for a click, and after ten minutes not go at all.
-   */
-  async function loadRestored() {
-    const all = vscode.workspace.getConfiguration(brand.prefix).get('loadRestoredTabs', false) === true;
-    /* Also those with a reply nobody had looked at, so that their tabs carry the envelope again. */
-    const waiting = (t) => ap.isChatTab(t) && (unsent.has(ap.sessionOfUri(t.input.uri)) || unseenRecord.has(ap.sessionOfUri(t.input.uri)));
-    if (!all && !vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => !t.isActive && waiting(t)))) return 0;
-    loadingTabs = true;
-    let n = 0;
-    try {
-      n = await loadTabs.loadAll({ groups: vscode.window.tabGroups.all, front: vscode.window.tabGroups.activeTabGroup, isTab: all ? ap.isChatTab : waiting,
-        exec: (...a) => vscode.commands.executeCommand(...a), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) });
-    } finally {
-      loadingTabs = false;
-    }
-    /* While the tabs were brought forward none counted as seen; the one in front now is. */
-    const front = activeTab();
-    if (n && ap.isChatTab(front) && vscode.window.state.focused) manager.seen(ap.sessionOfUri(front.input.uri));
-    if (n) log(`loaded ${n} restored chat tab(s) that were behind another tab${all ? '' : ', for the messages queued in them or a reply not yet read'}`);
-    return n;
-  }
-  /* Settles once that loading has run, for the window tests (startTabs below). */
-  let restoredLoaded = null;
-  const loadedAtStart = new Promise((r) => { restoredLoaded = r; });
-  const loadTimer = setTimeout(() => {
-    loadRestored().catch((e) => log(`loading the restored chat tabs failed: ${(e && e.message) || e}`)).finally(restoredLoaded);
-  }, 8000);
-  subs.push({ dispose: () => clearTimeout(loadTimer) });
 
   /*
    * Replaces a tab restored after a reload whose conversation its program never kept (an engine's notKept error, which
@@ -1887,8 +1850,6 @@ function start(context, log, gate, channel, core) {
       if (left.length) setImmediate(() => { if (manager.has(id)) resendUnsent(id, left); });
     },
     focus: (id) => { if (link) link.focus(id); },
-    /* A tab the loading of restored tabs brings forward for a moment is not looked at. */
-    loading: () => loadingTabs,
     busy: (id) => takeOver(id),
     ownWindow: (id) => locks.ownWindow(id),
     heldPage: (panel, held) => showHeld(panel, held),
@@ -2799,10 +2760,9 @@ function start(context, log, gate, channel, core) {
       /* For tests: the program the sign-in terminal runs in place of the OpenCode found ('' to run that one), and how many
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
-      loadRestored: () => loadRestored(),
-      /* Resolves true once the two things this window does to its chat tabs a moment after it starts are done: the tabs
-         VS Code did not restore are open again, and the restored tabs that wait for a load were loaded. */
-      startTabs: () => Promise.all([reopenedAtStart, loadedAtStart]).then(() => true),
+      /* Resolves true once what this window does to its chat tabs a moment after it starts is done: the tabs VS Code did
+         not restore are open again. */
+      startTabs: () => reopenedAtStart.then(() => true),
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
       /* The same for the OpenCode source: Agent Tower's own window tests give its id to a stand-in OpenCode
          source. The plan bar, the links and the rest attached at the first registration stay attached. */

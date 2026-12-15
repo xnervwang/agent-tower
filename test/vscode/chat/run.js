@@ -2710,6 +2710,11 @@ async function main() {
       const behind = (labelsAfter || []).filter((t) => !t.active);
       check(behind.length > 0 && behind.every((t) => { const b = (labelsBefore || []).find((x) => x.id === t.id); return !!b && t.label === b.label && !t.label.includes(t.id); }),
         "after a reload a chat tab behind another keeps its conversation's title, not its id, before it is shown", { before: labelsBefore, after: labelsAfter });
+      /* Nor is it brought to the front by itself: well after the start, the tabs behind another still have no page. */
+      await sleep(10000);
+      const pagesLater = (await ext('return api.test.chatPages();')) || [];
+      check(behind.length > 0 && behind.every((t) => !pagesLater.includes(t.id)),
+        'ten seconds after a reload a chat tab behind another still has no page: it builds one once it is clicked', { behind: behind.map((t) => t.id), pages: pagesLater });
       const back = await until(() => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").map((t) => "agenttowerchat-session:/" + t.input.uri.path.split("/")[1]);`), 30000);
       check(Array.isArray(back) && back.includes(`agenttowerchat-session:/${sessionId}`), 'after a reload the chat tab is back for the same conversation', back);
       const again = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
@@ -2757,27 +2762,6 @@ async function main() {
       await shot('07-after-reload', { features: ['reload', 'restored history'],
         expect: 'After the reload the editor area is split in two again. On the left, two chat tabs; the one in front shows the same conversation as before: its messages, the tool rows on the line down the left and its last reply. A question answered before the reload, where it is in view, is the same card as before: "Question" with the question in grey, "Answered: …" and its framed form with the choice checked, and no plain "question" tool row. On the right, a third chat tab with "Reply with only the word charlie." and the reply "charlie".',
         part: '#workbench\\.parts\\.editor' });
-      /* With agentTower.chat.loadRestoredTabs on, a reload also loads the chat tab behind the first one, a few seconds
-         after the start, and the first is in front again afterwards. */
-      if (reloadTabs[1]) {
-        const setLoad = (v) => setting('agentTower.chat.loadRestoredTabs', v);
-        const behindId = reloadTabs[1].id;
-        await setLoad(true);
-        await w.reload();
-        await until(() => ext('return !!(api && api.test);'), 60000);
-        const early = ((await ext('return api.test.chatPages();')) || []).includes(behindId);
-        const loaded = await until(async () => { const l = (await ext('return api.test.chatPages();')) || []; return l.includes(behindId) ? l : null; }, 40000, 500);
-        /* The tab's page is built when the tab comes to the front, before loadRestoredTabs brings the first tab back. */
-        let front = null;
-        await until(async () => {
-          front = await call(`const g = vscode.window.tabGroups.all.find((x) => x.viewColumn === 1); const t = g && g.activeTab;
-            return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : null;`);
-          return front === sessionId || null;
-        }, 10000, 300);
-        check(!!loaded && front === sessionId,
-          'with agentTower.chat.loadRestoredTabs on, a reload loads the chat tab behind another without a click, and the first tab is back in front', { early, loaded, front });
-        await setLoad(false);
-      }
       // 7b. Messages delivered while a turn runs wait behind it: a supervisor's for the user, one from another
       // conversation and a hand-off. A reload stops the turn; once the window is back, each is sent once, in the order
       // delivered, and gets its own answer. Fake backend only: its turn runs until it is stopped.

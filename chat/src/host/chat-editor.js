@@ -69,8 +69,6 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *   show(panel, entry)       puts the chat page into `panel` for the open conversation `entry`; returns something with
  *                            dispose(), or nothing
  *   focus(sessionId)         the panel came to the front
- *   loading()                optional: true while restored tabs are brought forward one after another to build their
- *                            pages; a tab in front meanwhile is not taken as looked at
  *   busy(sessionId, pid)     another window runs it: offer to take it over; resolves true when this window may now
  *                            open it
  *   ownWindow(sessionId)     optional: the holder is this window's own host from before a reload, which busy takes
@@ -174,9 +172,7 @@ class ChatEditorProvider {
     }
     const front = () => {
       if (!panel.active) return;
-      let loading = false;
-      try { loading = !!(this.deps.loading && this.deps.loading()); } catch (_) { loading = false; }
-      if (!loading) manager.seen(id);
+      manager.seen(id);
       try { this.deps.focus(id); } catch (_) { /* nobody listening */ }
     };
     let icon;

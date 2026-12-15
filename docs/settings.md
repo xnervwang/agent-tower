@@ -93,7 +93,6 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.reopenDroppedTabs` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.commentCodeLens` | `true` | [Chat pages](chat.md#settings) |
-| `agentTower.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.runInBackground` | `true` | [Chat pages](chat.md#conversations-in-the-background) |
 | `agentTower.chat.pinPrompt` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | [Chat pages](chat.md#settings) |
