@@ -3538,6 +3538,12 @@ body.vscode-high-contrast .input-marks .mention {
   padding: 5px;
   border-top: 0.5px solid var(--rule);
 }
+/* Claude Code's panel draws no line between the text and the row of buttons under it, the row starting where the
+   text's own space ends. */
+body:not([data-agent="Codex"]) #tools {
+  padding-top: 0;
+  border-top: none;
+}
 #tools .spacer {
   flex: 1 1 auto;
 }
@@ -3624,6 +3630,14 @@ button.pill:hover, .pill:hover {
 }
 .model-pill {
   max-width: 260px;
+}
+/* The model's name as plain words on the box, as Claude Code's panel writes it; a fill only under the pointer. */
+body:not([data-agent="Codex"]) .model-pill {
+  padding: 0 4px;
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .model-pill:hover {
+  background: var(--pill-hover);
 }
 /* The model button is styled like the drop-down lists beside it in the pill. */
 #model {
