@@ -925,9 +925,9 @@
       return modelHover(CH.sliderOf({ set, model: H.model, effort: H.effort, picked: H.picked || H.explicit === true }).kind !== 'default');
     });
     hover(ideBtn, () => CH.IDE_HOVER);
-    /* Ctrl+Shift+M opens the model's box, as on Codex's page. */
+    /* Ctrl+Shift+M opens the model's box, as on Codex's page: Ctrl itself, also on a Mac (codex-chrome.js modelKey). */
     document.addEventListener('keydown', (e) => {
-      if (!H.codex || modelBtn.hidden || !e.key || e.key.toLowerCase() !== 'm' || !e.shiftKey || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (!H.codex || modelBtn.hidden || !CH.modelKey(e)) return;
       e.preventDefault();
       openModel();
     });

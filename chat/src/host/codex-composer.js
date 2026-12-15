@@ -23,6 +23,9 @@
  *                again each time the conversation's model changes
  *   /approve     while the conversation has actions automatic review denied (deniedReviews), the list of them; the one
  *                picked is approved for one retry (approveDenied)
+ *   Reasoning    the slash menu's row of the efforts, as Codex's composer lists it where the model provider takes an
+ *                OpenAI sign-in and it is not Copilot's (the engine's authState), whose list the page draws; the page
+ *                then has Codex's Model row too (media/codex-chrome.js)
  *   approvals    Open link of a server's Action required card opens its https page in the browser; Keep manual
  *                approvals on the suggestion of Approve for me is kept in the extension's global state, for every
  *                conversation
@@ -50,11 +53,16 @@ const FEEDBACK_KINDS = Object.freeze([
 ]);
 const SEND = 'Send to OpenAI';
 /* The page's own command names, which a speed does not take. */
-const TAKEN = new Set(['new', 'history', 'rename', 'fork', 'archive', 'goal', 'mcp', 'settings', 'status', 'feedback', 'persistent', 'compact', 'approve']);
+const TAKEN = new Set(['new', 'history', 'rename', 'fork', 'archive', 'goal', 'mcp', 'settings', 'status', 'feedback', 'persistent', 'compact', 'approve', 'model', 'reasoning']);
 const PERSISTENT = Object.freeze({ name: 'persistent', description: 'Persistent mode: keep working on long-running tasks', icon: 'sync' });
 /* /approve, as Codex's composer offers it while the conversation has an action automatic review denied. */
 const APPROVE = Object.freeze({ name: 'approve', description: 'Approve a recent auto-review denial', icon: 'shield' });
 const DENIALS_MAX = 20;
+/* Reasoning, as Codex's composer offers it; the page words its description with the effort in use. */
+const REASONING = Object.freeze({ name: 'reasoning', description: 'Change the reasoning effort', icon: 'lightbulb' });
+/* Whether Codex's composer lists Model and Reasoning for the sign-in authState() gives: a model provider that takes an
+   OpenAI sign-in (requiresAuth), and not Copilot's. */
+const takesModelRows = (auth) => !!auth && auth.requiresAuth === true && auth.authMethod !== 'copilot';
 
 /* The denied actions the page lists for /approve, from the conversation's deniedReviews(), the most recent first. */
 function denialsForPage(list) {
@@ -179,7 +187,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   let disposed = false;
   /* The header's Copy deeplink and Keyboard shortcuts, the "+" menu's Files and folders, the slash menu's MCP
      submenu (src/host/codex-chrome.js). */
-  const chrome = createCodexChrome({ conversation, engine, post: say, vscode, log });
+  const chrome = createCodexChrome({ conversation, engine, post: say, vscode, log, memo, tiers: () => speedsForPage(speeds) });
   /* The prompt to reconnect an MCP server whose sign-in expired (src/host/codex-mcp-reauth.js). */
   const reauth = createCodexMcpReauth({ conversation, engine, post: say, vscode, log });
   const nudgeOff = () => !!(memo && typeof memo.get === 'function' && memo.get(NUDGE_OFF_KEY, false) === true);
@@ -207,7 +215,11 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   let persistent = [];
   let reading = null;
   let again = false;
-  const commandsKey = () => JSON.stringify([speedCommands(speeds), persistent.length > 0]);
+  const commandsKey = () => JSON.stringify([speedCommands(speeds), persistent.length > 0, modelRows()]);
+  /* Whether the page lists Reasoning (and Codex's Model): from the sign-in as Codex last reported it, read with the
+     speeds (readOffers). */
+  let auth = null;
+  const modelRows = () => takesModelRows(auth);
   async function readOffers() {
     if (disposed) return;
     if (reading) { again = true; return; }
@@ -216,6 +228,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     const before = commandsKey();
     reading = (async () => {
       const o = { sessionId: sid() };
+      if (typeof e.authState === 'function') auth = await e.authState(o).catch((err) => { log(`sign-in of ${sid()}: ${messageOf(err)}`); return null; });
       if (typeof e.serviceTiers === 'function') speeds = await e.serviceTiers(o).catch((err) => { log(`speeds of ${sid()}: ${messageOf(err)}`); return null; });
       if (typeof e.persistentModels === 'function') {
         const r = await e.persistentModels(o).catch(() => null);
@@ -410,10 +423,13 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       list.push(...speedCommands(speeds));
       if (persistent.length && typeof conversation.usePersistent === 'function') list.push({ ...PERSISTENT });
       if (denials.length && typeof conversation.approveDenied === 'function') list.push({ ...APPROVE });
+      if (modelRows()) list.push({ ...REASONING });
       return list;
     },
-    runs: (name) => name === 'status' || name === 'feedback' || name === PERSISTENT.name || name === APPROVE.name || speedCommands(speeds).some((c) => c.name === name),
+    /* Reasoning's list is the page's: the host has nothing to run for it. */
+    runs: (name) => name === 'status' || name === 'feedback' || name === PERSISTENT.name || name === APPROVE.name || name === REASONING.name || speedCommands(speeds).some((c) => c.name === name),
     run(name) {
+      if (name === REASONING.name) return undefined;
       if (name === 'status') return showStatus();
       if (name === APPROVE.name) return showDenials();
       if (name === 'feedback') return openFeedback();
@@ -490,4 +506,4 @@ function mentionsOf(list) {
 }
 
 module.exports = { createCodexComposer, skillsForPage, pluginsForPage, statusForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
-  speedsForPage, upgradeForPage, denialsForPage, FEEDBACK_KINDS, SEND, PERSISTENT, APPROVE, NUDGE_OFF_KEY };
+  speedsForPage, upgradeForPage, denialsForPage, takesModelRows, FEEDBACK_KINDS, SEND, PERSISTENT, APPROVE, REASONING, NUDGE_OFF_KEY };

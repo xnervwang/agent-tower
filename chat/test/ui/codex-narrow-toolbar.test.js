@@ -53,7 +53,7 @@ test('the home page puts each button\'s icon before its words, keeps the boxes\'
   assert.match(own, /hover\(modeBtn, \(\) => MODE_HOVER\);/);
   assert.match(own, /return modelHover\(CH\.sliderOf\(\{ set, model: H\.model, effort: H\.effort, picked: H\.picked \|\| H\.explicit === true \}\)\.kind !== 'default'\);/);
   assert.match(own, /hover\(ideBtn, \(\) => CH\.IDE_HOVER\);/);
-  assert.match(own, /e\.key\.toLowerCase\(\) !== 'm' \|\| !e\.shiftKey \|\| !\(e\.ctrlKey \|\| e\.metaKey\) \|\| e\.altKey\) return;\n\s+e\.preventDefault\(\);\n\s+openModel\(\);/);
+  assert.match(own, /if \(!H\.codex \|\| modelBtn\.hidden \|\| !CH\.modelKey\(e\)\) return;\n\s+e\.preventDefault\(\);\n\s+openModel\(\);/);
 });
 
 test('a conversation\'s page shows only the icons at the widths where Codex\'s composer does', () => {
@@ -68,8 +68,8 @@ test('a conversation\'s page shows only the icons at the widths where Codex\'s c
   assert.match(both, /body\.cx-chrome #model \.model-name, body\.cx-chrome #model \.model-effort, body\.cx-chrome #ideCtx > span:not\(\.codicon\) \{\n\s+display: none;/);
   assert.match(css, /body\.cx-chrome \.cx-mode \.codicon, body\.cx-chrome #model \.cx-model-ico \{\n\s+display: none;/, 'the icons only on a narrow page');
   const own = read('media', 'codex-chrome.js');
-  assert.match(own, /modeBtn\.replaceChildren\(icon\(MODE_ICONS\[now \? now\.value : ''\] \|\| 'circle-outline'\), el\('span', 'cx-mode-words', word\)\);/);
-  assert.match(own, /tip\(modeBtn, MODE_HOVER\);/);
+  assert.match(own, /modeBtn\.replaceChildren\(icon\(MODE_ICONS\[now \? now\.value : ''\] \|\| KIND_ICONS\[kind\] \|\| 'circle-outline'\), el\('span', 'cx-mode-words', word\)\);/);
+  assert.match(own, /tip\(modeBtn, \(\) => \(modeSel && autoCustom\(modeSel\.value\) \? MODE_HOVER_AUTO : MODE_HOVER\)\);/);
   assert.match(own, /if \(!btn\.querySelector\('\.cx-model-ico'\)\) \{ const ico = icon\('dashboard'\); ico\.classList\.add\('cx-model-ico'\); btn\.prepend\(ico\); \}\n\s+btn\.removeAttribute\('title'\);/,
     'the pill\'s icon, and Codex\'s hover in place of the title');
   assert.match(own, /if \(\$\('model'\)\) tip\(\$\('model'\), modelTip\);/);

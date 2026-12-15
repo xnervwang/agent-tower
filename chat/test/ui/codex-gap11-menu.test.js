@@ -574,7 +574,7 @@ test('a conversation opens while Codex lists its models, and has its efforts onc
 
 test('a hover box shows at once for the focus come from the keys, and describes its control while it shows, as Codex\'s', () => {
   const own = read('media', 'codex-chrome.js');
-  assert.match(own, /target\.addEventListener\('focus', \(\) => \{\n\s+let keys = false;\n\s+try \{ keys = target\.matches\(':focus-visible'\); \} catch \(_\) \{ keys = false; \}\n\s+if \(keys\) showTip\(target, lines\);/);
+  assert.match(own, /target\.addEventListener\('focus', \(\) => \{\n\s+let keys = false;\n\s+try \{ keys = target\.matches\(':focus-visible'\); \} catch \(_\) \{ keys = false; \}\n\s+if \(keys\) showTip\(target, lines, opts\);/);
   assert.match(own, /if \(!target\.hasAttribute\('aria-describedby'\)\) \{ target\.dataset\.cxTipId = tipBox\.id; target\.setAttribute\('aria-describedby', tipBox\.id\); \}/);
   assert.match(own, /if \(tipFor && tipFor\.getAttribute\('aria-describedby'\) === tipFor\.dataset\.cxTipId\) tipFor\.removeAttribute\('aria-describedby'\);/, 'and no more once it goes');
   const home = read('media', 'codex-home.js');

@@ -29,10 +29,10 @@ test('the Plan toggle follows the collaborationMode option, and a click flips it
   const off = T.planToggle([PLAN('default')]);
   const on = T.planToggle([PLAN('plan')]);
   assert.deepEqual([off.shown, off.on, on.shown, on.on], [true, false, true, true]);
-  assert.match(off.title, /^Turn on plan mode/);
-  assert.match(on.title, /^Plan mode is on/);
+  assert.equal(off.title, 'Turn plan mode on');
+  assert.equal(on.title, 'Turn plan mode off', 'Codex\'s hover on the switch, which shows while plan mode is on');
   assert.deepEqual([T.planToggleValue([PLAN('default')]), T.planToggleValue([PLAN('plan')]), T.planToggleValue([])], ['plan', 'default', '']);
-  assert.equal(T.PLAN_PLACEHOLDER, 'Describe your task to generate a plan…');
+  assert.equal(T.PLAN_PLACEHOLDER, 'Describe your task to generate a plan...');
 });
 
 test('Implement this plan? asks about a finished plan after your last message, idle and in plan mode, once', () => {
