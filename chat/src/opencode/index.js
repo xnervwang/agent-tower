@@ -86,6 +86,12 @@ const OWN_AFTER_TEXT_MS = 4000;
  * process is restarted (see restartIfIdle).
  */
 const STOP_WAIT_MS = 10000;
+/*
+ * How long a process that answered a prompt as cancelled, with nobody having stopped the turn and before it sent
+ * anything for it, is given to exit: 2.4.1 answers so on its way out after SIGTERM (0.1 to 0.3 s before it exits,
+ * measured), and the message then goes to the next process (runOne).
+ */
+const EXIT_WAIT_MS = 3000;
 const KINDS_KEPT = 5000;
 /* How long a choice OpenCode 1 has not recorded is kept (opencode-choices.json). */
 const CHOICES_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
@@ -223,6 +229,7 @@ function bedrockHelp(major) {
  *   exportWaitMs   overrides EXPORT_WAIT_MS
  *   ownQuietMs, ownAfterTextMs   override OWN_QUIET_MS and OWN_AFTER_TEXT_MS
  *   stopWaitMs     overrides STOP_WAIT_MS
+ *   exitWaitMs     overrides EXIT_WAIT_MS
  *   spawn          what starts `opencode acp`, in place of child_process.spawn (the conversation host's runners)
  *   baseEnv()      the environment OpenCode starts from, in place of the extension host's own
  *   findOpenCode, startAcp, execFile, isAlive(pid)   test seams
@@ -237,6 +244,7 @@ function createOpenCode(opts = {}) {
   const ownQuietMs = opts.ownQuietMs > 0 ? opts.ownQuietMs : OWN_QUIET_MS;
   const ownAfterTextMs = opts.ownAfterTextMs > 0 ? opts.ownAfterTextMs : OWN_AFTER_TEXT_MS;
   const stopWaitMs = opts.stopWaitMs > 0 ? opts.stopWaitMs : STOP_WAIT_MS;
+  const exitWaitMs = opts.exitWaitMs > 0 ? opts.exitWaitMs : EXIT_WAIT_MS;
   const find = opts.findOpenCode || server.findOpenCode;
   const start = opts.startAcp || server.startAcp;
   const execFile = opts.execFile || childProcess.execFile;
@@ -564,8 +572,10 @@ function createOpenCode(opts = {}) {
     if (settings.disabledProviders.length) config = { ...(config && typeof config === 'object' ? config : {}), disabled_providers: settings.disabledProviders };
     const started = start({ bin: found.path, version: found.version, env: settings.env, permissions: settings.permissions, config, cwd: fs.existsSync(root) ? root : undefined,
       baseEnv: baseEnv(), spawn: opts.spawn });
-    const conn = createConnection(started.child, { log, onRequest, onNotification, onExit: (info) => onExit(g, info) });
-    const p = { gen: g, conn, child: started.child, stderrTail: started.stderrTail, found, info: null, ready: null };
+    let exited;
+    const gone = new Promise((r) => { exited = r; });
+    const conn = createConnection(started.child, { log, onRequest, onNotification, onExit: (info) => { exited(); onExit(g, info); } });
+    const p = { gen: g, conn, child: started.child, stderrTail: started.stderrTail, found, info: null, ready: null, gone };
     p.ready = conn.request('initialize', {
       protocolVersion: PROTOCOL_VERSION,
       /* Child updates also keep a subagent's output out of its parent's stream, where 2.x puts it otherwise. */
@@ -610,6 +620,25 @@ function createOpenCode(opts = {}) {
 
   const caps = (p) => (p && p.info && p.info.capabilities) || {};
   const sessionCaps = (p) => caps(p).sessionCapabilities || {};
+
+  /*
+   * Whether process `p` went away under a prompt it had sent nothing for, given the prompt's `result` or `error`: its
+   * connection closed (it exited, or could not be written to and then exits), or it answered as cancelled, or that its
+   * server is gone, and exited within exitWaitMs, as 2.4.1 does on its way out after SIGTERM.
+   */
+  async function wentAway(p, result, error) {
+    if (!p || !p.conn) return false;
+    const going = error ? p.conn.closed || error.code === -32000 || /server is unavailable/i.test(String(error.message || ''))
+      : !!result && result.stopReason === 'cancelled';
+    if (!going) return false;
+    if (p.conn.closed) return true;
+    if (!p.gone) return false;
+    let t = null;
+    const late = new Promise((r) => { t = setTimeout(() => r(false), exitWaitMs); if (t.unref) t.unref(); });
+    const gone = await Promise.race([p.gone.then(() => true), late]);
+    clearTimeout(t);
+    return gone;
+  }
 
   /* ---------- subcommands ---------- */
 
@@ -1052,21 +1081,41 @@ function createOpenCode(opts = {}) {
       } catch (e) { log(`choosing the effort ${want} again for ${id} failed: ${e.message}`); }
     }
 
-    /* A process started after this conversation was opened has not seen it: load it there without replaying. */
-    async function ensureLoaded(p) {
+    /* A process started after this conversation was opened has not seen it: load it there without replaying. With
+       `item`, a message the last process went away under, item.recorded says whether the replay ends with it
+       unanswered, which says that process recorded it. */
+    async function ensureLoaded(p, item) {
       if (h.loadedGen === p.gen) return;
       let current = '';
-      h.replay = { mapper: null, events: null };
+      h.replay = { mapper: null, events: null, last: item ? { seen: false, mid: '', text: '', answered: false } : null };
       try {
         const r = await p.conn.request('session/load', { sessionId: id, cwd: h.cwd, mcpServers: [] }, { timeoutMs: 120000 });
         current = noteModels(r && r.configOptions, false);
         noteConfig(r && r.configOptions);
+        const last = h.replay.last;
+        const flat = (s) => String(s || '').replace(/\s+/g, '');
+        if (item && last) item.recorded = !!flat(item.text) && last.seen && !last.answered && flat(last.text).startsWith(flat(item.text));
       } finally {
         h.replay = null;
       }
       h.loadedGen = p.gen;
       /* Not for the model OpenCode already has: setting it again resets the effort (see effortChoice). */
       h.modelGen = current && current === h.model ? p.gen : 0;
+    }
+
+    /* The replay's last user message, and whether the agent said anything after it (ensureLoaded). A user chunk of a
+       plugin's, for the model only, is not one. */
+    function noteReplayed(last, u) {
+      const k = u && u.sessionUpdate;
+      if (k === 'user_message_chunk') {
+        const c = u.content;
+        const text = c && c.type === 'text' ? String(c.text || '') : '';
+        const audience = c && c.annotations && c.annotations.audience;
+        if (!text || /^\s*<system-update>/.test(text) || (Array.isArray(audience) && audience.length && !audience.includes('user'))) return;
+        const mid = typeof u.messageId === 'string' ? u.messageId : '';
+        if (!last.seen || (mid ? mid !== last.mid : last.answered)) Object.assign(last, { seen: true, mid, text: '', answered: false });
+        last.text += text;
+      } else if (k === 'agent_message_chunk' || k === 'agent_thought_chunk' || k === 'tool_call') last.answered = true;
     }
 
     async function refreshTitle(p) {
@@ -1102,32 +1151,52 @@ function createOpenCode(opts = {}) {
       let p = null;
       let result;
       let error;
+      /* OpenCode's word for a process that went before it took the message (view-model.js OPENCODE_EXIT). */
+      const stopped = () => ({ message: 'OpenCode stopped', code: -32000 });
       try {
-        p = await ensure();
-        if (p.stuck && p.stuck.ids.has(id)) {
-          /* This process did not stop the conversation's last turn: the message goes to the one that replaces it. */
-          item.waiting = true;
-          await Promise.race([p.stuck.done, item.givenUp]);
+        /* A process that went away under the prompt before it began on it, as one on its way out after SIGTERM does,
+           did not take the message: it goes to the next process in this same turn, once, unless the next one's replay
+           says the last one recorded it. A Stop while the next one starts ends the turn (item.waiting). */
+        for (let again = false; ; again = true) {
+          if (again) item.waiting = true;
+          p = await (again ? Promise.race([ensure(), item.givenUp]) : ensure());
+          if (p.stuck && p.stuck.ids.has(id)) {
+            /* This process did not stop the conversation's last turn: the message goes to the one that replaces it. */
+            item.waiting = true;
+            await Promise.race([p.stuck.done, item.givenUp]);
+            p = await ensure();
+          }
+          await (again ? Promise.race([ensureLoaded(p, item), item.givenUp]) : ensureLoaded(p));
           item.waiting = false;
-          p = await ensure();
-        }
-        await ensureLoaded(p);
-        if (h.model && h.modelGen !== p.gen) await applyModel(p);
-        if (h.pendingOptions.size) await applyOptions(p);
-        if (item.aborted) result = { stopReason: 'cancelled' };
-        else {
+          if (again && item.recorded) { error = stopped(); break; }
+          if (h.model && h.modelGen !== p.gen) await applyModel(p);
+          if (h.pendingOptions.size) await applyOptions(p);
+          if (item.aborted) { result = { stopReason: 'cancelled' }; break; }
           item.sent = true;
+          item.began = false;
           /* Skipped when something was picked while this turn ran: that choice is not in this message. */
           const choiceAt = h.choiceSeq;
           const conn = p.conn;
           const prompting = conn.request('session/prompt', { sessionId: id, prompt: item.prompt }, { timeoutMs: 0, onId: (rid) => { item.promptId = rid; h.turnFrom = conn.offset; } });
           save();
-          result = await Promise.race([prompting, item.givenUp]);
+          let failed = null;
+          try { result = await Promise.race([prompting, item.givenUp]); } catch (e) { failed = e; result = undefined; }
+          if (!item.aborted && !item.began && await wentAway(p, result, failed)) {
+            item.sent = false;
+            item.promptId = undefined;
+            result = undefined;
+            if (again) { error = stopped(); break; }
+            log(`OpenCode stopped before it began on the message sent to ${id}: it goes to the next OpenCode`);
+            continue;
+          }
+          if (failed) throw failed;
           if (h.choiceSeq === choiceAt) forgetChoice();
+          break;
         }
       } catch (e) {
         error = e;
       }
+      item.waiting = false;
       finish(item, p, result, error);
     }
 
@@ -1388,6 +1457,7 @@ function createOpenCode(opts = {}) {
       askPermission(params, rpcId, again = '') {
         return new Promise((resolve) => {
           if (!h.running && !h.own) ownBegin();
+          if (h.running && h.running.sent) h.running.began = true;
           const seq = again ? permSeq : ++permSeq;
           const requestId = again || `p${seq}`;
           const r = m.permission(requestId, params.toolCall);
@@ -1404,6 +1474,7 @@ function createOpenCode(opts = {}) {
       askQuestion(params, rpcId, again = '') {
         return new Promise((resolve) => {
           if (!h.running && !h.own) ownBegin();
+          if (h.running && h.running.sent) h.running.began = true;
           const seq = again ? permSeq : ++permSeq;
           const requestId = again || `q${seq}`;
           questions.set(requestId, { resolve, rpcId, tool: 'question', kind: 'question', seq });
@@ -1511,9 +1582,11 @@ function createOpenCode(opts = {}) {
             for (const e of h.replay.mapper.update(u)) { h.replay.events.push(e); h.replay.metas.push({ mid: u.messageId, call: u.toolCallId }); }
             const bg = backgroundOf(u, false);
             if (bg) h.replay.background.push(bg);
-          }
+          } else if (h.replay.last) noteReplayed(h.replay.last, u);
           return;
         }
+        /* OpenCode has begun on the prompt sent: it is not sent again when the process goes (runOne). */
+        if (u && h.running && h.running.sent && u.sessionUpdate !== 'config_option_update') h.running.began = true;
         if (u && !h.running && !h.own && startsOwn(u)) ownBegin();
         emit(m.update(u));
         const bg = backgroundOf(u, true);
@@ -2085,8 +2158,10 @@ function createOpenCode(opts = {}) {
       const saved = (st.sessions && typeof st.sessions === 'object' ? Object.values(st.sessions) : []).filter((s) => s && SESSION_ID.test(String(s.id || '')));
       const from = Math.min(Number(st.offset) || 0, ...saved.map((s) => Number(s.turnFrom) || 0));
       const g = ++gen;
-      const conn = createConnection(mine, { log, onRequest, onNotification, onExit: (info) => onExit(g, info), offset: from, nextId: (Number(st.nextId) || 1) + ID_GAP });
-      const p = { gen: g, conn, child: mine, stderrTail: () => '', found: st.found, info: st.info, ready: null, adopted: true };
+      let exited;
+      const gone = new Promise((r) => { exited = r; });
+      const conn = createConnection(mine, { log, onRequest, onNotification, onExit: (info) => { exited(); onExit(g, info); }, offset: from, nextId: (Number(st.nextId) || 1) + ID_GAP });
+      const p = { gen: g, conn, child: mine, stderrTail: () => '', found: st.found, info: st.info, ready: null, adopted: true, gone };
       p.ready = Promise.resolve(p);
       proc = p;
       knownSessionCaps = (st.info.capabilities && st.info.capabilities.sessionCapabilities) || {};
