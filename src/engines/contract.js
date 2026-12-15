@@ -681,7 +681,9 @@
  *                    whichever comes first; 'completed' or 'refused' for one not taken up yet count too), with every
  *                    earlier one still held, `at` the time it did, after the turnStart of the turn that takes it up
  *                    when that turn is a new one. A held message the program had not taken up when it exited stays
- *                    held, with no event: the engine hands it to the next program under the same `messageId`.
+ *                    held, with no event: the engine hands it to the next program under the same `messageId`. Its whole
+ *                    history() (no `before`) ends with each message still held, as that held userMessage again (same
+ *                    `messageId`, `at` and words), unless the transcript has it, then the `queue` as it stands.
  *   userMessageWithdrawn   the message `messageId` will not be taken up, and its row goes, once for each: `reason`
  *                    'takenBack' after takeBack() (Remove from queue, and Edit, whose words the page puts back in the
  *                    message box) or when the program cancelled it, 'discarded' when the program dropped it after an

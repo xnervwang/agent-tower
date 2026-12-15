@@ -94,7 +94,9 @@
  * A message the program keeps waiting while a turn runs is queued, as its command_lifecycle says (`queued`, from a
  * program whose init names lifecycle_idle_v1): a `queue` event lists the ids (uuid) of the messages queued, in the order
  * sent, whenever that changes, after the userMessage or userMessageWithdrawn that changes it, and queued() gives them
- * with their text. takeBack(id) takes one back before the program starts on it (cancel_async_message), as Claude Code's
+ * with their text. The whole history() ends with the messages given held and not taken up nor withdrawn since, each as
+ * that held userMessage again, then the queue, so that a page that attaches while the turn runs has them (heldTail()).
+ * takeBack(id) takes one back before the program starts on it (cancel_async_message), as Claude Code's
  * own Remove from queue and Edit do: it is withdrawn, and its send() resolves with null.
  * sendNow(id) has the program stop what it does and start on it (interrupt with send_now), where its init names
  * interrupt_send_now_v1. Each resolves to whether the program did it.
@@ -907,14 +909,22 @@ function createConversation(opts) {
     emit({ type: 'turnStart', turnId, at: now(), modelId: conv.getModel() || undefined, effort: effortNow() || undefined, ...(e.notice ? { unsolicited: true } : {}) });
   };
 
-  /* The userMessage of message `e` sent here, shown once; `held` while the program has it and has not taken it into a
-     turn, which is given once too. */
-  const shownMessage = (e, at, held = false) => {
-    if (held) e.held = true; else e.shown = true;
-    const ev = { type: 'userMessage', text: e.text, at: at || now(), messageId: e.uuid };
+  /* The userMessage of message `e` at `at`, `held` or not. */
+  const messageEvent = (e, at, held) => {
+    const ev = { type: 'userMessage', text: e.text, at, messageId: e.uuid };
     if (e.attachments.length) ev.attachments = e.attachments;
     if (e.notice) ev.synthetic = true;
     if (held) ev.held = true;
+    return ev;
+  };
+  /* The messages given held and not yet taken up nor withdrawn, by uuid in the order written; each keeps the time its
+     held userMessage was given (`heldAt`), which the whole history() gives it again. */
+  const heldNow = new Map();
+  /* The userMessage of message `e` sent here, shown once; `held` while the program has it and has not taken it into a
+     turn, which is given once too. */
+  const shownMessage = (e, at, held = false) => {
+    const ev = messageEvent(e, at || now(), held);
+    if (held) { e.held = true; e.heldAt = ev.at; heldNow.set(e.uuid, e); } else { e.shown = true; heldNow.delete(e.uuid); }
     return ev;
   };
   /* Message `e` does not reach the model (`reason`, as userMessageWithdrawn says it): withdrawn once, then the queue
@@ -922,6 +932,7 @@ function createConversation(opts) {
   const withdraw = (e, reason, finish = true) => {
     if (!e || e.withdrawn) return;
     e.withdrawn = true;
+    heldNow.delete(e.uuid);
     unwritten.delete(e);
     if (inbox.get(e.uuid) === e) inbox.delete(e.uuid);
     ideLost(e);
@@ -1896,7 +1907,28 @@ function createConversation(opts) {
   /* Where the history it shows ends, as historyOf() options: before the message a rewind went back to, until a message
      follows. */
   const ends = () => (rewound ? { upTo: rewound.before } : {});
-  /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf). */
+  /*
+   * What the whole history ends with while the program holds messages it has not taken up: each message given held and
+   * neither taken up nor withdrawn since, as the held userMessage it was given (same messageId, words, attachments and
+   * time), in the order written, unless `events` hold a userMessage of it already (the transcript has it); then, while
+   * the program keeps some queued, the queue as a `queue` event gives it. A page that attaches while the turn runs
+   * shows them from these, as one attached all along does. Nothing is marked or given to the listeners.
+   */
+  const heldTail = (events) => {
+    const had = new Set();
+    for (const ev of events) if (ev && ev.type === 'userMessage' && typeof ev.messageId === 'string') had.add(ev.messageId);
+    const out = [];
+    for (const e of heldNow.values()) {
+      if (!e.held || e.shown || e.withdrawn || had.has(e.uuid)) continue;
+      const ev = messageEvent(e, e.heldAt, true);
+      if (ev.attachments) ev.attachments = ev.attachments.slice();
+      out.push(ev);
+    }
+    if (queuedIds.size) out.push({ type: 'queue', messageIds: [...queuedIds] });
+    return out;
+  };
+  /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf); without it the
+     history ends with the messages the program holds (heldTail()). */
   conv.history = (opts) => {
     const file = transcript();
     const whole = !opts || opts.before === undefined;
@@ -1910,7 +1942,10 @@ function createConversation(opts) {
         if (size >= 0) known = Math.max(known, size);
         for (const ev of Array.isArray(events) ? events : []) if (ev && ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
       }
-      return events;
+      if (!whole) return events;
+      const list = Array.isArray(events) ? events : [];
+      const held = heldTail(list);
+      return held.length ? [...list, ...held] : events;
     });
   };
   /* The model a replay marks its turns by (pickNow()): until the running program has said what it runs on in place of
