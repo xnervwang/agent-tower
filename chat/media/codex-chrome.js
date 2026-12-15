@@ -535,20 +535,20 @@
   /*
    * The approval mode's menu from the mode select's options ({ value, name, description, kind?, disabledBy?, listed? }),
    * the one in use first lit, with the icon of each as Codex's menu draws it: a named permission profile of
-   * config.toml's (`kind` 'profile') with the description Codex gives one without its own, the one row that stands for
-   * a managed policy (`kind` 'managed'), and a mode Codex's requirements.toml or config.toml leave out (`disabledBy`)
-   * greyed, with the reason in place of its description where there is one, as Codex's menu has them. An option
+   * config.toml's (`kind` 'profile') with the description Codex gives one without its own, and a mode Codex rules out
+   * (`disabledBy` 'requirements', 'sandbox' or 'required') greyed, with the reason in place of its description where
+   * there is one, as Codex's menu has them. An option
    * `listed: false` is the conversation's own mode where Codex's menu has no row for it: the button names it, the menu
    * leaves it out.
    */
   const MODE_ICONS = Object.freeze({ ask: 'person', 'auto-review': 'shield', 'full-access': 'warning', custom: 'settings-gear' });
-  const KIND_ICONS = Object.freeze({ profile: 'workspace-trusted', managed: 'lock' });
+  const KIND_ICONS = Object.freeze({ profile: 'workspace-trusted' });
   const PROFILE_LINE = 'Uses the permissions defined by this profile';
-  const DISABLED_WORDS = Object.freeze({ requirements: 'Disabled by requirements.toml', config: 'Disabled in config.toml',
+  const DISABLED_WORDS = Object.freeze({ requirements: 'Disabled by requirements.toml',
     sandbox: 'Requires default sandboxed permissions in this workspace', required: '' });
   function approvalRows(options, current) {
     return (Array.isArray(options) ? options : []).filter((o) => o && o.value && o.listed !== false).map((o) => {
-      const kind = o.kind === 'profile' || o.kind === 'managed' ? o.kind : '';
+      const kind = o.kind === 'profile' ? o.kind : '';
       const off = Object.prototype.hasOwnProperty.call(DISABLED_WORDS, o.disabledBy);
       const why = off ? DISABLED_WORDS[o.disabledBy] : '';
       const own = String(o.description || '');
@@ -556,10 +556,8 @@
         icon: MODE_ICONS[o.value] || KIND_ICONS[kind] || 'circle-outline', current: o.value === current, warn: o.value === 'full-access', disabled: off };
     });
   }
-  /* The button's word: the mode's name, Custom for config.toml's, and Custom · Auto-review while config.toml's settings
-     have Codex's automatic review answer for the user (`autoReview`), as Codex's button names them. */
-  const AUTO_REVIEW_WORD = 'Custom · Auto-review';
-  const approvalWord = (name, { autoReview = false } = {}) => (autoReview ? AUTO_REVIEW_WORD : String(name || '').replace(/\s*\(config\.toml\)\s*$/, '').trim());
+  /* The button's word: the mode's name, and Custom for config.toml's, as Codex's button names them. */
+  const approvalWord = (name) => String(name || '').replace(/\s*\(config\.toml\)\s*$/, '').trim();
   /*
    * The channel select while the conversation moves to another channel (the host's `moving` on its options): it names
    * the channel it goes to Moving… and takes no pick until the move has ended, when the next options paint it again.
@@ -586,10 +584,8 @@
      button's name, and the slash menu's words for /ide while IDE context is on and while it is off. */
   const IDE_OFF = 'Turn off IDE context';
   const ideSlashWords = (on) => (on ? 'Turn IDE context off' : 'Include current selection, open files, and other context from your IDE');
-  /* The approval mode's hover and the model pill's, as Codex's composer has them; the mode's while config.toml's Custom
-     has the automatic review, which also names the button for a screen reader. */
+  /* The approval mode's hover and the model pill's, as Codex's composer has them. */
   const MODE_HOVER = Object.freeze(['Change permissions']);
-  const MODE_HOVER_AUTO = Object.freeze(['Change permissions, automatic review enabled']);
   const MODEL_KEY = 'Ctrl+Shift+M';
   const modelHover = (explicit) => [explicit ? 'Select effort' : 'Select model', MODEL_KEY];
   /* How far Codex's tooltip is from the control it describes: its default side offset, which the header's buttons and
@@ -2069,7 +2065,7 @@
     modeBtn.setAttribute('aria-haspopup', 'menu');
     modeBtn.hidden = true;
     /* The mode's values as the host last sent them ('options'), with what the select the page draws from them does not
-       keep: a named profile's or a managed policy's `kind`, `disabledBy`, `listed`, and Custom's `autoReview`. */
+       keep: a named profile's `kind`, `disabledBy` and `listed`. */
     let modeValues = [];
     window.addEventListener('message', (ev) => {
       const m = ev && ev.data;
@@ -2078,9 +2074,7 @@
       modeValues = o && Array.isArray(o.values) ? o.values.filter((v) => v && typeof v.value === 'string').slice(0, 40) : [];
     });
     const extraOf = (value) => modeValues.find((v) => v.value === value) || {};
-    /* Custom of config.toml's with Codex's automatic review answering for the user. */
-    const autoCustom = (value) => value === 'custom' && extraOf(value).autoReview === true;
-    tip(modeBtn, () => (modeSel && autoCustom(modeSel.value) ? MODE_HOVER_AUTO : MODE_HOVER), { around: true });
+    tip(modeBtn, () => MODE_HOVER, { around: true });
     const modePick = modeSel && typeof modeSel.closest === 'function' ? modeSel.closest('.mode-pick') : null;
     const attach = $('attach');
     if (modePick && modePick.parentNode) modePick.parentNode.insertBefore(modeBtn, modePick);
@@ -2097,16 +2091,15 @@
       const list = modeOptions();
       modeBtn.hidden = modeSel.hidden || !list.length;
       const now = list.find((o) => o.value === modeSel.value);
-      const auto = !!now && autoCustom(now.value);
       /* Its icon, then its word, which gives way first in a narrow box (codex-chrome.css). */
-      const word = approvalWord(now ? now.name : '', { autoReview: auto });
+      const word = approvalWord(now ? now.name : '');
       const kind = now && now.kind ? now.kind : '';
       const shown = modeBtn.querySelector('.cx-mode-words');
       if (!shown || shown.textContent !== word || modeBtn.dataset.mode !== (now ? now.value : '')) {
         modeBtn.replaceChildren(icon(MODE_ICONS[now ? now.value : ''] || KIND_ICONS[kind] || 'circle-outline'), el('span', 'cx-mode-words', word));
         modeBtn.dataset.mode = now ? now.value : '';
       }
-      modeBtn.setAttribute('aria-label', auto ? MODE_HOVER_AUTO[0] : `Approval mode: ${now ? now.name : ''}`);
+      modeBtn.setAttribute('aria-label', `Approval mode: ${now ? now.name : ''}`);
       modeBtn.classList.toggle('warn', !!now && now.value === 'full-access');
     }
     modeBtn.addEventListener('click', () => {
@@ -2749,8 +2742,8 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, agentsShown, approvalRows, approvalWord, MOVING_WORD, channelMoving, AUTO_REVIEW_WORD, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
-    MODE_HOVER, MODE_HOVER_AUTO, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle,
+    placeholderOf, agentsShown, approvalRows, approvalWord, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     FOCUS_KEYS, keyboardFocus, create };
 }));
