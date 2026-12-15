@@ -104,7 +104,7 @@ test('while the card is open the message box is one row, and Composer options gi
   assert.deepEqual([p.d.classList.contains('cx-ask-open'), p.d.classList.contains('cx-ask-full'), p.tools.children.filter((c) => /cx-ask-more/.test(c.className)).length], [true, false, 1],
     'the next card folds the box again, with the one button');
   const css = read('media', 'codex-ask.css');
-  for (const rule of ['#composer {\n  display: flex;', '#tools {\n  display: contents;', '#tools > .cx-ask-more {\n  display: inline-flex;']) {
+  for (const rule of ['#composer {\n  display: flex;', '#composer > .input-wrap,', '#tools {\n  display: contents;', '#tools > .cx-ask-more {\n  display: inline-flex;']) {
     assert.ok(css.includes(`body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) ${rule}`), rule);
   }
   assert.match(css, /#tools > :not\(#attach\):not\(\.cx-ask-more\):not\(\.send-group\),\n.*#tools > \.send-group > :not\(#stop\):not\(#send\) \{\n\s+display: none !important;/);

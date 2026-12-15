@@ -81,6 +81,7 @@ body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #composer {
 body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #composer > #attachments {
   flex: 0 0 100%;
 }
+body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #composer > .input-wrap,
 body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #composer > #input {
   order: 1;
   flex: 1 1 0;
