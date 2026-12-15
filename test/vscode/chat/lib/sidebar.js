@@ -65,7 +65,7 @@ async function run(t) {
   const shownIn = await ext('return api.test.source.shownIn(arg);', id);
   check(shownIn === 'sidebar', "the session list's source says the sidebar shows it", shownIn);
   await shot('sidebar-01-chat', { features: ['sidebar chat'], part,
-    expect: 'The side bar holds the chat page of a conversation: its title bar names Agent Tower Chat with the conversation\'s title after it and has a plus and a close button; below are the user\'s message "Reply with only the word sidebar." and the reply "sidebar", and the message box with its model pill at the bottom. The page fits the side bar\'s width, with nothing cut off on the right.' });
+    expect: 'The side bar holds the chat page of a conversation: its title bar names Agent Tower Chat and shows as many of the view\'s buttons as fit (here its close button), the others under its … menu; the conversation\'s title, which the view\'s description holds, may be left out where VS Code draws the view as a tab, as here; below are the user\'s message "Reply with only the word sidebar." and the reply "sidebar", and the message box with its model pill at the bottom. The page fits the side bar\'s width, with nothing cut off on the right.' });
 
   // S2. Opening it again brings the sidebar forward; no tab opens.
   await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});

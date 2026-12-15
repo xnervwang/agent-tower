@@ -406,7 +406,7 @@ async function run(t) {
   'Ctrl+Alt+F in the chat tab turns Focus view on, which keeps your messages and the last reply of each turn and hides tool rows, thinking and the earlier replies of a turn', { before, on, set });
   await toUser(3);
   await picture('g07-focus-view-dark', { features: ['focus view'], part: EDITOR,
-    expect: 'Focus view is on: the conversation shows only your messages (boxes with a bar down the left) and one reply row under each, the last of its turn, with its time (followed by the turn\'s figures, if any); no tool rows, thinking rows or todo list. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.' });
+    expect: 'Focus view is on: the conversation shows only your messages (boxes with a bar down the left) and one reply row under each, the last of its turn, with its time (followed by the turn\'s figures, if any); a turn that called tools has one folded row above that reply instead of them, a dot then "1 tool call ·" with the tool\'s name and what it worked on, its time and a down chevron; no thinking rows, open tool rows or todo list. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.' });
   await chat.click('#focusBtn');
   await chat.hover('#log').catch(() => {});
   const off = await until(async () => { const f = await focusOf(); return !f.on && (await read('focusView')) === false ? f : null; }, 10000);
@@ -432,7 +432,7 @@ async function run(t) {
   if (chat) {
     await toUser(3);
     await picture('g08-narrow-dark', { features: ['narrow log'], part: EDITOR,
-      expect: 'The chat on the left half of the editor area, a text editor on the right. In the chat, the time of each of your messages, and the time (and figures) of each reply row, sit on a line of their own above the text, so every line of text starts at the same left edge; no text squeezed into a narrow column beside the time.' });
+      expect: 'The chat on the left half of the editor area, a text editor on the right. In the chat, the time of each of your messages stands at the start of its first line, its words wrapping under it, as in the pinned copy; the time (and figures) of each reply row sit on a line of their own above the text, so every line of a reply starts at the same left edge; no text squeezed into a narrow column beside a time.' });
   }
   await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath.endsWith("README.md"));
     await vscode.window.tabGroups.close(tabs); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`).catch(() => {});
