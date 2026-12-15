@@ -5707,8 +5707,11 @@ body[data-off~="timestamps"] .elapsed {
   display: none;
 }
 
-/* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto). */
-body[data-off~="turnFigures"] .figures,
+/* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto).
+   On Codex's page the turn's time over a reply that has no Worked for line (codex-timeline.js cx-own-dur) is
+   replyDuration's alone, as Codex Plus has it, so turnFigures leaves it there. */
+body[data-off~="turnFigures"] .figures:not(.cx-own-dur),
+body.cx-tl[data-off~="turnFigures"] .figures.cx-own-dur > :not(.dur),
 body[data-off~="turnFigures"] .figures-row,
 body[data-off~="turnFigures"] .call-figures,
 body[data-off~="replyDuration"] .figures .dur,

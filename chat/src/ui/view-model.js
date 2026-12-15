@@ -459,13 +459,22 @@ function contextPct(used, window) {
 }
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
-   without usage are left out; they would show as 0s and ctx 0%. */
+   without usage are left out; they would show as 0s and ctx 0%. A Codex turn that took any time at all says it, 0s
+   under a second, as Codex Plus writes it. */
+function showsDuration(f, engine) {
+  return !!f && (f.durationMs >= 1000 || (engine === 'codex' && f.durationMs > 0));
+}
+/* The model as a reply's figures name it: in a Codex conversation without the openai. in front, as Codex Plus writes
+   it, and shortModel()'s name otherwise. */
+function figureModel(id, engine) {
+  return engine === 'codex' ? String(id || '').replace(/^openai\./, '') : shortModel(id);
+}
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
    replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
    geography after it, then the effort level as the agent gives it, "opus-5-5 medium". */
 function figuresText(f, engine) {
   const cc = engine === 'claude';
-  const parts = [f.durationMs >= 1000 ? fmtDuration(f.durationMs) : ''];
+  const parts = [showsDuration(f, engine) ? fmtDuration(f.durationMs) : ''];
   if (f.contextUsed > 0 && f.contextPct != null) parts.push(`ctx ${f.contextPct}%`);
   else if (f.contextUsed > 0) parts.push(`ctx ${fmtTokens(f.contextUsed)}`);
   if (f.costUsd != null) parts.push(`cost ${cc && f.costUsd > 0 && f.costUsd < 1 ? `$${f.costUsd.toFixed(3)}` : fmtCost(f.costUsd)}`);
@@ -487,7 +496,7 @@ function callFigures(s) {
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const facts = {
     durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, turn.contextWindow), costUsd: s.costKnown && own ? s.costUsd : null,
-    model: shortModel(turn.replyModel || turn.modelId), effort: turn.effort || '',
+    model: figureModel(turn.replyModel || turn.modelId, s.engine), effort: turn.effort || '',
   };
   const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
   return { callFigures: figuresText(waits ? { ...facts, contextUsed: 0 } : facts, s.engine), callFacts: waits ? facts : null };
@@ -881,11 +890,12 @@ function endTurn(s, ev, at) {
     turnCostUsd: turn.costKnown ? turn.costUsd : null,
     costUsd: s.costKnown && own ? s.costUsd : null,
     /* The model the reply came from, as Claude Code Plus names it, where the agent says; else the one the turn started with. */
-    model: shortModel(turn.replyModel || turn.modelId),
+    model: figureModel(turn.replyModel || turn.modelId, s.engine),
     modelId: turn.replyModel || turn.modelId,
     effort: turn.effort || '',
     reason: ev.reason || 'endTurn',
   };
+  figures.showsDuration = showsDuration(figures, s.engine);
   figures.text = figuresText(figures, s.engine);
   if (quietTurn(s, turn.id)) figures.quiet = true;
   const hookRuns = hookRunsOf(ev.hookRuns);
@@ -2259,6 +2269,8 @@ module.exports = {
   fmtTokens,
   shortModel,
   figuresText,
+  showsDuration,
+  figureModel,
   summarizeInput,
   errorText,
   formFields,

@@ -695,3 +695,19 @@ test('the ring takes the latest window the usage events report while the model l
   const after = vm.reduce(listed, { type: 'usage', input: 1, output: 1, contextUsed: 1000, contextWindow: 258400 }, T0 + 5000);
   assert.equal(vm.head(after).contextWindow, 448400, 'and a usage event does not replace it');
 });
+
+test('a Codex reply\'s figures name its model with only the openai. taken off, and a turn under a second says 0s, as Codex Plus writes them', () => {
+  const figs = (engine, id, ms) => {
+    let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
+    s = vm.reduce(s, { type: 'turnStart', turnId: 't', at: 1000, modelId: id, effort: 'high' }, 1000);
+    s = vm.reduce(s, { type: 'turnEnd', turnId: 't', reason: 'endTurn', at: 1000 + ms, durationMs: ms }, 1000 + ms);
+    return s.items.find((i) => i.kind === 'figures');
+  };
+  const codex = figs('codex', 'openai.gpt-oss-120b-1:0', 400);
+  assert.deepEqual([codex.model, codex.text, codex.showsDuration], ['gpt-oss-120b-1:0', '0s · gpt-oss-120b-1:0 high', true]);
+  assert.equal(figs('codex', 'us.openai.gpt-6.1-sol', 3000).model, 'us.openai.gpt-6.1-sol', 'a geography in front is kept');
+  assert.equal(figs('codex', 'gpt-6.1-sol', 3000).text, '3s · gpt-6.1-sol high');
+  const other = figs('opencode', 'openai.gpt-oss-120b-1:0', 400);
+  assert.deepEqual([other.model, other.text, other.showsDuration], ['gpt-oss-120b', 'gpt-oss-120b high', false], 'the others keep their names, and no 0s');
+  assert.equal(figs('codex', 'gpt-6.1-sol', 0).showsDuration, false, 'no time at all says none');
+});

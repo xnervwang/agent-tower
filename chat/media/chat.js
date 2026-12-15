@@ -1227,7 +1227,9 @@
     const text = String((item && item.text) || '');
     el.textContent = '';
     el.classList.remove('only-dur');
-    const m = item && item.durationMs >= 1000 ? /^([^\u00b7]+?)( \u00b7 |$)/.exec(text) : null;
+    /* Whether the text begins with the turn's duration: the figures say (view-model.js showsDuration), else a second or more. */
+    const lead = item && (typeof item.showsDuration === 'boolean' ? item.showsDuration : item.durationMs >= 1000);
+    const m = lead ? /^([^\u00b7]+?)( \u00b7 |$)/.exec(text) : null;
     const doc = el.ownerDocument;
     const rest = m ? text.slice(m[0].length) : text;
     const parts = rest ? rest.split(' \u00b7 ').filter((p) => !off.includes(figurePart(p))) : [];
@@ -1243,7 +1245,7 @@
       el.appendChild(sep);
     }
     parts.forEach((p, i) => {
-      if (i) el.appendChild(doc.createTextNode(' \u00b7 '));
+      if (i) { const sep = doc.createElement('span'); sep.className = 'fig-sep'; sep.textContent = ' \u00b7 '; el.appendChild(sep); }
       const s = doc.createElement('span');
       s.className = `fig ${figurePart(p)}`;
       s.textContent = p;
@@ -4533,7 +4535,8 @@
           (item.contextWindow ? ` of ${item.contextWindow.toLocaleString('en-US')}` : ''));
         if (item.modelId) parts.push(`Model: ${item.modelId}`);
         if (item.effort) parts.push(`Effort: ${item.effort}`);
-        entry.el.title = parts.join('\n');
+        /* Codex Plus's figures have no hover. */
+        entry.el.title = AGENT === 'Codex' ? '' : parts.join('\n');
         placeFigures(entry, item);
         endedTurns.add(item.turn);
         placeChanges();
