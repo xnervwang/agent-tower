@@ -6587,5 +6587,54 @@ body.vscode-high-contrast .page-ask {
   box-shadow: none;
 }
 
+/* Codex's page's notifications (chat.js toast): at the top of the page, in the middle, at most three, 8px apart. */
+.cx-toasts {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 16px));
+  transform: translateX(-50%);
+  pointer-events: none;
+  outline: none;
+}
+.cx-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--page-bg));
+  color: var(--vscode-foreground);
+  box-shadow: 0 4px 12px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+  pointer-events: auto;
+  animation: to-bottom-in 120ms ease-out;
+}
+.cx-toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cx-toast-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
+}
+.cx-toast-close:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
 /* The hover of a row of the rail's list on Codex's page (chat.js): its message on as many lines as it takes. */
 .rail-tip .cx-tip-main { white-space: pre-wrap; overflow-wrap: anywhere; }

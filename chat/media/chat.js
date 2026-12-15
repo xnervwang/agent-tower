@@ -7887,10 +7887,43 @@
   }
 
   function showNote(text) {
+    if (AGENT === 'Codex') { if (text) toast(text); return; }
     noteEl.textContent = text;
     noteEl.hidden = !text;
     clearTimeout(noteTimer);
     if (text) noteTimer = setTimeout(() => { noteEl.hidden = true; }, 8000);
+  }
+  /* Codex's page says these in its notifications: a region at the top of the page, named Notifications alt+T, which
+     Alt+T puts the focus in, holding at most TOASTS_MAX notes one under the other, each gone after TOAST_MS or on its
+     close button. */
+  const TOASTS_MAX = 3, TOAST_MS = 4000;
+  let toasts = null;
+  function toast(text) {
+    if (!toasts) {
+      toasts = el('section', 'cx-toasts');
+      toasts.setAttribute('role', 'region');
+      toasts.setAttribute('aria-label', 'Notifications alt+T');
+      toasts.tabIndex = -1;
+      document.body.appendChild(toasts);
+      document.addEventListener('keydown', (e) => {
+        if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || String(e.key).toLowerCase() !== 't' || !toasts.firstChild) return;
+        e.preventDefault();
+        (toasts.querySelector('button') || toasts).focus();
+      });
+    }
+    const note = el('div', 'cx-toast');
+    note.setAttribute('role', 'status');
+    const words = el('span', 'cx-toast-text', text);
+    const close = el('button', 'cx-toast-close');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close');
+    close.appendChild(icon('close'));
+    const drop = () => { clearTimeout(note._timer); note.remove(); };
+    close.addEventListener('click', drop);
+    note.append(words, close);
+    note._timer = setTimeout(drop, TOAST_MS);
+    toasts.appendChild(note);
+    while (toasts.children.length > TOASTS_MAX) { clearTimeout(toasts.firstChild._timer); toasts.firstChild.remove(); }
   }
 
   /* The pill under the message box for what the editor offers (composer.js contextPill), or null. None while the IDE

@@ -761,3 +761,13 @@ test('on Codex\'s page a reply\'s single line break joins its lines in one parag
   assert.equal(html('Codex'), '<p>a\nb</p>\n', 'no <br> there');
   assert.equal(html('Claude Code'), '<p>a<br>\nb</p>\n', 'the other pages keep their line breaks');
 });
+
+test('on Codex\'s page a note goes to a region named Notifications alt+T at the top, three at most, which Alt+T focuses', () => {
+  assert.match(PAGE, /function showNote\(text\) \{\n\s+if \(AGENT === 'Codex'\) \{ if \(text\) toast\(text\); return; \}/, 'the other pages keep their line over the box');
+  const fn = PAGE.slice(PAGE.indexOf('  function toast(text) {'), PAGE.indexOf('\n  }\n', PAGE.indexOf('  function toast(text) {')));
+  assert.match(PAGE, /const TOASTS_MAX = 3, TOAST_MS = 4000;/);
+  assert.match(fn, /toasts\.setAttribute\('role', 'region'\);\n\s+toasts\.setAttribute\('aria-label', 'Notifications alt\+T'\);/);
+  assert.match(fn, /if \(!e\.altKey \|\| e\.ctrlKey \|\| e\.metaKey \|\| e\.shiftKey \|\| String\(e\.key\)\.toLowerCase\(\) !== 't' \|\| !toasts\.firstChild\) return;/);
+  assert.match(fn, /while \(toasts\.children\.length > TOASTS_MAX\) \{ clearTimeout\(toasts\.firstChild\._timer\); toasts\.firstChild\.remove\(\); \}/, 'the oldest goes past three');
+  assert.match(CSS, /\.cx-toasts \{[^}]*top: 8px;[^}]*left: 50%;[^}]*gap: 8px;/, 'at the top in the middle, 8px apart');
+});
