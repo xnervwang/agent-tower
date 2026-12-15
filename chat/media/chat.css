@@ -6783,16 +6783,109 @@ body[data-agent="Codex"] #tools .send-group {
   }
 }
 
-/* An answered question says so at the right of its row, its picked answer under it. */
+/* An answered question's row (chat.js answeredRow): its time and figures on a line of their own, "Question" in the
+   text's own weight, "Answered" and an arrow at the right that folds away the box under it, the box a well like a
+   command's holding the question, the answer picked without its number or bold, and Show all options. */
 body:not([data-agent="Codex"]) .question.settled.decision-answered > .perm-result {
   display: none;
 }
-body:not([data-agent="Codex"]) .question.settled.decision-answered > .perm-title::after {
-  content: 'Answered';
+body:not([data-agent="Codex"]) .question.settled.tl > .meta {
+  display: block;
+}
+body:not([data-agent="Codex"]) .question.settled .perm-title .perm-label {
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .question.settled .perm-title .perm-summary {
+  display: none;
+}
+.q-state {
+  display: none;
+}
+body:not([data-agent="Codex"]) .question.settled.decision-answered .q-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   margin-left: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--at-ink-quiet);
+  font: inherit;
   font-size: var(--small);
   font-weight: 400;
-  color: var(--at-ink-quiet);
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .question.settled.decision-answered > .perm-title {
+  cursor: pointer;
+}
+.q-state:hover, .q-state:focus-visible {
+  color: var(--at-ink-strong);
+}
+.q-state .chev::before {
+  content: '\eab4';
+  font-family: codicon;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+.question.q-shut .q-state .chev::before {
+  content: '\eab6';
+}
+body:not([data-agent="Codex"]) .question.settled.q-shut > .q-box {
+  display: none;
+}
+body:not([data-agent="Codex"]) .question.settled .q-box {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--at-fg) 5%, transparent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.settled .q-box {
+  border: 1px solid var(--at-box-border);
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .question.settled .q-box > .q-form {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .question.settled .q-num {
+  display: none;
+}
+body:not([data-agent="Codex"]) .question.settled .q-option input:checked + span {
+  font-weight: 400;
+}
+/* The answer's round button: 13px, at the box's edge beside the answer's name, filled in the focus colour with a light
+   dot when picked. */
+body:not([data-agent="Codex"]) .question.settled .q-option {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 7px;
+  padding-right: 0;
+  padding-left: 0;
+}
+body:not([data-agent="Codex"]) .question.settled .q-option > span {
+  grid-column: 2;
+}
+body:not([data-agent="Codex"]) .question.settled .q-option input:not(.q-other) {
+  grid-row: 1;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  border: none;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+body:not([data-agent="Codex"]) .question.settled .q-option input[type="radio"]:checked {
+  background: radial-gradient(circle, var(--vscode-button-foreground, #fff) 0 2px, var(--vscode-focusBorder) 2.5px);
+  box-shadow: none;
+}
+body:not([data-agent="Codex"]) .question.settled .q-option input[type="checkbox"]:checked {
+  background: var(--vscode-focusBorder);
+  box-shadow: none;
+}
+body:not([data-agent="Codex"]) .question.settled .q-box > .q-show-all {
+  display: block;
+  margin: 4px 0 2px;
 }
 /* Its button's words start where the answers' words do. */
 body:not([data-agent="Codex"]) .question.cc-ask .perm-actions button.q-submit {

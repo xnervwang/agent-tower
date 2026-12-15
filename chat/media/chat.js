@@ -2828,6 +2828,36 @@
     show(0);
   }
 
+  /* An answered question's row on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it: its time
+     and figures over it (callFiguresInto), "Question", then "Answered" and an arrow at the right that folds away the
+     box under it and brings it back, and the box holding the question with the answer picked and Show all options. */
+  function answeredRow(entry) {
+    entry.qBox = el('div', 'q-box');
+    entry.form.replaceWith(entry.qBox);
+    entry.qBox.append(entry.form, entry.allBtn);
+    entry.askState = el('button', 'q-state');
+    entry.askState.type = 'button';
+    entry.askState.append(el('span', null, 'Answered'), el('span', 'chev'));
+    entry.askState.setAttribute('aria-expanded', 'true');
+    entry.askState.title = 'Fold the answer';
+    entry.heading.addEventListener('click', () => {
+      if (!entry.el.classList.contains('settled') || !entry.el.classList.contains('decision-answered')) return;
+      entry.askShut = !entry.askShut;
+      entry.el.classList.toggle('q-shut', entry.askShut);
+      entry.askState.setAttribute('aria-expanded', entry.askShut ? 'false' : 'true');
+      entry.askState.title = entry.askShut ? 'Show the answer' : 'Fold the answer';
+    });
+  }
+  /* Show all options on an answered question once `unpicked` choices are left out of it: on a Claude Code or OpenCode
+     page only from two, as the Claude Code panel's new look shows every choice when one is left out. */
+  function paintAllOptions(entry, decided, unpicked) {
+    const folds = AGENT === 'Codex' ? unpicked > 0 : unpicked > 1;
+    entry.allBtn.hidden = !folds;
+    entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
+    entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
+    entry.el.classList.toggle('q-all', decided && (!!entry.allOptions || (!folds && unpicked > 0)));
+    entry.el.classList.toggle('q-shut', decided && !!entry.askShut);
+  }
   /* A Claude Code question as Claude Code's panel shows it: a card that stays right above the message box while it
      waits (dockAsk), headed by the question with buttons that fold it to that line and that cancel it, its answers
      numbered (keys 1 to 9 pick one), "Submit answer" and "Esc to cancel". Once answered, it goes back to its place in the
@@ -4292,6 +4322,7 @@
     questionForm(entry, entry.askItem);
     if (entry.oneClick) entry.form.addEventListener('change', () => sendAsk(entry));
     entry.el.append(meta, entry.heading, entry.result, entry.form, entry.allBtn, entry.actions, entry.hint);
+    if (AGENT !== 'Codex') { answeredRow(entry); entry.heading.append(entry.askState); }
   }
   function fillAsk(entry, item) {
     const answered = item.answered === true;
@@ -4310,8 +4341,7 @@
     entry.result.className = `perm-result decision-${answered ? 'answered' : 'none'}`;
     if (!answered) entry.result.textContent = '';
     const unpicked = answered ? entry.form.querySelectorAll('.q-option input:not(:checked):not(.q-other)').length : 0;
-    entry.allBtn.hidden = !unpicked;
-    entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
+    paintAllOptions(entry, answered, unpicked);
   }
   function sendAsk(entry) {
     if (entry.sent || !entry.item || entry.item.answered === true) return;
@@ -4630,6 +4660,7 @@
           entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
         });
         entry.el.append(meta, entry.heading, entry.result, entry.form, entry.allBtn, entry.errors, entry.actions, entry.hint);
+        if (AGENT !== 'Codex') answeredRow(entry);
         if (AGENT === 'Claude Code') ccAskCard(entry);
         break;
       }
@@ -5168,6 +5199,8 @@
         entry.el.classList.toggle('quiet', item.quietTurn === true);
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
         callFiguresInto(entry, item);
+        /* Once answered, the question's row in its place carries the call's figures, as the call's row did. */
+        if (asked && asked.qBox && asked.time && !asking) callFiguresInto(asked, item);
         const own = NEW_LOOK && AGENT === 'Claude Code' ? ownRow(item) : null;
         /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
            words. */
@@ -5438,7 +5471,7 @@
         if (!entry.inputs) {
           const from = el('span', 'from-sub');
           fromSubagent(from, item.subagent);
-          entry.heading.replaceChildren(el('span', 'perm-label', 'Question'), el('span', 'perm-summary', item.summary || (item.message && item.message !== 'Questions' ? item.message : `${AGENT} asks`)), from);
+          entry.heading.replaceChildren(el('span', 'perm-label', 'Question'), el('span', 'perm-summary', item.summary || (item.message && item.message !== 'Questions' ? item.message : `${AGENT} asks`)), from, ...(entry.askState ? [entry.askState] : []));
           questionForm(entry, item);
           entry.submit.dataset.request = item.requestId;
           entry.cancel.dataset.request = item.requestId;
@@ -5471,9 +5504,7 @@
           dockAsk(entry, !decided);
         }
         const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool]):not(.q-other)').length : 0;
-        entry.allBtn.hidden = !unpicked;
-        entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
-        entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
+        paintAllOptions(entry, decided, unpicked);
         for (const e of nodes.values()) if (e.item && e.item.kind === 'tool' && e.item.questionItem === item.id) fill(e, e.item);
         break;
       }
