@@ -699,6 +699,12 @@
     const m = /^\/focus\s+(on|off)$/i.exec(String(text == null ? '' : text).trim());
     return m ? m[1].toLowerCase() : '';
   }
+  /* The words of your message that started turn `turn`, of `items` (your messages), for Try again; '' for none. */
+  function turnMessage(items, turn) {
+    if (turn == null) return '';
+    const u = (Array.isArray(items) ? items : []).find((it) => it && it.kind === 'user' && it.turn === turn && !it.sender && !it.supervisor && !it.wakeup);
+    return u && typeof u.text === 'string' ? u.text : '';
+  }
   /* Whether Tab takes the prompt suggestion: there is one, and the box is empty. */
   const takesSuggestion = (value, suggestion) => !!suggestion && !String(value || '');
   /* The page command `text` names bare ("/model"), of those in `page` that stand in for the agent's (`over`); null for
@@ -1270,7 +1276,7 @@
   }
 
   return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
-    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, partCut, takesSuggestion, focusArg };
+    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, partCut, takesSuggestion, focusArg, turnMessage };
 }));
 
 (function () {
@@ -3126,8 +3132,29 @@
   function fillNotice(entry, item) {
     const time = P.noticeInto(entry.el, item, stamp);
     if (time) stampIn(time, item);
+    if (item.turnError === true) entry.el.append(errorActions(item));
   }
 
+  /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends the turn's message once
+     more while the conversation is idle, and Show Logs. */
+  function errorActions(item) {
+    const row = el('span', 'error-acts');
+    const btn = (label, fn) => {
+      const b = el('button', 'error-act', label);
+      b.type = 'button';
+      b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
+      return b;
+    };
+    row.append(btn('Copy error', (b) => {
+      api.postMessage({ type: 'copy', text: String(item.text || '') });
+      b.textContent = 'Copied';
+      setTimeout(() => { b.textContent = 'Copy error'; }, 1200);
+    }));
+    const asked = P.turnMessage(userEntries.map((u) => u.item), item.turn);
+    if (asked) row.append(btn('Try again', () => { if (!head || head.status === 'idle') api.postMessage({ type: 'send', text: asked }); }));
+    row.append(btn('Show Logs', () => api.postMessage({ type: 'showLogs' })));
+    return row;
+  }
   /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */
   /* Goal mode of a Codex conversation's box (T.GOAL_PLACEHOLDER): a chip above the box says so, with × to leave it, as
      does Esc in the empty box. */

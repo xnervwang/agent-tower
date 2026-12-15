@@ -264,6 +264,7 @@ const codexFiles = require('../host/codex-files');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
 const { openContent } = require('../host/open-content');
+const brand = require('../brand');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
@@ -2395,6 +2396,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       case 'copy':
         Promise.resolve(this.vscode.env.clipboard.writeText(String(msg.text || ''))).catch(() => {});
+        break;
+      /* Show Logs under a turn that failed: Agent Tower's log, as the command of that name shows it. */
+      case 'showLogs':
+        Promise.resolve(this.vscode.commands.executeCommand(`${brand.prefix}.showLogs`)).catch(() => {});
         break;
       /* Copy working directory, from the Copy menu under a reply. */
       case 'copyCwd': {

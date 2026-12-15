@@ -6491,3 +6491,25 @@ body.vscode-high-contrast .page-ask {
 .sel-act:hover {
   background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
 }
+
+/* Copy error, Try again and Show Logs under a turn that failed (chat.js errorActions). */
+.error-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.error-act {
+  padding: 1px 8px;
+  border: 1px solid var(--vscode-button-secondaryBackground, var(--rule));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: var(--small);
+  font-style: normal;
+  cursor: pointer;
+}
+.error-act:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}

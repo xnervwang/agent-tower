@@ -831,7 +831,8 @@ function endTurn(s, ev, at) {
   for (const itemId of Object.values(s.pending)) s = replace(unwait(s, itemId), itemId, { decision: 'cancelled' });
   s = { ...s, pending: {} };
   if (ev.reason === 'error') {
-    s = append(s, { kind: 'notice', turn: turn.id, at, level: 'error', text: errorText(ev.error) }).s;
+    /* `turnError`: the page draws Copy error, Try again and Show Logs under it, as the Claude Code panel does. */
+    s = append(s, { kind: 'notice', turn: turn.id, at, level: 'error', text: errorText(ev.error), turnError: true }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
