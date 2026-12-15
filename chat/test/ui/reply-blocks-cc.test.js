@@ -98,3 +98,8 @@ test("an empty Claude Code or OpenCode page lists three of the latest conversati
   assert.match(body, /ago === 'now' && !cc \? 'just now' : ago/, 'the Claude Code panel says now');
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #welcome\.has-recent > p \{\n\s*display: none;\n\}/);
 });
+
+test('a message waiting in the queue on a Claude Code or OpenCode page is a shade darker, its fill over the page, and says Queued level with its first line', () => {
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\):not\(\.vscode-high-contrast\):not\(\[data-off~="userMessageEdge"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer, \.supervisor\) \{\n\s*--own-bg: color-mix\(in srgb, var\(--own\) 18%, var\(--page-bg\)\);\n\}/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer\) > \.queued-state \{\n\s*top: 8px;\n\s*right: 12px;\n\s*line-height: 18px;\n\}/);
+});
