@@ -961,7 +961,10 @@ function start(context, log, gate, channel, core) {
       commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
       recent: () => recentConversations(conv.id),
       worktreeOf: (cwd) => worktreeOf(cwd),
-      openRecent: (id) => openSession(id),
+      /* The sidebar's page opens a conversation it lists in the sidebar, as its home page and Claude Code's sidebar do. */
+      openRecent: (id) => openSession(id, panel.inSidebar === true ? 'sidebar' : 'tab'),
+      /* The sidebar's page in its empty view: its program waits for the user (src/host/chat-sidebar.js standby). */
+      waitToStart: typeof panel.waitsToStart === 'function' ? () => panel.waitsToStart() : undefined,
       /* The agent's model list changed under this tab: its other tabs list the models again too. */
       modelsChanged: () => {
         for (const c of chats) if (c !== chat && !c.disposed && c.conversation && (c.conversation.engine || 'opencode') === (conv.engine || 'opencode')) c.reloadModels();
@@ -1921,7 +1924,15 @@ function start(context, log, gate, channel, core) {
   }
   const noteNewEngine = () => { Promise.resolve(vscode.commands.executeCommand('setContext', NEW_ENGINE, newEngine())).catch(() => {}); };
   const lookAuto = () => newEnginePick.pick(backend ? backend.engines() : [])
-    .then((id) => { if (id !== autoEngine) { autoEngine = id; noteNewEngine(); } return id; }, () => autoEngine);
+    .then((id) => {
+      if (id !== autoEngine) {
+        autoEngine = id;
+        noteNewEngine();
+        /* The sidebar's empty view follows the agent New Conversation starts. */
+        try { sidebar.newEngineChanged(); } catch (_) { /* not made yet */ }
+      }
+      return id;
+    }, () => autoEngine);
   noteNewEngine();
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(`${brand.prefix}.engine`) || e.affectsConfiguration(`${brand.prefix}.model`)) noteNewEngine();
@@ -1950,7 +1961,9 @@ function start(context, log, gate, channel, core) {
        program to start; the status bar says so meanwhile. */
     /* `inFolder`, a workspace folder its caller picked, such as that of the file Implement with Codex is over. */
     const making = backend.createSession(inFolder || newFolder(engine, vscode.workspace.workspaceFolders, os.homedir()), opts);
-    if (typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
+    /* `where` 'none' opens it nowhere, for the caller to show: the sidebar's empty view (sidebarStandby), which says
+       nothing in the status bar. */
+    if (where !== 'none' && typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
       Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Starting a new ${AGENTS[engine] || AGENTS.opencode} conversation` },
         () => making.catch(() => null))).catch(() => {});
     }
@@ -1968,6 +1981,7 @@ function start(context, log, gate, channel, core) {
     titleRecords.noteCreated(s.id);
     made.set(s.id, s);
     if (temp) temporaries.of(engine).starting(s.id);
+    if (where === 'none') return s.id;
     return (await openSession(s.id, where)) || temp ? s.id : '';
   }
   const newConversation = () => newConversationId().then((id) => !!id);
@@ -2173,10 +2187,30 @@ function start(context, log, gate, channel, core) {
      conversation as a chat page does, in the sidebar for the sidebar's page. */
   const history = historyList.createHistoryList({ core, ownId: () => ap.ID, openChat: (id, where) => openSession(id, where, { fromList: true }), log });
   subs.push(history);
+  /* The sidebar's empty view as a new conversation's page, as Claude Code's panel has its sidebar, while New Conversation
+     starts Claude Code: the conversation is made with no program, which Claude Code's engine starts with the first
+     message, and its page waits for the user before starting it (ChatPanel waitToStart). key() names the agent, model
+     and folder it starts with, so that one made with other choices is not shown again; '' while the view draws its home
+     page instead: Codex's own, and OpenCode's, as OpenCode makes a conversation only by starting its program and lists
+     it from then on. start(kept) resolves { id, key, at }: `kept` itself while it was made with the choices of now and
+     the engine still keeps it as made (STANDBY_KEEP_MS), else a new one; null when none starts. */
+  const STANDBY_KEEP_MS = require('../src/engines/unsent-ids').MAX_AGE_MS / 2;
+  const sidebarStandby = {
+    key: () => (newEngine() === 'claude' ? JSON.stringify(['claude', named(), newFolder('claude', vscode.workspace.workspaceFolders, os.homedir())]) : ''),
+    start: async (kept) => {
+      await lookAuto();
+      const key = sidebarStandby.key();
+      if (!key) return null;
+      if (kept && kept.key === key && typeof kept.id === 'string' && kept.id && Date.now() - Number(kept.at || 0) < STANDBY_KEEP_MS) return kept;
+      const id = await newConversationId({ engine: 'claude', where: 'none' });
+      return id ? { id, key, at: Date.now() } : null;
+    },
+  };
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
     memo: context.workspaceState, start: (o) => codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }), home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
+    standby: sidebarStandby,
     history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
   /* Codex's commands, keys and settings around its panel (src/host/codex-cmds.js). */
@@ -3250,7 +3284,7 @@ function start(context, log, gate, channel, core) {
         if (c && ev && typeof ev.type === 'string') c.dispatch(ev);
         return !!c;
       },
-      sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId }),
+      sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId, standby: sidebar.standbyOne() }),
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
