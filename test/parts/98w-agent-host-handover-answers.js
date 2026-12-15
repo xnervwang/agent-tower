@@ -9,12 +9,15 @@
  * and OpenCode's engines do) and does not tell the window they closed. Three hosts in turn on one set of folders, in
  * this process, and one window through remote.js:
  *
+ *   - a message the conversation took and holds, whose send() the engine ends only once suspend() has returned: the
+ *     host's answer reaches the window before the host closes its connection, so the window counts it as sent with no
+ *     next host to ask;
  *   - a request for the conversation (setModel) made after the hand-over, which reaches the next host before the window
  *     opened the conversation there (the host answers notOpen): the window opens it there and sends it once;
  *   - a message sent after the next hand-over, the same way.
  *
- * The moments are fixed by what the check does, not by waiting: the window's requests are made before the next host
- * listens, so that they are the first to reach it. Each hand-over
+ * The moments are fixed by what the check does, not by waiting: the held send ends on the pass after suspend(), and the
+ * window's requests are made before the next host listens, so that they are the first to reach it. Each hand-over
  * begins once the window has the conversation open in the host that goes, so that what one step left of the window's
  * own catching up does not do the next step's work.
  */
@@ -78,7 +81,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const c = await w.createSession(base, {});
     await c.history();
     eq((await c.send('warm')).type, 'turnEnd', 'a first message runs');
+
+    /* ── The answer to a send the engine ends after suspend() ── */
+    const sending = c.send(HELD);
+    await until(() => held.length === 1);
     await host.close({ handoff: true });
+    eq([what(await sending), suspended], ['sent', 1],
+      "a message the conversation holds as the host hands over, its send() ended once suspend() returned: the host's answer reaches the window before its connection closes, and the window counts it as sent without asking a next host");
 
     /* ── A request for the conversation that reaches the next host before the window opened the conversation there ── */
     const setting = c.setModel('fake/other').then(() => 'set', (e) => (e && e.code) || String((e && e.message) || e));
