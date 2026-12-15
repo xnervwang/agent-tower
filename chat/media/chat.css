@@ -263,8 +263,9 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   line-height: 1.6;
 }
 /* Gone once the log has a row: the working line and the queue a Claude Code or OpenCode page keeps at the log's end do
-   not count while the queue is empty. */
-#log:has(> :not(#status, #queued:empty)) ~ #welcome {
+   not count while the queue is empty. chat.js paintWelcome() sets the class as the log's rows change; a :has() rule on
+   the log would have the browser check every row of a long conversation again after each change in it. */
+#welcome.log-has-rows {
   display: none;
 }
 
@@ -5943,8 +5944,9 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   cursor: default;
 }
 /* The header's history button opens the folder's other conversations, so the row under the message box has none, as
-   the Claude Code panel's has none. */
-body:has(> #pageHead) #tools #historyBtn {
+   the Claude Code panel's has none. The header and the bottom bar are both children of the body; a :has() rule on the
+   body would have the browser check the whole page again after any change in it. */
+#pageHead ~ #bottom #tools #historyBtn {
   display: none;
 }
 /* A Claude Code or OpenCode page's pinned message has no top or bottom border (the new look's section), so the strip

@@ -1845,6 +1845,23 @@
     if (QUEUE_IN_LOG && (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl)) log.append(statusEl, queuedEl);
   }
   if (QUEUE_IN_LOG) { statusEl.setAttribute('aria-live', 'off'); keepQueuedLast(); }
+  /* The empty page's mark and hint go once the log has a row (chat.css #welcome.log-has-rows): the working line does not
+     count, nor the queue while it is empty, as :empty has it (no element and no text). Only the log's and the queue's
+     own children are watched. */
+  const welcomeEl = $('welcome');
+  const blank = (e) => ![...e.childNodes].some((c) => c.nodeType === 1 || (c.nodeType === 3 && c.data.length > 0));
+  function paintWelcome() {
+    if (!welcomeEl) return;
+    let rows = false;
+    for (let n = log.firstElementChild; n && !rows; n = n.nextElementSibling) rows = n !== statusEl && !(n === queuedEl && blank(n));
+    if (welcomeEl.classList.contains('log-has-rows') !== rows) welcomeEl.classList.toggle('log-has-rows', rows);
+  }
+  if (welcomeEl && typeof MutationObserver === 'function') {
+    const rowsWatch = new MutationObserver(paintWelcome);
+    rowsWatch.observe(log, { childList: true });
+    if (queuedEl) rowsWatch.observe(queuedEl, { childList: true });
+  }
+  paintWelcome();
   /* Claude Code's panel's second answer when the request names nothing it grants. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
