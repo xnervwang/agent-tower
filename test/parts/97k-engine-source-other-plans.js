@@ -200,13 +200,19 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
 
     /* ── a change the other copy's hooks make is seen through the watcher ── */
     const told = [];
-    const sub = b.api.onDidChangePlanSummary((e) => told.push([e.sourceId, e.sessionId]));
+    let heard = () => {};
+    const telling = new Promise((r) => { heard = r; });
+    const sub = b.api.onDidChangePlanSummary((e) => { told.push([e.sourceId, e.sessionId]); if (e.sourceId === 'claude-code' && e.sessionId === CC) heard(); });
     b.api.planSummary('claude-code', CC);
     ccPlan.nodes[1].state = 'done';
     ccPlan.nodes[1].children[0].state = 'done';
     writePlan(claudeOther, CC, ccPlan);
     fireIn(claudeOther, ccFile);
-    await wait(150);
+    /* The core gathers a plan folder's events for a moment before it reads the plans again and tells of a change, so
+       the check waits for that telling; the bound only ends a run that hangs. */
+    let bound = null;
+    await Promise.race([telling, new Promise((r) => { bound = setTimeout(r, 30000); })]);
+    clearTimeout(bound);
     const after = b.api.planSummary('claude-code', CC);
     eq([told.some((t) => t[0] === 'claude-code' && t[1] === CC), after && after.done, after && after.current], [true, 3, null],
       'a change to the plan in the other copy\'s folder fires onDidChangePlanSummary, and the figures follow it');
