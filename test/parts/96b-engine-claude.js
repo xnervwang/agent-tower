@@ -580,7 +580,7 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
     eq(kinds.map((k) => [k.kind, k.path || k.command || '', k.summary]),
       [['write', '/w/a.txt', 'a.txt'], ['edit', '/w/b.js', 'Edit'], ['command', 'rm -rf build', 'Remove the build'], ['read-outside', '/etc/hosts', 'Read'], ['other', '', 'WebFetch']],
       'permissionOf gives a write, an edit, a command, a read outside the folder and any other request their own kind, with the path or command');
-    eq([kinds[1].diff, kinds[4].detail], [{ path: '/w/b.js', before: 'x', after: 'y' }, '{"url":"https://example.com"}'], 'an edit carries its change and any other request its input');
+    eq([kinds[1].diff, kinds[4].detail], [{ path: '/w/b.js', before: 'x', after: 'y' }, 'https://example.com'], 'an edit carries its change and a page to fetch its address');
     eq(kinds.map((k) => k.allowSession), [undefined, undefined, undefined, undefined, undefined], 'a request the program suggests nothing for has nothing to allow in the project');
   }
 
@@ -1301,8 +1301,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       await c.setOption('mode', 'plan');
       const plan = c.runsUnasked();
       await c.setOption('mode', 'acceptEdits');
-      eq([fromInit, bypass, plan, c.runsUnasked()], [false, true, null, false],
-        'runsUnasked() follows the permission mode: the init message\'s default asks, bypassPermissions does not, plan may lead into it, acceptEdits asks');
+      eq([fromInit, bypass, plan, c.runsUnasked()], [false, true, true, false],
+        'runsUnasked() follows the permission mode: the init message\'s default asks, bypassPermissions does not, plan counts as not asking while Bypass permissions is allowed, acceptEdits asks');
       const err = await c.setOption('effort', 'huge').then(() => '', (e) => e.message);
       eq([c.options().find((o) => o.id === 'mode').value, err], ['acceptEdits', 'Unknown effort: huge'], 'the permission mode changes, and an unknown effort is refused');
       await c.setModel('claude/default');
