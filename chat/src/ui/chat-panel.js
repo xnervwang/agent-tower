@@ -2473,8 +2473,8 @@ ${hl}<script src="${media('kit.js')}"></script>
             /* Refused for want of a folder: the page's dialog, with the words back in the box (src/host/send-blocked.js). */
             const blocked = sendBlocked.refusedOf(r);
             if (blocked) { this.dispatch({ type: 'ui.unsent', text }); this.post({ type: 'sendBlocked', ...blocked }); this.post({ type: 'draft', text }); return; }
-            /* A Claude Code message the page shows busy until its conversation has it (view-model head().sending) is no
-               longer on its way once the conversation says it did not take it (null): no event of it is coming. */
+            /* A Claude Code message the page shows busy until its conversation has it (view-model head().sending) ends
+               its way when the conversation says it did not take it (null): no event of it is coming. */
             if (r === null && this.conversation.engine === 'claude') this.dispatch({ type: 'ui.sent', text });
             if (r && r.type === 'turnEnd' && r.error && r.error.message && this.conversation.engine === 'codex' && (this.errorEnds || 0) === errorsBefore) this.showError(new Error(String(r.error.message)));
           })

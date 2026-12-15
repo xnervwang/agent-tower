@@ -8,7 +8,7 @@
  * time. An engine's listing can hold the host's only thread for seconds: Claude Code's looks at each process that has a
  * conversation open, and on macOS each look starts ps. While one runs nothing else in the host moves, so a message a
  * window sends then is written to its program only after it, and a program that starts gets no further than its next
- * step. A window that opens a conversation asks for several listings at once, which used to run back to back.
+ * step. A window that opens a conversation asks for several listings at once.
  *
  *   - A listing asked for again under the same key (the same connection and options) while the earlier ask still waits
  *     to run is answered by that one run.
