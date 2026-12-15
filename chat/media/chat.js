@@ -8257,8 +8257,9 @@
     /* By the event's path, which still holds the map when the click redrew it (a subagent's card that opened its
        details, the back button) and so took the clicked element out of the page. */
     if (bgEl.open && !bgEl.contains(e.target) && !e.composedPath().includes(bgEl)) bgEl.open = false;
-    /* The list of your messages closes on a click anywhere else, as a popup does. */
-    if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target)) closeOutline();
+    /* The list of your messages closes on a click anywhere else, as a popup does; the buttons that open it close it
+       themselves. */
+    if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target) && !(headMarks && headMarks.contains(e.target))) closeOutline();
   });
   P.keepTakenLinks(document);
 

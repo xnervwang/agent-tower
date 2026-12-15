@@ -139,7 +139,7 @@ test('Esc closes the list of your messages before it stops the turn, a click els
   assert.equal(C.escapeAction({ outline: true, status: 'working' }), 'closeOutline');
   assert.equal(C.escapeAction({ menu: true, outline: true, status: 'working' }), 'closeMenu', 'an open list under the box first');
   assert.equal(C.escapeAction({ outline: false, status: 'working' }), 'abort');
-  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\)\) closeOutline\(\);/);
+  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\) && !\(headMarks && headMarks\.contains\(e\.target\)\)\) closeOutline\(\);/);
   assert.match(CSS, /body\.outline-open \.user-actions \{\n\s*right: auto;\n\s*left: 8px;/);
 });
 

@@ -70,6 +70,8 @@ test('the header shows the conversation\'s title, and its buttons open the list 
     'none before the conversation has one, and whole in its hover');
   assert.match(PAGE, /function toggleOutline\(\) \{ outlineOpen = !outlineOpen; keep\(\{ outline: outlineOpen \}\); renderSide\(\); if \(outlineOpen\) outlineFilter\.focus\(\); \}\n {2}navBtn\.addEventListener\('click', toggleOutline\);/);
   assert.match(PAGE, /headMarks\.addEventListener\('click', toggleOutline\);/, 'Bookmarks: the list the rail\'s handle opens');
+  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\) && !\(headMarks && headMarks\.contains\(e\.target\)\)\) closeOutline\(\);/,
+    'a click on it is not a click elsewhere that closes the list');
   assert.match(PAGE, /headMarks\.disabled = !rows\.length;\n {6}headMarks\.setAttribute\('aria-pressed', outlineOpen && rows\.length \? 'true' : 'false'\);/, 'with nothing to list it does nothing');
   assert.match(PAGE, /if \(!H\) \{ api\.postMessage\(\{ type: 'pageCommand', name: 'history' \}\); return; \}\n {6}if \(H\.isOpen\(\)\) \{ H\.close\(\); return; \}/, 'the history button opens and closes the list, or has the host open it');
   assert.match(PAGE, /H\.open\('top', \{ top: Math\.round\(pageHead\.getBoundingClientRect\(\)\.bottom \+ 4\), right: Math\.max\(8, Math\.round\(window\.innerWidth - acts\.right\)\) \}\);/, 'under the header, its right edge at the buttons\'');
