@@ -8,7 +8,8 @@
  * chat-sidebar.js, media/codex-home.js) and on a conversation's page (media/codex-chrome.js and .css): the approval
  * mode shows only its icon while the home page is no wider than 472px, where Codex's composer footer is 440px (on a
  * conversation's page it is drawn as the other pages' mode, with its name, codex-shared-chrome.test.js); the model
- * and IDE context show only theirs once the row has no room for their words; the approval mode's hover is "Change
+ * and IDE context show only theirs once the home page's row has no room for their words, and on a conversation's page
+ * IDE context does on a narrow page, the model keeping its name; the approval mode's hover is "Change
  * permissions" and the model's "Select model" ("Select effort" while the choice is explicit) with Ctrl+Shift+M.
  */
 const test = require('node:test');
@@ -56,17 +57,16 @@ test('the home page puts each button\'s icon before its words, keeps the boxes\'
   assert.match(own, /if \(!H\.codex \|\| modelBtn\.hidden \|\| !CH\.modelKey\(e\)\) return;\n\s+e\.preventDefault\(\);\n\s+e\.stopImmediatePropagation\(\);\n\s+openModel\(\);/);
 });
 
-test('a conversation\'s page shows only the model\'s and IDE context\'s icons at the width where Codex\'s composer does', () => {
+test("a conversation's page shows only IDE context's icon at the width where Codex's composer does, and keeps the model's name, on its own line there as on the other pages", () => {
   const css = read('media', 'codex-chrome.css');
   const at = (q) => { const i = css.indexOf(`@media (max-width: ${q}px) {`); assert.ok(i >= 0, `@media ${q}`); return css.slice(i, css.indexOf('\n}\n', i)); };
-  const both = at(302);
-  assert.match(both, /body\.cx-chrome #model \.cx-model-ico \{\n\s+display: inline-flex;/);
-  assert.match(both, /body\.cx-chrome #model \.model-name, body\.cx-chrome #model \.model-effort, body\.cx-chrome #ideCtx > span:not\(\.codicon\) \{\n\s+display: none;/);
-  assert.match(css, /\nbody\.cx-chrome #model \.cx-model-ico \{\n\s+display: none;/, 'the model\'s icon only on a narrow page');
+  const narrow = at(302);
+  assert.match(narrow, /^@media \(max-width: 302px\) \{\n\s+body\.cx-chrome #ideCtx > span:not\(\.codicon\) \{\n\s+display: none;\n\s+\}$/);
+  assert.ok(!css.includes('cx-model-ico'), 'no icon of the model in place of its name');
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /modeBtn\.replaceChildren\(icon\(MODE_ICONS\[now \? now\.value : ''\] \|\| KIND_ICONS\[kind\] \|\| 'circle-outline'\), el\('span', 'cx-mode-words', word\)\);/);
   assert.match(own, /tip\(modeBtn, \(\) => \(modeSel && autoCustom\(modeSel\.value\) \? MODE_HOVER_AUTO : MODE_HOVER\), \{ around: true \}\);/);
-  assert.match(own, /if \(!btn\.querySelector\('\.cx-model-ico'\)\) \{ const ico = icon\('dashboard'\); ico\.classList\.add\('cx-model-ico'\); btn\.prepend\(ico\); \}\n\s+btn\.removeAttribute\('title'\);/,
-    'the pill\'s icon, and Codex\'s hover in place of the title');
+  assert.ok(!own.includes('cx-model-ico'), 'the pill has no icon of its own');
+  assert.match(own, /\/\* The hover is Codex's \(modelTip\) rather than the page's title\. \*\/\n\s+btn\.removeAttribute\('title'\);/, "Codex's hover in place of the title");
   assert.match(own, /if \(\$\('model'\)\) tip\(\$\('model'\), modelTip, \{ around: true \}\);/);
 });

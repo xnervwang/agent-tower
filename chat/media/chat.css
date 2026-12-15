@@ -7374,11 +7374,8 @@ body[data-agent] #tools .send-group {
   flex: none;
   min-width: 0;
 }
-/* On a Codex page the model's words are cut short down to the room of its icon, and Retry loading models is written in
-   full, the row going on to a second line where it has no room, as Codex's composer footer does. */
-body[data-agent="Codex"] #tools .model-pill {
-  min-width: 26px;
-}
+/* On a Codex page Retry loading models is written in full, the row going on to a second line where it has no room, as
+   Codex's composer footer does. */
 body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) {
   flex-wrap: wrap;
 }
