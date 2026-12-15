@@ -5562,12 +5562,15 @@ body[data-off~="userMessageEdge"] .msg.user .user-box {
   border-left-width: 1px;
   padding-left: 10px;
 }
-/* On a Claude Code or OpenCode page your messages are filled and unframed with large corners, as in the Claude Code
-   panel's new look: the bar down the edge where agentTower.chat.userMessageEdge is on, the fill alone where it is off. */
-body:not([data-agent="Codex"]) .msg.user .user-box {
+/* Your messages are filled and unframed on every agent's page: the bar down the edge where
+   agentTower.chat.userMessageEdge is on, as Codex Plus draws a Codex conversation's, the fill alone where it is off. On
+   a Claude Code or OpenCode page they have large corners too, as in the Claude Code panel's new look. */
+body .msg.user .user-box {
   border-top-width: 0;
   border-right-width: 0;
   border-bottom-width: 0;
+}
+body:not([data-agent="Codex"]) .msg.user .user-box {
   border-radius: var(--at-radius);
   padding: 6px 12px 6px 10px;
 }
@@ -5579,9 +5582,8 @@ body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user .user-box 
   border-left-width: 0;
   padding-left: 12px;
 }
-/* A high contrast theme keeps the frame, in the colours its own rules give it (the bar of a supervisor's message
-   among them). */
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .user-box {
+/* A high contrast theme keeps the frame, in the colours its own rules give it. */
+body.vscode-high-contrast .msg.user .user-box {
   border-width: 1px 1px 1px 3px;
 }
 body.vscode-high-contrast:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user .user-box {
