@@ -127,11 +127,11 @@ test('a setting chosen in the Codex extension is carried over unless the user se
     ['codexPlus.skillsListBudget', 'agentTower.chat.codex.skillsListBudget', 5000],
     ['codexPlus.disabledSkills', 'agentTower.chat.codex.disabledSkills', ['x']],
     ['codexPlus.wakeUps', 'agentTower.chat.codex.wakeUps', false],
-    ['codexPlus.tabBarButton', 'agentTower.chat.tabBarButton', 'sidebar'],
     ['codexPlus.timestamps', 'agentTower.chat.timestamps', false],
   ], 'one the user set here is left; one alike only in name, or with no counterpart, is not carried');
   assert.equal(f.user['agentTower.chat.codex.detachedEndNotices'], true);
-  assert.equal(['agentTower.chat.contextMeter', 'agentTower.sessions.deleteAfterDays', 'agentTower.sessions.deleteArchived'].some((k) => k in f.user), false);
+  assert.equal(['agentTower.chat.contextMeter', 'agentTower.sessions.deleteAfterDays', 'agentTower.sessions.deleteArchived', 'agentTower.chat.tabBarButton'].some((k) => k in f.user), false,
+    'nor one whose counterpart here also governs what is not Codex\'s, as the tab bar button does');
   assert.equal(f.user['codexPlus.skillsListBudget'], 5000, 'the Codex extension\'s own value stays');
   assert.ok(f.writes.every(([, , t]) => t === 1), 'written to the user\'s settings');
   assert.ok(f.memo.get(KEPT).includes('agentTower.chat.codex.detachedEndNotices'), 'one the user had set counts as taken');
