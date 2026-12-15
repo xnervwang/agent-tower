@@ -68,7 +68,8 @@ test('the page loads highlight.js before its own script, and colours its classes
   const { panel, chat } = setup();
   try {
     assert.match(panel.webview.html, /cdn-assets\/highlight\.min\.js"><\/script>\n<script src="[^"]*media\/kit\.js/);
-    assert.match(PAGE, /window\.markdownit\(\{ html: false, linkify: true, breaks: true, highlight: codeHtml \}\)/);
+    assert.match(PAGE, /window\.markdownit\(\{ html: false, linkify: true, breaks: document\.body\.dataset\.agent !== 'Codex', highlight: codeHtml \}\)/,
+      'a single line break is a line break, except on Codex\'s page');
     for (const [cls, v] of [['keyword', 'debugTokenExpression-boolean'], ['string', 'debugTokenExpression-string'], ['number', 'debugTokenExpression-number'],
       ['title', 'symbolIcon-functionForeground'], ['type', 'symbolIcon-classForeground'], ['variable', 'symbolIcon-variableForeground'], ['comment', 'charts-green']]) {
       assert.match(CSS, new RegExp(`\\.hljs-${cls}\\b[^{]*\\{[^}]*--vscode-${v}`), cls);
@@ -751,4 +752,12 @@ test('on Codex\'s page only a reply links the conversations it names, and only o
   assert.match(draw, /if \(AGENT === 'Codex' && e\.item && e\.item\.kind === 'text' && writing\) unlinked\.add\(e\); else unlinked\.delete\(e\);/);
   assert.match(draw, /for \(const u of unlinked\) if \(u !== e && !streaming\(u\)\) \{ unlinked\.delete\(u\); scheduleRender\(u\); \}/, 'drawn again once the next entry comes');
   assert.match(PAGE, /function turnEnded\(\) \{[\s\S]{0,200}for \(const e of unlinked\) scheduleRender\(e\);/, 'or once the turn ends');
+});
+
+test('on Codex\'s page a reply\'s single line break joins its lines in one paragraph, as Codex\'s renderer reads it', () => {
+  let markdownit;
+  try { markdownit = require('markdown-it'); } catch (_) { return; }
+  const html = (agent) => markdownit({ html: false, linkify: true, breaks: agent !== 'Codex' }).render('a\nb');
+  assert.equal(html('Codex'), '<p>a\nb</p>\n', 'no <br> there');
+  assert.equal(html('Claude Code'), '<p>a<br>\nb</p>\n', 'the other pages keep their line breaks');
 });

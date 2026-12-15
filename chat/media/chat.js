@@ -1343,8 +1343,9 @@
     }
     return html;
   }
+  /* A single line break in a reply is a line break, except on Codex's page, whose renderer reads it as a space. */
   const md = typeof window.markdownit === 'function'
-    ? window.markdownit({ html: false, linkify: true, breaks: true, highlight: codeHtml })
+    ? window.markdownit({ html: false, linkify: true, breaks: document.body.dataset.agent !== 'Codex', highlight: codeHtml })
     : null;
   /* markdown-it drops file: addresses; an image link may name a local file by one. Scripts stay out; an SVG drawn as an
      image runs none. */
