@@ -129,17 +129,28 @@ function unzip(zip, dir, run = cp.execFile) {
     '-Command', `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${dir.replace(/'/g, "''")}' -Force`]));
 }
 
+/* The downloads under way in this process, by destination. */
+const underway = new Map();
+
 /**
  * Fetch, check and unpack the interpreter. Resolves to `{ ok, said }`; `said` is shown to the user either way.
  *
  * It is built up beside the destination and moved into place only once there is a python.exe in it, so a failure at any
  * step leaves nothing that findPython could pick up and try to run. The temporary names carry the process id because
- * every window of the editor runs this code.
+ * every window of the editor runs this code; within one process, a call made while a download to the same destination
+ * runs gets that download's promise, since both would build up in the same temporary names.
  */
-async function download(base = sharedHome(), { fetch = fetchTo, extract = unzip, userAgent = 'agent-tower' } = {}) {
+function download(base = sharedHome(), opts = {}) {
   const b = build();
-  if (!b) return { ok: false, said: 'There is no embeddable Python for this machine.' };
+  if (!b) return Promise.resolve({ ok: false, said: 'There is no embeddable Python for this machine.' });
   const target = home(base, b);
+  if (underway.has(target)) return underway.get(target);
+  const p = fetchInto(b, target, opts).finally(() => underway.delete(target));
+  underway.set(target, p);
+  return p;
+}
+
+async function fetchInto(b, target, { fetch = fetchTo, extract = unzip, userAgent = 'agent-tower' } = {}) {
   const part = `${target}.${process.pid}.part`;
   const zip = `${target}.${process.pid}.zip`;
   const clean = () => {
