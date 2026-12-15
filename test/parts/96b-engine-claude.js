@@ -720,7 +720,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
       'a slash command shows as typed and its output as a line of its own, a stopped turn ends as aborted, a compaction carries its summary, a turn that called the model ends with its usage, and the title closes the replay');
     const img = h.find((e) => e.text === 'What is this?');
     const last = h.filter((e) => e.type === 'turnStart').pop();
-    eq([img.attachments, last.modelId, last.effort], [[{ kind: 'image', name: 'image 1' }], 'claude/claude-y', 'high'], 'a message with an image lists it as an attachment, and a replayed turn names its model and effort');
+    eq([img.attachments, last.modelId, last.effort], [[{ kind: 'image', name: 'image 1', mediaType: 'image/png', data: 'AAA' }], 'claude/claude-y', 'high'], 'a message with an image lists it as an attachment, and a replayed turn names its model and effort');
     eq((await S.userMessagesOf(path.join(dir, `${D}.jsonl`))).map((m) => [m.messageId, m.text]), [['u-1', '/review the parser'], ['u-3', 'Count to a million'], ['u-img', 'What is this?']],
       'the user\'s messages are listed with their ids');
   }
@@ -1994,8 +1994,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
 
   {
     const m = contentOf('look', { images: [{ mediaType: 'image/png', data: 'AAA', name: 'shot.png' }], files: [{ path: '/w/a.js' }, { path: '/w/b.js', text: 'x = 1', startLine: 3, endLine: 4 }] });
-    eq([m.blocks.map((b) => b.type), m.blocks[0].text, m.attachments.map((x) => [x.kind, x.name])],
-      [['text', 'image'], 'look\n\n@/w/a.js\n\n/w/b.js:3-4:\n```\nx = 1\n```', [['image', 'shot.png'], ['file', 'a.js'], ['selection', 'b.js']]],
+    eq([m.blocks.map((b) => b.type), m.blocks.find((b) => b.type === 'text').text, m.attachments.map((x) => [x.kind, x.name])],
+      [['image', 'text'], 'look\n\n@/w/a.js\n\n/w/b.js:3-4:\n```\nx = 1\n```', [['image', 'shot.png'], ['file', 'a.js'], ['selection', 'b.js']]],
       'images go as image blocks, a file as its path for the program to read, and a selection with its lines');
   }
 }
