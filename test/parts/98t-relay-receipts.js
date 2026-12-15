@@ -173,6 +173,26 @@ module.exports = async ({ eq, root, wait }) => {
       c.fire(msg('From the lead: go on.', { messageId: 'm2', held: true }));
       eq(await r.result, { taken: true, how: 'held' }, 'one written during a turn is taken as it is written, held, as before');
     }
+    {
+      const c = signalling();
+      c.unsent = () => [{ text: 'From the lead: go on.', running: true }];
+      const r = hand(c);
+      c.fire(msg('From the lead: go on.', { messageId: 'm1' }));
+      await pass();
+      r.cancel('the conversation host stopped before the conversation started on it', { stopping: true, now: true });
+      eq(await r.result, { taken: false, reason: 'the conversation host stopped before the conversation started on it' },
+        'let go of for the next host while its engine lists it as never written to a program (unsent(): the program exited before taking it and no next process had it yet), it is not taken, for whoever sends it again');
+    }
+    {
+      const c = signalling();
+      c.unsent = () => [];
+      const r = hand(c);
+      c.fire(msg('From the lead: go on.', { messageId: 'm1' }));
+      await pass();
+      r.cancel('the conversation host stopped before the conversation started on it', { stopping: true, now: true });
+      eq(await r.result, { taken: false, unsure: true, reason: 'the conversation host stopped before the conversation started on it' },
+        'one it does not list is not known either way');
+    }
   }
 
   /* ── Codex ── */

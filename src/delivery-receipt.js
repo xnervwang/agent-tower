@@ -132,6 +132,11 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     });
   };
   const listsIt = (items) => Array.isArray(items) && items.some((q) => q && flat(q.text) === want);
+  /* Whether the conversation lists the message among those it never wrote to a program (unsent()). */
+  const unwritten = () => {
+    if (!conv || typeof conv.unsent !== 'function') return false;
+    try { return listsIt(conv.unsent()); } catch (_) { return false; }
+  };
 
   function onEvent(ev) {
     if (decided || !ev || typeof ev !== 'object') return;
@@ -221,7 +226,8 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
      * and send() will not end here), what is known now decides. Otherwise the end of
      * send() decides, for at most closeMs; past that, an OpenCode conversation (whose stop drops what it had not given
      * OpenCode) did not take it, and one of another agent may still take it as its program finishes what it runs, or
-     * with `unsure` goes on elsewhere: unsure.
+     * with `unsure` goes on elsewhere: unsure. Let go of for the next host, one its conversation lists as never written
+     * to a program (unsent()), which goes to whoever sends it again, is not taken.
      */
     cancel(reason, { unsure = false, stopping = false, now = false } = {}) {
       if (decided || closeTimer) return;
@@ -233,6 +239,7 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
       if (kind === 'codex' && ours && !unsure && !stopping) { taken('handed'); return; }
       /* Claude Code's engine had not written it to the program, and withdraws it as the conversation goes. */
       if (kind === 'claude' && !ours && !unsure) { notTaken(letGo); return; }
+      if (now && !unsure && unwritten()) { notTaken(letGo); return; }
       /* What the conversation showed so far no longer counts on its own, and the answer waits for this. */
       for (const t of [grace, waitTimer]) if (t) clearTimeout(t);
       grace = null;
