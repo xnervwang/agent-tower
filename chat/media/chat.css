@@ -6400,11 +6400,60 @@ body:not([data-agent="Codex"]) .tool-head .tool-state {
   order: 5;
   margin-left: auto;
 }
+/* A failed command's exit code is last on its row, after the arrow and the buttons that show on pointing at it, so that
+   it ends the row as on the Claude Code panel's new look. */
 body:not([data-agent="Codex"]) .tool-head .exit-code {
-  order: 4;
+  order: 8;
+  margin-left: 0;
 }
 body:not([data-agent="Codex"]) .tool-head .chev {
   order: 6;
+}
+/* An open command's row has no arrow until it is pointed at, as the Claude Code panel's new look draws a Bash row. */
+body:not([data-agent="Codex"]) .tool.cc-shell.open > .tool-head:not(:hover):not(:focus-visible) .chev::before {
+  opacity: 0;
+}
+/* Its box is one well without a frame, "$ " and the command, then what it printed on the same fill (chat.js ccShell). */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool.cc-shell > .tool-body {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--at-fg) 5%, transparent);
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
+  margin-top: 4px;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in {
+  padding: 3px 6px 2px;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-out {
+  padding: 0 6px 4px;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-row pre {
+  padding: 3px 4px;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-out pre,
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-out .out-tail {
+  background: transparent;
+}
+/* Under a long output, its count and then Open in editor at the right, underlined (chat.js showOutput). */
+body:not([data-agent="Codex"]) .out-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.out-open {
+  margin: 0 4px 0 auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--small);
+  line-height: 20px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.out-open:hover, .out-open:focus-visible {
+  color: var(--vscode-foreground);
 }
 /* A web fetch's Fetched opens the page it got (chat.js openFetched). */
 .tool-head .tool-state.fetched-open {
