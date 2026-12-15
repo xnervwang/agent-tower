@@ -4571,9 +4571,12 @@
   /* Questions the agent left in its reply, answered by the next message: a question card built as an ordinary
      question's (questionForm), one choice per question. With one question that has options, picking one sends it at
      once; otherwise Send sends what is picked. A message the user writes answers them as well. Once answered, the
-     card shows only what was picked, or that the message answered it. */
+     card shows only what was picked, or that the message answered it. On a Codex page, questions Codex's own card
+     answers (codex-ask.js) are answered there alone, as on Codex's page: this card only holds their words, and sends
+     nothing, so that no answer waits in the queue while the turn that asked waits for it. */
   function createAsk(entry, item) {
     entry.ask = true;
+    entry.cxCard = AGENT === 'Codex' && !!(window.CodexAsk && window.CodexAsk.askOf(item));
     entry.asks = A.asksOf(item);
     entry.askItem = { requestId: `ask:${item.id}`, fields: A.askFields(entry.asks), message: '' };
     entry.oneClick = entry.asks.length === 1 && entry.asks[0].options.length > 0;
@@ -4618,7 +4621,7 @@
       const said = entry.asks.length === 1 ? picks.q0 || '' : answerText(entry.askItem, picks);
       entry.result.textContent = said ? `Answered: ${said}` : 'Answered in your message';
     }
-    entry.form.inert = answered || !!entry.sent;
+    entry.form.inert = answered || !!entry.sent || entry.cxCard;
     entry.actions.hidden = answered || entry.oneClick;
     entry.submit.disabled = !!entry.sent;
     entry.el.className = `question q-async${answered ? ' settled tl decision-answered' : ''}${answered && entry.allOptions ? ' q-all' : ''}`;
@@ -4628,7 +4631,7 @@
     paintAllOptions(entry, answered, unpicked);
   }
   function sendAsk(entry) {
-    if (entry.sent || !entry.item || entry.item.answered === true) return;
+    if (entry.cxCard || entry.sent || !entry.item || entry.item.answered === true) return;
     const text = A.askAnswer(entry.asks, entry.values());
     if (!text) return;
     entry.sent = true;
