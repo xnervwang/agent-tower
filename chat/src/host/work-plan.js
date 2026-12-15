@@ -45,6 +45,9 @@ const REPLY_IMAGES = `${brand.prefix}.replyImages`;
 const DOWNLOAD = `${brand.prefix}.downloadPython`;
 const RETRY = `${brand.prefix}.findPython`;
 const WITHOUT = 'Until then the plugin adds nothing to the conversations.';
+/* How often this machine's Python record is marked as rewritten while the window stays open: well within the month after
+   which another machine removes a record nobody rewrote (chat/src/claude-workplan/pythons.js RECORD_TTL_MS). */
+const KEEP_RECORD_MS = 6 * 3600e3;
 const TOLD_KEY = `${brand.prefix}.toldWorkPlanNeedsOpenCode2`;
 
 /*
@@ -114,13 +117,26 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     noticed.fire();
   }
 
+  /* This machine's Python record (src/workplan writeLauncher), once Python was looked for: written when the answer
+     changes, and marked as rewritten on every OpenCode start and every KEEP_RECORD_MS besides, so that another machine
+     sharing the home folder never removes it as a record nobody uses. */
+  let looked = false;
+  const keepRecord = () => {
+    if (!looked || !trusted()) return;
+    try { workplan.writeLauncher(python); } catch (e) { log(`writing this machine's Python record failed: ${e.message}`); }
+  };
+  const keeper = setInterval(keepRecord, KEEP_RECORD_MS);
+  if (keeper.unref) keeper.unref();
+  subs.push({ dispose: () => clearInterval(keeper) });
+
   async function findPython() {
     const tried = runtime.pythons(storage);
     let found = null;
     try { found = await find(undefined, tried); } catch (e) { log(`looking for Python failed: ${e.message}`); }
     python = found;
+    looked = true;
+    keepRecord();
     if (found) {
-      try { workplan.writeLauncher(found); } catch (e) { log(`writing this machine's Python record failed: ${e.message}`); }
       log(`work plan Python: ${found.executable} (${found.version})`);
       pythonProblem = null;
     } else {
@@ -186,6 +202,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     launch(options) {
       const o = options || {};
       if (!fs.existsSync(path.join(workplan.pluginDir(), 'index.js'))) return { ...o, quietFolder: null };
+      keepRecord();
       return { ...o, env: { ...(o.env || {}), ...workplan.pluginEnv() }, config: (line) => workplan.configFor(line),
         quietFolder: (id) => workplan.scratchDir(id) };
     },

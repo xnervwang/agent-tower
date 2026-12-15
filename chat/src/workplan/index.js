@@ -269,17 +269,17 @@ function removeScratch(sessionId, root = paths.root()) {
 
 /*
  * Tells the plugin which Python to start on this machine: `python` is the result of findPython in
- * src/shared/python-runtime.js. Several machines can share one home folder (a home on NFS), and with it this folder,
- * while each has its own Python, so each machine writes a record of its own beside the scripts, pythons/<machine>, as
- * chat/src/claude-workplan/pythons.js writes them for Claude Code's plugin (`machine` is its machineName()). The
- * record names the Python's full path both as the command and as the words that start it, since OpenCode starts it
- * without a shell; the plugin (opencode-plugin/agent-work-plan/index.js launcher()) and the scripts
- * (plan_common.py launcher()) read the record of the machine they run on. Returns whether the record changed.
+ * src/shared/python-runtime.js, null when there is none. Several machines can share one home folder (a home on NFS),
+ * and with it this folder, while each has its own Python, so each machine keeps a record of its own beside the scripts,
+ * pythons/<machine>, as chat/src/claude-workplan/pythons.js writeRecord() keeps them for the Claude Code and Codex
+ * plugins (`machine` is its machineName()). Its first line is the command that starts Python, which OpenCode runs
+ * without a shell, and an empty record says this machine has none; the plugin (opencode-plugin/agent-work-plan/index.js
+ * launcher()) and the scripts (plan_common.py launcher()) read the record of the machine they run on. Called again with
+ * the same Python, it marks the record as rewritten, so that another machine does not remove it as one nobody uses.
+ * Returns whether the record changed.
  */
 function writeLauncher(python, dir = scriptsDir(), machine = pythons.machineName()) {
-  if (!python || !python.executable) return false;
-  const exe = String(python.executable);
-  return pythons.writeRecord(dir, machine, { launcher: [exe], executable: exe });
+  return pythons.writeRecord(dir, machine, python || null);
 }
 
 module.exports = {

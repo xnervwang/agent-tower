@@ -170,13 +170,16 @@ function machineName() {
   return (m ? `${m[1]}-${m[2]}-${m[3]}` : d).replace(/:/g, '-').replace(/[^A-Za-z0-9._-]/g, '_');
 }
 
-/* How Python is started: this machine's record in pythons/ beside the scripts (the full path of the Python this
- * machine's extension found), else launcher.json there (written by earlier builds), else python3. */
+/* How Python is started, as a list of words, or null when this machine has none: the first line of this machine's
+ * record in pythons/ beside the scripts (the command for the Python this machine's extension found; an empty record says
+ * it found none), else launcher.json there (written by earlier builds), else python3. */
 function launcher(dir) {
-  try {
-    const words = fs.readFileSync(path.join(dir, 'pythons', machineName()), 'utf8').replace(/\r/g, '').split('\n').slice(1).filter(Boolean);
-    if (words.length) return words;
-  } catch (_) { /* none for this machine */ }
+  let record = null;
+  try { record = fs.readFileSync(path.join(dir, 'pythons', machineName()), 'utf8'); } catch (_) { record = null; }
+  if (record !== null) {
+    const first = record.replace(/\r/g, '').split('\n')[0];
+    return first ? [first] : null;
+  }
   try {
     const words = JSON.parse(fs.readFileSync(path.join(dir, 'launcher.json'), 'utf8')).row;
     if (Array.isArray(words) && words.length && words.every((w) => typeof w === 'string' && w)) return words;
@@ -194,6 +197,7 @@ function runScript(script, args, input, { timeout = PYTHON_TIMEOUT_MS, signal = 
   const file = dir ? path.join(dir, script) : '';
   if (!file || !fs.existsSync(file)) return Promise.resolve({ missing: MISSING_SCRIPTS });
   const words = launcher(dir);
+  if (!words) return Promise.resolve({ missing: MISSING_PYTHON });
   const env = { ...process.env, AGENT_TOWER_CHAT_PLAN_TOOLS: 'tools', PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' };
   return new Promise((resolve) => {
     let child;

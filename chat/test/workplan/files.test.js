@@ -110,13 +110,16 @@ test('the side files are the ones plan_common.py names', () => {
   assert.deepEqual(workplan.SIDE_SUFFIXES.filter((s) => s !== '.json').slice().sort(), named.sort());
 });
 
-test('writeLauncher records the full path of the Python found in this machine\'s record, and writes only when it changes', () => {
+test('writeLauncher keeps the Python found in this machine\'s record, and writes only when it changes', () => {
   const dir = tmp();
+  const record = () => fs.readFileSync(path.join(dir, 'pythons', 'machine-a'), 'utf8');
   const py = { launcher: ['py', '-3'], executable: 'C:/Python312/python.exe', version: '3.12' };
   assert.equal(workplan.writeLauncher(py, dir, 'machine-a'), true);
-  assert.equal(fs.readFileSync(path.join(dir, 'pythons', 'machine-a'), 'utf8'), 'C:/Python312/python.exe\nC:/Python312/python.exe\n');
+  assert.equal(record(), 'C:/Python312/python.exe\npy\n-3\n', 'the command first, then the words that start it');
   assert.equal(workplan.writeLauncher(py, dir, 'machine-a'), false, 'unchanged, not written');
-  assert.equal(workplan.writeLauncher(null, dir, 'machine-a'), false);
-  assert.equal(workplan.writeLauncher({ launcher: ['python3'] }, dir, 'machine-a'), false, 'nothing to write without a path');
+  assert.equal(workplan.writeLauncher({ launcher: ['python3'], executable: '/usr/bin/python3' }, dir, 'machine-a'), true);
+  assert.equal(record(), 'python3\npython3\n', 'python3 by its name, as found on the PATH');
+  assert.equal(workplan.writeLauncher(null, dir, 'machine-a'), true);
+  assert.equal(record(), '', 'an empty record for a machine with no Python');
   assert.deepEqual([fs.readdirSync(dir), fs.readdirSync(path.join(dir, 'pythons'))], [['pythons'], ['machine-a']]);
 });

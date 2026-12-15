@@ -119,17 +119,31 @@ console.log(JSON.stringify(L.withLock(${JSON.stringify(file)}, () => { L.writeLo
     const scripts = tmp('core-machines-scripts');
     const shipped = path.join(root, 'chat', 'opencode-plugin', 'agent-work-plan', 'hooks');
     for (const f of fs.readdirSync(shipped).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shipped, f), path.join(scripts, f));
-    const write = (domain, exe) => node(domain, `const workplan = R('chat', 'src', 'workplan', 'index.js');
-console.log(JSON.stringify(workplan.writeLauncher({ launcher: [${JSON.stringify(exe)}], executable: ${JSON.stringify(exe)} }, ${JSON.stringify(scripts)})));`);
+    /* What findPython gives: python3 on one machine, only another Python on the second, none on the third. */
+    const PY3 = { launcher: ['python3'], executable: '/usr/bin/python3', version: '3.12' };
+    const ONLY_PYTHON = { launcher: ['python'], executable: '/opt/py/bin/python', version: '3.11' };
+    const C = 'linux:cccccccccccccccccccccccccccccccc:pid:[4026531836]', D = 'linux:dddddddddddddddddddddddddddddddd:pid:[4026531836]';
+    /* A window's pass on one machine: the record written, or marked as rewritten when it is the same. */
+    const pass = (domain, python) => node(domain, `const workplan = R('chat', 'src', 'workplan', 'index.js');
+console.log(JSON.stringify(workplan.writeLauncher(${JSON.stringify(python)}, ${JSON.stringify(scripts)})));`);
     /* The plugin is one file OpenCode loads; its launcher() is read here with a line added that hands it out. */
     const plugin = path.join(tmp('core-machines-plugin'), 'index.js');
     fs.writeFileSync(plugin, `${fs.readFileSync(path.join(root, 'chat', 'opencode-plugin', 'agent-work-plan', 'index.js'), 'utf8')}\nmodule.exports.launcherFor = launcher;\n`);
     const started = (domain) => node(domain, `console.log(JSON.stringify(require(${JSON.stringify(plugin)}).launcherFor(${JSON.stringify(scripts)})));`);
-    eq([write(HERE, '/opt/here/bin/python3'), write(THERE, '/opt/there/bin/python3')], [true, true], 'each machine records the Python it found');
-    eq([started(HERE), started(THERE), started('linux:cccccccccccccccccccccccccccccccc:pid:[4026531836]')],
-      [['/opt/here/bin/python3'], ['/opt/there/bin/python3'], ['python3']],
-      'the plugin on each machine starts that machine\'s Python, and python3 on a machine with no record');
-    const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+    const first = [pass(HERE, PY3), pass(THERE, ONLY_PYTHON), pass(C, null)];
+    const mine = path.join(scripts, 'pythons', nameOf(HERE));
+    const old = new Date(Date.now() - 40 * 86400e3);
+    fs.utimesSync(mine, old, old);
+    const again = [pass(HERE, PY3), pass(THERE, ONLY_PYTHON), pass(C, null)];
+    eq([first, again, fs.readdirSync(path.join(scripts, 'pythons')).sort(), Date.now() - fs.statSync(mine).mtimeMs < 60e3],
+      [[true, true, true], [false, false, false], [HERE, THERE, C].map(nameOf).sort(), true],
+      'each machine keeps its own record, written once and then marked as rewritten on each pass, so another machine never takes it for one nobody uses');
+    eq([started(HERE), started(THERE), started(C), started(D)], [['python3'], ['/opt/py/bin/python'], null, ['python3']],
+      'the plugin on each machine starts the first line of that machine\'s record, none on a machine whose record is empty, and python3 on one '
+        + 'with no record');
+    fs.writeFileSync(path.join(scripts, 'launcher.json'), JSON.stringify({ row: ['/old/build/python'] }));
+    eq([started(HERE), started(D)], [['python3'], ['/old/build/python']], 'launcher.json, as earlier builds wrote it, counts only for a machine with no record');
+    const python = ['python3', 'python'].find((x) => cp.spawnSync(x, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
     if (!python) note('no Python 3.7 or later here: plan_common.launcher() on each machine was not checked');
     else {
       const py = (domain) => {
@@ -137,7 +151,7 @@ console.log(JSON.stringify(workplan.writeLauncher({ launcher: [${JSON.stringify(
           { encoding: 'utf8', env: { ...process.env, AGENT_WORK_PLAN_PID_DOMAIN: domain, PYTHONDONTWRITEBYTECODE: '1' } });
         try { return JSON.parse(r.stdout); } catch (_) { return r.stderr.slice(-400); }
       };
-      eq([py(HERE), py(THERE)], [['/opt/here/bin/python3'], ['/opt/there/bin/python3']], 'and so do the scripts the plugin runs');
+      eq([py(HERE), py(THERE)], [['python3'], ['python']], 'and the scripts name each machine\'s Python in the commands they show');
     }
   }
 
