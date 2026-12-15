@@ -5,9 +5,10 @@
 'use strict';
 /*
  * Wake-ups of Codex conversations (src/engines/codex/wakeup.js): the files the work plan plugin's set_wakeup writes; a
- * due one sent to a conversation open in this window once it is idle, and held while a turn runs; the pause after a
- * stopped turn; expiry, removal, a deleted conversation's, the token mode; and what the Agent map, the page and Show
- * Status get. Against the stand-in app-server with test/fake-codex/wakeup.js, on a clock the checks move.
+ * due one sent to a conversation open in this window once it is idle, and held while a turn runs; none sent while no
+ * window shows the conversation, nor counted as work left for it; the pause after a stopped turn; expiry, removal, a
+ * deleted conversation's, the token mode; and what the Agent map, the page and Show Status get, with why none is sent.
+ * Against the stand-in app-server with test/fake-codex/wakeup.js, on a clock the checks move.
  */
 const fs = require('fs');
 const path = require('path');
@@ -91,6 +92,21 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq([w.firedAt, w.nextAt, w.open, a.wakeup().sessionId, changes.includes(A)], [clock, clock + 5 * 60e3, true, A, true],
       'the next one is due an interval after it was sent; the conversation gives its own wake-up, and the change is announced');
     eq([await engine.checkWakeups(), started().length], [0, 1], 'it is not sent again before the interval has passed');
+
+    /* ── none sent while no window shows the conversation ── */
+    clock += 5 * 60e3;
+    let unshown = 0;
+    const countUnshown = a.on((ev) => { if (isWake(ev)) unshown++; });
+    a.setShown(false);
+    const hidden = [await engine.checkWakeups(), unshown, engine.wakeups(A)[0].open, (await a.pendingItems()).map((i) => i.kind)];
+    countUnshown();
+    const shownAgain = next(a, isWake);
+    const shownEnd = next(a, (ev) => ev.type === 'turnEnd');
+    a.setShown(true);
+    const back = await shownAgain;
+    await shownEnd;
+    eq([hidden, !!back, engine.wakeups(A)[0].open], [[0, 0, false, []], true, true],
+      'while no window shows the conversation a due wake-up is not sent and is no work left for it, and once one does it is sent at once');
 
     /* ── one that falls due during a turn waits for the turn to end ── */
     clock += 5 * 60e3;
@@ -206,8 +222,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
 
   /* ── Show Status ── */
   {
-    const part = (wakeUps, open = new Map()) => wakeup.create({
-      ctx: { env: { CODEX_HOME: home }, home, channels: () => [{ name: 'Test', env: {} }], codexSettings: () => ({ wakeUps }), wakeupTiming: { now: () => clock, tickMs: 0 } },
+    const part = (wakeUps, open = new Map(), more = {}) => wakeup.create({
+      ctx: { env: { CODEX_HOME: home }, home, channels: () => [{ name: 'Test', env: {} }], codexSettings: () => ({ wakeUps, ...more }), wakeupTiming: { now: () => clock, tickMs: 0 } },
       log: () => {}, open, ownServers: () => [], pick: () => ({ name: 'Test', env: {} }) });
     for (const n of fs.readdirSync(plans)) fs.unlinkSync(path.join(plans, n));
     const empty = part(true);
@@ -217,12 +233,18 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     set(B, { setAt: clock - 60e3 });
     fs.writeFileSync(fileOf(B, '.woke'), JSON.stringify({ firedAt: clock - 30e3, pausedAt: clock - 10e3 }));
     const utc = (ms) => `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-    const off = part(false, new Map([[A, { id: A, _channel: 'Test', _server: { info: { codexHome: home } } }]]));
+    const openA = () => new Map([[A, { id: A, _channel: 'Test', _server: { info: { codexHome: home } } }]]);
+    const off = part(false, openA(), { wakeUpsOff: 'mode:Essential features' });
     eq(off.status(), [
-      'Wake-ups: 2 set, NOT SENT: the token mode turns wake-ups off',
-      `  ${A}: every 10 min, next ${utc(clock + 9 * 60e3)}, until ${utc(clock - 60e3 + 7 * 86400e3)}, open in this window`,
-      `  ${B}: every 5 min, paused until a turn starts, until ${utc(clock - 60e3 + 7 * 86400e3)}, not open in this window`,
-    ], 'Show Status lists each wake-up with its interval, next time or pause, expiry and whether it is open here, and says when none is sent');
+      'Wake-ups: 2 set, NOT SENT (the token mode is Essential features)',
+      `  ${A}: every 10 min, next ${utc(clock + 9 * 60e3)}, until ${utc(clock - 60e3 + 7 * 86400e3)}, a window shows its conversation`,
+      `  ${B}: every 5 min, paused until a turn starts, until ${utc(clock - 60e3 + 7 * 86400e3)}, no window here shows its conversation, so it is not sent`,
+    ], 'Show Status lists each wake-up with its interval, next time or pause, expiry and whether a window shows its conversation, and says when none is sent');
     off.dispose();
+    const why = (more) => { const p = part(false, openA(), more); try { return p.status()[0]; } finally { p.dispose(); } };
+    eq([why({ wakeUpsOff: 'switch' }), why({ wakeUpsOff: 'restricted' }), why({}), part(true, openA()).status()[0]],
+      ['Wake-ups: 2 set, NOT SENT (agentTower.chat.codex.wakeUps is off)', 'Wake-ups: 2 set, NOT SENT (the workspace is in Restricted Mode)',
+        'Wake-ups: 2 set, NOT SENT (the token mode or agentTower.chat.codex.wakeUps turns them off)', 'Wake-ups: 2 set'],
+      'the line says why none is sent: the switch of Custom, Restricted Mode, or, when the window does not say, either setting');
   }
 };

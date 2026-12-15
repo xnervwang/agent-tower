@@ -21,7 +21,9 @@
  * setLoaded resolve to { skipped, others } without writing to Codex or staging anything, and the token mode does not
  * load it again. A conversation would otherwise run both copies' hooks, with two plans and two of every reminder. A
  * copy no installed extension keeps any more, which an uninstalled extension left registered, has its registration
- * taken out instead (plugin-strays.js, the engine's dropStrayPlugins).
+ * taken out instead (plugin-strays.js, the engine's dropStrayPlugins). The plans of such a copy move into this copy's
+ * data directory, then and, for one set not to be loaded, at each install (plugin-strays.js takeOverPlans); the first
+ * install keeps this copy from loading when the user had Codex stop loading another copy.
  *
  * The marketplace is staged in <home>/.agent-tower/marketplace/codex/, one folder for every editor on the machine, since
  * config.toml is one for all of them; machines that share the home folder share it too, as they share config.toml and
@@ -434,6 +436,11 @@ const homeOf = (server, home) => {
 /*
  * Installs or upgrades the plugin. `load` decides whether Codex loads it: true (the install command, and the way back
  * after Stop Loading), false, or 'keep', which leaves a plugin set not to be loaded as it was (the install at start-up).
+ * With 'keep', a first install (config.toml has no entry for it) while config.toml sets another copy of the plugin not
+ * to be loaded keeps this one from loading too: the user turned the work plan off in that copy, and this one takes its
+ * place. Before staging, the plans of the other copies config.toml sets not to be loaded and no installed extension
+ * keeps (`installed(id)`, plugin-strays.js offStrays) move into this copy's data directory (takeOverPlans), and the links
+ * left by earlier moves go once they are old (dropOldLinks).
  * It is written after plugin/install, so the outcome does not depend on what Codex's install does with the key. Then
  * config.toml is read back: the marketplace must be registered from `stage`, the plugin listed and loaded as asked, and
  * Codex's cache must hold this copy; otherwise it throws, naming what is wrong.
@@ -443,16 +450,20 @@ const homeOf = (server, home) => {
  * other machines' files decide whether a machine with no Python strips the copy.
  */
 async function install({ server, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true, agentTowerHome,
-  platform = process.platform, machine = pythons.machineName() } = {}) {
+  platform = process.platform, machine = pythons.machineName(), installed = strayCopies.installedHere } = {}) {
   const where = homeOf(server, home);
-  const others = otherCopies(await readConfig(server));
+  const before = await readConfig(server);
+  const others = otherCopies(before);
   if (others.length) return { skipped: othersWhy(others), others };
   const into = stage || names.stageDir(agentTowerHome);
   const release = await stageLock(into);
   try {
+    try { strayCopies.takeOverPlans(where, strayCopies.offStrays(before, installed), { platform }); strayCopies.dropOldLinks(where, before); } catch (_) { /* tried again at the next install */ }
+    const offElsewhere = loadStateOf(before) === 'no entry'
+      && Object.keys(before.plugins).some((id) => names.isOtherCopy(id) && loadStateOf(before, id) === 'not loaded');
     keepRecord({ home: where, python, machine, platform });
     const manifest = stageMarketplace(into, { source, python, platform, othersHavePython: posix(platform) && othersHavePython(where, machine) });
-    const keepOff = load === false || (load === 'keep' && loadStateOf(await readConfig(server)) === 'not loaded');
+    const keepOff = load === false || (load === 'keep' && (offElsewhere || loadStateOf(await readConfig(server)) === 'not loaded'));
     await addMarketplace(server, into);
     await server.request('plugin/install', { marketplacePath: manifest, pluginName: PLUGIN });
     /* Each version is installed at a path of its own and Python names its bytecode folders by script path, so the
@@ -491,8 +502,10 @@ async function setLoaded({ server, enabled } = {}) {
 /*
  * The plugin follows the token mode. With `unload` (Interface features) Codex is told not to load it and UNLOADED_MARKER
  * is left beside the plans; any other mode that finds the marker calls `load` (by default: load it, installing it from
- * `source` fitted to `python` when it is not there) and removes the marker. The marker tells a plugin the mode stopped
- * from one the user stopped, which is left as it is. It is written first, so a failed write to Codex leaves a marker
+ * `source` fitted to `python` when Codex does not hold this copy as it would be staged for `python` now, so that a
+ * Python installed or removed while the mode had the plugin unloaded is the one its hooks start with) and removes the
+ * marker. The marker tells a plugin the mode stopped from one the user stopped, which is left as it is. It is written
+ * first, so a failed write to Codex leaves a marker
  * rather than a plugin nothing will load. The default `load` does not load it while Codex loads another copy of the
  * plugin, so the marker stays and a later call loads it once that copy is gone.
  * Resolves to 'unloaded', 'loaded', 'failed' (`load` resolved to false; the marker stays) or 'left'.
@@ -511,7 +524,10 @@ async function followTokenMode({ server, home, unload, load, agentTowerHome, sou
   if (!fs.existsSync(marker)) return 'left';
   const loadIt = load || (async () => {
     if (otherCopies(await readConfig(server)).length) return false;
-    if (installedVersions(where).length) { await writeConfig(server, enabledEdits(true)); return true; }
+    let held = false;
+    /* Where this extension's plugin tree is not at hand, Codex's copy is loaded as it is. */
+    try { held = installedVersions(where).length > 0 && installState(where, { source, python, platform, machine }).current; } catch (_) { held = installedVersions(where).length > 0; }
+    if (held) { await writeConfig(server, enabledEdits(true)); return true; }
     const r = await install({ server, home: where, agentTowerHome, source, python, load: true, platform, machine });
     return !r.skipped;
   });
@@ -572,15 +588,19 @@ To use them again, install Agent Tower, then copy these files back into
 ${planDir(home)}
 `;
 
+/* Where the plans are copied before the plugin is removed from CODEX_HOME `home`: a folder of their own in that
+   CODEX_HOME, where someone looking for Codex's files finds them. */
+const savedPlansDir = (home, stamp) => path.join(home, `agent-work-plan-plans-${stamp}`);
+
 /*
  * Removes Agent Tower's plugin from Codex: the plugin, its marketplace and the trust given to its hooks. The plans are
- * copied first to <home>/.agent-tower/backup/plans-<stamp>/codex/, and when they cannot be, it throws before anything is
- * removed. Resolves to { kept } (the folder, '' when there were no plans); throws, naming what is left, when Codex keeps
- * any of it.
+ * copied first to <CODEX_HOME>/agent-work-plan-plans-<stamp>/ (savedPlansDir), each conversation's files named by its
+ * thread id with WHAT-THIS-IS.txt beside them, and when they cannot be, it throws before anything is removed. Resolves
+ * to { kept } (the folder, '' when there were no plans); throws, naming what is left, when Codex keeps any of it.
  */
-async function uninstall({ server, home, agentTowerHome, source = SOURCE, stamp = new Date().toISOString().replace(/[:.]/g, '-') } = {}) {
+async function uninstall({ server, home, source = SOURCE, stamp = new Date().toISOString().replace(/[:.]/g, '-') } = {}) {
   const where = homeOf(server, home);
-  const kept = plans.backupPlans(planDir(where), path.join(names.backupRoot(agentTowerHome), `plans-${stamp}`, 'codex'), savedNote(where));
+  const kept = plans.backupPlans(planDir(where), savedPlansDir(where, stamp), savedNote(where));
   const said = [];
   const ask = async (method, params) => { try { await server.request(method, params); } catch (e) { said.push(`${method}: ${msgOf(e)}`); } };
   await ask('plugin/uninstall', { pluginId: PLUGIN_ID });
@@ -608,9 +628,10 @@ async function uninstall({ server, home, agentTowerHome, source = SOURCE, stamp 
  * The plugin's config.json, read by its hooks at each turn (plan_common.py), from the token mode and Agent Tower's
  * settings. Outside Custom the mode's table decides the three features; in Custom `workPlan`, `conversationBrief` and
  * `timeZone` (each on unless false) do. Interface features turns everything off and sets `unloaded`, and the plugin is
- * then not loaded either (followTokenMode). replyImages is on outside Interface, since the chat page draws the local
- * images a reply links. compactTokenLimit is config.toml's model_auto_compact_token_limit, which the hooks need to know
- * where a compaction comes.
+ * then not loaded either (followTokenMode). replyImages follows agentTower.chat.replyImages alone, whatever the mode:
+ * the chat page draws the local images a reply links as long as that setting is on, and a conversation that loaded the
+ * plugin before Interface features goes on being told so. compactTokenLimit is config.toml's
+ * model_auto_compact_token_limit, which the hooks need to know where a compaction comes.
  */
 function settingsValues({ mode, workPlan, conversationBrief, timeZone, skillSearch, replyImages, offerMinTurns, offerMinToolCalls,
   quietWhenReplyMatches, compactTokenLimit } = {}) {
@@ -621,7 +642,7 @@ function settingsValues({ mode, workPlan, conversationBrief, timeZone, skillSear
     enabled: runs('workPlan', workPlan),
     brief: runs('conversationBrief', conversationBrief),
     tellTimeZone: runs('timeZone', timeZone),
-    replyImages: !unloaded && replyImages !== false,
+    replyImages: replyImages !== false,
     skillSearch: unloaded ? 'off' : tokenMode.SKILL_SEARCH_VALUES.includes(skillSearch) ? skillSearch : tokenMode.SKILL_SEARCH_DEFAULT,
     unloaded,
     offerMinTurns: count(offerMinTurns, SETTING_DEFAULTS.offerMinTurns),
@@ -704,7 +725,7 @@ function create(api) {
         return st;
       }),
       installPlugin: (o = {}) => on(o, async (server, home) => install({ server, home, agentTowerHome: aph(), source: src(o), python: await pythonOf(o),
-        load: o.load === undefined ? true : o.load, stage: o.stage, ...here(o) })),
+        load: o.load === undefined ? true : o.load, stage: o.stage, installed: o.installed || undefined, ...here(o) })),
       pluginHooks: (o = {}) => on(o, (server) => hookStatus({ server, cwds: o.cwds })),
       trustPluginHooks: (o = {}) => on(o, (server) => trustHooks({ server, cwds: o.cwds, shown: o.shown })),
       setPluginLoaded: (o = {}) => on(o, (server) => setLoaded({ server, enabled: o.enabled })),
@@ -715,9 +736,9 @@ function create(api) {
         return writeSettings(home, settingsValues({ ...(o.settings || {}), compactTokenLimit: limit }), { marker: o.marker });
       }),
       writePluginTimeZone: (o = {}) => writeClientZone(homeOfChannel(o), o.zone),
-      uninstallPlugin: (o = {}) => on(o, (server, home) => uninstall({ server, home, agentTowerHome: aph(), source: src(o) })),
+      uninstallPlugin: (o = {}) => on(o, (server, home) => uninstall({ server, home, source: src(o) })),
       /* o.installed(id): whether extension `id` is installed; plugin-strays.js installedHere when not given. */
-      dropStrayPlugins: (o = {}) => on(o, (server) => strayCopies.dropStrays({ server, installed: o.installed || undefined, readConfig, otherCopies })),
+      dropStrayPlugins: (o = {}) => on(o, (server, home) => strayCopies.dropStrays({ server, home, installed: o.installed || undefined, readConfig, otherCopies })),
       findPluginPython: () => findPython({ storage: ctx.storageDir }),
     },
   };
@@ -728,5 +749,5 @@ module.exports = {
   RUN_PYTHON, RUN_PYTHON_HOOK, RUN_PYTHON_MCP, RUN_PYTHON_FIT, recordState, othersHavePython, keepRecord,
   pluginVersion, installedVersions, sourceDigest, fitOf, installedDigest, installedFit, installState, checkSource, fitHooks,
   stageMarketplace, stageLock, hookKeys, readConfig, loadStateOf, otherCopies, install, setLoaded, followTokenMode, hookStatus,
-  trustHooks, sameHooks, uninstall, settingsValues, writeSettings, writeClientZone, findPython, withAppServer, status, samePath,
+  trustHooks, sameHooks, uninstall, savedPlansDir, settingsValues, writeSettings, writeClientZone, findPython, withAppServer, status, samePath,
 };

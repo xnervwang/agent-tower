@@ -54,6 +54,8 @@ module.exports = [
   require('./supervisor-choice'),
   /* The skill list beside each open conversation's plan, for the plugin's skill search. */
   require('./skill-list'),
+  /* The skills list budget and the skills turned off, written into Codex's config.toml. */
+  require('./skill-settings'),
   /* Approvals asked for in another window or in the terminal interface, from the plugin's marks. */
   require('./waiting-marks'),
   /* Forking from a turn or before a message, and rewinding to before a message. */

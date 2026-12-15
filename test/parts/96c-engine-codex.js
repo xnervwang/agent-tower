@@ -400,31 +400,48 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       } finally { await three.dispose(); }
     }
 
-    /* The contextWindow, skillsListBudget and disabledSkills settings go with each request that opens a conversation. */
+    /* The contextWindow setting goes with each request that opens a conversation; skillsListBudget and disabledSkills
+       are written into config.toml, and what was written there is taken out again when they go back to their defaults. */
     {
       const logCfg = path.join(tmp('codex-fake-config'), 'requests.jsonl');
-      const userSkills = [{ name: 'Mine:two', enabled: false }, { name: 'Plug:one', enabled: true }];
-      const settings = { contextWindow: { 'gpt-test': '400K', 'openai.gpt-mini': '2M' }, skillsListBudget: 5000, disabledSkills: ['Plug:one', ' Plug:one '] };
-      const cfgEngine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: logCfg, FAKE_CODEX_THREAD_MODEL: 'gpt-mini', FAKE_CODEX_SKILLS: JSON.stringify(userSkills) } }],
-        env: process.env, codexSettings: () => settings });
+      const stateFile = path.join(tmp('codex-fake-config-state'), 'settings.json');
+      fs.writeFileSync(stateFile, JSON.stringify({ config: { skills: { config: [{ name: 'Mine:two', enabled: false }] } } }));
+      let settings = { contextWindow: { 'gpt-test': '400K', 'openai.gpt-mini': '2M' }, skillsListBudget: 5000, disabledSkills: ['Plug:one', ' Plug:one '] };
+      let changed = null;
+      const cfgEngine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+        env: { FAKE_CODEX_LOG: logCfg, FAKE_CODEX_THREAD_MODEL: 'gpt-mini', FAKE_CODEX_EXTRA: path.join(root, 'test', 'fake-codex', 'settings.js'), FAKE_CODEX_SETTINGS_FILE: stateFile } }],
+        env: process.env, codexSettings: () => settings, onDidChangeSettings: (fn) => { changed = fn; return { dispose: () => {} }; } });
+      const writes = () => readJsonLines(logCfg).filter((r) => r.method === 'config/value/write' || r.method === 'skills/config/write').map((r) => ({ method: r.method, ...r.params }));
+      const skillsNow = () => JSON.parse(fs.readFileSync(stateFile, 'utf8')).config.skills;
       try {
         const c1 = await cfgEngine.createSession('/w', {});
         const old = await cfgEngine.session('01a2dddd-0000-7000-8000-0000000000c1', { cwd: '/w' });
         await cfgEngine.forkSession('01a2dddd-0000-7000-8000-0000000000c1');
         const sent = readJsonLines(logCfg);
-        const skills = { max_context_tokens: 5000, config: [{ name: 'Mine:two', enabled: false }, { name: 'Plug:one', enabled: false }] };
         eq([sent.find((r) => r.method === 'thread/start').params.config, sent.find((r) => r.method === 'thread/resume').params.config, sent.find((r) => r.method === 'thread/fork').params.config],
-          [{ model_context_window: 400000, skills }, { model_context_window: 2000000, skills }, { model_context_window: 2000000, skills, model_reasoning_effort: 'high' }],
-          'a new conversation gets the window set for the default model; one opened again or forked gets its own model\'s, read from Codex, and a fork its source\'s effort; each gets the skills budget and config.toml\'s skill entries with the turned-off one');
-        eq(sent.filter((r) => r.method === 'config/read' && !(r.params && r.params.cwd)).length, 1, 'config.toml\'s skill entries are read once for the app-server');
+          [{ model_context_window: 400000 }, { model_context_window: 2000000 }, { model_context_window: 2000000, model_reasoning_effort: 'high' }],
+          'a new conversation gets the window set for the default model; one opened again or forked gets its own model\'s, read from Codex, and a fork its source\'s effort');
+        const first = sent.findIndex((r) => r.method === 'thread/start');
+        eq([writes(), sent.findIndex((r) => r.method === 'skills/config/write') < first, skillsNow()],
+          [[{ method: 'config/value/write', keyPath: 'skills.max_context_tokens', value: 5000, mergeStrategy: 'upsert' }, { method: 'skills/config/write', name: 'Plug:one', enabled: false }],
+            true, { config: [{ name: 'Mine:two', enabled: false }, { name: 'Plug:one', enabled: false }], max_context_tokens: 5000 }],
+          'the skills budget and the skill turned off are written into config.toml once, before the first conversation opens, beside the user\'s own entry');
+        settings = { contextWindow: settings.contextWindow, skillsListBudget: 0, disabledSkills: [] };
+        if (changed) changed();
+        const until = Date.now() + 5000;
+        while (writes().length < 4 && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
+        eq([writes().slice(2), skillsNow()],
+          [[{ method: 'config/value/write', keyPath: 'skills.max_context_tokens', value: null, mergeStrategy: 'replace' }, { method: 'skills/config/write', name: 'Plug:one', enabled: true }],
+            { config: [{ name: 'Mine:two', enabled: false }] }],
+          'back at their defaults, what was written is taken out, and the user\'s own entry stays');
         c1.dispose(); old.dispose();
       } finally { await cfgEngine.dispose(); }
       eq(requests().filter((r) => r.method === 'thread/start').every((r) => r.params.config === undefined), true, 'with none of the settings a conversation opens with no config of its own');
       eq([codexConfig.windowFor({ 'openai.gpt-6.1-sol': '1.05M' }, 'gpt-6.1-sol'), codexConfig.windowFor({ 'gpt-6.1-sol': '2M' }, 'gpt-6.1-sol'),
         codexConfig.windowFor({ 'gpt-6.1-sol': '100K' }, 'gpt-6.1-sol'), codexConfig.windowFor({ m: '512K' }, 'm'), codexConfig.windowFor({ m: 'lots' }, 'm'),
-        codexConfig.configFor({}, 'm'), codexConfig.configFor({ skillsListBudget: 99999 }, 'm')],
-        [921000, 921000, 0, 512000, 0, null, { skills: { max_context_tokens: 10000 } }],
-        'a published window loses the model\'s output and stays under the largest input Bedrock takes, one too small for that is none, another model gets the value as written, and the budget is at most 10,000');
+        codexConfig.configFor({}, 'm'), codexConfig.configFor({ skillsListBudget: 99999 }, 'm'), codexConfig.tidy({ skillsListBudget: 99999 }).skillsListBudget],
+        [921000, 921000, 0, 512000, 0, null, null, 10000],
+        'a published window loses the model\'s output and stays under the largest input Bedrock takes, one too small for that is none, another model gets the value as written, the skills budget is no part of the request, and it is at most 10,000');
     }
 
     /* A conversation started with no message is gone once its app-server stops: after a restart the engine still owns

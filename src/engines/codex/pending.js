@@ -5,11 +5,14 @@
 'use strict';
 /*
  * What a Codex conversation still waits for once its turn is over, sent as `pending` events (src/engines/contract.js,
- * "In the conversation host"): its wake-up (wakeup.js), an active goal, which Codex goes on working toward by itself
- * while the conversation is loaded (goals.js), and the commands still running in Codex's background terminals. The
+ * "In the conversation host"): its wake-up (wakeup.js) while a window shows it, the only time one is sent, so that a
+ * conversation no window shows is not kept open for its wake-up alone; an active goal, which Codex goes on working
+ * toward by itself while the conversation is loaded (goals.js); and the commands still running in Codex's background
+ * terminals. The
  * list is sent after each turn and again whenever it changes; the host closes an idle conversation only once it is
- * empty. A change of the goal (paused, cleared, achieved, stopped by Codex) reads the list again at once, so that an
- * idle conversation does not go on showing work left for it. Another part of the engine may add items of its own by
+ * empty. A change of the goal (paused, cleared, achieved, stopped by Codex) or of the conversation's wake-up (set,
+ * cleared, sent, or a window coming to show it or no longer showing it) reads the list again at once, so that an idle
+ * conversation does not go on showing work left for it. Another part of the engine may add items of its own by
  * giving pending(id), an array of PendingItems.
  */
 
@@ -45,6 +48,7 @@ function create(api) {
     const eng = engineOf();
     try {
       for (const w of typeof eng.wakeups === 'function' ? eng.wakeups(conv.id) || [] : []) {
+        if (w.open === false) continue;
         items.push({ kind: 'wakeUp', ...(w.nextAt > 0 ? { until: w.nextAt } : {}), label: firstLine(w.prompt) || 'a wake-up' });
       }
     } catch (e) { api.log(`pending wake-ups of ${conv.id}: ${e.message}`); }
@@ -67,7 +71,7 @@ function create(api) {
       /* A look asked for while one runs, which may have read what it waits for before the change that asked. */
       let again = false;
       const check = async () => {
-        if (typeof conv._isDisposed === 'function' && conv._isDisposed()) { clearInterval(timer); off(); return; }
+        if (typeof conv._isDisposed === 'function' && conv._isDisposed()) { clearInterval(timer); off(); if (woken) woken.dispose(); woken = null; return; }
         if (busy) { again = true; return; }
         if ((conv.status !== 'idle' && conv.turnRunning !== false) || typeof conv._emit !== 'function') return;
         busy = true;
@@ -82,6 +86,11 @@ function create(api) {
         if (ev.type === 'turnEnd' || ev.type === 'goal') setImmediate(() => { check().catch(() => {}); });
         if (ev.type === 'turnStart') last = null;
       });
+      let woken = null;
+      const eng = engineOf();
+      if (typeof eng.onDidChangeWakeups === 'function') {
+        try { woken = eng.onDidChangeWakeups((ev) => { if (ev && ev.sessionId === conv.id) setImmediate(() => { check().catch(() => {}); }); }); } catch (_) { woken = null; }
+      }
       timer = setInterval(() => { check().catch(() => {}); }, Number(api.ctx.pendingCheckMs) > 0 ? Number(api.ctx.pendingCheckMs) : CHECK_MS);
       if (timer.unref) timer.unref();
       return {

@@ -437,7 +437,7 @@ test('the window\'s opener runs the engine\'s methods against one app-server per
   assert.ok(started[0].exited, 'the app-server is stopped when the session ends');
 });
 
-test('agentTower.chat.replyImages goes with the settings config.json is written from, and the engine writes it outside Interface', async () => {
+test('agentTower.chat.replyImages goes with the settings config.json is written from, and the engine writes it whatever the token mode', async () => {
   const t = make();
   t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
   await t.plan.start();
@@ -449,7 +449,7 @@ test('agentTower.chat.replyImages goes with the settings config.json is written 
   t.plan.dispose();
   const { settingsValues } = require('../../../src/engines/codex/plugin');
   assert.deepEqual([settingsValues({}).replyImages, settingsValues({ replyImages: false }).replyImages, settingsValues({ mode: 'interface', replyImages: true }).replyImages],
-    [true, false, false]);
+    [true, false, true]);
 });
 
 test('in a Codex home with nothing of the plugin, the window\'s pass installs it through the opener into this plugin\'s plan folder', async () => {

@@ -32,7 +32,7 @@ const { forkOf, markFork } = require('./forked');
 const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
 const { named } = require('./items');
 const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, HOST_ENV, HOSTS_DIR } = require('./holders');
-const { configFor, windowFor, skillsConfigOf, tidy } = require('./codex-config');
+const { configFor, windowFor, tidy } = require('./codex-config');
 const { commandProcesses } = require('./background');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
@@ -51,6 +51,8 @@ const REMOTE_CALLS = Object.freeze(['stopBackground', 'stopAllBackground', 'impl
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
    window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */
 const LOCAL_ONLY = Object.freeze(['accountInfo', 'onDidChangeAccountInfo', 'canTemporary', 'wakeupMessage', 'checkWakeups']);
+/* A conversation's calls the conversation host makes itself, which no window reaches through it. */
+const CONV_HOST_ONLY = Object.freeze(['setShown']);
 /* The engine's own methods a window calls through the conversation host besides the router's: readHistory(), which a
    tab whose conversation another process holds draws from. */
 const OWN_REMOTE_CALLS = Object.freeze(['readHistory']);
@@ -211,9 +213,9 @@ function modelInfoOf(m) {
 
 /*
  * ctx (src/engines/contract.js): this engine reads log, channels() and env, and codexSettings() when given: the
- * contextWindow, skillsListBudget and disabledSkills settings (src/engines/codex/codex-config.js), applied to each
- * conversation it starts, resumes or forks; followUpQueueMode, what a message sent while a turn runs does, and
- * reviewDelivery, where /review runs (conversation.js); and tellTimeZone and timeZone, whether each message tells Codex
+ * contextWindow setting (src/engines/codex/codex-config.js), applied to each conversation it starts, resumes or forks,
+ * and skillsListBudget and disabledSkills, written into Codex's config.toml (skill-settings.js); followUpQueueMode, what
+ * a message sent while a turn runs does, and reviewDelivery, where /review runs (conversation.js); and tellTimeZone and timeZone, whether each message tells Codex
  * the reader's time zone and which one. For tests also spawn, proc (the /proc folder), hostPid (in place of this
  * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of
  * LEAVING_WAIT_MS), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
@@ -467,16 +469,13 @@ function createEngine(ctx = {}) {
     const mode = conv && typeof conv.options === 'function' ? ((conv.options() || []).find((o) => o && o.id === 'mode') || {}).value : '';
     return { ...(model ? { model } : {}), ...(withEffort ? { config: withEffort } : {}), ...(MODE_SETTINGS[mode] || {}) };
   }
-  /* The `config` for a request that opens a conversation of `model` on handle `s` (codex-config.js), or null.
-     config.toml's skills.config list is read once for each app-server, and only when some skill is turned off. */
+  /* The `config` for a request that opens a conversation of `model` on handle `s` (codex-config.js), or null, once the
+     skill settings are in that app-server's config.toml (skill-settings.js), so that the conversation opens with them. */
   async function openConfig(s, model) {
     const settings = tidy(typeof ctx.codexSettings === 'function' ? ctx.codexSettings() : {});
-    let userSkills = [];
-    if (settings.disabledSkills.length) {
-      if (!s._userSkills) s._userSkills = s.request('config/read', {}).then(skillsConfigOf, (e) => { log(`config/read: ${e.message}`); return []; });
-      userSkills = await s._userSkills;
-    }
-    return configFor(settings, model, userSkills);
+    const part = features.find((f) => f && f.skillSettings);
+    if (part) await part.skillSettings.apply(s);
+    return configFor(settings, model);
   }
 
   /* thread/resume of `id` on handle `s`. Codex may hold a conversation's writer lock for a while after another
@@ -607,7 +606,7 @@ function createEngine(ctx = {}) {
        fields it reads from the host's snap of the conversation. */
     conv.remoteFields = REMOTE_FIELDS.filter((k) => typeof conv[k] === 'function');
     conv.remoteCalls = [...REMOTE_CALLS, ...added].filter((k, i, all) => all.indexOf(k) === i && typeof conv[k] === 'function'
-      && !conv.remoteFields.includes(k) && !/^(on[A-Z]|_)/.test(k));
+      && !conv.remoteFields.includes(k) && !CONV_HOST_ONLY.includes(k) && !/^(on[A-Z]|_)/.test(k));
     open.set(conv.id, conv);
     /* After the opener's own continuation, which attaches its listeners: microtasks run before setImmediate. */
     const first = early.get(conv.id);

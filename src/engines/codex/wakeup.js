@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Wake-ups (a part of the Codex engine, src/engines/codex/features.js): a conversation open in this window is sent a
- * message every few minutes while it is idle, so unfinished work goes on without the user.
+ * Wake-ups (a part of the Codex engine, src/engines/codex/features.js): a conversation a window shows is sent a message
+ * every few minutes while it is idle, so unfinished work goes on without the user.
  *
  * The model sets one with the work plan plugin's MCP tool set_wakeup, which writes <thread>.wakeup into the plugin's
  * data folder, $CODEX_HOME/plugins/data/agent-work-plan-agent-tower/: { thread, everyMinutes, prompt, setAt, expiresAt },
@@ -16,8 +16,12 @@
  * through the conversation's own send(), as one message that opens a turn and whose first line, PREFIX, says the timer
  * sent it. It goes only once the conversation is idle and SETTLE_MS have passed since its last turn ended, so it never
  * lands in a turn or right on the heels of one; one that falls due during a turn is sent when the settling time after
- * that turn is over. Only conversations open in this window are woken: Codex's writer lock lets one process at a time
- * load a conversation, so no other window sends the same wake-up, and one nobody has open is not started for it.
+ * that turn is over. Only conversations a window shows are woken: in a window's engine those open in it, and in the
+ * conversation host (src/agent-host/host.js) those it keeps open while a window is attached to them, which the host
+ * tells each one with setShown(shown). A conversation no window shows, its tabs and windows closed, is not woken, and
+ * its wake-up is no work that keeps the host from closing it (pending.js); it is sent again once a window shows it.
+ * Codex's writer lock lets one process at a time load a conversation, so no other window sends the same wake-up, and
+ * one nobody has open is not started for it.
  *
  * Machines that share a home folder share the data folder. Codex's writer lock is a flock(), which Linux's NFS client
  * passes to the server unless the mount keeps locks local (`nolock`, `local_lock=flock` or `all`); with such a mount two
@@ -28,8 +32,9 @@
  *
  * When the user stops a turn (turn/completed with the status interrupted), the conversation's wake-up pauses until a
  * turn starts again, and the send waiting for that turn's end is dropped. One past its expiry is deleted, and so is a
- * deleted conversation's (thread/deleted). While ctx.codexSettings() gives wakeUps: false (the token mode, or its
- * switch in Custom) none is sent, paused or deleted; Show Status says so.
+ * deleted conversation's (thread/deleted). While ctx.codexSettings() gives wakeUps: false (the token mode, its switch
+ * in Custom, or a workspace not trusted) none is sent, paused or deleted; Show Status says so, and why, from its
+ * wakeUpsOff: 'restricted', 'switch' or 'mode:<the token mode's label>'.
  *
  * The engine gets:
  *   wakeups(id)              the wake-ups set, of conversation `id`, or of every conversation when `id` is empty: each a
@@ -39,10 +44,11 @@
  *   checkWakeups()           Promise of how many were sent by a check made now
  *   wakeupMessage(text)      { prompt } when `text` is a message a wake-up sent, the prompt without its first line;
  *                            null for any other
- * and each Conversation wakeup(), its WakeUp or null, and removeWakeup().
+ * and each Conversation wakeup(), its WakeUp or null, removeWakeup(), and setShown(shown), whether a window shows it
+ * now (a conversation never told is taken as shown: a window's engine opens only what its tabs show).
  * A WakeUp is { sessionId, prompt, everyMinutes, setAt, expiresAt, firedAt, nextAt, paused, open }: times in epoch
  * milliseconds, firedAt 0 before it was first sent, nextAt 0 while paused, and `open` whether its conversation is open
- * in this window, the only place it is sent from.
+ * in this engine and a window shows it, which is when it is sent.
  *
  * ctx.wakeupTiming, for tests: { now, tickMs, settleMs }, read each time; a tickMs of 0 starts no timer.
  */
@@ -143,9 +149,19 @@ function create(api) {
   const now = () => (typeof timing().now === 'function' ? timing().now() : Date.now());
   const settleMs = () => (Number.isFinite(timing().settleMs) ? timing().settleMs : SETTLE_MS);
   const env = ctx.env || process.env;
-  const enabled = () => {
-    try { const s = typeof ctx.codexSettings === 'function' ? ctx.codexSettings() : null; return !(s && s.wakeUps === false); } catch (_) { return true; }
+  const settings = () => { try { return typeof ctx.codexSettings === 'function' ? ctx.codexSettings() || null : null; } catch (_) { return null; } };
+  const enabled = () => { const s = settings(); return !(s && s.wakeUps === false); };
+  /* Why none is sent, for Show Status. */
+  const offWhy = () => {
+    const off = (settings() || {}).wakeUpsOff;
+    if (off === 'restricted') return 'the workspace is in Restricted Mode';
+    if (off === 'switch') return 'agentTower.chat.codex.wakeUps is off';
+    if (typeof off === 'string' && off.startsWith('mode:') && off.length > 5) return `the token mode is ${off.slice(5)}`;
+    return 'the token mode or agentTower.chat.codex.wakeUps turns them off';
   };
+  /* Whether a window shows each conversation, as the conversation host tells it (setShown); one never told is shown. */
+  const shown = new WeakMap();
+  const shownOf = (c) => !!c && shown.get(c) !== false;
   const folderOf = (home) => path.join(home, 'plugins', 'data', PLAN_FOLDER);
   /* A channel's Codex home: its own CODEX_HOME over the extension's, else Codex's default. */
   const homeOfChannel = (ch) => (ch && ch.env && ch.env.CODEX_HOME) || env.CODEX_HOME || path.join(ctx.home || os.homedir(), '.codex');
@@ -185,7 +201,7 @@ function create(api) {
   function infoOf(dir, w) {
     const st = stateOf(dir, w);
     return { sessionId: w.thread, prompt: w.prompt, everyMinutes: w.everyMinutes, setAt: w.setMs, expiresAt: w.expiresMs,
-      firedAt: st.firedMs, nextAt: nextOf(w, st), paused: !!st.pausedMs, open: open.has(w.thread) };
+      firedAt: st.firedMs, nextAt: nextOf(w, st), paused: !!st.pausedMs, open: open.has(w.thread) && shownOf(open.get(w.thread)) };
   }
 
   /* The wake-ups set and not expired, a conversation's first one found when two folders have one. */
@@ -234,7 +250,7 @@ function create(api) {
   /* Sends `c`'s wake-up when it is due and `c` can take it now, and says whether it did. When only the settling time
      after its last turn is left, the send waits for that. */
   function wake(c) {
-    if (!enabled() || !c || open.get(c.id) !== c) return false;
+    if (!enabled() || !c || open.get(c.id) !== c || !shownOf(c)) return false;
     const dir = dirOfConv(c);
     const w = listed(dir, now(), [`${c.id}${SUFFIX}`])[0];
     if (!w || w.expired) return false;
@@ -330,7 +346,17 @@ function create(api) {
           if (fs.existsSync(path.join(dirOfConv(c), `${c.id}${SUFFIX}`))) later(c, settleMs());
         }
       });
-      return { wakeup: () => wakeups(c.id)[0] || null, removeWakeup: () => remove(c.id) };
+      return {
+        wakeup: () => wakeups(c.id)[0] || null,
+        removeWakeup: () => remove(c.id),
+        setShown(on) {
+          const was = shownOf(c);
+          shown.set(c, !!on);
+          if (was === !!on) return;
+          if (!on) drop(runs.get(c));
+          try { if (!(on && wake(c))) look([c.id]); else look(); } catch (e) { log(`wake-up for ${c.id}: ${e.message}`); }
+        },
+      };
     },
     onNotification(method, p) {
       const id = p && typeof p.threadId === 'string' ? p.threadId : '';
@@ -354,9 +380,9 @@ function create(api) {
     status() {
       const list = all();
       if (!list.length) return ['Wake-ups: none set'];
-      return [`Wake-ups: ${list.length} set${enabled() ? '' : ', NOT SENT: the token mode turns wake-ups off'}`,
+      return [`Wake-ups: ${list.length} set${enabled() ? '' : `, NOT SENT (${offWhy()})`}`,
         ...list.map((w) => `  ${w.sessionId}: every ${w.everyMinutes} min, ${w.paused ? 'paused until a turn starts' : `next ${utc(w.nextAt)}`}, `
-          + `until ${utc(w.expiresAt)}, ${w.open ? 'open in this window' : 'not open in this window'}`)];
+          + `until ${utc(w.expiresAt)}, ${w.open ? 'a window shows its conversation' : 'no window here shows its conversation, so it is not sent'}`)];
     },
     dispose() {
       if (interval) clearInterval(interval);
