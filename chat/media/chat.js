@@ -651,8 +651,10 @@
   }
   /* Whether a click on a link in the plan's tab opens it, as the Claude Code panel's plan preview has it: with Ctrl held
      (Cmd on a Mac, `mac`); a plain click is the words', to select and comment on as any other words of the plan. */
-  function linkOpens(e, mac) {
-    return !!e && (mac ? !!e.metaKey : !!e.ctrlKey);
+  /* Whether a click on a link of the plan's tab opens it: a plain click and one with Ctrl (Cmd on a Mac) do, as on the
+     Claude Code panel's preview; one with Shift or Alt does not. */
+  function linkOpens(e) {
+    return !!e && !e.shiftKey && !e.altKey;
   }
   /* The words and the comments that keep planning sent (planFeedback), as the Claude Code panel's new look reads them
      back on the plan call's row: { said, comments: [{ quote, comment }] }, `comments` empty when it sent none. */
