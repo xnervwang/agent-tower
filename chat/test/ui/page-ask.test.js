@@ -51,6 +51,20 @@ test("the host asks the background pill's map whether a conversation holds work,
     'no Rewind session to here in the message menu meanwhile');
 });
 
+test('while a turn runs the Fork or rewind button stays, its menu the forks and Rewind code to here, as the Claude Code panel has it', () => {
+  const show = /function showRewind\(entry\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(show, /if \(entry\.menuBtn\) entry\.menuBtn\.hidden = !msgMenuRows\(entry\)\.some\(\(r\) => r\.act\);/, 'the new look shows the button whenever its menu has a row');
+  const rows = /function msgMenuRows\(entry\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(rows, /const idle = !!head && head\.status === 'idle';/);
+  assert.match(rows, /if \(caps\.rewind && caps\.codeRewind === 'menu'\) \{\n\s*rewinds\.push\(\{ act: 'rewind-code'/, 'Rewind code to here and the fork with the code whatever the turn');
+  assert.match(rows, /if \(caps\.rewind && idle && modes\.includes\('conversation'\)/, 'Rewind session to here only once the turn ends');
+  assert.match(rows, /if \(caps\.rewind && idle && !rewinds\.length && NEW_LOOK\) rewinds\.push\(\{ act: 'rewind'/, "and OpenCode's rewind of the files and the conversation too");
+  assert.match(rows, /const rows = caps\.forkFrom \? \[\{ act: 'fork', label: 'Fork session from here' \}\] : \[\];/, 'Fork session from here whatever the turn');
+  assert.match(PAGE, /if \(msgMenu && !msgMenu\.hidden && \(NEW_LOOK \? menuActs\(msgMenu\.entry\) !== msgMenu\.acts : /, 'an open menu closes once what it offers changes');
+  assert.match(PANEL, /if \(this\.state\.status !== 'idle' && !\(how && how\.mode === 'code' && this\.busyRewinds\(\)\)\)/, 'the panel takes Rewind code to here during a turn');
+  assert.match(PANEL, /if \(this\.state\.status !== 'idle' && !this\.busyRewinds\(\)\) \{ this\.showError\(new Error\('Stop the turn or wait for it to end before forking\.'\)\)/, 'and the forks');
+});
+
 test('the page draws the question at its top: the title, the message quoted, the counts coloured, the files and the warning apart, the answers numbered', () => {
   const show = /function showAsk\(m\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(show, /if \(pageAsk\) answerPageAsk\(''\);/, 'a second question cancels the first');

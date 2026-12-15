@@ -55,6 +55,8 @@
     "steps": ["rename"], "looks": ["15-unread-envelope", "15b-envelope-gone"], "settings": [], "commands": [], "views": [] },
   { "id": "rewind", "what": "Rewind to here on a message: cancelled it changes nothing, confirmed it puts back the files the later turns wrote and drops those turns",
     "steps": ["rewind"], "looks": ["17-rewind-confirm", "17b-rewound"], "settings": [], "commands": [], "views": [] },
+  { "id": "busy-fork-menu", "what": "While a turn runs a message keeps its Fork or rewind button, its menu holding what does not take the conversation back",
+    "steps": ["rewind"], "looks": ["16a-busy-menu"], "settings": [], "commands": [], "views": [] },
   { "id": "turn-extras", "what": "A reply showing a local image, as its words and path with agentTower.chat.replyImages off, a shell command moved to the background on the background pill until it ends, and Esc stopping a turn",
     "steps": ["replies"], "looks": ["18-reply-image", "18c-reply-image-off", "19-background", "20-esc-stopped"], "settings": ["agentTower.chat.replyImages"], "commands": [], "views": [] },
   { "id": "mcp-servers", "what": "Show MCP Servers puts the output of opencode mcp list in an output channel",

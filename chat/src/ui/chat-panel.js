@@ -1392,6 +1392,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     return pageLogic.holdsWork(map, vm.head(this.state));
   }
 
+  /* Whether this page takes the forks and Rewind code to here while a turn runs, as the Claude Code panel's menu has
+     them then: every page but Codex's, which forks as Codex's own panel does and waits for the turn to end. */
+  busyRewinds() {
+    return !!this.conversation && this.conversation.engine !== 'codex';
+  }
+
   postMap() {
     if (!this.ready || this.disposed) return;
     const built = this.buildMap();
@@ -2451,8 +2457,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'rewind': {
         const found = this.rewind && this.userItem(String(msg.itemId || ''));
         if (!found) break;
-        if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before rewinding.')); break; }
         const how = (msg.mode === 'code' || msg.mode === 'conversation') && this.rewindModes.includes(msg.mode) ? { mode: msg.mode } : undefined;
+        /* Rewind code to here leaves the conversation as it is, so it is taken while a turn runs, as the Claude Code
+           panel takes it; what takes the conversation back waits for the turn to end. */
+        if (this.state.status !== 'idle' && !(how && how.mode === 'code' && this.busyRewinds())) { this.showError(new Error('Stop the turn or wait for it to end before rewinding.')); break; }
         Promise.resolve().then(() => this.rewind({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal }, how))
           .catch((err) => this.showError(err));
         break;
@@ -2559,7 +2567,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'forkFrom': {
         const found = this.forkFrom && this.userItem(String(msg.itemId || ''));
         if (!found) break;
-        if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before forking.')); break; }
+        if (this.state.status !== 'idle' && !this.busyRewinds()) { this.showError(new Error('Stop the turn or wait for it to end before forking.')); break; }
         /* From a reply's Fork from here (`branch`), the copy before the next message of the user's, without it. */
         Promise.resolve().then(() => this.forkFrom({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal,
           ...(msg.branch === true ? { branch: true } : {}), ...(msg.code === true && this.rewindModes.includes('code') ? { code: true } : {}) }))

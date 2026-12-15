@@ -5765,13 +5765,13 @@
 
   /* Shows Rewind and Fork from here on a user message only while the conversation is idle, and Edit message on the
      latest of your own then. A Claude Code or OpenCode page has only the Claude Code panel's Fork or rewind, whose
-     menu holds them both. */
+     menu holds them both; it shows while a turn runs too, with what its menu offers then (msgMenuRows). */
   function showRewind(entry) {
     const idle = !!head && head.status === 'idle';
     if (NEW_LOOK) {
       if (entry.rewindBtn) entry.rewindBtn.hidden = true;
       if (entry.forkBtn) entry.forkBtn.hidden = true;
-      if (entry.menuBtn) entry.menuBtn.hidden = !(idle && msgMenuRows(entry).some((r) => r.act));
+      if (entry.menuBtn) entry.menuBtn.hidden = !msgMenuRows(entry).some((r) => r.act);
     } else {
       if (entry.rewindBtn) { entry.rewindBtn.hidden = !(caps.rewind && idle); entry.rewindBtn.title = rewindTitle(); }
       if (entry.forkBtn) entry.forkBtn.hidden = !(caps.forkFrom && idle);
@@ -5837,7 +5837,8 @@
     if (key === rewindKey) return;
     rewindKey = key;
     for (const entry of userEntries) showRewind(entry);
-    if (msgMenu && !msgMenu.hidden && !((NEW_LOOK || caps.codeRewind === 'menu') && !!head && head.status === 'idle')) closeMsgMenu();
+    /* An open menu closes once what it offers changes, as when a turn starts or ends. */
+    if (msgMenu && !msgMenu.hidden && (NEW_LOOK ? menuActs(msgMenu.entry) !== msgMenu.acts : !(caps.codeRewind === 'menu' && !!head && head.status === 'idle'))) closeMsgMenu();
   }
 
   /* What Rewind to here does, by what the agent's rewind takes back (caps.rewindModes): OpenCode's puts the files back as
@@ -5875,24 +5876,28 @@
      back to before the message with nothing to confirm, the message back in the box and the files as they are. The
      forks need an agent that forks from a message; the session's rewind a message before this one, as there is
      nothing to go back to before the first, and, in the new look, a conversation that holds no work (C.holdsWork: its
-     turn, or what the background pill counts), as a rewind in place would leave that behind. Placed and closed as the
-     Copy menu is. */
+     turn, or what the background pill counts), as a rewind in place would leave that behind. While a turn runs the
+     menu keeps the forks and Rewind code to here, as the Claude Code panel's does, and what takes the conversation
+     back waits for the turn to end. Placed and closed as the Copy menu is. */
   let msgMenu = null;
   function msgMenuRows(entry) {
     const modes = caps.rewindModes || [];
+    const idle = !!head && head.status === 'idle';
     const rewinds = [];
     if (caps.rewind && caps.codeRewind === 'menu') {
       rewinds.push({ act: 'rewind-code', label: 'Rewind code to here' });
       if (caps.forkFrom) rewinds.push({ act: 'fork-code', label: 'Fork session and rewind code' });
     }
     const first = userEntries[0] === entry && !(head && head.earlier === true);
-    if (caps.rewind && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
+    if (caps.rewind && idle && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
     /* An agent whose rewind takes back the files and the conversation at once (OpenCode's) has that one. */
-    if (caps.rewind && !rewinds.length && NEW_LOOK) rewinds.push({ act: 'rewind', label: 'Rewind to here', title: rewindTitle() });
+    if (caps.rewind && idle && !rewinds.length && NEW_LOOK) rewinds.push({ act: 'rewind', label: 'Rewind to here', title: rewindTitle() });
     const rows = caps.forkFrom ? [{ act: 'fork', label: 'Fork session from here' }] : [];
     if (rows.length && rewinds.length) rows.push({ line: true });
     return rows.concat(rewinds);
   }
+  /* What the menu of `entry` offers, as one string to compare. */
+  const menuActs = (entry) => (entry ? msgMenuRows(entry).filter((r) => r.act).map((r) => r.act).join() : '');
   /* A question the host asks on the page (ChatPanel ask), as the Claude Code panel's new look asks before a rewind: a
      raised box at the top of the page with its title, the message it is about, its words (the lines removed in red and
      added in green, the files listed, the warning in a block of its own) and its answers numbered, then Cancel. Keys 1
@@ -6041,6 +6046,8 @@
     }
     msgMenu.itemId = entry.item ? entry.item.id : '';
     msgMenu.btn = btn;
+    msgMenu.entry = entry;
+    msgMenu.acts = menuActs(entry);
     msgMenu.replaceChildren(...msgMenuRows(entry).map((r) => {
       if (r.line) { const line = el('div', 'menu-line'); line.setAttribute('role', 'separator'); return line; }
       const row = el('button', 'menu-item');
@@ -6068,6 +6075,7 @@
     const btn = msgMenu.btn;
     msgMenu.itemId = '';
     msgMenu.btn = null;
+    msgMenu.entry = null;
     if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('open'); if (btn.isConnected) btn.focus({ preventScroll: true }); }
   }
   window.addEventListener('keydown', (e) => {
