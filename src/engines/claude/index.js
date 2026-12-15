@@ -361,8 +361,10 @@ function createEngine(ctx = {}) {
   };
   const make = (cwd, o) => {
     const c = createConversation({
-      /* Each start names the program's session after the conversation and activates its folder's Python environment. */
-      ctx: { ...ctx, env: atStart(ctx.env || env, (e) => extras.envOf(pythonActivated(sessionNamed(e, c.title), python.forFolder(cwd)))), channels }, cwd, sessionId: o.sessionId, unsent: o.unsent,
+      /* Each start names the program's session after the conversation and activates its folder's Python environment;
+         the file checkpoints are on whatever the environment and the channel say (extras.js). */
+      ctx: { ...ctx, env: atStart(ctx.env || env, (e) => extras.envOf(pythonActivated(sessionNamed(e, c.title), python.forFolder(cwd)))),
+        channels: () => channels().map(extras.channelOf) }, cwd, sessionId: o.sessionId, unsent: o.unsent,
       ...extras.wire(() => c),
       model: o.model, effort: fixedEffort(o.channel, cwd) ? undefined : o.effort, channel: o.channel, permissionMode: o.permissionMode,
       mcpServers: () => editor.serversFor(c),

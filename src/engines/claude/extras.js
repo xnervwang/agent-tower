@@ -84,8 +84,8 @@
  * own kinds: mcp_form is the engine's), so that a program never waits on a dialog no page shows; and
  * showHeldMessages(on): whether a page shows the messages programs hold from other sessions, which the programs are
  * told (set_peer_delivery). Every program starts with CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING
- * set to true, whatever its environment says, as Claude Code's panel starts it, so that the program keeps the file
- * checkpoints the session changes are counted from and a rewind of the code puts the files back from.
+ * set to true, whatever its environment or its channel's says, as Claude Code's panel starts it, so that the program
+ * keeps the file checkpoints the session changes are counted from and a rewind of the code puts the files back from.
  */
 const fs = require('fs');
 const path = require('path');
@@ -385,6 +385,11 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     /* A program's environment, with the file checkpoints on whatever it says, as Claude Code's panel starts its
        programs: a rewind of the code reads them. */
     envOf: (e) => (e && typeof e === 'object' ? { ...e, [CHECKPOINTS_VAR]: 'true' } : e),
+    /* A channel a conversation starts its program through, with the file checkpoints on in its environment when that
+       names them: the channel's variables go over the environment above, and Claude Code's panel sets the switch over
+       the user's environment variables. A channel that does not name them is the same channel. */
+    channelOf: (ch) => (ch && ch.env && typeof ch.env === 'object' && CHECKPOINTS_VAR in ch.env && ch.env[CHECKPOINTS_VAR] !== 'true'
+      ? { ...ch, env: { ...ch.env, [CHECKPOINTS_VAR]: 'true' } } : ch),
     /* Adds the calls and fields above to `c`; `transcript()` is its transcript file, '' while it has none. */
     attach(c, { transcript = () => '' } = {}) {
       const s = stateOf(c);

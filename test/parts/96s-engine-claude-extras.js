@@ -293,8 +293,10 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
     await turn(api, msg);
   }, answers);
   /* The program is a file that is there, which a conversation checks before a start; the fake spawn runs the turns. */
-  /* The file checkpoints are off in the window's environment, which the program's start turns on again. */
-  const engine = createEngine({ env: { PATH: '/nowhere', CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING: '0' }, storageDir: store, channels: () => [{ name: 'Claude Code', program: process.execPath, args: [], env: {} }], log: () => {}, spawn: fake.spawn });
+  /* The file checkpoints are off in the window's environment and in the channel's, which the program's start turns on
+     again. */
+  const engine = createEngine({ env: { PATH: '/nowhere', CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING: '0' }, storageDir: store,
+    channels: () => [{ name: 'Claude Code', program: process.execPath, args: [], env: { CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING: 'false', KEPT: 'yes' } }], log: () => {}, spawn: fake.spawn });
   eq(['listPlugins', 'setUserDialogs'].map((n) => engine.remoteCalls.includes(n) && typeof engine[n] === 'function'), [true, true], 'the engine lets a window list the plugins and name the dialogs it draws');
   eq(await engine.setUserDialogs(['auto_mode_server_fallback', 'made_up']), ['auto_mode_server_fallback'], 'only the dialog kinds the engine can put are kept');
   const c = await engine.createSession(work, {});
@@ -304,7 +306,8 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
   c.on((ev) => evs.push(ev));
   await withTimeout(c.send('edit a.txt'), 5000, 'the turn');
   const api = fake.starts[0];
-  eq([api.env.CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING], ['true'], 'the program starts with its file checkpoints on, as Claude Code\'s panel starts it, though the environment turned them off');
+  eq([api.env.CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING, api.env.KEPT], ['true', 'yes'],
+    'the program starts with its file checkpoints on, as Claude Code\'s panel starts it, though the environment and the channel turned them off; the channel\'s other variables are kept');
   const s = await c.readSessionChanges();
   eq([s.files.map((f) => [path.basename(f.path), f.state, f.added, f.removed]), s.added, s.removed], [[['a.txt', 'modified', 1, 1]], 1, 1],
     'the file the turn edited is counted against what it was before');
@@ -353,6 +356,10 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
     const out = e.envOf(given);
     eq([e.envOf({ A: '1' })[V], out[V], e.envOf({ [V]: '0' })[V], e.envOf({ [V]: '' })[V], out.A, given[V]], ['true', 'true', 'true', 'true', '1', 'false'],
       'the file checkpoints are always turned on, as Claude Code\'s panel turns them on, whatever the environment says; the rest of it is kept and the given one not changed');
+    const ch = { name: 'Claude Code', program: '', args: [], env: { [V]: '0', B: '2' } };
+    const plain = { name: 'Other', program: '', args: [], env: { B: '2' } };
+    eq([e.channelOf(ch).env, ch.env[V], e.channelOf(ch).name, e.channelOf(plain) === plain, e.channelOf(null)], [{ [V]: 'true', B: '2' }, '0', 'Claude Code', true, null],
+      'a channel whose environment turns the file checkpoints off has them on again, its other variables kept; a channel that does not name them is left as it is');
     eq(e.wire(() => ({})).initialize(), {}, 'without dialog kinds named, the initialize request has none');
   }
   await engine.dispose();
