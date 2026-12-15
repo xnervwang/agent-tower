@@ -2,8 +2,9 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* Colors use the theme's --vscode-* variables. The layout follows the Claude Code panel: a timeline of the conversation
-   and a message box with its buttons, centred under it. The tab shows the title, so the page draws none. */
+/* Colors use the theme's --vscode-* variables. The layout follows the Claude Code panel: a header with the
+   conversation's title (#pageHead, in a tab), a timeline of the conversation and a message box with its buttons,
+   centred under it. */
 
 :root {
   --page-bg: var(--vscode-sideBar-background, var(--vscode-editor-background));
@@ -18,11 +19,28 @@
   /* The dot of a failed or refused call, in the theme's colour for a failed test, and the frame of a call's box. */
   --fail: var(--vscode-testing-iconFailed, var(--vscode-errorForeground));
   --box-edge: var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
-  /* The message box and an open request grow with the panel up to this width; a Claude Code or OpenCode page sets its
-     own further down. */
+  /* The message box and an open request grow with the panel up to this width; the pages set their own further down. */
   --dock: 960px;
   --faint: var(--muted);
   --fade: 24px;
+}
+/* A Claude Code or OpenCode page in an editor tab takes the editor's background, as Claude Code's panel does there,
+   and the side bar's in the sidebar (html[data-place], which the host writes into the page). Set on the root, so that
+   the colours worked out from it follow; a Codex page takes its own (codex-chrome.css). */
+:root[data-place="tab"]:has(> body:not([data-agent="Codex"])) {
+  --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
+}
+/* The boxes in the log that take the editor's background to stand out from the side bar's (a call's output, the
+   changes, a subagent, an answered form, a code block) would not stand out from it there: in a tab they take the faint
+   fill the Claude Code panel's boxes have on the editor's background, and keep their frames. */
+:root[data-place="tab"] {
+  --tab-well: rgb(255 255 255 / 0.043);
+}
+:root[data-place="tab"]:has(> body.vscode-light) {
+  --tab-well: rgb(0 0 0 / 0.031);
+}
+:root[data-place="tab"] body:not([data-agent="Codex"]):not(.vscode-high-contrast) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form, .md pre) {
+  background: var(--tab-well);
 }
 /* In a light theme grey text keeps descriptionForeground, which can be the text's own colour, as Claude Code draws a
    tool's arguments and a choice's description; the times, the effort, a thinking row and how a subagent ended are a
@@ -5859,6 +5877,68 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   font: inherit;
   cursor: pointer;
 }
+
+/* The header of a Claude Code or OpenCode page in a tab, as the Claude Code panel's new look has one over the
+   conversation: 34px high over a hairline, the title in bold from the column's left edge, and the three buttons ending
+   at the message box's right edge, 30px apart. */
+#pageHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 35px;
+  padding: 0 max(20px, calc((100% - var(--dock)) / 2));
+  border-bottom: 1px solid var(--at-hairline);
+  background: var(--page-bg);
+}
+#pageHead .page-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
+#pageHead .page-acts {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  margin-right: -6px;
+}
+#pageHead .head-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
+}
+#pageHead .head-btn:hover:not(:disabled),
+#pageHead .head-btn[aria-pressed="true"] {
+  background: var(--vscode-toolbar-hoverBackground, var(--at-fill-hover));
+}
+#pageHead .head-btn:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+#pageHead .head-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* The header's history button opens the folder's other conversations, so the row under the message box has none, as
+   the Claude Code panel's has none. */
+body:has(> #pageHead) #tools #historyBtn {
+  display: none;
+}
 #recent .recent-needs {
   color: var(--vscode-foreground);
 }
@@ -6449,23 +6529,27 @@ body[data-agent="Codex"] .tool-row.tool-in {
    replies start at the message box's left edge and run on to the log's right padding, which the rail and the scrollbar
    keep, so a narrower page fills the panel. An open request is exactly as wide as the message box and over it: its left
    edge is the log's, and its right margin gives back what it takes of the log's right padding, so it scrolls no wider
-   than the log. */
-body:not([data-agent="Codex"]) {
+   than the log. A Codex page is laid out the same: these widths are the three agents' pages', not Codex's own. */
+body {
   --dock: 1280px;
   --ask-w: min(var(--dock), calc(100% + 15px + var(--sb, 0px)));
 }
-body:not([data-agent="Codex"]) #log {
+body #log {
   padding-left: max(20px, calc((100% - var(--dock)) / 2));
 }
-body:not([data-agent="Codex"]) .permission:not(.settled),
-body:not([data-agent="Codex"]) .question:not(.settled) {
+body .permission:not(.settled),
+body .question:not(.settled) {
   align-self: flex-start;
   width: var(--ask-w);
   max-width: none;
   margin-right: calc(100% - var(--ask-w));
 }
-body:not([data-agent="Codex"]) #pinned {
+body #pinned {
   left: max(20px, calc((100% - var(--dock)) / 2));
+}
+/* A Codex page's replies run as wide as the log, as the other pages' do (further down). */
+body[data-agent="Codex"] .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
+  max-width: none;
 }
 /* The working line over the message box starts where the log does: the bottom bar's 20px padding and the line's 6px
    inside it. */

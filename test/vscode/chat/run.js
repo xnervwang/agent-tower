@@ -578,7 +578,8 @@ async function main() {
     }, n);
   };
   /* Whether the page itself is scrolled (only its log should be), and by how much it is taller than its frame. */
-  const pageScroll = (f) => f.evaluate(() => ({ scrolled: document.scrollingElement.scrollTop, top: Math.round(document.getElementById('middle').getBoundingClientRect().top),
+  /* `top`: how far the log's part of the page has moved from where it is laid out, under the header if the page has one. */
+  const pageScroll = (f) => f.evaluate(() => ({ scrolled: document.scrollingElement.scrollTop, top: Math.round(document.getElementById('middle').getBoundingClientRect().top - document.getElementById('middle').offsetTop),
     over: document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight }));
   /* Clears a hover label the pointer left behind (a tab's, or one from a button whose row went away) by hovering the
      activity bar's Explorer icon, then a spot of the bar with no icon, where the icon's own label goes too. The pointer
@@ -2734,8 +2735,8 @@ async function main() {
         return t ? { label: t.label, name: t.input.uri.path.split("/").slice(2).join("/"), active: t.isActive, column: t.group.viewColumn } : null;`, sessionId);
       const kept = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText }).catch(() => null);
       const pageNow = kept ? await kept.evaluate(() => ({ origin: performance.timeOrigin, box: document.getElementById('input').value })).catch(() => null) : null;
-      check(!!titled && !!named && named.active && named.column === 1 && named.label.includes(titled) && !!pageNow && pageNow.origin === originBefore && pageNow.box === DRAFT,
-        "once its conversation has a title, the tab in front shows it on the page it had: the same performance.timeOrigin, and the draft in its message box", { titled, named, originBefore, pageNow });
+      check(!!titled && !!named && named.active && named.column === 1 && named.label.includes(titled.length > 25 ? `${titled.slice(0, 24)}\u2026` : titled) && !!pageNow && pageNow.origin === originBefore && pageNow.box === DRAFT,
+        "once its conversation has a title, the tab in front shows it, shortened as Claude Code's panel shortens a title, on the page it had: the same performance.timeOrigin, and the draft in its message box", { titled, named, originBefore, pageNow });
       if (kept) await kept.fill('#input', '');
       await ext('return api.test.retitleTabs(false);');
       const reloadTabs = await gapCi.openTabs(reloadCtx, { id: sessionId, text: firstText });
