@@ -49,6 +49,13 @@ test("the page draws a waiting subagent's dot red and keeps Working for a screen
   assert.match(CSS, /\.map-said \{\n\s*position: absolute;\n\s*width: 1px;\n\s*height: 1px;\n\s*overflow: hidden;\n\s*white-space: nowrap;\n\s*clip-path: inset\(50%\);/);
 });
 
+test("a running subagent's details say Needs input while a request of its own waits, as its card does", () => {
+  const detail = /function subDetail\(e\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(detail, /const state = \(\) => \[e\.ended \? SUB_STATE\[e\.status\] \|\| 'Finished' : subWaiting\(e\) \? 'Needs input' : 'Working',/,
+    'the first words of the details, asked again on each tick');
+  assert.match(detail, /out\.push\(tickedMeta\(state\)\);/);
+});
+
 test("an ended subagent's details find the call that started it in the log, for its prompt and tool calls", () => {
   const rowOf = /function rowOf\(e\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(rowOf, /if \(\(b && b\.itemId\) \|\| kind !== 'subagent' \|\| AGENT === 'Codex'\) return \(b && b\.itemId\) \|\| '';/, 'a running one by the background items, as before');

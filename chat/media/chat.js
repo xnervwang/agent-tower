@@ -6548,7 +6548,8 @@
   function subDetail(e) {
     const { row, item, child } = subRow(e);
     const out = [];
-    const state = () => [e.ended ? SUB_STATE[e.status] || 'Finished' : 'Working',
+    /* Needs input while a request of its own waits, as on its card and the Claude Code panel's details. */
+    const state = () => [e.ended ? SUB_STATE[e.status] || 'Finished' : subWaiting(e) ? 'Needs input' : 'Working',
       e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : '', C.tokenText(e)].filter(Boolean);
     out.push(tickedMeta(state));
     const type = inputField(item, 'subagent_type');
