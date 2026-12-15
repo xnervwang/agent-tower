@@ -44,10 +44,11 @@
  *     the conversation, whose program's MCP statuses the lists they read come with. `data` is what the call read back;
  *     `error` is { message, code, failure, detail, result } as the engine gave it;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes; the page's answer to the offer
- *     ('claudeAutoAnswer') and to a card of the program's (Continue / Stop, Session paused, an MCP server's form or link:
- *     'claudeRespondDialog' { requestId, choice, content }, an empty choice closing a card that can be closed). Each
- *     page that loads tells the engine that pages draw those cards (setUserDialogs), so that the programs started after
- *     it put them to the user;
+ *     ('claudeAutoAnswer'), to a card of the program's (Continue / Stop, Session paused, an MCP server's form or link:
+ *     'claudeRespondDialog' { requestId, choice, content }, an empty choice closing a card that can be closed) and to
+ *     "Switch to bypass permissions?" ('claudeBypassSwitch', the conversation's answerBypassSwitch()). Each page that
+ *     loads tells the engine that pages draw those cards (setUserDialogs), so that the programs started after it put
+ *     them to the user;
  *   - the messages from other sessions the program holds for the user's review: the page is told the open ones and what
  *     of "always deliver" is on when it loads ('claudeHeld' { cards, always }), then each change ('claudeHeld' { event },
  *     'claudeAlways' { always }); its answer ('claudeAnswerHeld' { holdId, choice }) goes to the conversation, an
@@ -765,6 +766,14 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         const done = (fields) => { if (!disposed) say({ type: 'claudeOpDone', seq, kind, ...fields }); };
         Promise.resolve().then(() => change(kind, msg)).then((data) => done({ ok: true, data: data === undefined ? null : data }),
           (err) => { log(`a Claude Code dialog's ${kind || 'change'} failed: ${messageOf(err)}`); done({ ok: false, error: errorFor(err) }); });
+        return true;
+      }
+      /* The answer to "Switch to bypass permissions?" (the page's askBypassSwitch). */
+      if (msg.type === 'claudeBypassSwitch') {
+        const answer = typeof msg.answer === 'string' ? msg.answer.slice(0, 40) : '';
+        if (answer && has('answerBypassSwitch')) {
+          Promise.resolve().then(() => conv.answerBypassSwitch(answer)).catch((e) => say({ type: 'note', text: `Couldn't answer Switch to bypass permissions?: ${messageOf(e)}` }));
+        }
         return true;
       }
       if (msg.type === 'claudeRespondDialog') {

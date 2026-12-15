@@ -1,0 +1,61 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Choosing Bypass permissions while Claude Code started in another mode in place of the one its settings ask for
+ * (autoMode().bypassSwitch) asks "Switch to bypass permissions?" first, as the Claude Code panel does: the page lists
+ * the choices (those only Shift+Tab reaches only then) and the one picked goes to the conversation's
+ * answerBypassSwitch() through the host.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const X = require('../../src/host/claude-extras');
+const CE = require('../../media/claude-extras.js');
+const { createFakeVscode } = require('../ui/fake-vscode');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const EXTRAS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
+const settle = () => new Promise((r) => setTimeout(r, 20));
+
+const SWITCH = { pauseDays: 7, hasSwitched: true, asksReason: false, introducesSetup: false, choices: [
+  { id: 'auto', label: 'Switch to auto mode', mode: 'auto' },
+  { id: 'plan', label: 'Switch to plan mode', mode: 'plan', cycledOnly: true },
+  { id: 'manual', label: 'Switch to manual mode', mode: 'default', cycledOnly: true },
+  { id: 'stay', label: 'Stay in accept edits mode' },
+  { id: 'bypass_now', label: 'Use bypass permissions for 7 days', mode: 'bypassPermissions' },
+  { id: 'bypass_always', label: 'Always start in bypass permissions when your settings ask for it', mode: 'bypassPermissions' },
+] };
+
+test('the choices listed: those only Shift+Tab reaches only when it did', () => {
+  assert.deepEqual(CE.bypassSwitchChoices(SWITCH, false).map((c) => c.id), ['auto', 'stay', 'bypass_now', 'bypass_always']);
+  assert.deepEqual(CE.bypassSwitchChoices(SWITCH, true).map((c) => c.id), ['auto', 'plan', 'manual', 'stay', 'bypass_now', 'bypass_always']);
+  assert.deepEqual(CE.bypassSwitchChoices(null, true), []);
+  assert.deepEqual(CE.bypassSwitchChoices({ choices: [{ id: 'x' }, { label: 'y' }] }, true), [], 'a choice needs an id and words');
+});
+
+test('the answer goes to the conversation, and its failure is said on the page', async () => {
+  const calls = [];
+  const posted = [];
+  const conv = { engine: 'claude', id: 'c1', readSessionChanges: async () => ({ files: [] }),
+    answerBypassSwitch: async (id) => { calls.push(id); if (id === 'bogus') throw new Error('Not an answer to Switch to bypass permissions?: bogus'); return { outcome: 'applied', line: 'Switched to bypass permissions for 7 days' }; } };
+  const x = X.createClaudeExtras({ vscode: createFakeVscode(), conversation: conv, post: (m) => posted.push(m) });
+  assert.equal(x.onMessage({ type: 'claudeBypassSwitch', answer: 'bypass_now' }), true);
+  x.onMessage({ type: 'claudeBypassSwitch', answer: 'bogus' });
+  x.onMessage({ type: 'claudeBypassSwitch', answer: 7 });
+  await settle();
+  assert.deepEqual(calls, ['bypass_now', 'bogus']);
+  assert.deepEqual(posted.filter((m) => m.type === 'note').map((m) => m.text), ["Couldn't answer Switch to bypass permissions?: Not an answer to Switch to bypass permissions?: bogus"]);
+  x.dispose();
+});
+
+test('the mode menu and Shift+Tab ask first while the question is there', () => {
+  assert.match(PAGE, /if \(row\.dataset\.mode === 'bypassPermissions' && CL && CL\.askBypassSwitch\(false\)\) return;/);
+  assert.match(PAGE, /if \(next === 'bypassPermissions' && CL && CL\.askBypassSwitch\(true\)\) \{ e\.preventDefault\(\); return; \}/);
+  assert.match(EXTRAS, /el\('h2', 'cl-dialog-title', 'Switch to bypass permissions\?'\)/);
+  assert.match(EXTRAS, /In bypass permissions mode, Claude Code will not ask for your approval before running potentially dangerous commands\./);
+});

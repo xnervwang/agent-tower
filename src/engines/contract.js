@@ -502,7 +502,14 @@
  *   plan?: string,
  *   heading?: string,
  *   title?: string,
- *   url?: string
+ *   url?: string,
+ *   question?: string,
+ *   questionClassic?: string,
+ *   query?: string,
+ *   allowedDomains?: string[],
+ *   blockedDomains?: string[],
+ *   host?: string,
+ *   outsideSandbox?: true
  * }} PermissionRequest
  * `other` is any permission outside the four, such as fetching a web page or starting a subagent: `summary` names it and
  * `detail` carries its input.
@@ -528,6 +535,13 @@
  * `heading` and `title`, from Codex, are what its own panel shows: `heading` the card's top line (Terminal, Internet
  * access, Edit files, Permissions), `title` the question the card asks, which a page shows in place of its own "Allow
  * <tool>?". A command's `title` is the reason Codex gave for it when it gave one, and is then the same as `detail`.
+ * `question`, from Claude Code, is the question its panel's new look asks in place of "Allow <tool>?" ("Allow fetching
+ * this URL?", "Allow this web search?", "Allow network connection to this host?", "Run outside sandbox?", "Enter plan
+ * mode?"), and `questionClassic` the one its older look asks where that differs. What such a request is about comes in
+ * fields of its own, which `detail` then carries in place of the call's whole input: `url` the address WebFetch fetches,
+ * which a page shows and does not open; `query` what WebSearch searches for, with `allowedDomains` the only sites it
+ * searches and `blockedDomains` those it leaves out; `host` the host SandboxNetworkAccess connects to. `outsideSandbox`
+ * marks a command the model asks to run outside the sandbox.
  * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
  * in the browser before it answers with the choice that opens it.
  * `plan`, from Claude Code, marks a request to accept a plan (an ExitPlanMode call): the plan's Markdown, '' when the
@@ -550,7 +564,8 @@
  *                    a turn that has to start the program comes once the program has said both, or after a short
  *                    wait without them. Claude Code's unsolicited turn says what began it, when the program says, as
  *                    `origin`: 'task-notification' (a background task ended), 'subagent-report', 'peer' (another
- *                    conversation's message) or 'scheduled' (a scheduled prompt), the `origin` of the synthetic
+ *                    conversation's message), 'scheduled' (a scheduled prompt) or 'event' (an event from outside
+ *                    the conversation: a channel's message, a timer, a check-in), the `origin` of the synthetic
  *                    userMessage that follows.
  *   userMessage      `synthetic: true` says a plugin added the text for the model: a work-plan line, a turn-end
  *                    note. `attachments` names what was sent with the text. A replayed one carries `messageId`, the
@@ -572,6 +587,8 @@
  *                    without `at`, a replayed event takes the time of the one before it.
  *   permission       `toolId` names the call that asked. `permissionSettled.choice` is the id of the request's choice
  *                    it was answered with, when it was one, and `decision` then the decision closest to it.
+ *                    `permissionSettled.backToPlan`, from Claude Code, says that a plan the user kept planning on
+ *                    brought the conversation back to plan mode, which a page may tell a screen reader.
  *   usage            when the agent reports `contextWindow`, the share in use can be shown before the model list knows
  *                    the window. Codex also gives `reasoning`, the part of the last call's output spent reasoning;
  *                    `totals`, the conversation's tokens so far; and `compactAt`, the tokens in context at which the
@@ -701,7 +718,7 @@
  *                    `detail` { reason, prompt }, `prompt` the message as it was sent, for a page to give back.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true,
- *     origin?: 'task-notification' | 'subagent-report' | 'peer' | 'scheduled' } |
+ *     origin?: 'task-notification' | 'subagent-report' | 'peer' | 'scheduled' | 'event' } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string, goal?: true } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
@@ -711,7 +728,7 @@
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,
  *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
- *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string } |
+ *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string, backToPlan?: true } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string }, server?: string, serverTitle?: string,
  *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |

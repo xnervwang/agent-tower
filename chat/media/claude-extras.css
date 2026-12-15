@@ -258,6 +258,20 @@
   margin: 0;
   line-height: 1.5;
 }
+/* "Switch to bypass permissions?": a narrow box, its answers one under another, the one in focus lit. */
+.cl-dialog-box.cl-switch-box {
+  width: min(400px, calc(100vw - 32px));
+}
+.cl-switch-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+.cl-switch-choices button {
+  justify-content: flex-start;
+  text-align: left;
+}
 .cl-read-only {
   margin: 0 0 10px;
   font-size: var(--small);

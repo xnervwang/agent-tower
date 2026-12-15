@@ -288,7 +288,7 @@ test("a plan to review is headed by its card's question, keeps the deny box unde
   const open = P.requestLines({ kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan\n\nStep one' }, false);
   assert.deepEqual([open.label, open.tool, open.what, open.desc, open.headed], ['Accept this plan?', '', '', 'Select text in the plan to add comments', true]);
   const empty = P.requestLines({ kind: 'other', tool: 'ExitPlanMode', summary: 'Exit plan mode?', plan: '' }, false);
-  assert.deepEqual([empty.label, empty.desc], ['Exit plan mode?', '']);
+  assert.deepEqual([empty.label, empty.desc], ['Exit plan mode?', 'No plan found']);
   assert.equal(P.requestLines({ kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan' }, true).label, 'Permission', 'an answered one is a row as any other');
 
   const notes = [{ selectedText: 'Step one', comment: 'Do it last' }, { selectedText: 'the cache', comment: ' Keep it ' }, { selectedText: 'x', comment: '  ' }];

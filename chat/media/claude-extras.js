@@ -20,6 +20,7 @@
  *               claudeDialog { kind, seq, state: 'loading' | 'ready' | 'more', data, error, again },
  *               claudeOpDone { seq, kind, ok, data, error: { message, code, failure } }.
  * Messages out: claudeReady, claudeReview, claudeDialog { kind, seq, again? }, claudeAutoAnswer { choice },
+ *               claudeBypassSwitch { answer } for "Switch to bypass permissions?",
  *               claudeRespondDialog { requestId, choice }, claudeOp { seq, kind, ... } (src/host/claude-extras.js),
  *               copy { text } for Copy error.
  */
@@ -1384,6 +1385,15 @@
     failed: 'Claude Code couldn’t sign in for this turn. Sign in again in a terminal, then send your message again.',
   });
 
+  /* What Claude Code's panel says in "Switch to bypass permissions?". */
+  const BYPASS_SWITCH_TEXT = 'In bypass permissions mode, Claude Code will not ask for your approval before running potentially dangerous commands.';
+  /* The answers "Switch to bypass permissions?" lists (autoMode().bypassSwitch's choices, each { id, label, mode?,
+     cycledOnly? }), in its order: those only Shift+Tab reaches (`cycledOnly`) only when it was Shift+Tab (`cycled`). */
+  function bypassSwitchChoices(sw, cycled) {
+    const list = sw && typeof sw === 'object' && Array.isArray(sw.choices) ? sw.choices : [];
+    return list.filter((c) => c && typeof c.id === 'string' && c.id && typeof c.label === 'string' && c.label && (cycled || c.cycledOnly !== true));
+  }
+
   /* ---------- the page ---------- */
 
   /*
@@ -1577,6 +1587,67 @@
       box.append(said, document.createTextNode(' '), off);
       if (alwaysBox) alwaysBox.replaceWith(box); else dockBefore(box);
       alwaysBox = box;
+    }
+    /* ---------- Switch to bypass permissions? ---------- */
+
+    /*
+     * Asked when Bypass permissions is chosen, in the mode menu or with Shift+Tab (`cycled`), while Claude Code started in
+     * another mode in place of the one its settings ask for (auto.bypassSwitch), as its panel asks it: the answers one
+     * under another, Stay the one lit first, Esc staying, and Shift+Tab, when it brought the question, going on to manual
+     * mode. The answer goes to the conversation's answerBypassSwitch() ('claudeBypassSwitch'). False when there is
+     * nothing to ask, and the mode is then chosen as any other.
+     */
+    let switchCover = null;
+    function askBypassSwitch(cycled) {
+      if (switchCover) return true;
+      const choices = bypassSwitchChoices(auto && auto.bypassSwitch, cycled === true);
+      if (!choices.length) return false;
+      const cover = el('div', 'cl-cover');
+      const box = el('div', 'cl-dialog-box cl-switch-box');
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', 'Switch to bypass permissions?');
+      const head = el('div', 'cl-dialog-head');
+      head.append(el('h2', 'cl-dialog-title', 'Switch to bypass permissions?'));
+      const content = el('div', 'cl-dialog-content');
+      const list = el('div', 'cl-switch-choices');
+      const buttons = choices.map((c) => {
+        const b = el('button', '', c.label);
+        b.type = 'button';
+        b.dataset.answer = c.id;
+        b.addEventListener('click', () => done(c.id));
+        b.addEventListener('focus', () => { for (const x of buttons) x.classList.toggle('primary', x === b); });
+        return b;
+      });
+      list.append(...buttons);
+      content.append(el('p', 'cl-dialog-message', BYPASS_SWITCH_TEXT), list);
+      box.append(head, content);
+      cover.append(box);
+      const onKey = (e) => {
+        if (e.isComposing) return;
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done('stay'); return; }
+        if (e.key === 'Tab' && e.shiftKey && cycled === true && choices.some((c) => c.id === 'manual')) { e.preventDefault(); e.stopPropagation(); done('manual'); return; }
+        const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        const at = buttons.indexOf(document.activeElement);
+        const next = buttons[Math.max(0, Math.min(buttons.length - 1, (at < 0 ? 0 : at) + step))];
+        if (next) next.focus();
+      };
+      function done(id) {
+        if (!switchCover) return;
+        switchCover.remove();
+        switchCover = null;
+        document.removeEventListener('keydown', onKey, true);
+        post({ type: 'claudeBypassSwitch', answer: id });
+        if (deps.input) deps.input.focus();
+      }
+      document.addEventListener('keydown', onKey, true);
+      document.body.append(cover);
+      switchCover = cover;
+      const stay = buttons.find((b) => b.dataset.answer === 'stay') || buttons[0];
+      stay.focus();
+      return true;
     }
 
     /* ---------- the Continue / Stop card (a 'dialog' item) ---------- */
@@ -4133,6 +4204,7 @@
       },
       /* The permission mode changed: the offer may show or go. */
       modeChanged: () => paintOffer(),
+      askBypassSwitch,
       modelTip,
       paintModel,
       blockOf,
@@ -4143,7 +4215,7 @@
     };
   }
 
-  return { cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
+  return { bypassSwitchChoices, BYPASS_SWITCH_TEXT, cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
     autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
     heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions,
