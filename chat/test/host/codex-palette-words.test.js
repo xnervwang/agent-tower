@@ -30,8 +30,8 @@ test('New Codex Conversation in a Tab names its command and the editor title bar
 test('Open Codex Sidebar, Add to Conversation, Add to Codex Chat and Add File to Codex Chat are in the Command Palette', () => {
   assert.equal(palette('agentTower.chat.openCodexSidebar').when, 'agentTower.chat.codexFound && isWorkspaceTrusted');
   assert.equal(palette('agentTower.chat.addToConversation').when, 'editorIsOpen && isWorkspaceTrusted');
-  assert.equal(palette('agentTower.chat.addToCodexChat').when, 'editorIsOpen && isWorkspaceTrusted && agentTower.chat.codexChatLast');
-  assert.equal(palette('agentTower.chat.addFileToConversation').when, 'editorIsOpen && isWorkspaceTrusted && agentTower.chat.codexChatLast');
+  assert.equal(palette('agentTower.chat.addToCodexChat').when, 'editorIsOpen && agentTower.chat.codexChatLast && isWorkspaceTrusted');
+  assert.equal(palette('agentTower.chat.addFileToConversation').when, 'editorIsOpen && agentTower.chat.codexChatLast && isWorkspaceTrusted');
 });
 
 test('a Codex conversation\'s rename box asks for a new title for this Codex conversation', () => {

@@ -1100,7 +1100,7 @@
         },
         {
           "command": "agentTower.chat.addToCodexChat",
-          "when": "editorIsOpen && isWorkspaceTrusted && agentTower.chat.codexChatLast"
+          "when": "editorIsOpen && agentTower.chat.codexChatLast && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.fixWithOpenCode",
@@ -1132,7 +1132,7 @@
         },
         {
           "command": "agentTower.chat.addFileToConversation",
-          "when": "editorIsOpen && isWorkspaceTrusted && agentTower.chat.codexChatLast"
+          "when": "editorIsOpen && agentTower.chat.codexChatLast && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.implementTodo",
