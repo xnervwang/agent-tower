@@ -15,18 +15,28 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   const SECTIONS = Object.freeze([
     { id: 'general', label: 'General', icon: 'settings-gear', subtitle: 'Set your app language and other preferences' },
-    { id: 'configuration', label: 'Configuration', icon: 'settings', subtitle: 'Codex\'s own configuration file' },
-    { id: 'personalization', label: 'Personalization', icon: 'person', subtitle: 'Choose what Codex remembers and how it works' },
+    { id: 'configuration', label: 'Configuration', icon: 'settings', subtitle: 'Configure approval policy and sandbox settings' },
+    { id: 'personalization', label: 'Personalization', icon: 'person', subtitle: 'Choose what the assistant remembers and how it responds' },
+    { id: 'usage', label: 'Usage & billing', icon: 'graph', subtitle: 'What your ChatGPT plan has left and its usage resets' },
     { id: 'mcp', label: 'MCP servers', icon: 'server', subtitle: 'Connect external tools and data sources' },
     { id: 'hooks', label: 'Hooks', icon: 'zap', subtitle: 'Manage lifecycle hooks from config and enabled plugins' },
     { id: 'plugins', label: 'Plugins', icon: 'extensions', subtitle: 'Manage plugins, skills, and MCPs' },
-    { id: 'usage', label: 'Usage & billing', icon: 'graph', subtitle: 'What your ChatGPT plan has left, its credits and its usage resets' },
+    { id: 'skills', label: 'Skills', icon: 'lightbulb', subtitle: 'Extend Codex with task-specific skills' },
   ]);
 
-  /* When a limit resets, as Codex's Usage & billing says it. */
+  /*
+   * The sections the page lists, as Codex's page decides: Usage & billing with a ChatGPT plan's usage or a model
+   * provider's own (`nav.usage`), and Plugins while Codex's plugins feature is on (`nav.plugins`, on until Codex says
+   * otherwise), Skills in its place while it is off.
+   */
+  function visibleSections(nav = {}) {
+    return SECTIONS.filter((s) => (s.id === 'usage' ? nav.usage === true : s.id === 'plugins' ? nav.plugins !== false : s.id === 'skills' ? nav.plugins === false : true));
+  }
+
+  /* When a limit resets, as Codex's Usage & billing says it: the minutes rounded up. */
   function resetsIn(at, now = Date.now()) {
     if (!(Number(at) > 0)) return '';
-    const mins = Math.floor((at - now) / 60000);
+    const mins = Math.max(0, Math.ceil((at - now) / 60000));
     if (mins <= 0) return 'Resets now';
     const d = Math.floor(mins / 1440);
     const h = Math.floor((mins % 1440) / 60);
@@ -35,24 +45,63 @@
     if (h >= 1) return `Resets in ${h}h ${m}m`;
     return `Resets in ${m}m`;
   }
+  /* The reset's whole date and time, the countdown's tooltip on Codex's page. */
+  const resetsAtWords = (at) => (Number(at) > 0 ? new Date(at).toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'long' }) : '');
 
-  /* The plan as Codex's page names it: ChatGPT Free, Go, Plus or Pro, else the name the engine gives. */
+  /* Codex's names of a limit's window by its length, give or take 5%: "5-hour limit", "Weekly limit", "Daily usage
+     limit", "Monthly usage limit", else "<length> usage limit" (2h, 3d, 2 Weeks, Annual). */
+  const near = (m, at) => Number.isFinite(m) && m > 0 && Math.abs(m - at) <= 0.05 * at;
+  function durationWords(mins) {
+    const m = Number(mins) || 0;
+    for (const [at, one, many] of [[525600, 'Annual', 'Years'], [43200, 'Monthly', 'Months']]) {
+      const n = Math.round(m / at);
+      if (n > 0 && m >= 0.95 * n * at && m <= 1.05 * n * at) return n === 1 ? one : `${n} ${many}`;
+    }
+    if (m >= 10079) { const n = Math.ceil(m / 10080); return n === 1 ? 'Weekly' : `${n} Weeks`; }
+    if (m >= 1439) return `${Math.ceil(m / 1440)}d`;
+    if (m >= 60) return `${Math.ceil(m / 60)}h`;
+    return m > 0 ? `${Math.ceil(m)}m` : 'Usage remaining';
+  }
+  function windowLabel(mins) {
+    const m = Number(mins);
+    if (near(m, 43200)) return 'Monthly usage limit';
+    if (near(m, 300)) return '5-hour limit';
+    if (near(m, 10080)) return 'Weekly limit';
+    if (near(m, 1440)) return 'Daily usage limit';
+    return `${durationWords(m)} usage limit`;
+  }
+
+  /* A limit's name as Codex's page compares them: "GPT-5.3 Codex_Spark" and "gpt-5-3-codex-spark" are one. */
+  const limitKey = (n) => (n == null ? null : String(n).trim().toLowerCase().replace(/[_\s.]+/g, '-') || null);
+  const SPARK = limitKey('gpt-5.3-codex-spark');
+  /* Usage & billing's limits as Codex's page has them: Plan limits the main limit's windows, the Spark model's apart,
+     no other. */
+  function limitGroups(limits) {
+    const list = Array.isArray(limits) ? limits.filter(Boolean) : [];
+    return { plan: list.filter((l) => !l.limitName), spark: list.filter((l) => l.limitName && limitKey(l.limitName) === SPARK) };
+  }
+
+  /* Personal ChatGPT plans, the only ones Your plan is drawn for, and their names there. */
+  const PLAN_TITLES = Object.freeze({ free: 'ChatGPT Free', go: 'ChatGPT Go', plus: 'ChatGPT Plus', prolite: 'ChatGPT Pro 100', pro: 'ChatGPT Pro 200', promax: 'ChatGPT Pro 500' });
+  /* The plan as Your plan names it, or '' for one it is not drawn for. */
   function planTitle(signIn) {
-    const si = signIn || {};
-    const name = si.planName || (si.plan ? String(si.plan).charAt(0).toUpperCase() + String(si.plan).slice(1) : '');
-    return name ? `ChatGPT ${name}` : 'ChatGPT';
+    const plan = String((signIn && signIn.plan) || '').toLowerCase();
+    return PLAN_TITLES[plan] || '';
   }
 
-  /* 52340000 as "52.3M", 123456 as "123.5K". */
-  function tokens(n) {
-    const v = Number(n) || 0;
-    if (v >= 1e9) return `${(v / 1e9).toFixed(1).replace(/\.0$/, '')}B`;
-    if (v >= 1e6) return `${(v / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
-    if (v >= 1e3) return `${(v / 1e3).toFixed(1).replace(/\.0$/, '')}K`;
-    return String(Math.round(v));
+  /* A usage reset's expiry as Codex's page writes it: "Expires Dec 20, 3:00 PM PST", without the year. */
+  const expiresWords = (at) => (Number(at) > 0
+    ? `Expires ${new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}` : '');
+  /* The resets to offer: those still available, one automatic row when Codex gives only their count, or none. */
+  function resetRows(r) {
+    if (!r) return null;
+    const count = Number(r.available) || 0;
+    if (!Array.isArray(r.credits)) return count > 0 ? [null] : [];
+    const list = r.credits.filter((c) => c && c.status === 'available');
+    return list.length ? list : count > 0 ? [null] : [];
   }
 
-  /* A spend limit's use: "$12.50 of $100 used" for dollars, "120 of 500 credits used" for credits. */
+  /* A monthly limit's use: "$12.50 of $100 used" for dollars, "120 of 500 credits used" for credits. */
   function spendText(cap) {
     if (!cap) return '';
     if (cap.unlimited) return 'Unlimited';
@@ -129,18 +178,114 @@
   /* The plugins Codex installed, and the marketplaces' others. */
   const pluginGroups = (list) => ({ installed: list.filter((p) => p.installed), available: list.filter((p) => !p.installed) });
 
-  /* General's three ways for Enter, as Codex's Send message names them; the middle one only once the setting has it. */
-  const SEND_CHOICES = Object.freeze([{ value: 'enter', label: 'Enter' }, { value: 'cmdIfMultiline', label: 'Ctrl + Enter for multiline prompts' },
-    { value: 'cmdAlways', label: 'Ctrl + Enter always' }]);
-
-  /* The counts of the tabs over MCP servers and Plugins: the plugins installed, config.toml's servers, the marketplaces;
-     null for one whose section has not been read. */
-  function tabCounts(mcp, plugins) {
-    const list = plugins && Array.isArray(plugins.plugins) ? plugins.plugins.filter((p) => p && p.id) : null;
-    const markets = list ? new Set(list.map((p) => p.marketplace || '').filter(Boolean)).size : null;
-    return { plugins: list ? list.filter((p) => p.installed).length : null, mcps: mcp && Array.isArray(mcp.servers) ? serverGroups(mcp.servers).mine.length : null,
-      marketplace: markets };
+  const isMac = (platform) => platform === 'darwin';
+  /* A shortcut as Codex's page writes it: "Ctrl+Shift+⏎", and on macOS "⇧⌘⏎". `keys` is in Electron's form,
+     CmdOrCtrl+Shift+Enter. */
+  function keyLabel(keys, platform) {
+    const mac = isMac(platform);
+    const MODS = { CmdOrCtrl: mac ? 'Command' : 'Ctrl', Cmd: 'Command', Command: 'Command', Ctrl: 'Ctrl', Control: 'Ctrl', Alt: 'Alt', Option: 'Alt', Shift: 'Shift' };
+    const mods = new Set();
+    const rest = [];
+    for (const k of String(keys || '').split('+').filter(Boolean)) {
+      if (MODS[k]) mods.add(MODS[k]);
+      else rest.push(k === 'Enter' ? '⏎' : k === 'Escape' ? 'Esc' : k);
+    }
+    if (mac) return ['Ctrl', 'Alt', 'Shift', 'Command'].filter((m) => mods.has(m)).map((m) => ({ Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Command: '⌘' })[m]).join('') + rest.join('+');
+    return [...['Ctrl', 'Alt', 'Shift'].filter((m) => mods.has(m)), ...(mods.has('Command') ? [platform === 'linux' ? 'Super' : 'Win'] : []), ...rest].join('+');
   }
+
+  /* General's three ways for Enter, as Codex's Send message names them, its modifier ⌘ on macOS; the middle one only
+     once the setting has it. */
+  const sendChoices = (platform) => {
+    const mod = isMac(platform) ? '⌘' : 'Ctrl';
+    return [{ value: 'enter', label: 'Enter' }, { value: 'cmdIfMultiline', label: `${mod} + Enter for multiline prompts` }, { value: 'cmdAlways', label: `${mod} + Enter always` }];
+  };
+  const SEND_CHOICES = Object.freeze(sendChoices('linux'));
+  /* Send message's description for the way chosen. */
+  const sendDescription = (send, platform) => (send === 'cmdIfMultiline'
+    ? `Use Enter to send a single line or ${keyLabel('CmdOrCtrl+Enter', platform)} to send a multiline message`
+    : 'Choose when Enter sends a prompt or inserts a new line');
+  /* Follow-up behavior's description, with the shortcut that does the other one for one message: Ctrl+Enter while Enter
+     sends, else Ctrl+Shift+Enter. */
+  const followUpDescription = (send, platform) => `Queue follow-ups while Codex runs or steer the current run. Press ${
+    keyLabel(send === 'cmdIfMultiline' || send === 'cmdAlways' ? 'CmdOrCtrl+Shift+Enter' : 'CmdOrCtrl+Enter', platform)} to do the opposite for one message`;
+
+  /* The marketplaces of a plugins reading: those Codex lists, else those its plugins name. */
+  function marketplacesOf(plugins) {
+    if (!plugins) return null;
+    if (Array.isArray(plugins.marketplaces)) return plugins.marketplaces.filter((m) => m && m.name);
+    const by = new Map();
+    for (const p of Array.isArray(plugins.plugins) ? plugins.plugins : []) {
+      if (!p || !p.marketplace) continue;
+      if (!by.has(p.marketplace)) by.set(p.marketplace, { name: p.marketplace, path: p.marketplacePath || null, pluginCount: 0 });
+      by.get(p.marketplace).pluginCount++;
+    }
+    return [...by.values()];
+  }
+
+  /* The counts of the tabs over MCP servers and Plugins: the plugins installed, the apps, config.toml's servers, the
+     skills, the marketplaces; null for one whose section has not been read. */
+  function tabCounts(mcp, plugins, skills) {
+    const list = plugins && Array.isArray(plugins.plugins) ? plugins.plugins.filter((p) => p && p.id) : null;
+    const markets = marketplacesOf(plugins);
+    return { plugins: list ? list.filter((p) => p.installed).length : null, apps: 0, mcps: mcp && Array.isArray(mcp.servers) ? serverGroups(mcp.servers).mine.length : null,
+      skills: skills && Array.isArray(skills.skills) ? skills.skills.length : null, marketplace: markets ? markets.length : null };
+  }
+  /* The tabs Codex's page shows of those: MCPs always, the others while the plugins feature is on and they count one or
+     more. */
+  const TABS = Object.freeze([['plugins', 'Plugins'], ['apps', 'Apps'], ['mcps', 'MCPs'], ['skills', 'Skills'], ['marketplace', 'Marketplace']]);
+  const tabsShown = (counts, pluginsOn = true) => TABS.filter(([id]) => id === 'mcps' || (pluginsOn && Number(counts[id]) > 0)).map(([id, label]) => ({ id, label, count: counts[id] }));
+
+  /* The form of an MCP server as Codex's page edits it, from config.toml's table for it (`config`) or a new one. */
+  function mcpForm(server) {
+    const c = server && server.config && typeof server.config === 'object' ? server.config : null;
+    const s = server || {};
+    const http = c ? typeof c.url === 'string' : s.transport === 'http';
+    const pairs = (o) => { const e = Object.entries(o && typeof o === 'object' ? o : {}).map(([key, value]) => ({ key, value: String(value) })); return e.length ? e : [{ key: '', value: '' }]; };
+    const list = (a) => (Array.isArray(a) && a.length ? a.map(String) : ['']);
+    return {
+      existing: !!server, name: s.name || '', transport: http ? 'http' : 'stdio', base: c ? { ...c } : { enabled: true },
+      command: c ? String(c.command || '') : s.command || '', args: list(c ? c.args : s.args), env: pairs(c && c.env), envVars: list(c && c.env_vars), cwd: c ? String(c.cwd || '') : '',
+      url: c ? String(c.url || '') : s.url || '', bearer: c ? String(c.bearer_token_env_var || '') : '', headers: pairs(c && c.http_headers), envHeaders: pairs(c && c.env_http_headers),
+    };
+  }
+  /* What Save writes for the form, as Codex's page builds it, or the duplicate key that stops it: { config } or
+     { duplicate: { field, key } }. */
+  function mcpConfig(f) {
+    const record = (rows, field) => {
+      const out = {};
+      const seen = new Set();
+      for (const { key, value } of rows) {
+        const k = field === 'env' ? key : key.trim();
+        const v = field === 'env_http_headers' ? value.trim() : value;
+        if (!k || (field === 'env_http_headers' && !v)) continue;
+        const id = field === 'env' ? k : k.toLowerCase();
+        if (seen.has(id)) return { duplicate: { field, key: k } };
+        seen.add(id);
+        out[k] = v;
+      }
+      return { record: Object.keys(out).length ? out : undefined };
+    };
+    const base = { ...f.base };
+    for (const k of ['command', 'args', 'env', 'env_vars', 'cwd', 'url', 'bearer_token_env_var', 'http_headers', 'env_http_headers']) delete base[k];
+    const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+    if (f.transport === 'http') {
+      const h = record(f.headers, 'http_headers');
+      const eh = record(f.envHeaders, 'env_http_headers');
+      if (h.duplicate || eh.duplicate) return { duplicate: h.duplicate || eh.duplicate };
+      return { config: clean({ ...base, url: f.url, bearer_token_env_var: f.bearer.trim() || undefined, http_headers: h.record, env_http_headers: eh.record }) };
+    }
+    const env = record(f.env, 'env');
+    if (env.duplicate) return { duplicate: env.duplicate };
+    const args = f.args.filter((a) => a.length > 0);
+    const envVars = f.envVars.map((v) => v.trim()).filter(Boolean);
+    return { config: clean({ ...base, command: f.command, args: args.length ? args : undefined, env: env.record, env_vars: envVars.length ? envVars : undefined, cwd: f.cwd || undefined }) };
+  }
+  /* The form's title, as Codex's page has it: a name of lower case only gets its first letter in capital. */
+  const mcpFormTitle = (f) => {
+    const n = String((f && f.existing && f.name) || '');
+    return n.trim() ? `Update ${n === n.toLowerCase() ? n.charAt(0).toUpperCase() + n.slice(1) : n} MCP` : 'Connect to a custom MCP';
+  };
 
   /* Whether `query`'s words are all in one of `texts`, in any case. */
   function matchesQuery(query, ...texts) {
@@ -149,16 +294,33 @@
     return words.every((w) => all.includes(w));
   }
 
-  /* A group of hooks folded into one line as Codex's Hooks page has it: its count, and its issues, one for the hooks
-     that wait for trust. */
-  function hookLine(g) {
+  /* A group of hooks folded into one line as Codex's Hooks page has it: its count, and what wants attention, the
+     problems Codex had loading the hooks of its folder (`loadIssues`) and the hooks that wait for trust apart:
+     "2 issues · 1 needs review". */
+  function hookLine(g, loadIssues = 0) {
     const n = g.hooks.length;
-    const issues = g.review ? 1 : 0;
-    return { count: `${n} ${n === 1 ? 'hook' : 'hooks'}`, issues: issues ? `${issues} ${issues === 1 ? 'issue' : 'issues'}` : '' };
+    const issues = Number(loadIssues) > 0 ? `${loadIssues} ${loadIssues === 1 ? 'issue' : 'issues'}` : '';
+    const review = g.review > 0 ? `${g.review} ${g.review === 1 ? 'needs review' : 'need review'}` : '';
+    return { count: `${n} ${n === 1 ? 'hook' : 'hooks'}`, issues: [issues, review].filter(Boolean).join(' · ') };
   }
 
   /* Where Learn more of the Hooks section goes. */
   const HOOKS_DOCS = 'https://developers.openai.com/codex/hooks';
+  /* Where Configuration's Learn more and Docs go, and Personalization's two Learn more. */
+  const CONFIG_DOCS = 'https://developers.openai.com/codex/config-basic';
+  const AGENTS_DOCS = 'https://developers.openai.com/codex/guides/agents-md/#create-global-guidance';
+  const MEMORY_DOCS = 'https://developers.openai.com/codex/memories';
+  const MCP_DOCS = 'https://developers.openai.com/codex/mcp/';
+  const PLUGINS_DOCS = 'https://developers.openai.com/codex/plugins/build';
+  /* The computer Codex's page names in Personalization: in VS Code, the local one, which it calls Local. */
+  const HOST_NAME = 'Local';
+
+  /* A config.toml or rules warning's file line, as Codex's Configuration says it: "File: <path> (line 3, column 7)". */
+  function warningFile(w) {
+    if (!w || !w.path) return '';
+    const at = w.range && w.range.start && Number(w.range.start.line) > 0 ? ` (line ${w.range.start.line}, column ${w.range.start.column})` : '';
+    return `File: ${w.path}${at}`;
+  }
 
   /* The text the instructions box shows: the draft being edited, or what AGENTS.md holds. */
   const instructionsShown = (draft, saved) => (typeof draft === 'string' ? draft : String(saved || ''));
@@ -171,7 +333,18 @@
     const nav = doc.getElementById('nav');
     const main = doc.getElementById('main');
     const state = { section: 'general', pluginView: 'installed', query: { mcp: '', plugins: '' }, open: {}, peeked: {}, target: { channels: [], channel: '', conversation: '' }, data: {}, error: {}, notice: {}, busy: {}, draft: null,
-      confirming: '', resetKeys: {} };
+      source: false, confirming: '', resetKeys: {}, nav: { usage: false, plugins: true }, form: null, market: null };
+    /* AGENTS.md's edits, sent to be saved; they stay until Codex took them, so a save that failed can be tried again. */
+    const saveDraft = () => {
+      const ins = (state.data.personalization || {}).instructions || {};
+      if (typeof state.draft === 'string' && state.draft !== String(ins.contents || '')) send({ type: 'saveInstructions', contents: state.draft });
+    };
+    /* Ctrl+S, Cmd+S on a Mac, saves AGENTS.md, as on Codex's page. */
+    doc.addEventListener('keydown', (e) => {
+      if (state.section !== 'personalization' || !(e.ctrlKey || e.metaKey) || e.altKey || String(e.key).toLowerCase() !== 's') return;
+      e.preventDefault();
+      saveDraft();
+    });
     /* The key of one attempt to use reset `id`, the same for a retry of it. */
     const keyOf = (id) => {
       if (!state.resetKeys[id]) {
@@ -221,17 +394,19 @@
     };
 
     function drawNav() {
-      nav.replaceChildren(...SECTIONS.map((s) => {
+      nav.replaceChildren(...visibleSections(state.nav).map((s) => {
+        /* Only the icon, as on Codex's page; the name is the tooltip and what a screen reader says. */
         const b = button(`nav-item${s.id === state.section ? ' on' : ''}`, '', () => show(s.id), s.label);
-        b.append(icon(s.icon), el('span', 'nav-label', s.label));
+        b.setAttribute('aria-label', s.label);
+        b.append(icon(s.icon));
         if (s.id === state.section) b.setAttribute('aria-current', 'page');
         return b;
       }));
     }
 
     function show(id) {
-      if (!SECTIONS.some((s) => s.id === id)) return;
-      if (id !== state.section) state.notice[state.section] = null;
+      if (!visibleSections(state.nav).some((s) => s.id === id)) return;
+      if (id !== state.section) { state.notice[state.section] = null; state.form = null; state.market = null; }
       state.section = id;
       drawNav();
       draw();
@@ -243,12 +418,14 @@
       const titles = el('div', 'titles');
       const sub = el('div', 'subtitle', s.subtitle);
       if (s.id === 'hooks') sub.append('. ', button('link', 'Learn more', () => send({ type: 'openDocs', url: HOOKS_DOCS })));
+      if (s.id === 'configuration') sub.append(' ', button('link', 'Learn more', () => send({ type: 'openDocs', url: CONFIG_DOCS })));
       titles.append(el('h1', '', s.label), sub);
       const side = el('div', 'head-side');
       if (s.id === 'general') { h.append(titles); return h; }
       if (s.id === 'plugins') {
-        side.append(button('secondary', 'Browse directory', () => { state.pluginView = 'marketplace'; draw(); }, 'The plugins of Codex\'s marketplaces that are not installed'));
-        const add = button('primary add', '', () => openAdd(add), 'Add an MCP server or a marketplace in config.toml');
+        /* Codex's directory of plugins is ChatGPT's, in the browser. */
+        side.append(button('secondary', 'Browse directory', () => send({ type: 'openBrowse' })));
+        const add = button('primary add', '', () => openAdd(add));
         add.append(el('span', '', 'Add'), icon('chevron-down'));
         side.append(add);
       }
@@ -270,8 +447,10 @@
         pick.addEventListener('change', () => send({ type: 'channel', name: pick.value }));
         side.append(pick);
       }
-      const again = button('icon-btn', '', () => send({ type: 'read', section: s.id }), `Read the ${s.label.toLowerCase()} again`);
-      again.setAttribute('aria-label', 'Reload');
+      /* Hooks' is Codex's Reload hooks, which says when it has read them again. */
+      const hooks = s.id === 'hooks';
+      const again = button('icon-btn', '', () => send({ type: 'read', section: s.id, ...(hooks ? { refresh: true } : {}) }), hooks ? 'Reload hooks' : `Read the ${s.label.toLowerCase()} again`);
+      again.setAttribute('aria-label', hooks ? 'Reload hooks' : 'Reload');
       again.append(icon('refresh'));
       side.append(again);
       h.append(titles, side);
@@ -321,19 +500,22 @@
     };
     /* The tabs over MCP servers and Plugins, with their counts, and the section's search field. */
     function tabsRow(id) {
-      const counts = tabCounts(state.data.mcp, state.data.plugins);
-      for (const other of ['mcp', 'plugins']) {
+      const counts = tabCounts(state.data.mcp, state.data.plugins, state.data.skills);
+      for (const other of ['mcp', 'plugins', 'skills']) {
         if (!state.data[other] && !state.peeked[other]) { state.peeked[other] = true; send({ type: 'peek', section: other }); }
       }
       const tabs = el('div', 'tabs');
+      tabs.setAttribute('aria-label', 'Manage extensions');
       const tab = (label, n, on, go) => {
         const b = button(`tab${on ? ' on' : ''}`, '', go);
         b.append(el('span', '', label), el('span', 'tab-count', n == null ? '' : String(n)));
         return b;
       };
-      tabs.append(tab('Plugins', counts.plugins, id === 'plugins' && state.pluginView === 'installed', () => { state.pluginView = 'installed'; show('plugins'); }),
-        tab('MCPs', counts.mcps, id === 'mcp', () => show('mcp')),
-        tab('Marketplace', counts.marketplace, id === 'plugins' && state.pluginView === 'marketplace', () => { state.pluginView = 'marketplace'; show('plugins'); }));
+      const onPlugins = (view) => () => { state.pluginView = view; state.market = null; if (state.section === 'plugins') draw(); else show('plugins'); };
+      const go = { plugins: onPlugins('installed'), apps: onPlugins('installed'), mcps: () => show('mcp'), skills: onPlugins('skills'), marketplace: onPlugins('marketplace') };
+      const now = id === 'mcp' ? 'mcps' : state.pluginView === 'installed' ? 'plugins' : state.pluginView;
+      const pluginsOn = !state.data.plugins || state.data.plugins.featureEnabled !== false;
+      for (const t of tabsShown(counts, pluginsOn)) tabs.append(tab(t.label, t.count, t.id === now, go[t.id]));
       const find = el('label', 'search');
       const input = el('input', '');
       input.type = 'search';
@@ -346,17 +528,154 @@
       r.append(tabs, find);
       return r;
     }
-    /* The Add menu of Plugins: both are added in config.toml. */
+    /* Add server's form, or config.toml where this Codex cannot write a server. */
+    const addServer = () => {
+      if (!(state.data.mcp && state.data.mcp.can && state.data.mcp.can.saveMcpServer)) { send({ type: 'openConfig' }); return; }
+      if (state.section !== 'mcp') show('mcp');
+      state.form = mcpForm(null);
+      draw();
+    };
+    /* The Add menu of Plugins: an MCP server's form and the Add plugin marketplace form, as on Codex's page. */
     function openAdd(anchor) {
       const was = doc.querySelector('.menu');
       if (was) { was.remove(); return; }
       const m = el('div', 'menu');
       m.setAttribute('role', 'menu');
-      const item = (label, title) => { const b = button('menu-item', label, () => { m.remove(); send({ type: 'openConfig' }); }, title); b.setAttribute('role', 'menuitem'); return b; };
-      m.append(item('MCP server', 'Add a server to config.toml\'s [mcp_servers] table'), item('Marketplace', 'Add a marketplace to config.toml'));
+      const item = (label, go) => { const b = button('menu-item', label, () => { m.remove(); go(); }); b.setAttribute('role', 'menuitem'); return b; };
+      const canMarket = state.data.plugins && state.data.plugins.can && state.data.plugins.can.addMarketplace;
+      m.append(item('MCP server', addServer), item('Marketplace', () => {
+        if (!canMarket) { send({ type: 'openConfig' }); return; }
+        state.pluginView = 'marketplace';
+        state.market = { source: '', refName: '', sparsePaths: '', error: '' };
+        draw();
+      }));
       anchor.parentNode.append(m);
       const off = (e) => { if (!m.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) { m.remove(); doc.removeEventListener('mousedown', off, true); } };
       doc.addEventListener('mousedown', off, true);
+    }
+
+    /* Inputs of the forms below: what is typed goes into the form's state, a row added or taken out draws it again. */
+    const textInput = (value, onEdit, { placeholder = '', aria = '', disabled = false } = {}) => {
+      const i = el('input', 'text');
+      i.type = 'text';
+      i.value = value;
+      i.placeholder = placeholder;
+      i.disabled = disabled;
+      if (aria) i.setAttribute('aria-label', aria);
+      i.addEventListener('input', () => onEdit(i.value));
+      return i;
+    };
+    const field = (label, ...parts) => { const w = el('div', 'field'); w.append(el('div', 'row-title', label), ...parts.filter(Boolean)); return w; };
+    const remover = (onClick, label) => { const b = button('icon-btn', '', onClick, label); b.setAttribute('aria-label', label); b.append(icon('close')); return b; };
+    const adder = (label, onClick) => { const b = button('link add-row', '', onClick); b.append(icon('add'), el('span', '', label)); return b; };
+    /* A list of values, one input each, with a button that adds one. */
+    function listField(label, values, addLabel, { placeholder = '' } = {}) {
+      const box = el('div', 'list');
+      values.forEach((v, i) => {
+        const r = el('div', 'list-row');
+        r.append(textInput(v, (x) => { values[i] = x; }, { placeholder, aria: label }), remover(() => { values.splice(i, 1); if (!values.length) values.push(''); draw(); }, 'Remove'));
+        box.append(r);
+      });
+      return field(label, box, adder(addLabel, () => { values.push(''); draw(); }));
+    }
+    /* A list of key and value pairs, as environment variables and headers are edited. */
+    function pairField(label, pairs, addLabel, error) {
+      const box = el('div', 'list');
+      pairs.forEach((p, i) => {
+        const r = el('div', 'list-row');
+        r.append(textInput(p.key, (x) => { p.key = x; }, { placeholder: 'Key', aria: `${label} key` }), textInput(p.value, (x) => { p.value = x; }, { placeholder: 'Value', aria: `${label} value` }),
+          remover(() => { pairs.splice(i, 1); if (!pairs.length) pairs.push({ key: '', value: '' }); draw(); }, 'Remove'));
+        box.append(r);
+      });
+      return field(label, box, error ? el('div', 'row-desc bad', error) : null, adder(addLabel, () => { pairs.push({ key: '', value: '' }); draw(); }));
+    }
+
+    /* An MCP server's form, Codex's Connect to a custom MCP, or Update <name> MCP for one config.toml has. */
+    function drawMcpForm(d) {
+      const f = state.form;
+      const can = d.can || {};
+      const out = [];
+      const back = button('link back', '', () => { state.form = null; draw(); });
+      back.append(icon('arrow-left'), el('span', '', 'Back'));
+      const docs = button('link quiet', '', () => send({ type: 'openDocs', url: MCP_DOCS }), 'Open MCP documentation');
+      docs.append(el('span', '', 'Docs'), icon('link-external'));
+      const head = el('div', 'group-head');
+      head.append(el('h2', '', mcpFormTitle(f)), docs);
+      out.push(back, head);
+      const ready = () => !!f.name.trim() && (f.transport === 'http' ? !!f.url.trim() : !!f.command.trim()) && !f.saving;
+      const save = button('primary', 'Save', () => {
+        const r = mcpConfig(f);
+        if (r.duplicate) { f.error = { field: r.duplicate.field, text: `Rename or remove the duplicate key “${r.duplicate.key}”` }; draw(); return; }
+        f.error = null;
+        f.saving = true;
+        send({ type: 'saveMcp', name: f.name.trim(), config: r.config });
+        draw();
+      });
+      const check = () => { save.disabled = !ready(); };
+      const edit = (k) => (v) => { f[k] = v; check(); };
+      out.push(field('Name', textInput(f.name, edit('name'), { aria: 'Name', disabled: f.existing })));
+      const type = segmented('MCP server type', [{ value: 'stdio', label: 'STDIO' }, { value: 'http', label: 'Streamable HTTP' }], f.transport, (v) => { f.transport = v; draw(); });
+      if (f.existing) for (const b of type.querySelectorAll('button')) b.disabled = true;
+      out.push(field('Type', el('div', 'row-desc', 'How the app connects to this MCP server'), type, f.existing ? el('div', 'row-desc', 'If you would like to switch MCP server type, please uninstall first.') : null));
+      const err = (k) => (f.error && f.error.field === k ? f.error.text : '');
+      if (f.transport === 'http') {
+        out.push(field('URL', textInput(f.url, edit('url'), { aria: 'URL' })));
+        out.push(field('Bearer token env var', textInput(f.bearer, edit('bearer'), { aria: 'Bearer token env var' })));
+        out.push(pairField('Headers', f.headers, 'Add header', err('http_headers')));
+        out.push(pairField('Headers from environment variables', f.envHeaders, 'Add variable', err('env_http_headers')));
+      } else {
+        out.push(field('Command to launch', textInput(f.command, edit('command'), { aria: 'Command to launch' })));
+        out.push(listField('Arguments', f.args, 'Add argument'));
+        out.push(pairField('Environment variables', f.env, 'Add environment variable', err('env')));
+        out.push(listField('Environment variable passthrough', f.envVars, 'Add variable'));
+        out.push(field('Working directory', textInput(f.cwd, edit('cwd'), { aria: 'Working directory' })));
+      }
+      check();
+      const bar = el('div', 'form-bar');
+      if (f.existing && can.removeMcpServer) bar.append(button('danger', 'Uninstall', () => { f.saving = true; send({ type: 'removeMcp', name: f.name }); draw(); }));
+      bar.append(save);
+      out.push(bar);
+      return out;
+    }
+
+    /* Add plugin marketplace, Codex's form for a marketplace from a GitHub repo, a Git URL or a folder. */
+    function drawMarketForm() {
+      const f = state.market;
+      const out = [];
+      const head = el('div', 'group-head');
+      head.append(el('h2', '', 'Add plugin marketplace'));
+      const sub = el('div', 'row-desc group-desc', 'Add from a GitHub repo, Git URL, or local folder. ');
+      sub.append(button('link', 'Learn more', () => send({ type: 'openDocs', url: PLUGINS_DOCS })));
+      out.push(head, sub);
+      out.push(field('Source', textInput(f.source, (v) => { f.source = v; }, { placeholder: 'openai/plugins or git@github.com:org/repo.git', aria: 'Source' }), f.error ? el('div', 'row-desc bad', f.error) : null));
+      out.push(field('Git ref', textInput(f.refName, (v) => { f.refName = v; }, { placeholder: 'main', aria: 'Git ref' })));
+      out.push(field('Sparse paths', textInput(f.sparsePaths, (v) => { f.sparsePaths = v; }, { placeholder: 'plugins/codex', aria: 'Sparse paths' })));
+      const bar = el('div', 'form-bar');
+      bar.append(button('secondary', 'Cancel', () => { state.market = null; draw(); }), button('primary', 'Add marketplace', () => {
+        if (!f.source.trim()) { f.error = 'Enter a marketplace source'; draw(); return; }
+        f.error = '';
+        send({ type: 'addMarketplace', source: f.source.trim(), refName: f.refName.trim(), sparsePaths: f.sparsePaths.split(/[\s,]+/).filter(Boolean) });
+      }));
+      out.push(bar);
+      return out;
+    }
+
+    /* The skills of a skills reading (`d`, null before it is read), each with where it comes from and its switch where
+       Codex can turn it off. */
+    function skillRows(d, q) {
+      if (!d) return [el('div', 'muted', 'Loading…')];
+      const can = d.can || {};
+      const list = (Array.isArray(d.skills) ? d.skills : []).filter((s) => s && s.name && matchesQuery(q, s.displayName, s.name, s.description));
+      const out = [];
+      if (!list.length) out.push(el('div', 'muted', 'No skills found'));
+      for (const s of list) {
+        const title = el('div', 'row-title');
+        title.append(el('span', '', s.displayName || s.name), s.source && s.source.label ? el('span', 'tag', s.source.label) : '');
+        out.push(row(title, s.description || null, can.setSkillEnabled
+          ? toggle(s.enabled !== false, `Turn ${s.displayName || s.name} on`, (on) => send({ type: 'setSkill', path: s.path, enabled: on })) : null));
+      }
+      for (const e of Array.isArray(d.errors) ? d.errors : []) out.push(el('div', 'row-desc bad', `${e.path}: ${e.message}`));
+      return out;
     }
 
     const DRAW = {
@@ -369,65 +688,132 @@
         out.push(group('Composer'));
         out.push(row('Show context usage', 'See how close the current chat is to its context limit',
           toggle(d.contextMeter !== false, 'Show context usage', (on) => send({ type: 'setGeneral', key: 'contextMeter', value: on }))));
-        out.push(row('Send message', 'Choose when Enter sends a prompt or inserts a new line',
-          picker('Send message', SEND_CHOICES, d.send, (v) => send({ type: 'setGeneral', key: 'send', value: v }), { disabled: d.threeSends ? [] : ['cmdIfMultiline'] })));
-        out.push(row('Follow-up behavior', 'Queue follow-ups while Codex runs or steer the current run. Press Ctrl+⏎ to do the opposite for one message',
+        const platform = d.platform || (win.navigator && /^Mac/.test(win.navigator.platform || '') ? 'darwin' : '');
+        out.push(row('Send message', sendDescription(d.send, platform),
+          picker('Send message', sendChoices(platform), d.send, (v) => send({ type: 'setGeneral', key: 'send', value: v }), { disabled: d.threeSends ? [] : ['cmdIfMultiline'] })));
+        out.push(row('Follow-up behavior', followUpDescription(d.send, platform),
           segmented('Follow-up behavior', [{ value: 'queue', label: 'Queue' }, { value: 'steer', label: 'Steer' }], d.followUp, (v) => send({ type: 'setGeneral', key: 'followUp', value: v }))));
         return out;
       },
       configuration(d) {
+        const out = [];
+        /* Each warning Codex gave about config.toml or its rules, in a box of its own with the file to open. */
+        for (const w of Array.isArray(d.warnings) ? d.warnings : []) {
+          if (!w || !w.summary) continue;
+          const box = el('div', 'caution');
+          box.setAttribute('role', 'alert');
+          const words = el('div', 'caution-words');
+          words.append(el('div', 'caution-summary', w.summary), w.details ? el('div', 'row-desc', w.details) : '', w.path ? el('div', 'row-desc mono', warningFile(w)) : '');
+          box.append(icon('warning'), words);
+          if (w.path) box.append(button('secondary', 'Open file', () => send({ type: 'openFile', path: w.path, ...(w.range && w.range.start ? { line: w.range.start.line, column: w.range.start.column } : {}) })));
+          out.push(box);
+        }
         const open = button('secondary', 'Open config.toml', () => send({ type: 'openConfig' }));
-        return [group('Custom config.toml settings'), row('config.toml', ['Edit your config to customize agent behavior', d.path ? el('div', 'row-desc mono', d.path) : null], open)];
+        const desc = el('div', 'row-desc', 'Edit your config to customize agent behavior');
+        const note = el('div', 'row-desc', 'Restart Codex after editing to apply changes ');
+        const docs = button('link quiet', '', () => send({ type: 'openDocs', url: CONFIG_DOCS }));
+        docs.append(el('span', '', 'Docs'), icon('link-external'));
+        note.append(docs);
+        out.push(group('Custom config.toml settings'), row('config.toml', [desc, note], open));
+        return out;
       },
       personalization(d) {
         const out = [];
         const ins = d.instructions || {};
-        const save = button('secondary', 'Save', () => { send({ type: 'saveInstructions', contents: text.value }); state.draft = null; save.disabled = true; });
-        const text = el('textarea', 'instructions');
-        text.placeholder = 'Add your custom instructions…';
-        text.rows = 8;
-        text.value = instructionsShown(state.draft, ins.contents);
-        save.disabled = typeof state.draft !== 'string' || state.draft === String(ins.contents || '');
-        text.addEventListener('input', () => { state.draft = text.value; save.disabled = text.value === String(ins.contents || ''); });
-        const desc = el('div', 'row-desc', 'Applies on this computer. Codex reads its AGENTS.md file for instructions; a repository\'s instructions may also apply. ');
-        if (ins.path) desc.append(button('link', 'Open AGENTS.md', () => send({ type: 'openFile', path: ins.path })));
-        out.push(row('Codex instructions', [desc], save));
+        const saved = String(ins.contents || '');
+        const dirty = () => typeof state.draft === 'string' && state.draft !== saved;
+        const save = button(dirty() ? 'primary' : 'secondary', 'Save', () => saveDraft());
+        save.disabled = !dirty();
+        /* AGENTS.md as Codex's page has it: drawn as Markdown, or its source to edit; View source and View preview switch. */
+        const mode = button('secondary', state.source ? 'View preview' : 'View source', () => { state.source = !state.source; draw(); });
+        const actions = el('div', 'head-actions');
+        actions.append(mode, save);
+        const title = el('div', 'row-text');
+        const desc = el('div', 'row-desc', 'Applies on the selected computer. Edit its AGENTS.md file to set instructions for Codex. Repository instructions may also apply. ');
+        desc.append(button('link', 'Learn more', () => send({ type: 'openDocs', url: AGENTS_DOCS })));
+        title.append(el('h2', '', 'AGENTS.md'), desc);
+        const head = el('div', 'group-head instructions-head');
+        head.append(title, actions);
+        out.push(head);
         if (ins.hasOverride) out.push(el('div', 'notice', 'These instructions are overridden by AGENTS.override.md'));
-        out.push(text);
+        const shown = instructionsShown(state.draft, saved);
+        if (state.source) {
+          const text = el('textarea', 'instructions');
+          text.placeholder = 'Add your custom instructions…';
+          text.setAttribute('aria-label', 'AGENTS.md');
+          text.rows = 13;
+          text.value = shown;
+          text.addEventListener('input', () => { state.draft = text.value === saved ? null : text.value; save.disabled = !dirty(); save.className = dirty() ? 'primary' : 'secondary'; });
+          out.push(text);
+        } else {
+          /* The preview: a click on it goes to the source, where the text is edited. */
+          const view = el('div', 'instructions preview');
+          view.setAttribute('aria-label', 'AGENTS.md');
+          view.tabIndex = 0;
+          const md = typeof win.markdownit === 'function' ? win.markdownit({ html: false, linkify: false, breaks: true }) : null;
+          if (!shown.trim()) view.append(el('span', 'muted', 'Add your custom instructions…'));
+          else if (md) view.innerHTML = md.render(shown);
+          else view.textContent = shown;
+          const edit = () => { state.source = true; draw(); const t = main.querySelector('textarea.instructions'); if (t) t.focus(); };
+          view.addEventListener('click', (e) => { if (!(e.target && e.target.closest && e.target.closest('a'))) edit(); });
+          view.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); edit(); } });
+          out.push(view);
+        }
         const m = d.memories || {};
         if (m.available === true) {
-          out.push(group('Codex memory'), el('div', 'row-desc group-desc', 'Configure how Codex manages memory on this computer.'));
-          out.push(row('Enable Codex memories', 'Create memories from chats on this computer and use them to personalize future chats',
+          const sub = el('div', 'row-desc group-desc', `Configure how Codex manages memory for ${HOST_NAME}. `);
+          sub.append(button('link', 'Learn more', () => send({ type: 'openDocs', url: MEMORY_DOCS })));
+          out.push(group('Codex memory'), sub);
+          out.push(row('Enable Codex memories', `Create memories from chats on ${HOST_NAME} and use them to personalize future chats on ${HOST_NAME}`,
             toggle(m.enabled === true, 'Enable Codex memories', (on) => send({ type: 'setMemories', enabled: on }))));
           out.push(row('Allow memories from tool-assisted chats', 'Generate memories from chats that used MCP tools or web search',
             toggle(m.fromToolAssisted === true, 'Allow memories from tool-assisted chats', (on) => send({ type: 'setMemories', fromToolAssisted: on }))));
-          out.push(row('Delete Codex memories', 'Delete all Codex memories on this computer', button('danger', 'Delete', () => send({ type: 'resetMemories' }))));
+          out.push(row('Delete Codex memories', `Delete all Codex memories for ${HOST_NAME}`, button('danger', 'Delete', () => send({ type: 'resetMemories' }))));
         }
         return out;
       },
       mcp(d) {
+        if (state.form) return drawMcpForm(d);
+        const can = d.can || {};
         const q = state.query.mcp;
         const { mine, plugins } = serverGroups((Array.isArray(d.servers) ? d.servers : []).filter((s) => s && matchesQuery(q, s.name)));
         const out = [tabsRow('mcp')];
-        const add = button('secondary add', '', () => send({ type: 'openConfig' }), 'MCP servers are added in config.toml\'s [mcp_servers] table');
+        const add = button('secondary add', '', addServer);
         add.append(icon('add'), el('span', '', 'Add server'));
-        out.push(group('Servers', add));
-        if (!mine.length) out.push(el('div', 'muted', q ? 'No MCP servers found' : 'No MCP servers in config.toml'));
+        /* After a change Codex's page offers to restart, which starts the servers again with it. */
+        let restart = null;
+        if (d.restart === true && can.reloadMcpServers) {
+          restart = button('icon-btn', '', () => send({ type: 'restartMcp' }), 'Restart extension');
+          restart.setAttribute('aria-label', 'Restart extension');
+          restart.append(icon('debug-restart'));
+        }
+        out.push(group('Servers', restart, add));
+        if (!mine.length) out.push(el('div', 'muted', q ? 'No MCP servers found' : 'No MCP servers connected'));
         /* A failure's whole text is the line's tooltip; the line shows two lines of it. */
-        const stateLine = (s) => { const t = serverState(s); const d = el('div', /^Failed/.test(t) ? 'row-desc bad clamp' : 'row-desc', t); d.title = t; return d; };
+        const stateLine = (s) => { const t = serverState(s); const x = el('div', /^Failed/.test(t) ? 'row-desc bad clamp' : 'row-desc', t); x.title = t; return x; };
+        /* Authenticate for a server that waits for its OAuth sign-in. */
+        const login = (s) => (s.authStatus === 'notLoggedIn' && can.loginMcpServer ? button('secondary', 'Authenticate', () => send({ type: 'loginMcp', name: s.name })) : null);
         for (const s of mine) {
-          out.push(row(s.name, [serverHow(s) ? el('div', 'row-desc mono', serverHow(s)) : null, stateLine(s)],
-            toggle(s.enabled, `Turn ${s.name} on`, (on) => send({ type: 'setMcp', name: s.name, enabled: on }))));
+          let gear = null;
+          if (can.saveMcpServer) {
+            gear = button('icon-btn', '', () => { state.form = mcpForm(s); draw(); }, 'Settings');
+            gear.setAttribute('aria-label', 'Settings');
+            gear.append(icon('settings-gear'));
+          }
+          out.push(row(s.name, [serverHow(s) ? el('div', 'row-desc mono', serverHow(s)) : null, stateLine(s)], login(s), gear,
+            toggle(s.enabled, 'Enable', (on) => send({ type: 'setMcp', name: s.name, enabled: on }))));
         }
         if (plugins.length) {
           out.push(group('From plugins'));
-          for (const s of plugins) out.push(row(s.name, stateLine(s)));
+          for (const s of plugins) out.push(row(s.name, stateLine(s), login(s)));
         }
         return out;
       },
       hooks(d) {
         const out = [];
         const groups = hookGroups(d.hooks, d.pluginNames || {});
+        /* Codex reads the hooks of one folder: each source counts that folder's load problems. */
+        const loadIssues = (Array.isArray(d.errors) ? d.errors.length : 0) + (Array.isArray(d.warnings) ? d.warnings.length : 0);
         if (groups.some((g) => g.review)) out.push(el('div', 'notice', 'Hooks run outside of the sandbox and may be unsafe'));
         if (!groups.length) out.push(row('No hooks found', 'Configured hooks will appear here'));
         /* Each source is one line, as on Codex's page, under From Plugins or From Config; a click opens its hooks. */
@@ -435,14 +821,14 @@
         for (const g of groups) {
           const under = g.kind === 'plugin' ? 'From Plugins' : 'From Config';
           if (under !== heading) { heading = under; out.push(group(under)); }
-          const line = hookLine(g);
+          const line = hookLine(g, loadIssues);
           const opened = state.open[g.key] === true;
           const fold = button(`fold${opened ? ' open' : ''}`, '', () => { state.open[g.key] = !opened; draw(); });
           fold.setAttribute('aria-expanded', opened ? 'true' : 'false');
           const words = el('span', 'fold-words');
           words.append(el('span', 'row-title', g.detail ? `${g.title} · ${g.detail}` : g.title), el('span', 'row-desc', line.count));
           const side = el('span', 'fold-side');
-          if (line.issues) { const i = el('span', 'issues'); i.append(icon('warning'), el('span', '', line.issues)); i.title = `${g.review} ${g.review === 1 ? 'hook needs' : 'hooks need'} review`; side.append(i); }
+          if (line.issues) { const i = el('span', 'issues'); i.append(icon('warning'), el('span', '', line.issues)); side.append(i); }
           side.append(icon(opened ? 'chevron-down' : 'chevron-right'));
           fold.append(icon(g.kind === 'plugin' ? 'extensions' : 'file'), words, side);
           out.push(fold);
@@ -466,94 +852,133 @@
         return out;
       },
       usage(d) {
-        if (d.why) return [el('div', 'muted', d.why)];
         const out = [];
         const now = Date.now();
+        const si = d.signIn || {};
+        const chatgpt = si.kind === 'chatgpt';
+        if (!chatgpt && !d.gateway) return [el('div', 'muted', d.why || 'Codex reads usage and billing only for a ChatGPT sign-in')];
         const plans = (Array.isArray(d.links) ? d.links : []).find((l) => l && l.id === 'plans' && l.url);
-        /* Plan limits: what each window has left and when it resets. */
-        out.push(group('Plan limits'));
-        if (d.reached || d.usageAllowed === false) out.push(el('div', 'notice', d.reached ? `Limit reached: ${d.reached}` : 'The plan\'s usage is used up'));
-        const sections = new Set();
-        for (const l of Array.isArray(d.limits) ? d.limits : []) {
-          if (l.section && !sections.has(l.section)) { sections.add(l.section); out.push(el('div', 'row-desc group-desc', l.section)); }
-          const left = Math.max(0, Math.min(100, Math.round(Number(l.remainingPercent) || 0)));
+        /* One window of a limit: what it has left, a bar, and when it resets, its whole date the countdown's tooltip. */
+        const limitRow = (label, left, resetsAt, used) => {
+          const share = Math.max(0, Math.min(100, Math.round(Number(left) || 0)));
           const bar = el('div', 'bar');
-          const fill = el('div', `bar-fill${left <= 20 ? ' low' : ''}`);
-          fill.style.width = `${left}%`;
+          const fill = el('div', `bar-fill${share <= 10 ? ' low' : ''}`);
+          fill.style.width = `${share}%`;
           bar.append(fill);
           bar.setAttribute('role', 'img');
-          bar.setAttribute('aria-label', `${l.label}: ${left}% left`);
-          out.push(row(l.label, [bar, el('div', 'row-desc', [`${left}% left`, resetsIn(l.resetsAt, now)].filter(Boolean).join(' · '))]));
-        }
-        if (!(Array.isArray(d.limits) && d.limits.length)) out.push(el('div', 'muted', 'Codex reported no limits for this plan'));
-        const shared = el('div', 'row-desc group-desc', 'Shared across all of ChatGPT and Codex.');
-        if (plans) shared.append(' For more usage, ', button('link', 'upgrade your plan', () => send({ type: 'openPlans', url: plans.url })), '.');
-        out.push(shared);
-        /* Your plan, the credits and the spend limit. */
-        out.push(group('Your plan'));
-        const si = d.signIn || {};
-        out.push(row(planTitle(si), [si.email, si.workspace ? `Workspace: ${si.workspace}` : null].filter(Boolean),
-          plans ? button('secondary', 'View plans', () => send({ type: 'openPlans', url: plans.url })) : null));
-        if (d.credits) out.push(row('Credits', d.credits.unlimited ? 'Unlimited' : `${d.credits.balance == null ? '0' : d.credits.balance} left`));
-        if (d.spendCap) out.push(row('Spend limit', [spendText(d.spendCap), resetsIn(d.spendCap.resetsAt, now)].filter(Boolean).join(' · ')));
-        /* Usage limit resets. */
-        const r = d.resets;
-        if (r) {
-          out.push(group('Usage limit resets', el('span', 'count', `Available ${Number(r.available) || 0}`)));
-          out.push(el('div', 'row-desc group-desc', 'Use a reset to restore your 5-hour limit, weekly limit, or both'));
-          const list = Array.isArray(r.credits) ? r.credits.filter((c) => c && c.status !== 'redeemed' && c.status !== 'expired') : null;
-          const use = (id) => {
-            const confirming = state.confirming === (id || '*');
-            return button(confirming ? 'danger' : 'secondary', confirming ? 'Confirm' : 'Use reset', () => {
-              if (!confirming) { state.confirming = id || '*'; draw(); return; }
-              state.confirming = '';
-              send({ type: 'useReset', ...(id ? { creditId: id } : {}), key: keyOf(id || '*') });
-            });
-          };
-          if (list && list.length) {
-            for (const c of list) {
-              const expires = c.expiresAt ? `Expires ${new Date(c.expiresAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}` : null;
-              out.push(row(c.title || 'Usage reset', [c.description || null, expires].filter(Boolean), use(c.id)));
+          bar.setAttribute('aria-label', `${label}: ${share}% left`);
+          const when = el('span', '', resetsIn(resetsAt, now));
+          if (resetsAt) when.title = resetsAtWords(resetsAt);
+          const line = el('div', 'row-desc');
+          line.append(...[used ? el('span', '', used) : null, el('span', '', `${share}% left`), resetsAt ? when : null].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x])));
+          return row(label, [bar, line]);
+        };
+        if (chatgpt) {
+          /* Plan limits: the monthly limit first when the plan has one, then the main limit's windows. */
+          const { plan, spark } = limitGroups(d.limits);
+          const cap = d.spendCap && !d.spendCap.unlimited ? d.spendCap : null;
+          const windows = plan.filter((l) => !(cap && near(Number(l.windowMins), 43200)));
+          if (cap || windows.length) {
+            out.push(group('Plan limits'));
+            const shared = el('div', 'row-desc group-desc', 'Shared across all of ChatGPT and Codex.');
+            if (plans) shared.append(' For more usage, ', button('link', 'upgrade your plan', () => send({ type: 'openPlans', url: plans.url })), '.');
+            out.push(shared);
+            if (cap) out.push(limitRow('Monthly usage limit', cap.remainingPercent, cap.resetsAt, spendText(cap)));
+            for (const l of windows) out.push(limitRow(windowLabel(l.windowMins), l.remainingPercent, l.resetsAt));
+          }
+          if (spark.length) {
+            out.push(group('GPT-5.3-Codex-Spark usage limits'));
+            for (const l of spark) out.push(limitRow(windowLabel(l.windowMins), l.remainingPercent, l.resetsAt));
+          }
+          /* Your plan, for a personal plan only. */
+          const title = planTitle(si);
+          if (title) {
+            out.push(group('Your plan'));
+            out.push(row(title, null, plans ? button('secondary', 'View plans', () => send({ type: 'openPlans', url: plans.url })) : null));
+          }
+          /* Usage limit resets. */
+          const r = d.resets;
+          if (r) {
+            out.push(group('Usage limit resets'));
+            out.push(el('div', 'row-desc group-desc', 'Use a reset to restore your 5-hour limit, weekly limit, or both'));
+            const rows = resetRows(r);
+            const use = (id) => {
+              const confirming = state.confirming === (id || '*');
+              return button(confirming ? 'primary' : 'secondary', confirming ? 'Confirm' : 'Use reset', () => {
+                if (!confirming) { state.confirming = id || '*'; draw(); return; }
+                state.confirming = '';
+                send({ type: 'useReset', ...(id ? { creditId: id } : {}), key: keyOf(id || '*') });
+              });
+            };
+            if (!rows.length) out.push(el('div', 'muted', 'No resets available'));
+            for (const c of rows) {
+              const name = c && typeof c.title === 'string' && c.title.trim() ? c.title.trim() : 'Usage reset';
+              out.push(row(name, c && c.expiresAt ? expiresWords(c.expiresAt) : null, use(c ? c.id : '')));
             }
-          } else if (!list && Number(r.available) > 0) out.push(row('Usage reset', `${r.available} available`, use('')));
-          else out.push(el('div', 'muted', 'No resets available'));
+          }
         }
-        /* Codex's token counts. */
-        const t = d.tokens;
-        if (t) {
-          out.push(group('Token usage'));
-          out.push(row('Today', tokens(t.today)), row('In all', tokens(t.lifetime)));
-          if (t.peakDaily) out.push(row('Busiest day', tokens(t.peakDaily)));
-          if (t.currentStreakDays || t.longestStreakDays) out.push(row('Days in a row', `${t.currentStreakDays || 0} now, ${t.longestStreakDays || 0} at most`));
-          const days = (Array.isArray(t.daily) ? t.daily : []).slice(-7).reverse();
-          if (days.length) out.push(row('Last days', days.map((x) => `${x.date}: ${tokens(x.tokens)}`)));
+        /* The model provider's own spending, under its name, when config.toml's provider reports it. */
+        const g = d.gateway;
+        if (g && g.name) {
+          out.push(group(g.name));
+          const l = g.limit;
+          if (g.error) out.push(el('div', 'row-desc bad', `Couldn’t load spending for ${g.name}.`));
+          else if (!l) out.push(el('div', 'muted', `Loading spending for ${g.name}…`));
+          else if (l.limit === 'unlimited') {
+            const at = Number(l.resetsAt) > 0 ? new Date(Number(l.resetsAt) * 1000) : null;
+            if (at) out.push(el('div', 'row-desc', `No limit · Resets ${at.toLocaleDateString('en-US', { dateStyle: 'medium' })} at ${at.toLocaleTimeString('en-US', { timeStyle: 'short' })}`));
+            out.push(row('Your usage this month', null, el('span', 'row-desc', `$${Math.max(Number(l.used) || 0, 0).toFixed(2)}`)));
+          } else {
+            out.push(limitRow('Monthly usage limit', l.remainingPercent, Number(l.resetsAt) > 0 ? Number(l.resetsAt) * 1000 : 0, spendText({ unit: 'usd', used: l.used, limit: l.limit })));
+          }
         }
         return out;
       },
       plugins(d) {
+        const can = d.can || {};
         const all = Array.isArray(d.plugins) ? d.plugins.filter((p) => p && p.id) : [];
         const q = state.query.plugins;
-        const list = all.filter((p) => matchesQuery(q, p.displayName, p.name, p.id, p.description));
         const out = [tabsRow('plugins')];
-        if (!list.length) out.push(el('div', 'muted', q || all.length ? 'No plugins found' : 'No plugins in Codex\'s local marketplaces'));
-        const line = (p) => {
+        if (state.pluginView === 'skills') return [...out, ...skillRows(state.data.skills, q)];
+        if (state.pluginView === 'marketplace') {
+          if (state.market) return [...out, ...drawMarketForm()];
+          /* Marketplace lists the marketplaces, each to upgrade or take out as Codex's page lets it. */
+          const markets = (marketplacesOf(d) || []).filter((m) => matchesQuery(q, m.name, m.path));
+          if (!markets.length) out.push(el('div', 'muted', 'No marketplaces found'));
+          for (const m of markets) {
+            const n = Number(m.pluginCount) || 0;
+            const up = can.upgradeMarketplace ? button('secondary', 'Upgrade', () => send({ type: 'upgradeMarketplace', name: m.name }),
+              m.builtIn ? 'Built-in marketplaces update automatically' : m.git ? 'Upgrade marketplace' : 'Only Git marketplaces can be upgraded') : null;
+            if (up) up.disabled = !m.git || !!m.builtIn;
+            let rm = null;
+            if (can.removeMarketplace) {
+              rm = button('icon-btn', '', () => send({ type: 'removeMarketplace', name: m.name }),
+                m.builtIn ? 'Built-in marketplaces cannot be removed' : m.configured ? 'Remove marketplace' : 'Only configured marketplaces can be removed');
+              rm.setAttribute('aria-label', 'Remove marketplace');
+              rm.append(icon('trash'));
+              rm.disabled = !m.configured || !!m.builtIn;
+            }
+            out.push(row(m.name, [`${n} ${n === 1 ? 'plugin' : 'plugins'}`, m.path ? el('div', 'row-desc mono', m.path) : null], up, rm));
+          }
+          for (const e of Array.isArray(d.errors) ? d.errors : []) out.push(el('div', 'row-desc bad', `${e.path}: ${e.message}`));
+          return out;
+        }
+        /* Plugins lists those Codex installed, each with its switch, and Uninstall where Codex can. */
+        const list = all.filter((p) => p.installed && matchesQuery(q, p.displayName, p.name, p.id, p.description));
+        if (!list.length) out.push(el('div', 'muted', 'No plugins found'));
+        for (const p of list) {
           const { name, detail } = pluginName(p, list);
           const title = el('div', 'row-title');
           title.append(el('span', '', name), detail ? el('span', 'tag', detail) : '', p.marketplace ? el('span', 'tag', p.marketplace) : '');
-          return row(title, p.description || null, p.installed ? toggle(p.enabled, `Turn ${name} on`, (on) => send({ type: 'setPlugin', id: p.id, enabled: on })) : null);
-        };
-        const { installed, available } = pluginGroups(list);
-        /* Plugins lists those Codex installed; Marketplace, and Browse directory, the marketplaces' others, which Codex
-           installs, not this page. */
-        if (state.pluginView === 'marketplace') {
-          if (list.length && !available.length) out.push(el('div', 'muted', 'Every plugin of the marketplaces is installed'));
-          for (const p of available) out.push(line(p));
-        } else {
-          if (list.length && !installed.length) out.push(el('div', 'muted', 'No plugins installed'));
-          for (const p of installed) out.push(line(p));
+          const off = can.uninstallPlugin ? button('secondary', 'Uninstall', () => send({ type: 'uninstallPlugin', id: p.id })) : null;
+          out.push(row(title, p.description || null, off, toggle(p.enabled, `Turn ${name} on`, (on) => send({ type: 'setPlugin', id: p.id, enabled: on }))));
         }
         for (const e of Array.isArray(d.errors) ? d.errors : []) out.push(el('div', 'row-desc bad', `${e.path}: ${e.message}`));
         return out;
+      },
+      /* Skills, the section Codex's page lists in place of Plugins while its plugins feature is off. */
+      skills(d) {
+        return skillRows(d, '');
       },
     };
 
@@ -567,16 +992,30 @@
         const changed = m.channel !== state.target.channel || m.conversation !== state.target.conversation;
         state.target = { channels: Array.isArray(m.channels) ? m.channels.filter((c) => typeof c === 'string') : [], channel: String(m.channel || ''),
           conversation: m.conversation === true ? true : String(m.conversation || '') };
-        if (changed) { state.data = {}; state.draft = null; state.peeked = {}; }
+        if (changed) { state.data = {}; state.draft = null; state.peeked = {}; state.form = null; state.market = null; }
+        draw();
+      } else if (m.type === 'nav') {
+        /* Which of Usage & billing, Plugins and Skills this Codex has; a section it does not have gives way to General. */
+        state.nav = { usage: m.usage === true, plugins: m.plugins !== false };
+        if (!visibleSections(state.nav).some((s) => s.id === state.section)) {
+          const swap = { plugins: 'skills', skills: 'plugins' }[state.section];
+          state.section = swap && visibleSections(state.nav).some((s) => s.id === swap) ? swap : 'general';
+          send({ type: 'read', section: state.section });
+        }
+        drawNav();
         draw();
       } else if (m.type === 'section') {
         state.busy[m.section] = false;
         if (m.error) { state.error[m.section] = String(m.error); state.data[m.section] = null; } else { state.error[m.section] = ''; state.data[m.section] = m.data || {}; }
-        /* MCP servers and Plugins each count the other's in their tabs. */
-        const counted = (m.section === 'mcp' || m.section === 'plugins') && (state.section === 'mcp' || state.section === 'plugins');
+        /* MCP servers and Plugins count each other's, and the skills, in their tabs. */
+        const counted = ['mcp', 'plugins', 'skills'].includes(m.section) && (state.section === 'mcp' || state.section === 'plugins');
         if (m.section === state.section || counted) draw();
       } else if (m.type === 'notice') {
         state.notice[m.section] = { text: String(m.text || ''), ok: m.ok === true };
+        if (m.section === 'personalization' && m.what === 'instructions' && m.ok === true) state.draft = null;
+        /* A form that Codex took closes; one it did not stays, to be tried again. */
+        if (m.section === 'mcp' && state.form) { if (m.ok === true && (m.what === 'mcpSaved' || m.what === 'mcpRemoved')) state.form = null; else state.form.saving = false; }
+        if (m.section === 'plugins' && state.market && m.ok === true && m.what === 'marketAdded') state.market = null;
         /* A use of a reset that got an answer is over; a new one gets a new key. */
         if (m.section === 'usage' && typeof m.key === 'string') state.resetKeys = Object.fromEntries(Object.entries(state.resetKeys).filter(([, k]) => k !== m.key));
         if (m.section === state.section) draw();
@@ -588,6 +1027,7 @@
   }
 
   return { SECTIONS, EVENTS, eventName, needsReview, reviewReason, hookGroups, pluginName, pluginGroups, serverState, serverHow, serverGroups, instructionsShown,
-    SEND_CHOICES, tabCounts, matchesQuery, hookLine, HOOKS_DOCS,
-    resetsIn, planTitle, tokens, spendText, run };
+    SEND_CHOICES, sendChoices, sendDescription, followUpDescription, keyLabel, tabCounts, tabsShown, marketplacesOf, matchesQuery, hookLine, HOOKS_DOCS,
+    CONFIG_DOCS, AGENTS_DOCS, MEMORY_DOCS, MCP_DOCS, HOST_NAME, warningFile, visibleSections, mcpForm, mcpConfig, mcpFormTitle,
+    resetsIn, resetsAtWords, windowLabel, durationWords, limitGroups, planTitle, expiresWords, resetRows, spendText, run };
 }));
