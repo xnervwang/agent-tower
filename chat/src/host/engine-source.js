@@ -348,8 +348,14 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
       label: String(e.label || '').slice(0, 80), detail: (Array.isArray(e.detail) ? e.detail : []).map((x) => String(x).slice(0, 200)), running: e.running === true,
       ...(e.official === 'claude' || e.official === 'codex' ? { official: e.official } : {}), ...(e.thisWindow === true ? { thisWindow: true } : {}),
       ...(Number.isInteger(e.pid) && e.pid > 0 ? { pid: e.pid } : {}) }));
-    const held = official && !out.elsewhere.some((e) => e.thisWindow) ? out.elsewhere.find((e) => e.kind !== 'vscode') : null;
+  }
+  /* The official tab of this window holding it, as this window finds it (`official`): the engine's place for it marked
+     as that tab, or a place of its own when the engine names none, as Codex does for its page here. */
+  if (official && (!here || othersOnly) && !(out.elsewhere || []).some((e) => e.thisWindow)) {
+    const held = (out.elsewhere || []).find((e) => e.kind !== 'vscode');
     if (held) Object.assign(held, { official, thisWindow: true });
+    else out.elsewhere = [...(out.elsewhere || []), { kind: 'other', label: official === 'codex' ? 'Codex\'s page in this window' : 'Claude Code\'s panel in this window',
+      detail: [], running: false, official, thisWindow: true }];
   }
   /* More than one process with it open, which the list draws as a warning. */
   if (Number.isInteger(row.processes) && row.processes > 1) out.processes = Math.min(row.processes, 99);

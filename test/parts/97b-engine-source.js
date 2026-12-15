@@ -222,6 +222,10 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([of(CX), of(CX_OTHER)], [[{ ...HELD, official: 'codex', thisWindow: true }], [HELD]],
       'a conversation a tab of Codex\'s page in this window holds has its place marked as that tab; another is left as Codex gives it');
     delete rows[0].elsewhere;
+    eq((await cx.listSessions({ folders: ['/w'] })).sessions.find((s) => s.sessionId === CX).elsewhere,
+      [{ kind: 'other', label: 'Codex\'s page in this window', detail: [], running: false, official: 'codex', thisWindow: true }],
+      'and one Codex names no place for gets that tab as its place');
+    delete rows[0].elsewhere;
     delete rows[1].elsewhere;
     one.dispose();
   }
