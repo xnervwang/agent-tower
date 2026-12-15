@@ -203,25 +203,35 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     });
 
     await step('a rename while a listing runs', async () => {
+      /* The stand-in answers requests in the order they come: once it has answered this one, the lists an earlier step
+         left on their way (an import that failed at its first list sends the rest all the same) are all in its log, so
+         the next thread/list it logs is this listing's, whose lists all go out before the rename does. */
+      await engine.owns(U1);
       const d = load();
       d.holdList = true;
       save(d);
-      const count = () => requests().filter((q) => q.method === 'thread/list').length;
+      const count = () => requests().filter((q) => q.method === 'thread/list' && !q.params.ancestorThreadId).length;
       const before = count();
-      /* Held with a handler from the start: a listing that fails while the step does other things fails the step, not
-         the whole run. */
-      const listing = engine.listSessions({ folders: [proj] }).then((rows) => ({ rows }), (error) => ({ error }));
-      for (let i = 0; i < 500 && count() === before; i++) await wait(10);
-      await engine.renameSession(GR, 'Renamed here');
-      const listed = await listing;
-      if (listed.error) throw listed.error;
-      const r = byId(listed.rows).get(GR);
-      const d2 = load();
-      delete d2.holdList;
-      save(d2);
-      const next = byId(await engine.listSessions({ folders: [proj] })).get(GR);
-      eq([r && r.title, next && next.title], ['Renamed here', 'Renamed here'],
-        'a listing Codex read before a rename made here does not put the old title back, and the next one has it from Codex');
+      try {
+        /* Held with a handler from the start: a listing that fails while the step does other things fails the step,
+           not the whole run. */
+        const listing = engine.listSessions({ folders: [proj] }).then((rows) => ({ rows }), (error) => ({ error }));
+        for (let i = 0; i < 500 && count() === before; i++) await wait(10);
+        await engine.renameSession(GR, 'Renamed here');
+        const listed = await listing;
+        if (listed.error) throw listed.error;
+        const r = byId(listed.rows).get(GR);
+        const d2 = load();
+        delete d2.holdList;
+        save(d2);
+        const next = byId(await engine.listSessions({ folders: [proj] })).get(GR);
+        eq([r && r.title, next && next.title], ['Renamed here', 'Renamed here'],
+          'a listing Codex read before a rename made here does not put the old title back, and the next one has it from Codex');
+      } finally {
+        /* So that the steps after it list as usual, whatever became of this one. */
+        const d3 = load();
+        if (d3.holdList) { delete d3.holdList; save(d3); }
+      }
     });
 
     await step('an older conversation in a sub-folder', async () => {
@@ -249,7 +259,10 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   await step('Show Status before the list has read anything', async () => {
     const blank = path.join(top, 'codex-home-blank');
     fs.mkdirSync(blank, { recursive: true });
-    const read = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { ...env, CODEX_HOME: blank } }], env: { ...process.env, CODEX_HOME: blank }, hostPid: 1 });
+    /* Show Status gives each part 5 s, which a part that starts the app-server and reads every conversation then may
+       pass on a busy machine; how long it takes is not what is looked at here, so the wait is the run's. */
+    const read = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { ...env, CODEX_HOME: blank } }], env: { ...process.env, CODEX_HOME: blank }, hostPid: 1,
+      statusWaitMs: 120000 });
     try {
       const line = (await read.statusRows()).filter((l) => l.startsWith('Codex conversations'));
       eq([line.length, /^Codex conversations the session list last read: \d+ \(\d+ user/.test(line[0] || '') || line[0]], [1, true],
@@ -258,7 +271,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     if (!fs.existsSync(path.join(home, 'state_5.sqlite'))) return;
     if (!writeThreads(path.join(home, 'state_5.sqlite'), [{ id: GU, cwd: proj, source: '{"subagent":{"other":"guardian"}}' }, { id: SA, cwd: proj, source: '{"subagent":{"thread_spawn":{"parent_thread_id":"x"}}}' },
       { id: EX, cwd: proj, source: 'exec' }, { id: GR, cwd: proj, source: '{"subagent":"compact"}' }])) return;
-    const fresh = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1 });
+    const fresh = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1, statusWaitMs: 120000 });
     try {
       const line = (await fresh.statusRows()).filter((l) => l.startsWith('Codex conversations'));
       eq(line, [`Codex conversations in ${home}: 8 (4 user, 1 subagent, 1 guardian, 1 other, 1 background)`],
