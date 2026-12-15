@@ -46,23 +46,25 @@ module.exports = async ({ eq, root, wait }) => {
     const r = hand(c);
     c.fire({ type: 'turnStart', turnId: 't1', at: 1 });
     c.fire(msg());
-    c.fire({ type: 'text', delta: 'On it' });
-    eq(await r.result, { taken: true, how: 'answered' }, 'a message that begins a turn is taken once the agent answers in it');
+    eq(await r.result, { taken: true, how: 'written' },
+      'a message that begins a turn is taken as its engine writes it to the program, which hands it to the next process when this one exits before taking it');
   }
   {
     const c = scripted('claude');
     const r = hand(c);
     c.fire(msg());
-    c.end({ type: 'turnEnd', turnId: 't1', reason: 'error', at: 2, error: { kind: 'exited', message: 'Claude Code exited on SIGKILL.' } });
-    eq(await r.result, { taken: false, reason: 'the conversation could not start on it: Claude Code exited on SIGKILL.' },
-      'one written to a program that exits before it starts on it is not taken, and the program\'s end is the reason');
+    await new Promise((resolve) => setImmediate(resolve));
+    c.end(null);
+    eq([await r.result, await r.done], [{ taken: true, how: 'written' }, { taken: true, how: 'written' }],
+      'and its send() ending with nothing after that, as when the host hands over and leaves the program to run it, does not undo it');
   }
   {
     const c = scripted('claude');
     const r = hand(c);
     c.fire(msg());
-    const t0 = Date.now();
-    eq([await r.result, Date.now() - t0 >= T.graceMs - 20], [{ taken: true, how: 'quiet' }, true], 'with no answer and nothing against it, it is taken after the grace');
+    c.end({ type: 'turnEnd', turnId: 't1', reason: 'error', at: 2, error: { kind: 'exited', message: 'Claude Code is not running.' } });
+    eq(await r.result, { taken: false, reason: 'the conversation could not start on it: Claude Code is not running.' },
+      'one whose turn ends in an error as it is written (the program was gone) is not taken, and the error is the reason');
   }
   {
     const c = scripted('claude');
