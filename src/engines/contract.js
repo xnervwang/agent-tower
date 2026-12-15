@@ -509,12 +509,17 @@
  *                                first event before the output is read on, and the host drops what it had logged of it
  *     suspend()                  a last checkpoint, then the runners are let go of without stopping the programs
  *   An engine without them has its programs stopped when the host goes, and its conversations open again from its
- *   records. Claude Code's engine has both and keeps only the programs that have something to finish: one that runs a
- *   turn, or has messages it was sent and has not started on, gets its input closed and finishes them, the send() of
- *   each such message resolving with null as it is let go of, while the others stop. Its adopt() takes those programs
- *   on and lets them run to their end, reading none of their output, and gives back no conversation: each opens again
- *   from its transcript, a message sent to it waits until that program has exited, and the turns the program added
- *   show once it has.
+ *   records. Claude Code's engine has both. A program that has answered initialize and has something going is left as it
+ *   runs, its input open: a turn, a permission prompt or a question waiting, messages queued, work in the background, a
+ *   prompt it scheduled; an idle one stops, and the next message starts it again on the next host's build. Its adopt()
+ *   gives back its conversation with no `replaysTurn`: the conversation reads the program's output again from its start
+ *   up to where the host before had read it, which tells it nothing new, and after start() goes on from there, so that
+ *   the journal goes on as it was, a prompt the host before had not answered is answered here, and the next message
+ *   goes to the same program. A program still starting, or whose input was closed already, that runs a turn or has
+ *   messages it has not started on gets its input closed and finishes them, while the others stop; adopt() lets it run
+ *   to its end, reading none of its output, and gives back no conversation for it: that one opens again from its
+ *   transcript, a message sent to it waits until the program has exited, and the turns the program added show once it
+ *   has. Either way the send() of each message a program kept has resolves with null as it is let go of.
  *
  *   Beyond the calls the window's proxies make for every engine, an engine may list remoteCalls (names of its own
  *   async methods a window may call: each goes to the host and its answer comes back) and remoteEvents (names of its

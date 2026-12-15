@@ -18,6 +18,16 @@
  *
  * A line that is not JSON is passed to `onNoise` (the program writes some of its warnings to stdout) and dropped.
  *
+ * `position` is the byte of the program's output after the last line handled, counted from `offset`, the byte the
+ * output given starts at. A conversation host that hands the program over to the next one freezes the protocol
+ * (freeze()): from then on nothing more is handled or written, and no request is settled or withdrawn, so that the
+ * program goes on waiting for what it asked; freeze() gives the position, which the next host reads the output again
+ * up to (`replay`). There, the lines that end at or before `replay.to` are those the host before handled: a
+ * control_request among them is served only when its id is one that host had not answered yet (`replay.open`), a
+ * control_response is not settled (it answers that host's requests), and every other message goes to onMessage as it
+ * would. Once the position reaches `replay.to` (or the output ends before it), `replay.done()` is called and the lines
+ * after it wait until resume().
+ *
  * MCP servers of the host's own (serveMcp) reach the program over the same channel, as the Agent SDK's in-process
  * servers do: the initialize request names them in sdkMcpServers, and the program sends each MCP message for one of
  * them as a control request mcp_message { server_name, message }, answered with { mcp_response }. A message without an
@@ -42,8 +52,18 @@ class ControlError extends Error {
  *   onNoise(line)     a line that is not JSON
  *   onClose()         once output has ended
  */
-function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {}, onClose = () => {}, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {}, onClose = () => {}, timeoutMs = DEFAULT_TIMEOUT_MS, offset = 0, replay = null }) {
   let buf = '', seq = 0, closed = false;
+  /* The byte after the last line handled; set once the protocol is frozen (freeze()). */
+  let position = Math.max(0, Number(offset) || 0);
+  let frozen = false;
+  /* Reading the output again up to `replay.to` (see above); then the lines wait in `held` until resume(), and a close
+     that comes meanwhile after them. */
+  let replaying = !!(replay && Number(replay.to) > position);
+  const replayTo = replaying ? Number(replay.to) : 0;
+  const replayOpen = new Set(replay && Array.isArray(replay.open) ? replay.open.map(String) : []);
+  let paused = false, released = false, closeHeld = false;
+  const held = [];
   const pending = new Map();
   const handlers = new Map();
   const incoming = new Map();
@@ -51,7 +71,7 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
   const mcpServers = new Map();
 
   const write = (obj) => {
-    if (closed || !input || input.destroyed || input.writableEnded) return false;
+    if (closed || frozen || !input || input.destroyed || input.writableEnded) return false;
     try { input.write(JSON.stringify(obj) + '\n'); return true; } catch (_) { return false; }
   };
 
@@ -83,22 +103,41 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     );
   };
 
-  const dispatch = (line) => {
+  /* `before`: a line the host before this one handled (`replay`). */
+  const dispatch = (line, before = false) => {
     const t = line.trim();
     if (!t) return;
     let msg;
     try { msg = JSON.parse(t); } catch (_) { onNoise(t); return; }
     if (!msg || typeof msg !== 'object') { onNoise(t); return; }
-    if (msg.type === 'control_response') settle(msg);
-    else if (msg.type === 'control_request') serve(msg);
+    if (msg.type === 'control_response') { if (!before) settle(msg); }
+    else if (msg.type === 'control_request') { if (!before || replayOpen.has(String(msg.request_id))) serve(msg); }
     else if (msg.type === 'control_cancel_request') {
       const ctl = incoming.get(msg.request_id);
       if (ctl) { incoming.delete(msg.request_id); ctl.abort(); }
     } else onMessage(msg);
   };
+  /* The output has been read again up to `replay.to`: what follows waits for resume(), unless that came first. */
+  const replayed = () => {
+    if (!replaying) return;
+    replaying = false;
+    if (!released) paused = true;
+    try { replay.done(); } catch (_) { /* the caller's */ }
+  };
+  /* One whole line of the output, without its newline. */
+  const take = (line) => {
+    const end = position + Buffer.byteLength(line, 'utf8') + 1;
+    const before = replaying && end <= replayTo;
+    position = end;
+    dispatch(line, before);
+    if (replaying && position >= replayTo) replayed();
+  };
+  const lineOf = (line) => { if (frozen || closed) return; if (paused) held.push(line); else take(line); };
 
   const close = () => {
-    if (closed) return;
+    if (closed || frozen) return;
+    if (replaying) replayed();
+    if (paused) { closeHeld = true; return; }
     closed = true;
     if (buf.trim()) dispatch(buf);
     buf = '';
@@ -117,7 +156,7 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i);
         buf = buf.slice(i + 1);
-        dispatch(line);
+        lineOf(line);
       }
     });
     output.on('end', close);
@@ -186,8 +225,44 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     },
     handle(subtype, fn) { handlers.set(subtype, fn); return () => { if (handlers.get(subtype) === fn) handlers.delete(subtype); }; },
     /* Feeds text as if it came from the program, for a caller that reads the stream itself. */
-    feed(chunk) { buf += chunk; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); dispatch(line); } },
+    feed(chunk) { buf += chunk; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); lineOf(line); } },
     close,
+    /*
+     * Stops here for a host that hands the program over (see above): nothing more is handled or written, and the
+     * requests sent and served are dropped as they are, the program still waiting for its answers. Returns the
+     * position, the byte of the output the next host goes on from.
+     */
+    freeze() {
+      if (!frozen) {
+        frozen = true;
+        for (const [, p] of pending) clearTimeout(p.timer);
+        pending.clear();
+        incoming.clear();
+        held.length = 0;
+        buf = '';
+      }
+      return position;
+    },
+    /* The ids of the program's requests served and not answered yet. */
+    openRequests: () => [...incoming.keys()].map(String),
+    /* The output read again is missing the bytes before `at` (the runner no longer keeps them). */
+    skipTo(at) {
+      const n = Number(at) || 0;
+      if (n <= position) return;
+      buf = '';
+      position = n;
+      if (replaying && position >= replayTo) replayed();
+    },
+    /* The lines that waited after a replay are handled, and the ones after them as they come. */
+    resume() {
+      released = true;
+      if (!paused) return;
+      paused = false;
+      for (const line of held.splice(0)) { if (frozen || closed) break; take(line); }
+      if (closeHeld) { closeHeld = false; close(); }
+    },
+    get position() { return position; },
+    get frozen() { return frozen; },
     get closed() { return closed; },
     get waiting() { return pending.size; },
   };

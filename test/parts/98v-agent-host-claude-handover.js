@@ -7,9 +7,9 @@
  * A conversation host that hands over (restarting) while a Claude Code conversation's turn runs and a message waits
  * behind it in the program: two hosts in this process on one set of folders, the engine's programs in runners, a
  * window through remote.js, and a stand-in program that answers as Claude Code 2.1.347 does over stream-json. The
- * program is left to the next host: it finishes the turn and runs the message that waited, once, with nothing
- * withdrawn; the next host takes its runner on, and a message sent to the conversation there waits until that program
- * has exited before a new one resumes it. The stand-in logs each message it reads and each it starts on.
+ * program is left to the next host as it runs, its input open: it finishes the turn and runs the message that waited,
+ * once, with nothing withdrawn; the next host takes its runner on with the conversation, and a message sent to the
+ * conversation there goes to the same program. The stand-in logs each message it reads and each it starts on.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -131,7 +131,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const answers = [what(await settled(first)), what(await settled(second))];
     if (!answers.every((a) => a === 'sent')) note(`window log: ${winLog.join(' | ').slice(-2500)}; host log: ${hostLog.slice(-10).join(' | ').slice(-2500)}`);
     eq(answers, ['sent', 'sent'], 'the window\'s two sends, the message the turn began with and the one that waits, are answered as sent as the host goes');
-    eq([alive(pid), lines().some((l) => l.pid === pid && l.inputEnded)], [true, true], 'the host handing over leaves the program running, its input closed');
+    eq([alive(pid), lines().some((l) => l.pid === pid && l.inputEnded)], [true, false], 'the host handing over leaves the program running, its input open');
     eq(seen.filter((e) => e.type === 'userMessageWithdrawn').length, 0, 'the window hears no withdrawal of the message that waits in the program');
     eq(hostLog.some((l) => /claude could not leave its programs running/.test(l)), false, 'the engine suspended without an error');
 
@@ -145,22 +145,21 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const c2 = await w.session(c.id);
     await until(() => tookOn().length > before, 10000);
     eq([tookOn().slice(before).pop() || '', hostLog.some((l) => /found the runner an earlier host left .*checkpointed by claude/.test(l)), alive(pid)],
-      ['claude took on 0 conversation(s) and 1 program(s) an earlier host left', true, true],
-      'the window, opening the conversation in the next host, has it offer the runner to the engine, which takes the program on and lets it run');
+      ['claude took on 1 conversation(s) and 1 program(s) an earlier host left', true, true],
+      'the window, opening the conversation in the next host, has it offer the runner to the engine, which takes the program on with its conversation');
     /* Read again, as a page does once its window reaches the next host: the conversation opens there anew. */
     await c2.history();
     const seen2 = [];
     c2.on((ev) => seen2.push(ev));
     const third = await c2.send('third');
-    await until(() => lines().some((l) => l.pid === pid && l.exit), 8000);
+    await until(() => lines().some((l) => l.ran === 'third'), 8000);
     const all = lines();
-    const exitAt = (all.find((l) => l.pid === pid && l.exit) || {}).at || 0;
     const thirdBy = all.find((l) => l.received === 'third') || {};
     eq([all.filter((l) => l.ran === 'second').map((l) => l.pid), all.filter((l) => l.received === 'second').map((l) => l.pid), all.filter((l) => l.received === 'pause 6000').map((l) => l.pid)],
       [[pid], [pid], [pid]], 'the program the first host left runs the message that waited, once, and no other process gets it or the turn\'s own message');
     if (!third || third.reason !== 'endTurn') note(`the third message: ${JSON.stringify(third)}; events ${JSON.stringify(seen2.map((e) => e.type + (e.error ? `:${e.error.message}` : '')))}; log ${JSON.stringify(all.slice(-6))}`);
-    eq([third && third.reason, !!thirdBy.pid && thirdBy.pid !== pid, thirdBy.at >= exitAt],
-      ['endTurn', true, true], 'a message sent in the next host waits until that program has exited, and a new process takes the conversation on with it');
+    eq([third && third.reason, thirdBy.pid === pid, alive(pid)],
+      ['endTurn', true, true], 'a message sent in the next host goes to the same program, which answers it');
     c2.dispose();
   } catch (e) {
     bad(`a host handing over a Claude Code turn: ${(e && e.stack) || e}; host log: ${hostLog.slice(-12).join(' | ').slice(0, 2000)}`);
