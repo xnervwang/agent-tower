@@ -2086,8 +2086,10 @@
     /* Claude Code's card (ccAskCard): each question under its own words, its answers numbered, and its own answer as
        a last numbered row, Other. */
     const cc = !!entry.ccAsk;
+    const boxes = [];
     for (const f of item.fields || []) {
       const box = el('fieldset', 'q-field');
+      boxes.push(box);
       box.append(el('legend', null, cc ? f.title : `${f.title}${f.required ? ' *' : ''}`));
       if (!cc && !inputs.length && item.message && item.message !== 'Questions') box.append(el('div', 'q-ask', item.message));
       if (!cc && f.description && f.description !== f.title && f.description !== item.message) box.append(el('div', 'q-desc', f.description));
@@ -2158,8 +2160,10 @@
     }
     entry.inputs = inputs;
     /* Submit looks idle, as Claude Code draws it, until a choice is picked or a box has text; a yes-or-no counts as answered. */
-    const answered = () => !inputs.length || inputs.some((i) => (i.dataset.bool ? true : i.type === 'radio' || i.type === 'checkbox' ? i.checked : !!i.value.trim()));
-    const paint = () => entry.submit.classList.toggle('idle', !answered());
+    const filled = (list) => !list.length || list.some((i) => (i.dataset.bool ? true : i.type === 'radio' || i.type === 'checkbox' ? i.checked : !!i.value.trim()));
+    const answered = () => filled(inputs);
+    if (cc && boxes.length > 1) pageQuestions(entry, boxes, (item.fields || []).map((f, n) => f.description || `Q${n + 1}`), (n) => filled([...boxes[n].querySelectorAll('input')]));
+    const paint = () => { entry.submit.classList.toggle('idle', !answered()); if (entry.paintPages) entry.paintPages(); };
     entry.form.addEventListener('input', paint);
     entry.form.addEventListener('change', paint);
     paint();
@@ -2180,6 +2184,77 @@
       }
       return out;
     };
+  }
+
+  /* Several questions on Claude Code's card, as its panel's new look shows them: one at a time under a row of their
+     headers (`labels`), each marked once answered (`isAnswered(n)`), Left and Right going between them; picking an
+     answer of one goes on to the next after 300 ms; while another is unanswered the main button is Next question and
+     takes you to it, and beside it says how many are answered. */
+  function pageQuestions(entry, boxes, labels, isAnswered) {
+    entry.el.classList.add('q-paged');
+    const tabs = el('div', 'q-tabs');
+    tabs.setAttribute('role', 'tablist');
+    const tabList = labels.map((label, n) => {
+      const t = el('button', 'q-tab');
+      t.type = 'button';
+      t.setAttribute('role', 'tab');
+      t.append(el('span', 'q-tab-label', label));
+      t.addEventListener('click', (e) => { e.stopPropagation(); show(n); });
+      return t;
+    });
+    tabs.append(...tabList);
+    entry.form.prepend(tabs);
+    entry.qCount = el('span', 'q-count');
+    entry.actions.prepend(entry.qCount);
+    entry.qPage = 0;
+    let timer = 0;
+    function show(n) {
+      clearTimeout(timer);
+      entry.qPage = Math.max(0, Math.min(boxes.length - 1, n));
+      boxes.forEach((b, i) => { b.hidden = i !== entry.qPage; });
+      paintPages();
+    }
+    /* The question Next question goes to: the first unanswered one after this one, else before it. */
+    entry.nextQuestion = () => {
+      const open = boxes.map((_, i) => i).filter((i) => i !== entry.qPage && !isAnswered(i));
+      const n = open.find((i) => i > entry.qPage);
+      return n !== undefined ? n : open.length ? open[0] : -1;
+    };
+    entry.showQuestion = show;
+    function paintPages() {
+      const done = boxes.filter((_, i) => isAnswered(i)).length;
+      tabList.forEach((t, i) => {
+        const on = i === entry.qPage;
+        t.classList.toggle('active', on);
+        t.classList.toggle('answered', isAnswered(i));
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.setAttribute('aria-label', isAnswered(i) ? `${labels[i]} (answered)` : labels[i]);
+      });
+      const next = entry.nextQuestion();
+      put(entry.submit, next >= 0 ? 'Next question' : 'Submit answers');
+      put(entry.qCount, done > 0 && done < boxes.length ? `${done} of ${boxes.length} answered` : '');
+      if (entry.hint && !(entry.item && entry.item.decision)) {
+        put(entry.hint, next >= 0 ? (isAnswered(entry.qPage) ? 'Enter to continue · Esc to cancel' : 'Esc to cancel') : done ? 'Enter to submit · Esc to cancel' : 'Esc to cancel');
+      }
+    }
+    entry.paintPages = paintPages;
+    entry.form.addEventListener('change', (e) => {
+      const t = e.target;
+      if (!t || t.type !== 'radio' || !t.checked || t.dataset.other || entry.qPage >= boxes.length - 1) return;
+      const from = entry.qPage;
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (entry.qPage === from && !entry.sent) show(from + 1); }, 300);
+    });
+    entry.form.addEventListener('keydown', (e) => {
+      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.target && e.target.matches && e.target.matches('input[type="text"], textarea')) return;
+      const n = entry.qPage + (e.key === 'ArrowRight' ? 1 : -1);
+      if (n < 0 || n >= boxes.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      show(n);
+    });
+    show(0);
   }
 
   /* A Claude Code question as Claude Code's panel shows it: a card that stays right above the message box while it
@@ -2216,7 +2291,7 @@
     entry.cancel.hidden = true;
     put(entry.hint, 'Esc to cancel');
     /* Once an answer is picked, the line says Enter sends it, as the Claude Code panel's new look writes it. */
-    if (NEW_LOOK && entry.form) entry.form.addEventListener('change', () => put(entry.hint, entry.form.querySelector('input:checked') ? 'Enter to submit · Esc to cancel' : 'Esc to cancel'));
+    if (NEW_LOOK && entry.form) entry.form.addEventListener('change', () => { if (!entry.paintPages) put(entry.hint, entry.form.querySelector('input:checked') ? 'Enter to submit · Esc to cancel' : 'Esc to cancel'); });
     /* Out of the log the log's own click handling does not see its buttons. */
     entry.el.addEventListener('click', (e) => {
       if (entry.el.parentElement !== dock) return;
@@ -2248,6 +2323,8 @@
   /* Answers question `entry` with what its form holds (`accepting`), or cancels it. */
   function answerAsk(entry, accepting) {
     if (!entry || !entry.values || !entry.item) return;
+    /* With another question unanswered, the main button and Enter go on to it. */
+    if (accepting && entry.nextQuestion && entry.nextQuestion() >= 0) { entry.showQuestion(entry.nextQuestion()); return; }
     entry.submit.disabled = true;
     entry.cancel.disabled = true;
     const values = accepting ? entry.values() : {};
@@ -4374,8 +4451,12 @@
           put(entry.askTitle, many ? item.summary || 'Questions' : ((item.fields || [])[0] || {}).title || item.message || 'Question');
           entry.el.classList.add('cc-ask');
           entry.el.classList.toggle('q-one', !many);
+          entry.el.classList.toggle('q-paged', !!entry.paintPages && !decided);
           entry.el.classList.toggle('q-folded', !decided && !!entry.askFolded);
-          put(entry.submit, many ? 'Submit answers' : 'Submit answer');
+          if (entry.paintPages && !decided) entry.paintPages();
+          else put(entry.submit, many ? 'Submit answers' : 'Submit answer');
+          /* Answered, its row in the log shows every question with its answer. */
+          if (entry.paintPages && decided) for (const b of entry.form.querySelectorAll('.q-field')) b.hidden = false;
           dockAsk(entry, !decided);
         }
         const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool]):not(.q-other)').length : 0;
@@ -6874,7 +6955,8 @@
       if (entry && AGENT === 'Claude Code' && !entry.choiceKey && e.key === '4' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); return; }
       /* The answer a key names on Claude Code's question card of one question. */
       const ask = entry ? null : dockedAsk();
-      const row = ask && ask.el.classList.contains('q-one') ? ask.form.querySelectorAll('.q-option')[Number(e.key) - 1] : null;
+      const scope = !ask ? null : ask.el.classList.contains('q-one') ? ask.form : ask.el.classList.contains('q-paged') ? ask.form.querySelector('.q-field:not([hidden])') : null;
+      const row = scope ? scope.querySelectorAll('.q-option')[Number(e.key) - 1] : null;
       const pick = row && row.querySelector('input[type="radio"], input[type="checkbox"]');
       if (pick) { e.preventDefault(); if (pick.type === 'checkbox' || !pick.checked) pick.click(); }
     }

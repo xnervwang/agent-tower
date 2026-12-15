@@ -1610,6 +1610,47 @@ body.cx-tl #log .permission.settled {
 .question.cc-ask.docked.q-one .q-field legend {
   display: none;
 }
+/* Several questions, one at a time under a row of their headers (chat.js pageQuestions); answered, all of them. */
+.question.cc-ask:not(.q-paged) .q-tabs {
+  display: none;
+}
+.question.cc-ask .q-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.question.cc-ask .q-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--at-ink-quiet);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+.question.cc-ask .q-tab.active {
+  border-color: var(--vscode-focusBorder);
+  color: var(--vscode-foreground);
+}
+.question.cc-ask .q-tab.answered::before {
+  content: '\eab2';
+  font-family: codicon;
+  font-size: 12px;
+}
+.question.cc-ask .q-count {
+  margin-right: auto;
+  align-self: center;
+  color: var(--at-ink-quiet);
+  font-size: var(--small);
+}
+.question.cc-ask .q-count:empty {
+  display: none;
+}
 .question.cc-ask .q-option {
   grid-template-columns: 1.4em auto minmax(0, 1fr);
 }
