@@ -75,8 +75,10 @@ const { unstarted } = require('./unstarted');
 const STATUSES = Object.freeze(['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited', 'complete']);
 /* The states Resume restarts from: the user's own pause, and the ones Codex stops a goal in that it lets go on. */
 const RESUMABLE = Object.freeze(['paused', 'blocked', 'usageLimited']);
-/* How long a listed goal read from Codex is taken as current. Another process changing it sends this window nothing. */
-const FRESH_MS = 15000;
+/* How long a listed goal read from Codex is taken as current. Another process changing it sends this window nothing; a
+   change through this window comes with its notification, and one that touches the conversation changes the listed
+   updatedAt, so this is only for the rest, and a short one has every listing read the goal of every row again. */
+const FRESH_MS = 5 * 60 * 1000;
 /* The objective a listed row carries, at most this many characters. */
 const OBJECTIVE_LISTED = 240;
 /* Goals read at once for a listing: Codex answers each from its database in well under a millisecond. */
@@ -212,12 +214,15 @@ function create(api) {
     for (let i = 0; i < due.length && !disposed; i += READ_AT_ONCE) {
       const got = await Promise.all(due.slice(i, i + READ_AT_ONCE).map(([id, updatedAt]) => {
         const v = versionOf(id);
-        return read(s, id).then((goal) => ({ id, updatedAt, goal, v }), (error) => ({ id, error }));
+        return read(s, id).then((goal) => ({ id, updatedAt, goal, v }), (error) => ({ id, updatedAt, error, v }));
       }));
       for (const x of got) {
         if (x.error) {
           if (x.error.code === 'unsupported') return;
-          if (!NOT_FOUND.test(messageOf(x.error))) log(`thread/goal/get ${x.id}: ${messageOf(x.error)}`);
+          /* A thread Codex does not have loaded, such as an archived one, answers not found: it is noted as having none,
+             so that it is read again only when it changes, not at every listing. */
+          if (NOT_FOUND.test(messageOf(x.error))) { if (versionOf(x.id) === x.v) note(x.id, null, x.updatedAt); }
+          else log(`thread/goal/get ${x.id}: ${messageOf(x.error)}`);
           continue;
         }
         if (versionOf(x.id) !== x.v) continue;

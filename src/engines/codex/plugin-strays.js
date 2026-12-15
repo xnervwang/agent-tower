@@ -11,8 +11,12 @@
  * being loaded (plugin.js install). Such a copy's registration is taken out, so that this extension's copy is loaded.
  *
  * A copy is kept by an extension when the folder of its marketplace (config.toml [marketplaces.<name>] source) is in
- * that extension's global storage and that extension is installed (`installed(id)`), and, in no extension's folder,
- * while the folder is there. A copy whose marketplace config.toml does not name counts as kept: nothing tells it apart.
+ * that extension's global storage and that extension is installed (`installed(id)`); when it is a folder of its own in
+ * the home folder, <home>/.<name>/marketplace/... (where an extension stages it for every editor on the machine, as this
+ * one does in .agent-tower), while an extension named <name> of any publisher is installed; and, in no extension's
+ * folder, while the folder is there. Such a home folder stays after its extension is uninstalled, so going by the folder
+ * alone would keep a copy nothing runs any more loaded, and this extension's copy never. A copy whose marketplace
+ * config.toml does not name counts as kept: nothing tells it apart.
  *
  *   strays(config, installed)   the ids of the loaded other copies no installed extension keeps, in order
  *   dropStrays({ server, home, installed })
@@ -62,12 +66,38 @@ function ownerOf(dir) {
 
 const installedHere = (id, home = os.homedir()) => copies.roots(undefined, home).some((d) => copies.liveCopies(d, id).length > 0);
 
+/** The name of the extension whose own folder in the home folder `dir` is in (<home>/.<name>/marketplace/...), lower
+    case, or ''. */
+function homeOwnerOf(dir, home = os.homedir()) {
+  /* The home folder is often a link (/home/<user> to /local/home/<user>), and config.toml may name either side. */
+  const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
+  const rel = path.relative(real(home), real(String(dir || '')));
+  const parts = rel.split(/[\\/]+/);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || parts.length < 2 || parts[1] !== 'marketplace') return '';
+  const m = /^\.([a-z0-9][\w-]*)$/i.exec(parts[0]);
+  return m ? m[1].toLowerCase() : '';
+}
+
+/** The ids of the extensions named `name`, of any publisher, that an editor on this machine has a folder for. */
+function idsNamed(name, home = os.homedir()) {
+  const ids = new Set();
+  const re = new RegExp(`^([\\w-]+)\\.${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d`, 'i');
+  for (const d of copies.roots(undefined, home)) {
+    let names = [];
+    try { names = fs.readdirSync(d); } catch (_) { continue; }
+    for (const n of names) { const m = re.exec(n); if (m) ids.add(`${m[1]}.${name}`.toLowerCase()); }
+  }
+  return [...ids];
+}
+
 function kept(config, id, installed) {
   const m = config.marketplaces[marketOf(id)];
   const source = m && typeof m === 'object' && typeof m.source === 'string' ? m.source : '';
   if (!source) return true;
   const owner = ownerOf(source);
   if (owner) { try { return !!installed(owner); } catch (_) { return true; } }
+  const named = homeOwnerOf(source);
+  if (named) { try { return idsNamed(named).some((x) => installed(x)); } catch (_) { return true; } }
   return fs.existsSync(source);
 }
 
@@ -152,4 +182,4 @@ async function dropStrays({ server, home = '', installed = installedHere, readCo
     moved: home ? takeOverPlans(home, dropped) : [] };
 }
 
-module.exports = { strays, offStrays, dropStrays, takeOverPlans, dropOldLinks, otherDataDirs, ownerOf, installedHere, LINK_MS, movedFile };
+module.exports = { homeOwnerOf, idsNamed, strays, offStrays, dropStrays, takeOverPlans, dropOldLinks, otherDataDirs, ownerOf, installedHere, LINK_MS, movedFile };
