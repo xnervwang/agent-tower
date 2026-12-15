@@ -382,45 +382,10 @@
 
   /* ---------- requests, in the place of the message box ---------- */
 
-  /* Answers of a permission request that deny it, the one Deny sends first. */
-  const DENIES = ['decline', 'deny'];
-  const STOPS = ['cancel'];
-  /* A rule Codex keeps for a host (a network policy amendment), and the first of them that allows: the answer Codex's
-     page puts on its own button at the card's left, Always allow. An MCP tool's approval has its own (persist always). */
-  const NETWORK_RULE = /^applyNetworkPolicyAmendment:/;
-  const ALWAYS_ALLOW = /^applyNetworkPolicyAmendment:allow:|^always$/;
-  /* The answers Codex's page offers under Allow once's ⌄ for a request of each kind (by its heading), the first that
-     the request has: Allow similar commands for a command, Allow all edits for a file change, and Allow this
-     conversation for any other (an internet access, a permissions request, an MCP tool's call). */
-  const SCOPED = Object.freeze({ Terminal: ['acceptWithExecpolicyAmendment'], 'Edit files': ['acceptForSession'] });
-  const SCOPED_ANY = ['acceptForSession', 'allowSession', 'session'];
-  /*
-   * How Codex's page lays out a request's answers: { allow, deny, lead, scoped, stop, menu }. `allow` is the main
-   * button's answer (Allow once, Enter), `deny` the one Deny sends (Esc), `lead` the answer of the outline button at
-   * the card's left (Always allow), `scoped` the one answer of the request's own kind that Codex's page lists under
-   * the main button's ⌄ (SCOPED), and `menu` what that ⌄ lists, unnumbered: Allow once and `scoped`, then `stop`, Deny
-   * and stop the turn, which this page keeps where Codex's page has none; no ⌄ when there is neither. Other answers a
-   * request carries (a rule for another host, one that denies a host) are not drawn, as on Codex's page. `choices` are
-   * [{ id, label }] in the request's order; `heading` the request's heading; `prose` the everyday detail mode, where a
-   * permissions request has no Allow this conversation.
-   */
-  function requestButtons(choices, { heading = '', prose = false } = {}) {
-    const list = (Array.isArray(choices) ? choices : []).filter((c) => c && c.id);
-    const deny = list.find((c) => DENIES.includes(c.id)) || null;
-    const stop = list.find((c) => STOPS.includes(c.id)) || null;
-    const lead = list.find((c) => ALWAYS_ALLOW.test(c.id)) || null;
-    const kinds = SCOPED[String(heading || '').trim()] || SCOPED_ANY.filter((id) => !(prose && id === 'allowSession'));
-    const scoped = kinds.map((id) => list.find((c) => c.id === id)).find(Boolean) || null;
-    const allow = list.find((c) => c !== deny && c !== stop && c !== lead && c !== scoped && !NETWORK_RULE.test(c.id) && !SCOPED_ANY.includes(c.id)
-      && c.id !== 'acceptWithExecpolicyAmendment') || null;
-    const menu = scoped || stop ? [allow, scoped, stop].filter(Boolean) : [];
-    return { allow, deny, lead, scoped, stop, menu };
-  }
   /* What the everyday detail mode (`prose`) changes in a request, as Codex's page draws it there: { command, reason,
-     edit }. `command` for a command's (headed Terminal by the engine), headed ASK_PERMISSION and offered no rule for
-     similar commands; `reason` when its question is a reason Codex gave, not the engine's own question, which then
-     stands without the command; `edit` for a file change's, which shows no diff. */
-  const ASK_PERMISSION = 'Ask permission';
+     edit }. `command` for a command's (headed Terminal by the engine), which offers no rule for similar commands;
+     `reason` when its question is a reason Codex gave, not the engine's own question; `edit` for a file change's,
+     which shows no diff. */
   const OWN_QUESTION = /^(?:Allow Codex to run this command\?|Do you want .+ to run this command\?)$/;
   function everydayRequest(req, prose) {
     const r = req && typeof req === 'object' ? req : {};
@@ -430,74 +395,41 @@
     return { command, reason: command && !!title && !OWN_QUESTION.test(title), edit: !!prose && heading === 'Edit files' };
   }
   /*
-   * The icon before the words that head a request while it waits, as Codex's page heads its own: a terminal for a
-   * command's (Terminal), a hand for one in the everyday detail mode (Ask permission), a pencil for a file change's
-   * (Edit files); '' for any other. HAND is drawn by this page (no codicon is a hand): an open hand, its four fingers up
-   * and its thumb out, in lines, on a 16px grid that its cell scales (codex-timeline.css).
+   * A Codex request's question as the Claude Code panel's new look asks it (chat.js puts these over its own request
+   * lines): { label, tool, desc } for a command's, "Allow this command?" with the reason Codex gave under the command
+   * (none for the engine's own question); { label, tool } for a file change's, "Make this edit to <file>?" for one file
+   * and "Make these edits?" for several; { label, tool } for any other headed by Codex's question, that question
+   * itself. Null for a request with neither a command nor a question.
    */
-  const HAND = 'cx-hand';
-  const HAND_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">'
-    + '<path d="M5.4 8.4V4.3a.85.85 0 0 1 1.7 0v3.3M7.1 7.3V3.1a.85.85 0 0 1 1.7 0v4.2M8.8 7.3V3.7a.85.85 0 0 1 1.7 0v3.9"/>'
-    + '<path d="M10.5 7.6V5.3a.85.85 0 0 1 1.7 0v4.6a4.2 4.2 0 0 1-4.2 4.2h-.4c-1.4 0-2.4-.6-3.2-1.8L2.9 9.8a.9.9 0 0 1 1.45-1.05L5.4 10"/></g></svg>';
+  function askWords(req) {
+    const r = req && typeof req === 'object' ? req : {};
+    const heading = String(r.heading || '').trim();
+    const title = String(r.title || '').trim();
+    if (String(r.command || '').trim()) return { label: 'Allow this command?', tool: '', desc: title && !OWN_QUESTION.test(title) ? title : '' };
+    if (heading === 'Edit files' || r.kind === 'edit') {
+      const files = Array.isArray(r.files) ? r.files.filter((f) => f && typeof f.path === 'string' && f.path) : [];
+      const many = files.length > 1 || /\bthe following files\?$/.test(title);
+      const path = typeof r.path === 'string' && r.path ? r.path : files.length ? files[0].path : '';
+      if (!many && path) return { label: 'Make this edit to', tool: `${baseName(path)}?` };
+      return { label: 'Make these edits?', tool: '' };
+    }
+    if (title) return { label: title, tool: '' };
+    return null;
+  }
   /* The signal before a line of reconnects, as Codex's page draws it, which this page draws itself (no codicon is one):
      a dot under three arcs widening upwards, in lines, on a 16px grid. */
   const SIGNAL = 'cx-signal';
   const SIGNAL_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round">'
     + '<path d="M6.16 11.66A2.6 2.6 0 0 1 9.84 11.66M4.32 9.82A5.2 5.2 0 0 1 11.68 9.82M2.48 7.98A7.8 7.8 0 0 1 13.52 7.98"/>'
     + '<circle cx="8" cy="13.5" r="0.9" fill="currentColor" stroke="none"/></g></svg>';
-  function requestIcon(req, prose) {
-    const heading = String((req && req.heading) || '').trim();
-    if (heading === 'Terminal') return prose ? HAND : 'terminal';
-    if (heading === 'Edit files') return 'edit';
-    /* An MCP tool's, by the server's name: the grid this page draws an MCP call with, where Codex's page has the
-       connector's own icon, which it knows only from ChatGPT's list of connectors. */
-    if (mcpApproval(req)) return ICONS.mcp;
-    return '';
-  }
   /* Whether a notice is the line Codex's page draws across the log when the account's usage limit stops a turn (the view
      model gives it errorKind usageLimit): centred words after an ⓘ, a rule on either side. */
   const usageLimitNotice = (item) => !!item && item.kind === 'notice' && item.errorKind === 'usageLimit';
-  /* Whether a request is headed in Codex's words (its heading and its question), which then says all a summary would. */
-  const headedRequest = (req) => !!(req && String(req.heading || '').trim() && String(req.title || '').trim() && !String(req.command || '').trim());
   /* Whether a request is Codex asking to approve an MCP tool's call (src/engines/codex/approvals.js names its tool as
      Codex's hooks do, mcp__<server>__<tool>). */
   const mcpApproval = (req) => !!req && /^mcp__/.test(String(req.tool || ''));
   /* Whether an MCP tool's approval is one Codex rates of elevated risk, which Codex's page heads Elevated Risk. */
   const highRisk = (req) => mcpApproval(req) && String((req && req.riskLevel) || '').toLowerCase() === 'high';
-  /*
-   * A request's question as Codex's page draws it, in parts: [{ text } | { link } | { path } | { bold }], in order. The
-   * address an internet access connects to is a link when it is an http or https one (`destinationUrl`, else the first
-   * such address in the question of a request headed Internet access); each path a permissions request names
-   * (`paths`) is a small chip of its own; an MCP tool's name in its question (`toolName`) is in heavier type.
-   */
-  function titleParts(req) {
-    const r = req && typeof req === 'object' ? req : {};
-    const title = String(r.title || '');
-    const marks = [];
-    const given = typeof r.destinationUrl === 'string' && /^https?:\/\//i.test(r.destinationUrl) ? r.destinationUrl : '';
-    const found = !given && String(r.heading || '').trim() === 'Internet access' ? (/\bhttps?:\/\/[^\s?"'<>]+/i.exec(title) || [''])[0].replace(/[.,;:)]+$/, '') : '';
-    if (given || found) marks.push({ kind: 'link', text: given || found });
-    for (const p of Array.isArray(r.paths) ? r.paths : []) if (typeof p === 'string' && p.trim()) marks.push({ kind: 'path', text: p });
-    if (typeof r.toolName === 'string' && r.toolName.trim()) marks.push({ kind: 'bold', text: r.toolName });
-    const out = [];
-    let at = 0;
-    while (at < title.length) {
-      let best = null;
-      for (const m of marks) {
-        const i = title.indexOf(m.text, at);
-        if (i >= 0 && (!best || i < best.i || (i === best.i && m.text.length > best.m.text.length))) best = { i, m };
-      }
-      if (!best) break;
-      if (best.i > at) out.push({ text: title.slice(at, best.i) });
-      out.push({ [best.m.kind]: best.m.text });
-      at = best.i + best.m.text.length;
-    }
-    if (at < title.length) out.push({ text: title.slice(at) });
-    return out;
-  }
-  /* Whether a path a permissions request names is a folder, as Codex's page picks its chip's icon: one whose last part
-     has no dot. */
-  const folderPath = (p) => { const name = baseName(p); return !name.includes('.'); };
   /*
    * An MCP tool's parameters as Codex's page lists them on its approval (`params`, [{ name, label, value }]): [{ label,
    * kind, text, more, items }]. `kind` is 'list' for a list of words, each a line of its own (`items`, four shown
@@ -523,19 +455,6 @@
       }
       const text = String(v == null ? '' : v);
       return { label, kind: 'text', text, long: text.split('\n').length > TEXT_LINES };
-    });
-  }
-  /* The files a file change's request asks to change, as Codex's page lists them on it: [{ path, dir, name, added,
-     removed, tooLarge }], from the request's own (`files`) or else from the change it asks for (diffFiles). */
-  function requestFiles(req, change) {
-    const own = req && Array.isArray(req.files) ? req.files.filter((f) => f && typeof f.path === 'string' && f.path) : null;
-    const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
-    const list = own && own.length ? own.map((f) => ({ path: f.path, added: n(f.added), removed: n(f.removed), tooLarge: f.tooLarge === true }))
-      : diffFiles(change).filter((f) => f.path && f.path !== 'file').map((f) => ({ path: f.path, added: f.added, removed: f.removed, tooLarge: false }));
-    return list.map((f) => {
-      const parts = String(f.path).replace(/\\/g, '/').split('/');
-      const name = parts.pop() || f.path;
-      return { ...f, dir: parts.join('/'), name };
     });
   }
   /* How an MCP tool's approval was answered, as Codex's page says it under its Requested permission row: Accepted,
@@ -566,70 +485,6 @@
     const raw = String(item.message || '').trim();
     const message = raw.startsWith(`${server}:`) ? raw.slice(server.length + 1).trim() : raw === server ? '' : raw;
     return { server, name, message, cancel: !message };
-  }
-  /* What a form says, as Codex's page words it: `title`, the words heading it while it waits (its own words, else
-     "<name> requests information"); `line`, its row in the log, "<name> requests information" while it waits and
-     "<name> requested information" once answered; and `result`, how it was answered: Accepted, Declined or Cancelled
-     by the answer's action (`action`, the view model's, else what this page sent), Accepted for one answered with no
-     action known, or Completed. `decision` is the view model's. */
-  const FORM_ANSWERS = Object.freeze({ accept: 'Accepted', decline: 'Declined', cancel: 'Cancelled' });
-  function formWords(form, { decision = null, action = '' } = {}) {
-    if (!decision) return { title: form.message || `${form.name} requests information`, line: `${form.name} requests information`, result: '' };
-    const result = FORM_ANSWERS[action] || (decision === 'answered' ? FORM_ANSWERS.accept : 'Completed');
-    return { title: form.message, line: `${form.name} requested information`, result };
-  }
-  /* A question Codex asked, once answered, as Codex's page lists it under its row: [{ question, answer }] for each of
-     its questions (a field, not the box for an answer of one's own), the question's words (the field's description,
-     else its title) and its answer, the label of the option picked or the words typed in its own box, null when it got
-     none (a question skipped), undefined when it was answered with answers not known here (a conversation reopened
-     whose history does not give them). `values` are the answers by field key, as the form gives them. */
-  function askedAnswers(item, values) {
-    const fields = (item && Array.isArray(item.fields) ? item.fields : []).filter((f) => f && f.key != null && !f.otherOf);
-    if (!(values && typeof values === 'object') && item && item.decision === 'answered') return fields.map((f) => ({ question: String(f.description || f.title || ''), answer: undefined }));
-    const v = values && typeof values === 'object' ? values : {};
-    const label = (f, x) => ((Array.isArray(f.options) ? f.options : []).find((o) => o && o.value === x) || { label: String(x) }).label;
-    return fields.map((f) => {
-      const own = f.otherKey && typeof v[f.otherKey] === 'string' ? v[f.otherKey].trim() : '';
-      const raw = v[f.key];
-      let answer = own || null;
-      if (!answer && Array.isArray(raw) && raw.length) answer = raw.map((x) => label(f, x)).join(', ');
-      else if (!answer && f.type === 'boolean' && typeof raw === 'boolean') answer = raw ? 'Yes' : 'No';
-      else if (!answer && raw != null && !Array.isArray(raw) && String(raw).trim()) answer = label(f, raw);
-      return { question: String(f.description || f.title || ''), answer };
-    });
-  }
-  /* The row of a question Codex asked once it is answered, in the words of Codex's page. */
-  const askedWords = (n) => `Asked ${n} question${n === 1 ? '' : 's'}`;
-  /* The words of a question that got no answer, as Codex's page writes them in its place. */
-  const NO_ANSWER = 'No answer provided';
-  /* The line of a question still waiting, as Codex's page writes it in the log: Asking question, Asking questions. */
-  const askingWords = (n) => `Asking ${n === 1 ? 'question' : 'questions'}`;
-  /* What a question's only box for an answer of one's own says while empty, as on Codex's page. */
-  const TYPE_HERE = 'Type here';
-  /* An option's words as Codex's page shows them: one that ends with " (Recommended)" without it, and a Recommended
-     badge after it: { text, badge }. */
-  const RECOMMENDED = ' (Recommended)';
-  function recommendedOption(words) {
-    const w = String(words == null ? '' : words);
-    return w.endsWith(RECOMMENDED) && w.length > RECOMMENDED.length ? { text: w.slice(0, -RECOMMENDED.length), badge: true } : { text: w, badge: false };
-  }
-  /* The word on a question's one button, as Codex's page writes it: Skip while nothing is typed or picked among
-     several (`answered`), then Next, or Submit on the last question (`last`). */
-  const questionAction = ({ answered = false, last = true } = {}) => (!answered ? 'Skip' : last ? 'Submit' : 'Next');
-  /* What a question's × says of the time before Codex answers it by itself (an input request that is not isBlocking:
-     the view model's `blocking: false` and `autoResolveMs`, from the question's time): { shown, seconds, label }, the
-     seconds left shown once a minute or less is left, as Codex's page shows them; its label Dismiss, or Dismiss, N
-     seconds remaining. */
-  const COUNTDOWN_SHOWN_MS = 60000;
-  function countdownWords(item, now) {
-    const it = item && typeof item === 'object' ? item : {};
-    const ms = Number(it.autoResolveMs);
-    const at = Number(it.at);
-    if (it.blocking !== false || !(ms > 0) || !(at > 0)) return { shown: false, seconds: 0, label: 'Dismiss' };
-    const left = at + ms - Number(now);
-    if (!(left > 0)) return { shown: false, seconds: 0, label: 'Dismiss' };
-    const seconds = Math.ceil(left / 1000);
-    return { shown: left <= COUNTDOWN_SHOWN_MS, seconds, label: `Dismiss, ${seconds} second${seconds === 1 ? '' : 's'} remaining` };
   }
   /*
    * Codex's suggestion of settings for the task (its codex_settings server's form, as Codex's page knows it), or null:
@@ -690,21 +545,10 @@
     const n = Number(value);
     return min > 1 && String(value == null ? '' : value) !== '' && Number.isInteger(n) && n < min;
   }
-  /* The calls an MCP server's form waits on, as a Set of their ids: while a form is not answered, the call still running
-     that asked for it (the one whose question it is, `questionItem`), or where no call names it, each call of the form's
-     server still running in the form's turn. Codex's page draws none of them while the form waits, only the form's own
-     line, and the call once the form is answered. */
-  function heldCalls(items) {
-    const out = new Set();
-    const list = Array.isArray(items) ? items : [];
-    for (const q of list) {
-      const form = q && !q.decision ? mcpForm(q) : null;
-      if (!form) continue;
-      const named = list.filter((it) => it && it.kind === 'tool' && it.questionItem === q.id);
-      const calls = named.length ? named : list.filter((it) => it && it.kind === 'tool' && it.turn === q.turn && it.mcp && it.mcp.server === form.server);
-      for (const it of calls) if (it.state === 'running') out.add(it.id);
-    }
-    return out;
+  /* The calls an MCP server's form waits on, which this page does not draw while the form waits: none, as on the
+     Claude Code panel, where the call that asked for a form shows while the form waits. An empty Set. */
+  function heldCalls() {
+    return new Set();
   }
 
   /* ---------- a file change's card ---------- */
@@ -789,8 +633,6 @@
 
   /* The words of Implement this plan?, as Codex's page writes them. */
   const IMPLEMENT_WORDS = Object.freeze({ question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell ChatGPT what to do differently', skip: 'Skip' });
-  /* The word on the Implement card's button, as Codex's page writes it: Skip, Submit once the box has words. */
-  const implementAction = (words) => (String(words == null ? '' : words).trim() ? 'Submit' : IMPLEMENT_WORDS.skip);
 
   /* ---------- the page part ---------- */
 
@@ -801,12 +643,12 @@
    */
   function create(deps) {
     const { el } = deps;
-    /* A codicon by its name (deps.icon), and HAND and SIGNAL as this page draws them. */
+    /* A codicon by its name (deps.icon), and SIGNAL as this page draws it. */
     const icon = (name) => {
-      if (name !== HAND && name !== SIGNAL) return deps.icon(name);
+      if (name !== SIGNAL) return deps.icon(name);
       const s = el('span', name);
       s.setAttribute('aria-hidden', 'true');
-      s.innerHTML = name === HAND ? HAND_SVG : SIGNAL_SVG;
+      s.innerHTML = SIGNAL_SVG;
       return s;
     };
     const now = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
@@ -1381,11 +1223,6 @@
 
     /* ---- requests, in the place of the message box ---- */
 
-    function key(label, cls) {
-      const k = el('kbd', `cx-key${cls ? ` ${cls}` : ''}`, label);
-      k.setAttribute('aria-hidden', 'true');
-      return k;
-    }
     /* The first element under `node` whose classes hold `cls`. */
     function childOf(node, cls) {
       if (!node) return null;
@@ -1397,58 +1234,6 @@
         if (f) return f;
       }
       return null;
-    }
-    /* A request's question in the parts Codex's page draws it in (titleParts): an internet address as a link, which
-       chat.js's click on the log opens; a path as a chip, its icon a folder's or a file's, its last part's name, the
-       whole path in its tip; an MCP tool's name in heavier type. chat.js writes the question anew whenever it draws
-       the request; a question of plain words stays as chat.js wrote it. */
-    function paintTitle(entry, req) {
-      const node = childOf(entry.heading, 'tool-name');
-      if (!node) return;
-      const parts = titleParts(req);
-      if (!parts.some((p) => p.text === undefined)) return;
-      node.textContent = '';
-      for (const p of parts) {
-        if (p.link) { const a = el('a', 'cx-req-link', p.link); a.setAttribute('href', p.link); node.append(a); continue; }
-        if (p.path) {
-          const chip = el('span', 'cx-path-chip');
-          chip.append(icon(folderPath(p.path) ? 'folder' : 'file'), el('span', 'cx-path-name', baseName(p.path)));
-          tip(chip, p.path);
-          node.append(chip);
-          continue;
-        }
-        node.append(p.bold ? el('span', 'cx-req-tool', p.bold) : el('span', null, p.text));
-      }
-    }
-    /* A command's box on its request, as Codex's page draws it: three lines while folded, and at its foot Expand or
-       Collapse for a command longer than that (more lines, or one that wraps past three, as the box measures it), at
-       most 320px open with the rest scrolled. */
-    const COMMAND_LINES = 3;
-    function paintCommand(entry, open) {
-      const what = entry.what;
-      if (!what) return;
-      const shown = open && !what.hidden && what.classList.contains('mono');
-      if (!entry.cxCmd && !shown) return;
-      if (!entry.cxCmd) {
-        entry.cxCmd = el('div', 'cx-cmd');
-        what.before(entry.cxCmd);
-        entry.cxCmd.append(what);
-        entry.cxCmdBar = el('div', 'cx-cmd-bar');
-        entry.cxCmdBtn = el('button', 'cx-cmd-toggle');
-        entry.cxCmdBtn.type = 'button';
-        entry.cxCmdBtn.addEventListener('click', (e) => { e.stopPropagation(); entry.cxCmdOpen = !entry.cxCmdOpen; paintCommand(entry, true); });
-        entry.cxCmdBar.append(entry.cxCmdBtn);
-        entry.cxCmd.append(entry.cxCmdBar);
-      }
-      entry.cxCmd.hidden = !shown;
-      if (!shown) return;
-      const text = String(what.textContent || '');
-      if (entry.cxCmdText !== text) { entry.cxCmdText = text; entry.cxCmdOpen = false; entry.cxCmdLong = text.split('\n').length > COMMAND_LINES; }
-      entry.cxCmd.classList.toggle('cx-cmd-folded', !entry.cxCmdOpen);
-      /* One line that wraps past three is long as well, as the box measures it while folded. */
-      if (!entry.cxCmdOpen && !entry.cxCmdLong && what.isConnected && Number(what.clientHeight) > 0 && Number(what.scrollHeight) > Number(what.clientHeight) + 1) entry.cxCmdLong = true;
-      entry.cxCmdBar.hidden = !entry.cxCmdLong;
-      put(entry.cxCmdBtn, entry.cxCmdOpen ? 'Collapse' : 'Expand');
     }
     /* An MCP tool's parameters on its approval, as Codex's page lists them (paramList): each one's name over its value,
        the first four shown and Show N more items under them (Show fewer items once open), a long value folded with
@@ -1498,40 +1283,6 @@
       if (list.length > 4) rows.push(toggle(all ? 'Show fewer items' : `Show ${list.length - 4} more items`, all, () => { entry.cxParamsAll = !entry.cxParamsAll; }));
       entry.cxParams.replaceChildren(...rows);
     }
-    /* A file change's request, as Codex's page lists its files: each a row of its own, its folder grey and then its
-       name, the path in its tip, the lines added and removed at its end, and its diff in a box over the row once the
-       pointer has stayed on it (previewOn); Diff too large to preview under a file too large to show. In the everyday
-       detail mode neither the counts nor the diff. The list stands in the place of the change chat.js draws whole. */
-    function paintFiles(entry, item, req, open) {
-      const files = open && String(req.heading || '').trim() === 'Edit files' ? requestFiles(req, item.change) : [];
-      if (!files.length) { if (entry.cxFiles) entry.cxFiles.hidden = true; return false; }
-      if (!entry.cxFiles) {
-        entry.cxFiles = el('div', 'cx-req-files');
-        (entry.cardDiff || entry.what || entry.heading).before(entry.cxFiles);
-      }
-      entry.cxFiles.hidden = false;
-      const details = !prose();
-      const key = JSON.stringify([files, details]);
-      if (entry.cxFilesKey === key) return true;
-      entry.cxFilesKey = key;
-      entry.cxFiles.replaceChildren(...files.map((f) => {
-        const row = el('div', 'cx-req-file');
-        const name = el('span', 'cx-req-fname');
-        if (f.dir) name.append(el('span', 'cx-req-dir', `${f.dir}/`));
-        name.append(el('span', 'cx-req-base', f.name));
-        row.append(name);
-        if (details && f.tooLarge) row.append(el('span', 'cx-req-big', 'Diff too large to preview'));
-        if (details) {
-          const counts = el('span', 'cx-req-stats');
-          counts.append(el('span', 'n-add', `+${f.added}`), el('span', 'n-del', `-${f.removed}`));
-          row.append(counts);
-        }
-        tip(row, f.path);
-        if (details && !f.tooLarge) previewOn(row, () => { const c = entry.item && entry.item.change; const part = c ? fileChange(c, { path: f.path }, -1) : null; return part && part !== c ? part : diffFiles(c).length === 1 ? c : null; });
-        return row;
-      }));
-      return true;
-    }
     /* An MCP tool's approval once answered, as Codex's page leaves it in the log: one folded row, Requested permission;
        opened, its question in grey and how it was answered (permissionAnswer). chat.js's card is put away under it, and
        the row stays whether the call was allowed or not. */
@@ -1565,336 +1316,51 @@
       entry.cxPermAsked.hidden = !String(req.title || '').trim();
       put(entry.cxPermAnswer, permissionAnswer(item));
     }
-    /* Draws an open permission request as Codex's page draws it in the message box's place: what it asks, then at the
-       right Deny (Esc) and Allow once (Enter), whose ⌄ lists Allow once and the one answer of the request's own kind
-       (and Deny and stop the turn), and at the left Always allow where the request offers it (requestButtons). The
-       answers' buttons carry the same decisions as chat.js's own, so its click on the log answers them. */
+    /* What Codex adds to a permission request that chat.js draws as the other agents' pages do, in the Claude Code
+       panel's new look (its question, the command or the change, Codex's answers numbered): an MCP tool's call Codex
+       rates of elevated risk is headed Elevated Risk after a warning, in the warning's colour; an MCP tool's approval
+       has its own words under its question (its _meta subtitle) and its parameters; and once answered it leaves its
+       Requested permission row. In the everyday detail mode a command's request offers no rule for similar commands
+       and a file change's shows no diff (everydayRequest). An open request is marked cx-asking, for its keys. */
     function paintPermission(entry, item) {
       const open = !item.decision && !entry.sent;
       const req = item.request || {};
-      /* In the everyday detail mode a command's request is headed Ask permission, as Codex's page heads it there; when
-         Codex gave a reason of its own, the reason says what it asks, without the command under it; it offers no rule
-         for similar commands; and a file change's request shows no diff (everydayRequest). */
+      entry.el.classList.toggle('cx-asking', open);
       const asks = everydayRequest(req, prose());
-      const choices = (entry.decide || []).filter((b) => b && b.dataset && b.dataset.decision).map((b) => ({ id: b.dataset.decision, label: b.textContent.trim(), title: b.title || '' }))
-        .filter((c) => !(asks.command && c.id === 'acceptWithExecpolicyAmendment'));
+      for (const b of entry.decide || []) if (b && b.dataset && b.dataset.decision === 'acceptWithExecpolicyAmendment' && asks.command) b.hidden = true;
+      if (entry.cardDiff && asks.edit) entry.cardDiff.hidden = true;
       const kind = childOf(entry.heading, 'perm-label');
-      /* An MCP tool's call Codex rates of elevated risk is headed Elevated Risk after a warning, in the warning's
-         colour, as Codex's page heads it. */
       const risk = open && highRisk(req);
       if (kind) {
-        if (kind.cxWord === undefined) kind.cxWord = kind.textContent;
-        /* Its words after the icon Codex's page heads it with while it waits (requestIcon). */
-        const word = risk ? 'Elevated Risk' : asks.command ? ASK_PERMISSION : kind.cxWord;
-        const mark = risk ? 'warning' : open ? requestIcon(req, prose()) : '';
         kind.classList.toggle('cx-risk', risk);
-        if (kind.cxShown !== word || kind.cxMark !== mark || kind.textContent !== word) {
-          kind.cxShown = word;
-          kind.cxMark = mark;
-          const kids = [];
-          if (mark) { const m = el('span', 'cx-req-icon'); m.append(icon(mark)); kids.push(m); }
-          kids.push(el('span', 'cx-req-kind', word));
-          kind.textContent = '';
-          kind.append(...kids);
-        }
+        const mark = childOf(kind, 'cx-risk-mark');
+        if (risk && !mark) {
+          const m = el('span', 'cx-risk-mark');
+          m.append(icon('warning'), el('span', null, 'Elevated Risk'));
+          kind.prepend(m);
+        } else if (!risk && mark) mark.remove();
       }
-      if (open) paintTitle(entry, req);
-      /* An MCP tool's approval's own words under its question (its _meta subtitle), as Codex's page writes them. */
       const sub = open ? String(req.subtitle || '').trim() : '';
-      if (sub && !entry.cxSub && entry.heading) { entry.cxSub = el('div', 'cx-req-sub'); entry.heading.after(entry.cxSub); }
+      if (sub && !entry.cxSub && entry.heading) { entry.cxSub = el('div', 'perm-desc cx-req-sub'); entry.heading.after(entry.cxSub); }
       if (entry.cxSub) { entry.cxSub.hidden = !sub; put(entry.cxSub, sub); }
-      /* Shows again only what this put away and still has something to show: chat.js hides what it has nothing for. */
-      const hide = (node, on, flag) => {
-        if (!node) return;
-        if (on) { if (!node.hidden) { node.hidden = true; entry[flag] = true; } return; }
-        if (entry[flag]) { if (String(node.textContent || '').trim() || (node.children && node.children.length)) node.hidden = false; entry[flag] = false; }
-      };
-      hide(entry.what, asks.command && asks.reason, 'cxWhatHid');
-      const listed = paintFiles(entry, item, req, open);
-      hide(entry.cardDiff, asks.edit || listed, 'cxDiffHid');
       paintParams(entry, req, open);
-      const b = requestButtons(choices, { heading: req.heading, prose: prose() });
-      if (!entry.cxActs) {
-        entry.cxActs = el('div', 'cx-req-acts');
-        entry.cxLead = el('button', 'cx-req-lead secondary');
-        entry.cxLead.type = 'button';
-        entry.cxDeny = el('button', 'cx-req-deny secondary');
-        entry.cxDeny.type = 'button';
-        entry.cxAllow = el('button', 'cx-req-allow primary');
-        entry.cxAllow.type = 'button';
-        entry.cxMore = el('button', 'cx-req-more primary');
-        entry.cxMore.type = 'button';
-        entry.cxMore.setAttribute('aria-label', 'Approval options');
-        entry.cxMore.setAttribute('aria-haspopup', 'menu');
-        entry.cxMore.append(icon('chevron-down'));
-        entry.cxMenu = el('div', 'cx-req-menu');
-        entry.cxMenu.setAttribute('role', 'menu');
-        entry.cxMenu.hidden = true;
-        const split = el('span', 'cx-req-split');
-        split.append(entry.cxAllow, entry.cxMore);
-        entry.cxActs.append(entry.cxLead, entry.cxDeny, split, entry.cxMenu);
-        entry.cxMore.addEventListener('click', (e) => {
-          e.stopPropagation();
-          entry.cxMenu.hidden = !entry.cxMenu.hidden;
-          entry.cxMore.setAttribute('aria-expanded', entry.cxMenu.hidden ? 'false' : 'true');
-        });
-        (entry.actions || entry.el).after(entry.cxActs);
-      }
-      const label = (node, words, k) => { node.replaceChildren(el('span', 'cx-req-label', words), key(k)); };
-      /* Always allow, an outline button of its own at the card's left, in Codex's page's words whatever the answer's. */
-      entry.cxLead.hidden = !b.lead;
-      if (b.lead) { entry.cxLead.dataset.decision = b.lead.id; entry.cxLead.dataset.request = item.requestId || ''; put(entry.cxLead, 'Always allow'); }
-      entry.cxDeny.hidden = !b.deny;
-      if (b.deny) { entry.cxDeny.dataset.decision = b.deny.id; entry.cxDeny.dataset.request = item.requestId || ''; label(entry.cxDeny, 'Deny', 'Esc'); }
-      entry.cxAllow.hidden = !b.allow;
-      if (b.allow) { entry.cxAllow.dataset.decision = b.allow.id; entry.cxAllow.dataset.request = item.requestId || ''; label(entry.cxAllow, b.allow.label, '⏎'); }
-      const menuKey = JSON.stringify(b.menu.map((c) => [c.id, c.label, c.title]));
-      if (entry.cxMenuKey !== menuKey) {
-        entry.cxMenuKey = menuKey;
-        entry.cxMenu.replaceChildren(...b.menu.map((c) => {
-          const row = el('button', 'cx-req-item');
-          row.type = 'button';
-          row.setAttribute('role', 'menuitem');
-          row.dataset.decision = c.id;
-          row.dataset.request = item.requestId || '';
-          row.append(el('span', 'cx-req-label', c.label));
-          if (c.title) { const i = el('span', 'cx-req-info'); i.append(icon('info')); tip(i, c.title); row.append(i); }
-          return row;
-        }));
-      }
-      entry.cxMore.hidden = b.menu.length < 2;
-      entry.cxActs.hidden = !open;
-      if (!open) entry.cxMenu.hidden = true;
-      entry.el.classList.toggle('cx-asking', open);
-      if (entry.path && (!req.path || listed)) entry.path.hidden = true;
-      if (entry.what && headedRequest(req)) entry.what.hidden = true;
-      paintCommand(entry, open);
-      if (entry.fold) entry.fold.removeAttribute('title');
       paintAnswered(entry, item, req);
     }
-    /* Draws an open question as Codex's page draws it in the message box's place (an MCP server's form apart,
-       paintForm): one question at a time under its own words, with "1 of 2" and its arrows at the top right when there
-       are more, the seconds left before Codex answers it by itself (countdownWords), and a × that dismisses it, as Esc
-       does; its options numbered, Recommended on the one whose words say so, and one button at the bottom right, Skip
-       until something is typed or picked among several, then Next, or Submit on the last (questionAction). An option
-       picked answers its question 180 ms later: the next comes, or the answers go on the last. In the log, while it
-       waits, a line Asking question(s) (paintAsking); once answered, Asked N questions (paintAsked). */
+    /* A question Codex asks is drawn by chat.js as the Claude Code panel's new look asks one (its card over the message
+       box, the answers numbered, Other, Submit answer, Esc to cancel; once answered its Question row), and a line that
+       counts down to the answer Codex gives by itself for one that does not wait for the user. Codex's suggestion of
+       settings is a card of its own while it waits (settingsRequest), and an MCP server's form is drawn as that
+       panel draws one (paintForm). An open question is marked cx-asking, for its keys. */
     function paintQuestion(entry, item) {
       const open = !item.decision && !entry.sent;
       entry.el.classList.toggle('cx-asking', open);
       if (!entry.cancel || !entry.actions) return;
-      /* Codex's suggestion of settings is a card of its own while it waits (settingsRequest), and once answered the
-         form's row, as an MCP server's form is. */
       const settings = open ? settingsRequest(item) : null;
       if (settings) { paintSettings(entry, item, settings); return; }
       if (entry.cxSettings) { entry.cxSettings.hidden = true; entry.el.classList.remove('cx-settings'); }
       const form = mcpForm(item);
       if (form) { paintForm(entry, item, form, open); return; }
       entry.cxAsk = true;
-      entry.el.classList.add('cx-ask');
-      const fields = Array.isArray(item.fields) ? item.fields : [];
-      const boxes = (entry.form && entry.form.children ? [...entry.form.children] : []).filter((c) => c && c.classList && c.classList.contains('q-field'));
-      const count = Math.max(1, fields.length);
-      const page = Math.min(Math.max(0, entry.cxPage || 0), count - 1);
-      entry.cxPage = page;
-      if (!entry.cxQHead) {
-        entry.cxQHead = el('div', 'cx-q-head');
-        entry.cxQTitle = el('span', 'cx-q-title');
-        const side = el('span', 'cx-q-side');
-        entry.cxQCount = el('span', 'cx-q-count');
-        entry.cxQPages = el('span', 'cx-q-pages');
-        const arrow = (words, name, step) => {
-          const b = el('button', 'cx-q-page');
-          b.type = 'button';
-          b.setAttribute('aria-label', words);
-          tip(b, words);
-          b.append(icon(name));
-          b.addEventListener('click', (e) => { e.stopPropagation(); turnPage(entry, step); });
-          return b;
-        };
-        entry.cxQPrev = arrow('Previous question', 'arrow-left', -1);
-        entry.cxQOf = el('span', 'cx-q-of');
-        entry.cxQNext = arrow('Next question', 'arrow-right', 1);
-        entry.cxQPages.append(entry.cxQPrev, entry.cxQOf, entry.cxQNext);
-        entry.cxQClose = el('button', 'cx-q-close');
-        entry.cxQClose.type = 'button';
-        entry.cxQClose.append(icon('close'));
-        entry.cxQClose.addEventListener('click', (e) => { e.stopPropagation(); dismissQuestion(entry); });
-        side.append(entry.cxQCount, entry.cxQPages, entry.cxQClose);
-        entry.cxQHead.append(entry.cxQTitle, side);
-        (entry.form || entry.actions).before(entry.cxQHead);
-        entry.cxAct = el('button', 'cx-q-act');
-        entry.cxAct.type = 'button';
-        entry.cxAct.addEventListener('click', (e) => { e.stopPropagation(); actQuestion(entry); });
-        entry.actions.prepend(entry.cxAct);
-        if (entry.form && typeof entry.form.addEventListener === 'function') {
-          entry.form.addEventListener('input', () => paintQuestion(entry, entry.item || item));
-          entry.form.addEventListener('change', (e) => pickedOption(entry, e && e.target));
-        }
-      }
-      const f = fields[page] || {};
-      put(entry.cxQTitle, String(f.description || f.title || item.message || ''));
-      entry.cxQPages.hidden = count < 2;
-      put(entry.cxQOf, `${page + 1} of ${count}`);
-      entry.cxQPrev.disabled = page === 0;
-      entry.cxQNext.disabled = page >= count - 1;
-      const left = countdownWords(item, now());
-      entry.cxQCount.hidden = !left.shown;
-      put(entry.cxQCount, left.shown ? `${left.seconds}s` : '');
-      entry.cxQClose.setAttribute('aria-label', left.label);
-      tip(entry.cxQClose, left.label);
-      boxes.forEach((b, n) => b.classList.toggle('cx-q-off', n !== page));
-      /* The words of each option, Recommended taken off its end and shown as a badge (recommendedOption); a question
-         with only a box for an answer of one's own says Type here in it. */
-      for (const b of boxes) {
-        for (const opt of (b.children || [])) {
-          if (!opt.classList || !opt.classList.contains('q-option')) continue;
-          const words = (opt.children || []).find((c) => c.tagName === 'SPAN' && !c.className);
-          if (!words || words.cxRec) continue;
-          const r = recommendedOption(words.textContent);
-          if (!r.badge) continue;
-          words.cxRec = true;
-          words.textContent = r.text;
-          words.after(el('span', 'cx-q-rec', 'Recommended'));
-        }
-      }
-      for (const i of entry.inputs || []) if (i && i.classList && i.classList.contains('q-text') && !i.placeholder) i.placeholder = TYPE_HERE;
-      highlightOption(entry);
-      const act = questionAction({ answered: fieldAnswered(entry, item, page), last: page >= count - 1 });
-      put(entry.cxAct, act);
-      entry.cxAct.className = `cx-q-act ${act === 'Skip' ? 'secondary' : 'primary'}`;
-      entry.cxAct.disabled = !open;
-      entry.cancel.hidden = true;
-      if (entry.submit) entry.submit.hidden = true;
-      paintAsking(entry, item, open);
-      paintAsked(entry, item);
-    }
-    /* The inputs of the question's `n`-th field as chat.js named them (`<request>:<key>`, its own-answer box by its key). */
-    function fieldInputs(entry, item, n) {
-      const f = (Array.isArray(item.fields) ? item.fields : [])[n];
-      if (!f) return { own: [], other: null };
-      const at = `${item.requestId}:`;
-      const all = (entry.inputs || []).filter(Boolean);
-      return { field: f, own: all.filter((i) => i.name === `${at}${f.key}`), other: f.otherKey ? all.find((i) => i.name === `${at}${f.otherKey}`) || null : null };
-    }
-    /* Whether the question's `n`-th field holds what its button sends on, as Codex's page has it: words typed (in its
-       own-answer box, or as its answer), or options picked among several. An option picked of one takes the question on
-       by itself. */
-    function fieldAnswered(entry, item, n) {
-      const { field, own, other } = fieldInputs(entry, item, n);
-      if (!field) return false;
-      if (other && String(other.value || '').trim()) return true;
-      if (field.type === 'multi') return own.some((i) => i.checked && i.value);
-      if (field.type === 'choice' || field.type === 'boolean') return false;
-      return own.some((i) => String(i.value || '').trim());
-    }
-    /* Whether any of the question's fields has an answer, to send. */
-    function anyAnswered(entry, item) {
-      return (Array.isArray(item.fields) ? item.fields : []).some((f, n) => {
-        const { own, other } = fieldInputs(entry, item, n);
-        return (other && String(other.value || '').trim()) || own.some((i) => (i.type === 'radio' || i.type === 'checkbox' ? i.checked && i.value : String(i.value || '').trim()));
-      });
-    }
-    /* The option marked in the question's field shown (cx-q-hi): the one picked, else the first, which Enter picks. */
-    function highlightOption(entry) {
-      const item = entry.item || {};
-      const { own } = fieldInputs(entry, item, entry.cxPage || 0);
-      const radios = own.filter((i) => i.type === 'radio');
-      const at = radios.findIndex((i) => i.checked);
-      if (entry.cxHi == null || entry.cxHiPage !== entry.cxPage) { entry.cxHi = at >= 0 ? at : 0; entry.cxHiPage = entry.cxPage; }
-      if (at >= 0) entry.cxHi = at;
-      radios.forEach((i, n) => { const row = i.parentNode; if (row && row.classList) row.classList.toggle('cx-q-hi', n === entry.cxHi); });
-      return radios;
-    }
-    function turnPage(entry, step) {
-      const item = entry.item;
-      if (!item || item.decision || entry.sent) return;
-      const count = Math.max(1, (item.fields || []).length);
-      const next = Math.min(Math.max(0, (entry.cxPage || 0) + step), count - 1);
-      if (next === entry.cxPage) return;
-      clearTimeout(entry.cxPickTimer);
-      entry.cxPickTimer = null;
-      entry.cxPage = next;
-      paintQuestion(entry, item);
-    }
-    /* The question's button: on with what it holds, the next question or the answers on the last; Skip empties the
-       question shown first. Answers with none at all go as a decline, as nothing to send. */
-    function actQuestion(entry) {
-      const item = entry.item;
-      if (!item || item.decision || entry.sent) return;
-      clearTimeout(entry.cxPickTimer);
-      entry.cxPickTimer = null;
-      const page = entry.cxPage || 0;
-      if (!fieldAnswered(entry, item, page)) {
-        const { own, other } = fieldInputs(entry, item, page);
-        for (const i of own) { if (i.type === 'radio' || i.type === 'checkbox') i.checked = false; else i.value = ''; }
-        if (other) other.value = '';
-      }
-      if (page < (item.fields || []).length - 1) { turnPage(entry, 1); return; }
-      sendQuestion(entry);
-    }
-    function sendQuestion(entry) {
-      const item = entry.item;
-      if (!item || item.decision || entry.sent || !deps.api) return;
-      if (!anyAnswered(entry, item)) { skip(entry); return; }
-      if (entry.submit && typeof entry.submit.click === 'function' && entry.submit.isConnected) { entry.submit.hidden = false; entry.submit.click(); entry.submit.hidden = true; if (entry.sent) return; }
-      entry.sent = true;
-      const values = typeof entry.values === 'function' ? entry.values() : {};
-      entry.answerText = entry.answerText || 'answered';
-      if (entry.cxAct) entry.cxAct.disabled = true;
-      deps.api.postMessage({ type: 'question', requestId: item.requestId, action: 'accept', values });
-    }
-    /* An option picked of a question of one answer: 180 ms later the question goes on, as on Codex's page. */
-    const PICK_MS = 180;
-    function pickedOption(entry, input) {
-      const item = entry.item;
-      if (!item || item.decision || entry.sent || !input || input.type !== 'radio' || !input.checked || entry.cxPickTimer) { if (item) paintQuestion(entry, item); return; }
-      const { own } = fieldInputs(entry, item, entry.cxPage || 0);
-      if (!own.includes(input)) return;
-      paintQuestion(entry, item);
-      entry.cxPickTimer = later(() => { entry.cxPickTimer = null; if (entry.item && !entry.item.decision && !entry.sent) advanceFrom(entry); }, PICK_MS);
-    }
-    function advanceFrom(entry) {
-      const item = entry.item;
-      if ((entry.cxPage || 0) < (item.fields || []).length - 1) turnPage(entry, 1);
-      else sendQuestion(entry);
-    }
-    /* Picks the question's `n`-th option, as a click on it does. */
-    function pickOption(entry, n) {
-      const radios = highlightOption(entry);
-      const { own } = fieldInputs(entry, entry.item, entry.cxPage || 0);
-      const list = radios.length ? radios : own.filter((i) => i.type === 'checkbox');
-      const i = list[n];
-      if (!i) return false;
-      if (i.type === 'checkbox') { i.checked = !i.checked; paintQuestion(entry, entry.item); return true; }
-      for (const r of radios) r.checked = r === i;
-      pickedOption(entry, i);
-      return true;
-    }
-    /* The × and Esc: Codex's page interrupts the turn for a question that waits for the user, and answers with nothing
-       one it answers by itself (the engine tells them apart: a cancel, src/engines/codex/native.js). */
-    function dismissQuestion(entry) {
-      if (!entry || !entry.item || entry.item.decision || entry.sent || !deps.api) return;
-      clearTimeout(entry.cxPickTimer);
-      entry.sent = true;
-      if (entry.cxAct) entry.cxAct.disabled = true;
-      deps.api.postMessage({ type: 'question', requestId: entry.item.requestId, action: 'cancel', values: {} });
-    }
-    /* While a question waits, the log says so where its row will be, as Codex's page does: its icon and Asking question
-       (Asking questions for several), shimmering; once answered the line goes and the row is Asked N questions. */
-    function paintAsking(entry, item, open) {
-      if (!open) { if (entry.cxFormWait) placeFormWait(entry); return; }
-      if (!entry.cxFormWait) {
-        entry.cxFormWait = el('div', 'cx-form-wait cx-asking-line');
-        const mark = el('span', 'cx-row-icon');
-        mark.append(icon('question'));
-        entry.cxAskingLabel = el('span', 'cx-line-label');
-        entry.cxFormWait.append(mark, entry.cxAskingLabel);
-      }
-      put(entry.cxAskingLabel, askingWords((item.fields || []).length));
-      shine(entry.cxAskingLabel, true);
-      formWaits.add(entry);
-      placeFormWait(entry);
     }
     /* Codex's suggestion of settings for the task (settingsRequest), as Codex's page draws it in the message box's
        place: Update settings for better results?, Codex suggested these changes based on your request., a × that
@@ -1998,145 +1464,39 @@
       paintSettings(entry, item, c.spec);
       deps.api.postMessage({ type: 'question', requestId: item.requestId, action, values });
     }
-    /*
-     * A question Codex asked, once answered, as Codex's page draws it among the turn's work: one folded row, its icon and
-     * "Asked N questions"; opened, each question in grey and its answer under it, or "No answer provided" in grey for
-     * one skipped (askedAnswers). The answers are those the question came with, else those its form was sent with.
-     * chat.js's card is put away under the row (codex-timeline.css).
-     */
-    function paintAsked(entry, item) {
-      const done = !!item.decision && !item.approval && !item.suggestion && !entry.approvalCard && !entry.suggestionCard;
-      entry.el.classList.toggle('cx-asked', done);
-      if (!done) { if (entry.cxAskedRow) { entry.cxAskedRow.hidden = true; entry.cxAskedQa.hidden = true; } return; }
-      if (!entry.cxAskedRow) {
-        entry.cxAskedRow = el('div', 'cx-form-row cx-asked-row');
-        entry.cxAskedRow.setAttribute('role', 'button');
-        entry.cxAskedRow.tabIndex = 0;
-        const mark = el('span', 'cx-row-icon');
-        mark.append(icon('question'));
-        entry.cxAskedLabel = el('span', 'cx-line-label');
-        entry.cxAskedRow.append(mark, entry.cxAskedLabel, el('span', 'chev'));
-        entry.cxAskedQa = el('div', 'cx-asked-qa');
-        const toggle = () => { entry.cxAskedOpen = !entry.cxAskedOpen; paintAsked(entry, entry.item || item); };
-        entry.cxAskedRow.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
-        entry.cxAskedRow.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); } });
-        entry.el.prepend(entry.cxAskedQa);
-        entry.el.prepend(entry.cxAskedRow);
-      }
-      /* The answers the question came with, else those this page sent with its form (chat.js keeps their words once it
-         sent them); a form drawn again for a question answered before holds none. */
-      const values = item.answer && typeof item.answer === 'object' ? item.answer
-        : item.decision === 'answered' && entry.answerText && typeof entry.values === 'function' ? entry.values() : null;
-      const list = askedAnswers(item, values);
-      put(entry.cxAskedLabel, askedWords(list.length));
-      entry.cxAskedRow.hidden = false;
-      entry.cxAskedRow.classList.toggle('open', !!entry.cxAskedOpen);
-      entry.cxAskedRow.setAttribute('aria-expanded', entry.cxAskedOpen ? 'true' : 'false');
-      entry.cxAskedQa.hidden = !entry.cxAskedOpen;
-      const key = JSON.stringify(list);
-      if (entry.cxAskedKey !== key) {
-        entry.cxAskedKey = key;
-        entry.cxAskedQa.replaceChildren(...list.map((x) => {
-          const pair = el('div', 'cx-asked-pair');
-          pair.append(el('span', 'cx-asked-q', x.question));
-          if (x.answer !== undefined) pair.append(el('span', x.answer === null ? 'cx-asked-a cx-asked-none' : 'cx-asked-a', x.answer === null ? NO_ANSWER : x.answer));
-          return pair;
-        }));
-      }
-    }
-    function skip(entry) {
-      if (!entry || !entry.item || entry.item.decision || entry.sent || !deps.api) return;
-      entry.sent = true;
-      if (entry.submit) entry.submit.disabled = true;
-      if (entry.cxAct) entry.cxAct.disabled = true;
-      deps.api.postMessage({ type: 'question', requestId: entry.item.requestId, action: 'decline', values: {} });
-    }
-    /* Draws an MCP server's form as Codex's page draws it in the message box's place (mcpForm): the server's words with
-       a × that cancels it, the fields, and Cancel (when there are no words), Deny and Accept ⏎, under a row in the log
-       that says the server requests information. Accept and Cancel are chat.js's own Submit and Cancel, which send the
-       answers and cancel; Deny declines. Once answered, the form is that row alone: the server requested information,
-       and opened, the server's words and the answer (paintFormLine). */
+    /* Draws an MCP server's form (mcpForm) as the Claude Code panel draws one: MCP server "<name>" asks for your input,
+       the server's words under it, the fields (chat.js questionForm, drawn as that panel's form), and Send and Decline.
+       Send is chat.js's own Submit, which sends the answers; Decline declines the form; Esc cancels it (answerForm). Once
+       answered the form leaves no row of its own: the call that asked for it shows what the server was given. */
     function paintForm(entry, item, form, open) {
       entry.cxForm = form;
       entry.el.classList.add('cx-form');
-      paintFormLine(entry, item, form);
-      if (!entry.cxFormHead) {
-        entry.cxFormHead = el('div', 'cx-form-head');
-        entry.cxFormTitle = el('span', 'cx-form-title');
-        entry.cxFormClose = el('button', 'cx-form-close');
-        entry.cxFormClose.type = 'button';
-        entry.cxFormClose.setAttribute('aria-label', 'Cancel');
-        entry.cxFormClose.append(icon('close'));
-        entry.cxFormClose.addEventListener('click', (e) => { e.stopPropagation(); answerForm(entry, 'cancel'); });
-        entry.cxFormHead.append(icon('extensions'), entry.cxFormTitle, entry.cxFormClose);
-        if (entry.heading) entry.heading.replaceChildren(entry.cxFormHead);
-        entry.cxFormDeny = el('button', 'cx-form-deny secondary', 'Deny');
-        entry.cxFormDeny.type = 'button';
-        entry.cxFormDeny.addEventListener('click', (e) => { e.stopPropagation(); answerForm(entry, 'decline'); });
-        /* chat.js answers its Submit and Cancel from its click on the log; this notes which one it was. */
+      if (!entry.cxFormBuilt) {
+        entry.cxFormBuilt = true;
+        entry.cxFormDecline = el('button', 'cx-form-decline', 'Decline');
+        entry.cxFormDecline.type = 'button';
+        entry.cxFormDecline.addEventListener('click', (e) => { e.stopPropagation(); answerForm(entry, 'decline'); });
+        /* chat.js answers its Submit from its click on the log; this notes that it was. */
         entry.submit.addEventListener('click', () => { if (!entry.sent) entry.cxAction = 'accept'; });
-        entry.cancel.addEventListener('click', () => { if (!entry.sent) entry.cxAction = 'cancel'; });
-        entry.submit.replaceChildren(el('span', 'cx-req-label', 'Accept'), key('⏎'));
-        entry.cancel.textContent = 'Cancel';
-        entry.cancel.removeAttribute('title');
-        entry.actions.replaceChildren(entry.cancel, entry.cxFormDeny, entry.submit);
+        put(entry.submit, 'Send');
+        entry.cancel.hidden = true;
+        entry.actions.replaceChildren(entry.submit, entry.cxFormDecline, entry.cancel);
+        entry.cxFormWords = el('div', 'perm-desc cx-form-message');
+        if (entry.form) entry.form.before(entry.cxFormWords);
         if (entry.hint) entry.hint.hidden = true;
       }
-      const words = formWords(form, { decision: item.decision, action: item.action || entry.cxAction || '' });
-      put(entry.cxFormTitle, words.title);
-      entry.cxFormClose.hidden = !open || form.cancel;
-      entry.cancel.hidden = !form.cancel;
-      entry.cxFormDeny.disabled = !open;
+      if (entry.heading) entry.heading.replaceChildren(el('span', 'perm-label perm-heading', `MCP server \u201c${form.name}\u201d asks for your input`));
+      put(entry.cxFormWords, form.message);
+      entry.cxFormWords.hidden = !form.message;
+      entry.cxFormDecline.disabled = !open;
+      if (item.decision) entry.el.hidden = true;
     }
-    /*
-     * A form's row in the log, as Codex's page draws it. While the form waits, a line above it, "<name> requests
-     * information" (entry.cxFormWait, the form's own neighbour, as the form takes the message box's place). Once
-     * answered, the form is one row of its own, "<name> requested information" with the form's icon, folded; opened, the
-     * server's words and under them the answer (formWords).
-     */
+    /* The forms whose line in the log this page keeps in place (none: a form waiting has no line of its own, the call
+       that asked for it shows meanwhile, as on the Claude Code panel). */
     const formWaits = new Set();
-    function paintFormLine(entry, item, form) {
-      const words = formWords(form, { decision: item.decision, action: item.action || entry.cxAction || '' });
-      const done = !!item.decision;
-      if (!entry.cxFormRow) {
-        entry.cxFormRow = el('div', 'cx-form-row');
-        entry.cxFormRow.setAttribute('role', 'button');
-        entry.cxFormRow.tabIndex = 0;
-        entry.cxFormRowIcon = el('span', 'cx-row-icon');
-        entry.cxFormRowIcon.append(icon('question'));
-        entry.cxFormRowLabel = el('span', 'cx-line-label');
-        entry.cxFormRow.append(entry.cxFormRowIcon, entry.cxFormRowLabel, el('span', 'chev'));
-        entry.cxFormQa = el('div', 'cx-form-qa');
-        entry.cxFormAsked = el('span', 'cx-form-asked');
-        entry.cxFormAnswer = el('span', 'cx-form-answer');
-        entry.cxFormQa.append(entry.cxFormAsked, entry.cxFormAnswer);
-        const toggle = () => { entry.cxFormOpen = !entry.cxFormOpen; paintFormLine(entry, entry.item || item, entry.cxForm || form); };
-        entry.cxFormRow.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
-        entry.cxFormRow.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); } });
-        entry.el.prepend(entry.cxFormRow, entry.cxFormQa);
-      }
-      entry.el.classList.toggle('cx-form-done', done);
-      entry.cxFormRow.hidden = !done;
-      put(entry.cxFormRowLabel, words.line);
-      entry.cxFormRow.classList.toggle('open', !!entry.cxFormOpen);
-      entry.cxFormRow.setAttribute('aria-expanded', entry.cxFormOpen ? 'true' : 'false');
-      entry.cxFormQa.hidden = !done || !entry.cxFormOpen;
-      put(entry.cxFormAsked, form.message);
-      entry.cxFormAsked.hidden = !form.message;
-      put(entry.cxFormAnswer, words.result);
-      if (!entry.cxFormWait) { entry.cxFormWait = el('div', 'cx-form-wait'); entry.cxFormWait.append(el('span', 'cx-line-label')); }
-      put(entry.cxFormWait.firstChild, words.line);
-      formWaits.add(entry);
-      placeFormWait(entry);
-    }
-    /* Keeps a waiting form's line right above it, and takes it away once the form is answered; while the form is not
-       in the log, nor is its line. */
     function placeFormWait(entry) {
-      const w = entry.cxFormWait;
-      if (!w) return;
-      if (entry.el.classList.contains('cx-form-done') || (entry.item && entry.item.decision)) { w.remove(); formWaits.delete(entry); return; }
-      if (!entry.el.isConnected || entry.el.hidden) { w.remove(); return; }
-      if (entry.el.previousElementSibling !== w) entry.el.before(w);
+      if (entry && entry.cxFormWait) entry.cxFormWait.remove();
+      formWaits.delete(entry);
     }
     /* Answers form `entry` with `action`: 'accept' through chat.js's Submit, which sends its answers; 'decline' and
        'cancel' with nothing. */
@@ -2149,7 +1509,7 @@
       entry.cxAction = action;
       entry.submit.disabled = true;
       entry.cancel.disabled = true;
-      entry.cxFormDeny.disabled = true;
+      if (entry.cxFormDecline) entry.cxFormDecline.disabled = true;
       deps.api.postMessage({ type: 'question', requestId: entry.item.requestId, action, values: {} });
     }
     function paintRequest(entry, item) {
@@ -2336,7 +1696,7 @@
     }
     /* The agent map's pill says its words, and what a click does in a tip drawn over the page. */
     function pillTip(node, words) { tip(node, words || ''); }
-    /* The request waiting in the message box's place, the latest one shown. */
+    /* The request waiting for an answer, the latest one shown. */
     function openRequest() {
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
       for (let i = entries.length - 1; i >= 0; i--) {
@@ -2345,19 +1705,18 @@
       }
       return null;
     }
-    /* The keys of a request, as on Codex's page; none while a list is open over the message box. On a request Esc
-       denies it and Enter, not in a text box, allows it once. On an MCP server's form Esc cancels it and Enter accepts
-       it, but in a box of several lines or on a button, which Enter presses. On Codex's suggestion of settings Esc
-       cancels it. On a question (questionKey) Esc dismisses it, as its × does. */
+    /* The keys Codex gives a request of its own beyond those chat.js gives every agent's (its numbers, and Enter on an
+       answer picked of a question); none while a list is open over the message box. Esc declines a permission request,
+       as Codex's own does, rather than stopping the turn; it cancels an MCP server's form and dismisses a question, and
+       Enter, not in a box of several lines or on a button, sends a form. On Codex's suggestion of settings Esc cancels
+       it. */
     if (typeof window !== 'undefined') {
       window.addEventListener('keydown', (e) => {
         if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key !== 'Escape' && e.key !== 'Enter') return;
         if (typeof deps.menuOpen === 'function' && deps.menuOpen()) return;
         const entry = openRequest();
         if (!entry) return;
-        const typing = !!(e.target && e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]'));
-        if (entry.cxAsk && !entry.cxForm && !(entry.el && entry.el.classList.contains('cx-settings'))) { if (questionKey(entry, e, typing)) e.preventDefault(); return; }
-        if (e.key !== 'Escape' && e.key !== 'Enter') return;
         if (entry.el && entry.el.classList.contains('cx-settings')) { if (e.key === 'Escape') { e.preventDefault(); answerSettings(entry, false); } return; }
         if (entry.cxForm) {
           if (e.key === 'Enter' && (e.shiftKey || (e.target && e.target.closest && e.target.closest('textarea, select, button, a[href], [role="button"], [contenteditable="true"]')))) return;
@@ -2365,40 +1724,16 @@
           answerForm(entry, e.key === 'Escape' ? 'cancel' : 'accept');
           return;
         }
-        if (e.key === 'Escape') {
-          if (entry.cxMenu && !entry.cxMenu.hidden) { e.preventDefault(); entry.cxMenu.hidden = true; return; }
-          if (entry.cxDeny && !entry.cxDeny.hidden) { e.preventDefault(); entry.cxDeny.click(); return; }
+        if (e.key !== 'Escape') return;
+        if (entry.cxAsk) {
+          const close = childOf(entry.el, 'q-card-close');
+          if (close && !close.disabled) { e.preventDefault(); close.click(); }
           return;
         }
-        if (!typing && entry.cxAllow && !entry.cxAllow.hidden && !entry.cxActs.hidden) { e.preventDefault(); entry.cxAllow.click(); }
+        const no = (entry.decide || []).find((b) => b && b.dataset && b.dataset.decision === 'decline' && !b.hidden && !b.disabled);
+        if (no) { e.preventDefault(); no.click(); }
       }, true);
     }
-    /* A key on a question waiting, as Codex's page takes it: Esc dismisses it; 1 to 9 pick that option; ← and → go to
-       the question before and after; ↑ and ↓ move the mark through the options; Enter picks the option marked, or in a
-       box with words in it goes on as the button does. None but Esc and Enter in a text box. True for a key taken. */
-    function questionKey(entry, e, typing) {
-      const k = e.key;
-      if (k === 'Escape') { dismissQuestion(entry); return true; }
-      if (k === 'Enter') {
-        if (e.shiftKey) return false;
-        if (typing || !highlightOption(entry).length) { if (fieldAnswered(entry, entry.item, entry.cxPage || 0)) { actQuestion(entry); return true; } return false; }
-        const t = e.target && e.target.closest ? e.target.closest('button') : null;
-        if (t) return false;
-        return pickOption(entry, entry.cxHi || 0);
-      }
-      if (typing) return false;
-      if (/^[1-9]$/.test(k)) return pickOption(entry, Number(k) - 1);
-      if (k === 'ArrowLeft' || k === 'ArrowRight') { turnPage(entry, k === 'ArrowRight' ? 1 : -1); return true; }
-      if (k === 'ArrowUp' || k === 'ArrowDown') {
-        const radios = highlightOption(entry);
-        if (!radios.length) return false;
-        entry.cxHi = Math.min(Math.max(0, (entry.cxHi || 0) + (k === 'ArrowDown' ? 1 : -1)), radios.length - 1);
-        radios.forEach((i, n) => { const row = i.parentNode; if (row && row.classList) row.classList.toggle('cx-q-hi', n === entry.cxHi); });
-        return true;
-      }
-      return false;
-    }
-
     /* ---- a proposed plan's card and Implement this plan? ---- */
 
     /*
@@ -2463,11 +1798,12 @@
       if (after.nextElementSibling && after.nextElementSibling.classList.contains('changes-card')) after = after.nextElementSibling;
       if (after.nextElementSibling !== entry.el && after !== entry.el) after.after(entry.el);
     }
-    /* Implement this plan? as Codex's page asks it: Yes, implement this plan; a box to tell Codex what to do instead,
-       whose words go as the next message; and one button, Skip while the box is empty and Submit once it has words,
-       which sends them as Enter does. Skip dismisses the question and stays in plan mode; the × and Esc (anywhere on the
-       card) dismiss it and leave plan mode, as Codex's page sets the next turn's mode back to the default. Each answers
-       through the question's own Yes and No; plan mode goes off through the page's own plan switch. */
+    /* Implement this plan? as the Claude Code panel's new look asks about a plan: the question in bold with a close
+       button, then the answers numbered, the first, Yes, implement this plan, filled; the second a box to tell Codex
+       what to do instead, whose words go as the next message. 1 picks the first and 2 goes to the box while the focus is
+       in no text field. Enter in the empty box dismisses the question and stays in plan mode; the × and Esc (anywhere on
+       the card) dismiss it and leave plan mode, as Codex's page sets the next turn's mode back to the default. Each
+       answers through the question's own Yes and No; plan mode goes off through the page's own plan switch. */
     const IMPLEMENT_YES = IMPLEMENT_WORDS.yes;
     const IMPLEMENT_NO = IMPLEMENT_WORDS.no;
     function buildImplement() {
@@ -2481,23 +1817,25 @@
       const close = el('button', 'cx-impl-close');
       close.type = 'button';
       close.setAttribute('aria-label', 'Dismiss');
+      close.title = 'Dismiss';
       close.append(icon('close'));
-      head.append(el('span', 'cx-impl-q', 'Implement this plan?'), close);
+      head.append(el('span', 'cx-impl-q', IMPLEMENT_WORDS.question), close);
+      const acts = el('div', 'cx-impl-acts');
       const yes = el('button', 'cx-impl-yes');
       yes.type = 'button';
-      yes.append(el('span', 'cx-impl-mark'), el('span', 'cx-impl-label', IMPLEMENT_YES), icon('arrow-right'));
-      const no = el('div', 'cx-impl-no');
-      const words = el('input', 'cx-impl-words');
+      yes.dataset.key = '1';
+      yes.append(el('span', 'cx-impl-label', IMPLEMENT_YES));
+      const no = el('label', 'perm-deny-row cx-impl-no');
+      const words = el('input', 'perm-deny cx-impl-words');
       words.type = 'text';
       words.placeholder = IMPLEMENT_NO;
-      words.setAttribute('aria-label', IMPLEMENT_NO);
-      const skipBtn = el('button', 'cx-impl-skip secondary', 'Skip');
-      skipBtn.type = 'button';
-      no.append(icon('edit'), words, skipBtn);
-      wrap.append(head, yes, no);
+      words.setAttribute('aria-label', `${IMPLEMENT_NO}. Enter sends these words, or with none dismisses the question.`);
+      no.append(el('span', 'perm-key', '2'), words);
+      acts.append(yes, no);
+      wrap.append(head, acts);
       box.append(wrap);
       yes.addEventListener('click', () => yesOld.click());
-      const dismiss = () => { words.value = ''; paintSkip(); noOld.click(); };
+      const dismiss = () => { words.value = ''; noOld.click(); };
       /* Leaves plan mode: the page's plan switch, pressed while it is on. */
       const leavePlan = () => {
         const plan = document.getElementById('planToggle');
@@ -2506,9 +1844,8 @@
       const close_ = () => { leavePlan(); dismiss(); };
       const send = () => {
         const text = words.value.trim();
-        if (!text) return;
+        if (!text) { dismiss(); return; }
         words.value = '';
-        paintSkip();
         noOld.click();
         const input = document.getElementById('input');
         const form = document.getElementById('composer');
@@ -2517,15 +1854,7 @@
         input.dispatchEvent(new Event('input', { bubbles: true }));
         if (typeof form.requestSubmit === 'function') form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
       };
-      function paintSkip() {
-        const act = implementAction(words.value);
-        if (skipBtn.textContent !== act) skipBtn.textContent = act;
-        skipBtn.classList.toggle('primary', act !== IMPLEMENT_WORDS.skip);
-        skipBtn.classList.toggle('secondary', act === IMPLEMENT_WORDS.skip);
-      }
       close.addEventListener('click', close_);
-      skipBtn.addEventListener('click', () => { if (words.value.trim()) send(); else dismiss(); });
-      words.addEventListener('input', paintSkip);
       words.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
         e.preventDefault();
@@ -2536,6 +1865,15 @@
         e.preventDefault();
         e.stopPropagation();
         close_();
+      });
+      /* 1 and 2 while the card shows and no text field has the focus. */
+      document.addEventListener('keydown', (e) => {
+        if (box.hidden || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || (e.key !== '1' && e.key !== '2')) return;
+        const t = e.target;
+        if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+        if (typeof deps.menuOpen === 'function' && deps.menuOpen()) return;
+        e.preventDefault();
+        if (e.key === '1') yes.click(); else words.focus();
       });
     }
     buildImplement();
@@ -2926,13 +2264,10 @@
     return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail };
   }
 
-  return { timeOfDay, replyTime, unwrapShell, shellCommand, declinedCommand, UNKNOWN_END, clockName,
-    DETAIL_MODES, detailLevel, everydayRequest, ASK_PERMISSION, unshown, stoppedTurns, stopNote, imageGalleries,
-    otherDetailShown, dividerOf, MODEL_CHANGE_TIP, requestButtons, headedRequest, mcpForm, formWords, heldCalls,
-    askedAnswers, askedWords, NO_ANSWER, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
-    fileChange, fileCounts, langOf, requestIcon, HAND, usageLimitNotice, commandOutput, reroutedWarning,
-    reconnectWords, busyNotice, asideFold, fullTime, reviewView, DIFF_EMPTY, mcpResult, rawOutput, NO_CONTENT,
-    implementAction, askingWords, TYPE_HERE, recommendedOption, questionAction, countdownWords, settingsRequest,
-    settingsTooLow, titleParts, mcpApproval, highRisk, folderPath, paramList, requestFiles, permissionAnswer,
-    REQUESTED_PERMISSION, create };
+  return { timeOfDay, replyTime, unwrapShell, shellCommand, declinedCommand, UNKNOWN_END, clockName, DETAIL_MODES,
+    detailLevel, everydayRequest, unshown, stoppedTurns, stopNote, imageGalleries, otherDetailShown, dividerOf,
+    MODEL_CHANGE_TIP, mcpForm, heldCalls, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
+    fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice,
+    asideFold, fullTime, reviewView, DIFF_EMPTY, mcpResult, rawOutput, NO_CONTENT, settingsRequest, settingsTooLow,
+    mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords };
 }));

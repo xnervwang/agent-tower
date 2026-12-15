@@ -101,17 +101,6 @@ test('the page loads codex-timeline.js and its styles, and draws with it on a Co
   assert.ok(!/cx-work-out|cx-group-out|cx-rep-out/.test(CSS), 'nothing folds rows away');
 });
 
-test("a request's answers are laid out as on Codex's page: Deny, Allow once, and under its ⌄ Allow once and the request's own scoped answer, unnumbered", () => {
-  const b = CT.requestButtons([{ id: 'accept', label: 'Allow once' }, { id: 'acceptWithExecpolicyAmendment', label: 'Allow similar commands' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }], { heading: 'Terminal' });
-  assert.equal(b.allow.id, 'accept');
-  assert.equal(b.deny.id, 'decline');
-  assert.deepEqual(b.menu.map((c) => [c.key, c.label]), [[undefined, 'Allow once'], [undefined, 'Allow similar commands'], [undefined, 'Deny and stop the turn']], 'none of them numbered');
-  const common = CT.requestButtons([{ id: 'allowOnce', label: 'Allow once' }, { id: 'allowSession', label: 'Allow in this project' }, { id: 'deny', label: 'Deny' }]);
-  assert.deepEqual([common.allow.id, common.deny.id], ['allowOnce', 'deny']);
-  assert.equal(CT.headedRequest({ heading: 'Internet access', title: 'Connect to the internet?', summary: 'network' }), true, 'a request headed by its heading and question draws no summary');
-  assert.equal(CT.headedRequest({ heading: 'Terminal', title: 'Write the summary next to the project.', command: 'touch a' }), false, "a command's request shows its command");
-});
-
 test('a model change and a rerouted request are lines across the log with their tip', () => {
   assert.deepEqual(CT.dividerOf({ otherKind: 'modelChanged', title: 'Model changed from GPT-6.2 Sol to GPT-5.5.' }), { text: 'Model changed from GPT-6.2 Sol to GPT-5.5.', tip: CT.MODEL_CHANGE_TIP });
   assert.equal(CT.MODEL_CHANGE_TIP, 'Switching models mid-chat may affect response quality and compact context');
@@ -120,16 +109,15 @@ test('a model change and a rerouted request are lines across the log with their 
   assert.equal(CT.dividerOf({ otherKind: 'warning', title: 'x' }), null);
 });
 
-test('on a Codex page a waiting request takes the message box\'s place, and its keys are Codex\'s', () => {
+test("on a Codex page a waiting request stays over the message box, as on the other agents' pages, and Codex adds its keys", () => {
   assert.match(PAGE, /if \(CT\) CT\.paintItem\(entry, item\);\n {4}const share = C\.subagentShare\(item\);/);
   assert.match(PAGE, /menuOpen: \(\) => !!menu/);
-  assert.match(CSS, /body\.cx-tl\.cx-request-open #composer \{\n  display: none;/);
-  assert.match(CSS, /body\.cx-tl \.cx-asking \.q-self,/, 'the line counting down to the agent answering by itself is not drawn');
+  assert.doesNotMatch(CSS, /cx-request-open #composer/, 'the message box stays');
+  assert.doesNotMatch(CSS, /\.cx-asking \.q-self/, 'the line counting down to the agent answering by itself is drawn');
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'question', requestId: entry\.item\.requestId, action: 'decline', values: \{\} \}\);/, 'Skip answers with nothing');
-  assert.match(SRC, /if \(entry\.cxDeny && !entry\.cxDeny\.hidden\) \{ e\.preventDefault\(\); entry\.cxDeny\.click\(\); return; \}/, 'Esc denies');
+  assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'question', requestId: entry\.item\.requestId, action, values: \{\} \}\);/, 'Decline and Esc on a form send nothing in it');
+  assert.match(SRC, /const no = \(entry\.decide \|\| \[\]\)\.find\(\(b\) => b && b\.dataset && b\.dataset\.decision === 'decline'/, 'Esc declines a permission request');
 });
-
 test("a plan's Open shows it in an editor tab, and Implement this plan? offers Codex's page's three answers", async () => {
   const H = require('../../src/host/codex-timeline');
   const opened = [];
@@ -289,7 +277,7 @@ function fakeEl(tag = 'div') {
   return e;
 }
 
-test("an MCP server's form is laid out as Codex's page lays it out: its words with a ×, then Cancel, Deny and Accept", () => {
+test("an MCP server's form is laid out as the Claude Code panel lays one out: MCP server \u201c<name>\u201d asks for your input, its words, Send and Decline", () => {
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   const schema = { type: 'object', properties: { currency: { type: 'string', enum: ['USD', 'EUR'] } }, required: ['currency'] };
   const ask = (ev) => itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, { type: 'question', requestId: 'q1', schema, ...ev }]).find((it) => it.kind === 'question');
@@ -299,12 +287,6 @@ test("an MCP server's form is laid out as Codex's page lays it out: its words wi
   assert.deepEqual(CT.mcpForm(ask({ message: 'ledger: ', server: 'ledger' })), { server: 'ledger', name: 'ledger', message: '', cancel: true }, 'without words, Cancel is among its buttons');
   assert.equal(CT.mcpForm(ask({ message: 'Pick one' })), null, "Codex's own question is no MCP form");
   assert.equal(CT.mcpForm(ask({ message: 'ledger: Allow?', server: 'ledger', approval: {} })), null, "nor is Codex asking to approve an MCP tool's call");
-  const f = CT.mcpForm(q);
-  assert.deepEqual(CT.formWords(f), { title: 'Which currency?', line: 'ledger requests information', result: '' });
-  assert.equal(CT.formWords(CT.mcpForm(ask({ message: 'ledger:', server: 'ledger' }))).title, 'ledger requests information');
-  assert.deepEqual(['answered', 'dismissed', 'dismissed', 'dismissed', 'answered'].map((decision, i) => CT.formWords(f, { decision, action: ['accept', 'decline', 'cancel', '', ''][i] })),
-    [['Accepted'], ['Declined'], ['Cancelled'], ['Completed'], ['Accepted']].map(([result]) => ({ title: 'Which currency?', line: 'ledger requested information', result })),
-    "once answered its row names the server that asked, and opened, its words and how it was answered, Completed when nothing says how");
   assert.equal(CT.mcpForm(ask({ message: 'ledger: Which currency?', server: 'ledger', serverTitle: 'Ledger Books' })).name, 'Ledger Books',
     "a server is named by the title it gives itself, as Codex's page names it");
   const answered = (action) => itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, { type: 'question', requestId: 'q1', schema, message: 'ledger: Which currency?', server: 'ledger', serverTitle: 'Ledger Books' },
@@ -312,14 +294,12 @@ test("an MCP server's form is laid out as Codex's page lays it out: its words wi
   assert.deepEqual(['accept', 'decline', 'cancel'].map((a) => { const it = answered(a); return [it.decision, it.action, it.serverTitle]; }),
     [['answered', 'accept', 'Ledger Books'], ['dismissed', 'decline', 'Ledger Books'], ['dismissed', 'cancel', 'Ledger Books']],
     'the view model keeps how the form was answered, and the title the server gives itself');
-  assert.deepEqual(['decline', 'cancel'].map((a) => CT.formWords(CT.mcpForm(answered(a)), { decision: answered(a).decision, action: answered(a).action }).result), ['Declined', 'Cancelled'],
-    'so a form answered by a page drawn since says Declined or Cancelled, not Completed');
   assert.equal(ask({ message: 'ledger: x', server: 'ledger', settled: 'decline' }).action, 'decline', 'one that comes already answered keeps how');
-  assert.match(SRC, /entry\.el\.classList\.toggle\('cx-form-done', done\);/, 'answered, the form is its row alone');
-  assert.match(CSS, /body\.cx-tl #log \.question\.cx-form-done > :not\(\.cx-form-row\):not\(\.cx-form-qa\) \{\n  display: none !important;/);
-  assert.match(SRC, /entry\.actions\.replaceChildren\(entry\.cancel, entry\.cxFormDeny, entry\.submit\);/, 'Cancel, Deny, Accept, in that order');
-  assert.match(SRC, /entry\.submit\.replaceChildren\(el\('span', 'cx-req-label', 'Accept'\), key\('⏎'\)\);/, "Accept is chat.js's own Submit, which sends the answers");
-  assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'question', requestId: entry\.item\.requestId, action, values: \{\} \}\);/, 'Deny and the × send nothing in it');
+  assert.match(SRC, /entry\.heading\.replaceChildren\(el\('span', 'perm-label perm-heading', `MCP server \\u201c\$\{form\.name\}\\u201d asks for your input`\)\);/, "headed as the Claude Code panel heads a server's form");
+  assert.match(SRC, /put\(entry\.submit, 'Send'\);/, "Send is chat.js's own Submit, which sends the answers");
+  assert.match(SRC, /entry\.actions\.replaceChildren\(entry\.submit, entry\.cxFormDecline, entry\.cancel\);/, 'Send, then Decline');
+  assert.match(SRC, /if \(item\.decision\) entry\.el\.hidden = true;/, 'answered, it leaves no row: the call that asked for it shows what the server got');
+  assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'question', requestId: entry\.item\.requestId, action, values: \{\} \}\);/, 'Decline and Esc send nothing in it');
   assert.match(SRC, /answerForm\(entry, e\.key === 'Escape' \? 'cancel' : 'accept'\);/, 'Esc cancels and Enter accepts');
   assert.match(SRC, /if \(form\) \{ paintForm\(entry, item, form, open\); return; \}/, 'and it has no Skip');
 });
@@ -358,78 +338,19 @@ test("a command still running once its turn was stopped ends its card as Codex's
   assert.match(CSS, /body\.cx-tl #log \.tool-out\.no-output pre \{\n  font-family: var\(--vscode-editor-font-family, monospace\);\n  font-weight: 500;/, "No output in the card's own type");
 });
 
-test("a question Codex asked, once answered, is one folded row of the turn's work, Asked N questions, and opened each question with its answer or No answer provided, as Codex's page draws it", () => {
-  const mk = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const Q = 'Which colour should the chart use?';
-  const schema = { type: 'object', properties: { color: { type: 'string', title: 'Colour', description: Q, oneOf: [{ const: 'Red', title: 'Red' }, { const: 'Blue', title: 'Blue' }] } }, required: ['color'] };
-  const asked = (more) => itemsOf([{ type: 'userMessage', text: 'Draw.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'question', requestId: 'q1', schema, message: Q, at: 2 }, ...more])
-    .find((it) => it.kind === 'question');
-  const skipped = asked([{ type: 'questionSettled', requestId: 'q1', action: 'decline' }]);
-  assert.deepEqual(CT.askedAnswers(skipped, null), [{ question: Q, answer: null }], 'skipped: no answer');
-  assert.deepEqual(CT.askedAnswers({ ...skipped, decision: 'answered' }, { color: 'Blue' }), [{ question: Q, answer: 'Blue' }], 'answered: the option picked');
-  assert.deepEqual(CT.askedAnswers({ ...skipped, decision: 'answered' }, null), [{ question: Q, answer: undefined }], 'answered with answers not known: the question alone');
-  assert.deepEqual([CT.askedWords(1), CT.askedWords(2), CT.NO_ANSWER], ['Asked 1 question', 'Asked 2 questions', 'No answer provided']);
-  /* The page: chat.js's card of the skipped question. */
-  const page = CT.create({ el: mk, icon: (n) => mk('span', `codicon codicon-${n}`), entries: () => [], head: () => null, now: () => 50 });
-  const entry = { el: mk('div', 'question settled tl decision-dismissed'), cancel: mk('button'), actions: mk('div'), submit: mk('button'), values: () => ({}) };
-  entry.el.append(mk('div', 'perm-title', Q), entry.actions);
-  entry.item = skipped;
-  page.paintRequest(entry, skipped);
-  const line = findIn(entry.el, /\bcx-asked-row\b/);
-  const qa = findIn(entry.el, /\bcx-asked-qa\b/);
-  assert.ok(entry.el.classList.contains('cx-asked'), "chat.js's card put away under the row");
-  assert.deepEqual([findIn(line, /cx-line-label/).textContent, line.getAttribute('aria-expanded'), qa.hidden], ['Asked 1 question', 'false', true], 'one folded row');
-  line.listeners.click[0]({ stopPropagation: () => {} });
-  assert.deepEqual([line.getAttribute('aria-expanded'), qa.hidden], ['true', false], 'opened');
-  const pair = qa.children[0];
-  assert.deepEqual(pair.children.map((c) => [c.className, c.textContent]), [['cx-asked-q', Q], ['cx-asked-a cx-asked-none', 'No answer provided']], 'the question, and No answer provided');
-  /* Answered through its form: the option picked. */
-  const answered = { ...skipped, decision: 'answered', action: 'accept' };
-  const two = { el: mk('div', 'question'), cancel: mk('button'), actions: mk('div'), submit: mk('button'), values: () => ({ color: 'Blue' }), answerText: 'Colour: Blue', item: answered };
-  page.paintRequest(two, answered);
-  findIn(two.el, /\bcx-asked-row\b/).listeners.click[0]({ stopPropagation: () => {} });
-  assert.deepEqual(findIn(two.el, /\bcx-asked-qa\b/).children[0].children.map((c) => [c.className, c.textContent]), [['cx-asked-q', Q], ['cx-asked-a', 'Blue']]);
-  /* Reopened, answered before with answers its history does not give: the question alone, not No answer provided. */
-  const again = { el: mk('div', 'question'), cancel: mk('button'), actions: mk('div'), submit: mk('button'), values: () => ({}), item: answered };
-  page.paintRequest(again, answered);
-  findIn(again.el, /\bcx-asked-row\b/).listeners.click[0]({ stopPropagation: () => {} });
-  assert.deepEqual(findIn(again.el, /\bcx-asked-qa\b/).children[0].children.map((c) => [c.className, c.textContent]), [['cx-asked-q', Q]]);
-  /* While it waits, no row. */
-  const open = { el: mk('div', 'question'), cancel: mk('button'), actions: mk('div'), submit: mk('button'), values: () => ({}), item: asked([]) };
-  page.paintRequest(open, open.item);
-  assert.equal(findIn(open.el, /\bcx-asked-row\b/), undefined);
-  assert.match(CSS, /body\.cx-tl #log \.question\.cx-asked > :not\(\.cx-asked-row\):not\(\.cx-asked-qa\) \{\n  display: none !important;/);
-  assert.match(CSS, /\.cx-asked-q,\n\.cx-asked-a\.cx-asked-none \{\n  color: color-mix\(in srgb, var\(--vscode-foreground\) 65%, transparent\);/, 'the question and No answer provided at 65%');
-});
-
-test("while an MCP server's form waits, the call that asked for it is drawn neither in a group nor as a row, and once the form is answered it is, as Codex's page shows it", () => {
+test("while an MCP server's form waits, the call that asked for it is drawn, as the Claude Code panel shows it", () => {
   const schema = { type: 'object', properties: { currency: { type: 'string', enum: ['USD', 'EUR'] } }, required: ['currency'] };
   const call = { type: 'toolCall', id: 'm1', name: 'ledger_import_statement', input: { file: 'march.csv' }, at: 2,
     mcp: { server: 'ledger', tool: 'import_statement', serverTitle: 'Ledger Books', toolTitle: 'Import statement' } };
   const form = { type: 'question', requestId: 'q1', schema, message: 'ledger: Which currency?', server: 'ledger', serverTitle: 'Ledger Books', at: 3 };
-  let evs = [{ type: 'userMessage', text: 'Import march.csv.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, call, form];
+  const evs = [{ type: 'userMessage', text: 'Import march.csv.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, call, form];
   const state = () => vm.reduceAll(evs, codex(), 1000);
-  const id = tools(state().items)[0].id;
-  assert.deepEqual([...CT.heldCalls(state().items)], [id], 'the call the form waits on');
+  assert.equal(CT.heldCalls(state().items).size, 0, 'no call is held back');
   const f = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => 10 });
   f.paint();
   const row = [...f.rows.values()].find((r) => r.item.kind === 'tool');
-  assert.equal(f.line(/\bcx-group-line\b/), undefined, 'no group line for it');
-  assert.ok(row.el.classList.contains('cx-unshown'), 'nor its row');
-  evs = [...evs, { type: 'questionSettled', requestId: 'q1', action: 'decline' }];
-  assert.equal(CT.heldCalls(state().items).size, 0, 'answered, nothing waits');
-  f.paint();
-  assert.ok(!row.el.classList.contains('cx-unshown'), 'the call is drawn again');
-  evs = [...evs, { type: 'toolResult', id: 'm1', content: 'declined', isError: false, at: 5 }];
-  f.paint();
-  assert.ok(!row.el.classList.contains('cx-unshown') && !row.el.classList.contains('cx-group-out'), 'done, a row of its own');
-  /* Only the call that waits: not another server's, nor one done. */
-  const other = itemsOf([{ type: 'turnStart', turnId: 't1', at: 1 }, { ...call, mcp: { ...call.mcp, server: 'books' } }, form]);
-  assert.equal(CT.heldCalls(other).size, 0, "another server's call is drawn");
-  const ended = itemsOf([{ type: 'turnStart', turnId: 't1', at: 1 }, call, { type: 'toolResult', id: 'm1', content: 'ok', isError: false, at: 2 }, form]);
-  assert.equal(CT.heldCalls(ended).size, 0, 'and a call done is drawn');
+  assert.ok(!row.el.classList.contains('cx-unshown'), 'its row is drawn while the form waits');
 });
-
 test("a sub-agent's page is headed by the name of its agent path, as Codex's page heads it", () => {
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.match(PAGE, /if \(CT\) CT\.paintParent\(parentBar, p\);/, 'the page hands the parent line its parent, with the sub-agent\'s own name');
@@ -840,7 +761,7 @@ test("a change of the detail mode draws the log again, rows drawn so far as well
   void posted;
 });
 
-test("in the everyday detail mode a command's request is headed Ask permission, its reason standing without the command, with no rule for similar commands, as Codex's page asks there", () => {
+test("in the everyday detail mode a command's request offers no rule for similar commands, and a file change's shows no diff, as Codex's page asks there", () => {
   assert.deepEqual(CT.everydayRequest({ heading: 'Terminal', title: "`/bin/bash -lc 'touch made.txt'` requires approval by policy", command: 'touch made.txt' }, true), { command: true, reason: true, edit: false });
   assert.deepEqual(CT.everydayRequest({ heading: 'Terminal', title: 'Allow Codex to run this command?', command: 'touch made.txt' }, true), { command: true, reason: false, edit: false },
     "the engine's own question is no reason: the command stays under it");
@@ -861,16 +782,14 @@ test("in the everyday detail mode a command's request is headed Ask permission, 
   const item = { id: 'p1', kind: 'permission', requestId: 'r1', request: { heading: 'Terminal', title: "`/bin/bash -lc 'touch made.txt'` requires approval by policy", command: 'touch made.txt' } };
   entry.item = item;
   const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => [entry], head: () => null, now: () => 0 });
-  const menu = () => entry.cxMenu.children.map((c) => findIn(c, /cx-req-label/).textContent);
+  const shown = () => entry.decide.filter((b) => !b.hidden).map((b) => b.textContent);
   page.paintRequest(entry, item);
-  assert.deepEqual([label.textContent, entry.what.hidden, menu()], ['Terminal', false, ['Allow once', 'Allow similar commands', 'Deny and stop the turn']], 'in the default as before');
+  assert.deepEqual([label.textContent, entry.what.hidden, shown()], ['Terminal', false, ['Allow once', 'Allow this conversation', 'Allow similar commands', 'Deny', 'Deny and stop the turn']], 'in the default every answer');
   page.setDetail('STEPS_PROSE');
-  assert.deepEqual([label.textContent, entry.what.hidden, menu()], ['Ask permission', true, ['Allow once', 'Deny and stop the turn']]);
+  page.paintRequest(entry, item);
+  assert.deepEqual([label.textContent, shown()], ['Terminal', ['Allow once', 'Allow this conversation', 'Deny', 'Deny and stop the turn']], 'no rule for similar commands');
   assert.equal(entry.cardDiff.hidden, false, "a command's request has no diff to put away");
-  page.setDetail('STEPS_COMMANDS');
-  assert.deepEqual([label.textContent, entry.what.hidden, menu()], ['Terminal', false, ['Allow once', 'Allow similar commands', 'Deny and stop the turn']], 'back in the default, as before');
 });
-
 test("the page takes the detail mode the host sends it ('cxTimelineDetail'), and its stylesheet keeps the everyday mode's rows from opening", () => {
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const evs = [{ type: 'turnStart', turnId: 't', at: 1 }, echo('c1', 'echo one', 2), done('c1', 3)];
@@ -952,49 +871,5 @@ test("the account's usage limit is a line across the log, its words after an ⓘ
   assert.match(CSS, /\.cx-limit-label \{\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n  margin: 16px 32px;/);
   assert.match(CSS, /@container cx-limit \(width >= 32rem\) \{\n  \.cx-limit-rule \{\n    display: block;\n  \}\n  \.cx-limit-icon \{\n    display: inline-flex;\n  \}\n  \.cx-limit-label \{\n    margin-inline: 0;/,
     'the rules and the ⓘ only where the log is 32rem wide or more');
-});
-
-test("a waiting request is headed by the icon Codex's page heads it with: a terminal, a hand in the everyday detail mode, a pencil for a file change", () => {
-  assert.equal(CT.requestIcon({ heading: 'Terminal' }, false), 'terminal');
-  assert.equal(CT.requestIcon({ heading: 'Terminal' }, true), CT.HAND);
-  assert.equal(CT.requestIcon({ heading: 'Edit files' }, true), 'edit');
-  assert.equal(CT.requestIcon({ heading: 'Network' }, false), '');
-  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const card = (heading) => {
-    const entry = { el: el('div', 'permission'), heading: el('div', 'perm-title'), what: el('div', 'perm-what', 'touch made.txt'), actions: el('div', 'perm-actions'), cardDiff: el('div', 'tool-diff') };
-    const label = el('span', 'perm-label', heading);
-    entry.heading.append(label);
-    entry.heading.querySelector = (sel) => (sel === '.perm-label' ? label : null);
-    const b = el('button', '', 'Allow once');
-    b.dataset.decision = 'accept';
-    const d = el('button', '', 'Deny');
-    d.dataset.decision = 'decline';
-    entry.decide = [b, d];
-    entry.el.append(entry.heading, entry.what, entry.actions);
-    return { entry, label };
-  };
-  const cmd = card('Terminal');
-  const edit = card('Edit files');
-  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => [cmd.entry, edit.entry], head: () => null, now: () => 0 });
-  const req = (heading) => ({ id: `p-${heading}`, kind: 'permission', requestId: heading, request: { heading, title: 'x requires approval by policy', command: 'touch made.txt' } });
-  cmd.entry.item = req('Terminal');
-  edit.entry.item = req('Edit files');
-  page.paintRequest(cmd.entry, cmd.entry.item);
-  page.paintRequest(edit.entry, edit.entry.item);
-  const iconOf = (label) => { const m = findIn(label, /\bcx-req-icon\b/); return m ? (findIn(m, /codicon-|cx-hand/) || {}).className : null; };
-  assert.equal(iconOf(cmd.label), 'codicon codicon-terminal');
-  assert.equal(cmd.label.textContent, 'Terminal', 'before its words');
-  assert.equal(iconOf(edit.label), 'codicon codicon-edit');
-  page.setDetail('STEPS_PROSE');
-  assert.equal(iconOf(cmd.label), 'cx-hand', 'a hand there, drawn by this page');
-  assert.equal(cmd.label.textContent, 'Ask permission');
-  page.setDetail('STEPS_COMMANDS');
-  cmd.entry.item = { ...req('Terminal'), decision: 'accept' };
-  page.paintRequest(cmd.entry, cmd.entry.item);
-  assert.equal(iconOf(cmd.label), null, 'none once answered');
-  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.doesNotMatch(SRC, /M12\.6683 4\.16699/, "the hand is this page's own drawing");
-  assert.match(CSS, /\.cx-req-icon \{\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 18px;\n  height: 18px;\n  color: inherit;/, "in an 18px cell, in its words' colour");
-  assert.match(CSS, /body\.cx-tl \.permission\.cx-asking \.perm-title \.perm-label \{\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;/, '8px before them');
 });
 

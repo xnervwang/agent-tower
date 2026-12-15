@@ -192,13 +192,11 @@ test("the context box ends with the work plan's line from the information box, a
   } finally { chat.dispose(); }
 });
 
-test('a Codex plan card shimmers Writing plan while it is written, has no Copy then, and says Copy, Copied and Download plan', () => {
-  assert.match(PAGE, /entry\.label\.classList\.toggle\('cx-shimmer', AGENT === 'Codex' && h\.writing\);/);
-  assert.match(PAGE, /const PLAN_COPY = AGENT === 'Codex' \? 'Copy' : 'Copy the plan';/);
-  assert.match(PAGE, /const PLAN_SAVE = AGENT === 'Codex' \? 'Download plan' : 'Download the plan as PLAN\.md';/);
-  assert.match(PAGE, /entry\.copyBtn\.hidden = AGENT === 'Codex' && !!entry\.item && entry\.item\.state === 'running';/);
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{ entry\.copyBtn\.title = 'Copied'; entry\.copyBtn\.setAttribute\('aria-label', 'Copied'\); \}/);
-  assert.match(PAGE, /entry\.copyBtn\.title = PLAN_COPY; entry\.copyBtn\.setAttribute\('aria-label', PLAN_COPY\);\n\s+\}, AGENT === 'Codex' \? 2000 : 1500\);/, 'back after two seconds');
+test('a plan Codex proposes is a row of the turn, and the plan card keeps no words of its own for a Codex page', () => {
+  assert.match(PAGE, /if \(style === 'plan' && AGENT === 'Codex'\) \{ createPlanRow\(entry\); return; \}/);
+  assert.match(PAGE, /const PLAN_COPY = 'Copy the plan';\n\s*const PLAN_SAVE = 'Download the plan as PLAN\.md';/);
+  const card = (PAGE.match(/function createPlan\(entry\) \{[\s\S]*?\n {2}function paintPlan\(entry\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
+  assert.ok(card && !card.includes("AGENT === 'Codex'"), "no branch of Codex's in the card");
   const CSS = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
-  assert.match(CSS, /body:not\(\.vscode-reduce-motion\) \.plan-card \.plan-title\.cx-shimmer \{\n\s+color: transparent;/);
+  assert.doesNotMatch(CSS, /\.plan-card \.plan-title\.cx-shimmer/);
 });

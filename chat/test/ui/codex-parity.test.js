@@ -17,8 +17,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
-test('no number key answers a Codex approval card; Enter and Esc still do', () => {
-  assert.match(PAGE, /const entry = openPermission\(\);\n\s*\/\*[^*]*\*\/\n\s*if \(entry && AGENT === 'Codex'\) return;\n\s*\/\* The button the key is written on/);
+test("the number keys answer a Codex approval card as they answer the other agents' requests", () => {
+  assert.match(PAGE, /const entry = openPermission\(\);\n\s*\/\* The button the key is written on/);
+  assert.doesNotMatch(PAGE, /if \(entry && AGENT === 'Codex'\) return;/);
 });
 
 test('a Codex form says what is wrong in Codex\'s words, checks a format and a least length, and needs Yes or No picked', () => {
@@ -44,9 +45,14 @@ test('a Codex form says what is wrong in Codex\'s words, checks a format and a l
   assert.match(PANEL, /vm\.formContent\(item\.fields, msg\.values, \{ codex: !!this\.conversation && this\.conversation\.engine === 'codex' \}\)/);
 });
 
-test('on a Codex form a yes-or-no that must be answered is Yes and No, and an email, URL or date box is of its own kind', () => {
-  assert.match(PAGE, /f\.type === 'boolean' && f\.required && AGENT === 'Codex'\) \{[\s\S]{0,200}for \(const \[word, value\] of \[\['Yes', 'true'\], \['No', 'false'\]\]\)/);
-  assert.match(PAGE, /i\.type = 'radio';\n\s*i\.name = name\(f\.key\);\n\s*i\.value = value;/);
+test("an MCP server's form on a Codex page is drawn as the Claude Code panel draws one, and an email, URL or date box is of its own kind", () => {
+  assert.match(PAGE, /const look = !!entry\.formLook;/);
+  assert.match(PAGE, /if \(!f\.required\) head\.append\(el\('span', 'q-optional', ' \(optional\)'\)\);/, '(optional) after the name of a field that need not be filled');
+  assert.match(PAGE, /if \(look && f\.type === 'choice'\) \{\n\s*const pick = el\('select', 'q-select'\);[\s\S]{0,160}const none = el\('option', '', 'Choose\\u2026'\);/, 'one choice of several a list, Choose… at first');
+  assert.match(PAGE, /label\.append\(i, el\('span', null, look \? f\.title : 'Yes'\)\);/, 'a yes or no a box to tick beside the field\'s name');
+  assert.match(PAGE, /f\.type === 'boolean' && f\.required && AGENT === 'Codex' && !look\) \{/, 'Yes and No only where a question asks it, not on a form');
+  assert.match(PAGE, /if \(look && desc\) box\.append\(desc\);/, 'what a field is for under it');
+  assert.match(PAGE, /out\[f\.key\] = \(own\.find\(\(i\) => i\.tagName === 'SELECT' \|\| i\.checked\) \|\| \{\}\)\.value \|\| '';/, 'the list\'s pick is the answer');
   assert.match(PAGE, /const kind = AGENT === 'Codex' && \{ email: 'email', uri: 'url', date: 'date' \}\[f\.format\];/);
 });
 

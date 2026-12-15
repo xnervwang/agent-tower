@@ -21,7 +21,7 @@ test("an answered request cuts its strip at the row's own left padding on every 
   assert.match(rule, /--perm-in: 30px;/);
   assert.match(rule, /clip-path: polygon\(-50px -50px, calc\(var\(--perm-in\) - var\(--perm-gap\)\) -50px, calc\(var\(--perm-in\) - var\(--perm-gap\)\) calc\(100% \+ 50px\),\n\s*var\(--perm-in\) calc\(100% \+ 50px\), var\(--perm-in\) -50px,/);
   assert.doesNotMatch(rule, /30px - var\(--perm-gap\)/, 'no fixed 30px left in the cut');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.permission\.settled \{\n\s*--perm-in: 20px;\n\}/);
-  assert.match(CSS, /\nbody \.tl \{\n\s*padding: 5px 0 5px 20px;\n\}/, 'where those rows start; a Codex page\'s calls start at the edge (codex-timeline.css)');
-  assert.match(CSS, /body\.cx-tl #log \.permission\.settled \{\n\s*--perm-in: 0px;\n\}/);
+  assert.match(CSS, /\nbody \.permission\.settled \{\n\s*--perm-in: 20px;\n\}/);
+  assert.match(CSS, /\nbody \.tl \{\n\s*padding: 5px 0 5px 20px;\n\}/, 'where those rows start');
+  assert.doesNotMatch(CSS, /--perm-in: 0px;/, 'a Codex page\'s rows start where the others\' do');
 });
