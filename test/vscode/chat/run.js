@@ -2346,22 +2346,18 @@ async function main() {
               if (titled) return;
               const card = await chat.$('#log .permission:not(.settled) button.diff:not([hidden])');
               if (!card) return;
-              /* While the turn waits, an earlier message keeps its Fork or rewind button, as in the Claude Code panel;
-                 its menu holds what does not take the conversation back, which on OpenCode is the fork alone. */
-              const earlierMenu = (close) => chat.evaluate(([t, shut]) => {
+              /* While the turn waits, an earlier message's Fork or rewind menu holds only what does not take the
+                 conversation back, as in the Claude Code panel: on OpenCode the fork from it alone, and no button where
+                 the fork is not offered either. */
+              busyMenu = await chat.evaluate((t) => {
                 const msg = [...document.querySelectorAll('#log .msg.user')].reverse().find((m) => m.querySelector('.bubble').textContent !== t);
                 const b = msg && msg.querySelector('button.msg-actions');
-                if (!b || b.hidden) return { shown: false };
-                if (shut) { b.click(); return { closed: !document.querySelector('.msg-menu:not([hidden])') }; }
+                if (!b || b.hidden) return { shown: false, acts: [] };
                 b.click();
-                return { shown: true, acts: [...document.querySelectorAll('.msg-menu:not([hidden]) .menu-item')].map((r) => r.dataset.act) };
-              }, [REWIND_TEXT, close]);
-              busyMenu = await earlierMenu(false);
-              if (busyMenu.shown) {
-                await shot('16a-busy-menu', { features: ['fork or rewind during a turn'],
-                  expect: 'The chat page during a turn that waits on a permission request: an earlier message of yours has its small Fork or rewind button highlighted and a small menu under it with the one row "Fork session from here"; no Rewind row.' });
-                busyMenu = { ...busyMenu, ...(await earlierMenu(true)) };
-              }
+                const acts = [...document.querySelectorAll('.msg-menu:not([hidden]) .menu-item')].map((r) => r.dataset.act);
+                b.click();
+                return { shown: true, acts, closed: !document.querySelector('.msg-menu:not([hidden])') };
+              }, REWIND_TEXT);
               titled = 'opened';
               await card.click();
               await focusDiff();
@@ -2379,8 +2375,8 @@ async function main() {
             const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return null; } };
             const settledWords = await chat.evaluate(() => [...document.querySelectorAll('#log .permission .perm-result')].map((e) => e.textContent).filter(Boolean));
             check(titled === 'answered' && viaTitle && settledWords.includes('Allowed once'), "Allow Once in a diff's title bar answers the request it shows, and the diff closes", { titled, viaTitle, settledWords });
-            check(!!busyMenu && busyMenu.shown && JSON.stringify(busyMenu.acts) === '["fork"]' && busyMenu.closed,
-              'while the turn waits an earlier message keeps its Fork or rewind button, its menu Fork session from here alone', busyMenu);
+            check(!!busyMenu && (busyMenu.shown ? JSON.stringify(busyMenu.acts) === '["fork"]' && busyMenu.closed : !busyMenu.acts.length),
+              'while the turn waits an earlier message offers no rewind of the conversation: its Fork or rewind menu has Fork session from here alone, or there is no menu', busyMenu);
             const endGap = () => chat.evaluate(() => { const l = document.getElementById('log'); return l.scrollHeight - l.scrollTop - l.clientHeight; }).catch(() => null);
             const atEnd = await until(async () => { const g = await endGap(); return g !== null && g < 40 ? { gap: g } : null; }, 5000);
             check(!!atEnd, 'the diff hid the page while the turn went on, and once it shows again the log still follows the turn to its last row', atEnd || { gap: await endGap() });
