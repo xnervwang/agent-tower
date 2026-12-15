@@ -81,6 +81,15 @@ function processWrapper(vscode) {
   } catch (_) { return ''; }
 }
 
+/*
+ * Whether configuration change `e` may change how the program of a conversation starts and so signs in: Claude Code's
+ * process wrapper or the channels. A turn that ended for want of a sign-in says nothing of a program started after it.
+ */
+function launchAffected(e) {
+  if (!e || typeof e.affectsConfiguration !== 'function') return false;
+  return e.affectsConfiguration(`${OFFICIAL.section}.${OFFICIAL.wrapper}`) || e.affectsConfiguration(`${brand.prefix}.claude.channels`);
+}
+
 /* Whether claudeCode.disableLoginPrompt is on. */
 function loginPromptOff(vscode) {
   try { return vscode.workspace.getConfiguration(OFFICIAL.section).get(OFFICIAL.noLoginPrompt, false) === true; } catch (_) { return false; }
@@ -140,4 +149,4 @@ async function noteChoice(memo, id, value) {
   return true;
 }
 
-module.exports = { claudeSettings, onDidChangeSettings, noteChoice, affects, extensionPath, processWrapper, loginPromptOff, KEYS, OFFICIAL, MEMO, INITIAL_MODES, KEPT_MODES };
+module.exports = { claudeSettings, onDidChangeSettings, noteChoice, affects, extensionPath, processWrapper, loginPromptOff, launchAffected, KEYS, OFFICIAL, MEMO, INITIAL_MODES, KEPT_MODES };

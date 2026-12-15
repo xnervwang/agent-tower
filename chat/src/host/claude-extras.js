@@ -79,7 +79,7 @@ const path = require('path');
 const url = require('url');
 const noticeTime = require('../shared/notice-time');
 const { openPlan: openPlanText } = require('./codex-timeline');
-const { loginPromptOff } = require('./claude-settings');
+const { loginPromptOff, launchAffected } = require('./claude-settings');
 const page = require('../../media/claude-extras');
 
 const CHANGES_SCHEME = 'agenttowerchat-changes';
@@ -669,7 +669,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
      the program ended for want of one, until a turn ends without that error or a sign-in is found. */
   let signInShown = false;
   let signInFailed = false;
-  /* Never while claudeCode.disableLoginPrompt is on, as Claude Code's panel then never asks. */
+  /* Never while claudeCode.disableLoginPrompt is on, as Claude Code's panel then never asks. A change of the process
+     wrapper or of the channels clears a failed turn's part (claude-settings.js launchAffected). */
   function signInWanted() { return !loginPromptOff(vscode) && (signInFailed || signInMissing()); }
   function paintSignIn() {
     const want = signInWanted();
@@ -681,7 +682,15 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   let promptSub = null;
   function followAccount() {
     if (!promptSub && vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function') {
-      try { promptSub = vscode.workspace.onDidChangeConfiguration((ev) => { if (!disposed && ev && typeof ev.affectsConfiguration === 'function' && ev.affectsConfiguration('claudeCode.disableLoginPrompt')) paintSignIn(); }); } catch (_) { promptSub = null; }
+      try {
+        promptSub = vscode.workspace.onDidChangeConfiguration((ev) => {
+          if (disposed || !ev || typeof ev.affectsConfiguration !== 'function') return;
+          /* A turn that ended for want of a sign-in says nothing once the program is started otherwise. */
+          const launch = launchAffected(ev);
+          if (launch) signInFailed = false;
+          if (launch || ev.affectsConfiguration('claudeCode.disableLoginPrompt')) paintSignIn();
+        });
+      } catch (_) { promptSub = null; }
     }
     const e = eng();
     if (accountSub || !e || typeof e.onDidChangeAccountInfo !== 'function') return;

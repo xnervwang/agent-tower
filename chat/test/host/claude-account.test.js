@@ -229,3 +229,23 @@ test('while claudeCode.disableLoginPrompt is on the sign-in card does not show, 
   t.x.dispose();
   assert.equal(changes.size, 0, 'the page stops listening to the setting when it goes');
 });
+
+test('a change of Claude Code\'s process wrapper or of the channels takes away the card a turn left that ended for want of a sign-in', () => {
+  const t = extras({ accountInfo: () => ({ rows: [], links: [] }) });
+  const changes = new Set();
+  t.vscode.workspace.getConfiguration = () => ({ get: (k, d) => d, inspect: () => undefined });
+  t.vscode.workspace.onDidChangeConfiguration = (fn) => { changes.add(fn); return { dispose: () => changes.delete(fn) }; };
+  const change = (key) => { for (const fn of changes) fn({ affectsConfiguration: (k) => k === key }); };
+  t.x.onMessage({ type: 'claudeReady' });
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'Not logged in · Please run /login' } });
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true, failed: true });
+  change('editor.fontSize');
+  assert.equal(t.of('claudeSignIn').length, 1, 'another setting leaves it');
+  change('claudeCode.claudeProcessWrapper');
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: false }, 'the wrapper set takes it away, as the program will start otherwise');
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', error: { kind: 'auth', message: 'again' } });
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true, failed: true }, 'a turn that fails again under the new settings shows it again');
+  change('agentTower.chat.claude.channels');
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: false }, 'and so does a change of the channels');
+  t.x.dispose();
+});
