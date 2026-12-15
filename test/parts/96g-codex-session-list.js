@@ -95,7 +95,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   const listRead = (q) => !(q.params && q.params.itemsView === 'full');
   const env = { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_THREADS: file, FAKE_CODEX_LOG: logFile, CODEX_HOME: home };
   const logged = [];
-  const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1, log: (l) => logged.push(l) });
+  const engine = createEngine({ listReuseMs: 0,  channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1, log: (l) => logged.push(l) });
   const step = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name}: ${(e && e.stack) || e}`); } };
   const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
   try {
@@ -261,7 +261,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     fs.mkdirSync(blank, { recursive: true });
     /* Show Status gives each part 5 s, which a part that starts the app-server and reads every conversation then may
        pass on a busy machine; how long it takes is not what is looked at here, so the wait is the run's. */
-    const read = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { ...env, CODEX_HOME: blank } }], env: { ...process.env, CODEX_HOME: blank }, hostPid: 1,
+    const read = createEngine({ listReuseMs: 0,  channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { ...env, CODEX_HOME: blank } }], env: { ...process.env, CODEX_HOME: blank }, hostPid: 1,
       statusWaitMs: 120000 });
     try {
       const line = (await read.statusRows()).filter((l) => l.startsWith('Codex conversations'));
@@ -271,7 +271,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     if (!fs.existsSync(path.join(home, 'state_5.sqlite'))) return;
     if (!writeThreads(path.join(home, 'state_5.sqlite'), [{ id: GU, cwd: proj, source: '{"subagent":{"other":"guardian"}}' }, { id: SA, cwd: proj, source: '{"subagent":{"thread_spawn":{"parent_thread_id":"x"}}}' },
       { id: EX, cwd: proj, source: 'exec' }, { id: GR, cwd: proj, source: '{"subagent":"compact"}' }])) return;
-    const fresh = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1, statusWaitMs: 120000 });
+    const fresh = createEngine({ listReuseMs: 0,  channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1, statusWaitMs: 120000 });
     try {
       const line = (await fresh.statusRows()).filter((l) => l.startsWith('Codex conversations'));
       eq(line, [`Codex conversations in ${home}: 8 (4 user, 1 subagent, 1 guardian, 1 other, 1 background)`],

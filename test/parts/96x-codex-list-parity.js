@@ -95,7 +95,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const sent = (method) => requests().filter((q) => q.method === method).map((q) => q.params);
   const env = { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LP: file, FAKE_CODEX_LOG: logFile, CODEX_HOME: home };
   const lines = [];
-  const make = (more = {}) => createEngine({ log: (l) => lines.push(l), channels: () => [{ name: 'Test', program: process.execPath, args: [fakeServer], env }],
+  const make = (more = {}) => createEngine({ listReuseMs: 0,  log: (l) => lines.push(l), channels: () => [{ name: 'Test', program: process.execPath, args: [fakeServer], env }],
     env: { ...process.env, CODEX_HOME: home }, storageDir: path.join(top, 'store'), proc, hostPid: FP(10), listScanMs: 600000, watchMs: 600000, outsidePollMs: 100, leftRowMs: 100, ...more });
   const engine = make();
   const events = [];

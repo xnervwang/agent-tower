@@ -90,6 +90,12 @@ const APPROVAL_KEYS = Object.freeze(['approval_policy', 'sandbox_mode', 'approva
 /* How long a listing waits for the fields a part reads for a row it has not read before (a goal, say); what comes
    later reaches the list with the next onDidChangeSessions. */
 const ROW_FIELDS_WAIT_MS = 1500;
+/* Every window's session list and the conversation host's own parts ask for the list, often at once and many times a
+   second when several windows are open, and each listing is a few thread/list pages plus a read or two per row: listings
+   of the same folders asked for while one runs share it, and one that ended less than LIST_REUSE_MS ago is given again
+   while the engine has said nothing changed since (onDidChangeSessions). */
+const LIST_REUSE_MS = 3000;
+const LISTINGS_KEPT = 20;
 
 /* The codex program that Codex's VS Code extension ships under bin/<platform>/ in `extensionPath`. */
 function bundledCodex(extensionPath, { platform = process.platform, arch = process.arch } = {}) {
@@ -259,7 +265,71 @@ function createEngine(ctx = {}) {
     return out;
   };
 
-  const fireSessions = (ev) => { for (const fn of [...sessionListeners]) { try { fn(ev); } catch (e) { log(`session listener: ${e.message}`); } } };
+  /* Bumped by every change the engine tells of, so that a listing kept from before it is not given again. */
+  let listChanges = 0;
+  const fireSessions = (ev) => { listChanges++; for (const fn of [...sessionListeners]) { try { fn(ev); } catch (e) { log(`session listener: ${e.message}`); } } };
+  /* key -> { changes, running, rows, at, next }: the listing of those folders running or last ended (listShared). */
+  const listings = new Map();
+  const rowsCopy = (rows) => rows.map((r) => ({ ...r }));
+  async function listShared(opts, listNow) {
+    const key = JSON.stringify(opts || {});
+    const k = listings.get(key);
+    if (k && k.running) {
+      if (k.changes === listChanges) return rowsCopy(await k.running);
+      if (!k.next) k.next = k.running.catch(() => {}).then(() => { k.next = null; return listShared(opts, listNow); });
+      return k.next;
+    }
+    const reuseMs = Number.isFinite(ctx.listReuseMs) ? ctx.listReuseMs : LIST_REUSE_MS;
+    if (k && k.rows && k.changes === listChanges && Date.now() - k.at < reuseMs) return rowsCopy(k.rows);
+    const entry = { changes: listChanges, running: null, rows: null, at: 0, next: null };
+    entry.running = listNow(opts).then((rows) => { entry.rows = rows; entry.at = Date.now(); entry.running = null; return rows; },
+      (e) => { entry.running = null; if (listings.get(key) === entry) listings.delete(key); throw e; });
+    listings.delete(key);
+    listings.set(key, entry);
+    while (listings.size > LISTINGS_KEPT) listings.delete(listings.keys().next().value);
+    return rowsCopy(await entry.running);
+  }
+  /* One listing of the conversations of the window's folders opts.folders (listSessions gives it shared). */
+  async function listNow(opts = {}) {
+    const s = await server();
+    const part = features.find((f) => f && f.listing && typeof f.listing.rows === 'function');
+    if (!part) throw new EngineError('unsupported', 'The Codex engine has no session list part');
+    const rows = await part.listing.rows(s, opts);
+    const channel = pick().name;
+    /* A part's sessionInfo() may answer with a Promise, for a row whose fields it has to read first: the listing
+       waits for those a little (ROW_FIELDS_WAIT_MS) and goes on without the ones that take longer. */
+    const later = [];
+    const listed = rows.map(({ info, thread: t }) => {
+      noteModel(info.id, t && t.model);
+      /* One whose listed folder is gone may have gone on in another: its folder now, from the open conversation or
+         Codex's thread/read. */
+      const from = info.cwd;
+      if (folderGone(from)) {
+        const live = open.get(info.id);
+        const known = folderNow.get(String(info.id));
+        if (live && live.cwd) info.cwd = realPath(live.cwd);
+        else if (known && known.from === from) { if (known.cwd) info.cwd = known.cwd; }
+        else {
+          later.push(s.request('thread/read', { threadId: info.id, includeTurns: false }).then((r) => {
+            const cwd = r && r.thread && typeof r.thread.cwd === 'string' && r.thread.cwd ? realPath(r.thread.cwd) : '';
+            folderNow.set(String(info.id), { from, cwd });
+            if (cwd) info.cwd = cwd;
+          }, (e) => { folderNow.set(String(info.id), { from, cwd: '' }); log(`the folder of ${info.id}: ${e.message}`); }));
+        }
+      }
+      for (const more of each('sessionInfo', info, t)) {
+        if (more && typeof more.then === 'function') later.push(Promise.resolve(more).then((m) => Object.assign(info, m || {}), (e) => log(`sessionInfo: ${e.message}`)));
+        else Object.assign(info, more || {});
+      }
+      return info;
+    });
+    if (later.length) {
+      let timer = null;
+      await Promise.race([Promise.all(later), new Promise((r) => { timer = setTimeout(r, Number.isFinite(ctx.rowFieldsWaitMs) ? ctx.rowFieldsWaitMs : ROW_FIELDS_WAIT_MS); })]);
+      clearTimeout(timer);
+    }
+    return listed.map((info) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
+  }
 
   /*
    * The program a channel that names none starts (defaultProgram). On Windows a codex.cmd on PATH stands for the
@@ -796,46 +866,7 @@ function createEngine(ctx = {}) {
     },
     /* The conversations of the window's folders opts.folders, read by the session list's part of the engine
        (src/engines/codex/session-list.js), each with the fields the other parts add and the channel it last ran on. */
-    async listSessions(opts = {}) {
-      const s = await server();
-      const part = features.find((f) => f && f.listing && typeof f.listing.rows === 'function');
-      if (!part) throw new EngineError('unsupported', 'The Codex engine has no session list part');
-      const rows = await part.listing.rows(s, opts);
-      const channel = pick().name;
-      /* A part's sessionInfo() may answer with a Promise, for a row whose fields it has to read first: the listing
-         waits for those a little (ROW_FIELDS_WAIT_MS) and goes on without the ones that take longer. */
-      const later = [];
-      const listed = rows.map(({ info, thread: t }) => {
-        noteModel(info.id, t && t.model);
-        /* One whose listed folder is gone may have gone on in another: its folder now, from the open conversation or
-           Codex's thread/read. */
-        const from = info.cwd;
-        if (folderGone(from)) {
-          const live = open.get(info.id);
-          const known = folderNow.get(String(info.id));
-          if (live && live.cwd) info.cwd = realPath(live.cwd);
-          else if (known && known.from === from) { if (known.cwd) info.cwd = known.cwd; }
-          else {
-            later.push(s.request('thread/read', { threadId: info.id, includeTurns: false }).then((r) => {
-              const cwd = r && r.thread && typeof r.thread.cwd === 'string' && r.thread.cwd ? realPath(r.thread.cwd) : '';
-              folderNow.set(String(info.id), { from, cwd });
-              if (cwd) info.cwd = cwd;
-            }, (e) => { folderNow.set(String(info.id), { from, cwd: '' }); log(`the folder of ${info.id}: ${e.message}`); }));
-          }
-        }
-        for (const more of each('sessionInfo', info, t)) {
-          if (more && typeof more.then === 'function') later.push(Promise.resolve(more).then((m) => Object.assign(info, m || {}), (e) => log(`sessionInfo: ${e.message}`)));
-          else Object.assign(info, more || {});
-        }
-        return info;
-      });
-      if (later.length) {
-        let timer = null;
-        await Promise.race([Promise.all(later), new Promise((r) => { timer = setTimeout(r, Number.isFinite(ctx.rowFieldsWaitMs) ? ctx.rowFieldsWaitMs : ROW_FIELDS_WAIT_MS); })]);
-        clearTimeout(timer);
-      }
-      return listed.map((info) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
-    },
+    listSessions(opts = {}) { return listShared(opts, listNow); },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
     /* With no folder, as when the window has none open, the conversation is one whose messages are refused, as Codex's
        panel refuses them ("Please open a folder or workspace to continue"), and no thread is started for it: Codex
