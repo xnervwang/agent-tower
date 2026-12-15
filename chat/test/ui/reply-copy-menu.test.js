@@ -44,7 +44,7 @@ test('the conversation as Markdown: your messages and the replies under who wrot
 test('the menu offers the reply as Markdown or plain text, the conversation, and the folder only when there is one', () => {
   assert.deepEqual(P.copyMenuRows(true).map((r) => r.id), ['reply-md', 'reply-text', 'conv-md', 'cwd']);
   assert.deepEqual(P.copyMenuRows(false).map((r) => r.label), ['Copy as Markdown', 'Copy as plain text', 'Copy conversation as Markdown']);
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s*host\.moreBtn = actButton\('reply-more', 'ellipsis', 'More actions'\);[\s\S]{0,200}?host\.acts\.append\(host\.moreBtn\);\n\s*\} else \{/,
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s*host\.moreBtn = actButton\('reply-more', 'ellipsis', 'More actions'\);[\s\S]{0,200}?host\.acts\.append\(host\.moreBtn\);\n[^}]*\} else \{/,
     'only a Codex conversation\'s reply has the … button');
   assert.match(PAGE, /if \(act\.classList\.contains\('reply-more'\)\) \{\n\s*if \(copyMenu && !copyMenu\.hidden && copyMenu\.btn === act\) closeCopyMenu\(\);\n\s*else openCopyMenu\(entry, act\);/);
   assert.match(PAGE, /copyMenu\.replaceChildren\(\.\.\.P\.copyMenuRows\(caps\.cwd === true, hooked\)/);

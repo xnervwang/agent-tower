@@ -129,8 +129,10 @@ test('a reply gets no Fork from here while a turn runs, or where its agent canno
   assert.equal(X.replyForks(null, { idle: true, before: true, whole: true }).size, 0);
 });
 
-test("the button sits after Copy and Bookmark, and a click forks the whole conversation or before the next message", () => {
-  assert.match(fn('replyActions'), /host\.acts\.append\(host\.copyBtn\);\n[\s\S]{0,700}?host\.acts\.append\(host\.markBtn\);\n {6}\}\n {6}addBranchButton\(host\);/);
+test("a Codex reply's button sits after Copy and …, and a click forks the whole conversation or before the next message", () => {
+  const acts = fn('replyActions');
+  assert.match(acts, /host\.acts\.append\(host\.moreBtn\);\n {8}addBranchButton\(host\);\n {6}\} else \{/, 'on a Codex page only');
+  assert.equal((acts.match(/addBranchButton\(host\)/g) || []).length, 1, "a Claude Code or OpenCode reply has no fork button: those pages fork from your messages, as the Claude Code panel does");
   const add = fn('addBranchButton');
   assert.match(add, /actButton\('reply-branch', 'repo-forked', X\.BRANCH_TITLE\)/, 'the icon of Fork from here on your messages');
   assert.match(add, /hidden = true/);

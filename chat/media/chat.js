@@ -4704,18 +4704,19 @@
       host.acts = el('div', 'reply-acts');
       host.copyBtn = actButton('reply-copy', 'copy', REPLY_COPY);
       host.acts.append(host.copyBtn);
-      /* A Codex conversation's replies have Codex's … menu. Its list has no bookmarks, as Codex Plus's has none, so they
-         have no Bookmark; the others have Copy and Bookmark, as the Claude Code panel's. */
+      /* A Codex conversation's replies have Codex's … menu and Branch in new chat. Its list has no bookmarks, as Codex
+         Plus's has none, so they have no Bookmark; the others have Copy and Bookmark only, as the Claude Code panel's,
+         and fork from your messages. */
       if (AGENT === 'Codex') {
         host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
         host.moreBtn.setAttribute('aria-haspopup', 'menu');
         host.moreBtn.setAttribute('aria-expanded', 'false');
         host.acts.append(host.moreBtn);
+        addBranchButton(host);
       } else {
         host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
         host.acts.append(host.markBtn);
       }
-      addBranchButton(host);
       host.el.appendChild(host.acts);
     }
     if (host.markBtn) paintMark(host);
@@ -4791,10 +4792,10 @@
     if (copyMenu && !copyMenu.hidden && !copyMenu.contains(e.target) && e.target !== copyMenu.btn && !(copyMenu.btn && copyMenu.btn.contains(e.target))) closeCopyMenu();
   }, true);
 
-  /* Fork from here under a reply, as the Codex page's Branch in new chat: a new conversation with everything up to the
-     reply. Under the latest reply that is the whole conversation (/fork); under an earlier one it is the conversation
-     before the next message of yours, with the message box left empty. Shown while the conversation is idle and its
-     agent can make that copy (X.replyForks). */
+  /* Branch in new chat under a Codex conversation's reply: a new conversation with everything up to the reply, through
+     the reply's turn (T.branchTurns). Where its agent cannot branch a turn, Fork from here: under the latest reply the
+     whole conversation (/fork), under an earlier one the conversation before the next message of yours, with the
+     message box left empty (X.replyForks). Shown while the conversation is idle and the copy can be made. */
   function addBranchButton(host) {
     host.branchBtn = actButton('reply-branch', 'repo-forked', X.BRANCH_TITLE);
     host.branchBtn.hidden = true;
