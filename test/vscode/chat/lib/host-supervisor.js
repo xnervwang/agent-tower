@@ -9,8 +9,8 @@
  * step turns it on and reloads. A stand-in for Claude Code Plus's source is registered as lib/messages.js registers it:
  * its conversation "Fleet lead" supervises this extension's conversations. Fleet lead sends a conversation in the host a
  * message by writing a request into Agent Tower's request folder, the way the shared messaging.py does. The page draws
- * it as its supervisor's, not as another conversation's: the purple bar and round mark, and beside the name that it is
- * the supervisor's and not the user's. The setting goes back off.
+ * it as its supervisor's, not as another conversation's: its round mark in the supervisor's purple rather than grey, and
+ * beside the name that it is the supervisor's and not the user's. The setting goes back off.
  */
 const fs = require('fs');
 const path = require('path');
@@ -23,7 +23,7 @@ const CC = '7a1d0c2e-3333-4a8b-9c41-2a6d8e0f1b03';
 const LEAD = '7a1d0c2e-4444-4a8b-9c41-2a6d8e0f1b04';
 const CX = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a62';
 const WORDS = 'Hold the merge until the nightly run is green.';
-/* The supervisor's purple (chat.css .peer-sup) in a dark theme. */
+/* The supervisor's purple (chat.css .peer-sup) in a dark theme; another conversation's mark with no title colour is grey. */
 const PURPLE = 'rgb(192, 132, 252)';
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, front, folder, home, standIns } */
@@ -75,20 +75,20 @@ async function run(t) {
     const row = () => f.evaluate((words) => {
       const m = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].find((x) => ((x.querySelector('.bubble') || {}).textContent || '') === words);
       if (!m) return null;
-      const box = m.querySelector('.user-box'), mark = m.querySelector('.peer-mark'), tag = m.querySelector('.peer-tag'), name = m.querySelector('a.peer-name');
+      const mark = m.querySelector('.peer-mark'), tag = m.querySelector('.peer-tag'), name = m.querySelector('a.peer-name');
       return { classes: m.className, peer: m.classList.contains('peer'), sup: m.classList.contains('peer-sup'), name: name ? name.textContent : '',
         source: name ? name.dataset.source : '', session: name ? name.dataset.session : '', tag: tag && !tag.hidden ? tag.textContent : '',
-        mark: mark ? getComputedStyle(mark).backgroundColor : '', bar: box ? getComputedStyle(box).borderLeftColor : '', status: document.body.dataset.status };
+        mark: mark ? getComputedStyle(mark).backgroundColor : '', status: document.body.dataset.status };
     }, WORDS);
     const drawn = await until(async () => { const r = await row(); return r && r.status === 'idle' ? r : null; }, 30000) || await row();
     check(!!drawn && drawn.peer && drawn.sup && drawn.name === 'Fleet lead' && drawn.source === 'claude-code' && drawn.session === LEAD,
       "in the host the conversation's page takes the message as its supervisor's, not another conversation's (the row's classes have peer-sup)", drawn);
-    check(!!drawn && drawn.bar === PURPLE && drawn.mark === PURPLE && drawn.tag === 'supervisor · not from you',
-      "its bar and round mark are the supervisor's purple, and beside its name it says it is the supervisor's and not from the user", drawn);
+    check(!!drawn && drawn.mark === PURPLE && drawn.tag === 'supervisor · not from you',
+      "its round mark is the supervisor's purple, and beside its name it says it is the supervisor's and not from the user", drawn);
     await f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
     await page.mouse.move(2, 450);
     await shot('hs1-host-supervisor-message', { part: EDITOR, features: ['message from another conversation', 'background conversations'],
-      expect: 'A chat tab of a conversation that runs in the conversation host: the user\'s own "Reply with only the word ready." in a box with a blue bar and its reply "ready", then Fleet lead\'s message "Hold the merge until the nightly run is green." drawn as the supervisor\'s: a small round purple mark with "F" at its left, over the words the name "Fleet lead" in the link colour and "supervisor · not from you" beside it, and the words in a grey bubble whose left bar is purple, not grey.' });
+      expect: 'A chat tab of a conversation that runs in the conversation host: the user\'s own "Reply with only the word ready." in a box with a blue bar and its reply "ready", then Fleet lead\'s message "Hold the merge until the nightly run is green." drawn as the supervisor\'s: a small round purple mark with "F" at its left, over the words the name "Fleet lead" in the link colour, "supervisor · not from you" and the time beside it, and the words in a grey bubble; the mark is purple, not the grey of another conversation\'s with no title colour.' });
     await call(DISPOSE);
   });
   await done();
