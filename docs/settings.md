@@ -136,7 +136,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Codex Conversation** | yes | The button with the Codex mark in an editor's title bar, once Codex's program has been found | [Chat pages](chat.md#commands) |
-| **New Codex Conversation in the Sidebar** | yes | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Chat pages](chat.md#commands) |
+| **New Chat in ChatGPT Sidebar** | yes | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Chat pages](chat.md#commands) |
 | **Open Codex** | yes | | [Chat pages](chat.md#commands) |
 | **Open Codex Sidebar** | no | The button with the Codex mark in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
 | **Add File to Conversation** | no | A file tab's right-click menu | [Chat pages](chat.md#commands) |

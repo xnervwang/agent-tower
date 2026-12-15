@@ -119,12 +119,18 @@
  *                              opening window's, are where Codex's goes on when the folder it was recorded in is gone
  *                              (src/engines/codex/missing-cwd.js), also for one already open; the others ignore them.
  *                              Codex's opens without waiting for model/list, and its conversation sends 'options' again,
- *                              with the model's efforts, once the models are listed.
+ *                              with the model's efforts, once the models are listed; the chat pages' host opens it in a
+ *                              tab or the sidebar without waiting for the window's list of models either, as Codex's page
+ *                              does (chat/index.js makeConversation).
  *   runningElsewhere(id)       Promise of '' or a short phrase naming where the conversation runs now, such as "Claude
  *                              Code's panel"; the router then does not open it, so that one conversation is never
  *                              driven by two programs at once
  *   listModels()               Promise<ModelInfo[]>. For Claude Code and Codex, `providerId` is the engine's id and `id`
- *                              `<engine id>/<model>`; OpenCode's ids are its own `<provider>/<model>`.
+ *                              `<engine id>/<model>`; OpenCode's ids are its own `<provider>/<model>`. Codex's, and
+ *                              everything else of Codex's that reads its models (defaultModel, defaultChoice,
+ *                              newConversationModel, serviceTiers, persistentModels, modelUpgrade), share one model/list
+ *                              of the app-server while it is under way, with its answer or its failure; the next ask
+ *                              after it settled sends another (src/engines/codex/model-catalog.js).
  *   defaultModel()             optional: Promise of the model new conversations get, or null for the program's own
  *   defaultChoice(), newConversationModel({ cwd?, model? })   optional (Codex, src/engines/codex/page-info.js, among its
  *                              remoteCalls): the model model/list marks as its default with its default effort, as

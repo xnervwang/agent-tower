@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Codex's commands, keys and settings around its panel (src/host/codex-cmds.js), as Codex's own extension has them:
- * New Codex Conversation in the Sidebar, Open Codex and Open Codex Sidebar by agentTower.chat.tabBarButton, Ctrl+N in a
+ * New Chat in ChatGPT Sidebar, Open Codex and Open Codex Sidebar by agentTower.chat.tabBarButton, Ctrl+N in a
  * Codex tab's message box, Add File to Conversation on a file tab, Implement with Codex over TODO comments, the three
  * Enter behaviors, openOnStartup, the chat tabs reopened after VS Code dropped them, Persistent mode's Sleeping and the
  * sidebar's home page; and the package.json entries that hold them.
@@ -168,7 +168,7 @@ test('Implement with Codex in a workspace of several folders starts in the folde
   c.dispose();
 });
 
-test('New Codex Conversation in the Sidebar, Open Codex by the tab bar setting, and Open Codex Sidebar', async () => {
+test('New Chat in ChatGPT Sidebar, Open Codex by the tab bar setting, and Open Codex Sidebar', async () => {
   const { c, st, made, shown, sidebar, engines } = make();
   assert.equal(await st.commands['agentTower.chat.newCodexConversationInSidebar'](), true);
   assert.deepEqual(made.pop(), { engine: 'codex', where: 'sidebar' });
@@ -446,7 +446,7 @@ test('chat.js uses the page\'s part only on a Codex page: Enter, the reverse key
 test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the settings and the .rules language', () => {
   const c = PKG.contributes;
   const command = (id) => c.commands.find((x) => x.command === id);
-  for (const [id, title] of [['agentTower.chat.newCodexConversationInSidebar', 'New Codex Conversation in the Sidebar'], ['agentTower.chat.openCodex', 'Open Codex'],
+  for (const [id, title] of [['agentTower.chat.newCodexConversationInSidebar', 'New Chat in ChatGPT Sidebar'], ['agentTower.chat.openCodex', 'Open Codex'],
     ['agentTower.chat.openCodexSidebar', 'Open Codex Sidebar'], ['agentTower.chat.addFileToConversation', 'Add File to Conversation'], ['agentTower.chat.implementTodo', 'Implement with Codex']]) {
     assert.equal(command(id) && command(id).title, title, id);
   }
