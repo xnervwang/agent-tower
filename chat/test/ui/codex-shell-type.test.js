@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * A Codex command's card writes the line it ran and what it printed a pixel under the page's type, 12px at VS Code's
- * 13px, as Codex's Shell card does; every other card keeps the page's small type.
+ * A Codex command's card writes the line it ran and what it printed in the page's small type, as every other card does
+ * and as the Claude Code panel's new look writes a Bash card.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,7 +14,7 @@ const path = require('path');
 
 const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
 
-test("a Codex command's card is a pixel under the page's type", () => {
-  assert.match(CSS, /body\.cx-tl #log \.tool\.cx-shell \.tool-row pre \{\n\s*font-size: calc\(var\(--vscode-font-size, 13px\) - 1px\);\n\}/);
-  assert.match(CSS, /\.tool-row pre, \.perm-detail \{[^}]*font-size: var\(--small\);/, 'the other cards keep the small type');
+test("a Codex command's card is in the page's small type, as the other cards are", () => {
+  assert.ok(!CSS.includes('.tool.cx-shell'), 'no type of its own');
+  assert.match(CSS, /\.tool-row pre, \.perm-detail \{[^}]*font-size: var\(--small\);/, 'the small type of every card');
 });

@@ -231,17 +231,3 @@ test("a file change's request lists each file as Codex's page does, its folder g
   assert.match(CSS, /\.cx-req-files \{\n  display: flex;\n  flex-direction: column;\n  max-height: 200px;/);
 });
 
-test("a command run again after it was asked about is not a run of it, its request's mark of it standing once the request is answered, as on Codex's page", () => {
-  const start = { type: 'turnStart', turnId: 't', at: 1 };
-  const echo = (id, at) => ({ type: 'toolCall', id, name: 'shell', input: { command: "/bin/bash -lc 'echo same'", commandActions: [{ type: 'unknown', command: 'echo same' }] }, at });
-  const ok = (id, at) => ({ type: 'toolResult', id, content: 'same', isError: false, display: { exitCode: 0 }, at });
-  const evs = [start, echo('c1', 2), ok('c1', 3), echo('c2', 4), { type: 'permission', requestId: 'r1', toolId: 'c2', request: { tool: 'shell', heading: 'Terminal', title: 'x?' }, at: 5 },
-    { type: 'permissionSettled', requestId: 'r1', decision: 'allowOnce' }, ok('c2', 6)];
-  const items = itemsOf(evs);
-  const second = items.find((it) => it.kind === 'tool' && it.toolId === 'c2');
-  assert.equal(second.permissionItem, null, "answered, the call's own mark is gone");
-  assert.ok(items.find((it) => it.kind === 'permission').toolItem === second.id, "the request's stays");
-  assert.deepEqual(CT.repeatRuns(items), [], 'so the two are no run');
-  const plain = itemsOf([start, echo('c1', 2), ok('c1', 3), echo('c2', 4), ok('c2', 6)]);
-  assert.deepEqual(CT.repeatRuns(plain).map((r) => `${r.label} · ${r.count} ${r.unit}`), ['echo same · 2 runs'], 'two not asked about are');
-});

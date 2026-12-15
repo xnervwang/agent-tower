@@ -20,16 +20,6 @@
     return on ? 'Stop wrapping: scroll long lines sideways' : 'Wrap long lines to the width of the panel';
   }
 
-  /* The names Codex's page heads a code block with, by the language its fence names, and the other names it takes. */
-  const LANG_NAMES = Object.freeze({ arduino: 'Arduino', bash: 'Bash', c: 'C', cpp: 'C++', csharp: 'C#', css: 'CSS', diff: 'Diff', go: 'Go',
-    graphql: 'GraphQL', http: 'HTTP', ini: 'INI', java: 'Java', javascript: 'JavaScript', json: 'JSON', kotlin: 'Kotlin', latex: 'LaTeX',
-    less: 'Less', lua: 'Lua', makefile: 'Makefile', markdown: 'Markdown', mermaid: 'Mermaid', objectivec: 'Objective-C', perl: 'Perl',
-    php: 'PHP', 'php-template': 'PHP template', plaintext: 'Plain text', python: 'Python', 'python-repl': 'Python REPL', r: 'R', ruby: 'Ruby',
-    rust: 'Rust', scss: 'SCSS', shell: 'Shell', sql: 'SQL', swift: 'Swift', tsrx: 'TSRX', typescript: 'TypeScript', vbnet: 'Visual Basic .NET',
-    wasm: 'WebAssembly', xml: 'XML', yaml: 'YAML' });
-  const LANG_ALSO = Object.freeze({ 'c#': 'csharp', 'c++': 'cpp', cs: 'csharp', gql: 'graphql', html: 'xml', js: 'javascript', jsx: 'javascript',
-    math: 'latex', md: 'markdown', objc: 'objectivec', patch: 'diff', py: 'python', rb: 'ruby', rs: 'rust', sh: 'bash', tex: 'latex',
-    text: 'plaintext', ts: 'typescript', tsx: 'typescript', vb: 'vbnet', yml: 'yaml', zsh: 'bash' });
   /* The names the Claude Code panel's new look heads a code block with, each followed by the other ids a fence may
      give for it. */
   const PANEL_LANGS = new Map(['Bash', 'Batch bat cmd', 'C h', 'C# cs csharp', 'C++ cc cpp hpp', 'Clojure', 'CMake', 'CSS', 'CSV',
@@ -39,17 +29,11 @@
     'R', 'Ruby rb', 'Rust rs', 'Scala', 'SCSS', 'Shell console fish sh shell-session shellscript terminal zsh', 'SQL mysql postgres postgresql',
     'Svelte', 'SVG', 'Swift', 'Text log output plaintext txt', 'TOML', 'TSX', 'TypeScript cts mts ts', 'Vue', 'XML', 'YAML yml', 'Zig']
     .flatMap((e) => { const [name, ...also] = e.split(' '); return [name.toLowerCase(), ...also].map((k) => [k, name]); }));
-  /* What heads a code block whose fence names language `id` ('' for none) and that holds `code`. On Codex's page
-     (`codex`) that language's name, the id as it is for one it has no name for, and Plain text for none. Elsewhere,
-     as the Claude Code panel's new look heads it, the language's name, Code for one it has no name for and Text for
-     none; nothing for a block of one line, nor for a Text block whose first line has 14 plain characters or fewer. */
-  function codeLangName(id, codex = false, code = '') {
-    const raw = String(id || '');
-    const key = raw.trim().toLowerCase();
-    if (codex) {
-      if (!key) return LANG_NAMES.plaintext;
-      return LANG_NAMES[LANG_ALSO[key] || key] || raw;
-    }
+  /* What heads a code block whose fence names language `id` ('' for none) and that holds `code`, as the Claude Code
+     panel's new look heads it: the language's name, Code for one it has no name for and Text for none; nothing for a
+     block of one line, nor for a Text block whose first line has 14 plain characters or fewer. */
+  function codeLangName(id, code = '') {
+    const key = String(id || '').trim().toLowerCase();
     const text = String(code || '');
     if (!text.trimEnd().includes('\n')) return '';
     const name = PANEL_LANGS.get(key || 'text') || 'Code';

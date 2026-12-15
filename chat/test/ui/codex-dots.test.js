@@ -110,14 +110,14 @@ test('the mark is a span holding a 16-unit drawing at the dot\'s size, filled wi
   assert.equal(ids(svg).filter((id) => ids(other).includes(id)).length, 0);
 });
 
-test('the page draws it in the sub-agent\'s head and on its line, and not on its agent map card', () => {
+test('the page draws it in the sub-agent\'s head and on the button of its row that opens it, and not on its agent map card', () => {
   const panel = read('src', 'ui', 'chat-panel.js');
   assert.ok(panel.indexOf("media('codex-dots.js')") > 0 && panel.indexOf("media('codex-dots.js')") < panel.indexOf("media('codex-chrome.js')"), 'the page loads it before codex-chrome.js');
-  assert.match(read('media', 'codex-timeline.js'), /entry\.cxChildIcon\.append\(message \? icon\('comment'\) : D && c\.childId \? D\.dotEl\(document, c\.childId, 14\) : icon\('hubot'\)\);/, 'the line of the conversation that started it');
+  assert.match(read('media', 'codex-timeline.js'), /b\.replaceChildren\(D && c\.childId \? D\.dotEl\(document, c\.childId, 12\) : icon\('link-external'\)\);/, 'the row in the conversation that started it');
   assert.ok(!/CodexDots|cx-dot/.test(read('media', 'chat.js')), 'the agent map draws no dot');
 });
 
-test('outlined in white, on a dark theme in its family\'s dark tone; 4px before the name in the head, in the middle of the line\'s icon box', () => {
+test('outlined in white, on a dark theme in its family\'s dark tone; 4px before the name in the head', () => {
   const css = read('media', 'codex-chrome.css');
   const rule = (sel) => { const m = new RegExp(`(^|\\n)${sel.replace(/[.*+?^${}()|[\]\\>]/g, '\\$&')} \\{([^}]*)\\}`).exec(css); return m ? m[2] : null; };
   assert.match(rule('.cx-dot'), /--cx-dot-line: #fff;/);
@@ -126,5 +126,4 @@ test('outlined in white, on a dark theme in its family\'s dark tone; 4px before 
   assert.match(rule('.cx-dot > svg'), /stroke: var\(--cx-dot-line\);/);
   assert.match(rule('body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-light) .cx-dot'), /--cx-dot-line: var\(--cx-dot-ring\);/);
   assert.match(rule('.cx-head-title .cx-dot'), /margin: 0;/, 'Codex\'s head: the title\'s 4px gap to the name, the middles level in its row');
-  assert.match(rule('.cx-row-icon > .cx-dot'), /margin: 0 1px;/, 'Codex\'s line: the 14px mark in the middle of the 16px icon box');
 });

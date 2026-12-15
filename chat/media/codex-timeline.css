@@ -16,11 +16,6 @@ body.cx-tl #log .plan-card > .meta {
 body.cx-tl #log details.other-raw {
   display: none;
 }
-.cx-after {
-  flex: none;
-  color: var(--muted);
-  white-space: nowrap;
-}
 /* The icon before a row, as Codex's page draws it: in the middle of a 16px cell, 8px before the words (the 6px gap of
    the rows and lines, and 2px more). */
 .cx-row-icon {
@@ -36,36 +31,10 @@ body.cx-tl #log details.other-raw {
 .cx-row-icon .codicon {
   font-size: 14px;
 }
-/* The icon of images looked at, which this page draws itself (codex-timeline.js PHOTOS), filling the icon's cell as
-   Codex's page draws it. */
-.cx-photos {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-}
-.cx-photos > svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
 /* A row or line Codex's page draws without an icon starts its words where the icon would stand. */
 .cx-row-icon[hidden] {
   display: none;
 }
-/* A running line's icon that gives way fades out over the one taking its place (codex-timeline.js markIt). */
-.cx-group-line > .cx-row-icon {
-  position: relative;
-}
-.cx-row-icon > .cx-icon-out {
-  position: absolute;
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  body:not(.vscode-reduce-motion) .cx-icon-out {
-    animation: cx-release 0.2s ease-out both;
-  }
-}
-
 /* The images a turn looked at are one gallery, as Codex's page shows them under "Viewed N images": 12px under it, side
    by side under a line down their left, 4px apart, each at most 80px high with round corners, scrolling sideways when
    they do not fit; a click on the row folds them. The other images' rows are put away, their images in the gallery. */
@@ -267,8 +236,8 @@ body.cx-tl #log .cx-num .cx-place {
   0% { opacity: 0; }
 }
 
-/* A running line's words shimmer, as Codex's page has a running group's line (and a command running by itself, which
-   heads a group of its own there): at once and then every 3 s a light band passes over them from left to right in 1 s,
+/* The words of what runs shimmer, as Codex's page has them (a compaction, a question waiting, an automatic review):
+   at once and then every 3 s a light band passes over them from left to right in 1 s,
    in 48 steps, the words grey under it and whiter where it is. The band is 0.5 of the words' width, whitest over its
    middle tenth, and passes from wholly before them to wholly after; the light is Codex's (white at 75%). Not where
    motion is reduced, whether by the system or by VS Code's own setting. */
@@ -290,180 +259,21 @@ body.cx-tl #log .cx-num .cx-place {
   }
   body:not(.vscode-reduce-motion) .cx-line-label.cx-shimmer,
   body:not(.vscode-reduce-motion) .cx-shimmer .tool-name,
-  body:not(.vscode-reduce-motion) .cx-shimmer .tool-summary,
-  body:not(.vscode-reduce-motion) .cx-shimmer .cx-after {
+  body:not(.vscode-reduce-motion) .cx-shimmer .tool-summary {
     color: transparent !important;
   }
 }
 
-/* A line's words sit in a slot that can hold, under them, the words they replace (codex-timeline.js handoff): the
-   words going fade out in 0.2 s while the new ones come in from the left behind a window whose right edge is soft,
-   over 1 s, done at 74% of it; a line with an icon has it fade in, its words moving right by the icon's room. As
-   Codex's page has them; where motion is reduced, the words change at once. */
-.cx-slot {
-  display: grid;
-  grid-template-columns: minmax(0, auto);
-  min-width: 0;
-  overflow: hidden;
-}
-.cx-slot > .cx-outgoing,
-.cx-slot > .cx-view {
-  grid-area: 1 / 1;
-  min-width: 0;
-}
-.cx-view {
-  display: grid;
-  grid-template-columns: minmax(0, auto);
-}
-.cx-outgoing {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  pointer-events: none;
-}
-.cx-outgoing[hidden] {
-  display: none;
-}
-@keyframes cx-release {
-  to { opacity: 0; }
-}
-@keyframes cx-receive {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes cx-reveal {
-  0% { transform: translateX(var(--cx-handoff)); }
-  74%, 100% { transform: translateX(0); }
-}
-@keyframes cx-make-room {
-  from { transform: translateX(-24px); }
-  to { transform: translateX(0); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  body:not(.vscode-reduce-motion) .cx-handoff > .cx-outgoing {
-    animation: cx-release 0.2s ease-out both;
-  }
-  body:not(.vscode-reduce-motion) .cx-handoff > .cx-view {
-    --cx-handoff: -108%;
-    margin-right: -1em;
-    overflow: hidden;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1em), #0000);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 1em), #0000);
-    animation: cx-reveal 1s linear both;
-  }
-  body:not(.vscode-reduce-motion) .cx-handoff > .cx-view > .cx-line-label {
-    --cx-handoff: 108%;
-    border-right: 1em solid #0000;
-    animation: cx-reveal 1s linear both;
-  }
-  /* Shimmering words that come in have the band pass over them meanwhile, from the handoff's start. */
-  body:not(.vscode-reduce-motion) .cx-handoff > .cx-view > .cx-line-label.cx-shimmer {
-    animation: cx-reveal 1s linear both, cx-sweep 3s steps(48, end) infinite;
-  }
-  body:not(.vscode-reduce-motion) .cx-receive {
-    animation: cx-receive 0.2s ease-out both;
-  }
-  body:not(.vscode-reduce-motion) .cx-make-room {
-    animation: cx-make-room 0.2s ease-out both;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cx-outgoing {
-    visibility: hidden;
-  }
-}
-body.vscode-reduce-motion .cx-outgoing {
-  visibility: hidden;
-}
-/* A command Codex read as doing several things is a row for each, the ones beyond chat.js's own row lines of this
-   page's with nothing to open, laid out as a call's row. */
-.cx-part-head {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
-
-/* The lines over a turn's work, a group of calls and a run of MCP calls: grey words with a chevron, a click opens and
-   folds what they hold. */
-.cx-work-line,
-.cx-group-line,
-.cx-rep-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 6px 0;
-  color: var(--muted);
-  cursor: pointer;
-  user-select: none;
-}
-.cx-work-line:hover,
-.cx-group-line:hover,
-.cx-rep-line:hover {
-  color: var(--vscode-foreground);
-}
-.cx-work-line:focus-visible,
-.cx-group-line:focus-visible,
-.cx-rep-line:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: -1px;
-  border-radius: 6px;
-}
+/* The words of a line of Codex's own in the log (a request answered, a form waiting), cut short at its end. */
 .cx-line-label {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.cx-work-line .chev::before,
-.cx-group-line .chev::before,
-.cx-rep-line .chev::before {
-  font-family: codicon;
-  font-size: 12px;
-  content: '\eab6';
-}
-.cx-work-line.open .chev::before,
-.cx-group-line.open .chev::before,
-.cx-rep-line.open .chev::before {
-  content: '\eab4';
-}
-.cx-group-line:not(:hover):not(.open) .chev::before {
-  opacity: 0;
-}
-.cx-work-denied {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-}
-.cx-work-denied[hidden] {
-  display: none;
-}
-.cx-rep-count {
-  flex: none;
-  color: var(--muted);
-}
-/* The rows a group holds go in under its line, with a line down their left side, as Codex's page indents them. */
-body.cx-tl #log .cx-in-group,
-body.cx-tl #log .cx-rep-line {
-  margin-left: 7px;
-  padding-left: 16px;
-  border-left: 1px solid var(--line);
-}
-.cx-work-out,
-.cx-group-out,
-.cx-rep-out {
-  display: none !important;
-}
-/* Rows Codex's page does not draw: a plan update, and a reasoning summary other than the one a running turn is on. */
+/* Rows Codex's page does not draw: a sleep, the call of a form that waits, and the rows of a turn that ended quietly. */
 body.cx-tl #log .cx-unshown {
   display: none !important;
-}
-/* Focus view folds the turns its own way. */
-body.focus-view .cx-work-line {
-  display: none;
 }
 
 /* The time under a turn's reply, after its buttons, while the pointer is over the reply. */
@@ -1795,29 +1605,6 @@ body.cx-tl.cx-prose #log .plan-card .code {
   display: none;
 }
 
-/* A file's name in a row as Codex's page links it (codex-timeline.js linkEl): grey, a fine dotted line under it, the
-   text's colour under the pointer or with the focus; the row's own words keep their colour meanwhile. Its tip is the
-   file's path in the editor's font, centred over it. */
-body.cx-tl #log .cx-file-link {
-  color: var(--muted);
-  text-decoration-line: underline;
-  text-decoration-style: dotted;
-  text-decoration-thickness: 0.5px;
-  text-underline-offset: 2px;
-  cursor: pointer;
-  border-radius: 8px;
-}
-body.cx-tl #log .cx-file-link:hover,
-body.cx-tl #log .cx-file-link:focus-visible {
-  color: var(--vscode-foreground);
-}
-body.cx-tl #log .cx-file-link:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: -1px;
-}
-body.cx-tl #log .tool.cx-call:has(.cx-file-link:hover) .tool-name {
-  color: var(--muted);
-}
 .cx-tip.cx-tip-mono {
   box-sizing: border-box;
   max-width: 320px;
@@ -1828,57 +1615,6 @@ body.cx-tl #log .tool.cx-call:has(.cx-file-link:hover) .tool-name {
   line-height: 18px;
   text-align: center;
   overflow-wrap: anywhere;
-}
-/* A folded row of a file Codex changed ends with the lines added and removed, in the text's colour at 60%, then a
-   blue dot for a file it created or a red one for a file it deleted (codex-timeline.js paintStats). */
-.cx-file-stats {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: color-mix(in oklab, var(--vscode-foreground) 60%, transparent);
-}
-.cx-file-stats > .n-add,
-.cx-file-stats > .n-del {
-  color: inherit;
-}
-.cx-file-stats[hidden],
-.cx-file-dot[hidden] {
-  display: none;
-}
-.cx-file-dot {
-  width: 6px;
-  height: 6px;
-  margin-left: 2px;
-  border-radius: 50%;
-}
-.cx-file-dot.cx-file-added {
-  background: color-mix(in srgb, var(--vscode-charts-blue, #3794ff) 70%, transparent);
-}
-.cx-file-dot.cx-file-deleted {
-  background: color-mix(in srgb, var(--vscode-charts-red, #f14c4c) 70%, transparent);
-}
-/* A file of a change to several files is a row of this page's that opens on its diff, as chat.js's row of the change
-   (codex-timeline.js partRow): its chevron shows under the pointer and while it is open. */
-.cx-part-head[role="button"] {
-  cursor: pointer;
-}
-.cx-part-head .chev::before {
-  font-family: codicon;
-  content: '\eab6';
-  color: var(--muted);
-  opacity: 0;
-}
-.cx-part-head:hover .chev::before,
-.tool.cx-part.open > .cx-part-head .chev::before {
-  opacity: 1;
-}
-.tool.cx-part.open > .cx-part-head .chev::before {
-  content: '\eab4';
-}
-.cx-part-head .chev[hidden] {
-  display: none;
 }
 
 /* The line across the log where the account's usage limit stopped a turn, as Codex's page draws it

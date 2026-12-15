@@ -76,23 +76,14 @@ test("a reply's texts keep the phase Codex gives them, and texts of two phases a
   assert.deepEqual(ofKind(plain, 'text').map((t) => [t.text, t.phase]), [['ab', undefined]], 'no phase, or one Codex does not name, is no phase');
 });
 
-test("a Codex command that ended well says Success, and one that printed nothing says No output; other agents' say neither", () => {
-  assert.deepEqual(O.commandEnd('Codex', true, 'done', 'a\n'), { noOutput: false, success: true });
-  assert.deepEqual(O.commandEnd('Codex', true, 'done', ''), { noOutput: true, success: true });
-  assert.deepEqual(O.commandEnd('Codex', true, 'error', '  \n'), { noOutput: true, success: false });
-  assert.deepEqual(O.commandEnd('Codex', true, 'running', ''), { noOutput: false, success: false }, 'not before it ends');
-  assert.deepEqual(O.commandEnd('Codex', true, 'aborted', ''), { noOutput: false, success: false });
-  assert.deepEqual(O.commandEnd('Codex', false, 'done', ''), { noOutput: false, success: false }, 'only a command');
-  assert.deepEqual(O.commandEnd('Claude Code', true, 'done', ''), { noOutput: false, success: false });
-  assert.deepEqual(O.commandEnd('OpenCode', true, 'done', ''), { noOutput: false, success: false });
-  assert.match(PAGE, /entry\.endWords = el\('span', null, 'Success'\);\n\s*entry\.endLine\.append\(icon\('check'\), entry\.endWords\);/);
-  assert.match(PAGE, /const ended = O\.commandEnd\(AGENT, P\.isShell\(item\.name\), item\.state, result\);/);
-  assert.match(PAGE, /entry\.outBox\.hidden = !\(output \|\| feedback \|\| ended\.noOutput\)/, 'the OUT box shows for a command with no output');
-  assert.match(PAGE, /const output = entry\.exitAtEnd \? P\.exitLess\(item\.name, result\) : result;/, 'on a Codex page the output is the result as it is');
-  assert.match(PAGE, /const footer = O\.commandFooter\(AGENT, P\.isShell\(item\.name\), item\.state, item\.display\);\n\s*entry\.endLine\.hidden = !footer;/);
-  assert.match(PAGE, /function showOutput\(entry, result\) \{[\s\S]{0,300}?if \(O\.commandEnd\(AGENT, P\.isShell\(it\.name\), it\.state, result\)\.noOutput\) result = 'No output';/);
-  assert.match(CSS, /\.tool-out\.no-output pre \{[^}]*color: var\(--muted\);/);
-  assert.match(CSS, /\.tool-end \{[^}]*justify-content: flex-end;/);
+test("a Codex command that printed nothing says No output at the end of its row, as the other agents' pages say it, and nothing says Success", () => {
+  assert.equal(O.commandEnd, undefined, "no line of Codex's own under a command's output");
+  assert.match(PAGE, /const SILENT_SHELL = Object\.freeze\(\{[^}]*Codex: \/\^\$\/ \}\);/, 'Codex gives nothing for it');
+  assert.match(PAGE, /const silentWords = P\.isShell\(item\.name\) \? SILENT_SHELL\[AGENT\] : null;/, 'on every page');
+  assert.match(PAGE, /else if \(silent\) entry\.state\.textContent = 'No output';/);
+  assert.match(PAGE, /entry\.outBox\.hidden = !\(output \|\| feedback\) \|\|/, 'no box of its own for it');
+  assert.match(PAGE, /const output = entry\.exitAtEnd \? P\.exitLess\(item\.name, result\) : result;/);
+  assert.ok(!PAGE.includes("el('span', null, 'Success')"), 'no Success under it');
 });
 
 test("a plan Codex proposes is a card of its Markdown, and a review's start a line naming what it reviews", () => {

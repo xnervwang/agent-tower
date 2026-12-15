@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * A Codex conversation's results as Codex's own page draws them (media/codex-timeline.js): the runs of calls to one
- * MCP tool, an MCP call's result by its blocks, a file change's card with nothing to show, a file's diff over the page,
+ * A Codex conversation's results as Codex's own page draws them (media/codex-timeline.js): an MCP call's result by its
+ * blocks, a file change's row with nothing to show, a file's diff over the page,
  * a turn's change card's head, an automatic review's row and Codex's suggestion of settings.
  */
 const test = require('node:test');
@@ -29,19 +29,7 @@ const mcpCall = (id, args, more = {}, at = 2) => ({ type: 'toolCall', id, name: 
 const ok = (id, at = 3, display) => ({ type: 'toolResult', id, content: 'ok', isError: false, at, ...(display ? { display } : {}) });
 const page = (entries, more = {}) => CT.create({ el, icon, entries: () => entries, head: () => null, now: () => 0, ...more });
 
-test("a run of calls to one MCP tool is named as its rows name it, what Codex says it did, and reads · N pages for one thing read page by page, as Codex's page counts it", () => {
-  const said = { invoked: 'Listed the pages', invoking: 'Listing the pages' };
-  const twice = itemsOf([start, mcpCall('m1', { space: 'docs' }, said), ok('m1'), mcpCall('m2', { space: 'docs' }, said, 4), ok('m2', 5)]);
-  assert.deepEqual(CT.repeatRuns(twice).map((r) => [r.label, r.count, r.unit]), [['Listed the pages', 2, 'calls']], "the words Codex said it did, as the call's row says them");
-  const paged = itemsOf([start, mcpCall('m1', { space: 'docs' }), ok('m1'), mcpCall('m2', { space: 'docs', cursor: 'p2' }, {}, 4), ok('m2', 5), mcpCall('m3', { space: 'docs', cursor: 'p3' }, {}, 6), ok('m3', 7)]);
-  assert.deepEqual(CT.repeatRuns(paged).map((r) => [r.label, r.count, r.unit]), [['List pages', 3, 'pages']], 'its arguments the same but for the cursor: pages');
-  const other = itemsOf([start, mcpCall('m1', { space: 'docs' }), ok('m1'), mcpCall('m2', { space: 'blog', cursor: 'p2' }, {}, 4), ok('m2', 5)]);
-  assert.equal(CT.repeatRuns(other)[0].unit, 'calls', 'other arguments: calls');
-  const again = itemsOf([start, mcpCall('m1', { space: 'docs', cursor: 'p2' }), ok('m1'), mcpCall('m2', { space: 'docs', cursor: 'p2' }, {}, 4), ok('m2', 5)]);
-  assert.equal(CT.repeatRuns(again)[0].unit, 'calls', 'the same page twice: calls');
-});
-
-test("an MCP call's result is drawn by its blocks as Codex's page draws it: an image, Tool returned no content, its raw output, and Timed out after its words", () => {
+test("an MCP call's result is drawn by its blocks as Codex's page draws it: an image, Tool returned no content and its raw output", () => {
   const blocks = (content, extra = {}) => tools(itemsOf([start, mcpCall('m1', {}), ok('m1', 3, { mcp: { content, ...extra } })]))[0];
   const image = CT.mcpResult(blocks([{ type: 'image', data: 'AAAA', mimeType: 'image/png' }]));
   assert.deepEqual(image.blocks, [{ kind: 'image', src: 'data:image/png;base64,AAAA', alt: 'Image returned by tool', note: '' }]);
@@ -54,15 +42,11 @@ test("an MCP call's result is drawn by its blocks as Codex's page draws it: an i
   assert.deepEqual(mixed.blocks.map((b) => [b.kind, b.text || b.uri]), [['text', 'Three pages\nAnnotations: audience=user; priority=0.5'], ['link', 'Read Page 1'], ['resource', 'notes://p/2'], ['audio', 'Audio unavailable']]);
   assert.equal(mixed.json, '{\n  "pages": 3\n}');
   assert.equal(CT.mcpResult(tools(itemsOf([start, mcpCall('m1', {}), ok('m1')]))[0]), null, "blocks the engine did not give: chat.js's output stands");
-  const timedOut = { ...tools(itemsOf([start, mcpCall('m1', {})]))[0], state: 'error',
-    result: 'tool call error: tool call failed for `notes/list_pages`\n\nCaused by:\n    0: timed out awaiting tools/call after 60s\n    1: deadline has elapsed' };
-  assert.equal(CT.mcpTimedOut(timedOut), true);
-  assert.equal(CT.mcpTimedOut({ ...timedOut, result: 'tool call error: boom' }), false);
   const raw = CT.rawOutput({ ...blocks([{ type: 'text', text: 'hi' }]), input: '{"space":"docs"}' });
   assert.equal(raw.heading, 'Raw notes.list_pages tool call output');
   assert.deepEqual(JSON.parse(raw.json).invocation, { server: 'notes', tool: 'list_pages', arguments: { space: 'docs' } });
 
-  /* The page: the blocks in place of chat.js's input and output, the raw button, Timed out after the row's words. */
+  /* The page: the blocks in place of chat.js's input and output, and the raw button. */
   const saved = global.document;
   global.document = fakeDocument();
   try {
@@ -88,15 +72,12 @@ test("an MCP call's result is drawn by its blocks as Codex's page draws it: an i
     row.item = empty;
     pg.paintTool(row, empty);
     assert.equal(findIn(findIn(row.bodyBox, /\bcx-mcp-out\b/), /cx-mcp-empty/).textContent, 'Tool returned no content');
-    row.item = timedOut;
-    pg.paintTool(row, timedOut);
-    assert.equal(findIn(row.head, /\bcx-after\b/).textContent, '· Timed out');
-    assert.ok(findIn(findIn(row.bodyBox, /\bcx-mcp-out\b/), /cx-mcp-error/), 'and its error in a red box');
+    assert.equal(CT.mcpTimedOut, undefined, 'a call that ran out of time says so as any failed call does, nothing after its words');
   } finally { global.document = saved; }
   assert.match(CSS, /\.cx-mcp-img \{\n  max-width: 100%;\n  max-height: 192px;/);
 });
 
-test("a file change's card with no lines says Contents deleted or No changes, and one with no diff to show Diff too large to preview, as Codex's page writes them", () => {
+test("a file change's row with no lines says Contents deleted or No changes under it, and one with no diff to show Diff too large to preview, as Codex's page writes them", () => {
   assert.deepEqual(CT.DIFF_EMPTY, { tooLarge: 'Diff too large to preview', deleted: 'Contents deleted', none: 'No changes' });
   const saved = global.document;
   global.document = fakeDocument();
@@ -113,6 +94,9 @@ test("a file change's card with no lines says Contents deleted or No changes, an
     const del = row('*** Begin Patch\n*** Delete File: old.txt\n*** End Patch');
     assert.ok(del.item.change, 'a deletion has its change');
     assert.equal(findIn(del.diffBox, /\bcx-diff-empty\b/).textContent, 'Contents deleted');
+    assert.ok(!del.diffBox.classList.contains('cx-diff'), "the row's diff is chat.js's, the note under it");
+    pg.paintTool(del, del.item);
+    assert.equal(findAll(del.diffBox, /\bcx-diff-empty\b/).length, 1, 'once');
     const none = row('*** Begin Patch\n*** Update File: same.txt\n*** End Patch');
     assert.equal(findIn(none.diffBox, /\bcx-diff-empty\b/).textContent, 'No changes');
     const lost = { ...del.item, change: undefined };

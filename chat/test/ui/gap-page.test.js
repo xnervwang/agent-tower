@@ -519,7 +519,7 @@ test("while a question waits its call is a Question row in the log, and once ans
   assert.equal(P.questionAsking(call, { ...open, id: 'i9' }), false, 'another question');
   assert.equal(P.questionAsking({ ...call, questionItem: undefined }, open), false, 'a call without a question');
   assert.match(PAGE, /entry\.el\.hidden = !!item\.questionItem && !asking;/, 'otherwise the call of a question is left out');
-  assert.match(PAGE, /entry\.name\.textContent = asking \? 'Question' : named \? named\.name : item\.name;/);
+  assert.match(PAGE, /entry\.name\.textContent = asking \? 'Question' : named \? named\.name : callName\(item\);/);
   assert.match(PAGE, /if \(e\.item && e\.item\.kind === 'tool' && e\.item\.questionItem === item\.id\) fill\(e, e\.item\);/, 'drawing or answering a question redraws its call');
   assert.match(CSS, /\.tool\.asking::before \{\s*background: var\(--muted\);\s*animation: none;/, 'a grey dot, not the running one');
   assert.match(CSS, /\.tool\.asking \.tool-summary, \.tool\.asking \.tool-state, \.tool\.asking \.chev, \.tool\.asking > \.tool-body \{\s*display: none;/);

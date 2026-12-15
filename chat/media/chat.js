@@ -1112,21 +1112,13 @@
     return lines.join('\n').replace(/^(?:[ \t]*\n)+/, '').replace(/(?:\n[ \t]*)+$/, '');
   }
 
-  /* A command's output longer than OUT_OVER lines shows its first OUT_HEAD and last OUT_TAIL lines, as the Claude Code
-     panel shows a long Bash output; { head, tail, hidden } or null when it shows whole. */
-  const OUT_OVER = 20, OUT_HEAD = 3, OUT_TAIL = 5;
-  function outputFold(text) {
-    const lines = String(text || '').replace(/\n$/, '').split('\n');
-    if (lines.length <= OUT_OVER) return null;
-    return { head: lines.slice(0, OUT_HEAD).join('\n'), tail: lines.slice(-OUT_TAIL).join('\n'), hidden: lines.length - OUT_HEAD - OUT_TAIL };
-  }
-  /* The same in the Claude Code panel's new look: past HEAD_SHOWN + HEAD_SPARE lines, the first HEAD_SHOWN and a count
-     of the rest, with nothing after it ('' for `tail`). */
+  /* A command's long output as the Claude Code panel's new look folds it: past HEAD_SHOWN + HEAD_SPARE lines, the first
+     HEAD_SHOWN and a count of the rest; { head, hidden } or null when it shows whole. */
   const HEAD_SHOWN = 5, HEAD_SPARE = 3;
   function headFold(text) {
     const lines = String(text || '').replace(/\n$/, '').split('\n');
     if (lines.length <= HEAD_SHOWN + HEAD_SPARE) return null;
-    return { head: lines.slice(0, HEAD_SHOWN).join('\n'), tail: '', hidden: lines.length - HEAD_SHOWN };
+    return { head: lines.slice(0, HEAD_SHOWN).join('\n'), hidden: lines.length - HEAD_SHOWN };
   }
 
   /* Whether an image is drawn smaller than it is, so that a click shows it larger, as Claude Code Plus opens one: an
@@ -1718,7 +1710,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, outputFold, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords };
 }));
 
 (function () {
@@ -2318,7 +2310,7 @@
       const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
       /* The block's head: its language's name, as the Claude Code panel's new look names it (X.codeLangName), on every
          agent's page. */
-      const langName = X.codeLangName(lang ? lang[1] : '', false, code ? code.textContent : '');
+      const langName = X.codeLangName(lang ? lang[1] : '', code ? code.textContent : '');
       if (langName) wrap.appendChild(el('span', 'code-lang', langName));
     }
     if (AGENT === 'Codex') wrapTables(target, C.driveSlashes(text));
@@ -3072,8 +3064,7 @@
     if (entry.inputText === undefined || entry.inputRaw !== raw) { entry.inputRaw = raw; entry.inputText = P.inputText(raw); }
     return entry.inputText;
   }
-  /* A command's output on its row, its middle folded away while it is long and the row has not been asked for all of
-     it. */
+  /* A call's output on its row, a command's cut short while it is long and the row has not been asked for all of it. */
   function showOutput(entry, result) {
     const it = entry.item || {};
     /* The exit code the row ends with is not written again here (P.exitLess). */
@@ -3081,16 +3072,13 @@
     /* A long output folds as the Claude Code panel's new look folds it (P.headFold), with Open in editor beside the
        button and after the whole output once it shows. */
     const shell = P.isShell(it.name);
-    const headed = shell;
-    const fold = shell && !entry.outAll ? (headed ? P.headFold(result) : P.outputFold(result)) : null;
+    const fold = shell && !entry.outAll ? P.headFold(result) : null;
     setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
     entry.outMore.hidden = !fold;
-    entry.outTail.hidden = !fold || !fold.tail;
-    entry.outOpen.hidden = !(headed && (fold || (entry.outAll && P.headFold(result))));
+    entry.outOpen.hidden = !(shell && (fold || (entry.outAll && P.headFold(result))));
     if (fold) {
       put(entry.outMore, `${fold.hidden} more line${fold.hidden === 1 ? '' : 's'}`);
       entry.outMore.title = 'Show the whole output';
-      setText(entry, 'tailShown', entry.outTail, fold.tail);
     }
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
@@ -3098,7 +3086,6 @@
   function showPlanFeedback(entry, parts) {
     entry.outShown = null;
     entry.outMore.hidden = true;
-    entry.outTail.hidden = true;
     entry.outOpen.hidden = true;
     const list = el('div', 'plan-notes plan-feedback');
     list.append(el('div', 'plan-notes-title', `Comments (${parts.comments.length})`), ...parts.comments.map((c, i) => {
@@ -3117,7 +3104,6 @@
   function showProblems(entry, problems) {
     entry.outShown = null;
     entry.outMore.hidden = true;
-    entry.outTail.hidden = true;
     entry.outOpen.hidden = true;
     const rows = problems.rows.map((r) => {
       if (r.file) return el('div', 'problem-file', inFolder(r.file));
@@ -4674,12 +4660,10 @@
         entry.inPre = inRow.pre;
         entry.outBox = outRow.row;
         entry.outPre = outRow.pre;
-        /* A long command output folds its middle behind a button, with its last lines after it. */
+        /* A long command output shows its first lines and, behind a button, the rest. */
         entry.outMore = el('button', 'out-more');
         entry.outMore.type = 'button';
         entry.outMore.hidden = true;
-        entry.outTail = el('pre', 'out-tail');
-        entry.outTail.hidden = true;
         /* Open in editor at the right of that button's line, on a Claude Code or OpenCode page, as the Claude Code panel's
            new look puts it under a long output: the whole output in an editor. */
         entry.outOpen = el('button', 'out-open', 'Open in editor');
@@ -4693,7 +4677,7 @@
         outFoot.append(entry.outMore, entry.outOpen);
         const outWrap = el('div', 'out-wrap');
         outRow.pre.replaceWith(outWrap);
-        outWrap.append(outRow.pre, outFoot, entry.outTail);
+        outWrap.append(outRow.pre, outFoot);
         partOpens(entry, entry.inBox, 'input');
         partOpens(entry, entry.outBox, 'output');
         entry.todoBox = el('div', 'todo-list');
@@ -4701,8 +4685,8 @@
         /* The line under a command's output that Codex's page ends the card of a command with whose turn was stopped
            before its end was known (CodexTimeline paintTool). */
         entry.endLine = el('div', 'tool-end');
-        entry.endWords = el('span', null, 'Success');
-        entry.endLine.append(icon('check'), entry.endWords);
+        entry.endWords = el('span');
+        entry.endLine.append(entry.endWords);
         entry.endLine.hidden = true;
         /* A Claude Code ReportFindings call's findings in words, in place of its input and result (P.codeReview). */
         entry.reviewBox = el('div', 'md code-review');
@@ -5417,7 +5401,6 @@
            is not shown. */
         const fed = own && 'planLink' in own && declined && item.outcome === 'kept' ? P.planFeedbackParts(declined.reason || item.result || '') : null;
         const feedback = fed && fed.comments.length ? { said: declined.reason ? fed.said : '', comments: fed.comments } : null;
-        const lines = result ? result.split('\n').length : 0;
         const label = problems && problems.label ? problems.label : item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
         const change = item.change || null;
         const todos = Array.isArray(item.todos) ? item.todos : null;

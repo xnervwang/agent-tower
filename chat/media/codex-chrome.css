@@ -626,13 +626,9 @@ body.cx-chrome #model .cx-model-tier svg {
   display: none;
 }
 /* The mark of a sub-agent (codex-dots.js), its parts outlined in white, on a dark theme in its family's dark tone. In
-   the head 4px before the name with its middle on the name's, as Codex's; on a line of the timeline in the middle of
-   the 16px icon box, as Codex's. */
+   the head 4px before the name with its middle on the name's, as Codex's. */
 .cx-head-title .cx-dot {
   margin: 0;
-}
-.cx-row-icon > .cx-dot {
-  margin: 0 1px;
 }
 .cx-dot {
   --cx-dot-line: #fff;

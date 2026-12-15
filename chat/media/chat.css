@@ -609,7 +609,7 @@ a.peer-name:focus-visible {
 .call-figures::before {
   content: ' ';
 }
-body:not(.cx-tl):not([data-off~="timestamps"]) .elapsed + .call-figures::before {
+body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
   content: ' \00b7  ';
 }
 .call-figures:empty {
@@ -1207,18 +1207,12 @@ body.vscode-high-contrast .exit-code {
   color: var(--vscode-foreground);
   background: var(--pill);
 }
-.tool-out .out-tail {
-  background: var(--vscode-textCodeBlock-background);
-}
-.tool.state-error .tool-out .out-tail {
-  background: transparent;
-}
 /* A failed call's output is not set on a fill, as in Claude Code. */
 .tool.state-error .tool-out pre {
   background: transparent;
 }
-/* A command that printed nothing says so in its OUT box, and one that ended well says so under it, at the right, as
-   Codex's own command card does. */
+/* A Codex command whose turn was stopped before it printed anything says No output in its box, and under it that its
+   end is not known (codex-timeline.js paintTool), as Codex's own command card does. */
 .tool-out.no-output pre {
   background: transparent;
   color: var(--muted);
@@ -1233,14 +1227,6 @@ body.vscode-high-contrast .exit-code {
   border-top: 0.5px solid var(--box-edge);
   font-size: var(--small);
   color: var(--muted);
-}
-.tool-end .codicon {
-  font-size: 12px;
-  color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
-}
-/* A command that exited with another code says which, in the error colour. */
-.tool-end.failed {
-  color: var(--vscode-errorForeground);
 }
 .tool.state-running .tool-state {
   color: var(--vscode-foreground);
@@ -6447,11 +6433,8 @@ body[data-off~="timestamps"] .day-line {
   display: none;
 }
 
-/* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto).
-   On Codex's page the turn's time over a reply that has no Worked for line (codex-timeline.js cx-own-dur) is
-   replyDuration's alone, as Codex Plus has it, so turnFigures leaves it there. */
-body[data-off~="turnFigures"] .figures:not(.cx-own-dur),
-body.cx-tl[data-off~="turnFigures"] .figures.cx-own-dur > :not(.dur),
+/* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto). */
+body[data-off~="turnFigures"] .figures,
 body[data-off~="turnFigures"] .figures-row,
 body[data-off~="turnFigures"] .call-figures,
 body[data-off~="replyDuration"] .figures .dur,
@@ -6903,8 +6886,7 @@ body .tool.cc-shell .tool-out {
 body .tool.cc-shell .tool-row pre {
   padding: 3px 4px;
 }
-body .tool.cc-shell .tool-out pre,
-body .tool.cc-shell .tool-out .out-tail {
+body .tool.cc-shell .tool-out pre {
   background: transparent;
 }
 /* Under a long output, its count and then Open in editor at the right, underlined (chat.js showOutput). */
