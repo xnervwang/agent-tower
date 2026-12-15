@@ -20,13 +20,15 @@ const { createMessageChecks } = require('../../chat/src/host/messages');
 const { createSuperviseChecks } = require('../../chat/src/host/supervise');
 const confirmRequest = require('../confirm-request');
 const sourceIds = require('../source-ids');
+const codexPlanOn = require('../codex-plan-on');
 
 const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 
 /*
- * api: the host's moduleApi(); engines: the engine ids running in the host; confirmMs, pollMs (test seams), log(line).
+ * api: the host's moduleApi(); engines: the engine ids running in the host; confirmMs, pollMs (test seams), log(line);
+ * codexHome() (a test seam), the Codex home whose plugin and work plan settings the Codex source's 'supervise' follows.
  */
-function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = () => {} } = {}) {
+function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = () => {}, codexHome } = {}) {
   const say = (l) => { try { log(l); } catch (_) { /* not logged */ } };
   /* session id -> engine, for the conversations the host has open */
   const engineById = new Map();
@@ -79,11 +81,18 @@ function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = ()
 
   /* The sources, by the source id each engine's conversations have; OpenCode's under either of its ids. */
   const sourceOf = new Map();
+  /* A Codex conversation supervises while the work plan runs in Codex, as Codex Plus lists 'supervise': the plugin is
+     installed and the settings a window wrote for its hooks keep the plan on. */
+  const codexPlan = codexPlanOn.createCodexPlanOn(codexHome ? { home: codexHome } : {});
+  const homeOfCodex = codexHome || (() => require('../engines/codex/plugin-names').codexHomeIn(process.env));
+  const BOTH = Object.freeze(['messages', 'supervise']);
+  const MESSAGES = Object.freeze(['messages']);
+  const featuresOf = (engine) => (engine !== 'codex' || (codexPlan.on(codexPlanOn.valuesIn(homeOfCodex())) && codexPlan.loaded()) ? BOTH : MESSAGES);
   const sourceFor = (engine) => {
     if (sourceOf.has(engine)) return sourceOf.get(engine);
     const id = api.sourceIdOf(engine);
     const source = Object.freeze({
-      id, protocol: 1, label: LABELS[engine] || engine, features: Object.freeze(['messages', 'supervise']),
+      id, protocol: 1, label: LABELS[engine] || engine, get features() { return featuresOf(engine); },
       messaging: Object.freeze({ generic: true, channels: Object.freeze([]) }),
       madeRequest: (sessionId, kind, text, details) => madeRequest(sessionId, kind, text, details),
       canDeliver: (sessionId) => !!api.record(`${engine}:${sessionId}`),

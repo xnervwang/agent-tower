@@ -45,8 +45,9 @@
  *                  refuses the message, 'hold' puts it in the box, 'accept' sends it. Whatever is delivered to a Claude
  *                  Code conversation goes into the box unsent while its chat page is up in a folder Claude Code does
  *                  not trust (deps.trustHeld), so that nothing starts before the user answers the page
- *   supervise      'supervise', when deps.supervise is given: the supervisor request kinds, confirmed from the
- *                  conversation's steward-relay.py commands or supervise_* calls (src/host/supervise.js)
+ *   supervise      'supervise', when deps.supervise is given and the work plan runs in the agent (deps.planOn with
+ *                  `full`): the supervisor request kinds, confirmed from the conversation's steward-relay.py commands or
+ *                  supervise_* calls (src/host/supervise.js)
  *   prefill        'prefill', when deps.prefill is given: a supervisor's suggested answer put in the message box
  *   close          the session list's close action closes the conversation's chat tab here
  *   accountInfo    'accountInfo', when the engine gives accountInfo() (src/engines/contract.js): its part of Account &
@@ -115,6 +116,11 @@
  *                           (src/host/claude-work-plan.js, src/host/codex-work-plan.js), [] while Agent Tower's keeps
  *                           them, and the change of that
  *   brief(engine)           optional: whether that agent's conversations keep a brief in their plans now
+ *   planOn(engine, full), onDidChangePlanOn(fn)  optional: whether the work plan runs in that agent here, as Codex
+ *                           Plus counts it for a Codex conversation; with `full`, also whether the agent has the plugin
+ *                           to load and the workspace is trusted. While it does not, planPath() gives null, 'setModel'
+ *                           is not listed and a stopped conversation is not listed for its plan file; 'supervise' is
+ *                           listed only while it does with `full`. Missing, it always does
  *   missingNoted(engine), onDidChangeMissingNoted(fn)  optional: whether the session list says that agent's program
  *                           is missing when it is (false leaves the row out), and its change
  *   log(line)
@@ -480,6 +486,9 @@ function createEngineSource(agent, deps) {
 
   const open = () => deps.manager.list().filter((s) => mine(s.sessionId));
   const briefOn = () => { try { return typeof deps.brief === 'function' && deps.brief(agent.engine) === true; } catch (_) { return false; } };
+  const planOn = (full = false) => { try { return typeof deps.planOn !== 'function' || deps.planOn(agent.engine, full) !== false; } catch (_) { return true; } };
+  /* The plan file a conversation's listing counts, while the work plan runs. */
+  const keepsPlan = (id) => planOn() && exists(planFile(id));
   /* Whether the conversation is a supervisor (deps.steward, the crowns of src/host/supervisor-marks.js). */
   const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
@@ -631,7 +640,7 @@ function createEngineSource(agent, deps) {
     for (const r of lastRows) {
       if (deps.manager.has(r.id)) continue;
       const a = activityOfRow(r, t);
-      if (!a || (!a.running && !exists(planFile(r.id)))) continue;
+      if (!a || (!a.running && !keepsPlan(r.id))) continue;
       /* One the conversation host runs with no page here: its last reply, and whether a message from another
          conversation or a notice started its last turn, so that the reply is not announced as the user's. */
       const h = lastHosted.get(String(r.id)) || {};
@@ -821,9 +830,9 @@ function createEngineSource(agent, deps) {
   const source = {
     protocol: PROTOCOL,
     get features() {
-      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
+      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise && planOn(true) ? ['supervise'] : []),
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
-        ...(typeof deps.setModel === 'function' ? ['setModel'] : []),
+        ...(typeof deps.setModel === 'function' && planOn() ? ['setModel'] : []),
         ...(typeof source.noteSeen === 'function' ? ['sessionSeen'] : []), ...(typeof source.importSessions === 'function' ? ['sessionImport'] : []),
         ...(typeof source.sessionsNotice === 'function' ? ['sessionsNotice'] : []), ...(canTemp() ? ['temporary'] : [])]);
     },
@@ -832,7 +841,7 @@ function createEngineSource(agent, deps) {
     extensionId: EXTENSION_ID,
     get logo() { return logoOf(agent, vscode, exists, deps.mark); },
     planDir,
-    planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) ? planFile(sessionId) : null),
+    planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) && planOn() ? planFile(sessionId) : null),
     /* The other copy's folders planPath() points into while it keeps the plans, for the core to watch. */
     planReadDirs: () => plansFrom(),
     onDidFocus: focused.event,
@@ -863,7 +872,7 @@ function createEngineSource(agent, deps) {
         return here;
       }
       for (const r of lastRows) {
-        if (seen.has(r.id) || r.status === 'working' || r.status === 'waiting' || !exists(planFile(r.id))) continue;
+        if (seen.has(r.id) || r.status === 'working' || r.status === 'waiting' || !keepsPlan(r.id)) continue;
         seen.add(r.id);
         here.push({ sessionId: r.id, title: String(r.title || 'New conversation').slice(0, 200), cwd: String(r.cwd || ''), state: 'idle',
           activity: 'stopped', unseen: false, running: false, lastActiveAt: Number(r.lastActiveAt) || 0,
@@ -1068,6 +1077,14 @@ function createEngineSource(agent, deps) {
      conversations change, and the lists look for the plans there. */
   if (typeof deps.onDidChangePlansFrom === 'function') {
     try { const d = deps.onDidChangePlansFrom(() => conversationsChanged.fire()); if (d) subs.push(typeof d === 'function' ? { dispose: d } : d); } catch (_) { /* read again with the next change */ }
+  }
+  /* The work plan turned on or off in the agent: the core reads planPath() and the features again with the conversations,
+     and the lists their plans; the session list its rows. */
+  if (typeof deps.onDidChangePlanOn === 'function') {
+    try {
+      const d = deps.onDidChangePlanOn(() => { conversationsChanged.fire(); sessionsChanged.fire(); });
+      if (d) subs.push(typeof d === 'function' ? { dispose: d } : d);
+    } catch (_) { /* read again with the next change */ }
   }
   if (deps.manager && typeof deps.manager.onDidChange === 'function') {
     subs.push(deps.manager.onDidChange((e) => {

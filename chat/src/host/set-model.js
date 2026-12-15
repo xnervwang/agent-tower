@@ -27,6 +27,7 @@
  */
 const { engineOfModel } = require('../../../src/engines/index');
 const { withoutMarks } = require('../shared/title-marks');
+const brand = require('../brand');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 const MAX_TEXT = 200;
@@ -102,6 +103,8 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
  *   inHost(id), openUnshown(id), letGo(id)  optional: whether the conversation host has the conversation open with no
  *                      window showing it; Promise of opening it here with no page (src/host/session-manager.js
  *                      openUnshown), resolving { ok }; and letting go of it here again once the change is made
+ *   planOn()           optional: whether the work plan runs in Codex here; while it does not, a Codex conversation's
+ *                      change is refused, as Codex Plus keeps no model file then
  *   language()         optional: 'zh', 'zh-tw' or 'en'
  *   now(), log(line)
  */
@@ -140,6 +143,9 @@ function createSetModel(deps) {
     const answer = answerFor(engine);
     if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) return answer('refused', `that is not ${agent === 'OpenCode' ? 'an' : 'a'} ${agent} conversation id`, none, none);
     if (!model && !effort) return answer('refused', 'name a model, an effort or both', none, none);
+    if (engine === 'codex' && typeof deps.planOn === 'function' && deps.planOn() === false) {
+      return answer('refused', `${brand.displayName} keeps no model file here, as the work plan is off`, none, none);
+    }
     if (engine === 'claude' && deps.remember) {
       let r = null;
       try { r = deps.remember(); } catch (_) { r = null; }

@@ -42,6 +42,8 @@ const COPIED = Object.freeze([
   'src/source-ids.js',
   'src/sources.js',
   'src/title-marks.js',
+  /* Whether the work plan runs in Codex, for the Codex source's 'supervise' (checks.js). */
+  'src/codex-plan-on.js',
   'src/envelope.js',
   'src/process-lines.js',
   'src/wait-reason.js',

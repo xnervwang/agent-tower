@@ -159,3 +159,37 @@ test("a supervisor's model change to a Codex conversation is refused in Codex Pl
   assert.equal(noticeText('zh-tw', { supervisor: 'Lead', conversation: 'Docs', label: 'GPT-5.5', effort: '' }), '主管「Lead」照你的要求把「Docs」的模型改成了 GPT-5.5。');
   assert.deepEqual([languageOf('auto', 'zh-tw'), languageOf('chinese', 'zh-hk'), languageOf('auto', 'zh-cn')], ['zh-tw', 'zh-tw', 'zh']);
 });
+
+/* ── The work plan off in Codex (M449, M463, M515): no model change, and the host's Codex source does not supervise ── */
+test("a supervisor's model change to a Codex conversation is refused while the work plan is off, as Codex Plus keeps no model file then", async () => {
+  const { createSetModel } = require('../../src/host/set-model');
+  const brand = require('../../src/brand');
+  const kept = [];
+  const sm = createSetModel({ manager: { get: () => null, snapshot: () => null }, models: async () => [{ id: 'codex/gpt-5.5', name: 'GPT-5.5' }], engineOf: () => 'codex',
+    files: { currentOf: () => null, read: () => ({}), write() {}, writeKept() {} }, keep: async (id, c) => { kept.push(c); return true; }, planOn: () => false });
+  const r = await sm.setModel(A, { model: 'gpt-5.5', by: { key: 'codex:lead', title: 'Lead' } });
+  assert.deepEqual([r.outcome, r.reason, kept], ['refused', `${brand.displayName} keeps no model file here, as the work plan is off`, []]);
+});
+
+test("the conversation host's Codex source lists 'supervise' only while Codex has the plugin and the settings a window wrote keep the plan on", () => {
+  const { createChecks } = require('../../../src/agent-host/checks');
+  const names = require('../../../src/engines/codex/plugin-names');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'alive-gaps-codex-'));
+  try {
+    const api = { conversations: () => [], onEvent: () => ({ dispose() {} }), sourceIdOf: (e) => e, engineOfSource: (s) => s, record: () => null, deliver: async () => ({}) };
+    const make = () => createChecks(api, { engines: ['codex', 'claude'], codexHome: () => home });
+    const of = (c) => [c.registry.get('codex').features.includes('supervise'), c.registry.get('claude').features.includes('supervise')];
+    let c = make();
+    assert.deepEqual(of(c), [false, true], 'no plugin installed in Codex: the Codex source does not supervise; Claude Code\'s does');
+    c.dispose();
+    fs.mkdirSync(path.join(names.cacheDir(home), '1.0.0', '.codex-plugin'), { recursive: true });
+    c = make();
+    assert.deepEqual(of(c), [true, true], 'with the plugin installed and no settings written, it does');
+    c.dispose();
+    fs.mkdirSync(names.planDir(home), { recursive: true });
+    fs.writeFileSync(path.join(names.planDir(home), 'config.json'), JSON.stringify({ enabled: false, unloaded: false }));
+    c = make();
+    assert.deepEqual(of(c), [false, true], 'with the work plan off in the settings a window wrote, it does not');
+    c.dispose();
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});

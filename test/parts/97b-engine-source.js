@@ -119,6 +119,28 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     bare.dispose();
   }
 
+  /* ── the work plan off in Codex: no plan paths, no 'supervise' and no 'setModel', as Codex Plus lists them ── */
+  {
+    let plan = { on: true, full: true };
+    const changed = new Set();
+    const one = registerAll({ ...deps, supervise: { madeRequest: () => false }, setModel: async () => ({ outcome: 'set' }),
+      planOn: (engine, full) => engine !== 'codex' || (full ? plan.full : plan.on),
+      onDidChangePlanOn: (fn) => { changed.add(fn); return { dispose: () => changed.delete(fn) }; } });
+    const cc = registered.find((x) => x.id === 'claude-code'), cx = registered.find((x) => x.id === 'codex');
+    let heard = 0;
+    const sub = cx.onDidChangeConversations(() => { heard += 1; });
+    const of = () => [cx.features.includes('supervise'), cx.features.includes('setModel'), cx.planPath(CX) !== null];
+    eq(of(), [true, true, true], 'with the work plan running in Codex, the Codex source supervises, changes models and gives plan paths');
+    plan = { on: true, full: false };
+    eq(of(), [false, true, true], 'without the plugin for Codex to load, or in Restricted Mode, it lists no \'supervise\'');
+    plan = { on: false, full: false };
+    for (const fn of changed) fn();
+    eq([...of(), heard > 0, cc.features.includes('supervise'), cc.planPath(CC) !== null], [false, false, false, true, true, true],
+      "with the work plan off it lists neither and gives no plan path, and tells the views to read it again; the Claude Code source is as before");
+    sub.dispose();
+    one.dispose();
+  }
+
   /* ── a Claude Code conversation in a chat tab here, through its source ── */
   {
     const closed = [];
