@@ -58,8 +58,9 @@ function views(now) {
     ...turn('c1', at(0), typed('Count the files with a subagent while you read the logs.'), 'Started a subagent.', [
       { type: 'toolCall', id: 'toolu_gc1', name: 'Agent', input: { description: 'Count files', prompt: 'Count the files in src and say how many are tests.', run_in_background: true } },
       { type: 'toolResult', id: 'toolu_gc1', content: 'Started in the background.', isError: false }]),
-    { type: 'turnStart', turnId: 'c2', at: at(20), unsolicited: true, origin: 'subagent-report' },
-    { type: 'userMessage', text: 'Halfway: 9 files so far.', at: at(20), synthetic: true, origin: 'subagent-report', from: 'Count files' },
+    { type: 'turnStart', turnId: 'c2', at: at(20), unsolicited: true, origin: 'subagent-message' },
+    { type: 'userMessage', text: 'Another Claude session sent a message:\n<agent-message from="a1b2c3">\nHalfway: 9 files so far.\n</agent-message>\n\nThis came from a subagent.', at: at(20),
+      synthetic: true, origin: 'subagent-message', from: 'Count files', agentId: 'toolu_gc1' },
     { type: 'text', delta: 'Waiting for the rest.', at: at(21) }, { type: 'turnEnd', turnId: 'c2', reason: 'endTurn', at: at(22) },
     { type: 'turnStart', turnId: 'c3', at: at(30), unsolicited: true, origin: 'task-notification' },
     { type: 'userMessage', text: TASK_END, at: at(30), synthetic: true, origin: 'task-notification' },

@@ -268,7 +268,8 @@ function createSessionManager(deps) {
         break;
       case 'userMessage': {
         if (ev.synthetic === true) {
-          if (ev.origin === 'scheduled' || ev.origin === 'peer') e.turnPeer = true;
+          /* A turn a scheduled prompt, another conversation or a subagent of this one began is not the user's. */
+          if (['scheduled', 'peer', 'subagent-report', 'subagent-message'].includes(ev.origin)) e.turnPeer = true;
           return;
         }
         endWaitAfterTurn(e);

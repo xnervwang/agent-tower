@@ -178,3 +178,30 @@ test('a message a claude --bg session sends with SendMessage is named by the ses
     'the page names its sender by the session on the map');
   assert.match(PAGE, /const s = speakerOf\(entry\.item && entry\.item\.sender\);/);
 });
+
+test('what a subagent sends while it runs is the subagent\'s message without its envelope, put where the model read it, and a turn it begins is not the user\'s', () => {
+  const mid = live('claude', [
+    { type: 'userMessage', text: 'Check the build with a subagent.', at: 100 }, { type: 'turnStart', turnId: 'r1', at: 100 },
+    { type: 'toolCall', id: 'toolu_x1', name: 'Agent', input: { description: 'Check the build', prompt: 'Check the build.' }, at: 101 },
+    { type: 'toolResult', id: 'toolu_x1', content: 'The build passes.', isError: false, at: 140 },
+    /* It came while the call ran, so its time is before the call's result: the order is the one the events came in. */
+    { type: 'userMessage', text: '<agent-message from="a1b2c3">\nSUB-MID\n</agent-message>', at: 110, synthetic: true, origin: 'subagent-message', messageId: 'q-sub-1', from: 'Check the build', agentId: 'toolu_x1' },
+    { type: 'text', delta: 'Done.', at: 141 }, { type: 'turnEnd', turnId: 'r1', reason: 'endTurn', at: 142 },
+  ]);
+  assert.deepEqual(rows(mid), ['user: Check the build with a subagent.', 'tool', 'subagent Check the build: SUB-MID', 'agent: Done.']);
+  const said = vm.toView(mid).items.find((i) => i.sender);
+  assert.deepEqual([said.sender.toolId, said.at, said.origin], ['toolu_x1', 110, 'subagent-message'], 'named by the call that started it, its own time kept');
+  assert.equal(vm.head(mid).byMessage, false, 'in the user\'s turn the turn stays the user\'s');
+  const idle = live('claude', [
+    { type: 'turnStart', turnId: 'r2', at: 200, unsolicited: true, origin: 'subagent-message' },
+    { type: 'userMessage', text: 'Another Claude session sent a message:\n<agent-message from="a1b2c3">\nThe soak finished.\n</agent-message>\n\nThis came from a subagent of yours.', at: 200, synthetic: true, origin: 'subagent-message', from: 'Soak', agentId: 'toolu_x2' },
+    { type: 'text', delta: 'Noted.', at: 201 }, { type: 'turnEnd', turnId: 'r2', reason: 'endTurn', at: 202 },
+  ]);
+  assert.deepEqual(rows(idle), ['subagent Soak: The soak finished.', 'agent: Noted.'], 'the turn\'s own line gives way to it, and only the envelope\'s words are drawn');
+  assert.equal(vm.head(idle).byMessage, true, 'a turn it begins is not the user\'s');
+  assert.equal(vm.toView(live('claude', [{ type: 'turnStart', turnId: 'r3', at: 1, unsolicited: true, origin: 'subagent-message' }])).items[0].text,
+    'Claude Code started this turn on its own, for a message from one of its subagents.', 'before its message comes, the turn says what began it');
+  assert.equal(vm.agentMessageOf('no envelope'), 'no envelope');
+  const report = live('claude', [{ type: 'turnStart', turnId: 'r4', at: 1 }, { type: 'userMessage', text: 'Report', at: 1, synthetic: true, origin: 'subagent-report', from: 'Soak', agentId: 'toolu_x3' }]);
+  assert.equal(vm.toView(report).items.find((i) => i.sender).sender.toolId, 'toolu_x3', 'a report names it too');
+});

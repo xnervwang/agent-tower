@@ -98,9 +98,9 @@
  * opened; `text` is what the envelope holds. When the Claude engine names the sending session (`fromSession`), that is
  * the `sessionId`, and `nameOnly` says the title is only Claude Code's name for it. A hand-off a conversation passed to
  * its supervisor (handoffOf) is drawn the same way, as what that conversation wrote, its sender carrying `handoff`. So
- * is what a subagent of this conversation said, its report or what it sent while it ran (origin 'subagent-report', or a
- * task's end that brings a result), its sender { kind: 'subagent', title, toolId? } naming the call that started it
- * where that is known, and what a `claude --bg` session handed back in a notice of Agent Tower's (jobResults), its
+ * is what a subagent of this conversation said, its report or what it sent while it ran (origin 'subagent-report' or
+ * 'subagent-message', without the <agent-message> envelope, or a task's end that brings a result), its sender
+ * { kind: 'subagent', title, toolId? } naming the call that started it where that is known (the engine's `agentId`), and what a `claude --bg` session handed back in a notice of Agent Tower's (jobResults), its
  * sender { kind: 'job', title, job }; neither names a conversation. head().byMessage is true while the latest turn has
  * such a message or a supervisor's notice or hand-off (src/notices.js) and nothing the user typed; the page then plays no
  * chime when the turn ends. A turn the agent started by itself after background work carries on what it was asked to
@@ -174,14 +174,16 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
 const ORIGIN_NOTES = Object.freeze({
   'task-notification': (agent) => `${agent} started this turn on its own: a background task finished.`,
   'subagent-report': (agent) => `${agent} started this turn on its own: a subagent handed back its report.`,
+  'subagent-message': (agent) => `${agent} started this turn on its own, for a message from one of its subagents.`,
   peer: (agent) => `${agent} started this turn on its own, for a message from another conversation.`,
   scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
 });
 /* The origins of a turn the agent began that end without a chime, as Claude Code Plus plays none for them: a scheduled
-   prompt, another conversation's message, a subagent's report and a notice Agent Tower sent ('notice', NOTICE_HEAD),
+   prompt, another conversation's message, a subagent's report or what it sent while it ran, and a notice Agent Tower
+   sent ('notice', NOTICE_HEAD),
    whose turn has no line of its own: the notice's folded row says what began it. One a background task's end began
    chimes. */
-const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report', 'notice']);
+const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report', 'subagent-message', 'notice']);
 const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
   : Object.prototype.hasOwnProperty.call(OWN_TURN_NOTES, engine) ? OWN_TURN_NOTES[engine] : OWN_TURN_NOTES.opencode);
 /* What fired a scheduled prompt, by its `wakeup`, in the Claude Code panel's words: the wake-up a ScheduleWakeup call
@@ -260,6 +262,16 @@ function crossSessionOf(text) {
   const m = CROSS_SESSION.exec(typeof text === 'string' ? text : '');
   if (!m) return null;
   return { sourceId: 'claude-code', sessionId: '', title: attrOf(m[1], 'from-name').replace(/\s+/g, ' ').trim().slice(0, 200), body: m[2] };
+}
+
+/* What a subagent sent this conversation while it ran (Claude Code's SendMessage to the main conversation), as Claude
+   Code puts it in the conversation: an envelope, after a line saying what it is when it began a turn, and Claude Code's
+   own words for the model after the envelope. Only the words inside the envelope are the message; text with no envelope
+   is the message as it is. */
+const AGENT_MESSAGE = /^\s*(?:Another Claude session sent a message:[ \t]*\r?\n)?<agent-message\b([^>]*)>\r?\n?([\s\S]*?)\r?\n?<\/agent-message>/;
+function agentMessageOf(text) {
+  const m = AGENT_MESSAGE.exec(typeof text === 'string' ? text : '');
+  return m ? m[2] : String(text || '');
 }
 
 /* Claude Code tells the model of a background task that ended in a message of its own: { summary, status, result,
@@ -1539,9 +1551,11 @@ function originMessage(s, ev, at) {
     return addTaskRows(s, task, line, at, keptBy, raw);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
-  /* A subagent's report, or what it sent this conversation while it ran, is a message of the subagent's; `fromTool`,
-     where the engine gives it, is the call that started the subagent. */
-  if (ev.origin === 'subagent-report') return addSpeech(s, subagentSender(from, ev.fromTool), clip(text.trim()), at, { origin: ev.origin });
+  /* A subagent's report, or what it sent this conversation while it ran, is a message of the subagent's; `agentId`,
+     where the engine gives it, is the call that started the subagent, the subagent's childId on the agent map. */
+  const agent = typeof ev.agentId === 'string' && ev.agentId ? ev.agentId : ev.fromTool;
+  if (ev.origin === 'subagent-report') return addSpeech(s, subagentSender(from, agent), clip(text.trim()), at, { origin: ev.origin });
+  if (ev.origin === 'subagent-message') return addSpeech(s, subagentSender(from, agent), clip(agentMessageOf(text).trim()), at, { origin: ev.origin });
   const messageId = typeof ev.messageId === 'string' && ev.messageId ? { messageId: ev.messageId } : {};
   if (ev.origin === 'scheduled') {
     const item = { kind: 'user', turn, at, text, wakeup: true, fired: WAKEUPS[ev.wakeup] || WAKEUP_ANY, ...messageId };
@@ -2231,4 +2245,5 @@ module.exports = {
   taskNoticeOf,
   handoffOf,
   jobResults,
+  agentMessageOf,
 };

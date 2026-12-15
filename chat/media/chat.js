@@ -4103,7 +4103,8 @@
   }
   /* The card of the subagent whose message `name` (a sender's name, chat.js paintSender) heads: the call that started
      it, by its id where the message names it, else the latest call or subagent card of its title; shown and lit as the
-     agent map shows a row. With none in the log, the subagent's details on the agent map, where it has them. */
+     agent map shows a row. With none in the log, the subagent's details on the agent map, where it has them: the one
+     whose childId is that call's id, else the one of its title. */
   function showSubagent(name) {
     const toolId = name.dataset.tool || '';
     const title = name.textContent;
@@ -4119,7 +4120,8 @@
       if (found.childC && found.childC.details) found.childC.details.open = true;
       return;
     }
-    const sub = agentMap ? listOf(agentMap.subagents).find((x) => x.title === title) : null;
+    const subs = agentMap ? listOf(agentMap.subagents) : [];
+    const sub = (toolId && subs.find((x) => String(x.id) === toolId)) || subs.find((x) => x.title === title);
     if (sub) { bgEl.open = true; showDetail(sub.key); }
   }
   /* The row of the `claude --bg` session `job` on the agent map, opened and lit. */

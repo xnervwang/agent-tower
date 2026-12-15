@@ -925,3 +925,15 @@ test("the host's account also gives the claude --bg sessions and the subagents w
     ['stopped', [], [['session', 'aa11bb22', 'done', 'BG-DONE', true], ['subagent', 'toolu_1', 'done', 'REPORT-OK', false]]],
     'both are listed as ended, the session still waiting for its cost, and nothing runs');
 });
+
+test("a turn a subagent's report or what a subagent sent while it ran began is not the user's, as one another conversation's message began", async () => {
+  for (const origin of ['subagent-report', 'subagent-message', 'peer']) {
+    const { manager, made } = setup();
+    await manager.open(A);
+    const c = made[0];
+    c.fire({ type: 'turnStart', turnId: 't1', at: 10, unsolicited: true, origin });
+    c.fire({ type: 'userMessage', text: 'Halfway there.', at: 11, synthetic: true, origin, from: 'Count files' });
+    c.fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 20 });
+    assert.strictEqual(manager.snapshot(A).lastTurnByUser, false, origin);
+  }
+});
