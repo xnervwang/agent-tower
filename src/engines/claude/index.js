@@ -46,12 +46,19 @@
  * pick's included (conversation.js), a million; a conversation whose newest reply had none gets it once it is known
  * (conversation.js windowsChanged).
  *
+ * A row has the Git branch its conversation's last message was written on (`branch`), and, listed for a folder, the
+ * name of the Claude Code worktree of that folder it runs in (`worktree`, sessions.js worktreeOf).
+ *
  * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
  * through its program. Its list row says where in `elsewhere` (sessions.js openProcesses and placeOf): a terminal,
  * Claude Code's panel, Claude Desktop, a `claude --bg` session, or a claude process another window of this extension
- * drives, as the engine's processes file names it. A conversation opened here keeps the last activity of its
- * transcript (`lastActiveAt`) until a message is sent or answered. A copy (forkSession) is a new conversation with its
- * own id and a transcript of its own, written as Claude Code's panel writes one when it forks (fork.js): it holds the
+ * drives, as the engine's processes file names it. While a turn runs in such a process its row's status is 'working',
+ * and while the process waits for the user (a permission prompt, a question, a dialog) 'waiting', with `waitingFor`
+ * when its record says what for (sessions.js turnOf). A row of a conversation no program of this engine runs has
+ * `leftRunning`, { detached, workers, sessions }, and `hover` lines while the commands it left detached, the
+ * `claude -p` workers or the `claude --bg` sessions it started still run (leftOf). A conversation opened here keeps
+ * the last activity of its transcript (`lastActiveAt`) until a message is sent or answered. A copy (forkSession) is a
+ * new conversation with its own id and a transcript of its own, written as Claude Code's panel writes one when it forks (fork.js): it holds the
  * conversation as it was when it was made, up to its last message or to where a rewind no message has followed yet went
  * back to, with the file checkpoints of those messages, and its program resumes it as any other's; the original is not
  * touched. forkBefore makes one from before a typed message. A rewind (rewindStage, rewindCommit) takes back what Claude
@@ -61,11 +68,13 @@
  * changed.
  *
  * A conversation with nothing chosen for it keeps the model and effort its program first says it applies
- * (choices.js keepShown). With setRemember({ model: false }) a model picked in a chat page is Claude Code's own default,
- * written to the user's settings.json as Claude Code's panel writes it, and is not kept for the conversation; with
- * { effort: false } the same for the effort, except Max, which Claude Code does not keep. A `/model` message the user
- * sends is the conversation's model from then on, and the default of the conversations started after it, as Claude
- * Code's own /model makes it.
+ * (choices.js keepShown). With setRemember({ model: false }) the model is not kept per conversation, as with Claude
+ * Code Plus's rememberModelPerConversation off: the one the program first applies is not kept, the one kept for the
+ * conversation before is not passed when it starts again, so that it starts with Claude Code's own default, and a model
+ * picked in a chat page is that default, written to the user's settings.json as Claude Code's panel writes it; with
+ * { effort: false } the same for the effort, except that Max is not written, as Claude Code does not keep it. A
+ * `/model` message the user sends is the conversation's model from then on, and the default of the conversations
+ * started after it, as Claude Code's own /model makes it.
  *
  * A row's lastReplyAt is the end of the conversation's last turn: while a turn runs here, the transcript's last reply
  * and the replies of the turn so far do not count (sessions.js summarize), so a row is not unread before its turn
@@ -78,7 +87,8 @@
  * The figures under each reply of a turn run here are kept in the engine's storage folder, a file per conversation
  * (reply-figures.js), and a conversation's history shows them again (conversation.js).
  *
- * Deleting a conversation also deletes what Claude Code keeps for it besides the transcript (its file checkpoints,
+ * Deleting a conversation deletes its transcript in every project folder of every Claude Code folder, a conversation
+ * continued from another folder having a copy in each, and what Claude Code keeps for it besides (its file checkpoints,
  * session environment, debug log and todo lists), the work plan's files for it (sessions.js planFilesOf), its
  * scratch session folders (deletion.js) and its reply figures; describeDeletion() says what that is, for the
  * confirmation, and names the `claude --bg` sessions it started, which are conversations of their own and stay. A
@@ -107,7 +117,8 @@ const sessions = require('./sessions');
 const deletion = require('./deletion');
 const { baseModel } = require('./history');
 const { createUnsentIds } = require('../unsent-ids');
-const { createProcesses } = require('./processes');
+const { createProcesses, createLaunches, runningJob } = require('./processes');
+const leftRunning = require('./left-running');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
 const { createChoices, userSetting } = require('./choices');
@@ -120,6 +131,10 @@ const { createExtras } = require('./extras');
 const replyFigures = require('./reply-figures');
 
 const LIST_MAX = 200;
+/* How old a reading of what the conversations left running may be before a list asks for another (leftOf). */
+const LEFT_ROW_MS = 60000;
+const HOVER_MAX = 6;
+const HOVER_LINE_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
 const WINDOWS_FILE = 'claude-windows.json';
 /* The window of a model named with the [1m] mark. */
@@ -169,6 +184,8 @@ function createEngine(ctx = {}) {
   /* The claude processes this engine starts; a process an earlier window left finishing a turn is not "elsewhere": the
      conversation waits for it before it starts (processes.js). */
   const processes = ctx.processes || createProcesses({ dir: ctx.storageDir, log });
+  /* The `claude --bg` sessions the conversations handed out here started, by job id (processes.js createLaunches). */
+  const launches = createLaunches({ dir: ctx.storageDir, log });
   let found = null;
   /* What each conversation left running outside its program: its end notices and its Detached sessions row (follow.js). */
   const followers = new Map();
@@ -316,7 +333,7 @@ function createEngine(ctx = {}) {
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
       trust: () => folders.startOf(c),
       projectTrusted: () => folders.trustedNow(c.cwd, c.channel()),
-      onApplied: (a) => choices.keepShown(c.id, { model: keptModel(a.model), effort: EFFORTS.includes(a.effort) ? a.effort : '' }),
+      onApplied: (a) => choices.keepShown(c.id, { model: remember.model ? keptModel(a.model) : '', effort: remember.effort && EFFORTS.includes(a.effort) ? a.effort : '' }),
       onModelCommand: (name, typed) => { choices.set(c.id, { model: keptModel(name) }); userDefault('model', (typed && typed !== 'default' ? typed : keptModel(name)) || undefined); },
       onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },
       thinking: thinkingNow() || undefined, onThinking: (v) => { thinkingLevel = v; },
@@ -397,6 +414,10 @@ function createEngine(ctx = {}) {
     });
     account.track(c);
     follow(c, { followers, ctx, log, onRows: () => account.changed(), home: () => { const l = located(c.id, c.cwd); return l ? l.home.dir : ''; } });
+    /* The `claude --bg` sessions it starts, and those found again in its transcript as it is opened (follow.js recall,
+       which gives them to the listeners that come after it), are noted as its own, for its list row once no program of
+       it runs here (leftOf). */
+    c.on((ev) => { if (ev && ev.type === 'background' && ev.kind === 'session' && typeof ev.id === 'string') launches.add(ev.id, c.id); });
   };
 
   /* Writes `key` of the user settings in every Claude Code folder the channels use. */
@@ -419,6 +440,9 @@ function createEngine(ctx = {}) {
       });
     } catch (_) { settingsSub = null; }
   }
+  /* On Windows a row says only "a terminal" until the names of its terminal process's ancestors are known; when a table
+     of them comes, the list is read again (sessions.js windowsAncestry). */
+  const tableSub = process.platform === 'win32' ? sessions.windowsAncestry().onTable(() => changed({})) : null;
   /* The conversations open here that run no turn get the turns another process added (conversation.js catchUp), one
      look at a time each. */
   const catching = new Set();
@@ -439,8 +463,10 @@ function createEngine(ctx = {}) {
   /* The processes another window of this machine drives (processes.js drivenElsewhere()). */
   const drivenElsewhere = () => (typeof processes.drivenElsewhere === 'function' ? processes.drivenElsewhere() : new Set());
   /* Where other processes have each of `ids` open: a Map of id to the `elsewhere` entries of its list row
-     (sessions.js placeOf), read once from every Claude Code folder the channels use. `tty` names a terminal's. */
-  const placesOf = (ids, { tty, procs = null } = {}) => {
+     (sessions.js placeOf), read once from every Claude Code folder the channels use. `tty` names a terminal's.
+     `turns`, when given, gets for each id what those processes say of its turn (sessions.js turnOf), a wait over a
+     turn that runs. */
+  const placesOf = (ids, { tty, procs = null, turns = null } = {}) => {
     const out = new Map();
     if (!ids.size) return out;
     const own = ownPids();
@@ -450,6 +476,10 @@ function createEngine(ctx = {}) {
       for (const [id, list] of sessions.openProcesses({ env: h.env, ownPids: own, ids })) {
         const left = processes.left(id);
         const shown = list.filter((p) => p.machine || !left.includes(p.pid));
+        if (turns) {
+          const t = sessions.turnOf(shown), was = turns.get(id);
+          if (t && (!was || (t.status === 'waiting' && was.status !== 'waiting'))) turns.set(id, t);
+        }
         /* Which of the processes runs an old copy of the transcript, when they run in different folders. */
         const c = open.get(id);
         const notes = sessions.copyNotes(id, shown, c && c.running() ? { pids: own, cwd: c.cwd } : null, { env: h.env });
@@ -498,12 +528,14 @@ function createEngine(ctx = {}) {
     if (!MODES.includes(m)) return '';
     return m === 'bypassPermissions' && s.allowDangerouslySkipPermissions !== true ? 'default' : m;
   };
-  /* The model, effort and permission mode a conversation starts with: those kept for it, else `fallback`'s. */
+  /* The model, effort and permission mode a conversation starts with: those kept for it, else `fallback`'s (what an
+     unsent conversation was made with). A model or effort kept for it is not taken while picks of it are not kept per
+     conversation (setRemember). */
   const chosenFor = (id, fallback = {}) => {
     const k = choices.get(id);
     return {
-      model: k.model || fallback.model || undefined,
-      effort: EFFORTS.includes(k.effort) ? k.effort : fallback.effort || undefined,
+      model: (remember.model ? k.model : '') || fallback.model || undefined,
+      effort: remember.effort && EFFORTS.includes(k.effort) ? k.effort : fallback.effort || undefined,
       permissionMode: MODES.includes(k.mode) ? k.mode : undefined,
     };
   };
@@ -601,7 +633,8 @@ function createEngine(ctx = {}) {
 
   /* The transcripts of `folder` in home `h`, most recently written first: at most LIST_MAX of the user's whose cwd is in
      the folder, and at most LIST_MAX background sessions besides (sessions.js listKindOf; `keep(id)`'s are the user's).
-     [{ t, cwd, kind }], `cwd` the row's. */
+     [{ t, cwd, kind, worktree }], `cwd` the row's, `worktree` the name of the Claude Code worktree of the folder it runs
+     in, '' for none (sessions.js worktreeOf). */
   const inFolder = (folder, h, keep) => {
     const projects = sessions.folderProjects(folder, { env: h.env });
     const forms = [...new Set(projects.map((p) => p.folder))];
@@ -616,7 +649,8 @@ function createEngine(ctx = {}) {
       const real = sessions.inside(s.cwd, folder) ? folder : forms.find((f) => f !== folder && sessions.inside(s.cwd, f));
       if (!real) continue;
       counted[kind]++;
-      out.push({ t, kind, cwd: real === folder ? s.cwd : path.join(folder, path.relative(real, s.cwd)) });
+      const cwd = real === folder ? s.cwd : path.join(folder, path.relative(real, s.cwd));
+      out.push({ t, kind, cwd, worktree: sessions.worktreeOf(cwd, folder) });
     }
     return out;
   };
@@ -630,6 +664,102 @@ function createEngine(ctx = {}) {
     const s = sessions.summarize(t.file);
     summaries.set(t.file, { key, s });
     return s;
+  };
+
+  /*
+   * What a conversation no program of this engine runs left running, for its list row's leftRunning and hover as
+   * Codex's rows have them (leftOf): the commands it left detached and the `claude -p` workers it started, as
+   * left-running.js finds them in /proc on Linux, and the `claude --bg` sessions it started while a page or the
+   * conversation host had it (launches) whose work goes on. A reading of /proc reads every process of the machine, so a
+   * list takes the last reading of each Claude Code folder and starts the next one, without waiting for it, once that
+   * is LEFT_ROW_MS old; a reading that finds something else for a conversation changes the list. A tracker per
+   * conversation the reading finds something for turns it into that conversation's items as its own would
+   * (left-running.js createTracker), which leaves out what it does not count as the conversation's. `ctx.leftRunning`,
+   * { scan(home), platform, rowMs }, stands in for /proc in the checks.
+   */
+  const leftOpts = ctx.leftRunning && typeof ctx.leftRunning === 'object' ? ctx.leftRunning : {};
+  const scanLeft = typeof leftOpts.scan === 'function' ? leftOpts.scan : (home) => leftRunning.scanner().scan(home);
+  const leftPlatform = leftOpts.platform || process.platform;
+  const leftRowMs = Number.isFinite(leftOpts.rowMs) ? leftOpts.rowMs : LEFT_ROW_MS;
+  /* By Claude Code folder: { at, running, snap, items (a Map of conversation id to its tracker's items), trackers }. */
+  const lefts = new Map();
+  const leftSig = (items) => JSON.stringify([...items].map(([id, l]) => [id, l.map((e) => e.id).sort()]).sort());
+  const readLeft = (h) => {
+    let r = lefts.get(h.dir);
+    if (!r) { r = { at: 0, running: false, snap: null, items: new Map(), trackers: new Map() }; lefts.set(h.dir, r); }
+    if (leftPlatform !== 'linux' || r.running || (r.at && Date.now() - r.at < leftRowMs)) return;
+    r.running = true;
+    (async () => {
+      r.snap = (await scanLeft(h.dir)) || { jobs: [], workers: [] };
+      const ids = new Set();
+      const starterOf = new Map();
+      for (const w of r.snap.workers || []) if (w && w.launcher) { ids.add(w.launcher); starterOf.set(w.id, w.launcher); }
+      for (const j of r.snap.jobs || []) if (j && j.session) { ids.add(j.session); if (starterOf.has(j.session)) ids.add(starterOf.get(j.session)); }
+      const items = new Map();
+      for (const id of ids) {
+        if (!SESSION_ID.test(id)) continue;
+        let t = r.trackers.get(id);
+        if (!t) {
+          t = leftRunning.createTracker({ sessionId: id, home: h.dir, transcript: (sid) => fileOf(sid), scan: () => Promise.resolve(r.snap), platform: leftPlatform });
+          r.trackers.set(id, t);
+        }
+        t.kick(0);
+        t.check();
+        await t.settled();
+        t.check();
+        const l = t.listed();
+        if (l.length) items.set(id, l);
+      }
+      for (const id of [...r.trackers.keys()]) if (!ids.has(id)) r.trackers.delete(id);
+      return items;
+    })().then((items) => {
+      const before = leftSig(r.items);
+      r.items = items;
+      r.at = Date.now();
+      r.running = false;
+      if (leftSig(items) !== before) changed({});
+    }, (e) => {
+      r.at = Date.now();
+      r.running = false;
+      log(`what the conversations left running could not be read: ${(e && e.message) || e}`);
+    });
+  };
+  /* The `claude --bg` sessions whose work goes on, by the conversation that started them (launches): a Map of
+     conversation id to [{ jobId, name }], from the live sessions of the sessions folder of each Claude Code folder and
+     their job records. Another machine's session is left out, as its process cannot be looked at here. */
+  const sessionsByStarter = () => {
+    const out = new Map();
+    if (!launches.any()) return out;
+    for (const h of homes()) {
+      for (const list of sessions.openProcesses({ env: h.env }).values()) {
+        for (const p of list) {
+          if (p.kind !== 'bg' || !p.jobId || p.machine) continue;
+          const starter = launches.starterOf(p.jobId);
+          const job = starter ? runningJob(h.dir, p.jobId) : null;
+          if (!job) continue;
+          if (!out.has(starter)) out.set(starter, []);
+          if (!out.get(starter).some((x) => x.jobId === p.jobId)) out.get(starter).push({ jobId: p.jobId, name: job.name });
+        }
+      }
+    }
+    return out;
+  };
+  /* A row's { leftRunning: { detached, workers, sessions }, hover } from the last readings and `bg`
+     (sessionsByStarter()), or null when nothing it started still runs. */
+  const leftOf = (id, bg) => {
+    const key = String(id).toLowerCase();
+    const items = [];
+    for (const r of lefts.values()) items.push(...(r.items.get(key) || []));
+    const detached = items.filter((e) => e.kind === 'detached'), workers = items.filter((e) => e.kind === 'worker');
+    const jobs = bg.get(key) || [];
+    if (!detached.length && !workers.length && !jobs.length) return null;
+    const line = (words, what) => `${words}: ${String(what || '').split('\n')[0]}`.slice(0, HOVER_LINE_MAX);
+    return {
+      leftRunning: { detached: detached.length, workers: workers.length, sessions: jobs.length },
+      hover: [...detached.map((e) => line('A command it detached is still running', e.command || e.title)),
+        ...workers.map((e) => line('A claude -p worker it started is still running', e.title)),
+        ...jobs.map((j) => line('A claude --bg session it started is still running', j.name || `claude --bg ${j.jobId}`))].slice(0, HOVER_MAX),
+    };
   };
 
   const engine = {
@@ -672,20 +802,23 @@ function createEngine(ctx = {}) {
       const keep = (id) => open.has(id) || mine.has(id);
       const folders = Array.isArray(opts && opts.folders) ? [...new Set(opts.folders.filter((f) => typeof f === 'string' && f))] : [];
       if (folders.length) {
-        for (const h of homes()) for (const f of folders) for (const x of inFolder(f, h, keep)) found.push({ t: x.t, h, cwd: x.cwd, kind: x.kind });
+        for (const h of homes()) for (const f of folders) for (const x of inFolder(f, h, keep)) found.push({ t: x.t, h, cwd: x.cwd, kind: x.kind, worktree: x.worktree });
         found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
       } else {
         for (const h of homes()) for (const t of sessions.recentTranscripts({ env: h.env, limit: LIST_MAX, keep, skipped })) found.push({ t, h });
         found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
         found = found.slice(0, LIST_MAX);
       }
-      for (const { t, h, cwd, kind } of found) {
+      for (const { t, h, cwd, kind, worktree } of found) {
         const s = summary(t);
         if (!s || seen.has(s.id)) continue;
         seen.add(s.id);
         const row = { id: s.id, title: s.title, cwd: cwd || s.cwd, createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
         /* Where the title came from (sessions.js titleFrom: 'custom', 'ai' or 'prompt'), for who named it (chat/src/host/claude-titles.js). */
         if (s.titleFrom) row.titleFrom = s.titleFrom;
+        /* The Git branch its last message was written on, and the Claude Code worktree of a listed folder it runs in. */
+        if (s.branch) row.branch = s.branch;
+        if (worktree) row.worktree = worktree;
         if (kind === 'background') row.kind = 'background';
         /* When only one channel uses the folder, that channel ran the conversation. */
         if (h.channels.length === 1) row.channel = h.channels[0];
@@ -716,10 +849,25 @@ function createEngine(ctx = {}) {
       const leftBy = typeof processes.leftAll === 'function' ? processes.leftAll() : new Map();
       for (const r of out) if (leftBy.has(r.id) && (!r.status || r.status === 'idle')) r.status = 'working';
       const procs = new Map();
-      const places = placesOf(new Set(out.map((r) => r.id)), { procs });
+      const turns = new Map();
+      const places = placesOf(new Set(out.map((r) => r.id)), { procs, turns });
+      /* What it left running once no program of it runs here: the last reading's, the next one asked for (readLeft). */
+      for (const h of homes()) readLeft(h);
+      const bg = sessionsByStarter();
       for (const r of out) {
         if (places.has(r.id)) r.elsewhere = places.get(r.id);
+        /* A turn another process runs, in a terminal, Claude Code's panel or a `claude --bg` session, or its wait for
+           the user there, is the row's, as one this engine runs is. */
+        const turn = turns.get(r.id);
+        if (turn && (!r.status || r.status === 'idle')) {
+          r.status = turn.status;
+          if (turn.waitingFor) r.waitingFor = turn.waitingFor;
+        }
         const c = open.get(r.id);
+        if (!(c && c.running())) {
+          const left = leftOf(r.id, bg);
+          if (left) { r.leftRunning = left.leftRunning; r.hover = left.hover; }
+        }
         const n = (places.get(r.id) || []).length + (c && c.running() ? 1 : 0);
         if (n > 1) r.processes = n;
         /* Each process that has the conversation open, this engine's own among them: its pid, start and place. */
@@ -758,11 +906,19 @@ function createEngine(ctx = {}) {
         c.dispose();
         open.delete(id);
       }
-      const l = located(id);
-      const file = l ? l.file : '';
-      const also = l ? sessions.sessionFilesOf(l.home.dir, id) : [];
-      for (const h of homes()) also.push(...deletion.scratchOf(h.dir, id));
-      if (file) { sessions.removeTranscript(file); summaries.delete(file); }
+      /* Every copy of its transcript, in every project folder of every Claude Code folder: one continued from another
+         folder has a copy in each, and one left behind would bring the conversation back to the list. */
+      const also = [];
+      const files = [];
+      for (const h of homes()) {
+        files.push(...sessions.transcriptCopies(id, { env: h.env }));
+        also.push(...sessions.sessionFilesOf(h.dir, id), ...deletion.scratchOf(h.dir, id));
+      }
+      let failed = null;
+      for (const file of files) {
+        try { sessions.removeTranscript(file); } catch (e) { log(`${file} could not be deleted: ${e.message}`); failed = failed || e; }
+        summaries.delete(file);
+      }
       for (const f of also) { try { fs.rmSync(f.path, { recursive: true, force: true }); } catch (e) { log(`${f.path} could not be deleted: ${e.message}`); } }
       for (const h of homes()) { try { sessions.removePlanFiles(sessions.planDirOf(h.dir), id); } catch (e) { log(`the work plan files of ${id} could not be deleted: ${e.message}`); } }
       account.forget(id);
@@ -770,30 +926,37 @@ function createEngine(ctx = {}) {
       choices.drop(id);
       figures.forget(id);
       changed({});
+      if (failed) throw failed;
     },
     /* What deleting each of `ids` removes, for the confirmation: [{ sessionId, what }]. */
     describeDeletion: async (ids) => {
       const out = [];
       for (const id of [...new Set(Array.isArray(ids) ? ids : [])]) {
         if (!SESSION_ID.test(String(id || ''))) continue;
-        const l = located(id);
-        const found = l ? [{ kind: 'transcript', ...(sessions.measure(l.file) || { files: 1, bytes: 0 }) }, ...sessions.sessionFilesOf(l.home.dir, id, l.file)] : [];
+        /* Every copy of its transcript, as deleteSession() removes them, with the folder beside each. */
+        const found = [];
         const plan = [];
-        for (const h of homes()) plan.push(...sessions.planFilesOf(sessions.planDirOf(h.dir), id));
-        for (const h of homes()) found.push(...deletion.scratchOf(h.dir, id));
+        const started = [];
+        for (const h of homes()) {
+          const files = sessions.transcriptCopies(id, { env: h.env });
+          for (const f of files) { const m = sessions.measure(f); if (m) found.push({ path: f, kind: 'transcript', ...m }); }
+          found.push(...sessions.sessionFilesOf(h.dir, id, files), ...deletion.scratchOf(h.dir, id));
+          plan.push(...sessions.planFilesOf(sessions.planDirOf(h.dir), id));
+          /* The `claude --bg` sessions it started stay, and the confirmation says so (deletion.js). */
+          if (files.length) for (const b of deletion.startedBy(h.dir, id)) if (!started.some((x) => x.id === b.id)) started.push(b);
+        }
         const count = (kind) => found.filter((f) => f.kind === kind).reduce((n, f) => n + f.files, 0);
         const n = (k, one, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
         const subs = found.filter((f) => f.kind === 'subagent').reduce((k, f) => { try { return k + fs.readdirSync(f.path).filter((x) => x.endsWith('.jsonl')).length; } catch (_) { return k; } }, 0);
+        const transcripts = found.filter((f) => f.kind === 'transcript').length;
         const parts = [
-          ...(l ? [n(1, 'transcript')] : []), ...(subs ? [n(subs, 'sub-agent conversation')] : []),
+          ...(transcripts ? [n(transcripts, 'transcript')] : []), ...(subs ? [n(subs, 'sub-agent conversation')] : []),
           ...(count('tool output') ? [n(count('tool output'), 'saved tool output')] : []), ...(count('file checkpoint') ? [n(count('file checkpoint'), 'file checkpoint')] : []),
           ...(plan.some((f) => f.plan) ? ['the work plan'] : []), ...(found.some((f) => f.kind === 'debug log') ? ['the debug log'] : []),
           ...(found.some((f) => f.kind === 'scratch folder') ? [`its scratch folder (${n(count('scratch folder'), 'file')})`] : []),
         ];
         const kept = figures.measure(id);
         const bytes = found.reduce((k, f) => k + f.bytes, 0) + plan.reduce((k, f) => k + f.bytes, 0) + (kept ? kept.bytes : 0);
-        /* The `claude --bg` sessions it started stay, and the confirmation says so (deletion.js). */
-        const started = l ? deletion.startedBy(l.home.dir, id) : [];
         const line = `${parts.length ? parts.join(', ') : 'session data'} (${deletion.size(bytes)})`;
         out.push({ sessionId: id, what: started.length ? `${line}. ${deletion.notDeleted(started)}` : line });
       }
@@ -947,6 +1110,7 @@ function createEngine(ctx = {}) {
     onDidChangeAccountInfo: (fn) => account.onDidChangeAccountInfo(fn),
     dispose: async () => {
       if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
+      if (tableSub) tableSub.dispose();
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
       open.clear();
       listeners.clear();

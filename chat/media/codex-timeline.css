@@ -1165,3 +1165,37 @@ body.cx-tl #log .tool.cx-call:has(> .tool-body > .cx-diff) .tool-out {
   font-size: var(--small);
   background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
 }
+
+/* The everyday detail mode (codex-timeline.js marks rows cx-noopen and the change card cx-prose-out): a command's row
+   and a file change's row are lines with nothing to open, and a turn's change card is not drawn, as Codex's page draws
+   them there. */
+body.cx-tl #log .tool.cx-noopen > .tool-head .chev,
+body.cx-tl #log .tool.cx-noopen > .tool-body {
+  display: none;
+}
+body.cx-tl #log .tool.cx-noopen > .tool-head {
+  cursor: default;
+}
+body.cx-tl #log .cx-prose-out {
+  display: none !important;
+}
+/* There too a reply's code blocks always break their long lines, with no Wrap button to turn it off, and the message
+   box has no Work locally over it, as on Codex's page (codex-timeline.js marks the body cx-prose). */
+body.cx-tl.cx-prose #log .code > .wrap-code {
+  display: none;
+}
+body.cx-tl.cx-prose #log .code > .code-lang {
+  right: 34px;
+}
+body.cx-tl.cx-prose #log .code pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+}
+body.cx-tl.cx-prose .cx-where {
+  display: none !important;
+}
+/* A proposed plan's code blocks are not drawn there, its inline code is, as Codex's page draws a plan there. */
+body.cx-tl.cx-prose #log .plan-card .code {
+  display: none;
+}

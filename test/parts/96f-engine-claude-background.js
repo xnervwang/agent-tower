@@ -46,9 +46,9 @@ module.exports = async ({ eq, tmp, root }) => {
       sys('background_tasks_changed', { tasks: [] }),
     ]);
     eq(of(evs, 'background'), [
-      { type: 'background', id: 'tu1', kind: 'shell', title: 'Wait eight seconds', status: 'running', taskId: 'b1' },
-      { type: 'background', id: 'tu1', kind: 'shell', title: 'Wait eight seconds', status: 'done', taskId: 'b1', outcome: 'completed', summary: 'Background command "Wait eight seconds" completed (exit code 0)', exitCode: 0 },
-    ], 'a command in the background runs under the id of its call until its task\'s notice, which gives its outcome, summary and exit code');
+      { type: 'background', id: 'tu1', kind: 'shell', title: 'Wait eight seconds', status: 'running', taskId: 'b1', command: 'sleep 8' },
+      { type: 'background', id: 'tu1', kind: 'shell', title: 'Wait eight seconds', status: 'done', taskId: 'b1', command: 'sleep 8', outcome: 'completed', summary: 'Background command "Wait eight seconds" completed (exit code 0)', exitCode: 0 },
+    ], 'a command in the background runs under the id of its call, with its command, until its task\'s notice, which gives its outcome, summary and exit code');
     eq(pendings(evs), [[{ kind: 'command', label: 'Wait eight seconds' }], []],
       'it is pending from the moment the list of background tasks names it, and the list empties once its task has ended');
   }

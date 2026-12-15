@@ -172,7 +172,7 @@ test('Review Session Changes opens the changes of the Claude Code conversation i
 
 test('/status, /sandbox, /skills, /plugin and /rewind open their dialogs over Claude Code\'s own terminal commands', () => {
   const s = setup();
-  assert.deepEqual(s.extras.pageCommands().map((c) => [c.name, c.over]), [['status', true], ['sandbox', true], ['skills', true], ['plugin', true], ['rewind', true]]);
+  assert.deepEqual(s.extras.pageCommands().map((c) => [c.name, c.over]), [['status', true], ['sandbox', true], ['skills', true], ['plugin', true], ['rewind', true], ['tasks', true]]);
   assert.equal(s.extras.run('rewind'), true);
   assert.deepEqual(s.posted('claudeOpenDialog').map(({ now, ...m }) => m), [{ type: 'claudeOpenDialog', kind: 'rewind' }], 'the page draws its list of messages itself');
   assert.equal(s.extras.runs('status'), true);

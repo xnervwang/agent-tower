@@ -25,8 +25,13 @@
  *                 permissions (bypass_auto_offer); and whether the settings or the model rule auto mode out
  *   dialogs       a request_user_dialog the program sends a host that names its kind in initialize
  *                 (supportedDialogKinds): auto_mode_server_fallback, when auto mode runs on the program's built-in
- *                 classifier and asks whether to go on (Continue) or end the turn (Stop). It is answered with
- *                 { behavior: 'completed', result } or { behavior: 'cancelled' }.
+ *                 classifier and asks whether to go on (Continue) or end the turn (Stop), and refusal_fallback_prompt,
+ *                 when safeguards flagged a message and the session paused (Session paused). It is answered with
+ *                 { behavior: 'completed', result } or { behavior: 'cancelled' }. An MCP server's request for input
+ *                 (the program's elicitation request) is put to the user the same way, as the engine's own kind
+ *                 mcp_form, and answered with { action, content }.
+ *   held messages what Claude Code's panel says and asks of a message from another session the program holds for the
+ *                 user's review: the confirmations of its "always deliver" answers, and the words of their results
  *
  * Each dialog's call starts the conversation's program when it does not run, as Claude Code's panel starts it to fill a
  * dialog; it resolves to null with `error` when the program cannot start.
@@ -71,8 +76,10 @@ const PENDING = Object.freeze({
 });
 const UNCONFIRMED = Object.freeze({ output: "Claude Code's reply was too large to confirm the change", timeout: 'Claude Code took too long to confirm the change',
   unexpected: 'Claude Code stopped unexpectedly before it could confirm the change' });
-/* The dialog kinds the engine can put to the user. */
-const DIALOG_KINDS = Object.freeze(['auto_mode_server_fallback']);
+/* The dialog kinds the engine can put to the user: the program's (request_user_dialog), and mcp_form, the card the
+   engine draws for an MCP server's request for input (the program's elicitation request), which is not the program's. */
+const DIALOG_KINDS = Object.freeze(['auto_mode_server_fallback', 'refusal_fallback_prompt', 'mcp_form']);
+const PROGRAM_DIALOG_KINDS = Object.freeze(['auto_mode_server_fallback', 'refusal_fallback_prompt']);
 /* What Claude Code's panel says in the auto_mode_server_fallback card when the program gives no words of its own. */
 const FALLBACK_TEXT = 'Auto mode is using Claude Code’s built-in classifier in this session, and those classifier requests are billed. Continue to keep going in auto mode, or Stop to end this turn.';
 const NUDGES = Object.freeze(['default', 'plan', 'acceptEdits', 'dontAsk', 'bypassPermissions']);
@@ -286,9 +293,18 @@ const skillLockOf = (row) => (row && row.locked_by ? SKILL_LOCKS[row.locked_by] 
  *   { nudge, noticeSeen, fromDefaultFallback, bypassOffer, available }
  * `nudge` is the mode the user is in when the program offers to make auto mode the default ('' when it does not, and
  * 'bypassLaunch' for its offer to use auto mode instead of bypassing permissions); `available` is 'available',
- * 'settings' (the settings turn auto mode off), 'model' (the model cannot run it) or 'unknown'.
+ * 'settings' (the settings turn auto mode off), 'model' (the model cannot run it) or 'unknown', and `unavailable` the
+ * words Claude Code's mode menu shows for auto mode then (none while it is available or unknown).
+ *
+ * `bypassSwitch`, while the settings ask to start in Bypass permissions and the program started in another mode in its
+ * place (bypass_auto_switch, switchedOf()), is what Claude Code's panel asks when Bypass permissions is chosen then
+ * ("Switch to bypass permissions?"), until it is answered (`switchAnswered`): { pauseDays, hasSwitched, asksReason,
+ * introducesSetup, choices }, `choices` the answers in the panel's order, each { id, label, mode? }: the mode to switch to
+ * (stay keeps the mode); bypass_now and bypass_always switch back to Bypass permissions through
+ * answerBypassSwitch() (conversation.js), for `pauseDays` days or for as long as the settings ask for it. The panel's
+ * offer to set auto mode up is not among them: it runs in a terminal.
  */
-function autoModeOf(info, { effective = null, model = '', answered = false } = {}) {
+function autoModeOf(info, { effective = null, model = '', answered = false, switchAnswered = false, mode = '' } = {}) {
   const i = info && typeof info === 'object' ? info : {};
   const offer = i.bypass_auto_offer && typeof i.bypass_auto_offer === 'object' ? { isFree: i.bypass_auto_offer.is_free === true, asksReason: i.bypass_auto_offer.asks_reason === true } : null;
   const nudge = answered ? '' : offer ? 'bypassLaunch' : NUDGES.includes(i.auto_default_nudge) ? i.auto_default_nudge : '';
@@ -297,10 +313,110 @@ function autoModeOf(info, { effective = null, model = '', answered = false } = {
   const models = Array.isArray(i.models) ? i.models : [];
   const m = models.find((x) => x && (x.value === model || x.resolvedModel === model)) || models.find((x) => x && x.value === 'default');
   const available = !info ? 'unknown' : off ? 'settings' : m && m.supportsAutoMode === false ? 'model' : m ? 'available' : 'unknown';
+  /* As Claude Code's mode menu says it, and only where some model can run auto mode. */
+  const anyAuto = models.some((x) => x && x.supportsAutoMode === true);
+  const unavailable = !anyAuto ? '' : available === 'settings' ? 'Turned off in Claude Code settings' : available === 'model' ? 'Not available for the selected model' : '';
+  const sw = switchAnswered ? null : switchedOf(i.bypass_auto_switch);
+  const now = mode || (typeof i.current_permission_mode === 'string' ? i.current_permission_mode : '') || 'default';
   return {
     nudge, noticeSeen: i.auto_default_notice_seen === true, fromDefaultFallback: i.permission_mode_from_default_fallback === true && i.current_permission_mode === 'auto',
-    ...(offer && !answered ? { bypassOffer: offer } : {}), available,
+    ...(offer && !answered ? { bypassOffer: offer } : {}), available, ...(unavailable ? { unavailable } : {}),
+    ...(sw && now !== 'bypassPermissions' ? { bypassSwitch: { ...sw, choices: switchChoices(now, sw.pauseDays, available === 'available' || now === 'auto') } } : {}),
   };
+}
+
+/* What Claude Code's panel calls a permission mode in a sentence. */
+const MODE_WORDS = Object.freeze({ default: 'manual mode', acceptEdits: 'accept edits mode', plan: 'plan mode', auto: 'auto mode', dontAsk: "don't ask mode", bypassPermissions: 'bypass permissions' });
+const modeWords = (m) => MODE_WORDS[m] || m;
+/* "for this session" or "for N days", as the panel says how long switching back lasts. */
+const forDays = (n) => (n === 0 ? 'for this session' : `for ${n} ${n === 1 ? 'day' : 'days'}`);
+/* What Claude Code's panel says once the program started in auto mode where the settings ask for Bypass permissions. */
+const SWITCHED_LINE = 'Started in auto mode instead of bypass permissions · choose Bypass permissions in the mode menu to switch back';
+
+/* The program's bypass_auto_switch as Claude Code's panel takes it, or null when it is not one: a number of days of
+   zero or more, and the four flags. */
+function switchedOf(v) {
+  if (!v || typeof v !== 'object' || !Number.isInteger(v.pause_days) || v.pause_days < 0) return null;
+  if (!['offers_setup', 'introduces_setup', 'has_switched', 'asks_reason'].every((k) => typeof v[k] === 'boolean')) return null;
+  return { pauseDays: v.pause_days, hasSwitched: v.has_switched, asksReason: v.asks_reason, introducesSetup: false };
+}
+
+/* The answers of "Switch to bypass permissions?" for a conversation in mode `from`, as Claude Code's panel lists them,
+   without its auto mode setup; `auto` says whether auto mode is offered. Those marked `cycledOnly` the panel lists only
+   when Bypass permissions was reached with Shift+Tab. */
+function switchChoices(from, pauseDays, auto) {
+  const out = [];
+  if (auto && from !== 'auto') out.push({ id: 'auto', label: 'Switch to auto mode', mode: 'auto' });
+  if (from !== 'plan') out.push({ id: 'plan', label: 'Switch to plan mode', mode: 'plan', cycledOnly: true });
+  if (from !== 'default') out.push({ id: 'manual', label: 'Switch to manual mode', mode: 'default', cycledOnly: true });
+  out.push({ id: 'stay', label: `Stay in ${modeWords(from)}` });
+  out.push({ id: 'bypass_now', label: `Use bypass permissions ${forDays(pauseDays)}`, mode: 'bypassPermissions' });
+  out.push({ id: 'bypass_always', label: 'Always start in bypass permissions when your settings ask for it', mode: 'bypassPermissions' });
+  return out;
+}
+
+/* What Claude Code's panel says once "Switch to bypass permissions?" was answered with `id`, from mode `from` to mode
+   `to`: 'applied', 'unchanged' or 'refused' (`outcome`). */
+function switchedWords(id, { pauseDays = 0, from = 'default', to = from, outcome = 'unchanged' } = {}) {
+  if (outcome !== 'applied') return `Stayed in ${modeWords(from)}${outcome === 'refused' ? ` · couldn't switch to ${modeWords(to)}` : ''}`;
+  const head = `Switched to ${modeWords(to)}`;
+  return id === 'bypass_always' ? `${head}, now and whenever your settings ask for it` : id === 'bypass_now' ? `${head} ${forDays(pauseDays)}` : head;
+}
+
+/*
+ * Messages from other sessions the program holds for the user's review (peer_message_hold, mapper.js heldMessageOf()),
+ * as Claude Code's panel answers them. An answer is one of deliver, drop, always-in-session (deliver it and later ones
+ * from such senders in this session) and always-on-computer (deliver it and set crossSessionInbound to accept in the
+ * user settings). The two "always" answers are confirmed first, with the words heldConfirmations() gives.
+ */
+const HELD_CHOICES = Object.freeze(['deliver', 'drop', 'always-in-session', 'always-on-computer']);
+/* What Claude Code's panel says after an answer, by its result; none for answered and went-back. */
+const HELD_RESULTS = Object.freeze({
+  'more-held': 'Always deliver was not turned on, because another message was held while you were choosing. Choose it again to see how many messages it delivers.',
+  'already-decided': 'Your answer did not apply: that message was already delivered or dropped, a setting now holds or refuses it, or answering here was turned off. If you chose Always deliver, it was not turned on.',
+  'setting-saved': 'Always deliver is on for every session on this computer, unless a project or your organization holds messages. To turn it off, remove "crossSessionInbound" from your user settings file.',
+  'setting-not-saved': 'Couldn\'t save "Always deliver in every session", so later messages may still be held. To turn it on, set "crossSessionInbound" to "accept" in your user settings file.',
+});
+
+/* The holds `held` (hold id -> { cause, always_scope, session_class }) an "always" answer `r` ({ choice, scope }) would
+   deliver as well. */
+function alwaysTargets(held, r) {
+  return [...(held || new Map())].filter(([, { cause, always_scope: scope }]) => (r.choice === 'always-in-session'
+    ? scope === 'mine' || scope === r.scope : cause !== undefined && cause !== 'repo-setting' && cause !== 'managed-setting')).map(([id]) => id);
+}
+
+/* The confirmations of "always" answer `r` that would deliver `count` held messages, in order: [{ title, detail,
+   decline, accept }]. */
+function heldConfirmations(r, count) {
+  const now = `Turning this on delivers ${count} held messages`;
+  const risk = ' A session that has read something malicious could pass instructions on.';
+  if (r.choice === 'always-in-session') {
+    const from = r.scope === 'mine' ? 'any program running as you on this computer' : 'any sender';
+    const then = r.sessionClass === 'bypass' ? 'reach Claude without your review, and this session runs commands without asking.'
+      : 'reach Claude without your review, and some modes edit files or run commands without asking.';
+    return [{ title: 'Always deliver in this session?', detail: [count > 1 ? `${now} now.` : '', `Messages from ${from} will ${then}${risk}`, 'To turn this off, choose Turn off above the message box.'].filter(Boolean).join('\n\n'),
+      decline: 'Go back', accept: 'Turn on and deliver' }];
+  }
+  return [
+    { title: 'Always deliver in every session on this computer?', detail: [count > 1 ? `${now} now. It also delivers messages held in your other open sessions.` : 'Turning this on also delivers messages held in your other open sessions.',
+      `Messages from any sender, on any computer or in the cloud, will reach Claude without your review, now and in new sessions. That includes sessions that run commands without asking.${risk}`,
+      'To turn this off, remove "crossSessionInbound" from your user settings file.'].join('\n\n'), decline: 'Go back', accept: 'Turn on and deliver' },
+    { title: 'Save this choice for every session?', detail: 'Messages from any sender will reach Claude without your review until you remove "crossSessionInbound" from your user settings file.',
+      decline: 'Go back', accept: 'Save and deliver' },
+  ];
+}
+
+/* Sets crossSessionInbound to accept in the user settings of Claude Code folder `config`, as Claude Code's panel saves
+   "Always deliver in every session"; throws when the file sets another value or cannot be read. */
+function writeInboundAccept(config) {
+  const file = path.join(config, 'settings.json');
+  let d = {};
+  try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (!e || e.code !== 'ENOENT') throw new Error('The user settings file could not be read.'); d = {}; }
+  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('The user settings file is not an object.');
+  if ((d.crossSessionInbound === undefined ? 'accept' : d.crossSessionInbound) !== 'accept') throw new Error('crossSessionInbound is already set');
+  if (d.crossSessionInbound === 'accept') return;
+  fs.mkdirSync(config, { recursive: true });
+  writeAtomic(file, JSON.stringify({ ...d, crossSessionInbound: 'accept' }, null, 2) + '\n');
 }
 
 /* Writes permissions.defaultMode of the user settings in Claude Code folder `config`; true when the file changed. */
@@ -320,8 +436,15 @@ function writeDefaultMode(config, mode) {
 /*
  * The card of a request_user_dialog, as a `dialog` event: { requestId, kind, title, paragraphs, helpUrl, choices },
  * `choices` [{ id, label, declines }] in the order Claude Code's panel puts them; null for a kind the engine cannot put.
+ * Kinds:
+ *   autoModeFallback   auto_mode_server_fallback: auto mode runs on the program's built-in classifier; Continue or Stop
+ *   sessionPaused      refusal_fallback_prompt (pausedOf()): safeguards flagged a message and the program, told not to
+ *                      switch models then, paused the session; switch to the fallback model, or edit the message and
+ *                      retry, the card `closable` besides (respondDialog() with no choice)
+ * `models` are the models of the program's answer to initialize, whose names the card says.
  */
-function dialogOf(req, requestId) {
+function dialogOf(req, requestId, { models = [] } = {}) {
+  if (req && req.dialog_kind === 'refusal_fallback_prompt') return pausedOf(req, requestId, models);
   if (!req || req.dialog_kind !== 'auto_mode_server_fallback') return null;
   const p = req.payload && typeof req.payload === 'object' ? req.payload : {};
   const helpUrl = typeof p.helpUrl === 'string' && /^https:\/\/([a-z0-9-]+\.)*(claude\.com|anthropic\.com)(\/|$)/i.test(p.helpUrl) ? p.helpUrl : '';
@@ -332,6 +455,108 @@ function dialogOf(req, requestId) {
   if (typeof p.gatewayHost === 'string' && p.gatewayHost.trim()) ev.gatewayHost = p.gatewayHost.trim();
   if (typeof req.tool_use_id === 'string' && req.tool_use_id) ev.toolId = req.tool_use_id;
   return ev;
+}
+
+/* What Claude Code's panel says of a message its safeguards flagged in a category it names, and the pages it links to. */
+const FLAGGED_WORDS = Object.freeze({
+  bio: 'Our intentionally broad safeguards allow us to deliver more capabilities faster, but can sometimes flag legitimate biology tasks.',
+  cyber: 'Our intentionally broad safeguards allow us to deliver more capabilities faster, but can sometimes flag legitimate coding and cybersecurity tasks.',
+});
+const FLAGGED_HELP = Object.freeze({ opus5: 'https://support.claude.com/en/articles/16049681', fable: 'https://support.claude.com/en/articles/15363606', other: 'https://support.claude.com/en/articles/8106465' });
+const MODEL_FAMILIES = Object.freeze(['opus', 'sonnet', 'haiku', 'fable']);
+
+/* A model as Claude Code's panel names it: its display name in `models`, else its family and version (Opus 4.7),
+   else its id. */
+function modelWords(id, models) {
+  const m = String(id || '');
+  const listed = (Array.isArray(models) ? models : []).find((x) => x && x.value === m && typeof x.displayName === 'string' && x.displayName.trim());
+  if (listed) return listed.displayName.trim();
+  const v = /claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?![\d])/.exec(m.toLowerCase());
+  if (v && MODEL_FAMILIES.includes(v[1])) return `${v[1][0].toUpperCase()}${v[1].slice(1)} ${v[2]}${v[3] ? `.${v[3]}` : ''}${/\[1m\]$/i.test(m) ? ' 1M' : ''}`;
+  return m;
+}
+
+/* The program's own words for a flagged message (servedNotice), with {model} the model's name, when they are short plain
+   words; '' otherwise. */
+function servedWords(notice, model) {
+  const t = notice && typeof notice === 'object' && typeof notice.text === 'string' ? notice.text.replace(/\s+/g, ' ').trim() : '';
+  if (!t || t.length > 400 || /[{}]/.test(t.replaceAll('{model}', '')) || /[<>\u0000-\u001f]/.test(t)) return '';
+  return t.replaceAll('{model}', model);
+}
+
+/*
+ * The Session paused card of a refusal_fallback_prompt request: the words Claude Code's panel shows when the model's
+ * safeguards flagged a message and the session paused, its Learn more link, and its two answers, retry_fallback (Switch
+ * to the fallback model) and edit_prompt (Edit prompt and retry with the model, which puts the flagged message back in
+ * the message box: `retractedMessageIds` are the messages the program took back). null without the two models.
+ */
+function pausedOf(req, requestId, models) {
+  const p = req.payload && typeof req.payload === 'object' ? req.payload : {};
+  if (typeof p.originalModel !== 'string' || typeof p.fallbackModel !== 'string' || !p.originalModel || !p.fallbackModel) return null;
+  const name = modelWords(p.originalModel, models), fallback = modelWords(p.fallbackModel, models);
+  const category = typeof p.apiRefusalCategory === 'string' ? p.apiRefusalCategory : '';
+  const served = servedWords(p.servedNotice, name);
+  const words = served || `${name}'s safeguards flagged this message. ${FLAGGED_WORDS[category] || 'This sometimes happens with safe, normal conversations.'}`;
+  const own = served && p.servedNotice && typeof p.servedNotice.learnMoreUrl === 'string' && /^https:\/\//.test(p.servedNotice.learnMoreUrl) ? p.servedNotice.learnMoreUrl : '';
+  const id = p.originalModel.toLowerCase().replace(/\[1m\]$/, '');
+  const helpUrl = own || (id.includes('claude-opus-5') && !id.includes('claude-opus-5-5') ? FLAGGED_HELP.opus5 : id === 'fable' || id.includes('claude-fable-') ? FLAGGED_HELP.fable : FLAGGED_HELP.other);
+  const ev = { type: 'dialog', requestId, kind: 'sessionPaused', title: 'Session paused', paragraphs: [words], helpUrl, closable: true,
+    originalModel: p.originalModel, fallbackModel: p.fallbackModel, retractedMessageIds: [...new Set(strings(p.retractedMessageUuids))],
+    choices: [{ id: 'retry_fallback', label: `Switch to ${fallback}` }, { id: 'edit_prompt', label: `Edit prompt and retry with ${name}`, declines: true }] };
+  if (category) ev.category = category;
+  return ev;
+}
+
+/* Hosts of Claude's own sign-in and account pages, which an MCP server's link is not let open. */
+const CLAUDE_HOSTS = /(^|\.)(claude\.ai|claude\.com|claude\.app|anthropic\.com|claude\.new|claude\.design)$/i;
+/* A link an MCP server asks the user to open, as Claude Code's panel takes one: an http or https page that is not one of
+   Claude's own; '' otherwise. */
+function linkOf(url) {
+  let u;
+  try { u = new URL(String(url || '')); } catch (_) { return ''; }
+  if ((u.protocol !== 'https:' && u.protocol !== 'http:') || !u.href.startsWith(`${u.origin}/`) || CLAUDE_HOSTS.test(u.hostname)) return '';
+  return u.href;
+}
+
+/* An MCP server's name as Claude Code's panel shows it: letters, digits and . _ : @ - and spaces, at most 64. */
+const serverWords = (n) => String(n || '').replace(/[^\p{L}\p{M}\p{N} ._:@-]|[\u02B0-\u02FF\p{DI}]/gu, '_').slice(0, 64);
+
+/*
+ * The card of an MCP server's request for input (the program's elicitation request, mcp_form), as a `dialog` event of
+ * kind 'mcpForm': { requestId, kind, title, serverName, message, link | schema, choices }. A request to open a page has
+ * `link` (linkOf()) and the answers open (the page opens `link`, then answers accept), accept (I'm done, continue) and
+ * decline; a form has `schema` { properties, required }, the server's JSON Schema of its fields, and the answers accept
+ * (with the form's content, respondDialog()'s third argument) and decline. { unsafe: true } for a link that is not let
+ * open, which is not put to the user; null for a request that is neither.
+ */
+function mcpFormOf(req, requestId) {
+  if (!req || typeof req !== 'object') return null;
+  const serverName = serverWords(req.mcp_server_name);
+  const message = text(req.message);
+  if (req.mode === 'url') {
+    const link = linkOf(req.url);
+    if (!link) return { unsafe: true, serverName };
+    return { type: 'dialog', requestId, kind: 'mcpForm', title: `MCP server “${serverName}” asks you to open a link`, serverName, message, link, paragraphs: [message],
+      choices: [{ id: 'open', label: 'Open in browser' }, { id: 'accept', label: 'I’m done, continue' }, { id: 'decline', label: 'Decline', declines: true }] };
+  }
+  const s = req.requested_schema && typeof req.requested_schema === 'object' ? req.requested_schema : {};
+  const properties = s.properties && typeof s.properties === 'object' && !Array.isArray(s.properties) ? s.properties : {};
+  return { type: 'dialog', requestId, kind: 'mcpForm', title: `MCP server “${serverName}” asks for your input`, serverName, message, paragraphs: [message],
+    schema: { properties, required: strings(s.required) },
+    choices: [{ id: 'accept', label: 'Submit' }, { id: 'decline', label: 'Decline', declines: true }] };
+}
+
+/* An MCP form's content as the program takes it back: each field a string, a number, a boolean or a list of strings;
+   null for anything else. */
+function formContentOf(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out = {};
+  for (const [k, x] of Object.entries(v)) {
+    if (typeof x === 'string' || typeof x === 'boolean' || (typeof x === 'number' && Number.isFinite(x))) out[k] = x;
+    else if (Array.isArray(x) && x.every((y) => typeof y === 'string')) out[k] = x.slice();
+    else return null;
+  }
+  return out;
 }
 
 /* The fields of a load error's or a note's details that Claude Code's panel reads, and the values it knows for
@@ -515,4 +740,5 @@ function execRun(command, args, { cwd, env, timeout }) {
 
 module.exports = { statusOf, mcpOf, settingsErrorsOf, skillsOf, sandboxOf, sandboxDialogOf, sandboxEditsOf, sandboxEditOf, sandboxRefusal, sandboxShows, skillHandlesOf, skillLockOf, runEdit, readUntil, settled,
   autoModeOf, writeDefaultMode, dialogOf, listPlugins, detailsOf, cutOf, sourceOf, pluginServersOf, execRun, DIALOG_KINDS, FALLBACK_TEXT, ASK_MS, SANDBOX_MODES, SKILL_STATES, SOURCES, PENDING,
-  UNCONFIRMED, SKILL_LOCKS, REDACTED_URL };
+  UNCONFIRMED, SKILL_LOCKS, REDACTED_URL, PROGRAM_DIALOG_KINDS, SWITCHED_LINE, switchedOf, switchChoices, switchedWords, modeWords, pausedOf, modelWords, mcpFormOf, formContentOf, linkOf,
+  HELD_CHOICES, HELD_RESULTS, alwaysTargets, heldConfirmations, writeInboundAccept };
