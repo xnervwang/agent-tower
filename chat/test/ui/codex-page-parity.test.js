@@ -84,6 +84,26 @@ test("a subagent's view keeps each change of its state as an event of its own, f
   assert.equal(vm.toView(many).items.find((i) => i.kind === 'subagent').events.length, 20, 'the latest 20');
 });
 
+test("a Codex sub-agent interrupted or not found has ended, and a message one sent is an item of its own that leaves its state as it was", () => {
+  const vm = require('../../src/ui/view-model');
+  const run = (events) => vm.toView(vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 }, ...events], vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), 10)).items;
+  const start = { type: 'subagent', childId: 'th_1', title: 'Verify totals', status: 'running', at: 2 };
+  for (const status of ['interrupted', 'unavailable']) {
+    const card = run([start, { type: 'subagent', childId: 'th_1', title: 'Verify totals', status, at: 3 }]).find((i) => i.kind === 'subagent');
+    assert.deepEqual([card.status, card.said, card.ended], [status, status, 3], `${status} is an end`);
+  }
+  const items = run([start, { type: 'subagent', childId: 'th_1', title: 'Verify totals', sent: true, at: 3 }]).filter((i) => i.kind === 'subagent');
+  assert.equal(items.length, 2, 'a card and the message line');
+  assert.deepEqual([items[0].status, items[0].said, items[0].events.length], ['running', 'running', 1], 'the card as it was');
+  assert.deepEqual([items[1].childId, items[1].title, items[1].said], ['th_1', 'Verify totals', 'message']);
+  const parent = run([{ type: 'subagent', childId: 'th_9', title: '', sent: true, at: 3 }]).filter((i) => i.kind === 'subagent');
+  assert.deepEqual(parent.map((i) => [i.said, i.title]), [['message', '']], 'one to a sub-agent not seen yet is the line alone');
+  const C = require('../../media/composer.js');
+  assert.deepEqual(C.subagentViews(parent), [], 'the line lists no sub-agent of its own in the filter');
+  assert.deepEqual(C.subagentViews(items).map((v) => [v.childId, v.status]), [['th_1', 'running']], 'nor changes the state of one listed');
+  assert.match(PAGE, /if \(!it \|\| \(it\.kind !== 'tool' && it\.kind !== 'subagent'\) \|\| it\.said === 'message'\) continue;/, 'a name links to its card, not to the line');
+});
+
 test("what Codex Plus's audit asked of these messages the group chat already does on a Codex page too", () => {
   const vm = require('../../src/ui/view-model');
   const P = require('../../media/chat.js');

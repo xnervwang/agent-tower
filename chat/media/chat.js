@@ -4901,7 +4901,7 @@
     let found = null;
     for (const e of nodes.values()) {
       const it = e.item;
-      if (!it || (it.kind !== 'tool' && it.kind !== 'subagent')) continue;
+      if (!it || (it.kind !== 'tool' && it.kind !== 'subagent') || it.said === 'message') continue;
       if (toolId ? it.toolId === toolId : (it.child && it.child.title === title) || (it.kind === 'subagent' && it.title === title)
         || ((it.prompt != null || SUBAGENT_CALL.test(it.name || '')) && it.summary === title)) found = e;
     }

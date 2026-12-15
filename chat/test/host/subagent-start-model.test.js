@@ -63,6 +63,18 @@ test("a running subagent starts at its call's time and keeps the model it runs o
   done();
 });
 
+test("a message the conversation sent a running Codex sub-agent leaves it running, and one that ended Codex calls interrupted or unavailable ends it", async () => {
+  const { manager, c, done } = await opened();
+  c.fire({ type: 'turnStart', turnId: 't1', at: 100000 });
+  c.fire({ type: 'subagent', childId: 'th_1', title: 'Verify totals', status: 'running', at: 110000 });
+  c.fire({ type: 'subagent', childId: 'th_1', title: 'Verify totals', sent: true, at: 120000 });
+  const sub = () => manager.snapshot(A).background.find((b) => b.kind === 'subagent' && b.id === 'th_1');
+  assert.deepEqual([!!sub(), sub() && sub().since], [true, 110000], 'still running, as it was');
+  c.fire({ type: 'subagent', childId: 'th_1', title: 'Verify totals', status: 'interrupted', at: 130000 });
+  assert.equal(sub(), undefined, 'interrupted is an end');
+  done();
+});
+
 test('a background subagent that ended, heard of first at its end as a replay gives it, still starts at its call', async () => {
   const { manager, c, done } = await opened();
   c.fire({ type: 'subagent', childId: 'a2', title: 'Write the notes', status: 'done', summary: 'Wrote them.', startedAt: 200000, at: 236000, model: 'claude-haiku-4-5-20251001' });

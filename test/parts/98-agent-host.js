@@ -246,6 +246,9 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     await c6.send(`emit ${JSON.stringify([{ type: 'subagent', childId: 'toolu_4', title: 'Wait', status: 'running' }])}`);
     await c6.history();
     eq([...rec6.background.keys()].filter((k) => k.startsWith('subagent:')), ['subagent:toolu_4'], 'an event of the subagent itself starts it again');
+    await c6.send(`emit ${JSON.stringify([{ type: 'subagent', childId: 'toolu_4', title: 'Wait', sent: true }])}`);
+    await c6.history();
+    eq([...rec6.background.keys()].filter((k) => k.startsWith('subagent:')), ['subagent:toolu_4'], 'a message the conversation sent it (Codex\'s sent) leaves it running');
     await c6.send(`emit ${JSON.stringify([{ type: 'subagent', childId: 'toolu_4', title: 'Wait', status: 'done' }])}`);
     await c6.send(`emit ${JSON.stringify(Array.from({ length: 25 }, (_, i) => ({ type: 'background', id: `s${i}`, kind: 'session', title: `s${i}`, status: 'done', state: 'done' })))}`);
     await c6.history();

@@ -360,6 +360,8 @@ function createSessionManager(deps) {
       }
       case 'subagent': {
         const key = `subagent:${ev.childId}`;
+        /* A message the conversation sent a sub-agent (Codex's `sent`) leaves the sub-agent as it was. */
+        if (ev.sent === true) return;
         if (ev.status === 'running') {
           /* A step of its own (`event`) does not start a subagent that has ended again: Claude Code sends the last steps
              of a subagent it stopped after its end. */
