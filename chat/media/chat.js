@@ -6055,17 +6055,21 @@
        draws its caps as a dot, hence the hidden fill while nothing is used. */
     ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
     ringFill.style.visibility = pct ? '' : 'hidden';
-    ring.classList.toggle('high', pct != null && pct >= 85);
+    /* Codex Plus keeps a Codex conversation's ring in the text's colour however full it is. */
+    ring.classList.toggle('high', AGENT !== 'Codex' && pct != null && pct >= 85);
     /* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter; for an agent that says
-       where it compacts, from 15% of the window before that point, as Codex Plus draws its own. */
-    const early = R.lowBeforeCompact(h);
+       where it compacts, from 15% of the window before that point; for Codex from 80% of the window in use, as Codex
+       Plus draws its own. */
+    const early = AGENT === 'Codex' ? R.lowAt(pct) : R.lowBeforeCompact(h);
     ring.classList.toggle('low', early != null ? early : C.ringLow(pct));
     ring.classList.toggle('empty', pct == null);
     ringPct = pct;
     paintThreshold();
     ringLabel.textContent = pct == null ? '' : `${pct}%`;
     /* What the box over the ring says, read out for the ring itself; the box has the rest. */
-    ring.setAttribute('aria-label', pct != null ? `${pct}% of the context window used. Context usage` : 'Context usage');
+    ring.setAttribute('aria-label', pct == null ? 'Context usage' : AGENT === 'Codex'
+      ? `Context: ${pct}% of the window in use.${caps.compact === true ? ' Click to compact this conversation now.' : ''}`
+      : `${pct}% of the context window used. Context usage`);
     if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
     paintRing();
 
@@ -6898,14 +6902,18 @@
   /* 4px above the ring, from the ring's left edge, inside the dock. */
   function placeCtxBox() {
     const d = dock.getBoundingClientRect(), r = ring.getBoundingClientRect();
-    ctxBox.style.bottom = `${Math.round(d.bottom - r.top + 4)}px`;
-    ctxBox.style.left = `${Math.round(Math.max(0, Math.min(r.left - d.left, d.width - ctxBox.offsetWidth)))}px`;
+    /* A Codex conversation's box ends where the meter ends, 6px above it, as Codex Plus places its own. */
+    const codex = AGENT === 'Codex';
+    ctxBox.style.bottom = `${Math.round(d.bottom - r.top + (codex ? 6 : 4))}px`;
+    const left = codex ? r.right - d.left - ctxBox.offsetWidth : r.left - d.left;
+    ctxBox.style.left = `${Math.round(Math.max(0, Math.min(left, d.width - ctxBox.offsetWidth)))}px`;
   }
   /* What the work plan has added to the context, as the agent's information box says it (the panel's meterInfo), for a
      conversation whose box has the agent's own rows; asked for when the box opens, at most once in METER_INFO_MS. */
   let meterPlan = '';
   let meterAsked = 0;
-  const METER_INFO_MS = 30000;
+  /* Codex Plus asks every 15 seconds at most. */
+  const METER_INFO_MS = AGENT === 'Codex' ? 15000 : 30000;
   function askMeterInfo() {
     if (!caps.info || !head || !R.meterLines(head, '').length || Date.now() - meterAsked < METER_INFO_MS) return;
     meterAsked = Date.now();
@@ -6940,8 +6948,17 @@
       closeCtxBox();
     }, 200);
   }
-  ring.addEventListener('mouseenter', () => openCtxBox(false));
-  ring.addEventListener('mouseleave', leaveCtxBox);
+  /* A Codex conversation's box opens once the pointer has rested on the meter for CTX_OPEN_MS, as Codex Plus opens its
+     own, so a pointer passing over opens nothing. */
+  const CTX_OPEN_MS = 300;
+  let ctxOpenTimer = 0;
+  ring.addEventListener('mouseenter', () => {
+    if (AGENT !== 'Codex') { openCtxBox(false); return; }
+    clearTimeout(ctxOpenTimer);
+    clearTimeout(ctxTimer);
+    ctxOpenTimer = setTimeout(() => { ctxOpenTimer = 0; if (ring.matches(':hover')) openCtxBox(false); }, CTX_OPEN_MS);
+  });
+  ring.addEventListener('mouseleave', () => { clearTimeout(ctxOpenTimer); ctxOpenTimer = 0; leaveCtxBox(); });
   ring.addEventListener('focus', () => { if (!ctxRefocus && ring.matches(':focus-visible')) openCtxBox(false); });
   ring.addEventListener('blur', leaveCtxBox);
   ctxBox.addEventListener('mouseenter', () => clearTimeout(ctxTimer));
@@ -8396,6 +8413,12 @@
        (send-blocked.js). */
     if (window.SendBlocked && window.SendBlocked.refuse()) return;
     if (window.ResumeFailed && window.ResumeFailed.refuse()) return;
+    /* Codex's own page takes no /compact while a turn runs: the note says so and the box keeps the words. */
+    if (AGENT === 'Codex' && head && head.status !== 'idle' && /^\/compact(\s|$)/.test(text.trim())) {
+      closeMenu();
+      showNote('Compact is disabled while a chat is in progress');
+      return;
+    }
     /* In goal mode, or as /goal <objective> in a Codex conversation, the words are the conversation's goal. */
     const typedGoal = X.typedPageCommand(text, hostCommands, commands);
     if ((goalMode || (typedGoal && typedGoal.name === 'goal')) && caps.goal) {

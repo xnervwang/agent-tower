@@ -49,3 +49,36 @@ test('on a Codex form a yes-or-no that must be answered is Yes and No, and an em
   assert.match(PAGE, /i\.type = 'radio';\n\s*i\.name = name\(f\.key\);\n\s*i\.value = value;/);
   assert.match(PAGE, /const kind = AGENT === 'Codex' && \{ email: 'email', uri: 'url', date: 'date' \}\[f\.format\];/);
 });
+
+const R = require('../../media/context-ring.js');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+
+test('a Codex conversation takes no /compact while a turn runs: the note says so, nothing is sent', () => {
+  assert.match(PAGE, /if \(AGENT === 'Codex' && head && head\.status !== 'idle' && \/\^\\\/compact\(\\s\|\$\)\/\.test\(text\.trim\(\)\)\) \{\n\s*closeMenu\(\);\n\s*showNote\('Compact is disabled while a chat is in progress'\);\n\s*return;/);
+});
+
+test('a Codex conversation\'s ring: Codex Plus\'s label, no warning colour, an outline from 80% of the window, 1px out with corners of 4px', () => {
+  assert.match(PAGE, /`Context: \$\{pct\}% of the window in use\.\$\{caps\.compact === true \? ' Click to compact this conversation now\.' : ''\}`/);
+  assert.match(PAGE, /ring\.classList\.toggle\('high', AGENT !== 'Codex' && pct != null && pct >= 85\);/);
+  assert.match(PAGE, /const early = AGENT === 'Codex' \? R\.lowAt\(pct\) : R\.lowBeforeCompact\(h\);/);
+  assert.equal(R.lowAt(79), false);
+  assert.equal(R.lowAt(80), true);
+  assert.equal(R.lowAt(null), false);
+  /* Where Codex compacts at 60% of the window the old rule outlined from 45%. */
+  assert.equal(R.lowBeforeCompact({ compactAt: 60000, contextWindow: 100000, contextUsed: 46000 }), true, 'the others\' rule as before');
+  assert.match(CSS, /body\[data-agent="Codex"\] \.ring\.low \{\n\s*outline-offset: 1px;\n\s*border-radius: 4px;\n\}/);
+});
+
+test('a window Codex cut to what the model allows says Codex\'s maximum', () => {
+  assert.equal(R.windowNote({ kind: 'setting', value: 272000, asked: 1000000 }, 'gpt-5.5'), "95% of 272.0k, Codex's maximum · agentTower.chat.codex.contextWindow for gpt-5.5, 1.0M");
+  assert.equal(R.windowNote({ kind: 'config', value: 272000, most: true }, ''), "95% of 272.0k, Codex's maximum · model_context_window in config.toml");
+  assert.equal(R.windowNote({ kind: 'setting', value: 400000, asked: 400000 }, ''), '95% of 400.0k · agentTower.chat.codex.contextWindow, 400.0k');
+});
+
+test('a Codex conversation\'s meter box opens after the pointer rests 300 ms, ends at the meter\'s right 6px above it, and asks for the work plan every 15 s', () => {
+  assert.match(PAGE, /const CTX_OPEN_MS = 300;/);
+  assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{ openCtxBox\(false\); return; \}[\s\S]{0,200}ctxOpenTimer = setTimeout\(\(\) => \{ ctxOpenTimer = 0; if \(ring\.matches\(':hover'\)\) openCtxBox\(false\); \}, CTX_OPEN_MS\);/);
+  assert.match(PAGE, /ring\.addEventListener\('mouseleave', \(\) => \{ clearTimeout\(ctxOpenTimer\); ctxOpenTimer = 0; leaveCtxBox\(\); \}\);/);
+  assert.match(PAGE, /ctxBox\.style\.bottom = `\$\{Math\.round\(d\.bottom - r\.top \+ \(codex \? 6 : 4\)\)\}px`;\n\s*const left = codex \? r\.right - d\.left - ctxBox\.offsetWidth : r\.left - d\.left;/);
+  assert.match(PAGE, /const METER_INFO_MS = AGENT === 'Codex' \? 15000 : 30000;/);
+});

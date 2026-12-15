@@ -3929,6 +3929,11 @@ body[data-agent="Codex"] .ring-label:not(:empty) {
   outline-offset: -2px;
   border-radius: 50%;
 }
+/* A Codex conversation's outline goes round the ring and its number, 1px out with corners of 4px, as Codex Plus draws it. */
+body[data-agent="Codex"] .ring.low {
+  outline-offset: 1px;
+  border-radius: 4px;
+}
 
 /* ---------- popups over the message box: the / and @ lists, the info box, background work ---------- */
 
