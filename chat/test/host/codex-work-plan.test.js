@@ -19,99 +19,30 @@ const fake = require('./fake-vscode');
 const { createCodexWorkPlan, localOpener, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT } = require('../../src/host/codex-work-plan');
 const { KEYS: WORK_PLAN_KEYS } = require('../../src/host/work-plan');
 const runtime = require('../../src/shared/python-runtime');
+const { STORE_FILE } = require('../../src/host/codex-plan-store');
+const { fakeEngine, PY, OTHER_ID, HOOK } = require('./fake-codex-engine');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-codex-wp-')));
-const PY = { launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' };
-const OTHER_ID = 'agent-work-plan@elsewhere';
-const HOOK = (n, trustStatus = 'untrusted') => ({ key: `agent-work-plan@agent-tower:hooks/hooks.json:stop:0:${n}`, eventName: 'stop',
-  command: `python3 "/x/hooks/run-event.py" "/x/data"`, trustStatus, currentHash: `sha256:${n}` });
-/* The methods that change something: Codex's config.toml, its cache, the plans or a file for the hooks. */
-const WRITES = new Set(['installPlugin', 'trustPluginHooks', 'setPluginLoaded', 'pluginTokenMode', 'writePluginSettings', 'writePluginTimeZone',
-  'uninstallPlugin']);
 /* The engine's work plan methods, as src/engines/codex/plugin.js create() gives them. */
 const METHODS = ['pluginStatus', 'installPlugin', 'pluginHooks', 'trustPluginHooks', 'setPluginLoaded', 'pluginTokenMode',
   'writePluginSettings', 'writePluginTimeZone', 'uninstallPlugin', 'findPluginPython', 'dropStrayPlugins'];
 
-/* Every file under the folders, with its size and time, for telling that nothing was written. */
+/* Every file under the folders, with its size and time, for telling that nothing was written. The findings a pass
+   keeps for the next window load (src/host/codex-plan-store.js) are the window's own, and are left out. */
 function files(...dirs) {
   const out = [];
   const walk = (d) => {
     let names = [];
     try { names = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
     for (const e of names) {
+      if (e.name === STORE_FILE) continue;
       const p = path.join(d, e.name);
       if (e.isDirectory()) { out.push(`${p}/`); walk(p); } else { const st = fs.statSync(p); out.push(`${p} ${st.size} ${st.mtimeMs}`); }
     }
   };
   dirs.forEach(walk);
   return out.sort();
-}
-
-/*
- * Stand-ins for the Codex engine's work plan methods (src/engines/codex/plugin.js create): `st` is what Codex holds,
- * `others` the copies of the plugin from other marketplaces it loads, and every call is recorded with its argument.
- * `open` counts the sessions, as each would start an app-server.
- */
-function fakeEngine(codexHome) {
-  const calls = [];
-  /* `home` in place of codexHome once set; `installFails` a reason or an Error to throw, `statusFails` an Error. */
-  const st = { others: [], current: false, loaded: false, review: [], installFails: '', statusFails: null, changeOnTrust: null, python: undefined, home: '' };
-  const rec = (name, o) => calls.push([name, o === undefined ? {} : o]);
-  const skipped = () => ({ skipped: `Codex loads ${st.others.join(', ')}`, others: st.others.slice() });
-  const e = {
-    pluginStatus: async (o) => {
-      rec('pluginStatus', o);
-      if (st.statusFails) throw st.statusFails;
-      return { home: st.home || codexHome, installed: { current: st.current && (o.python === undefined || o.python === st.python), why: st.current ? 'python differs' : 'not installed',
-        versions: st.current ? ['1.0.0'] : [] },
-        load: st.current ? (st.loaded ? 'loaded' : 'not loaded') : 'no entry', unloadedByTokenMode: false, others: st.others.slice() };
-    },
-    installPlugin: async (o) => {
-      rec('installPlugin', o);
-      if (st.others.length) return skipped();
-      if (st.installFails) throw (st.installFails instanceof Error ? st.installFails : new Error(st.installFails));
-      st.current = true; st.python = o.python; st.loaded = o.load !== false;
-      return { version: '1.0.0', stage: '/stage', python: o.python ? 'python3' : 'no python', loaded: st.loaded, home: codexHome };
-    },
-    pluginHooks: async (o) => { rec('pluginHooks', o); return { total: 3, review: st.loaded ? st.review.slice() : [] }; },
-    trustPluginHooks: async (o) => {
-      rec('trustPluginHooks', o);
-      if (st.changeOnTrust) { st.review = st.changeOnTrust; st.changeOnTrust = null; return { trusted: 0, changed: true, review: st.review.slice() }; }
-      const n = st.review.length;
-      st.review = [];
-      return { trusted: n, changed: false, review: [] };
-    },
-    setPluginLoaded: async (o) => {
-      rec('setPluginLoaded', o);
-      if (o.enabled && st.others.length) return skipped();
-      st.loaded = !!o.enabled;
-      return { enabled: !!o.enabled };
-    },
-    /* As plugin.js followTokenMode: a plugin the mode unloaded is loaded again by the next mode. */
-    pluginTokenMode: async (o) => {
-      rec('pluginTokenMode', o);
-      if (o.unload && st.loaded) { st.loaded = false; st.byMode = true; return 'unloaded'; }
-      if (!o.unload && st.byMode) { st.byMode = false; st.loaded = true; return 'loaded'; }
-      return 'left';
-    },
-    writePluginSettings: async (o) => { rec('writePluginSettings', o); return true; },
-    writePluginTimeZone: (o) => { rec('writePluginTimeZone', o); return true; },
-    uninstallPlugin: async (o) => { rec('uninstallPlugin', o); return { kept: '' }; },
-    findPluginPython: async () => { rec('findPluginPython'); return null; },
-    /* st.strays: the other copies no installed extension keeps, which it takes out. */
-    dropStrayPlugins: async (o) => {
-      rec('dropStrayPlugins', o);
-      const dropped = st.others.filter((id) => (st.strays || []).includes(id));
-      st.others = st.others.filter((id) => !dropped.includes(id));
-      return { dropped, left: [] };
-    },
-  };
-  const f = { e, calls, st, opens: 0 };
-  f.open = async (fn) => { f.opens++; return fn(e); };
-  f.names = () => calls.map((c) => c[0]);
-  f.writes = () => calls.filter((c) => WRITES.has(c[0])).map((c) => c[0]);
-  return f;
 }
 
 /* `docs` holds the text document providers the plan registers, by scheme, and `bar` each status bar message. */
