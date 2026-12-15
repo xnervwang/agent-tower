@@ -1537,10 +1537,19 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string }. */
   compose(payload) {
     if (this.disposed || !payload) return;
+    /* Lines of a file are @<path>#<from>-<to> on a Claude Code or OpenCode page, as the Claude Code panel writes them; a
+       Codex page keeps the #L form src/host/mentions.js gives, as Codex reads it. */
+    const codex = !!this.conversation && this.conversation.engine === 'codex';
+    const formOf = (token) => (codex ? token : token.replace(/#L(\d+)(-\d+)?$/, '#$1$2'));
+    let draft = typeof payload.draft === 'string' ? payload.draft : '';
     const refs = (Array.isArray(payload.refs) ? payload.refs : []).filter((r) => r && typeof r.token === 'string' && typeof r.path === 'string' && path.isAbsolute(r.path))
-      .slice(0, MAX_FILES).map((r) => ({ token: r.token, path: r.path, name: String(r.name || path.basename(r.path)), rel: String(r.rel || r.path),
-        ...(Number(r.startLine) > 0 ? { startLine: Number(r.startLine), endLine: Number(r.endLine) || Number(r.startLine) } : {}) }));
-    const msg = { type: 'compose', refs, draft: typeof payload.draft === 'string' ? payload.draft : '' };
+      .slice(0, MAX_FILES).map((r) => {
+        const token = formOf(r.token);
+        if (token !== r.token) draft = draft.split(r.token).join(token);
+        return { token, path: r.path, name: String(r.name || path.basename(r.path)), rel: String(r.rel || r.path),
+          ...(Number(r.startLine) > 0 ? { startLine: Number(r.startLine), endLine: Number(r.endLine) || Number(r.startLine) } : {}) };
+      });
+    const msg = { type: 'compose', refs, draft };
     if (this.ready) this.post(msg); else this.waiting.push(msg);
   }
 

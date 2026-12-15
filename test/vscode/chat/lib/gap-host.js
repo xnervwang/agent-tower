@@ -382,10 +382,10 @@ async function run(ctx) {
   await sleep(400);
   await viaUi('agentTower.chat.insertAtMention', () => press('Alt+k', 'agentTower.chat.insertAtMention'));
   f = await chatPage();
-  const mentioned = f ? await until(() => f.evaluate(() => (/@notes\.txt#L1 /.test(document.getElementById('input').value) ? document.getElementById('input').value : null)), 15000) : null;
-  check(!!mentioned, `${WINDOWS ? 'Insert @-Mention Reference' : 'Alt+K'} puts @notes.txt#L1 in the message box of the chat tab in front`, mentioned || (f && await inputOf(f)));
+  const mentioned = f ? await until(() => f.evaluate(() => (/@notes\.txt#1 /.test(document.getElementById('input').value) ? document.getElementById('input').value : null)), 15000) : null;
+  check(!!mentioned, `${WINDOWS ? 'Insert @-Mention Reference' : 'Alt+K'} puts @notes.txt#1 in the message box of the chat tab in front`, mentioned || (f && await inputOf(f)));
   await shot('host-05-alt-k', { features: ['alt+k'], part: '#workbench\\.parts\\.editor',
-    expect: 'The chat tab is in front on the left with the message box holding "@notes.txt#L1" (the caret may be in its blink-off phase); notes.txt is open on the right. Under the box a lit pill names the selection notes.txt:1, cut short with an ellipsis in a chat this narrow.' });
+    expect: 'The chat tab is in front on the left with the message box holding "@notes.txt#1" (the caret may be in its blink-off phase); notes.txt is open on the right. Under the box a lit pill names the selection notes.txt:1, cut short with an ellipsis in a chat this narrow.' });
 
   // 11g. Add to Conversation from the editor's and the Explorer's context menus.
   await clearBox(f);
@@ -465,10 +465,10 @@ async function run(ctx) {
         if (a) await vscode.commands.executeCommand(a.command.command, ...a.command.arguments); return !!a;`, { file: broken, line: d0.line, ch: d0.ch }));
     }
     f = await chatPage();
-    const draft = f ? await until(() => f.evaluate(() => { const v = document.getElementById('input').value; return /Fix this problem in @broken\.json#L\d/.test(v) ? v : null; }), 15000) : null;
+    const draft = f ? await until(() => f.evaluate(() => { const v = document.getElementById('input').value; return /Fix this problem in @broken\.json#\d/.test(v) ? v : null; }), 15000) : null;
     check(!!draft && draft.startsWith('Keep this.\n\n') && /- Error at line \d/.test(draft), 'picking it drafts the problem after the text already in the box of the chat tab in front', { inWidget, draft });
     if (draft) await shot('host-09-fix-draft', { features: ['fix with opencode'], part: '#workbench\\.parts\\.editor',
-      expect: 'The chat tab is in front; its message box holds "Keep this.", a blank line, then "Fix this problem in @broken.json#L3:" and a line "- Error at line 3 (json …): …" describing the missing comma. Nothing was sent.' });
+      expect: 'The chat tab is in front; its message box holds "Keep this.", a blank line, then "Fix this problem in @broken.json#3:" and a line "- Error at line 3 (json …): …" describing the missing comma. Nothing was sent.' });
     await setting('agentTower.chat.showFixActions', false);
     const none = await call(`const r = new vscode.Range(arg.line, arg.ch, arg.line, arg.ch + 1);
       const a = await vscode.commands.executeCommand("vscode.executeCodeActionProvider", vscode.Uri.file(arg.file), r); return (a || []).map((x) => x.title);`, { file: broken, line: d0.line, ch: d0.ch });

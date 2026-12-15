@@ -181,10 +181,30 @@ test('compose() and focusInput() wait for the page, then go in order after the w
   const types = panel.posted.map((m) => m.type);
   assert.ok(types.indexOf('compose') > types.indexOf('reset'));
   assert.ok(types.indexOf('focus') > types.indexOf('compose'));
-  assert.deepEqual(posted(panel, 'compose')[0].refs, [{ token: '@a.js#L1-2', path: '/w/a.js', name: 'a.js', rel: 'a.js', startLine: 1, endLine: 2 }], 'a reference to a relative path is dropped');
+  assert.deepEqual(posted(panel, 'compose')[0].refs, [{ token: '@a.js#1-2', path: '/w/a.js', name: 'a.js', rel: 'a.js', startLine: 1, endLine: 2 }], 'a reference to a relative path is dropped');
   chat.compose({ draft: 'Fix this' });
   assert.equal(posted(panel, 'compose').pop().draft, 'Fix this');
   chat.dispose();
+});
+
+test('lines of a file are @<path>#<from>-<to> on an OpenCode or Claude Code page, as the Claude Code panel writes them, and keep #L on a Codex page', async () => {
+  const sent = async (engine) => {
+    const conv = conversation();
+    conv.engine = engine;
+    const { panel, chat } = panelFor(conv);
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    chat.compose({ refs: [{ token: '@b.json#L4', path: '/w/b.json', name: 'b.json', rel: 'b.json', startLine: 4, endLine: 4 },
+      { token: '@a.js#L5-6', path: '/w/a.js', name: 'a.js', rel: 'a.js', startLine: 5, endLine: 6 }, { token: '@c.md', path: '/w/c.md', name: 'c.md', rel: 'c.md' }],
+    draft: 'Fix this problem in @b.json#L4:\n- Error' });
+    const m = posted(panel, 'compose').pop();
+    chat.dispose();
+    return [m.refs.map((r) => r.token), m.draft];
+  };
+  for (const engine of ['opencode', 'claude']) {
+    assert.deepEqual(await sent(engine), [['@b.json#4', '@a.js#5-6', '@c.md'], 'Fix this problem in @b.json#4:\n- Error'], engine);
+  }
+  assert.deepEqual(await sent('codex'), [['@b.json#L4', '@a.js#L5-6', '@c.md'], 'Fix this problem in @b.json#L4:\n- Error']);
 });
 
 test('the permission mode: Edit automatically and Ask before edits switch to build, and Plan switches to plan mode, where edits ask first', async () => {
