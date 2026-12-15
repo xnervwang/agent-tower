@@ -1058,6 +1058,10 @@ details.reasoning:hover > summary .label::after, details.reasoning[open] > summa
 details.reasoning[open] > summary .label::after {
   content: ' \eab4';
 }
+/* On a Claude Code or OpenCode page the arrow is always there, as after the Claude Code panel's new look's "Thought for". */
+body:not([data-agent="Codex"]) details.reasoning > summary .label::after {
+  opacity: 1;
+}
 details.reasoning .time, details.reasoning .elapsed {
   margin-right: 6px;
 }
