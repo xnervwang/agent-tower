@@ -190,7 +190,9 @@ function parsePaths(text) {
   return out;
 }
 
-/* The help text for reaching Bedrock, with the config example in the dialect of OpenCode `major`. */
+/* The help text for reaching Bedrock, with the config example in the dialect of OpenCode `major`. A window's reload
+   does not restart the OpenCode of the background process (agentTower.chat.runInBackground), which keeps the
+   environment it started with, so the last line names the command that stops it as well. */
 function bedrockHelp(major) {
   const config = major >= 2
     ? '{ "providers": { "amazon-bedrock": { "settings": { "profile": "<profile>", "region": "us-east-1" } } } }'
@@ -200,7 +202,7 @@ function bedrockHelp(major) {
     `- an AWS profile: add ${config} to ~/.config/opencode/opencode.json, or start VS Code with AWS_PROFILE and AWS_REGION set;`,
     '- a Bedrock API key: set AWS_BEARER_TOKEN_BEDROCK in the environment VS Code starts with;',
     '- access keys: AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.',
-    'Then reload the window so OpenCode starts again with them.',
+    `Then OpenCode has to start again with them: reload the window, or, while conversations run in the background (${brand.prefix}.runInBackground, on by default), run "${brand.displayName}: Stop Background Conversations" and open the conversation again.`,
   ].join('\n');
 }
 
