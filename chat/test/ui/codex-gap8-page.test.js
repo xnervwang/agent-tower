@@ -198,7 +198,7 @@ test('a stop that is neither Ultra nor Persistent: Codex\'s white knob on its 24
   assert.match(rule(CSS, '.cx-effort-fill'), /left: 0;[\s\S]*border-radius: 12px;/);
   assert.match(rule(CSS, '.model-effort-box.cx-effort .cx-effort-stop'), /width: 4px;\s*height: 4px;[\s\S]*background: color-mix\(in srgb, var\(--vscode-descriptionForeground\) 50%, transparent\);\s*opacity: 1;/);
   assert.match(rule(CSS, '.model-effort-box.cx-effort .cx-effort-stop.filled'), /background: rgb\(255 255 255 \/ 0\.3\);/);
-  assert.match(rule(CSS, '.model-effort-box.cx-effort .cx-effort-stop.current'), /width: 28px;\s*height: 28px;\s*background: #fff;\s*border: 1px solid color-mix\(in srgb, var\(--vscode-foreground\) 12%, transparent\);\s*box-shadow: 0 0 2px rgb\(0 0 0 \/ 0\.1\);/);
+  assert.match(rule(CSS, '.model-effort-box.cx-effort .cx-effort-stop.current'), /width: 28px;\s*height: 28px;\s*background: #fff;\s*border: 0\.5px solid color-mix\(in oklab, var\(--vscode-foreground\) 12%, transparent\);\s*box-shadow: 0 0 2px rgb\(0 0 0 \/ 0\.1\);/, 'Codex\'s half-pixel edge');
   assert.match(rule(CSS, '.model-effort-box.cx-effort .cx-effort-stop:not(.current)::before'), /inset: -10px -8px;/, 'a tick still takes a click around it');
   assert.match(rule(CSS, '.cx-effort-row.orbit .cx-effort-track'), /box-shadow: none;/, 'Persistent\'s band as it was');
   assert.match(rule(CSS, '.cx-effort-persistent'), /border: 1px solid color-mix\(in srgb, var\(--vscode-foreground\) 12%, transparent\);/, 'Persistent\'s button ringed as the knob, seen on a light theme too');

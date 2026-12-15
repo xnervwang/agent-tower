@@ -13,7 +13,12 @@
  *   Files and folders    the "+" and "@" menu: VS Code's open dialog, files and folders at once; an image picked goes
  *                        back to the page as an image, read here, and the rest as the paths the page adds as it adds
  *                        the files dropped on it
- *   MCP                  the slash menu's MCP submenu: Codex's MCP servers and whether each is on and signed in
+ *   MCP                  the slash menu's MCP submenu: the MCP servers of Codex's status list by name, whether each
+ *                        is on and how it signs in, as the home page's list has them (src/host/codex-cmds.js homeServers)
+ *   compact              a click on the meter: Codex compacts the conversation, and the page hears whether it started
+ *   where                Work locally: whether the conversation's folder is in a git repository, and its branch
+ *   Recent models        the slash menu's Model: the combinations the conversation's turns ran with
+ *                        (src/host/codex-recent-models.js), kept as each turn starts
  *   the effort           the effort Codex runs the conversation with (its givenEffort()), which the model pill names for
  *                        a model Codex does not list: sent once the page has loaded (ready()), and again each time the
  *                        conversation's options, model or turn change it
@@ -26,15 +31,20 @@
  * option the conversation lists, and this one is set only while the conversation lists no effort, to one of the
  * efforts Codex's composer offers then (media/codex-chrome.js GIVEN_EFFORTS).
  *
- * The page asks with 'cxChromeCopyLink', 'cxChromeShortcuts', 'cxChromePick' and 'cxChromeMcp' { seq }, and hears
- * 'cxChromeCopied', 'cxChromePicked' { paths, images: [{ name, dataUrl }] },
- * 'cxChromeMcp' { seq, servers: [{ name, state, how }], error? }, 'cxChromeEffort' { effort } ('' for none) and
- * 'cxChromeDefault' { set: ['model:effort'], model, effort, names: { model: name } }.
+ * The page asks with 'cxChromeCopyLink', 'cxChromeShortcuts', 'cxChromePick', 'cxChromeMcp' { seq }, 'cxChromeCompact'
+ * { seq } and 'cxChromeRecent' { seq }, and hears 'cxChromeCopied', 'cxChromePicked' { paths, images: [{ name, dataUrl }] },
+ * 'cxChromeMcp' { seq, servers: [{ name, state, how }], error? }, 'cxChromeCompacted' { seq, outcome: 'started' |
+ * 'failed', reason }, 'cxChromeRecent' { seq, rows: [{ model, name, effort, tier, tierName }] }, 'cxChromeWhere'
+ * { git, branch }, 'cxChromeEffort' { effort } ('' for none) and 'cxChromeDefault' { set: ['model:effort'], model,
+ * effort, names: { model: name } }.
  */
 const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
 const { GIVEN_EFFORTS, defaultSet } = require('../../media/codex-chrome.js');
+const { createGitInfo } = require('./git-info');
+const { inRepository } = require('../../../src/engines/codex/review-init');
+const { createRecentModels } = require('./codex-recent-models');
 
 const MAX_PICKED = 50;
 /* The images a pick sends as images, and the largest one read, the largest the page attaches (media/chat.js); a
@@ -54,13 +64,13 @@ function deeplinkOf(id) {
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 
 /* A server of the engine's mcpServers() as the submenu lists it: its name, whether it is on, and how it signs in, in the
-   words of Codex's own MCP status. */
+   words of Codex's own MCP status, which says a server whose sign-in it does not know supports none. */
 function serverForPage(s) {
   if (!s || !str(s.name)) return null;
   const on = s.enabled !== false && s.disabled !== true;
   const auth = str(s.authStatus || s.auth, 40);
   const how = auth === 'oAuth' || auth === 'oauth' ? 'Authenticated (OAuth)' : auth === 'bearerToken' || auth === 'token' ? 'Authenticated (API key)'
-    : auth === 'notLoggedIn' || auth === 'loggedOut' ? 'Not authenticated' : auth === 'unsupported' ? 'Auth unsupported' : '';
+    : auth === 'notLoggedIn' || auth === 'loggedOut' ? 'Not authenticated' : auth === 'unsupported' || auth === 'unknown' || !auth ? 'Auth unsupported' : '';
   return { name: str(s.name), state: on ? 'Enabled' : 'Disabled', how };
 }
 
@@ -68,10 +78,13 @@ function serverForPage(s) {
 const MAX_EFFORT = 40;
 
 /*
- * deps: { conversation, engine() (Codex's engine or null), post(msg), vscode, log }. Returns { onMessage(msg), ready(),
- * dispose() }: onMessage is true for a message of this part's, ready() is called once the page has loaded.
+ * deps: { conversation, engine() (Codex's engine or null), post(msg), vscode, log, memo (the extension's global state,
+ * which keeps Recent models), tiers() (the speeds the account has for the conversation's model, [{ id, name }], and
+ * which is in use: { tiers, selected }), git (src/host/git-info.js, made here when not given) }. Returns
+ * { onMessage(msg), ready(), dispose() }: onMessage is true for a message of this part's, ready() is called once the
+ * page has loaded.
  */
-function createCodexChrome({ conversation, engine, post, vscode, log = () => {} } = {}) {
+function createCodexChrome({ conversation, engine, post, vscode, log = () => {}, memo = null, tiers = () => null, git = null } = {}) {
   let disposed = false;
   const say = (msg) => { if (disposed) return; try { post(msg); } catch (_) { /* the page has gone */ } };
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
@@ -111,17 +124,61 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {} 
     if (paths.length || images.length) say({ type: 'cxChromePicked', paths, images });
   }
 
+  /* The servers as the home page's MCP list has them (homeServers, read when it is first needed: that file loads this
+     one). */
   async function mcp(seq) {
     const e = codex();
     if (!e || typeof e.mcpServers !== 'function') { say({ type: 'cxChromeMcp', seq, servers: [], error: 'Codex has not started in this window' }); return; }
     try {
       const sessionId = String((conversation && conversation.id) || '');
       const r = await e.mcpServers({ sessionId, cwd: (conversation && conversation.cwd) || '' });
-      const servers = (r && Array.isArray(r.servers) ? r.servers : []).map(serverForPage).filter(Boolean).slice(0, MAX_SERVERS);
+      const servers = require('./codex-cmds').homeServers(r && r.servers).slice(0, MAX_SERVERS);
       say({ type: 'cxChromeMcp', seq, servers });
     } catch (err) {
       say({ type: 'cxChromeMcp', seq, servers: [], error: messageOf(err).slice(0, 400) });
     }
+  }
+
+  /* A click on the meter: Codex is asked to compact, and the page hears whether it started or why it did not. The
+     engine says a request Codex refused with a failed compaction, which it also draws in the log; one at a time. */
+  let compacting = false;
+  async function compact(seq) {
+    if (compacting) return;
+    if (!conversation || typeof conversation.compact !== 'function') { say({ type: 'cxChromeCompacted', seq, outcome: 'failed', reason: 'This conversation cannot be compacted' }); return; }
+    compacting = true;
+    let failed = null;
+    let off = null;
+    try {
+      if (typeof conversation.on === 'function') {
+        const o = conversation.on((ev) => { if (ev && ev.type === 'compaction' && ev.status === 'failed') failed = String(ev.error || ''); });
+        off = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
+      }
+      await conversation.compact();
+    } catch (err) { failed = messageOf(err); } finally {
+      compacting = false;
+      if (off) { try { off(); } catch (_) { /* gone */ } }
+    }
+    say({ type: 'cxChromeCompacted', seq, outcome: failed === null ? 'started' : 'failed', reason: String(failed || '').slice(0, 200) });
+  }
+
+  /* Work locally: whether the folder is in a git repository, and the branch checked out there. */
+  const gitInfo = git || createGitInfo();
+  async function sendWhere() {
+    const cwd = (conversation && typeof conversation.cwd === 'string' && conversation.cwd) || '';
+    let inRepo = false;
+    let branch = '';
+    try { inRepo = !!cwd && inRepository(cwd); } catch (_) { inRepo = false; }
+    if (inRepo) { try { branch = str(await gitInfo.branchOf(cwd)); } catch (_) { branch = ''; } }
+    say({ type: 'cxChromeWhere', git: inRepo, branch });
+  }
+
+  /* Recent models: kept as each turn starts, the rows sent when the page opens them. */
+  const speedsOf = () => { try { const t = tiers(); return t && typeof t === 'object' ? t : null; } catch (_) { return null; } };
+  const recent = createRecentModels({ memo, conversation, engine: codex, tier: () => { const t = speedsOf(); return t && t.selected ? t.selected : null; }, log });
+  async function sendRecent(seq) {
+    let rows = [];
+    try { const t = speedsOf(); rows = await recent.rows(t && Array.isArray(t.tiers) ? t.tiers : null); } catch (err) { log(`recent models: ${messageOf(err)}`); }
+    say({ type: 'cxChromeRecent', seq, rows });
   }
 
   /* The effort as last sent, null before the page has had one; reads that overlap keep the last one asked for. */
@@ -147,7 +204,10 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {} 
   function followEffort() {
     if (offConv || !conversation || typeof conversation.on !== 'function') return;
     try {
-      const o = conversation.on((ev) => { if (ev && (ev.type === 'options' || ev.type === 'ui.model' || ev.type === 'turnStart')) sendEffort(); });
+      const o = conversation.on((ev) => {
+        if (ev && (ev.type === 'options' || ev.type === 'ui.model' || ev.type === 'turnStart')) sendEffort();
+        if (ev && ev.type === 'turnStart') recent.record();
+      });
       offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
     } catch (_) { offConv = null; }
   }
@@ -178,6 +238,7 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {} 
       followEffort();
       sendEffort();
       sendDefault();
+      sendWhere();
     },
     dispose() {
       disposed = true;
@@ -191,6 +252,8 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {} 
       } else if (msg.type === 'cxChromePick') pick();
       else if (msg.type === 'cxChromeMcp') mcp(Number(msg.seq) || 0);
       else if (msg.type === 'cxChromeEffortPick') pickEffort(String(msg.value || ''));
+      else if (msg.type === 'cxChromeCompact') compact(Number(msg.seq) || 0);
+      else if (msg.type === 'cxChromeRecent') sendRecent(Number(msg.seq) || 0);
       return true;
     },
   };

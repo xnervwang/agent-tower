@@ -113,7 +113,7 @@ test('the header\'s Chat actions and Settings menus have Codex\'s rows', () => {
 test('the placeholder is Codex\'s', () => {
   assert.equal(CH.placeholderOf({ started: true }), 'Ask for follow-up changes');
   assert.equal(CH.placeholderOf({ started: false }), 'Ask Codex anything. @ to use plugins or mention files');
-  assert.equal(CH.placeholderOf({ plan: true, started: true }), 'Describe your task to generate a plan…');
+  assert.equal(CH.placeholderOf({ plan: true, started: true }), 'Describe your task to generate a plan...', 'three full stops, as Codex writes it');
   assert.equal(CH.placeholderOf({ goal: true }), 'Describe your goal, define measurable outcomes for best results');
   assert.match(PAGE, /if \(CH\) input\.placeholder = CH\.placeholder\(\{ plan: T\.planOn\(lastOptions\), started: userEntries\.length > 0 \}\);\n\s*if \(goalMode\)/);
 });
@@ -127,7 +127,8 @@ test('the model pill names the model and the effort as Codex does', () => {
   assert.equal(CH.modelWords('codex/gpt-5.6-sol', { id: 'codex/gpt-5.6-sol', name: 'GPT-5.6-Sol' }, 'low').model, '5.6 Sol');
   assert.deepEqual(['low', 'medium', 'high', 'xhigh', 'minimal', 'none'].map(CH.effortName), ['Light', 'Medium', 'High', 'Extra High', 'Minimal', 'None']);
   assert.match(OWN, /Use Left and Right arrow keys to adjust power/, 'the slider reads out as Codex\'s');
-  assert.match(OWN, /e\.key\.toLowerCase\(\) === 'm' && e\.shiftKey && \(e\.ctrlKey \|\| e\.metaKey\)/, 'Ctrl+Shift+M opens the model popup');
+  assert.equal(CH.modelKey({ key: 'M', shiftKey: true, ctrlKey: true }), true, 'Ctrl+Shift+M opens the model popup');
+  assert.match(OWN, /if \(modelKey\(e\)\) \{\n\s*const m = \$\('model'\);/);
 });
 
 test('the approval mode is a menu under Codex\'s question, Custom for config.toml\'s', () => {
@@ -143,7 +144,7 @@ test('the approval mode is a menu under Codex\'s question, Custom for config.tom
 test('the slash menu says how full the context is under Compact, and Branch chat and MCP open lists of their own', () => {
   assert.equal(CH.compactDescription(12.2), "Compact this chat's context (12% full)");
   assert.equal(CH.compactDescription(null), "Compact this chat's context");
-  assert.deepEqual(Object.keys(CH.SUBMENUS), ['fork', 'mcp']);
+  assert.deepEqual(Object.keys(CH.SUBMENUS), ['fork', 'mcp', 'model', 'reasoning']);
   assert.match(PAGE, /if \(menu\.kind === 'slash' && CH && CH\.slashPick\(it\)\) \{/);
   assert.match(PAGE, /if \(CH\) CH\.slashRow\(it, row\);/);
 });
@@ -204,8 +205,8 @@ test('Files and folders sends an image picked back as an image, and the rest as 
 
 test("a Codex page's slash menu names the rows Codex's own panel names by their title, IDE context among them; the rest keep their /command", () => {
   const X = require('../../media/codex-chrome.js');
-  assert.deepEqual(['ide', 'fork', 'compact', 'feedback', 'goal', 'init', 'mcp', 'plan', 'status', 'new', 'history'].map((name) => X.slashTitle({ name })),
-    ['IDE context', 'Branch chat', 'Compact', 'Feedback', 'Goal', 'Init', 'MCP', 'Plan mode', 'Status', '', '']);
+  assert.deepEqual(['ide', 'fork', 'compact', 'feedback', 'goal', 'init', 'mcp', 'plan', 'status', 'new', 'review', 'reasoning', 'history'].map((name) => X.slashTitle({ name })),
+    ['IDE context', 'Branch chat', 'Compact', 'Feedback', 'Goal', 'Init', 'MCP', 'Plan mode', 'Status', 'New chat', 'Code review', 'Reasoning', '']);
   assert.equal(X.slashTitle({ name: 'toString' }), '', 'only its own names');
   const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   assert.match(PAGE, /const title = CH \? CH\.slashTitle\(it\) : '';\n\s*row\.append\(matchName\(title \? '' : '\/', title \|\| it\.name, menu\.token\.query\), matchDesc\(title \|\| it\.name, it\.description, menu\.token\.query\)\);/,

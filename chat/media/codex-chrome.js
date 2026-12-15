@@ -36,7 +36,12 @@
  *                  load or, after Codex's own asks again (modelRetries), could not be listed (modelPillState), with
  *                  the bolt of the speed in use before the model's name
  *   the info box   Thread first, before the title
- *   slash menu     Compact says how full the context is, Branch chat and MCP open their own lists
+ *   slash menu     Codex's titles and words for its rows (Compact says how full the context is, as Codex counts it);
+ *                  Branch chat, MCP, and where Codex's composer lists them Model (Recent models) and Reasoning open
+ *                  their own lists
+ *   the meter's click  what came of it said over the meter for a while
+ *   Work locally   its hover, Work in or Continue in over Local, whose hover names the branch; not drawn over a
+ *                  conversation that has not started outside a git repository
  *
  * The host's side is chat/src/host/codex-chrome.js. The page loads this file as window.CodexChrome; chat.js creates it
  * for a Codex page only and calls it where it draws these. The logic that needs no DOM is exported for the tests.
@@ -266,10 +271,11 @@
   }
 
   /* The rows of a reply's … menu, from the page's (media/chat.js copyMenuRows): Branch in new chat, while the
-     conversation can branch, greyed while this reply cannot; and Hook stats when the turn ran hooks. */
+     conversation can branch, greyed while this reply cannot, named for a screen reader and with no hover, as Codex's;
+     and Hook stats when the turn ran hooks. */
   function replyRows(rows, { branch = false, branchable = false } = {}) {
     const out = [];
-    if (branch) out.push({ id: 'branch', label: 'Branch in new chat', title: 'A new conversation with everything up to this reply', icon: 'repo-forked', disabled: !branchable });
+    if (branch) out.push({ id: 'branch', label: 'Branch in new chat', aria: 'Branch in new chat', icon: 'repo-forked', disabled: !branchable });
     for (const r of Array.isArray(rows) ? rows : []) if (r && r.id === 'hooks') out.push(r);
     return out;
   }
@@ -423,41 +429,124 @@
   /* The message box's placeholder, as Codex's composer has it. */
   function placeholderOf({ plan = false, goal = false, started = false } = {}) {
     if (goal) return 'Describe your goal, define measurable outcomes for best results';
-    if (plan) return 'Describe your task to generate a plan…';
+    if (plan) return 'Describe your task to generate a plan...';
     return started ? 'Ask for follow-up changes' : 'Ask Codex anything. @ to use plugins or mention files';
   }
 
-  /* The approval mode's menu from the mode select's options ({ value, name, description }), the one in use first lit,
-     with the icon of each as Codex's menu draws it, and the button's word: the mode's name, Custom for config.toml's. */
+  /*
+   * The approval mode's menu from the mode select's options ({ value, name, description, kind?, disabledBy? }), the one
+   * in use first lit, with the icon of each as Codex's menu draws it: a named permission profile of config.toml's
+   * (`kind` 'profile') with the description Codex gives one without its own, the one row that stands for a managed
+   * policy (`kind` 'managed'), and a mode Codex's requirements.toml or config.toml leave out (`disabledBy`) greyed, with
+   * the reason in place of its description, as Codex's menu has them.
+   */
   const MODE_ICONS = Object.freeze({ ask: 'person', 'auto-review': 'shield', 'full-access': 'warning', custom: 'settings-gear' });
+  const KIND_ICONS = Object.freeze({ profile: 'workspace-trusted', managed: 'lock' });
+  const PROFILE_LINE = 'Uses the permissions defined by this profile';
+  const DISABLED_WORDS = Object.freeze({ requirements: 'Disabled by requirements.toml', config: 'Disabled in config.toml' });
   function approvalRows(options, current) {
-    return (Array.isArray(options) ? options : []).filter((o) => o && o.value).map((o) => ({
-      value: o.value, name: String(o.name || o.value), description: String(o.description || ''), icon: MODE_ICONS[o.value] || 'circle-outline',
-      current: o.value === current, warn: o.value === 'full-access',
-    }));
+    return (Array.isArray(options) ? options : []).filter((o) => o && o.value).map((o) => {
+      const kind = o.kind === 'profile' || o.kind === 'managed' ? o.kind : '';
+      const off = Object.prototype.hasOwnProperty.call(DISABLED_WORDS, o.disabledBy) ? DISABLED_WORDS[o.disabledBy] : '';
+      const own = String(o.description || '');
+      return { value: o.value, name: String(o.name || o.value), description: off || own || (kind === 'profile' ? PROFILE_LINE : ''),
+        icon: MODE_ICONS[o.value] || KIND_ICONS[kind] || 'circle-outline', current: o.value === current, warn: o.value === 'full-access', disabled: !!off };
+    });
   }
-  const approvalWord = (name) => String(name || '').replace(/\s*\(config\.toml\)\s*$/, '').trim();
+  /* The button's word: the mode's name, Custom for config.toml's, and Custom · Auto-review while config.toml's settings
+     have Codex's automatic review answer for the user (`autoReview`), as Codex's button names them. */
+  const AUTO_REVIEW_WORD = 'Custom · Auto-review';
+  const approvalWord = (name, { autoReview = false } = {}) => (autoReview ? AUTO_REVIEW_WORD : String(name || '').replace(/\s*\(config\.toml\)\s*$/, '').trim());
   const APPROVAL_TITLE = 'How should Codex actions be approved?';
   const APPROVAL_LEARN = 'https://developers.openai.com/codex/concepts/sandboxing#how-you-control-it';
   const IDE_HOVER = Object.freeze(['Include context from IDE such as selection state and open files', '/ide to toggle']);
+  /* The same hover as Codex's conversation page lays it out: centred over the button, 4px from it, its first line
+     broken after "such as", and /ide as a key under it. */
+  const IDE_TIP = Object.freeze({ lines: Object.freeze(['Include context from IDE such as', 'selection state and open files']), key: '/ide', after: 'to toggle' });
   /* IDE context shows only while it is on, as on Codex's composer, where a click turns it off and /ide on again: the
      button's name, and the slash menu's words for /ide while IDE context is on and while it is off. */
   const IDE_OFF = 'Turn off IDE context';
   const ideSlashWords = (on) => (on ? 'Turn IDE context off' : 'Include current selection, open files, and other context from your IDE');
-  /* The approval mode's hover and the model pill's, as Codex's composer has them. */
+  /* The approval mode's hover and the model pill's, as Codex's composer has them; the mode's while config.toml's Custom
+     has the automatic review, which also names the button for a screen reader. */
   const MODE_HOVER = Object.freeze(['Change permissions']);
+  const MODE_HOVER_AUTO = Object.freeze(['Change permissions, automatic review enabled']);
   const MODEL_KEY = 'Ctrl+Shift+M';
   const modelHover = (explicit) => [explicit ? 'Select effort' : 'Select model', MODEL_KEY];
+  /* Ctrl+Shift+M opens the model popup on both pages: Codex's key is Ctrl itself, also on a Mac, where Cmd+Shift+M
+     stays VS Code's. */
+  const modelKey = (e) => !!e && typeof e.key === 'string' && e.key.toLowerCase() === 'm' && !!e.shiftKey && !!e.ctrlKey && !e.metaKey && !e.altKey;
 
   /* The slash menu's description of /compact, with how full the context is when that is known. */
   const compactDescription = (share) => (typeof share === 'number' && isFinite(share) ? `Compact this chat's context (${Math.round(share)}% full)` : "Compact this chat's context");
-  /* The commands whose rows open a list of their own (›), as Codex's composer has Branch chat and MCP. */
-  const SUBMENUS = Object.freeze({ fork: 'Branch chat', mcp: 'MCP' });
+  /* How full the context is for /compact, as Codex's composer counts it: the last call's input and output (Codex's
+     totalTokens of the call) out of the window; the context in use where the head has no last call. Null without a
+     window. */
+  function compactShare(h) {
+    const window = h ? num(h.contextWindow) : 0;
+    if (!window) return null;
+    const c = h.lastCall && typeof h.lastCall === 'object' ? h.lastCall : null;
+    const used = c ? num(c.input) + num(c.output) : typeof h.contextUsed === 'number' ? Math.max(0, h.contextUsed) : null;
+    return used === null ? null : (100 * Math.min(used, window)) / window;
+  }
+  /* The descriptions of the slash menu's rows Codex's composer words its own way; /plan's and /ide's say what a pick
+     does now. */
+  const SLASH_WORDS = Object.freeze({ fork: 'Branch this chat', mcp: 'Show MCP server status' });
+  const planSlashWords = (on) => (on ? 'Turn plan mode off' : 'Turn plan mode on');
+  /* The commands whose rows open a list of their own (›), as Codex's composer has Branch chat, MCP, Model and
+     Reasoning. */
+  const SUBMENUS = Object.freeze({ fork: 'Branch chat', mcp: 'MCP', model: 'Model', reasoning: 'Reasoning' });
   /* The rows of the slash menu Codex's own panel names by their title rather than by their command; the others keep
-     their /command. */
+     their /command. Model is Codex's own row only where its composer lists it (create's slashTitle). */
   const SLASH_TITLES = Object.freeze({ fork: 'Branch chat', compact: 'Compact', feedback: 'Feedback', goal: 'Goal', ide: 'IDE context', init: 'Init',
-    mcp: 'MCP', plan: 'Plan mode', status: 'Status' });
+    mcp: 'MCP', plan: 'Plan mode', status: 'Status', new: 'New chat', review: 'Code review', reasoning: 'Reasoning' });
   const slashTitle = (it) => (it && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_TITLES, it.name) ? SLASH_TITLES[it.name] : '');
+  /*
+   * The rows of Model's Recent models, from the host's 'cxChromeRecent' { rows: [{ model, name, effort, tier, tierName }] }
+   * (src/host/codex-recent-models.js recentRows): the model's name, the effort's name under it, the speed at its right
+   * and, as Codex's numbers its first three, the key that picks it.
+   */
+  function recentMenuRows(rows) {
+    return (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.model === 'string' && r.model).slice(0, 3).map((r, i) => ({
+      id: `${r.model}:${r.effort || ''}:${r.tier || ''}`, label: shortName(String(r.name || r.model)), description: r.effort ? effortName(r.effort) : '',
+      lead: String(i + 1), trail: r.tier ? String(r.tierName || r.tier) : '', model: r.model, effort: r.effort || '', tier: r.tier || null,
+    }));
+  }
+  /* The rows of Reasoning: the efforts of the effort option ({ value, values: [{ value, name }] }), by Codex's names, the
+     one in use checked. */
+  function reasoningRows(o) {
+    const values = o && Array.isArray(o.values) ? o.values.filter((v) => v && typeof v.value === 'string' && v.value) : [];
+    return values.map((v) => ({ id: v.value, label: effortName(v.value), icon: 'lightbulb', current: v.value === o.value, effort: v.value }));
+  }
+  /* The key over Recent models that opens it, as Codex has it: Ctrl+Cmd+M on a Mac, Alt+M elsewhere. */
+  const RECENT_KEY = (mac) => (mac ? 'Ctrl+Cmd+M' : 'Alt+M');
+  const recentKey = (e, mac) => !!e && typeof e.key === 'string' && e.key.toLowerCase() === 'm' && !e.shiftKey
+    && (mac ? !!e.ctrlKey && !!e.metaKey && !e.altKey : !!e.altKey && !e.ctrlKey && !e.metaKey);
+  /* The menu Work locally opens and the button's hover, as Codex's: Work in for a conversation that has not started, else
+     Continue in; Local's hover names the branch checked out, or "your branch" where there is none to name. */
+  const WHERE_HOVER = 'Select where to run the chat';
+  const whereTitle = (started) => (started ? 'Continue in' : 'Work in');
+  const localHover = (branch) => `Work on ${typeof branch === 'string' && branch.trim() ? branch.trim() : 'your branch'}`;
+  /* Whether Work locally shows: not over a conversation that has not started in a folder outside any git repository,
+     as Codex's draws no such button there. */
+  const whereShown = ({ started = false, git = true } = {}) => started || git;
+  /* What a click on the meter says over it once Codex answers, and after how long a click Codex has not answered says
+     so. */
+  const COMPACT_SAID = Object.freeze({ started: 'Compaction started', busy: 'Compact is disabled while a chat is in progress',
+    sent: 'Asked Codex to compact this conversation; it has not answered yet' });
+  const COMPACT_WAIT_MS = 8000;
+  const FLASH_MS = 3000;
+  const compactSaid = (outcome, reason = '') => COMPACT_SAID[outcome] || `Could not compact: ${String(reason || '').slice(0, 200) || 'Codex refused'}`;
+  /* The MCP submenu's rows from the host's 'cxChromeMcp' ({ servers: [{ name, state, how }], error? }), as Codex's: each
+     server by name with Enabled or Disabled beside it and how it signs in under it, none to pick; a row saying it is
+     loading, could not load or there are none. */
+  function mcpMenuRows(m) {
+    if (!m) return [{ id: 'loading', label: 'Loading MCP status…', icon: 'loading', disabled: true }];
+    if (m.error) return [{ id: 'error', label: 'Unable to load MCP status', icon: 'error', disabled: true }];
+    const list = (Array.isArray(m.servers) ? m.servers : []).filter((s) => s && typeof s.name === 'string' && s.name);
+    if (!list.length) return [{ id: 'empty', label: 'No MCP servers configured', icon: 'server', disabled: true }];
+    return list.map((s) => ({ id: `mcp-server:${s.name}`, label: s.name, side: String(s.state || ''), secondary: String(s.how || ''), icon: 'server', disabled: true }));
+  }
 
   /*
    * The model popup, as Codex's composer has it on a conversation's page and on the home page alike: a box of two views
@@ -649,6 +738,29 @@
    * key pressed it and to the box when the mouse did. The box is named by the button it opens from.
    */
   let saidSeq = 0;
+  /*
+   * Whether the keys gave a slider's track its focus, as Codex's slider tells it, on the track as data-keyboard-focused
+   * (the knob's ring shows only then, codex-chrome.css): on focus, whether the focus is one the keys show and the
+   * pointer is not over it; true at an arrow key, Home or End; false at a press or a move of the pointer, and once the
+   * track loses the focus. Each track is marked once.
+   */
+  const FOCUS_KEYS = Object.freeze(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+  function keyboardFocus(track) {
+    if (!track || typeof track.addEventListener !== 'function' || track.dataset.cxKeysMarked === 'true') return;
+    track.dataset.cxKeysMarked = 'true';
+    const mark = (on) => track.setAttribute('data-keyboard-focused', on ? 'true' : 'false');
+    mark(false);
+    track.addEventListener('focus', () => {
+      let keys = false;
+      try { keys = track.matches(':focus-visible:not(:hover)'); } catch (_) { keys = false; }
+      mark(keys);
+    });
+    track.addEventListener('blur', () => mark(false));
+    track.addEventListener('keydown', (e) => { if (e && FOCUS_KEYS.includes(e.key)) mark(true); });
+    track.addEventListener('pointerdown', () => mark(false));
+    track.addEventListener('pointermove', () => mark(false));
+  }
+
   function pickerShell(box, { doc = box.ownerDocument, win = doc && doc.defaultView, close = () => {} } = {}) {
     const root = tagged(doc, 'div', 'cx-mp');
     /* Both views in one group, as Codex's menu has them. */
@@ -711,6 +823,7 @@
         track.setAttribute('aria-label', POWER_WORDS.name);
         for (const k of ['aria-valuemin', 'aria-valuemax', 'aria-valuenow']) track.removeAttribute(k);
         for (const s of track.querySelectorAll('.cx-effort-stop, .home-effort-stop')) { s.setAttribute('aria-hidden', 'true'); s.setAttribute('tabindex', '-1'); }
+        keyboardFocus(track);
       }
       for (const e of [track, persistent]) {
         if (!e) continue;
@@ -1356,6 +1469,9 @@
       if (open) open.classList.remove('open');
       return open;
     }
+    /* A row is its icon, or the key that picks it (`lead`), its name with its description under it, or beside it
+       (`side`) with a second line under both (`secondary`), what it shows at its right (`trail`), and a check or a
+       submenu's arrow. */
     function menuBox(rows, onPick, cls) {
       const box = el('div', `cx-pop${cls ? ` ${cls}` : ''}`);
       box.setAttribute('role', 'menu');
@@ -1366,10 +1482,17 @@
         b.setAttribute('role', 'menuitem');
         if (r.disabled) b.disabled = true;
         if (r.title) b.title = r.title;
+        if (r.aria) b.setAttribute('aria-label', r.aria);
         const words = el('span', 'cx-pop-words');
-        words.append(el('span', 'cx-pop-name', r.label));
+        if (r.side) {
+          const line = el('span', 'cx-pop-line');
+          line.append(el('span', 'cx-pop-name', r.label), el('span', 'cx-pop-side', r.side));
+          words.append(line);
+        } else words.append(el('span', 'cx-pop-name', r.label));
         if (r.description) words.append(el('span', 'cx-pop-desc', r.description));
-        b.append(icon(r.icon || 'blank'), words);
+        if (r.secondary) words.append(el('span', 'cx-pop-desc', r.secondary));
+        b.append(r.lead ? el('span', 'cx-pop-key', r.lead) : icon(r.icon || 'blank'), words);
+        if (r.trail) b.append(el('span', 'cx-pop-trail', r.trail));
         if (r.sub) b.append(icon('chevron-right'));
         else if (r.current) b.append(icon('check'));
         b._row = r;
@@ -1378,12 +1501,17 @@
         else b.addEventListener('mouseenter', () => { if (pop && pop.boxes[0] === box) closeSub(); });
         box.append(b);
       }
-      /* Up and Down move along the rows; Right opens a row's submenu and Left closes it again. */
+      /* Up and Down move along the rows; Right opens a row's submenu and Left closes it again; a row's key (`lead`)
+         picks it. */
       box.addEventListener('keydown', (e) => {
         const items = [...box.querySelectorAll('.cx-pop-item:not(:disabled)')];
         const cur = document.activeElement;
         const i = items.indexOf(cur);
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const keyed = !e.ctrlKey && !e.metaKey && !e.altKey ? items.find((b) => b._row && b._row.lead && b._row.lead === e.key) : null;
+        if (keyed) {
+          e.preventDefault();
+          onPick(keyed._row, keyed);
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
           const next = items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
           if (next) next.focus({ preventScroll: true });
@@ -1466,26 +1594,43 @@
       if (tipFor && tipFor.getAttribute('aria-describedby') === tipFor.dataset.cxTipId) tipFor.removeAttribute('aria-describedby');
       tipFor = null;
     }
-    /* The box over `target`, which it describes while it shows, as Codex's tooltips do. */
-    function showTip(target, lines) {
+    /* Puts a hover box over `target`, its middle over the target's and `gap` pixels above it, inside the window. */
+    function placeCentred(box, target, gap) {
+      document.body.append(box);
+      const a = target.getBoundingClientRect();
+      const w = box.offsetWidth, hgt = box.offsetHeight;
+      box.style.left = `${Math.max(8, Math.min(a.left + a.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
+      box.style.top = `${Math.max(8, a.top - hgt - gap)}px`;
+    }
+    /* The box over `target`, which it describes while it shows, as Codex's tooltips do. `lines` are its lines, the
+       first its main one; IDE_TIP's shape ({ lines, key, after }) is drawn as Codex's IDE context hover, centred. */
+    function showTip(target, lines, opts = {}) {
       hideTip();
       /* A control drawn again meanwhile, as the effort box is after a pick, has no tip. */
       if (!target.isConnected) return;
       const words = typeof lines === 'function' ? lines() : lines;
-      if (!words || !words.length) return;
-      tipBox = el('div', 'cx-tip');
+      if (!words || (Array.isArray(words) && !words.length)) return;
+      tipBox = el('div', `cx-tip${opts.centre ? ' cx-tip-centre' : ''}`);
       tipBox.setAttribute('role', 'tooltip');
       tipBox.id = `cx-tip-${++tipSeq}`;
-      words.forEach((w, i) => tipBox.append(el('div', i ? 'cx-tip-sub' : 'cx-tip-main', w)));
-      place(tipBox, target, { right: false, above: true });
+      if (Array.isArray(words)) words.forEach((w, i) => tipBox.append(el('div', i ? 'cx-tip-sub' : 'cx-tip-main', w)));
+      else {
+        const main = el('div', 'cx-tip-main');
+        (words.lines || []).forEach((w, i) => { if (i) main.append(el('br')); main.append(w); });
+        const sub = el('div', 'cx-tip-sub cx-tip-keyline');
+        sub.append(el('kbd', 'cx-tip-key', words.key || ''), el('span', '', words.after || ''));
+        tipBox.append(main, sub);
+      }
+      if (opts.centre) placeCentred(tipBox, target, 4);
+      else place(tipBox, target, { right: false, above: true });
       if (!target.hasAttribute('aria-describedby')) { target.dataset.cxTipId = tipBox.id; target.setAttribute('aria-describedby', tipBox.id); }
       tipFor = target;
     }
-    function tip(target, lines) {
+    function tip(target, lines, opts = {}) {
       target.removeAttribute('title');
       target.addEventListener('mouseenter', () => {
         clearTimeout(tipTimer);
-        tipTimer = setTimeout(() => showTip(target, lines), 300);
+        tipTimer = setTimeout(() => showTip(target, lines, opts), 300);
       });
       target.addEventListener('mouseleave', hideTip);
       target.addEventListener('mousedown', hideTip);
@@ -1493,9 +1638,18 @@
       target.addEventListener('focus', () => {
         let keys = false;
         try { keys = target.matches(':focus-visible'); } catch (_) { keys = false; }
-        if (keys) showTip(target, lines);
+        if (keys) showTip(target, lines, opts);
       });
       target.addEventListener('blur', () => { if (tipFor === target) hideTip(); });
+    }
+    /* A few words over `target` for FLASH_MS after a click, in the hover box's look: what a click on the meter did. */
+    let flashTimer = 0;
+    function flash(target, text) {
+      if (!target || !target.isConnected) return;
+      clearTimeout(flashTimer);
+      showTip(target, [text]);
+      const box = tipBox;
+      flashTimer = setTimeout(() => { if (tipBox === box) hideTip(); }, FLASH_MS);
     }
 
     /* ---- the header ---- */
@@ -1629,10 +1783,20 @@
     whereBtn.type = 'button';
     whereBtn.setAttribute('aria-haspopup', 'menu');
     whereBtn.append(icon('device-desktop'), el('span', '', 'Work locally'));
+    whereBtn.setAttribute('aria-label', WHERE_HOVER);
+    tip(whereBtn, [WHERE_HOVER]);
     where.append(whereBtn);
     if (deps.form && deps.form.parentNode) deps.form.parentNode.insertBefore(where, deps.form);
-    const LOCAL = el('div', 'cx-pop-title', 'Continue in');
-    whereBtn.addEventListener('click', () => openPop(whereBtn, [{ kind: 'title', el: LOCAL }, { id: 'local', label: 'Local', icon: 'device-desktop', current: true }], () => {}, { right: false, above: true }));
+    /* Where the conversation's folder is, as the host tells it ('cxChromeWhere' { git, branch }): in a git repository or
+       not, and the branch checked out there. */
+    let whereNow = { git: true, branch: '' };
+    const started = () => (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
+    function paintWhere() { where.hidden = !whereShown({ started: started(), git: whereNow.git }); }
+    whereBtn.addEventListener('click', () => {
+      hideTip();
+      const head = el('div', 'cx-pop-title', whereTitle(started()));
+      openPop(whereBtn, [{ kind: 'title', el: head }, { id: 'local', label: 'Local', icon: 'device-desktop', current: true, title: localHover(whereNow.branch) }], () => {}, { right: false, above: true });
+    });
 
     /* ---- the approval mode's menu, in place of the select ---- */
     const modeSel = $('mode');
@@ -1640,25 +1804,42 @@
     modeBtn.type = 'button';
     modeBtn.setAttribute('aria-haspopup', 'menu');
     modeBtn.hidden = true;
-    tip(modeBtn, MODE_HOVER);
+    /* The mode's values as the host last sent them ('options'), with what the select the page draws from them does not
+       keep: a named profile's or a managed policy's `kind`, `disabledBy`, and Custom's `autoReview`. */
+    let modeValues = [];
+    window.addEventListener('message', (ev) => {
+      const m = ev && ev.data;
+      if (!m || m.type !== 'options' || !Array.isArray(m.options)) return;
+      const o = m.options.find((x) => x && x.id === 'mode');
+      modeValues = o && Array.isArray(o.values) ? o.values.filter((v) => v && typeof v.value === 'string').slice(0, 40) : [];
+    });
+    const extraOf = (value) => modeValues.find((v) => v.value === value) || {};
+    /* Custom of config.toml's with Codex's automatic review answering for the user. */
+    const autoCustom = (value) => value === 'custom' && extraOf(value).autoReview === true;
+    tip(modeBtn, () => (modeSel && autoCustom(modeSel.value) ? MODE_HOVER_AUTO : MODE_HOVER));
     const attach = $('attach');
     if (attach && attach.parentNode) attach.parentNode.insertBefore(modeBtn, attach.nextSibling);
     function modeOptions() {
-      return modeSel ? [...modeSel.options].map((o) => ({ value: o.value, name: o.textContent, description: o.title || '' })) : [];
+      return modeSel ? [...modeSel.options].map((o) => {
+        const x = extraOf(o.value);
+        return { value: o.value, name: o.textContent, description: o.title || '', ...(x.kind ? { kind: x.kind } : {}), ...(x.disabledBy ? { disabledBy: x.disabledBy } : {}) };
+      }) : [];
     }
     function paintMode() {
       if (!modeSel) return;
       const list = modeOptions();
       modeBtn.hidden = modeSel.hidden || !list.length;
       const now = list.find((o) => o.value === modeSel.value);
+      const auto = !!now && autoCustom(now.value);
       /* Its icon, which alone shows on a narrow page (codex-chrome.css), then its word. */
-      const word = approvalWord(now ? now.name : '');
+      const word = approvalWord(now ? now.name : '', { autoReview: auto });
+      const kind = now && now.kind ? now.kind : '';
       const shown = modeBtn.querySelector('.cx-mode-words');
       if (!shown || shown.textContent !== word || modeBtn.dataset.mode !== (now ? now.value : '')) {
-        modeBtn.replaceChildren(icon(MODE_ICONS[now ? now.value : ''] || 'circle-outline'), el('span', 'cx-mode-words', word));
+        modeBtn.replaceChildren(icon(MODE_ICONS[now ? now.value : ''] || KIND_ICONS[kind] || 'circle-outline'), el('span', 'cx-mode-words', word));
         modeBtn.dataset.mode = now ? now.value : '';
       }
-      modeBtn.setAttribute('aria-label', `Approval mode: ${now ? now.name : ''}`);
+      modeBtn.setAttribute('aria-label', auto ? MODE_HOVER_AUTO[0] : `Approval mode: ${now ? now.name : ''}`);
       modeBtn.classList.toggle('warn', !!now && now.value === 'full-access');
     }
     modeBtn.addEventListener('click', () => {
@@ -1679,7 +1860,7 @@
     /* ---- the switches and the model pill ---- */
     const planBtn = $('planToggle');
     const ideBtn = $('ideCtx');
-    if (ideBtn) tip(ideBtn, IDE_HOVER);
+    if (ideBtn) tip(ideBtn, IDE_TIP, { centre: true });
     if (planBtn && planBtn.firstElementChild) planBtn.firstElementChild.className = 'codicon codicon-lightbulb';
     /* Called after chat.js has drawn its toolbar: the plan switch shows only while plan mode is on, as Codex's does. */
     function paint() {
@@ -1694,6 +1875,7 @@
       }
       paintMode();
       paintTitle();
+      paintWhere();
       const h = deps.head();
       /* While a turn runs, Recent chats turns into a spinner, as on Codex's page. */
       const busy = !!h && h.status !== 'idle';
@@ -2061,11 +2243,15 @@
       if (focused) track.focus({ preventScroll: true });
       return true;
     }
-    /* Ctrl+Shift+M opens the model popup, as on Codex's page. */
+    /* Ctrl+Shift+M opens the model popup, as on Codex's page (modelKey); where Codex's composer lists Model, Alt+M
+       (Ctrl+Cmd+M on a Mac) opens its Recent models. */
     document.addEventListener('keydown', (e) => {
-      if (e.key && e.key.toLowerCase() === 'm' && e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey) {
+      if (modelKey(e)) {
         const m = $('model');
         if (m && !m.hidden) { e.preventDefault(); m.click(); }
+      } else if (recentKey(e, MAC) && officialModel() && $('model') && !$('model').hidden) {
+        e.preventDefault();
+        openRecentModels(deps.form);
       }
     });
 
@@ -2102,35 +2288,83 @@
       box.replaceChildren(...out);
       return true;
     }
-    /* A click on the meter compacts, as on Codex's page; the box still opens on hover. True when it took the click. */
+    /* A click on the meter compacts, as on Codex's page; the box still opens on hover. True when it took the click.
+       What came of it is said over the meter for a while (COMPACT_SAID): the host compacts and
+       answers ('cxChromeCompact' { seq }, 'cxChromeCompacted' { seq, outcome, reason }); one click at a time, and one
+       Codex leaves unanswered for COMPACT_WAIT_MS says so. */
+    let compactSeq = 0;
+    let compactAsk = null;
     function ringClick(e) {
       if (deps.caps().compact !== true) return false;
       e.stopPropagation();
       deps.closeCtxBox();
+      const ring = (e && e.currentTarget && e.currentTarget.nodeType === 1 ? e.currentTarget : null) || (e && e.target && e.target.closest ? e.target.closest('.ring, #ring, button') : null);
       const h = deps.head();
-      if (meterClick(h ? h.status : 'idle') === 'busy') { deps.showNote(COMPACT_BUSY); return true; }
-      api.postMessage({ type: 'compact' });
+      if (meterClick(h ? h.status : 'idle') === 'busy') { flash(ring, COMPACT_SAID.busy); return true; }
+      if (compactAsk) return true;
+      const seq = ++compactSeq;
+      compactAsk = { seq, ring, timer: setTimeout(() => { if (compactAsk && compactAsk.seq === seq) { compactAsk = null; flash(ring, COMPACT_SAID.sent); } }, COMPACT_WAIT_MS) };
+      api.postMessage({ type: 'cxChromeCompact', seq });
       return true;
+    }
+    function compacted(m) {
+      if (!compactAsk || m.seq !== compactAsk.seq) return;
+      const { ring, timer } = compactAsk;
+      clearTimeout(timer);
+      compactAsk = null;
+      flash(ring, compactSaid(m.outcome === 'started' ? 'started' : 'failed', typeof m.reason === 'string' ? m.reason : ''));
     }
 
     /* ---- the slash menu's lists ---- */
+    /* Model is Codex's own row, with Recent models, where Codex's composer lists it: for a sign-in that takes an OpenAI
+       account, which is when the host lists Reasoning (src/host/codex-composer.js). The page's own /model is the model
+       pill's elsewhere. */
+    const MAC = typeof navigator === 'object' && !!navigator && /Mac/i.test(String(navigator.platform || navigator.userAgent || ''));
+    const officialModel = () => has('reasoning');
     let mcpSeq = 0;
     let mcpAnchor = null;
     function slashRow(it, row) {
-      if (it.name === 'compact') {
-        const h = deps.head();
-        const share = h && num(h.contextWindow) && typeof h.contextUsed === 'number' ? (100 * h.contextUsed) / h.contextWindow : null;
-        const d = row.querySelector('.menu-desc');
-        if (d) d.textContent = compactDescription(share);
-      }
-      if (it.name === 'ide') {
-        const d = row.querySelector('.menu-desc');
-        if (d) d.textContent = ideSlashWords(!!ideBtn && ideBtn.classList.contains('on'));
-      }
-      if (SUBMENUS[it.name] && it.page) row.append(icon('chevron-right'));
+      const d = row.querySelector('.menu-desc');
+      if (it.name === 'compact' && d) d.textContent = compactDescription(compactShare(deps.head()));
+      if (it.name === 'ide' && d) d.textContent = ideSlashWords(!!ideBtn && ideBtn.classList.contains('on'));
+      if (it.page && Object.prototype.hasOwnProperty.call(SLASH_WORDS, it.name) && d) d.textContent = SLASH_WORDS[it.name];
+      if (it.page && it.name === 'plan' && d) d.textContent = planSlashWords(!!planBtn && planBtn.classList.contains('on'));
+      if (it.page && it.name === 'reasoning' && d) d.textContent = effortName(effortOption().value || deps.effort() || '');
+      if (it.page && it.name === 'model' && officialModel() && d) d.textContent = '';
+      if (SUBMENUS[it.name] && it.page && (it.name !== 'model' || officialModel())) row.append(icon('chevron-right'));
     }
-    /* Branch chat and MCP open their own lists over the message box, as the slash menu closes; true when the pick was
-       one of them. */
+    /* The effort option as the host last sent it ('options'), for Reasoning's list. */
+    let effortNow = null;
+    window.addEventListener('message', (ev) => {
+      const m = ev && ev.data;
+      if (!m || m.type !== 'options' || !Array.isArray(m.options)) return;
+      const o = m.options.find((x) => x && x.id === 'effort');
+      effortNow = o && Array.isArray(o.values) ? { value: typeof o.value === 'string' ? o.value : '', values: o.values.filter((v) => v && typeof v.value === 'string').slice(0, 20) } : null;
+    });
+    const effortOption = () => effortNow || { value: '', values: [] };
+    /* Recent models, over the message box: the host's rows for it ('cxChromeRecent' { seq, rows }), asked for as it opens. */
+    let recentSeq = 0;
+    let recentAnchor = null;
+    function openRecentModels(anchor) {
+      recentAnchor = anchor;
+      api.postMessage({ type: 'cxChromeRecent', seq: ++recentSeq });
+    }
+    function showRecent(m) {
+      if (m.seq !== recentSeq || !recentAnchor || !recentAnchor.isConnected) return;
+      const head = el('div', 'cx-pop-title');
+      head.append(el('span', '', 'Recent models'), el('kbd', 'cx-pop-keys', RECENT_KEY(MAC)));
+      const rows = recentMenuRows(m.rows);
+      openPop(recentAnchor, [{ kind: 'title', el: head }, ...(rows.length ? rows : [{ id: 'none', label: 'No recent models', icon: 'blank', disabled: true }])], (r) => {
+        if (!r.model) return;
+        picked = true;
+        goTo(r.model, r.effort);
+        const tierNow = speedsNow && speedsNow.selected ? speedsNow.selected : null;
+        if ((r.tier || null) !== tierNow) api.postMessage({ type: 'codexSpeed', tier: r.tier || '' });
+        if (typeof deps.repaintModel === 'function') deps.repaintModel();
+      }, { right: false, above: true, force: true, cls: 'cx-recent' });
+    }
+    /* Branch chat, MCP, Model and Reasoning open their own lists over the message box, as the slash menu closes; true
+       when the pick was one of them. */
     function slashPick(it) {
       if (!it || !it.page || !SUBMENUS[it.name]) return false;
       const anchor = deps.form;
@@ -2138,20 +2372,32 @@
         openPop(anchor, [{ id: 'branch', label: 'Branch chat', description: 'Branch this chat in the current workspace', icon: 'repo-forked' }], () => page('fork'), { right: false, above: true, force: true });
         return true;
       }
+      if (it.name === 'model') {
+        if (!officialModel()) return false;
+        openRecentModels(anchor);
+        return true;
+      }
+      if (it.name === 'reasoning') {
+        const rows = reasoningRows(effortOption());
+        if (!rows.length) return false;
+        openPop(anchor, rows, (r) => { if (r.effort && r.effort !== effortOption().value) api.postMessage({ type: 'setOption', id: 'effort', value: r.effort }); },
+          { right: false, above: true, force: true });
+        return true;
+      }
       mcpAnchor = anchor;
-      const loading = [{ id: 'loading', label: 'Loading MCP status…', icon: 'loading', disabled: true }];
-      openPop(anchor, loading, () => {}, { right: false, above: true, force: true, focus: false });
+      openPop(anchor, mcpMenuRows(null), () => {}, { right: false, above: true, force: true, focus: false, cls: 'cx-mcp' });
       api.postMessage({ type: 'cxChromeMcp', seq: ++mcpSeq });
       return true;
     }
+    /* MCP's list as Codex's: none of its rows to pick, and no row after them. */
     function showMcp(m) {
       if (m.seq !== mcpSeq || !mcpAnchor || !mcpAnchor.isConnected) return;
-      const list = Array.isArray(m.servers) ? m.servers : [];
-      const rows = m.error ? [{ id: 'error', label: 'Unable to load MCP status', description: m.error, icon: 'error', disabled: true }]
-        : !list.length ? [{ id: 'empty', label: 'No MCP servers configured', icon: 'server', disabled: true }]
-          : list.map((s) => ({ id: s.name, label: s.name, description: [s.state, s.how].filter(Boolean).join(' · '), icon: 'server' }));
-      rows.push({ id: 'open', label: 'Show MCP server status', icon: 'output' });
-      openPop(mcpAnchor, rows, (r) => { if (r.id !== 'error' && r.id !== 'empty') page('mcp'); }, { right: false, above: true, force: true });
+      openPop(mcpAnchor, mcpMenuRows(m), () => {}, { right: false, above: true, force: true, focus: false, cls: 'cx-mcp' });
+    }
+    /* Where the conversation's folder is, which the host tells once the page has loaded. */
+    function whereFrom(m) {
+      whereNow = { git: m.git !== false, branch: typeof m.branch === 'string' ? m.branch.slice(0, 200) : '' };
+      paintWhere();
     }
 
     /* ---- what the host sends ---- */
@@ -2177,6 +2423,9 @@
         if (paths.length) api.postMessage({ type: 'dropFiles', paths });
         for (const img of Array.isArray(m.images) ? m.images : []) addImage(img);
       } else if (m.type === 'cxChromeMcp') showMcp(m);
+      else if (m.type === 'cxChromeCompacted') compacted(m);
+      else if (m.type === 'cxChromeWhere') whereFrom(m);
+      else if (m.type === 'cxChromeRecent') showRecent(m);
     }
     /* The page's content security policy lets it fetch nothing, so the data: URL is decoded here. */
     function addImage(img) {
@@ -2200,7 +2449,7 @@
         b.type = 'button';
         b.setAttribute('role', 'menuitem');
         b.dataset.copy = 'branch';
-        b.title = r.title;
+        b.setAttribute('aria-label', r.aria);
         b.disabled = !!r.disabled;
         b.append(icon(r.icon), el('span', 'menu-name', r.label));
         out.push(b);
@@ -2209,7 +2458,9 @@
     }
 
     return {
-      paint, paintModel, paintEffort, paintModels, modelsOpened, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick, slashTitle,
+      paint, paintModel, paintEffort, paintModels, modelsOpened, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
+      /* Model is Codex's own row where Codex's composer lists it (officialModel), else the page's /model. */
+      slashTitle: (it) => (it && it.name === 'model' && it.page && officialModel() ? 'Model' : slashTitle(it)),
       placeholder: (o) => placeholderOf(o),
       pickFiles: () => api.postMessage({ type: 'cxChromePick' }),
       handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')) || (noBox && NO_BOX_TAKES.includes(type)),
@@ -2221,5 +2472,8 @@
   return { PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE, RESET_MARK,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, SLASH_TITLES, slashTitle, create };
+    placeholderOf, approvalRows, approvalWord, AUTO_REVIEW_WORD, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    MODE_HOVER, MODE_HOVER_AUTO, MODEL_KEY, modelHover, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle,
+    recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
+    FOCUS_KEYS, keyboardFocus, create };
 }));
