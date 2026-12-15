@@ -74,7 +74,9 @@ const SKIPPED = Object.freeze({ tooLarge: ' because it’s too large', binary: '
  * names the panel takes it by, and `program` the program's command it stands in for, offered only while the program
  * lists one of that name. A `bare` command stands in for the program's only without words: typed with words it goes to
  * the program, as the panel sends /model <name> and /effort <level>. `words` marks the ones that take what is typed after
- * them, when the page hands it over (createClaudeExtras' passesWords).
+ * them, when the page hands it over (createClaudeExtras' passesWords). `engineCall` is the engine's call a command needs
+ * (the Account and usage dialog reads the engine's accountInfo()), and `offered` the conversation's field that says
+ * whether the program takes the command now (Report a problem, while its `feedback` is offered).
  */
 const COMMANDS = Object.freeze([
   { name: 'hooks', kind: 'hooks', call: 'hooksInfo', description: 'View and edit hooks', icon: 'symbol-event' },
@@ -93,9 +95,15 @@ const COMMANDS = Object.freeze([
   { name: 'model', kind: 'model', call: '', program: 'model', bare: true, description: 'Set the AI model for Claude Code', icon: 'sparkle' },
   { name: 'effort', kind: 'model', page: 'effort', call: '', program: 'effort', bare: true, description: "Set the model's effort level", icon: 'dashboard' },
   { name: 'context', kind: 'context', call: '', program: 'context', bare: true, description: 'Show current context usage', icon: 'pie-chart' },
+  { name: 'usage', kind: 'usage', call: '', engineCall: 'accountInfo', bare: true, description: 'View account info and usage', icon: 'graph' },
+  { name: 'feedback', aliases: ['bug'], kind: 'feedback', call: 'submitFeedback', offered: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
 ]);
 /* The dialogs whose data the page asks for ('claudeDialog'). */
-const FILLED = Object.freeze(['status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags', 'outputStyle']);
+const FILLED = Object.freeze(['status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags', 'outputStyle', 'usage']);
+/* The command that signs in to Claude Code in a terminal (src/host/sign-in.js), which the page's sign-in card runs. */
+const SIGN_IN = 'agentTower.chat.signIn';
+/* What a report's Show folder says when the file manager cannot show the folder, as Claude Code's panel says it. */
+const NOT_SHOWN = (folder) => `Couldn\u2019t show ${folder} in a file manager on this machine.`;
 const MAX_ERROR = 2000;
 
 /* The texts of the changes tabs open now, by their documents' uri; the sets in the order they were opened. */
@@ -164,6 +172,8 @@ const SETTINGS_FILE = /^settings(\.local)?\.json$/;
 /* How long a rule or a memory may be, as the engine takes them. */
 const RULE_MAX = 10000;
 const MEMORY_MAX = 1024 * 1024;
+/* How long a report's words may be, as the page sends them. */
+const FEEDBACK_MAX = 100000;
 const SCOPE_NAMES = Object.freeze(['user', 'project', 'local']);
 /* An update may name the scope of a plugin the organization installs too. */
 const UPDATE_SCOPES = Object.freeze([...SCOPE_NAMES, 'managed']);
@@ -246,6 +256,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     say({ type: 'claudeCache', record: read('promptCache'), opened: true });
     postAuto(true);
     tellDialogs();
+    followAccount();
+    signInShown = false;
+    if (signInFailed || signInMissing()) { signInShown = true; say({ type: 'claudeSignIn', needed: true, ...(signInFailed ? { failed: true } : {}) }); }
   }
 
   /* Opens the session's changes in a multi-file diff, replacing the tab `replaces` (a set of an earlier opening). */
@@ -324,6 +337,15 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       } catch (err) { answer({ state: 'more', data: { available: [], error: messageOf(err) } }); }
       return;
     }
+    if (kind === 'usage') {
+      /* The Account and usage dialog: the figures the engine keeps for this conversation (its accountInfo's `details`). */
+      const e = eng();
+      let info = null;
+      try { info = e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { info = null; }
+      const details = info && typeof info === 'object' && typeof info.then !== 'function' ? plainOf(info.details, RESULT_MAX) : undefined;
+      answer(details ? { state: 'ready', data: details } : { state: 'ready', data: null, error: e ? 'Claude Code has not reported this session\u2019s account yet.' : 'Claude Code has not started yet.' });
+      return;
+    }
     const c = COMMANDS.find((x) => x.kind === kind);
     if (!c || !has(c.call)) { answer({ state: 'ready', data: null, error: 'Claude Code does not give this here.' }); return; }
     try {
@@ -364,6 +386,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       case 'tagsSet': own('setSpendTags'); return conv.setSpendTags(str(m.wire, 10000) || null);
       case 'outputStyleSet': own('setOutputStyle'); return conv.setOutputStyle(str(m.name, 200));
       case 'outputStyleCreate': own('outputStyles'); own('reloadOutputStyles'); return createStyle(plainOf(m.draft, RESULT_MAX) || {}, m.level, m.replace === true);
+      case 'feedbackSubmit': own('submitFeedback'); return submitFeedback(str(m.text, FEEDBACK_MAX));
       case 'skill': own('setSkillState'); return conv.setSkillState(str(m.name), str(m.state, 40));
       case 'hookEdit': own('editHook'); return conv.editHook(m.edit && typeof m.edit === 'object' ? m.edit : {});
       case 'ruleAdd': own('addPermissionRules');
@@ -415,7 +438,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'marketAdd', 'marketRemove', 'marketRefresh', 'mcpStatus',
     'restart', 'sandbox', 'skill', 'hookEdit', 'ruleAdd', 'ruleRemove', 'memorySetting', 'memoryRead', 'memoryWrite', 'memoryDelete', 'memoryOpen',
     'instructionsOpen', 'memoryFolderOpen', 'settingsFileOpen', 'pluginUpdate', 'pluginOptions', 'pluginOptionsSave', 'tagsFind', 'tagsSet',
-    'outputStyleSet', 'outputStyleCreate']);
+    'outputStyleSet', 'outputStyleCreate', 'feedbackSubmit']);
   /* A row of the Memory dialog as the page sends it back: a copy of its plain fields. */
   const rowOf = (row) => plainOf(row, RESULT_MAX) || {};
   /* The memory files this conversation opened in the editor, by path, with the file each was (as Claude Code's panel
@@ -465,9 +488,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   };
   /* The names of the program's commands, as it lists them now. */
   const programCommands = () => new Set((Array.isArray(read('commands')) ? read('commands') : []).filter((c) => c && typeof c.name === 'string').map((c) => c.name));
+  /* Whether the conversation's field `name` offers what it is about now ({ offered: true }). */
+  const offers = (name) => { const v = read(name); return !!(v && typeof v === 'object' && v.offered === true); };
   const shown = () => {
     const theirs = programCommands();
-    return COMMANDS.filter((c) => (!c.call || has(c.call)) && (!c.program || theirs.has(c.program)));
+    const e = eng();
+    return COMMANDS.filter((c) => (!c.call || has(c.call)) && (!c.program || theirs.has(c.program))
+      && (!c.engineCall || (e && typeof e[c.engineCall] === 'function')) && (!c.offered || offers(c.offered)));
   };
   const named = (name) => shown().find((c) => c.name === name || (c.aliases || []).includes(name));
   /* Text the page sends as its message box sends it; without `send`, it goes back to the box. */
@@ -526,6 +553,62 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   }
 
   /*
+   * Sends a report as Claude Code's panel's Report a problem does, and tells how it went in a notification: why it
+   * failed; where it was saved on this computer, with Show folder; or that it was sent. Resolves to the engine's answer
+   * ({ feedbackId, notice, bundlePath? } or { error }), for the page to close its box or keep it.
+   */
+  async function submitFeedback(text) {
+    const r = await conv.submitFeedback(text);
+    if (!r || typeof r !== 'object') throw new Error('Claude Code did not answer.');
+    if (r.error) { Promise.resolve(noticeTime.error(vscode, String(r.error).slice(0, MAX_ERROR))).catch(() => {}); return { error: String(r.error).slice(0, MAX_ERROR) }; }
+    const notice = str(r.notice, MAX_ERROR) || 'Thanks for the feedback!';
+    if (typeof r.bundlePath === 'string' && r.bundlePath) {
+      Promise.resolve(noticeTime.info(vscode, notice, 'Show folder')).then((pick) => { if (pick === 'Show folder') showReport(r.bundlePath); }, () => {});
+    } else Promise.resolve(noticeTime.info(vscode, notice)).catch(() => {});
+    return { feedbackId: str(r.feedbackId, 200), notice, ...(typeof r.bundlePath === 'string' && r.bundlePath ? { bundlePath: r.bundlePath } : {}) };
+  }
+  /* A saved report in the file manager: the engine names the folder it may show (feedbackFolder). */
+  async function showReport(bundlePath) {
+    let f = null;
+    try { f = has('feedbackFolder') ? await conv.feedbackFolder(bundlePath) : null; } catch (e) { f = { error: messageOf(e) }; }
+    if (!f || f.error || typeof f.file !== 'string') { Promise.resolve(noticeTime.error(vscode, String((f && f.error) || NOT_SHOWN(path.dirname(bundlePath))))).catch(() => {}); return; }
+    try { await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(f.file)); } catch (_) {
+      Promise.resolve(noticeTime.info(vscode, NOT_SHOWN(String(f.folder || path.dirname(f.file))))).catch(() => {});
+    }
+  }
+
+  /* ---------- the sign-in card ---------- */
+
+  /* Whether the engine finds no sign-in for this conversation: its Account & usage part then links Sign in. */
+  function signInMissing() {
+    const e = eng();
+    let info = null;
+    try { info = e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { info = null; }
+    const links = info && typeof info === 'object' && Array.isArray(info.links) ? info.links : [];
+    return links.some((l) => l && l.command === SIGN_IN);
+  }
+  /* The page's card over the message box that signs in to Claude Code: shown while no sign-in is found, or after a turn
+     the program ended for want of one, until a turn ends without that error or a sign-in is found. */
+  let signInShown = false;
+  let signInFailed = false;
+  function paintSignIn() {
+    const want = signInFailed || signInMissing();
+    if (want === signInShown) return;
+    signInShown = want;
+    say({ type: 'claudeSignIn', needed: want, ...(want && signInFailed ? { failed: true } : {}) });
+  }
+  let accountSub = null;
+  function followAccount() {
+    const e = eng();
+    if (accountSub || !e || typeof e.onDidChangeAccountInfo !== 'function') return;
+    try { accountSub = e.onDidChangeAccountInfo(() => { if (!disposed) paintSignIn(); }); } catch (_) { accountSub = null; }
+  }
+  function signIn() {
+    const channel = channelNow();
+    Promise.resolve(vscode.commands.executeCommand(SIGN_IN, 'claude', ...(channel ? [channel] : []))).catch((e) => log(`signing in to Claude Code failed: ${messageOf(e)}`));
+  }
+
+  /*
    * Saves a custom output style as Claude Code's panel's Build a custom style form does: `draft` { name, description,
    * instructions, keepCodingInstructions } as <name>.md in this folder's .claude/output-styles (`level` 'project') or in
    * the user's folder ('user'), a file there already kept unless `replace`; then the program reads the styles again.
@@ -578,6 +661,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       const words = typeof text === 'string' ? text.trim() : '';
       if (c.kind === 'plan') return plan(words);
       if (c.kind === 'sandbox' && words) return sandboxWords(words);
+      /* Report a problem opens with what was typed after /feedback or /bug in its box, and the box's words. */
+      if (c.kind === 'feedback') { say({ type: 'claudeOpenDialog', kind: 'feedback', text: words, feedback: plainOf(read('feedback'), RESULT_MAX) || null }); return true; }
       if (c.bare && words) return passOn(`/${name} ${words}`);
       say({ type: 'claudeOpenDialog', kind: c.kind, ...(c.page ? { page: c.page } : {}) });
       return true;
@@ -595,12 +680,15 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         say({ type: 'claudeCache', record });
       }
       if (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage') postAuto(false);
+      /* A turn the program ended for want of a sign-in shows the sign-in card; one that ends otherwise takes it away. */
+      if (ev.type === 'turnEnd') { signInFailed = ev.reason === 'error' && !!ev.error && ev.error.kind === 'auth'; paintSignIn(); }
     },
     /* True for a message of this part's, which it takes. */
     onMessage(msg) {
       if (!msg || typeof msg.type !== 'string' || disposed) return false;
       if (msg.type === 'claudeReady') { ready(); return true; }
       if (msg.type === 'claudeReview') { review().catch((e) => log(`opening the session's changes failed: ${messageOf(e)}`)); return true; }
+      if (msg.type === 'claudeSignIn') { signIn(); return true; }
       if (msg.type === 'claudeDialog') {
         const kind = String(msg.kind || '');
         if (FILLED.includes(kind)) fill(kind, Number(msg.seq) || 0, msg.again === true);
@@ -635,6 +723,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (disposed) return;
       disposed = true;
       instances.delete(self);
+      if (accountSub && typeof accountSub.dispose === 'function') { try { accountSub.dispose(); } catch (_) { /* gone */ } }
       for (let i = sets.length - 1; i >= 0; i--) if (sets[i].owner === self) { for (const u of sets[i].uris) docs.delete(u); sets.splice(i, 1); }
       publishTabs(vscode);
       release();
