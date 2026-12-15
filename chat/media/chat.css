@@ -4228,6 +4228,12 @@ button.ctx-compact {
 .ctx-kinds, .ctx-cost {
   margin-top: 4px;
 }
+/* The breakdown being read, or why it could not be. */
+.ctx-status {
+  margin-top: 4px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 /* The categories in the theme's chart colours, one after another in the order the agent lists them. */
 .sw-0 {
   background: var(--vscode-charts-purple);

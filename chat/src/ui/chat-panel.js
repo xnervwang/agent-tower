@@ -1624,12 +1624,18 @@ ${hl}<script src="${media('kit.js')}"></script>
     const last = this.contextAnswered;
     if (last && last.size === size && this.now() - last.at < CONTEXT_FRESH_MS) return;
     this.contextAsking = true;
+    this.post({ type: 'contextUsage', state: 'loading' });
     Promise.resolve().then(() => this.conversation.contextUsage({ estimate: true })).then((u) => {
       this.contextAsking = false;
       this.contextAnswered = { size, at: this.now() };
       const ev = contextEventOf(u);
-      if (ev && !this.disposed) this.dispatch(ev);
-    }, () => { this.contextAsking = false; });
+      if (this.disposed) return;
+      if (ev) this.dispatch(ev);
+      this.post(ev ? { type: 'contextUsage', state: 'done' } : { type: 'contextUsage', state: 'failed', reason: 'the agent gave no breakdown' });
+    }, (err) => {
+      this.contextAsking = false;
+      if (!this.disposed) this.post({ type: 'contextUsage', state: 'failed', reason: String((err && err.message) || err || 'no answer came').slice(0, 300) });
+    });
   }
 
   /* Whether the page draws a reply's images: it can read them, and agentTower.chat.replyImages is on. */

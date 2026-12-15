@@ -677,6 +677,20 @@
   /* What Ctrl+O sets every thinking row to, given whether each is open: open while any of them is closed, closed once
      all are open. */
   const thoughtsOpen = (opens) => opens.some((o) => !o);
+  /* The page command `text` names bare ("/model"), of those in `page` that stand in for the agent's (`over`); null for
+     anything else, a command with words after it included. */
+  function bareOver(text, page) {
+    const m = /^\/([A-Za-z][\w:-]*)$/.exec(String(text == null ? '' : text).trim());
+    if (!m) return null;
+    return (Array.isArray(page) ? page : []).find((c) => c && c.over === true && c.name === m[1]) || null;
+  }
+  /* What the box over the context ring says of the breakdown it asked for, as the Claude Code panel's Context usage
+     says it: while it is read and none is shown yet, and when reading it failed, with why. */
+  function ctxAskLine(ask, shown) {
+    if (ask && ask.state === 'failed') return `Couldn\u2019t load context usage: ${ask.reason || 'no answer came'}`;
+    if (ask && ask.state === 'loading' && !shown) return 'Loading context usage\u2026';
+    return '';
+  }
   /* A thinking row's words as the Claude Code panel's new look writes them: "Thinking…" while it runs, "Thought for
      Ns" when how long it thought is known (`ms`, at least a second), and "Thought" otherwise. */
   function thoughtLabel(running, ms) {
@@ -1222,7 +1236,7 @@
   }
 
   return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
-    thoughtsKey, thoughtsOpen, thoughtLabel };
+    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine };
 }));
 
 (function () {
@@ -6539,6 +6553,10 @@
   const SWATCHES = 6;
   let ctxPinned = false;
   let ctxTimer = 0;
+  /* Until when a click elsewhere leaves the box open: /context opens it from the slash menu, whose click comes after. */
+  let ctxKeepUntil = 0;
+  /* The host's last word on the breakdown it was asked for ('contextUsage' { state, reason }): loading, failed or null. */
+  let ctxAsk = null;
   /* Set while Esc in the box gives the focus back to the ring, which would open the box again. */
   let ctxRefocus = false;
   const agentHas = (name) => commands.some((c) => c && c.name === name);
@@ -6560,6 +6578,8 @@
       top.append(el('span', 'ctx-model', m.model), el('span', 'ctx-figures', m.figures));
       out.push(top);
     }
+    const asked = P.ctxAskLine(ctxAsk, !!(head && head.contextDetail));
+    if (asked) out.push(el('div', 'ctx-status', asked));
     if (m.bar.length) {
       const bar = el('div', 'ctx-bar');
       bar.setAttribute('aria-hidden', 'true');
@@ -6610,9 +6630,11 @@
     if (m.cost) out.push(el('div', 'ctx-cost', m.cost));
     ctxBox.replaceChildren(...out);
   }
-  /* 4px above the ring, from the ring's left edge, inside the dock. */
+  /* 4px above the ring, from the ring's left edge, inside the dock; above the model pill while the ring is not drawn
+     (agentTower.chat.contextUsageThreshold), as when /context opens the box. */
   function placeCtxBox() {
-    const d = dock.getBoundingClientRect(), r = ring.getBoundingClientRect();
+    const d = dock.getBoundingClientRect();
+    const r = (ring.getClientRects().length ? ring : (modelSel.closest('.model-pill') || modelSel)).getBoundingClientRect();
     ctxBox.style.bottom = `${Math.round(d.bottom - r.top + 4)}px`;
     ctxBox.style.left = `${Math.round(Math.max(0, Math.min(r.left - d.left, d.width - ctxBox.offsetWidth)))}px`;
   }
@@ -6732,7 +6754,7 @@
   });
   document.addEventListener('click', (e) => {
     if (!infoBox.hidden) closeInfo();
-    if (!ctxBox.hidden && !ctxBox.contains(e.target) && !ring.contains(e.target)) closeCtxBox();
+    if (!ctxBox.hidden && performance.now() > ctxKeepUntil && !ctxBox.contains(e.target) && !ring.contains(e.target)) closeCtxBox();
     /* By the event's path, which still holds the map when the click redrew it (a subagent's card that opened its
        details, the back button) and so took the clicked element out of the page. */
     if (bgEl.open && !bgEl.contains(e.target) && !e.composedPath().includes(bgEl)) bgEl.open = false;
@@ -7719,16 +7741,25 @@
   }
 
   /* The slash commands this page runs itself. The host names the ones it carries out (the `page` list of the
-     'commands' message); each of the others clicks one of this page's buttons, and is listed while that button
-     shows and is enabled. */
+     'commands' message), each with `over` when it stands in for the agent's command of its name and `args` when it
+     takes the words typed after it; each of the others clicks one of this page's buttons, and is listed while that
+     button shows and is enabled. On a Claude Code page /model, /effort and /context stand in for its program's, as
+     the Claude Code panel takes them: the model list, the efforts under it and the box over the context ring open
+     here (one typed with words after it still goes to the program). An entry of the page's own replaces the host's
+     of its name. */
   let hostCommands = [];
   function pageCommands() {
     const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon,
+      ...(c.over === true ? { over: true } : {}), ...(c.args === true ? { args: true } : {}),
       run: () => api.postMessage({ type: 'pageCommand', name: c.name }) }));
-    const button = (name, description, iconName, btn) => {
-      if (btn && !btn.hidden && !btn.disabled) list.push({ name, description, icon: iconName, run: () => btn.click() });
+    const own = (c) => { const i = list.findIndex((x) => x.name === c.name); if (i >= 0) list.splice(i, 1); list.push(c); };
+    const button = (name, description, iconName, btn, over) => {
+      if (btn && !btn.hidden && !btn.disabled) own({ name, description, icon: iconName, ...(over ? { over: true } : {}), run: () => btn.click() });
     };
-    button('model', 'Choose the model', 'sparkle', modelSel);
+    const cc = AGENT === 'Claude Code';
+    button('model', 'Choose the model', 'sparkle', modelSel, cc);
+    if (cc && !modelSel.hidden && !modelSel.disabled && effortNow()) own({ name: 'effort', description: 'Choose the effort', icon: 'dashboard', section: 'Model', over: true, run: () => { if (modelMenu.hidden) openModels(); } });
+    if (cc) own({ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: () => { ctxKeepUntil = performance.now() + 500; openCtxBox(true); } });
     /* Claude Code's command menu has the model's switches in its Model section, as its panel's has them: Thinking and
        Switch models when a message is flagged, each with its switch, when the conversation offers them. */
     if (AGENT === 'Claude Code') {
@@ -8056,6 +8087,16 @@
       closeMenu();
       saveDraft();
       paintSend();
+      return;
+    }
+    /* One that stands in for the agent's command of its name, typed bare, runs here as picked from the menu. */
+    const bare = P.bareOver(text, pageCommands());
+    if (bare) {
+      input.value = '';
+      closeMenu();
+      saveDraft();
+      paintSend();
+      bare.run();
       return;
     }
     const msg = { type: 'send', text };
@@ -8790,6 +8831,9 @@
     } else if (m.type === 'meterInfo') {
       meterPlan = typeof m.plan === 'string' ? m.plan.slice(0, 400) : '';
       if (!ctxBox.hidden) fillCtxBox();
+    } else if (m.type === 'contextUsage') {
+      ctxAsk = m.state === 'loading' || m.state === 'failed' ? { state: m.state, reason: typeof m.reason === 'string' ? m.reason.slice(0, 300) : '' } : null;
+      if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
     } else if (m.type === 'image') {
       const src = imageWaiting.get(m.id);
       if (!src) return;
