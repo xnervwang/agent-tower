@@ -1105,7 +1105,17 @@
   function noticeInto(el, item, stamp) {
     const words = String((item && item.text) || '');
     if (!item || !item.origin || !item.at) {
-      if (el.textContent !== words) el.textContent = words;
+      /* Its inline code (codeSpans) as a reply's: "Update it with `claude update`". */
+      const parts = codeSpans(words);
+      if (!parts.some((p) => p.code)) { if (el.textContent !== words) el.textContent = words; return null; }
+      const d = el.ownerDocument;
+      el.textContent = '';
+      for (const p of parts) {
+        if (!p.code) { el.append(d.createTextNode(p.text)); continue; }
+        const c = d.createElement('code');
+        c.textContent = p.text;
+        el.append(c);
+      }
       return null;
     }
     el.textContent = '';

@@ -1938,6 +1938,15 @@ body.cx-tl #log .permission.settled {
   border-radius: 3px;
   padding: 1px 4px;
 }
+/* So is the inline code of another notice (chat.js noticeInto), such as the one that says the program is too old. */
+.notice:not(.level-local) > code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--vscode-textPreformat-foreground);
+  background: var(--vscode-textPreformat-background, var(--vscode-textCodeBlock-background));
+  border-radius: 3px;
+  padding: 1px 4px;
+}
 /* A message a hook blocked: a warning line, and under it the hook's event and script. */
 .notice.level-warning .blocked-head {
   display: flex;
