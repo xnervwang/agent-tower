@@ -2842,6 +2842,10 @@ body.vscode-light .rail-btn {
   border-radius: 6px;
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
 }
+/* On Codex's page the list leaves 12px on its left in a narrow panel, as Codex Plus's does, the rail on its right. */
+body[data-agent="Codex"] #outline {
+  width: min(280px, calc(100% - 48px));
+}
 .outline-filter {
   margin: 0 8px 6px;
   padding: 4px 8px;

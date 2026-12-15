@@ -63,3 +63,8 @@ test('on Codex\'s page the rail\'s buttons and its list\'s rows are described in
   assert.match(PAGE, /if \(AGENT !== 'Codex'\) navBtn\.title = /);
   assert.match(CSS, /\.rail-tip \.cx-tip-main \{ white-space: pre-wrap; overflow-wrap: anywhere; \}/);
 });
+
+test('on Codex\'s page the list of your messages leaves 12px on its left in a narrow panel, as Codex Plus\'s', () => {
+  assert.match(CSS, /#outline \{[^}]*right: calc\(var\(--sb, 0px\) \+ 36px\);/, 'its right edge 36px in, by the rail');
+  assert.match(CSS, /body\[data-agent="Codex"\] #outline \{\n\s+width: min\(280px, calc\(100% - 48px\)\);\n\}/);
+});
