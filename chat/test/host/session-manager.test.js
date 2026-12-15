@@ -29,7 +29,7 @@ function fakeConversation() {
   };
 }
 
-function setup({ infos = {}, looking = false, alive = () => true, pid = 1000, withLocks = true, goesOn } = {}) {
+function setup({ infos = {}, looking = false, alive = () => true, pid = 1000, withLocks = true, goesOn, unshownMs } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-sm-'));
   const locks = createLocks({ dir, pid, alive });
   const made = [];
@@ -43,6 +43,7 @@ function setup({ infos = {}, looking = false, alive = () => true, pid = 1000, wi
     keepInterrupted: (id) => interrupted.push(id),
     keepUnsent: (id, items) => unsent.push([id, items]),
     goesOn,
+    unshownMs,
     now: () => 5000,
   });
   const changes = [];
@@ -924,4 +925,100 @@ test("the host's account also gives the claude --bg sessions and the subagents w
   assert.deepStrictEqual([s.activity, s.background, s.ended.map((b) => [b.kind, b.id, b.state || b.status, b.result || b.summary, b.costPending === true])],
     ['stopped', [], [['session', 'aa11bb22', 'done', 'BG-DONE', true], ['subagent', 'toolu_1', 'done', 'REPORT-OK', false]]],
     'both are listed as ended, the session still waiting for its cost, and nothing runs');
+});
+
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+test('openUnshown opens a conversation with no page, which a page attaching takes up', async () => {
+  const { manager, made, locks } = setup({ goesOn: () => true, unshownMs: 60000 });
+  const r = await manager.openUnshown(A);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(made.length, 1);
+  assert.strictEqual(manager.has(A), true);
+  assert.strictEqual(manager.unshown(A), true, 'opened with no page');
+  assert.strictEqual(manager.panelOf(A), null);
+  assert.deepStrictEqual(locks.held(), [A], 'held here as one a page opened would be');
+  const panel = {};
+  manager.attach(A, panel);
+  assert.strictEqual(manager.unshown(A), false, 'a page attaching takes it up');
+  assert.strictEqual(manager.letGo(A), false, 'and it is no longer let go of as an unshown one');
+  assert.strictEqual(manager.has(A), true);
+  manager.detach(A, panel);
+  assert.strictEqual(manager.has(A), false, 'its last page closing lets go of it as usual');
+  assert.strictEqual(made[0].aborted, 0, 'without stopping it, since it goes on without a page');
+});
+
+test('openUnshown leaves a conversation a page already shows as it is', async () => {
+  const { manager } = setup({ goesOn: () => true, unshownMs: 60000 });
+  await manager.open(A);
+  manager.attach(A, {});
+  const r = await manager.openUnshown(A);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(manager.unshown(A), false);
+});
+
+test('openUnshown reports a conversation another window holds, and opens nothing', async () => {
+  const { manager, dir } = setup({ alive: (pid) => pid === 7777 });
+  createLocks({ dir, pid: 7777, alive: () => true }).acquire(A);
+  const r = await manager.openUnshown(A);
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.pid, 7777);
+  assert.strictEqual(manager.has(A), false);
+});
+
+test('one that goes on without a page is let go of once a message has gone to it, after the messages of the same pass', async () => {
+  const { manager, made, locks } = setup({ goesOn: () => true, unshownMs: 60000 });
+  await manager.openUnshown(A);
+  manager.send(A, 'first');
+  manager.send(A, 'second');
+  assert.strictEqual(manager.has(A), true, 'still open in the pass that sends');
+  assert.deepStrictEqual(made[0].sent, ['first', 'second']);
+  await tick(5);
+  assert.strictEqual(manager.has(A), false, 'let go of once the messages are on their way');
+  assert.strictEqual(made[0].aborted, 0, 'its turn is not stopped: it goes on where it runs');
+  assert.strictEqual(made[0].disposed, 1);
+  assert.deepStrictEqual(locks.held(), []);
+});
+
+test('one that goes on without a page and gets no message is let go of after unshownMs', async () => {
+  const { manager, made } = setup({ goesOn: () => true, unshownMs: 30 });
+  await manager.openUnshown(A);
+  await tick(5);
+  assert.strictEqual(manager.has(A), true);
+  await tick(60);
+  assert.strictEqual(manager.has(A), false);
+  assert.strictEqual(made[0].aborted, 0);
+});
+
+test('a page taking one up keeps it open past unshownMs and past a message sent to it', async () => {
+  const { manager } = setup({ goesOn: () => true, unshownMs: 30 });
+  await manager.openUnshown(A);
+  manager.attach(A, {});
+  manager.send(A, 'hello');
+  await tick(60);
+  assert.strictEqual(manager.has(A), true);
+});
+
+test('one that stops without a page stays open after a message and after unshownMs, and letGo stops its turn', async () => {
+  const { manager, made } = setup({ goesOn: () => false, unshownMs: 30 });
+  await manager.openUnshown(A);
+  assert.strictEqual(manager.unshown(A), true);
+  manager.send(A, 'kept from the closed window');
+  made[0].fire({ type: 'turnStart', at: 6000 });
+  await tick(60);
+  assert.strictEqual(manager.has(A), true, 'it runs only while it is open here');
+  assert.strictEqual(manager.letGo(A), true);
+  assert.strictEqual(manager.has(A), false);
+  assert.strictEqual(made[0].aborted, 1, 'letting go of it stops its turn, as closing its last page does');
+});
+
+test('closing an unshown conversation drops its timer', async () => {
+  const { manager, made } = setup({ goesOn: () => true, unshownMs: 30 });
+  await manager.openUnshown(A);
+  manager.close(A);
+  await manager.open(A);
+  await tick(60);
+  assert.strictEqual(manager.has(A), true, 'the one opened again after it is not let go of by the old timer');
+  assert.strictEqual(manager.unshown(A), false);
+  assert.strictEqual(made.length, 2);
 });

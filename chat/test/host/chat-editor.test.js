@@ -19,7 +19,7 @@ const { uriOf } = require('../../src/host/agenttower-source');
 
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
 
-function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null, loading = null, goesOn } = {}) {
+function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null, goesOn, refresh = null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ce-'));
   const other = createLocks({ dir, pid: 7777, alive: () => true });
   if (locked) other.acquire(A);
@@ -44,7 +44,7 @@ function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null
     busy: async (id, pid) => { busy.push([id, pid]); return onBusy ? onBusy(other, provider) : false; },
     ...(ownWindow ? { ownWindow } : {}),
     ...(titleOf ? { titleOf } : {}),
-    ...(loading ? { loading } : {}),
+    ...(refresh ? { refresh } : {}),
   });
   return { manager, provider, shown, focused, busy, convs };
 }
@@ -81,6 +81,55 @@ test('closing the tab disposes the page and closes the conversation', async () =
   assert.strictEqual(s.shown[0].disposed, 1);
   assert.strictEqual(s.manager.has(A), false);
   assert.strictEqual(s.convs[0].aborted, 1);
+});
+
+test('a tab taking up a conversation opened here with no page reads its history again before its page is made', async () => {
+  const order = [];
+  let release = null;
+  const s = setup({ goesOn: () => true, refresh: (id, entry) => { order.push(['refresh', id, !!entry]); return new Promise((r) => { release = r; }); } });
+  await s.manager.openUnshown(A);
+  const panel = control.panel();
+  const opening = open(s.provider, uriOf(A), panel);
+  await new Promise((r) => setImmediate(r));
+  assert.deepStrictEqual(order, [['refresh', A, true]]);
+  assert.strictEqual(s.shown.length, 0, 'no page before the history is read again');
+  assert.strictEqual(s.manager.unshown(A), false, 'the tab takes it up while it reads');
+  assert.strictEqual(s.manager.letGo(A), false, 'so that it is not let go of meanwhile');
+  release();
+  await opening;
+  assert.strictEqual(s.shown.length, 1);
+  assert.strictEqual(s.manager.panelOf(A), panel);
+  assert.strictEqual(s.convs.length, 1, 'the conversation opened with no page is the one the tab shows');
+});
+
+test('a tab opening a conversation the usual way reads nothing again', async () => {
+  const asked = [];
+  const s = setup({ goesOn: () => true, refresh: (id) => { asked.push(id); } });
+  await open(s.provider, uriOf(A), control.panel());
+  assert.deepStrictEqual(asked, []);
+  assert.strictEqual(s.shown.length, 1);
+});
+
+test('a tab closed while the history is read again lets go of the conversation, and makes no page', async () => {
+  let release = null;
+  const s = setup({ goesOn: () => true, refresh: () => new Promise((r) => { release = r; }) });
+  await s.manager.openUnshown(A);
+  const panel = control.panel();
+  const opening = open(s.provider, uriOf(A), panel);
+  await new Promise((r) => setImmediate(r));
+  panel.dispose();
+  release();
+  await opening;
+  assert.strictEqual(s.shown.length, 0);
+  assert.strictEqual(s.manager.has(A), false);
+  assert.strictEqual(s.convs[0].aborted, 0, 'its turn goes on where it runs');
+});
+
+test('a failed read again still gives the tab its page', async () => {
+  const s = setup({ goesOn: () => true, refresh: async () => { throw new Error('history gone'); } });
+  await s.manager.openUnshown(A);
+  await open(s.provider, uriOf(A), control.panel());
+  assert.strictEqual(s.shown.length, 1);
 });
 
 test('closing the tab of a conversation that goes on without it leaves its running turn running', async () => {
@@ -355,21 +404,6 @@ test('a tab that shows the history of a conversation another program has open ta
   title = 'Port the parser';
   s.provider.retitleFailed();
   assert.strictEqual(panel.title, 'Port the parser', 'the list\'s title once it is read');
-});
-
-test('a tab brought forward while restored tabs load is not taken as looked at', async () => {
-  let loading = true;
-  const s = setup({ loading: () => loading });
-  const panel = control.panel();
-  await open(s.provider, uriOf(A), panel);
-  s.convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 5 });
-  panel.setActive(false);
-  panel.setActive(true);
-  assert.strictEqual(s.manager.snapshot(A).unseen, true, 'still unseen while the tabs load');
-  loading = false;
-  panel.setActive(false);
-  panel.setActive(true);
-  assert.strictEqual(s.manager.snapshot(A).unseen, false, 'seen once it comes to the front after that');
 });
 
 test("a Codex sub-agent's own tab is titled Codex, as Codex's page titles it, while the list and its page keep its title", async () => {
