@@ -109,7 +109,7 @@ test('2.x: a compacted conversation replays the compaction between its turns, an
 test('2.x: images and files go with a message as image, resource_link and resource blocks, and are named in it', async (t) => {
   const { oc, agents } = setup(t, 'v2-attach.jsonl');
   const s = await oc.createSession(CWD, { model: HAIKU });
-  assert.deepEqual(s.attachments(), { images: true, files: true, selection: true });
+  assert.deepEqual(s.attachments(), { images: true, files: true, selection: true, pdf: true, text: true });
   const events = [];
   s.on((ev) => events.push(ev));
   const text = () => events.filter((e) => e.type === 'text').map((e) => e.delta).join('');
