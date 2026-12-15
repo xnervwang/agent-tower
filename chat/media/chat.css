@@ -2779,11 +2779,16 @@ button.iv-ctl[hidden] {
 
 /* ---------- the rail on the right edge and the list of your messages ---------- */
 
-/* In the middle of the log above the bottom bar's contents, so that it never reaches the message box. */
+/* In the middle of the log above the message box (--box-h, chat.js floatH), as Codex Plus centres its own: a plan or
+   goal bar over the box moves it only when it would come within 4px of the bar, and then no higher than 4px under the
+   log's top, so it never reaches the box or goes over the page's header. Its height is that of its four 26px buttons
+   and its 62px handle. */
 #rail {
+  --rail-h: 166px;
   position: absolute;
   right: 0;
-  top: calc((100% - var(--float-h, var(--fade)) + var(--fade)) / 2);
+  top: max(calc(var(--rail-h) / 2 + 4px), min(calc((100% - var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)))) / 2),
+    calc(100% - var(--float-h, var(--fade)) + var(--fade) - 4px - var(--rail-h) / 2)));
   transform: translateY(-50%);
   z-index: 6;
   display: flex;
