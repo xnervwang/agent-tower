@@ -93,9 +93,9 @@
   const baseName = (p) => String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || String(p);
 
   /* The codicon a request of an MCP server's tool is headed with: its generic grid. */
-  /* What Codex's page says of a command still running once its turn was stopped, its end not known: on its row and
-     under its card. */
-  const UNKNOWN_END = 'Background terminal status unknown';
+  /* What Codex's page writes under the card of a command still running once its turn was stopped, until Codex says the
+     command ended: Stopped, the words it ends an interrupted command's card with. */
+  const STOPPED_END = 'Stopped';
 
   /*
    * How much of a turn's detail the log shows, as Codex's page has it by its conversation detail mode (its setting
@@ -718,8 +718,8 @@
     /* What only Codex's page has on a call's row chat.js has just drawn from `item` as the Claude Code panel's new look
        draws a call: in the everyday detail mode a command's card and a file change's diff do not open; an MCP call's
        result in the parts Codex gives it, with its raw output; why a file change shows no lines (paintEmptyDiff); the images a turn looked at as one gallery; a command
-       whose turn was stopped before its end was known ending "Background terminal status unknown"; Copy output over a
-       command's output; and the command it ran without the shell's wrapper round it, on its card and its row. */
+       whose turn was stopped before its end was known ending "Stopped"; Copy output over a command's output; and the
+       command it ran without the shell's wrapper round it, on its card and its row. */
     function paintTool(entry, item) {
       if (!entry || !entry.head || !item) return;
       const mcp = item.mcp && typeof item.mcp === 'object' && item.mcp.serverTitle;
@@ -750,21 +750,15 @@
       if (mcp) paintMcpResult(entry, item);
       if (item.name === 'apply_patch') paintEmptyDiff(entry, item);
       if (item.name === 'read' && entry.madeBox && !entry.madeBox.hidden) { paintCount(entry, galleryCounts.get(item.id) || 1); put(entry.summary, ''); }
-      /* A command still running once the user stopped its turn ends its card as Codex's page ends the card of a command
-         whose turn was stopped before its end was known: its output, else No output, and under it Background terminal
-         status unknown. Once Codex says it ended, the card ends as chat.js ends it. */
-      if (shell && entry.outBox && entry.outPre && entry.endLine && entry.endWords) {
-        const unknown = item.state === 'running' && stoppedNow.has(item.turn);
-        entry.endLine.classList.toggle('cx-unknown', unknown);
-        entry.endLine.hidden = !unknown;
-        if (unknown) {
-          if (!String(item.result || '').trim()) {
-            entry.outBox.hidden = false;
-            entry.outBox.classList.add('no-output');
-            put(entry.outPre, 'No output');
-          }
-          put(entry.endWords, UNKNOWN_END);
-        }
+      /* A command still running once the user stopped its turn ends its card with Stopped, as Codex's page ends the
+         card of a command it interrupted. Its output box is left as chat.js has it: this page gets a command's output
+         only once Codex says the command ended, so it cannot say the command printed nothing. Once Codex says it
+         ended, the card ends as chat.js ends it. */
+      if (shell && entry.endLine && entry.endWords) {
+        const stopped = item.state === 'running' && stoppedNow.has(item.turn);
+        entry.endLine.classList.toggle('cx-stopped', stopped);
+        entry.endLine.hidden = !stopped;
+        if (stopped) put(entry.endWords, STOPPED_END);
       }
       /* Copy output over a command's output while the pointer is over it, as Codex's Shell card has it. */
       if (shell && entry.outBox) copyOutput(entry, item);
@@ -2160,7 +2154,7 @@
     return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail };
   }
 
-  return { timeOfDay, replyTime, unwrapShell, shellCommand, declinedCommand, UNKNOWN_END, clockName, DETAIL_MODES,
+  return { timeOfDay, replyTime, unwrapShell, shellCommand, declinedCommand, STOPPED_END, clockName, DETAIL_MODES,
     detailLevel, everydayRequest, unshown, stoppedTurns, stopNote, imageGalleries, otherDetailShown, dividerOf,
     MODEL_CHANGE_TIP, mcpForm, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
     fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice,
