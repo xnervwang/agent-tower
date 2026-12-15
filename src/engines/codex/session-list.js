@@ -42,6 +42,10 @@
  * changes. Up to SYNC_READS conversations are read before the listing answers, newest first; the rest are read after it,
  * and the list is told to read again once they are.
  *
+ * Both readings of a conversation are kept for KEEP_READ_MS (ctx.listCacheMs) after the last listing that gave it, not
+ * only until a listing leaves it out: windows of different folders list in turn, and a listing gives only its own
+ * folders' conversations.
+ *
  * A listing Codex read before a rename made in this window answers with the old title, and would put it back until the
  * next one. So a title Codex reported renamed (thread/name/updated) after a listing began is the one that listing's row
  * gets.
@@ -100,6 +104,10 @@ const DESCENDANT_PAGES = 2;
 const PINNED_SECTION = '01984de2-8f74-7c91-a3b2-5c5e937cf318';
 const SYNC_READS = 50;
 const READS_AT_ONCE = 8;
+/* How long what was read for a conversation (its descendants, when its last reply landed) is kept after the last listing
+   that gave it. Windows of different folders list in turn, and each listing gives only its own folders' conversations,
+   so what one window's listing read is kept for the next listing of that window instead of being read again. */
+const KEEP_READ_MS = 10 * 60 * 1000;
 /* How long the working trees of a repository are kept before git's files are read again. */
 const TREES_MS = 10000;
 const MAX_TREES = 200;
@@ -284,6 +292,9 @@ function create(api) {
   const ancestorOf = new Map();
   const readingKids = new Set();
   let kidsLater = null;
+  /* When a listing last gave each conversation, or each conversation the descendants were read for: id → ms. */
+  const listedAt = new Map();
+  const keepMs = Number.isFinite(api.ctx && api.ctx.listCacheMs) ? api.ctx.listCacheMs : KEEP_READ_MS;
   /* Codex's read receipts, from the listings and its notifications: id → { firstUnread, revision }. */
   const receipts = new Map();
   /* Titles Codex reported renamed: id → { name, at }. */
@@ -469,13 +480,18 @@ function create(api) {
       kidsLater = readKids(s, laterKids, archived).then(() => { kidsLater = null; if (!disposed) api.fireSessions({}); }, () => { kidsLater = null; });
     }
     const parentIds = new Set(parents.map((t) => String(t.id)));
-    for (const id of [...descendants.keys()]) if (!parentIds.has(id) && !readingKids.has(id)) descendants.delete(id);
+    const listedNow = Date.now();
+    const kept = (id) => (listedAt.get(id) || 0) > listedNow - keepMs;
+    for (const id of parentIds) listedAt.set(id, listedNow);
+    for (const id of [...descendants.keys()]) if (!parentIds.has(id) && !readingKids.has(id) && !kept(id)) descendants.delete(id);
     const have = new Set(out.map((r) => r.info.id));
     ancestorOf.clear();
     for (const [id, k] of descendants) {
+      for (const c of k.threads) ancestorOf.set(String(c.id), id);
+      /* Only the descendants of this listing's conversations are its rows. */
+      if (!parentIds.has(id)) continue;
       for (const c of k.threads) {
         const cid = String(c.id);
-        ancestorOf.set(cid, id);
         if (have.has(cid)) continue;
         have.add(cid);
         rowOf(c.parentThreadId ? c : { ...c, parentThreadId: id });
@@ -491,7 +507,9 @@ function create(api) {
       readingLater = readReplies(s, later).then(() => { readingLater = null; if (!disposed) api.fireSessions({}); }, () => { readingLater = null; });
     }
     const listed = new Set(out.map((r) => r.info.id));
-    for (const id of [...replies.keys()]) if (!listed.has(id) && !reading.has(id)) replies.delete(id);
+    for (const id of listed) listedAt.set(id, listedNow);
+    for (const id of [...replies.keys()]) if (!listed.has(id) && !reading.has(id) && !kept(id)) replies.delete(id);
+    for (const [id, at] of listedAt) if (at <= listedNow - keepMs) listedAt.delete(id);
     for (const { info } of out) {
       const r = replies.get(info.id);
       if (r && r.at) {
