@@ -78,6 +78,8 @@ module.exports = async ({ eq, root }) => {
     const un = doc('uninstall.md');
     eq(['plugins/cache/agent-tower/agent-work-plan/', '[marketplaces.agent-tower]', '[plugins."agent-work-plan@agent-tower"]', '`agent-work-plan@agent-tower:`']
       .filter((w) => !un.includes(w)), [], 'the uninstall chapter names what a failed removal leaves in Codex\'s folder, as the engine names it');
+    eq([un.includes('`$CODEX_HOME/agent-work-plan-plans-<time>/`'), un.includes('`~/.agent-tower/backup/plans-<time>/codex/`')], [true, false],
+      'and that the plans are copied into CODEX_HOME before the plugin is removed, where the engine copies them');
     const names = require(path.join(root, 'src', 'engines', 'codex', 'plugin-names.js'));
     eq([names.MARKETPLACE, names.PLUGIN, names.PLUGIN_ID, names.DATA_DIR], ['agent-tower', 'agent-work-plan', 'agent-work-plan@agent-tower', 'agent-work-plan-agent-tower'],
       'those are the names the engine installs the plugin under');

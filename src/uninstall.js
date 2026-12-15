@@ -12,7 +12,7 @@
  * Cleanup starts only when no editor on this machine holds a copy of Agent Tower (chat/src/shared/installed-copies.js).
  * For each agent, copy the work plan plugin's plans before removing the plugin. If the copy fails, leave that agent
  * registered. The backup directory and removal function for each agent are:
- *   Codex        ~/.agent-tower/backup/plans-<time>/codex/    src/engines/codex/plugin.js uninstall
+ *   Codex        <CODEX_HOME>/agent-work-plan-plans-<time>/    src/engines/codex/plugin.js uninstall
  *   Claude Code  ~/.agent-tower/backup/plans-<time>/claude/   chat/src/claude-workplan removeSync
  *
  * If the plugin is absent from the agent's folder, skip that agent without starting its program. If no program
