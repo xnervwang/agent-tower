@@ -373,6 +373,15 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     await listHooks(e);
   }
 
+  /* The plans pluginStatus or installPlugin brought into the plan directory from where no registration points
+     (src/engines/codex/plugin.js takeLeftPlans), for the log. */
+  function sayTaken(r) {
+    if (!r) return;
+    for (const m of Array.isArray(r.moved) ? r.moved : []) say(`moved the plans of ${m.id} into this copy's plan directory (${(m.copied || []).length} conversation(s))`);
+    if (r.took) say(`took ${r.took.files} file(s) of ${(r.took.conversations || []).length} conversation(s) from the plan copies ${(r.took.copies || []).join(', ')}`);
+    if (r.takeError) say(r.takeError);
+  }
+
   /* What a window does for the plugin. `load` goes to installPlugin; true is the Install command's, which installs
      whatever the work plan settings say. */
   async function keep(e, { load = 'keep' } = {}) {
@@ -380,6 +389,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     let st;
     try { st = await e.pluginStatus({ python }); } catch (err) { problems.install = failedAt(READ_STEP, err); return; }
     if (disposed) return;
+    sayTaken(st);
     if (st && st.home) codexHome = st.home;
     if (st && Array.isArray(st.others) && st.others.length) st = await codexStrays.settle(e, st, { vscode, python, say });
     const loadedHere = st && st.load === 'loaded';
@@ -408,6 +418,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         if (r && r.skipped && Array.isArray(r.others) && r.others.length) { holdBack(r.others, loadedHere); return; }
         if (r && r.skipped) throw new Error(r.skipped);
         say(`installed the plugin ${(r && r.version) || ''} (${(r && r.python) || ''}, ${r && r.loaded ? 'loaded' : 'not loaded'})`);
+        sayTaken(r);
         problems.install = null;
         if (load !== true) fresh = true;
       } catch (err) { problems.install = failedAt(INSTALL_STEP, err); say(`installing the plugin failed: ${msgOf(err)}`); }
