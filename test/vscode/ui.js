@@ -1968,19 +1968,31 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       /* The plan bar's hover list, in English and in Chinese. */
       await openConv('waits');
       await frontIs('Ships the release');
+      /* The frame that draws the plan bar with `want` in it, and the hover list's waiting words once the pointer is on its
+         icon. The stand-in's page can be drawn again, in a new frame, while the old one is still listed: a frame that goes
+         while it is hovered or read is looked for again, until the list is read or 20 seconds have passed. */
       const waitsIn = async (lang, want) => {
         check(!!await until(() => src('return src.showPlanBar(arg[0], arg[1]);', ['waits', lang]), 15000, 500), `the stand-in draws the plan bar in ${lang}`);
-        const f = await until(async () => {
+        const barFrame = () => until(async () => {
           for (const fr of page.frames()) {
-            try { if (await fr.evaluate((w) => !!document.querySelector('[data-agent-tower-plan-bar]') && document.documentElement.innerHTML.includes(w), want)) return fr; } catch (_) { /* not that frame */ }
+            try { if (!fr.isDetached() && await fr.evaluate((w) => !!document.querySelector('[data-agent-tower-plan-bar]') && document.documentElement.innerHTML.includes(w), want)) return fr; } catch (_) { /* not that frame */ }
           }
           return null;
         }, 10000, 200);
-        if (!f) return null;
-        await f.locator('[data-agent-tower-plan-bar] > .apb-icon').first().hover();
-        await until(() => f.evaluate(() => !!document.querySelector('[data-agent-tower-plan-bar-list] .apb-wait')), 5000, 100);
-        const words = await f.evaluate(() => [...document.querySelectorAll('[data-agent-tower-plan-bar-list] .apb-wait')].map((e) => [e.textContent, e.getAttribute('role')]));
-        return { f, words };
+        const end = Date.now() + 20000;
+        while (Date.now() < end) {
+          const f = await barFrame();
+          if (!f) return null;
+          try {
+            await f.locator('[data-agent-tower-plan-bar] > .apb-icon').first().hover({ timeout: 5000 });
+            await until(() => f.evaluate(() => !!document.querySelector('[data-agent-tower-plan-bar-list] .apb-wait')), 5000, 100);
+            const words = await f.evaluate(() => [...document.querySelectorAll('[data-agent-tower-plan-bar-list] .apb-wait')].map((e) => [e.textContent, e.getAttribute('role')]));
+            return { f, words };
+          } catch (e) {
+            if (!f.isDetached()) throw e;
+          }
+        }
+        return null;
       };
       const box = async (f) => {
         const a = await f.locator('[data-agent-tower-plan-bar]').first().boundingBox().catch(() => null);
