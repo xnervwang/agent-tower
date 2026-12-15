@@ -976,7 +976,7 @@
         },
         {
           "command": "agentTower.chat.toggleFocusView",
-          "when": "activeCustomEditorId == 'agentTower.chat.chat' && isWorkspaceTrusted"
+          "when": "(activeCustomEditorId == 'agentTower.chat.chat' || focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.connectProvider",
@@ -1177,12 +1177,12 @@
         },
         {
           "command": "agentTower.chat.renameConversation",
-          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename",
+          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename && !agentTowerChatLink",
           "group": "1_agentTower.chat@0"
         },
         {
           "command": "agentTower.chat.markUnread",
-          "when": "webviewId == 'agentTower.chat.chat'",
+          "when": "webviewId == 'agentTower.chat.chat' && !agentTowerChatLink",
           "group": "1_agentTower.chat@3"
         }
       ],
@@ -2035,7 +2035,7 @@
       {
         "command": "agentTower.chat.toggleFocusView",
         "key": "ctrl+alt+f",
-        "when": "activeCustomEditorId == 'agentTower.chat.chat'"
+        "when": "activeCustomEditorId == 'agentTower.chat.chat' || focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary'"
       },
       {
         "command": "agentTower.chat.focusInput",

@@ -5779,7 +5779,8 @@ body[data-off~="timestamps"] .meta .time,
 body[data-off~="timestamps"] .notice > .time,
 body[data-off~="timestamps"] .reasoning > summary > .time,
 body[data-off~="timestamps"] #pinned > .time,
-body[data-off~="timestamps"] .elapsed {
+body[data-off~="timestamps"] .elapsed,
+body[data-off~="timestamps"] .day-line {
   display: none;
 }
 /* A quiet reply, and the figures of a turn that gave only quiet replies (chat.js). */

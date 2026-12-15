@@ -2060,10 +2060,11 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
     /* The sidebar's history button: shows the view with its history list open, at the top of its page. Without the
        session list's rows, Open Conversation, which opens the one picked in the sidebar. */
+    /* The sidebar's history button: a second press closes the list, as Claude Code's Hide does. */
     vscode.commands.registerCommand(`${brand.prefix}.showHistory`, async () => {
       await sidebar.show();
       const webview = await sidebar.whenBuilt();
-      if (webview && history.available()) return history.show(webview, { at: 'top' });
+      if (webview && history.available()) return history.show(webview, { at: 'top', toggle: true });
       log(webview ? 'history list: the session list gave no rows, so Open Conversation lists the conversations' : 'history list: the sidebar view was not built in time');
       return pickConversation('sidebar');
     }),

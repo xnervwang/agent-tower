@@ -366,7 +366,8 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   assert.deepEqual([props['agentTower.chat.focusView'].default, props['agentTower.chat.pinPrompt'].default, props['agentTower.chat.todoList'].default], [false, true, true]);
   assert.ok(PKG.contributes.commands.some((c) => c.command === 'agentTower.chat.toggleFocusView'));
   const key = PKG.contributes.keybindings.find((k) => k.command === 'agentTower.chat.toggleFocusView');
-  assert.deepEqual(key, { command: 'agentTower.chat.toggleFocusView', key: 'ctrl+alt+f', when: "activeCustomEditorId == 'agentTower.chat.chat'" });
+  assert.deepEqual(key, { command: 'agentTower.chat.toggleFocusView', key: 'ctrl+alt+f',
+    when: "activeCustomEditorId == 'agentTower.chat.chat' || focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary'" }, 'in the sidebar too, as Claude Code');
   const ext = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(ext, /registerCommand\(`\$\{brand\.prefix\}\.toggleFocusView`/);
   assert.match(ext, /affectsConfiguration\(`\$\{brand\.prefix\}\.focusView`\)[\s\S]{0,120}for \(const c of chats\) c\.postView\(\)/);
