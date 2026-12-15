@@ -328,28 +328,45 @@ function launchesInTranscript(file, { known = () => true, maxBytes = LAUNCH_BYTE
  * session whose state changed: kind 'session', `id` its job id, `status` 'running' (with its `state`, its `detail` while
  * it works, `needs` when it waits for an answer or for a permission, and the `tokens` it has used) until it has ended, then 'done' with
  * `outcome` ('done', 'failed', 'stopped' or 'died'), its `result`, `endedAt`, and `costUsd` once its transcript has it.
- * Every event has `startedAt` (when the session was created) and `task`, its prompt.
+ * Every event has `startedAt` (when the session was created) and `task`, its prompt, and `sessionId`, the session's own
+ * id, once its record gives it.
+ *
+ * `onProcess({ jobId, pid, procStart, sessionId })`, optional, hears the process of this machine that runs a watched
+ * session, once for each process its record names: the messages that session sends name only their process, whose record
+ * is gone once it ends.
  *
  * tracker(sessionId) gives the follower of the conversation's detached commands and workers (left-running.js
  * createTracker); `track` replaces it, and `transcript` the finding of a session's transcript, for the checks.
  */
-function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transcript = transcriptIn } = {}) {
+function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transcript = transcriptIn, onProcess = null } = {}) {
   const home = typeof dir === 'function' ? dir : () => dir;
   const watched = new Map();
   const recordOf = (id) => {
     try { return JSON.parse(fs.readFileSync(path.join(home(), 'jobs', id, 'state.json'), 'utf8')); } catch (_) { return null; }
   };
+  /* The sessions whose process runs, by job id: { pid, procStart, sessionId } of this machine's, null for another's. */
   const liveJobs = () => {
-    const out = new Set();
+    const out = new Map();
     let names = [];
     try { names = fs.readdirSync(path.join(home(), 'sessions')).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return out; }
     for (const n of names) {
       let d;
       try { d = JSON.parse(fs.readFileSync(path.join(home(), 'sessions', n), 'utf8')); } catch (_) { continue; }
+      if (!d || d.kind !== 'bg' || typeof d.jobId !== 'string' || !Number.isInteger(d.pid)) continue;
       /* A session of another machine sharing this home folder runs there, where its pid cannot be looked at. */
-      if (d && d.kind === 'bg' && typeof d.jobId === 'string' && Number.isInteger(d.pid) && (claudeRecordElsewhere(d.pidDomain) || isAlive(d.pid))) out.add(d.jobId);
+      if (claudeRecordElsewhere(d.pidDomain)) out.set(d.jobId, null);
+      else if (isAlive(d.pid)) out.set(d.jobId, { pid: d.pid, procStart: str(d.procStart), sessionId: str(d.sessionId) });
     }
     return out;
+  };
+  /* Tells onProcess of the process that runs session `j`, the first time `live` names it. */
+  const heard = (j, live) => {
+    const p = typeof onProcess === 'function' ? live.get(j.id) : null;
+    if (!p || !p.procStart) return;
+    const key = `${p.pid}:${p.procStart}`;
+    if (j.proc === key) return;
+    j.proc = key;
+    try { onProcess({ jobId: j.id, pid: p.pid, procStart: p.procStart, sessionId: p.sessionId || j.sessionId }); } catch (_) { /* the listener's own */ }
   };
   const transcriptOf = (d) => {
     if (typeof d.linkScanPath === 'string' && d.linkScanPath) return d.linkScanPath;
@@ -358,6 +375,7 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
   const eventOf = (j) => {
     const ev = { type: 'background', id: j.id, kind: 'session', title: j.title, status: j.ended ? 'done' : 'running', at: now(), state: j.state };
     if (j.toolId) ev.toolId = j.toolId;
+    if (j.sessionId) ev.sessionId = j.sessionId;
     if (j.startedAt) ev.startedAt = j.startedAt;
     if (j.task) ev.task = j.task;
     if (j.detail && !j.ended) ev.detail = j.detail;
@@ -383,8 +401,9 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
       j.ended = true; j.outcome = 'died'; j.state = 'died'; j.endedAt = now(); j.costUsd = null;
       return true;
     }
-    const before = JSON.stringify([j.state, j.needs, j.ended, j.costUsd, j.title, j.tokens, j.detail]);
+    const before = JSON.stringify([j.state, j.needs, j.ended, j.costUsd, j.title, j.tokens, j.detail, j.sessionId]);
     j.title = clip(str(d.name) || firstLine(d.intent) || j.title || `claude --bg ${j.id}`);
+    if (SESSION_ID.test(str(d.sessionId))) j.sessionId = str(d.sessionId);
     j.tokens = num(d.tokens);
     j.startedAt = time(d.createdAt) || j.startedAt;
     j.task = cut(str(d.intent));
@@ -406,7 +425,7 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
       const c = file ? costOf(file) : null;
       if (c !== null) j.costUsd = Math.round(c * 10000) / 10000;
     }
-    return before !== JSON.stringify([j.state, j.needs, j.ended, j.costUsd, j.title, j.tokens, j.detail]);
+    return before !== JSON.stringify([j.state, j.needs, j.ended, j.costUsd, j.title, j.tokens, j.detail, j.sessionId]);
   };
   return {
     /* The Claude Code folder the records are in. */
@@ -427,9 +446,11 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
     add(id, { toolId = '', title = '' } = {}) {
       if (!JOB_ID.test(id) || watched.has(id)) return null;
       const j = { id, toolId, title: clip(title) || `claude --bg ${id}`, state: 'working', needs: '', detail: '', task: '', tokens: 0, startedAt: 0, ended: false,
-        outcome: '', result: '', costUsd: null, endedAt: 0, addedAt: now(), costAt: 0, goneAt: 0 };
+        outcome: '', result: '', costUsd: null, endedAt: 0, addedAt: now(), costAt: 0, goneAt: 0, sessionId: '', proc: '' };
       watched.set(id, j);
-      look(j, liveJobs());
+      const live = liveJobs();
+      look(j, live);
+      heard(j, live);
       return eventOf(j);
     },
     check() {
@@ -446,7 +467,9 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
           }
           j.costAt = now();
         }
-        if (look(j, live)) out.push(eventOf(j));
+        const changed = look(j, live);
+        heard(j, live);
+        if (changed) out.push(eventOf(j));
       }
       return out;
     },

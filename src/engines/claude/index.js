@@ -352,6 +352,10 @@ function createEngine(ctx = {}) {
       thinking: thinkingNow() || undefined, onThinking: (v) => { thinkingLevel = v; },
       figures: { of: () => figures.of([c.id]), keep: (f) => figures.keep(c.id, withWindow(f)) },
       windowOf: windowFor,
+      /* The process of each `claude --bg` session it follows is kept with the launch, for the messages that session
+         sends once its process has ended (processes.js createLaunches). */
+      onJobProcess: (p) => launches.add(p.jobId, c.id, p),
+      peerOf: (pid, start) => launches.peerOf(pid, start),
     });
     open.set(c.id, c);
     extras.attach(c, { transcript: () => fileOf(c.id, c.cwd) });
@@ -426,7 +430,8 @@ function createEngine(ctx = {}) {
       if (ev.type === 'turnEnd' || ev.type === 'title') changed({ sessionId: c.id });
     });
     account.track(c);
-    follow(c, { followers, ctx, log, onRows: () => account.changed(), home: () => { const l = located(c.id, c.cwd); return l ? l.home.dir : ''; } });
+    follow(c, { followers, ctx, log, onRows: () => account.changed(), home: () => { const l = located(c.id, c.cwd); return l ? l.home.dir : ''; },
+      onJobProcess: (p) => launches.add(p.jobId, c.id, p) });
     /* The `claude --bg` sessions it starts, and those found again in its transcript as it is opened (follow.js recall,
        which gives them to the listeners that come after it), are noted as its own, for its list row once no program of
        it runs here (leftOf). */
