@@ -1189,12 +1189,14 @@
       return [[words, { kbd: key, variant: 'tooltip' }]];
     }, { center: true, gap: TIP_GAP_MENU });
     hover(ideBtn, ideTip, { center: true, tight: true });
-    /* Ctrl+Shift+M opens the model's box, as on Codex's page: Ctrl itself, also on a Mac (codex-chrome.js modelKey). */
-    document.addEventListener('keydown', (e) => {
+    /* Ctrl+Shift+M opens the model's box, as on Codex's page: Ctrl itself, also on a Mac (codex-chrome.js modelKey).
+       Taken as the key reaches the window, so that VS Code does not also open its Problems panel (codex-chrome.js). */
+    window.addEventListener('keydown', (e) => {
       if (!H.codex || modelBtn.hidden || !CH.modelKey(e)) return;
       e.preventDefault();
+      e.stopImmediatePropagation();
       openModel();
-    });
+    }, true);
 
     document.addEventListener('mousedown', (e) => {
       /* The model box's speed menu sits over it, outside the box: a click in it is the box's. */

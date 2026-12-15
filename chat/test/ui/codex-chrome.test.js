@@ -128,7 +128,12 @@ test('the model pill names the model and the effort as Codex does', () => {
   assert.deepEqual(['low', 'medium', 'high', 'xhigh', 'minimal', 'none'].map(CH.effortName), ['Light', 'Medium', 'High', 'Extra High', 'Minimal', 'None']);
   assert.match(OWN, /Use Left and Right arrow keys to adjust power/, 'the slider reads out as Codex\'s');
   assert.equal(CH.modelKey({ key: 'M', shiftKey: true, ctrlKey: true }), true, 'Ctrl+Shift+M opens the model popup');
-  assert.match(OWN, /if \(modelKey\(e\)\) \{\n\s*const m = \$\('model'\);/);
+  assert.match(OWN, /window\.addEventListener\('keydown', \(e\) => \{\n\s*if \(modelKey\(e\)\) \{\n\s*const m = \$\('model'\);\n\s*if \(m && !m\.hidden\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); m\.click\(\); \}/,
+    'the key is taken on the window before it bubbles there, where VS Code would also open its Problems panel');
+  assert.match(OWN, /openRecentModels\(deps\.form\);\n\s*\}\n\s*\}, true\);/, 'in the capture phase');
+  const HOME = fs.readFileSync(path.join(ROOT, 'media', 'codex-home.js'), 'utf8');
+  assert.match(HOME, /window\.addEventListener\('keydown', \(e\) => \{\n\s*if \(!H\.codex \|\| modelBtn\.hidden \|\| !CH\.modelKey\(e\)\) return;\n\s*e\.preventDefault\(\);\n\s*e\.stopImmediatePropagation\(\);\n\s*openModel\(\);\n\s*\}, true\);/,
+    'and so on the home page');
 });
 
 test('the approval mode is a menu under Codex\'s question, Custom for config.toml\'s', () => {

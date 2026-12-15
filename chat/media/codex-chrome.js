@@ -2498,16 +2498,19 @@
       return true;
     }
     /* Ctrl+Shift+M opens the model popup, as on Codex's page (modelKey); where Codex's composer lists Model, Alt+M
-       (Ctrl+Cmd+M on a Mac) opens its Recent models. */
-    document.addEventListener('keydown', (e) => {
+       (Ctrl+Cmd+M on a Mac) opens its Recent models. Taken as the key reaches the window, before it bubbles there: VS
+       Code passes on to the workbench the keys that bubble to the page's window, whether or not they were handled, and
+       Ctrl+Shift+M would also open its Problems panel. */
+    window.addEventListener('keydown', (e) => {
       if (modelKey(e)) {
         const m = $('model');
-        if (m && !m.hidden) { e.preventDefault(); m.click(); }
+        if (m && !m.hidden) { e.preventDefault(); e.stopImmediatePropagation(); m.click(); }
       } else if (recentKey(e, MAC) && officialModel() && $('model') && !$('model').hidden) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         openRecentModels(deps.form);
       }
-    });
+    }, true);
 
     /* ---- the effort Codex gives a model it does not list ---- */
     let given = '';
