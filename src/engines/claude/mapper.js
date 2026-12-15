@@ -442,28 +442,35 @@ const claudeFolder = () => process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir
 /*
  * The session id of the conversation a peer message came from: Claude Code's record of the process that sent it
  * (sessions/<pid>.json in the Claude Code folder `dir`), while that record is there and is of the same process start;
- * '' otherwise.
+ * else what `peerOf(pid, procStart)` says of that process, which knows the `claude --bg` sessions the engine saw run
+ * (processes.js createLaunches peerOf()); '' otherwise.
  */
-function peerSession(origin, dir) {
+function peerSession(origin, dir, peerOf = null) {
   const pid = origin ? Number(origin.verifiedPeerPid) : NaN;
-  if (!dir || !Number.isInteger(pid) || pid <= 0) return '';
-  let d;
-  try { d = JSON.parse(fs.readFileSync(path.join(dir, 'sessions', `${pid}.json`), 'utf8')); } catch (_) { return ''; }
-  if (!d || typeof d.sessionId !== 'string' || !d.sessionId) return '';
-  if (origin.verifiedPeerProcStart && d.procStart && String(d.procStart) !== String(origin.verifiedPeerProcStart)) return '';
-  return d.sessionId;
+  if (!Number.isInteger(pid) || pid <= 0) return '';
+  const recorded = () => {
+    if (!dir) return '';
+    let d;
+    try { d = JSON.parse(fs.readFileSync(path.join(dir, 'sessions', `${pid}.json`), 'utf8')); } catch (_) { return ''; }
+    if (!d || typeof d.sessionId !== 'string' || !d.sessionId) return '';
+    if (origin.verifiedPeerProcStart && d.procStart && String(d.procStart) !== String(origin.verifiedPeerProcStart)) return '';
+    return d.sessionId;
+  };
+  const s = recorded();
+  if (s || typeof peerOf !== 'function' || !origin.verifiedPeerProcStart) return s;
+  try { return String(peerOf(pid, String(origin.verifiedPeerProcStart)) || ''); } catch (_) { return ''; }
 }
 
 /*
  * The userMessage of a record of kind `kind` (syntheticOrigin()), as a transcript holds it or the program replays it:
  * `synthetic: true` with the `origin`. A peer message carries `from`, the sender's name, and `fromSession`, its session
- * id when Claude Code's folder `dir` still says it (peerSession()); a subagent's report has the report as its text and
+ * id when Claude Code's folder `dir` or `peerOf` still says it (peerSession()); a subagent's report has the report as its text and
  * the subagent's title as `from` (`title(taskId)`, else the program's name for it); a scheduled prompt carries
  * `wakeup`, what set it. A subagent's message has its title as `from` too; it and a report carry `agentId`, the id of
  * the call that started the subagent (the report names it, else `callOf(taskId)`), the `childId` of its `subagent`
  * events, where it is known.
  */
-function syntheticMessage(rec, kind, at, { title = () => '', dir = '', callOf = () => '' } = {}) {
+function syntheticMessage(rec, kind, at, { title = () => '', dir = '', callOf = () => '', peerOf = null } = {}) {
   const o = rec.origin && typeof rec.origin === 'object' ? rec.origin : {};
   const report = kind === 'subagent-report' && typeof o.handbackReportText === 'string' && o.handbackReportText.trim() ? o.handbackReportText : '';
   const ev = { type: 'userMessage', text: report || userText(rec.message ? rec.message.content : undefined), at, synthetic: true, origin: kind };
@@ -476,7 +483,7 @@ function syntheticMessage(rec, kind, at, { title = () => '', dir = '', callOf = 
     const call = typeof o.handbackToolUseId === 'string' && o.handbackToolUseId ? o.handbackToolUseId : String(callOf(String(o.senderTaskId || o.from || '')) || '');
     if (call) ev.agentId = call;
   }
-  if (kind === 'peer') { const s = peerSession(o, dir); if (s) ev.fromSession = s; }
+  if (kind === 'peer') { const s = peerSession(o, dir, peerOf); if (s) ev.fromSession = s; }
   return ev;
 }
 
@@ -711,11 +718,12 @@ function requestOf(req) {
  * One mapper per conversation. `now` stamps the events of a message that has no timestamp. `newTurnId()` names a turn
  * the program began. `jobs` follows the `claude --bg` sessions the conversation starts (background.js createJobs()),
  * and `durable(cwd, sessionId)` gives the durable prompts the program takes up again as it starts. `claudeDir` is the
- * Claude Code folder whose sessions/ records name the conversation a peer message came from. `transcript(sessionId)`
- * gives the conversation's transcript, '' when there is none yet, beside which its subagents' own are.
+ * Claude Code folder whose sessions/ records name the conversation a peer message came from, and `peerOf(pid,
+ * procStart)` names it once that record is gone (peerSession()). `transcript(sessionId)` gives the conversation's
+ * transcript, '' when there is none yet, beside which its subagents' own are.
  */
 function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toString(36)}`, jobs = null, durable = durableJobs, claudeDir = claudeFolder,
-  transcript = () => '' } = {}) {
+  transcript = () => '', peerOf = null } = {}) {
   const state = { sessionId: '', model: '', permissionMode: '', tools: [], contextWindow: 0, costSoFar: null, cwd: '' };
   const work = createWork({ now, jobs });
   /* The tokens, transcript and model of each subagent (subagent-data.js); the conversation's transcript is looked for
@@ -985,7 +993,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (kind && typeof msg.uuid === 'string' && msg.uuid && heard.has(msg.uuid)) return;
       if (kind && typeof msg.uuid === 'string' && msg.uuid) { heard.add(msg.uuid); if (heard.size > 500) heard.delete(heard.values().next().value); }
       if (kind) {
-        const ev = syntheticMessage(msg, kind, at, { title: (id) => (tasks.get(id) || {}).title || '', dir: claudeDir(), callOf: (id) => taskCalls.get(id) || '' });
+        const ev = syntheticMessage(msg, kind, at, { title: (id) => (tasks.get(id) || {}).title || '', dir: claudeDir(), callOf: (id) => taskCalls.get(id) || '', peerOf });
         const sent = Date.parse(msg.timestamp || '');
         if (!turn && sent > 0 && (!opening || sent < opening)) opening = sent;
         begin(out, at, true, kind);

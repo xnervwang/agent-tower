@@ -648,9 +648,12 @@ function pluginServersOf(servers, namespace, statuses) {
 /*
  * The plugins of a channel's program, by its command line: { installed, available, marketplaces, error }.
  *   installed     [{ id, name, marketplace, version, scope, enabled, displayName, summary, category, builtin, lock,
- *                 projectPath, dataSize, errors, errorDetails, notes, noteDetails, mcpServers, mcpServerNamespace }],
+ *                 projectPath, hasUserConfig, dataSize, errors, errorDetails, notes, noteDetails, mcpServers,
+ *                 mcpServerNamespace }],
  *                 `lock` 'on' or 'off' for a plugin the user cannot turn on or off (a built-in one, or one the
- *                 organization manages), `projectPath` the folder a project or local install is for, and `dataSize`
+ *                 organization manages), `projectPath` the folder a project or local install is for, `hasUserConfig`
+ *                 true for a plugin that has options to set (claude plugin configure), left out for a built-in one
+ *                 locked off as Claude Code's panel leaves it out, and `dataSize`
  *                 { bytes, human } of the plugin named by `dataSizeOf`, the data an uninstall deletes. `errors` are the
  *                 program's words for why the plugin is not loaded and `notes` for what of it is not running although
  *                 it loads, each with `errorDetails` / `noteDetails` (detailsOf()). `mcpServers` are the servers the
@@ -696,6 +699,7 @@ async function listPlugins({ launch, cwd, available = false, marketplaces = true
     if (p.lock === 'on' || p.lock === 'off') row.lock = p.lock;
     else if (p.scope === 'managed') row.lock = 'on';
     if (typeof p.projectPath === 'string' && p.projectPath) row.projectPath = p.projectPath;
+    if (p.hasUserConfig === true && !(row.builtin && row.lock === 'off')) row.hasUserConfig = true;
     if (p.dataDirSize && typeof p.dataDirSize === 'object' && Number.isFinite(p.dataDirSize.bytes)) row.dataSize = { bytes: p.dataDirSize.bytes, human: text(p.dataDirSize.human) };
     else if (p.dataDirUnreadable === true) row.dataUnreadable = true;
     for (const [lines, details] of [['errors', 'errorDetails'], ['notes', 'noteDetails']]) {

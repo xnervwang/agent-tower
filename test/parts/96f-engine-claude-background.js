@@ -245,7 +245,7 @@ module.exports = async ({ eq, tmp, root }) => {
       result(),
     ]);
     eq([of(evs, 'background'), pendings(evs).pop()], [[{ type: 'background', id: '1a2b3c4d', kind: 'session', title: 'Write the nightly digest', status: 'running', state: 'working', toolId: 'bs1',
-      startedAt: T0, task: 'Write the nightly digest\nfrom the logs', detail: 'Reading', tokens: 80 }],
+      sessionId: 'f1e2d3c4-0000-4000-8000-000000000001', startedAt: T0, task: 'Write the nightly digest\nfrom the logs', detail: 'Reading', tokens: 80 }],
       [{ kind: 'subagent', label: 'Write the nightly digest' }]], 'a session the Bash call started runs under its job id, titled by its prompt, and is pending');
     eq(m.watching(), true, 'the mapper asks to be checked while the session runs');
     {
