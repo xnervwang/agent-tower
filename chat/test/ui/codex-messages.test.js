@@ -510,3 +510,11 @@ test('on Codex\'s page a wide log\'s whole supervisor badge takes neither the fo
   assert.match(PAGE, /supBadgeReach\(s\.badge\);/);
   assert.match(PAGE, /if \(AGENT === 'Codex'\) window\.addEventListener\('resize', \(\) => \{ for \(const e of nodes\.values\(\)\) if \(e\.sup\) supBadgeReach\(e\.sup\.badge\); \}\);/, 'and again as the page is resized');
 });
+
+test('on Codex\'s page an image in the message box opens in the page\'s viewer, and its × still removes it', () => {
+  const at = PAGE.indexOf("  attachEl.addEventListener('click', (e) => {");
+  const fn = PAGE.slice(at, PAGE.indexOf('\n  });\n', at));
+  assert.match(fn, /const pic = !x && AGENT === 'Codex' && e\.target\.closest\('\.att-image'\) \? e\.target\.closest\('\.att-image'\)\.querySelector\('img'\) : null;/);
+  assert.match(fn, /if \(pic && pic\.getAttribute\('src'\)\) \{ e\.preventDefault\(\); openImage\(pic\); return; \}\n\s+if \(!x\) return;/);
+  assert.match(PAGE, /const chip = el\('span', 'att-chip att-image'\);/, 'the chip it looks in');
+});

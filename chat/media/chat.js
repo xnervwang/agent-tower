@@ -8022,6 +8022,9 @@
 
   attachEl.addEventListener('click', (e) => {
     const x = e.target.closest('button[data-remove]');
+    /* On Codex's page an image going with the message opens in the page's viewer, as Codex's composer opens it. */
+    const pic = !x && AGENT === 'Codex' && e.target.closest('.att-image') ? e.target.closest('.att-image').querySelector('img') : null;
+    if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
     if (!x) return;
     const [kind, id] = x.dataset.remove.split(':');
     const list = kind === 'img' ? images : selections;
