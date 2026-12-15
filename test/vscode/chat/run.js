@@ -45,7 +45,9 @@
  * A chat page whose script is missing when it opens is built again and works once the file is back
  * (lib/page-rebuild.js). On the fake backend, one of the chat's conversations messages another with the plugin's
  * message_conversation tool, stand-ins for Claude Code Plus's and Codex Plus's conversations message it too
- * (lib/messages.js). On the fake backend too, one of the chat's conversations supervises another: it calls
+ * (lib/messages.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
+ * again, comes to the front from its session list row (lib/restored-reveal.js). On the fake backend too, one of the
+ * chat's conversations supervises another: it calls
  * supervise_list and supervise_relay, Agent Tower in the window takes the request and confirms it with the chat, and
  * the other conversation shows it as a message its supervisor sent for the user (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
  * the call is confirmed; resumeConversation() then reopens the idle one with a message, and the conversation replies
@@ -3294,6 +3296,48 @@ async function main() {
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('plan-preview')) await require('./lib/plan-preview').run({ page, call, ext, check, shot, until, sleep });
     if (!real && step('first-turn')) await require('./lib/first-turn').run({ page, call, ext, check, shot, until, sleep, reload: w.reload });
+    if (!real && step('restored-reveal')) {
+      /* A window of its own for lib/restored-reveal.js, which quits it and opens it again on the same folders: a home,
+         a chat home and a Codex home of its own as well, so that its conversations stay out of this window's. */
+      const q = { exts: path.join(root, 'exts-reveal'), user: path.join(root, 'user-reveal'), folder: p.folder, control: path.join(root, 'ctl-reveal') };
+      const homes = cleanEnv(path.join(root, 'home-reveal'), {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-reveal'), CODEX_HOME: path.join(root, 'codex-home-reveal'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      let installed = false;
+      const own = async () => {
+        if (!installed) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for another window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
+          installed = true;
+        }
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-reveal-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        /* For a failed check: the chat's record of its tabs (chat/src/host/tab-record.js) and the end of its log. */
+        const seen = () => {
+          const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return ''; } };
+          const ws = path.join(q.user, 'User', 'workspaceStorage');
+          const records = (fs.existsSync(ws) ? fs.readdirSync(ws) : []).map((d) => read(path.join(ws, d, ID, 'chat-tabs.json'))).filter(Boolean);
+          const logs = path.join(q.user, 'logs');
+          const last = fs.existsSync(logs) ? fs.readdirSync(logs).sort().pop() : '';
+          const chatLog = last ? read(path.join(logs, last, 'window1', 'exthost', ID, 'Agent Tower Chat.log')) : '';
+          return { records, log: chatLog.split('\n').slice(-15) };
+        };
+        return { ...two, ext: ext2, open: own, seen,
+          /* VS Code's Quit command, as the user quits it; then only the DevTools connection goes, since close() would end
+             the tree of a process id that may be another's by now. */
+          quit: async () => {
+            await two.call('setTimeout(() => vscode.commands.executeCommand("workbench.action.quit"), 200); return true;').catch(() => {});
+            const gone = await until(() => (two.proc.exitCode !== null || two.proc.signalCode !== null ? true : null), 60000, 500);
+            try { await two.browser.close(); } catch (_) { /* gone */ }
+            return !!gone;
+          } };
+      };
+      await require('./lib/restored-reveal').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, own });
+    }
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {

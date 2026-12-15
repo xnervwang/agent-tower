@@ -2935,7 +2935,13 @@ function start(context, log, gate, channel, core) {
       }
       return logo;
     },
-    reveal: async (id) => { const p = manager.panelOf(id); if (!p) return false; p.reveal(p.viewColumn); return true; },
+    /* A chat tab with no page of the conversation, as one VS Code restored and has not shown since, comes to the front
+       as openSession() brings it. */
+    reveal: async (id) => {
+      const p = manager.panelOf(id);
+      if (p) { p.reveal(p.viewColumn); return true; }
+      return chatTabs(id).length > 0 ? (await openSession(id)) === true : false;
+    },
     openHere: (id) => openSession(id),
     shownIn,
     prefill: (id, text, deadline) => prefill(id, text, deadline),

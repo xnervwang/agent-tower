@@ -184,6 +184,32 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     panels.delete(CC);
   }
 
+  /* ── a chat tab here with no page of its conversation, as one VS Code restored and has not shown since ── */
+  {
+    const restoredIds = new Set([CC, CX]);
+    const one = registerAll({ ...deps, restored: (id) => restoredIds.has(id) });
+    const cc = registered.find((x) => x.id === 'claude-code'), cx = registered.find((x) => x.id === 'codex');
+    calls.length = 0;
+    eq([await cc.reveal(CC), await cx.reveal(CX), await cx.reveal(CC), calls], [true, true, false, [['open', CC], ['open', CX]]],
+      "a restored tab with no page is opened in a tab, which brings it to the front; the other agent's source leaves it alone");
+    restoredIds.clear();
+    snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'idle' });
+    vscode.window.tabGroups.all = [{ tabs: [{ kind: 'file' }, chatTab(CC)] }];
+    calls.length = 0;
+    eq([await cc.reveal(CC), calls], [true, [['open', CC]]],
+      'so is a tab of a conversation open here with no page of it, as one given a message while its tab was not shown');
+    vscode.window.tabGroups.all = [{ tabs: [] }];
+    calls.length = 0;
+    eq([await cc.reveal(CC), calls], [false, []], 'with neither a page nor a tab here it is not shown here, for the core to ask the other windows');
+    const revealed = [];
+    panels.set(CC, { viewColumn: 2, reveal: (col) => revealed.push(col) });
+    eq([await cc.reveal(CC), revealed, calls], [true, [2], []], 'a conversation with its page here comes to the front in its group, opened no further');
+    delete vscode.window.tabGroups.all;
+    one.dispose();
+    snaps.delete(CC);
+    panels.delete(CC);
+  }
+
   /* ── messages, supervisor requests, prefill and close, with the chat page's checks given ── */
   {
     const asked = [];

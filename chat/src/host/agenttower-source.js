@@ -153,7 +153,8 @@ function emitter() {
  *   brief()            optional: whether the conversations keep a brief in their plans now
  *   planNotice()       optional: null or the row Agent Tower shows above the plan (a missing Python, say)
  *   logo()             { light, dark } Uris, or null
- *   reveal(sessionId)  Promise<boolean>: bring its tab, or the sidebar showing it, in this window to the front
+ *   reveal(sessionId)  Promise<boolean>: bring its tab, or the sidebar showing it, in this window to the front, also a
+ *                      chat tab that has no page of it yet
  *   openHere(sessionId)  Promise<boolean>: open it in this window
  *   shownIn(sessionId) optional: 'sidebar' for the conversation the sidebar shows (src/host/chat-sidebar.js), else 'tab'
  *   restored(sessionId), load(sessionId)  optional: whether a chat tab of this window holds the conversation without
@@ -342,8 +343,10 @@ function createAgentTowerSource(deps) {
       try { const z = deps.timeZone ? deps.timeZone() : ''; return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
     },
 
+    /* Also one that a chat tab of this window holds without having shown it since VS Code restored it (deps.restored):
+       deps.reveal brings that tab to the front, which opens the conversation. */
     reveal(sessionId) {
-      if (!deps.manager.has(sessionId)) return Promise.resolve(false);
+      if (!deps.manager.has(sessionId) && !(ownsId(sessionId) && restored(sessionId))) return Promise.resolve(false);
       return Promise.resolve().then(() => deps.reveal(sessionId)).then((r) => r === true, () => false);
     },
 
