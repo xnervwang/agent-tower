@@ -253,7 +253,8 @@ async function run(t) {
   const sentLook = () => chat.evaluate((w) => {
     const kids = [...document.getElementById('log').children];
     const mine = kids.filter((k) => k.matches('.msg.user:not(.queued-msg)') && ((k.querySelector('.bubble') || {}).textContent || '') === w);
-    const said = (word) => kids.findIndex((k) => k.matches('.msg.reply') && new RegExp(`\\b${word}\\b`).test(k.textContent));
+    /* A reply's words, without the time before them. */
+    const said = (word) => kids.findIndex((k) => k.matches('.msg.reply') && ((k.querySelector('.md') || {}).textContent || '').trim() === word);
     return { status: document.body.dataset.status, count: mine.length, at: mine.length ? kids.indexOf(mine[0]) : -1, reply: said('eight'), five: said('five') >= 0,
       held: document.querySelectorAll('#queued .queued-msg').length };
   }, EIGHT);
