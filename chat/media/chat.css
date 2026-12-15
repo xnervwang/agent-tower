@@ -18,7 +18,8 @@
   /* The dot of a failed or refused call, in the theme's colour for a failed test, and the frame of a call's box. */
   --fail: var(--vscode-testing-iconFailed, var(--vscode-errorForeground));
   --box-edge: var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
-  /* The message box and an open request grow with the panel up to this width, as the Claude Code panel's do. */
+  /* The message box and an open request grow with the panel up to this width; a Claude Code or OpenCode page sets its
+     own further down. */
   --dock: 960px;
   --faint: var(--muted);
   --fade: 24px;
@@ -243,7 +244,9 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   max-width: min(520px, calc(100% - 40px));
   line-height: 1.6;
 }
-#log:not(:empty) ~ #welcome {
+/* Gone once the log has a row: the queue a Claude Code or OpenCode page keeps at the log's end does not count while
+   it is empty. */
+#log:not(:empty):not(:has(> #queued:only-child:empty)) ~ #welcome {
   display: none;
 }
 
@@ -3096,6 +3099,28 @@ body[data-agent="Codex"] #outline {
    answers. */
 #queued .msg.user.queued-msg {
   margin: 0 0 3px;
+}
+/* On a Claude Code or OpenCode page the queue is the log's last row (chat.js keepQueuedLast), and each message in it
+   is spaced as your messages are, as the Claude Code panel keeps them at the end of its transcript. */
+#log > #queued {
+  gap: 0;
+  margin: 0;
+}
+#log > #queued .msg.user.queued-msg {
+  margin: 16px 0 8px;
+}
+/* Who passed it on or sent it, before its time (chat.js queuedBox). */
+.queued-from {
+  margin-right: 6px;
+  color: var(--muted);
+}
+/* One from another conversation keeps that conversation's look (#log .msg.user.peer) with the queue's dashed edge, as
+   wide as the log so that Queued sits at its top right. */
+#log > #queued .msg.user.peer.queued-msg .user-box {
+  position: relative;
+  width: auto;
+  padding-right: 64px;
+  border: 1px dashed var(--muted);
 }
 #queued .msg.user.queued-msg .user-box {
   padding-right: 64px;
@@ -6237,26 +6262,33 @@ body[data-agent="Codex"] .tool-row.tool-in {
 
 /* ---------- the Claude Code panel's new look, on a Claude Code or OpenCode page ---------- */
 
-/* The conversation in a column as wide as the message box, centred over it once the page is wide enough for the column
-   and its margins (the scrollbar's 10px taken from the right margin), and a reply's words no wider than 54 characters.
-   The open request then needs none of the narrow page's pull to the right, and the pinned copy of your message lines
-   up with the column. */
+/* The conversation as wide as the panel, as the Claude Code panel lays it out with its transcript width at wide (1280px)
+   and Claude Code Plus's rail beside it: the message box grows up to 1280px, centred; your messages, the rows and the
+   replies start at the message box's left edge and run on to the log's right padding, which the rail and the scrollbar
+   keep, so a narrower page fills the panel. An open request is exactly as wide as the message box and over it: its left
+   edge is the log's, and its right margin gives back what it takes of the log's right padding, so it scrolls no wider
+   than the log. */
 body:not([data-agent="Codex"]) {
-  --at-measure: calc(var(--vscode-chat-font-size, 13px) * 54);
+  --dock: 1280px;
+  --ask-w: min(var(--dock), calc(100% + 15px + var(--sb, 0px)));
 }
-@container middle (min-width: 1050px) {
-  body:not([data-agent="Codex"]) #log {
-    padding-left: calc((100% - var(--dock)) / 2);
-    padding-right: calc((100% - var(--dock)) / 2 - 10px);
-  }
-  body:not([data-agent="Codex"]) .permission:not(.settled),
-  body:not([data-agent="Codex"]) .question:not(.settled) {
-    margin-right: 0;
-  }
-  body:not([data-agent="Codex"]) #pinned {
-    left: calc((100% - var(--dock)) / 2);
-    right: calc((100% - var(--dock)) / 2);
-  }
+body:not([data-agent="Codex"]) #log {
+  padding-left: max(20px, calc((100% - var(--dock)) / 2));
+}
+body:not([data-agent="Codex"]) .permission:not(.settled),
+body:not([data-agent="Codex"]) .question:not(.settled) {
+  align-self: flex-start;
+  width: var(--ask-w);
+  max-width: none;
+  margin-right: calc(100% - var(--ask-w));
+}
+body:not([data-agent="Codex"]) #pinned {
+  left: max(20px, calc((100% - var(--dock)) / 2));
+}
+/* The working line over the message box starts where the log does: the bottom bar's 20px padding and the line's 6px
+   inside it. */
+body:not([data-agent="Codex"]) #status {
+  margin-left: max(6px, calc((100% + 40px - var(--dock)) / 2 - 14px));
 }
 body:not([data-agent="Codex"]) #pinned {
   border-top-width: 0;
@@ -6336,9 +6368,6 @@ body:not([data-agent="Codex"]) .msg.reply.tl > * {
   order: 1;
   grid-column: 1 / -1;
   min-width: 0;
-}
-body:not([data-agent="Codex"]) .msg.reply.tl > .md {
-  max-width: var(--at-measure);
 }
 body:not([data-agent="Codex"]) .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: none;

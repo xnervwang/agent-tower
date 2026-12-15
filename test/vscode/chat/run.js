@@ -759,6 +759,13 @@ async function main() {
       const dimAgain = await until(async () => { const v = await sendLook(); return v.empty ? v : null; }, 5000);
       check(dimmed.empty && dimmed.opacity < 1 && !!lit && lit.opacity === 1 && !!dimAgain && dimAgain.opacity < 1,
         'the send button starts dimmed, lights up once something is typed and dims again when the box is emptied', { dimmed, lit, dimAgain });
+      const welcome = await chat.evaluate(() => {
+        const w = document.getElementById('welcome'), mark = w.querySelector('svg'), q = document.getElementById('queued');
+        return { shown: getComputedStyle(w).display !== 'none' && w.getBoundingClientRect().height > 0, mark: !!mark && mark.getBoundingClientRect().width > 0,
+          hint: ((w.querySelector('p') || {}).textContent || '').trim(), queue: q.parentElement.id, queueLast: document.getElementById('log').lastElementChild === q };
+      });
+      check(welcome.shown && welcome.mark && !!welcome.hint && welcome.queue === 'log' && welcome.queueLast,
+        "the empty page shows the agent's mark and a hint in its middle, with the queue, empty, as the log's last row", welcome);
       const hostPid = await ext('return process.pid;');
       /* The entry is <pid>-<machine>.json, the machine named for the extension host's pid domain. */
       const ownEntry = path.join(plansDir, 'windows');
@@ -772,7 +779,7 @@ async function main() {
       check(!!paged, 'with a chat page open, the window entry for Agent Tower gets a pageAt less than a minute old', { ownEntry, paged });
     }
     await shot('02-new-conversation', { features: ['new conversation', 'chat editor tab', 'send button dimmed while empty'],
-      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark and a one-line hint; at the bottom a rounded, centred message box; in its row of buttons under the text, a model pill showing ${real ? 'the Grok model' : 'Fake Small'} and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
+      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark and a one-line hint; at the bottom a rounded message box as wide as the page less a margin of about 20 pixels on each side; in its row of buttons under the text, a model pill showing ${real ? 'the Grok model' : 'Fake Small'} and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
       part: '#workbench\\.parts\\.editor' });
 
     let sessionId = tab ? tab.uri.replace(/^agenttowerchat-session:\//, '') : '';
@@ -2081,17 +2088,24 @@ async function main() {
             }
             const sendEnds = [];
             for (const width of [400, 500, 600]) {
-              await chat.evaluate((px) => document.documentElement.style.setProperty('--dock', `${px}px`), width);
+              await chat.evaluate((px) => document.body.style.setProperty('--dock', `${px}px`), width);
               await sleep(400);
               sendEnds.push(await chat.evaluate((px) => {
                 const at = (el) => el.getBoundingClientRect();
                 const box = at(document.getElementById('composer')), tools = at(document.getElementById('tools'));
                 const send = at(document.getElementById('send')), mode = at(document.querySelector('.mode-pick:not(.channel-pick)'));
+                /* The log beside it: its left padding at the message box's left edge, your last message from there to the
+                   log's right padding, as the Claude Code panel lays out a transcript narrower than the page. */
+                const page = document.getElementById('middle').clientWidth;
+                const dock = at(document.getElementById('dock'));
+                const mine = [...document.querySelectorAll('#log .msg.user:not(.queued-msg) .user-box')].filter((b) => b.getClientRects().length).pop();
                 return { width: px, box: Math.round(box.width), fromRight: Math.round(box.right - send.right), fromBottom: Math.round(tools.bottom - send.bottom),
-                  afterMode: Math.round(send.left - mode.right), rowHeight: Math.round(tools.height) };
+                  afterMode: Math.round(send.left - mode.right), rowHeight: Math.round(tools.height), page, dockLeft: Math.round(dock.left),
+                  logLeft: parseFloat(getComputedStyle(document.getElementById('log')).paddingLeft),
+                  mineLeft: mine ? Math.round(mine.getBoundingClientRect().left) : null, mineToEdge: mine ? Math.round(page - mine.getBoundingClientRect().right) : null };
               }, width));
             }
-            await chat.evaluate(() => document.documentElement.style.removeProperty('--dock'));
+            await chat.evaluate(() => document.body.style.removeProperty('--dock'));
             if (zoomed) {
               await setting('window.zoomLevel', zoomed.level || undefined);
               await until(async () => (await pageWidth()) <= narrowWidth + 1 || null, 10000);
@@ -2099,6 +2113,9 @@ async function main() {
             if (sideShown) await call('await vscode.commands.executeCommand("workbench.action.toggleSidebarVisibility"); return true;').catch(() => {});
             check(sendEnds.every((e) => Math.abs(e.box - e.width) <= 4 && e.fromRight <= 8 && e.fromBottom <= 8 && e.afterMode >= 0 && e.afterMode <= 8),
               'in a message box 400, 500 and 600px wide the send button is at the right end of the row of buttons, after the mode pill', sendEnds);
+            check(sendEnds.every((e) => e.page < e.width + 40 || (Math.abs(e.dockLeft - Math.round((e.page - e.width) / 2)) <= 2 && Math.abs(e.logLeft - (e.page - e.width) / 2) <= 2
+              && (e.mineLeft === null || (Math.abs(e.mineLeft - e.logLeft) <= 2 && e.mineToEdge >= 35 && e.mineToEdge <= 50)))),
+              'with the message box narrower than the page, it is centred, the log starts at its left edge and your message runs from there to the log\'s right padding', sendEnds);
             await turn('What colour of the day does the attached selection name? One word, no tools.', '11d');
             const dayColour = await lastReply();
             const dayChips = await lastUserChips();

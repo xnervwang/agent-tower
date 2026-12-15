@@ -126,7 +126,7 @@ test('the page draws each queued message as your message\'s box with Queued, and
     "remove: 'Removing…', edit: 'Moving…', send: 'Sending…'", "el('div', 'msg user queued-msg')", "el('span', 'queued-state', busy ? CLAUDE_BUSY[busy] : 'Queued')",
     "api.postMessage({ type: 'claudeQueue', action, id: it.id })", "if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
     'if (q.sendNow && i === q.items.length - 1) {', "m.type === 'claudeQueueSettled'",
-    "if (i < q.items.length - 1 && !claudeBusy.has(q.items[i + 1].id)) row.dataset.saidBelow = '';"]) {
+    "rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });"]) {
     assert.ok(PAGE.includes(words), words);
   }
   assert.match(CSS, /\.queued-msg:hover \.queued-actions, \.queued-actions:focus-within \{\n\s*opacity: 1;/);
@@ -135,4 +135,19 @@ test('the page draws each queued message as your message\'s box with Queued, and
   assert.ok(PAGE.includes("time.textContent = it.at ? stamp(it.at) : '';"), 'with the time it was sent');
   assert.match(CSS, /\.queued-act\[data-action="remove"\]:hover[^{]*\{\n\s*color: var\(--vscode-errorForeground\);/);
   assert.match(CSS, /\.queued-act \{[^}]*width: 24px;[^}]*height: 24px;/);
+});
+
+test('on a Claude Code or OpenCode page the queue is the log\'s last row, each message in it your message\'s box with Queued; a Codex page keeps its queue over the message box', () => {
+  for (const words of ["const QUEUE_IN_LOG = AGENT !== 'Codex';", 'if (QUEUE_IN_LOG && log.lastElementChild !== queuedEl) log.appendChild(queuedEl);',
+    "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) keepQueuedLast();",
+    '      staged.replaceChildren();\n      keepQueuedLast();', '(QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q))',
+    "const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);", "const by = el('div', 'relay-by queued-from', w.full);", "row.append(el('span', 'queued-state', 'Queued'));",
+    "box.append(clip, el('span', 'queued-state', 'Queued'));",
+    "clip.append(meta, el('div', 'bubble', C.queuedText(q)));", "time.textContent = q.at ? stamp(q.at) : '';"]) {
+    assert.ok(PAGE.includes(words), words);
+  }
+  assert.match(CSS, /#log > #queued \.msg\.user\.queued-msg \{\n\s*margin: 16px 0 8px;/, 'spaced as your messages are');
+  assert.match(CSS, /#log:not\(:empty\):not\(:has\(> #queued:only-child:empty\)\) ~ #welcome \{\n\s*display: none;/, 'the empty queue leaves the empty page its mark and hint');
+  assert.match(CSS, /#log > #queued \.msg\.user\.peer\.queued-msg \.user-box \{\n\s*position: relative;\n\s*width: auto;\n\s*padding-right: 64px;\n\s*border: 1px dashed var\(--muted\);/,
+    "another conversation's in its own look with the queue's dashed edge");
 });
