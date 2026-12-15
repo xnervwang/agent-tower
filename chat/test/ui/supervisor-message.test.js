@@ -9,6 +9,7 @@
  * a turn runs and opens the supervisor's conversation from the badge.
  */
 const test = require('node:test');
+const CSS_TEXT = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
 const assert = require('node:assert/strict');
 const path = require('path');
 const vm = require('../../src/ui/view-model');

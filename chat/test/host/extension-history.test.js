@@ -141,7 +141,7 @@ test('Show Conversation History shows the sidebar with the list at its top, also
     assert.deepStrictEqual(view.webview.options.localResourceRoots.map((u) => u.path), [path.posix.join(ROOT, 'media'), path.posix.join(ROOT, '..', 'src/page')]);
     view.fromPage({ type: 'historyReady' });
     await until(() => view.webview.posted.some((m) => m.type === 'historyShow'));
-    assert.deepStrictEqual(view.webview.posted.filter((m) => m.type === 'historyShow'), [{ type: 'historyShow', at: 'top', toggle: false }], 'the list opens at the top');
+    assert.deepStrictEqual(view.webview.posted.filter((m) => m.type === 'historyShow'), [{ type: 'historyShow', at: 'top', toggle: true }], 'the list opens at the top, and the button pressed again closes it');
 
     view.fromPage({ type: 'historyPick', key: JSON.stringify([own, b]) });
     await until(() => api.test.sidebar().current === b);

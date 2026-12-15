@@ -97,7 +97,7 @@ const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft } = require('./src/host/editor-entries');
 const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
-const { nthReply, exportPath } = require('./src/host/transcript');
+const { copyPick, exportPath } = require('./src/host/transcript');
 /* The chat page's pure part, for /export's Markdown (P.conversationMarkdown). */
 const PAGE = require('./media/chat.js');
 const { createSelectionTracker } = require('./src/host/selection');
@@ -808,11 +808,24 @@ function start(context, log, gate, channel, core) {
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js). */
     /* /export [file]: the conversation as Markdown, written to `file` in the conversation's folder, or where the save
        dialog says. */
+    /* Without a file, Copy to clipboard or Save to file, as Claude Code's Export session asks; a file that is there is
+       replaced only once that is confirmed. */
     const exportConversation = async (file) => {
       const title = String(chat.state.title || '').trim() || 'Conversation';
       const md = `# ${title}\n\n${PAGE.conversationMarkdown(chat.state.items, AGENTS[conv.engine || 'opencode'] || AGENTS.opencode)}\n`;
       let target = exportPath(file, instructionsFolder());
+      if (target && fs.existsSync(target)) {
+        const ok = await vscode.window.showWarningMessage(`${path.basename(target)} already exists. Replace it?`, { modal: true }, 'Replace');
+        if (ok !== 'Replace') return false;
+      }
       if (!target) {
+        const how = await vscode.window.showQuickPick([{ label: 'Copy to clipboard', id: 'copy' }, { label: 'Save to file', id: 'file' }], { title: 'Export conversation' });
+        if (!how) return false;
+        if (how.id === 'copy') {
+          await vscode.env.clipboard.writeText(md);
+          chat.post({ type: 'note', text: 'Copied this conversation to the clipboard.' });
+          return true;
+        }
         const name = `${title.replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 80) || 'conversation'}.md`;
         const picked = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(instructionsFolder() || os.homedir(), name)), filters: { Markdown: ['md'] } });
         if (!picked) return false;
@@ -846,6 +859,7 @@ function start(context, log, gate, channel, core) {
       trustGate: conv.engine === 'claude' ? folderTrust : null,
       commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
       recent: () => recentConversations(conv.id),
+      worktreeOf: (cwd) => worktreeOf(cwd),
       openRecent: (id) => openSession(id),
       /* The agent's model list changed under this tab: its other tabs list the models again too. */
       modelsChanged: () => {
@@ -896,11 +910,11 @@ function start(context, log, gate, channel, core) {
         if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
         if (name === 'extension-settings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension ? context.extension.id : 'xnervwang.agent-tower'}`);
         if (name === 'docs') return vscode.env.openExternal(vscode.Uri.parse(DOCS_URL));
+        /* As Claude Code's /copy: a Claude Code conversation counts its reply texts one by one, the others each turn's. */
         if (name === 'copy') {
-          const n = Math.max(1, parseInt(String(text || '').trim(), 10) || 1);
-          const reply = nthReply(chat.state.items, n);
-          if (!reply) { chat.post({ type: 'note', text: n === 1 ? 'There is no reply to copy yet.' : `This conversation has fewer than ${n} replies.` }); return false; }
-          return Promise.resolve(vscode.env.clipboard.writeText(reply)).then(() => { chat.post({ type: 'note', text: n === 1 ? 'Copied the latest reply.' : `Copied the reply ${n} back.` }); return true; });
+          const pick = copyPick(chat.state.items, text, { perMessage: (conv.engine || 'opencode') === 'claude' });
+          if (pick.text === undefined) { chat.post({ type: 'note', text: pick.notice }); return false; }
+          return Promise.resolve(vscode.env.clipboard.writeText(pick.text)).then(() => { chat.post({ type: 'note', text: pick.notice }); return true; });
         }
         if (name === 'export') return exportConversation(typeof text === 'string' ? text : '');
         return undefined;
@@ -1055,9 +1069,9 @@ function start(context, log, gate, channel, core) {
   }));
   const composerSettings = () => ({ ctrlEnter: cfg().get('useCtrlEnterToSend') === true, escapeStops: cfg().get('escapeStops') !== false,
     contextThreshold: Math.max(0, Math.min(100, Number(cfg().get('contextUsageThreshold')) || 0)), attachFile: cfg().get('attachOpenFile') !== false,
-    attachSelection: cfg().get('attachSelection') !== false });
+    attachSelection: cfg().get('attachSelection') !== false, hideOnboarding: cfg().get('hideOnboarding') === true });
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (['useCtrlEnterToSend', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
+    if (['useCtrlEnterToSend', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
   }));
 
   /* The chat tab that was active last, and whether the Claude Code panel became active after it. */
@@ -1826,9 +1840,31 @@ function start(context, log, gate, channel, core) {
     const rows = await backend.listSessions();
     return rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
       .sort((a, b) => (b.lastActiveAt || 0) - (a.lastActiveAt || 0))
-      .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: AGENTS[r.engine] || AGENTS.opencode, at: r.lastActiveAt || 0 }));
+      .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: AGENTS[r.engine] || AGENTS.opencode, at: r.lastActiveAt || 0,
+        ...(r.status === 'waiting' ? { waiting: true } : {}) }));
   }
-  const recentConversations = (except) => folderConversations().then((l) => l.filter((r) => r.id !== except).slice(0, 5)).catch(() => []);
+  /* The recent conversations of the empty page, each marked while it waits for the user, as Claude Code's panel marks it
+     Needs input: a question or permission in this window, or one the engine lists as waiting. */
+  const recentConversations = (except) => folderConversations().then((l) => {
+    const here = new Map(manager.list().map((s) => [s.sessionId, s]));
+    return l.filter((r) => r.id !== except).slice(0, 5).map((r) => {
+      const s = here.get(r.id);
+      return (s ? asking(s) : r.waiting) ? { ...r, waiting: true } : { ...r, waiting: undefined };
+    });
+  }).catch(() => []);
+  /* The linked working tree of the window folder's repository that holds `cwd`, { name, dir }, or null for a folder of
+     the window's own tree. */
+  const worktreeGit = createGitInfo();
+  async function worktreeOf(cwd) {
+    const home = folder();
+    if (!cwd || !home) return null;
+    const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
+    const at = real(cwd);
+    const own = real(home);
+    if (at === own || at.startsWith(own + path.sep)) return null;
+    const trees = await worktreeGit.worktreesOf(home);
+    return trees.find((t) => at === t.dir || at.startsWith(t.dir + path.sep)) || null;
+  }
 
   /* The Command Palette's Open Conversation; with `where` 'sidebar', the conversation picked opens in the sidebar. */
   async function pickConversation(where = 'tab') {
@@ -2136,10 +2172,14 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
     /* The sidebar's history button: shows the view with its history list open, at the top of its page. Without the
        session list's rows, Open Conversation, which opens the one picked in the sidebar. */
+    /* The walkthrough of the chat pages (package.json walkthroughs), as Claude Code's Open Walkthrough. */
+    vscode.commands.registerCommand(`${brand.prefix}.openWalkthrough`, () => vscode.commands.executeCommand('workbench.action.openWalkthrough',
+      `${context.extension ? context.extension.id : 'xnervwang.agent-tower'}#agentTower.chatWalkthrough`, false)),
+    /* The sidebar's history button: a second press closes the list, as Claude Code's Hide does. */
     vscode.commands.registerCommand(`${brand.prefix}.showHistory`, async () => {
       await sidebar.show();
       const webview = await sidebar.whenBuilt();
-      if (webview && history.available()) return history.show(webview, { at: 'top' });
+      if (webview && history.available()) return history.show(webview, { at: 'top', toggle: true });
       log(webview ? 'history list: the session list gave no rows, so Open Conversation lists the conversations' : 'history list: the sidebar view was not built in time');
       return pickConversation('sidebar');
     }),
@@ -2322,10 +2362,25 @@ function start(context, log, gate, channel, core) {
       else await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
       return true;
     }),
+    /* A notebook cell's editor names its notebook, with the cell and the lines selected in it before the reference, and
+       a file's version that Source Control opens names the file, as Claude Code's command does. */
     vscode.commands.registerCommand(`${brand.prefix}.insertAtMention`, () => {
       const ed = vscode.window.activeTextEditor;
-      if (!ed || !ed.document || ed.document.uri.scheme !== 'file') { tell('Open a file in the editor first.'); return false; }
-      const ref = refOf(ed.document.uri.fsPath, ed);
+      const uri = ed && ed.document && ed.document.uri;
+      if (uri && uri.scheme === 'vscode-notebook-cell') {
+        const cell = (vscode.workspace.notebookDocuments || []).flatMap((d) => d.getCells()).find((c) => c.document === ed.document);
+        if (!cell || cell.notebook.uri.scheme !== 'file') { tell('Open a file in the editor first.'); return false; }
+        const ref = mentions.refFor(cell.notebook.uri.fsPath, { folders: folderPaths() });
+        if (!ref) return false;
+        const words = ed.selection && !ed.selection.isEmpty ? mentions.cellWords(cell.index, mentions.linesOf(ed.selection), ed.document.lineCount) : '';
+        return toFrontChat((c) => c.compose(words ? { refs: [ref], draft: `${words} ${ref.token}` } : { refs: [ref] }));
+      }
+      if (uri && uri.scheme === 'git' && uri.fsPath) {
+        const ref = mentions.refFor(uri.fsPath, { folders: folderPaths(), ...(ed.selection && !ed.selection.isEmpty ? mentions.linesOf(ed.selection) : {}) });
+        return ref ? toFrontChat((c) => c.compose({ refs: [ref] })) : false;
+      }
+      if (!uri || uri.scheme !== 'file') { tell('Open a file in the editor first.'); return false; }
+      const ref = refOf(uri.fsPath, ed);
       return ref ? toFrontChat((c) => c.compose({ refs: [ref] })) : false;
     }),
     /* Called from an editor's context menu with that editor's file and selection, or from the Explorer's with the
@@ -2397,7 +2452,14 @@ function start(context, log, gate, channel, core) {
       if (open.length) { tell('Finish or close the open merge editor first. Choose Don\'t Save to keep the conflict markers that the agent needs.'); return false; }
       const refs = files.map((u) => mentions.refFor(u.fsPath, { folders: folderPaths() })).filter(Boolean);
       if (!refs.length) { tell('There is no file to add.'); return false; }
-      return toFrontChat((c) => c.compose({ refs, draft: mergeDraft(refs) }));
+      /* A Claude Code conversation leaves out a file whose path Claude Code would read as another mention, and says
+         so, as Claude Code's own command does. */
+      return toFrontChat((c) => {
+        const kept = c.conversation && c.conversation.engine === 'claude' ? refs.filter((r) => !mentions.misreadByClaude(r.rel)) : refs;
+        const left = refs.length - kept.length;
+        if (left) tell(`${left === 1 ? '1 file was' : `${left} files were`} not added to the message box. Some paths can\u2019t be @-mentioned, such as one with # or a double quote in it.`);
+        if (kept.length) c.compose({ refs: kept, draft: mergeDraft(kept) });
+      });
     }),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowOnce`, (arg) => answerDiff(arg, 'allowOnce')),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowInProject`, (arg) => answerDiff(arg, 'allowSession')),

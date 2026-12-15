@@ -195,6 +195,11 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.openWalkthrough",
+        "title": "Open Walkthrough",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.newClaudeConversation",
         "title": "New Claude Code Conversation",
         "category": "Agent Tower"
@@ -908,7 +913,7 @@
         },
         {
           "command": "agentTower.chat.diffAllowOnce",
-          "when": "false"
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
@@ -916,7 +921,7 @@
         },
         {
           "command": "agentTower.chat.diffDeny",
-          "when": "false"
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.reviewSessionChanges",
@@ -1047,8 +1052,12 @@
           "when": "isWorkspaceTrusted"
         },
         {
+          "command": "agentTower.chat.openWalkthrough",
+          "when": "isWorkspaceTrusted"
+        },
+        {
           "command": "agentTower.chat.toggleFocusView",
-          "when": "activeCustomEditorId == 'agentTower.chat.chat' && isWorkspaceTrusted"
+          "when": "(activeCustomEditorId == 'agentTower.chat.chat' || focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.connectProvider",
@@ -1175,7 +1184,7 @@
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.grantDiffs",
           "group": "navigation@2"
         },
         {
@@ -1262,12 +1271,12 @@
         },
         {
           "command": "agentTower.chat.renameConversation",
-          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename",
+          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename && !agentTowerChatLink",
           "group": "1_agentTower.chat@0"
         },
         {
           "command": "agentTower.chat.markUnread",
-          "when": "webviewId == 'agentTower.chat.chat'",
+          "when": "webviewId == 'agentTower.chat.chat' && !agentTowerChatLink",
           "group": "1_agentTower.chat@3"
         },
         {
@@ -1532,6 +1541,11 @@
           "type": "boolean",
           "default": true,
           "description": "Press Esc to stop the agent while it works. When off, use the Stop button. Either way, Esc closes menus and boxes, and declines permission requests and questions."
+        },
+        "agentTower.chat.hideOnboarding": {
+          "type": "boolean",
+          "default": false,
+          "description": "Hide the Learn Claude Code checklist on a new Claude Code conversation's page."
         },
         "agentTower.chat.respectGitIgnore": {
           "type": "boolean",
@@ -2012,14 +2026,14 @@
         "agentTower.chat.workPlanOfferMinTurns": {
           "type": "integer",
           "default": 3,
-          "minimum": 0,
+          "minimum": 1,
           "scope": "application",
           "markdownDescription": "How many messages you must have sent before a conversation without a work plan is offered one. Used by the work plan plugin of every agent."
         },
         "agentTower.chat.workPlanOfferMinToolCalls": {
           "type": "integer",
           "default": 25,
-          "minimum": 0,
+          "minimum": 1,
           "scope": "application",
           "markdownDescription": "How many tool calls one turn must make before that offer (`#agentTower.chat.workPlanOfferMinTurns#`)."
         },
@@ -2169,7 +2183,7 @@
       {
         "command": "agentTower.chat.toggleFocusView",
         "key": "ctrl+alt+f",
-        "when": "activeCustomEditorId == 'agentTower.chat.chat'"
+        "when": "activeCustomEditorId == 'agentTower.chat.chat' || focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary'"
       },
       {
         "command": "agentTower.chat.focusInput",
@@ -2259,6 +2273,35 @@
         "aliases": ["Codex Rules"],
         "extensions": [".rules"],
         "configuration": "./chat/syntaxes/codex-rules.configuration.json"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "agentTower.chatWalkthrough",
+        "title": "Get started with Agent Tower",
+        "description": "Talk to Claude Code, Codex and OpenCode in chat tabs, and keep track of every conversation.",
+        "steps": [
+          {
+            "id": "agentTower.chatWalkthrough.start",
+            "title": "Start a conversation",
+            "description": "Run New Conversation from the Command Palette, or press Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in an editor.\n[Start a conversation](command:agentTower.chat.newConversation)",
+            "media": { "image": "images/icon.png", "altText": "Agent Tower" },
+            "completionEvents": ["onCommand:agentTower.chat.newConversation", "onCommand:agentTower.chat.newClaudeConversation", "onCommand:agentTower.chat.newCodexConversation", "onCommand:agentTower.chat.newOpenCodeConversation", "onCommand:agentTower.chat.newConversationInEditor", "onCommand:agentTower.chat.focusInput"]
+          },
+          {
+            "id": "agentTower.chatWalkthrough.chat",
+            "title": "Chat with the agent",
+            "description": "Type a message and press Enter. Type @ to mention files or folders, / for commands, or select code in the editor first to ask about it.",
+            "media": { "image": "images/icon.png", "altText": "Agent Tower" }
+          },
+          {
+            "id": "agentTower.chatWalkthrough.conversations",
+            "title": "Find your conversations",
+            "description": "The Conversations sidebar lists the conversations of every agent and marks the ones waiting for you. The history button under the message box, or /history, lists this folder's.\n[Show the Conversations sidebar](command:agentTower.sessions.focus)",
+            "media": { "image": "images/icon.png", "altText": "Agent Tower" },
+            "completionEvents": ["onView:agentTower.sessions"]
+          }
+        ]
       }
     ],
     "grammars": [

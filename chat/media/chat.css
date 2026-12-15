@@ -765,7 +765,12 @@ body.vscode-high-contrast .md pre {
   border-left: 3px solid var(--vscode-textBlockQuote-border);
   background: var(--vscode-textBlockQuote-background);
 }
+/* A table wider than the reply scrolls by itself, as on Claude Code's panel, rather than widening the whole log. */
 .md table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
   margin: 0 0 8px;
 }
@@ -1571,6 +1576,47 @@ body.cx-tl #log .permission.settled {
   display: none;
 }
 .question.cc-ask.docked.q-one .q-field legend {
+  display: none;
+}
+/* Several questions, one at a time under a row of their headers (chat.js pageQuestions); answered, all of them. */
+.question.cc-ask:not(.q-paged) .q-tabs {
+  display: none;
+}
+.question.cc-ask .q-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.question.cc-ask .q-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--at-ink-quiet);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+.question.cc-ask .q-tab.active {
+  border-color: var(--vscode-focusBorder);
+  color: var(--vscode-foreground);
+}
+.question.cc-ask .q-tab.answered::before {
+  content: '\eab2';
+  font-family: codicon;
+  font-size: 12px;
+}
+.question.cc-ask .q-count {
+  margin-right: auto;
+  align-self: center;
+  color: var(--at-ink-quiet);
+  font-size: var(--small);
+}
+.question.cc-ask .q-count:empty {
   display: none;
 }
 .question.cc-ask .q-option {
@@ -4335,6 +4381,10 @@ button.ctx-compact {
 #background[data-dot="waiting"] > summary::before {
   background: var(--vscode-charts-red, #ef4444);
 }
+/* A Claude Code conversation's subagent failed since your last message (composer.js mapFailures). */
+#background[data-dot="failed"] > summary::before {
+  background: var(--vscode-errorForeground);
+}
 /* Orange while all that is left is a wake-up that will be sent; grey for a paused one or a goal alone. */
 #background[data-dot="timer"] > summary::before {
   background: var(--vscode-charts-orange);
@@ -5351,6 +5401,111 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: 760px;
 }
+/* Learn Claude Code on a Claude Code conversation's empty page (learn.js): its rows, each ticked once done, with Show me. */
+#learn {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(440px, calc(100% - 40px));
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  border-radius: 6px;
+  text-align: left;
+  color: var(--vscode-foreground);
+}
+#learn .learn-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+#learn .learn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+#learn .learn-text {
+  flex: 1;
+  min-width: 0;
+}
+#learn .learn-row.next:not(.done) .learn-text {
+  font-weight: 600;
+}
+#learn .learn-row.done .learn-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+#learn .learn-show, #learn .learn-link, #learn .learn-try {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+#learn .learn-more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 2px 0 6px 24px;
+  font-size: var(--small);
+}
+#learn .learn-desc, #learn .learn-foot {
+  margin: 0;
+  color: var(--muted);
+}
+#learn .learn-finish {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+#learn .learn-links {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+/* The bar of a conversation in another working tree of the window folder's repository (chat.js 'worktree'). */
+#worktreeBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  font-size: var(--small);
+  color: var(--muted);
+}
+#worktreeBar[hidden] {
+  display: none;
+}
+#worktreeBar .worktree-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-foreground);
+  font-weight: 600;
+}
+#worktreeBar .worktree-open {
+  margin-left: auto;
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+#recent .recent-needs {
+  color: var(--vscode-foreground);
+}
+
 /* The empty page's latest conversations. #welcome lets the pointer through; this list takes clicks. */
 #recent {
   pointer-events: auto;
@@ -5699,7 +5854,8 @@ body[data-off~="timestamps"] .notice > .time,
 body[data-off~="timestamps"] .sys-line .time,
 body[data-off~="timestamps"] .reasoning > summary > .time,
 body[data-off~="timestamps"] #pinned > .time,
-body[data-off~="timestamps"] .elapsed {
+body[data-off~="timestamps"] .elapsed,
+body[data-off~="timestamps"] .day-line {
   display: none;
 }
 /* A quiet reply, and the figures of a turn that gave only quiet replies (chat.js). */
@@ -5742,7 +5898,8 @@ body[data-off~="userMessageEdge"] #pinned {
   --own-bar: color-mix(in srgb, var(--own) 28%, transparent);
   --own-bg: var(--vscode-input-background, var(--page-bg));
 }
-body[data-off~="userMessageEdge"] .msg.user .user-box {
+/* A supervisor's message keeps its purple bar, as Claude Code Plus keeps it. */
+body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
   border-left-width: 1px;
   padding-left: 10px;
 }
@@ -5762,7 +5919,7 @@ body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user,
 body:not([data-agent="Codex"])[data-off~="userMessageEdge"] #pinned {
   --own-bg: var(--at-fill);
 }
-body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user .user-box {
+body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
   border-left-width: 0;
   padding-left: 12px;
 }
@@ -5786,6 +5943,43 @@ body.vscode-high-contrast:not([data-agent="Codex"])[data-off~="userMessageEdge"]
   border: 1px solid transparent;
   border-radius: 6px;
   cursor: pointer;
+}
+/* A web search's pages in its row's body (chat.js paintHits): a link and its site a line each. */
+.tool-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0;
+}
+.tool-hits[hidden] {
+  display: none;
+}
+.tool-hit {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.tool-hit .hit-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-hit .hit-host {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--small);
+}
+/* Open artifact ↗ at the end of an Artifact call's row, a link in the row's small type. */
+.tool-head .tool-artifact {
+  flex: none;
+  margin-left: 6px;
+  font-size: var(--small);
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+.tool-head .tool-artifact[hidden] {
+  display: none;
 }
 .tool-head .tool-act[hidden] {
   display: none;
@@ -6239,6 +6433,14 @@ body:not([data-agent="Codex"]) #tools .send-group {
 body[data-agent="Codex"] #tools {
   flex-wrap: nowrap;
   container: tools / inline-size;
+}
+/* Retry loading models is written in full, the row going on to a second line where it has no room, as Codex's
+   composer footer does. */
+body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) {
+  flex-wrap: wrap;
+}
+body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model-pill {
+  min-width: max-content;
 }
 body[data-agent="Codex"] #tools .model-pill {
   flex: 0 1 auto;

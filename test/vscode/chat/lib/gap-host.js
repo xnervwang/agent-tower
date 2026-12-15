@@ -597,7 +597,7 @@ async function run(ctx) {
   }
 
   // 11l. A message with only an image is sent, where the page takes images.
-  const takesImages = f ? await f.evaluate(() => !document.getElementById('attach').hidden) : false;
+  const takesImages = f ? await f.evaluate(() => { const b = document.getElementById('attach'); return !b.hidden && b.dataset.images === 'true'; }) : false;
   if (takesImages) {
     if (real) {
       await pickModel(f, HAIKU);

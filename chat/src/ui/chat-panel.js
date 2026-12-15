@@ -24,7 +24,9 @@
  *   selection  the editor's selection, to send with a message
  *   planBar    Agent Tower's summary of the conversation's work plan (src/host/plan-bar.js), drawn above the input box
  *              by Agent Tower's fragment (media/plan-bar.js); a null summary hides the bar
- *   pageCommands  () => [{ name, description, icon }]: slash commands the host runs for this tab, listed in the page's
+ *   worktreeOf (cwd) => { name, dir } | null (or a Promise of it): the other working tree of the window folder's
+ *              repository the conversation's folder `cwd` is in, which the page names in a bar at its top
+ *   pageCommands  () => [{ name, description, icon, aliases? }]: slash commands the host runs for this tab, listed in the page's
  *              slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name } to
  *              runPageCommand(name). One with `args: true` takes the words typed after it, sent as 'pageCommand'
  *              { name, text } to runPageCommand(name, text)
@@ -182,6 +184,8 @@ const DIFF_SCHEME = 'agenttowerchat-diff';
 /* The tab Editor problems' list opens in. */
 const PROBLEMS_TITLE = 'Diagnostics: editor problems';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
+/* The open diffs whose tab has Allow in This Project (publishDiffs). */
+const GRANT_DIFFS_KEY = 'agentTower.chat.grantDiffs';
 /* The right sides of the diffs whose changes can be accepted or rejected one at a time (diff-review.js). */
 const REVIEW_DIFFS_KEY = 'agentTower.chat.reviewDiffs';
 /* The tools whose requests' diffs a Claude Code conversation reviews one change at a time. */
@@ -190,6 +194,9 @@ const REVIEWED_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_FILES = 20;
+/* The images Attach file sends as images, by their extension, and the largest one, as the page takes a pasted one. */
+const PICKED_IMAGE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' });
+const MAX_PICKED_IMAGE_BYTES = 5 * 1024 * 1024;
 const MARKDOWN_IT = ['..', 'node_modules', 'markdown-it', 'dist', 'browser'];
 /* VS Code's icon font, for the page's buttons; without it the buttons show their tooltips' words only. */
 const CODICONS = ['..', 'node_modules', '@vscode', 'codicons', 'dist'];
@@ -266,6 +273,8 @@ const MAP_ASK_MS = 5000;
 const PAGE_DID_NOT_LOAD = 'The chat page couldn’t load. Reload the window to try again.';
 const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
+const mentionRules = require('../host/mentions');
+const { toolDiffSides } = require('../host/tool-diff');
 const codexFiles = require('../host/codex-files');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
@@ -338,6 +347,10 @@ let diffKeyVscode = null;
 let reviewsShown = '[]';
 function publishDiffs() {
   if (!diffKeyVscode) return;
+  /* Allow in This Project only on the diffs of agents other than Claude Code, whose diff has Claude Code's two answers:
+     its grant is named on the request's card, not by this button. */
+  const granting = [...openDiffs].filter(([, v]) => !(v && v.panel && v.panel.state && v.panel.state.engine === 'claude')).map(([k]) => k);
+  Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', GRANT_DIFFS_KEY, granting)).catch(() => {});
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', OPEN_DIFFS_KEY, [...openDiffs.keys()])).catch(() => {});
   const under = JSON.stringify([...reviews.keys()]);
   if (under !== reviewsShown) {
@@ -587,6 +600,7 @@ class ChatPanel {
     /* modelsChanged(): the agent's model list changed (its modelsChanged event), for the other tabs to list it again. */
     this.modelsChanged = typeof opts.modelsChanged === 'function' ? opts.modelsChanged : null;
     this.pageCommands = typeof opts.pageCommands === 'function' ? opts.pageCommands : null;
+    this.worktreeOf = typeof opts.worktreeOf === 'function' ? opts.worktreeOf : null;
     this.runPageCommand = typeof opts.runPageCommand === 'function' ? opts.runPageCommand : null;
     this.addFiles = typeof opts.addFiles === 'function' ? opts.addFiles : null;
     this.selection = opts.selection || null;
@@ -792,9 +806,10 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
+<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>Ask ${agent} about this project, or tell it what to change.</p><div id="recent" hidden></div></div>
+<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>Ask ${agent} about this project, or tell it what to change.</p><div id="recent" hidden></div><div id="learn" hidden></div></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -854,6 +869,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('claude-extras.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('side-question.js')}"></script>
+<script src="${media('learn.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
 <script src="${media('view-state.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
@@ -1488,7 +1504,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     let c = {};
     try { c = this.composer ? this.composer() || {} : {}; } catch (_) { c = {}; }
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
-    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false });
+    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
+      hideOnboarding: c.hideOnboarding === true });
   }
 
   /* Called when a message box setting changes: sends the page the new settings and selection. */
@@ -1544,13 +1561,54 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'permissionMode', shown: !!pm, auto, bypass });
   }
 
+  /* Attach file of the page's "+": files picked in VS Code's open dialog, an image (when the agent takes images) as an
+     image attachment, as one pasted or dropped, and any other file as the @ reference a dropped one gets, which the
+     agent reads. */
+  async pickAttachments() {
+    const w = this.vscode && this.vscode.window;
+    if (!w || typeof w.showOpenDialog !== 'function') return;
+    const uris = await w.showOpenDialog({ canSelectFiles: true, canSelectFolders: false, canSelectMany: true, openLabel: 'Attach', title: 'Attach files from your computer' });
+    if (this.disposed) return;
+    const picked = (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);
+    const takesImages = this.read('attachments', {}).images === true;
+    const images = [];
+    const paths = [];
+    for (const p of picked) {
+      const type = takesImages ? PICKED_IMAGE_TYPES[path.extname(p).toLowerCase()] : '';
+      let bytes = null;
+      if (type) {
+        try { if (fs.statSync(p).size <= MAX_PICKED_IMAGE_BYTES) bytes = await fs.promises.readFile(p); } catch (_) { bytes = null; }
+      }
+      if (bytes) images.push({ name: path.basename(p), dataUrl: `data:${type};base64,${bytes.toString('base64')}` });
+      else paths.push(p);
+    }
+    if (images.length) this.post({ type: 'attachPicked', images });
+    if (!paths.length) return;
+    if (!this.addFiles) { this.post({ type: 'note', text: 'This agent takes images only.' }); return; }
+    const r = await this.addFiles(paths);
+    if (r && Array.isArray(r.refs) && r.refs.length) this.compose({ refs: r.refs });
+    if (r && typeof r.note === 'string' && r.note) this.post({ type: 'note', text: r.note });
+  }
+
   /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string }. */
+  /* In a Claude Code conversation a reference whose path Claude Code would read as another mention is left out, and the
+     page says which (mentionRules.misreadByClaude), as Claude Code's panel does. */
   compose(payload) {
     if (this.disposed || !payload) return;
-    const refs = (Array.isArray(payload.refs) ? payload.refs : []).filter((r) => r && typeof r.token === 'string' && typeof r.path === 'string' && path.isAbsolute(r.path))
+    let refs = (Array.isArray(payload.refs) ? payload.refs : []).filter((r) => r && typeof r.token === 'string' && typeof r.path === 'string' && path.isAbsolute(r.path))
       .slice(0, MAX_FILES).map((r) => ({ token: r.token, path: r.path, name: String(r.name || path.basename(r.path)), rel: String(r.rel || r.path),
         ...(Number(r.startLine) > 0 ? { startLine: Number(r.startLine), endLine: Number(r.endLine) || Number(r.startLine) } : {}) }));
-    const msg = { type: 'compose', refs, draft: typeof payload.draft === 'string' ? payload.draft : '' };
+    const draft = typeof payload.draft === 'string' ? payload.draft : '';
+    if (this.conversation && this.conversation.engine === 'claude') {
+      const refused = refs.filter((r) => mentionRules.misreadByClaude(r.rel)).map((r) => r.rel);
+      if (refused.length) {
+        refs = refs.filter((r) => !mentionRules.misreadByClaude(r.rel));
+        const note = { type: 'note', text: mentionRules.misreadNote(refused) };
+        if (this.ready) this.post(note); else this.waiting.push(note);
+        if (!refs.length && !draft) return;
+      }
+    }
+    const msg = { type: 'compose', refs, draft };
     if (this.ready) this.post(msg); else this.waiting.push(msg);
   }
 
@@ -1685,7 +1743,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     let page = [];
     try { page = this.pageCommands ? this.pageCommands() : []; } catch (_) { page = []; }
     page = (Array.isArray(page) ? page : []).filter((c) => c && typeof c.name === 'string' && c.name)
-      .map((c) => ({ name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}) }));
+      .map((c) => {
+        /* Other names a command answers to in the / list (/checkpoint and /undo for /rewind). */
+        const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && /^[\w:.-]{1,64}$/.test(a)).slice(0, 8) : [];
+        return { name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}),
+          ...(aliases.length ? { aliases } : {}) };
+      });
     this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page });
   }
 
@@ -2112,6 +2175,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.pauseSuggestions(false);
         for (const requestId of this.planNotes.keys()) this.postPlanNotes(requestId);
         this.postRecent();
+        this.postWorktree();
         this.postReadOnly();
         this.postParent();
         this.readClaudeQueue();
@@ -2403,6 +2467,12 @@ ${hl}<script src="${media('kit.js')}"></script>
           (err) => this.post({ type: 'files', seq, query, items: [], error: (err && err.message) || String(err) }));
         break;
       }
+      case 'openWorktree':
+        if (this.worktree) Promise.resolve(this.vscode.commands.executeCommand('vscode.openFolder', this.vscode.Uri.file(this.worktree.dir), { forceNewWindow: true })).catch((err) => this.showError(err));
+        break;
+      case 'attachPick':
+        this.pickAttachments().catch((err) => this.showError(err));
+        break;
       case 'dropFiles': {
         const paths = [...new Set((Array.isArray(msg.paths) ? msg.paths : []).map(fileRef).filter((p) => p && path.isAbsolute(p)))].slice(0, MAX_FILES);
         if (!paths.length || !this.addFiles) break;
@@ -2465,6 +2535,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         }, (err) => this.showError(err));
         break;
       }
+      case 'openToolDiff':
+        this.openToolDiff(String(msg.itemId || '')).catch((err) => this.showError(err));
+        break;
       case 'viewDiff':
         this.openDiff(String(msg.requestId || '')).catch((err) => this.showError(err));
         break;
@@ -2754,6 +2827,29 @@ ${hl}<script src="${media('kit.js')}"></script>
 
   /* `focus`: the diff takes the focus, so that VS Code shows its title bar's actions, which it shows only in the editor
      group in front. */
+  /* Open diff on an edit's or a write's row: the change that call made (src/host/tool-diff.js), the whole file where it
+     can be worked out from the file as it is now, beside the conversation, as Claude Code's panel opens it. */
+  async openToolDiff(itemId) {
+    const item = itemId ? this.state.items.find((it) => it.id === itemId && it.kind === 'tool') : null;
+    if (!item) return;
+    const file = (item.file && item.file.path) || (item.change && item.change.path) || '';
+    let now = null;
+    if (file && path.isAbsolute(file)) { try { now = await fs.promises.readFile(file, 'utf8'); } catch (_) { now = null; } }
+    const sides = toolDiffSides(item, now);
+    if (!sides || this.disposed) return;
+    const { Uri, commands } = this.vscode;
+    const name = path.basename(file || 'file') || 'file';
+    const left = Uri.from({ scheme: DIFF_SCHEME, path: `/${itemId}/edit-before/${name}` });
+    const right = Uri.from({ scheme: DIFF_SCHEME, path: `/${itemId}/edit-after/${name}` });
+    putDiffDoc(left, sides.before);
+    putDiffDoc(right, sides.after);
+    const who = this.state.engine === 'claude' ? 'Claude' : AGENT_NAMES[this.state.engine] || 'Agent';
+    const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
+    await commands.executeCommand('vscode.diff', left, right, `${name} (${who}\u2019s edit${sides.whole ? '' : ', changed parts'})`,
+      { preview: true, ...(beside !== undefined ? { viewColumn: beside } : {}) });
+    await focusGroupOf(this.vscode, right);
+  }
+
   async openDiff(requestId, { focus = true } = {}) {
     const diff = this.state.diffs[requestId];
     if (!diff) return;
@@ -2782,6 +2878,17 @@ ${hl}<script src="${media('kit.js')}"></script>
     /* Focus from a webview leaves its editor group the active one, and VS Code draws editor actions only in the
        active group: the diff's group is made the active one. */
     if (focus) await focusGroupOf(this.vscode, right);
+  }
+
+  /* The bar a conversation in another working tree of the window folder's repository has at the top of its page, as
+     Claude Code's panel's: its name, and Open, which opens it in a new window (worktreeOf gives { name, dir } or null). */
+  postWorktree() {
+    if (!this.worktreeOf) return;
+    Promise.resolve().then(() => this.worktreeOf(this.conversation && this.conversation.cwd)).then((w) => {
+      if (this.disposed) return;
+      this.worktree = w && typeof w.name === 'string' && typeof w.dir === 'string' && path.isAbsolute(w.dir) ? { name: w.name, dir: w.dir } : null;
+      this.post({ type: 'worktree', ...(this.worktree ? { name: this.worktree.name } : {}) });
+    }, () => {});
   }
 
   postRecent() {

@@ -97,7 +97,7 @@ test("a Claude Code conversation's map pill says, as the Claude Code panel does,
   assert.equal(C.claudePillTip(map({ background: [task(), task()], subagents: [sub({ ended: true, status: 'done', summary: 'R' })] })),
     'Background tasks are running · Click to open the agent map', 'a subagent that ended is not working');
   assert.equal(C.claudePillTip(map({ detached: [task({ kind: 'detached' })] })), '', "Claude Code Plus's own work keeps the page's words");
-  assert.match(PAGE, /const tip = AGENT === 'Claude Code' \? C\.claudePillTip\(m\) \|\| PILL_TITLE\[dot\] : PILL_TITLE\[dot\];\n\s*bgSum\.title = `\$\{bgSum\.textContent\}\\n\$\{tip\}`;/);
+  assert.match(PAGE, /const tip = AGENT === 'Claude Code' \? C\.claudePillTip\(m, failures\) \|\| PILL_TITLE\[dot\] : PILL_TITLE\[dot\];\n\s*bgSum\.title = `\$\{bgSum\.textContent\}\\n\$\{tip\}`;/);
 });
 
 test("a running subagent's card says its step, how long it has run and its tokens, an ended one Finished, and a background command its kind, as the Claude Code panel's", () => {

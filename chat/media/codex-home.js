@@ -217,6 +217,11 @@
       btn.replaceChildren(ico, node('span', 'home-words', words));
     };
     const fitOf = (btn) => btn.closest('.home-fit');
+    /* The model button's gauge for effort `e` (chat-sidebar.js effort-*), the plain one for an effort it does not know. */
+    const effortIcon = (e) => {
+      const k = e === 'none' ? 'minimal' : String(e || '');
+      return ICONS[`effort-${k}`] ? `effort-${k}` : 'gauge';
+    };
     const sizeTo = (btn, words) => { const f = fitOf(btn); if (!f) return; f.hidden = btn.hidden; const z = f.querySelector('.home-fit-size'); if (z && z.textContent !== words) z.textContent = words; };
     function paint() {
       const on = !!H.codex;
@@ -243,7 +248,7 @@
         sizeTo(modelBtn, state === 'failed' ? CH.MODEL_STATE_WORDS.retry : '');
       } else {
         CH.modelPillState(modelBtn, 'ready');
-        iconWords(modelBtn, 'gauge', label);
+        iconWords(modelBtn, effortIcon(H.effort), label);
         sizeTo(modelBtn, label);
         /* Named by its words, as Codex's is, which names its popup too; also when a narrow page shows only its icon. */
         modelBtn.setAttribute('aria-label', label || 'Model');

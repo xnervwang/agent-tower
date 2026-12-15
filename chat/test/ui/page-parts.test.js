@@ -84,7 +84,7 @@ test('the panel sends the working line\'s words of its conversation\'s agent, an
 test('the page puts the names on its body, and chat.css hides each part they name', () => {
   assert.match(PAGE, /\} else if \(m\.type === 'parts'\) \{[\s\S]{0,200}document\.body\.dataset\.off = /);
   for (const [name, selector] of [['timestamps', '.meta .time'], ['timestamps', '.reasoning > summary > .time'], ['turnFigures', '.figures'], ['replyDuration', '.figures .dur'], ['conversationNavigation', '#rail'],
-    ['infoButton', '#infoBtn'], ['chimeButton', '#sound'], ['lowContextOutline', '.ring.low'], ['userMessageEdge', '.msg.user .user-box'], ['contextMeter', '#ring'],
+    ['infoButton', '#infoBtn'], ['chimeButton', '#sound'], ['lowContextOutline', '.ring.low'], ['userMessageEdge', '.msg.user:not(.supervisor) .user-box'], ['contextMeter', '#ring'],
     ['contextShare', '.figures .fig.contextShare'], ['cost', '.figures .fig.cost'], ['modelName', '.figures .fig.modelName'], ['subAgentTags', '.from-sub'],
     ['focusViewButton', '#focusBtn'], ['viewFilter', '#subBtn']]) {
     assert.ok(CSS.includes(`body[data-off~="${name}"] ${selector}`), `${name} hides ${selector}`);
@@ -149,11 +149,12 @@ test("the work plan's offer and quiet pattern: their settings, and the values ev
     const p = PROPS[`agentTower.chat.${k}`];
     assert.deepEqual([p && p.type, p && p.default], [type, d], k);
   }
+  assert.deepEqual([PROPS['agentTower.chat.workPlanOfferMinTurns'].minimum, PROPS['agentTower.chat.workPlanOfferMinToolCalls'].minimum], [1, 1], 'at least 1, as the plugin takes them');
   const config = {};
   const vscode = { workspace: { getConfiguration: (section) => ({ get: (k, d) => (`${section}.${k}` in config ? config[`${section}.${k}`] : d) }) } };
   assert.deepEqual(planOffer.offerValues(vscode), { offerMinTurns: 3, offerMinToolCalls: 25, quietWhenReplyMatches: '' });
   Object.assign(config, { 'agentTower.chat.workPlanOfferMinTurns': 0, 'agentTower.chat.workPlanOfferMinToolCalls': 2.5, 'agentTower.chat.workPlanQuietWhenReplyMatches': 7 });
-  assert.deepEqual(planOffer.offerValues(vscode), { offerMinTurns: 0, offerMinToolCalls: 25, quietWhenReplyMatches: '' }, 'a value of the wrong type keeps the default');
+  assert.deepEqual(planOffer.offerValues(vscode), { offerMinTurns: 3, offerMinToolCalls: 25, quietWhenReplyMatches: '' }, 'a value of the wrong type, or under 1, which the plugin does not take, keeps the default');
   assert.equal(planOffer.affectsOffer({ affectsConfiguration: (k) => k === 'agentTower.chat.workPlanQuietWhenReplyMatches' }), true);
   for (const f of ['claude-work-plan.js', 'work-plan.js', 'codex-work-plan.js']) {
     const src = fs.readFileSync(path.join(ROOT, 'src', 'host', f), 'utf8');

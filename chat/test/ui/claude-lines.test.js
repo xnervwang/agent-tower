@@ -42,7 +42,7 @@ test("a Claude Code pill says Ultracode while it is on, and the command menu's M
   assert.match(PAGE, /\.\.\.\(ultra \? \[el\('span', 'model-ultracode', ' · Ultracode'\)\] : \[\]\)/);
   assert.match(CSS, /\.model-ultracode \{\n\s*color: var\(--vscode-charts-purple, #a855f7\);/);
   assert.match(CSS, /\.switch-track\.on\.ultracode \{\n\s*background: var\(--vscode-charts-purple, #a855f7\);/, "Ultracode's switch in the same colour, as the panel's");
-  assert.match(PAGE, /const SLASH_SWITCHES = Object\.freeze\(\{ thinking: \{ name: 'thinking', icon: 'lightbulb' \}, switchModelsOnFlag: \{ name: 'switch-models', icon: 'arrow-swap' \} \}\);/);
+  assert.match(PAGE, /const SLASH_SWITCHES = Object\.freeze\(\{ ultracode: \{ name: 'ultracode', icon: 'rocket' \}, thinking: \{ name: 'thinking', icon: 'lightbulb' \},\n\s*switchModelsOnFlag: \{ name: 'switch-models', icon: 'arrow-swap' \} \}\);/);
   assert.match(PAGE, /if \(AGENT === 'Claude Code'\) \{\n\s*const model = list\.find\(\(c\) => c\.name === 'model'\);\n\s*if \(model\) model\.section = 'Model';\n\s*for \(const o of switchesNow\(\)\.filter\(\(x\) => SLASH_SWITCHES\[x\.id\]\)\) \{/);
   assert.match(PAGE, /run: \(\) => api\.postMessage\(\{ type: 'setOption', id: o\.id, value: on \? 'off' : 'on' \}\) \}\);/);
   assert.match(PAGE, /if \(menu\.kind === 'slash' && it\.section && \(i === 0 \|\| menu\.items\[i - 1\]\.section !== it\.section\)\) rows\.push\(el\('div', 'model-group-label', it\.section\)\);/);

@@ -51,3 +51,26 @@ test("a page command marked over stands in for the agent's of its name, in the m
   assert.match(HOST, /\{ name: 'copy', description: 'Copy the latest reply, or with a number N the N-th latest', icon: 'copy', args: true, over: true \}/);
   assert.match(HOST, /if \(name === 'export'\) return exportConversation\(typeof text === 'string' \? text : ''\);/);
 });
+
+test('/copy [N] copies as Claude Code\'s does: a Claude Code conversation by each reply text, and says what it copied', () => {
+  const { copyPick } = require('../../src/host/transcript');
+  const items = [
+    { kind: 'text', turn: 't1', id: 1, text: 'First answer.' },
+    { kind: 'text', turn: 't2', id: 2, text: 'Second,' },
+    { kind: 'text', turn: 't2', id: 3, text: 'in two\nparts.' },
+  ];
+  assert.deepEqual(copyPick(items, '', { perMessage: true }), { text: 'in two\nparts.', notice: 'Copied to clipboard (13 characters, 2 lines)' });
+  assert.equal(copyPick(items, '2', { perMessage: true }).text, 'Second,', 'the text before it in the same turn');
+  assert.equal(copyPick(items, '2').text, 'First answer.', 'by turn for the other agents');
+  assert.deepEqual(copyPick(items, 'abc', { perMessage: true }), { notice: 'Usage: /copy [N] where N is 1 (latest), 2, 3, … Got: abc' });
+  assert.deepEqual(copyPick(items, '9', { perMessage: true }), { notice: 'Only 3 assistant messages available to copy' });
+  assert.deepEqual(copyPick([], ''), { notice: 'No assistant message to copy' });
+  const many = Array.from({ length: 25 }, (_, i) => ({ kind: 'text', turn: `t${i}`, id: i, text: `r${i}` }));
+  assert.deepEqual(copyPick(many, '21', { perMessage: true }), { notice: 'Only 20 assistant messages available to copy' }, 'the latest 20, as Claude Code');
+});
+
+test('/export asks before it replaces a file, and without one offers Copy to clipboard or Save to file', () => {
+  const index = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
+  assert.match(index, /if \(target && fs\.existsSync\(target\)\) \{\n\s*const ok = await vscode\.window\.showWarningMessage\(`\$\{path\.basename\(target\)\} already exists\. Replace it\?`, \{ modal: true \}, 'Replace'\);/);
+  assert.match(index, /showQuickPick\(\[\{ label: 'Copy to clipboard', id: 'copy' \}, \{ label: 'Save to file', id: 'file' \}\], \{ title: 'Export conversation' \}\)/);
+});
