@@ -37,14 +37,14 @@ test('a loading image and one that cannot be shown get Claude Code Plus\'s box: 
   assert.match(rule('.image-missing'), /border: 1px dashed var\(--vscode-input-border, var\(--rule\)\);/);
 });
 
-test('a reply image is drawn at most 640 by 480, and a web image stays a link named by its words with its address on hover', () => {
+test('a reply image is drawn at most 640 by 480, and a web image stays a link named by its words that says on hover it is not loaded', () => {
   const img = rule('.md img.reply-image');
   assert.match(img, /max-width: min\(100%, 640px\);\n\s*max-height: min\(480px, 70vh\);/);
-  assert.match(PAGE, /const a = el\('a', 'image-link', img\.alt \|\| raw\);\n\s*a\.setAttribute\('href', raw\);\n\s*a\.title = raw;/);
+  assert.match(PAGE, /const a = el\('a', 'image-link', img\.alt \|\| raw\);\n\s*a\.setAttribute\('href', raw\);\n\s*a\.title = P\.WEB_IMAGE_TIP;/);
 });
 
 test('a web image is a link from the start and a local one waits without a src, so the page asks for nothing its policy refuses', () => {
-  assert.match(PAGE, /if \(\/\^https\?:\\\/\\\/\/i\.test\(src\)\) return `<a class="image-link" href="\$\{esc\(src\)\}" title="\$\{esc\(src\)\}">\$\{esc\(alt \|\| src\)\}<\/a>`;/);
+  assert.match(PAGE, /if \(\/\^https\?:\\\/\\\/\/i\.test\(src\)\) return `<a class="image-link" href="\$\{esc\(src\)\}" title="\$\{webTip\}">\$\{esc\(alt \|\| src\)\}<\/a>`;/);
   assert.match(PAGE, /return `<img data-src="\$\{esc\(src\)\}" alt="\$\{esc\(alt\)\}">`;/);
   assert.match(PAGE, /const raw = img\.getAttribute\('src'\) \|\| img\.getAttribute\('data-src'\) \|\| '';/);
 });

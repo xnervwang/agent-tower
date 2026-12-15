@@ -417,13 +417,17 @@
         : { pre: 'Message from ', post: '', tip: "Click to open the sender's conversation." });
     return { ...words, name, full: `${words.pre}${name}${words.post}` };
   }
-  /* The title a message from another conversation names its sender by: for a sender known only by Claude Code's name
-     for it (`nameOnly`), the title `titles` (a Map by lower-case `<sourceId>:<sessionId>`) has for its session, as the
-     Claude Code panel names the conversation; else its own title. '' for none. */
+  /* The title a message from another conversation names its sender by, as Claude Code Plus names it: the title
+     `titles` (a Map by lower-case `<sourceId>:<sessionId>`) has for its session now, so a sender renamed since is named
+     as it is called now; else the title the message gives, or for a sender known only by Claude Code's name for it
+     (`nameOnly`, or no session at all, as Claude Code's SendMessage brings one) that name as "@<name>". '' for none. */
   function senderName(s, titles) {
     if (!s) return '';
-    const listed = s.nameOnly && titles && typeof titles.get === 'function' ? titles.get(`${s.sourceId}:${String(s.sessionId || '').toLowerCase()}`) : '';
-    return String(listed || s.title || '').replace(/\s+/g, ' ').trim();
+    const one = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+    const listed = s.sessionId && titles && typeof titles.get === 'function' ? one(titles.get(`${s.sourceId}:${String(s.sessionId).toLowerCase()}`)) : '';
+    if (listed) return listed;
+    const own = one(s.title);
+    return own && (s.nameOnly || !s.sessionId) && !own.startsWith('@') ? `@${own}` : own;
   }
 
   /* The lines of a permission request, as Claude Code lays one out: the question naming the tool, the call on a line
@@ -677,6 +681,8 @@
   /* What Ctrl+O sets every thinking row to, given whether each is open: open while any of them is closed, closed once
      all are open. */
   const thoughtsOpen = (opens) => opens.some((o) => !o);
+  /* The hover of an image a reply names by a web address, which the page does not fetch: a link to open it. */
+  const WEB_IMAGE_TIP = 'Web images are not loaded here. Click to open in the browser.';
   /* The page command `text` names bare ("/model"), of those in `page` that stand in for the agent's (`over`); null for
      anything else, a command with words after it included. */
   function bareOver(text, page) {
@@ -1246,7 +1252,7 @@
   }
 
   return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
-    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine };
+    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP };
 }));
 
 (function () {
@@ -1290,13 +1296,15 @@
      data: image is drawn as it is. */
   if (md) {
     const drawImageToken = md.renderer.rules.image;
+    /* A web address's image is a link to it, and its hover says why, in OpenCode Agent Plus's words. */
+    const webTip = md.utils.escapeHtml(P.WEB_IMAGE_TIP);
     md.renderer.rules.image = (tokens, idx, options, env, self) => {
       const t = tokens[idx];
       const src = t.attrGet('src') || '';
       if (/^data:image\//i.test(src)) return drawImageToken(tokens, idx, options, env, self);
       const alt = self.renderInlineAsText(t.children || [], options, env);
       const esc = md.utils.escapeHtml;
-      if (/^https?:\/\//i.test(src)) return `<a class="image-link" href="${esc(src)}" title="${esc(src)}">${esc(alt || src)}</a>`;
+      if (/^https?:\/\//i.test(src)) return `<a class="image-link" href="${esc(src)}" title="${webTip}">${esc(alt || src)}</a>`;
       return `<img data-src="${esc(src)}" alt="${esc(alt)}">`;
     };
   }
@@ -3992,9 +4000,7 @@
     else { p.name.removeAttribute('href'); p.name.title = 'Sent from another Claude Code session with SendMessage'; }
     markSender(entry.el, s);
   }
-  /* A sender's title; a message Claude Code's SendMessage brought may name none. A sender known only by Claude Code's
-     name for it (`nameOnly`) goes by the title the conversation list has for its session, as the Claude Code panel names
-     the conversation. */
+  /* A sender's title (P.senderName); a message Claude Code's SendMessage brought may name none. */
   const senderTitle = (s) => P.senderName(s, titleBy) || (s && !s.sessionId ? 'another Claude Code session' : '');
   /* Whether another conversation's message shows only its first line (`peerOpen` false, as it first comes), and its ›. */
   function paintPeerFold(entry, toggle) {
@@ -4825,7 +4831,7 @@
       if (kind === 'link') {
         const a = el('a', 'image-link', img.alt || raw);
         a.setAttribute('href', raw);
-        a.title = raw;
+        a.title = P.WEB_IMAGE_TIP;
         img.replaceWith(a);
         continue;
       }
