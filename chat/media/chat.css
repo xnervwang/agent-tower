@@ -2653,8 +2653,8 @@ body:not([data-agent="Codex"]) .msg.user .att-card {
   max-width: min(100%, 14em);
   margin: 0 4px 4px 0;
   padding: 0 7px 0 5px;
-  gap: 4px;
-  font-size: inherit;
+  gap: 3px;
+  font-size: var(--small);
   line-height: 1.5;
   border: 1px solid transparent;
   border-radius: 6px;
