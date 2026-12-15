@@ -7,13 +7,13 @@
  * A conversation host that a window of a newer build asks to hand over while its conversations are busy, with the fake
  * engine of test/fake-host-engine.js, given suspend() or not, in this process on one set of folders for each case:
  *
- *   - its engine leaves its programs to the next host (suspend()): the host hands over at once, while a turn runs or
- *     work is left running; the window's send of the message whose turn runs is answered as sent, once, and the
- *     conversation goes on in the next host, of the newer build;
- *   - a conversation waits for its user's answer inside a turn: the host waits, and hands over once it is answered;
- *   - its engine cannot leave its programs (no suspend()): the host waits while a turn runs or work is left running,
- *     and hands over once that is over;
- *   - a window of a build installed earlier, loaded later, leaves a busy host of the newer build where it is.
+ *   - its engine leaves its programs to the next host (suspend()) and work is left running once the turn is over (a
+ *     timer, a detached command): the host hands over at once, and the conversation goes on in the next host, of the
+ *     newer build, a message sent there running once;
+ *   - a turn runs, or waits for its user's answer, whatever the engine: the host waits, and hands over once the turn
+ *     is over, the window's send answered with the turn's end;
+ *   - its engine cannot leave its programs (no suspend()) and work is left running: the host waits until it is over;
+ *   - a window of a build installed earlier, loaded later, leaves the host of the newer build where it is.
  *
  * The moments are fixed by the checks, not by waiting: a turn is held until the check lets it end (or the engine lets
  * go of it), and whether the host leaves now is its answer to `yield`, decided as it takes the request.
@@ -119,9 +119,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     return { base, d, fake, holds, counts, release, logs, hosts, makeHost, window, starts, askOver, tearDown };
   }
 
-  /* ── An engine that leaves its programs to the next host, a turn running: the host hands over at once ── */
+  /* ── An engine that leaves its programs to the next host, work left running after the turn: at once ── */
   {
-    const k = setUp('keeps-turn', true);
+    const k = setUp('keeps-pending', true);
     try {
       const h1 = k.makeHost('b1', OLD);
       await h1.listen();
@@ -129,27 +129,23 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const c = await w1.createSession(k.base, {});
       await c.history();
       const key = `opencode:${c.id}`;
-      const sending = c.send(HOLD);
-      await until(() => k.holds.length === 1 && h1.busy(key));
+      await c.send('pend');
+      eq(h1.busy(key), true, 'the conversation has a timer left running once its turn is over');
       const w2 = k.window('b2', 200, NEW);
       await w2.listSessions();
       await until(() => h1.exited, 5000);
-      eq([h1.exited === true, k.counts.suspended, k.counts.released], [true, 1, 0],
-        'a window of a build installed later has the host hand over while a turn runs, the engine leaving the turn to the next host');
-      eq(what(await Promise.race([sending, wait(3000).then(() => 'unanswered')])), 'sent',
-        "the window's send of the message whose turn ran across is answered as sent before the host goes: neither dropped nor sent again");
+      eq([h1.exited === true, k.counts.suspended], [true, 1], 'a window of a build installed later has the host hand over while that work is left, the engine suspended');
       const h2 = await until(() => k.hosts.find((h) => h !== h1 && !h.exited && h.instanceId && h.build === 'b2'), 5000);
       eq([!!h2, k.starts.filter((b) => b !== 'b2')], [true, []], 'the next host is of the newer build, and no window started one of the older build');
       const again = await c.send('again');
       const said = k.fake.records.get(c.id).events.filter((e) => e.type === 'userMessage' && e.text === 'again').length;
-      eq([what(again), k.counts.holdSends, said, !!h2 && !!h2.records.get(key)], ['turnEnd', 1, 1, true],
-        'the conversation goes on in the next host: a message sent there runs once, and the one whose turn ran across was not sent again');
+      eq([what(again), said, !!h2 && !!h2.records.get(key)], ['turnEnd', 1, true], 'the conversation goes on in the next host: a message sent there runs once');
     } catch (e) {
-      bad(`a handover while a turn runs: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
+      bad(`a handover with work left running: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
     } finally { await k.tearDown(); }
   }
 
-  /* ── The same engine, work left running in the background: at once ── */
+  /* ── The same engine, a command left running in the background: at once ── */
   {
     const k = setUp('keeps-background', true);
     try {
@@ -158,13 +154,36 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const w1 = k.window('b1', 100, OLD);
       const c = await w1.createSession(k.base, {});
       await c.history();
-      await c.send('pend');
-      eq(h1.busy(`opencode:${c.id}`), true, 'the conversation has work left running once its turn is over');
-      eq(await k.askOver(), { yielding: true }, 'a newer build asks the host to hand over: it hands over now, its engine leaving that work to the next host');
+      await c.send('leave');
+      eq(h1.busy(`opencode:${c.id}`), true, 'the conversation has a detached command left running once its turn is over');
+      eq(await k.askOver(), { yielding: true }, 'a newer build asks the host to hand over: it hands over now, what goes on being the engine\'s suspend()\'s to say');
       await until(() => h1.exited, 5000);
       eq([h1.exited === true, k.counts.suspended], [true, 1], 'and the host is gone, its engine suspended');
     } catch (e) {
-      bad(`a handover with work left running: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
+      bad(`a handover with a command left running: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
+    } finally { await k.tearDown(); }
+  }
+
+  /* ── The same engine, a turn running: the host waits for its end ── */
+  {
+    const k = setUp('keeps-turn', true);
+    try {
+      const h1 = k.makeHost('b1', OLD);
+      await h1.listen();
+      const w1 = k.window('b1', 100, OLD);
+      const c = await w1.createSession(k.base, {});
+      await c.history();
+      const sending = c.send(HOLD);
+      await until(() => k.holds.length === 1 && h1.busy(`opencode:${c.id}`));
+      eq(await k.askOver(), { yielding: false }, 'while a turn runs, a newer build\'s request has the host wait, though its engine could leave the program to the next host');
+      eq([h1.exited || false, k.counts.suspended], [false, 0], 'the host goes on with the turn');
+      k.release();
+      const end = await sending;
+      await until(() => h1.exited, 5000);
+      eq([end && end.type, end && end.reason, k.counts.holdSends, h1.exited === true], ['turnEnd', 'endTurn', 1, true],
+        'the turn ends in this host, the window\'s send answered with its end and sent once, and then the host hands over');
+    } catch (e) {
+      bad(`a handover after a turn: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
     } finally { await k.tearDown(); }
   }
 
@@ -234,7 +253,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await k.tearDown(); }
   }
 
-  /* ── A window of the build installed earlier, loaded later, while the host of the later one is busy ── */
+  /* ── A window of the build installed earlier, loaded later, while the host of the later one has work left running,
+     which a newer build's request would not wait for ── */
   {
     const k = setUp('older-window', true);
     try {
@@ -244,13 +264,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const w2 = k.window('b2', 200, NEW);
       const c = await w2.createSession(k.base, {});
       await c.history();
-      c.send(HOLD);
-      await until(() => k.holds.length === 1 && h2.busy(`opencode:${c.id}`));
+      await c.send('pend');
+      eq(h2.busy(`opencode:${c.id}`), true, 'the host of the later build has a conversation with a timer left running');
       const wo = k.window('b1', 900, OLD);
       await wo.listSessions();
       const refused = await remote.askHost('yield', { d: k.d, params: { build: 'b1', loadedAt: 900, installed: OLD, version: 't' } });
       eq([h2.exited || false, handoff.readClaim(k.d).build, refused && refused.refused, k.counts.suspended], [false, 'b2', 'notNewer', 0],
-        'a window of the build installed earlier, reloaded later, leaves the busy host of the later build where it is and claims nothing');
+        'a window of the build installed earlier, reloaded later, leaves the host of the later build where it is and claims nothing');
     } catch (e) {
       bad(`an older window at a busy host: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
     } finally { await k.tearDown(); }

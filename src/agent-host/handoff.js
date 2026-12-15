@@ -15,11 +15,11 @@
  * when the window loaded or, for the host, when the newest window of its build that has connected loaded (`buildAt`).
  * A window of a newer build than the host's first claims it in run/<host>/build.json ({ build, at, main, installed,
  * version }, `main` the main.js of its copy), then asks the host to `yield`. The host yields once that cuts off
- * nothing: no request is being answered, no message handed to a conversation waits to be taken, no conversation waits
- * inside a turn for its user's answer, and none of an engine that cannot leave its programs to the next host
- * (suspend()) is working, waiting or running something in the background. A turn or background work of an engine that
- * suspends does not hold it: what goes on is that engine's suspend()'s to say, as when the restart command restarts
- * the host. Until then the host goes on and yields at the first such moment. A window that starts a host starts the
+ * nothing: no request is being answered, no message handed to a conversation waits to be taken, no conversation runs
+ * a turn or waits in one for its user's answer, and none of an engine that cannot leave its programs to the next host
+ * (suspend()) has work running in the background. Background work of an engine that suspends does not hold it: what
+ * goes on is that engine's suspend()'s to say, as when the restart command restarts the host. Until then the host goes
+ * on and yields at the first such moment. A window that starts a host starts the
  * claimed build when that is newer than its own and its copy is there, so a window still running an older build
  * starts the newer host too, and the host never moves back.
  *

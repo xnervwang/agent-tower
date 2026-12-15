@@ -367,15 +367,16 @@ function createHost(deps) {
     const e = backend && typeof backend.engine === 'function' ? backend.engine(eid) : null;
     return !!e && typeof e.suspend === 'function';
   };
-  /* Whether handing over to a newer build now would cut off what `rec` does, so that the hand-over waits for it: its
-     engine cannot leave its program to the next host and it is busy, which the restart command asks about first; or
-     it waits inside a turn for its user's answer, which a program left to finish takes as refused once its input
-     closes. A turn or background work of an engine that suspends does not hold it: what goes on is the engine's
-     suspend()'s to say (Claude Code's finishes a running turn and stops the rest), as when the restart command
-     restarts the host. */
+  /* Whether handing over to a newer build now would cut off what `rec` does, so that the hand-over waits for it: a
+     turn runs, or waits in it for its user's answer, whatever the engine; or its engine cannot leave its program to
+     the next host and work it left runs in the background, which the restart command asks about first. A turn waits
+     for its end also where the engine suspends: a Claude Code program left to finish a turn takes a prompt it can no
+     longer answer as refused, and what it writes after the hand-over does not reach the pages of the next host.
+     Background work of an engine that suspends does not hold it: what goes on is the engine's suspend()'s to say, as
+     when the restart command restarts the host. */
   function holdsHandover(rec) {
-    if (!keepsPrograms(rec.engine)) return stateOf(rec) !== 'stopped';
-    return rec.conv.status === 'waiting' && !turnOver(rec.conv);
+    if (!turnOver(rec.conv)) return true;
+    return !keepsPrograms(rec.engine) && stateOf(rec) !== 'stopped';
   }
   function noteState(rec) {
     if (records.get(rec.key) !== rec) return;
