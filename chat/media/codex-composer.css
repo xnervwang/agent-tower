@@ -639,18 +639,23 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   height: 16px;
   background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
 }
-.home-pill .home-x-mark,
+/* A pill's parts are the page's .home-goal-icon, .home-goal-x and .home-goal-word (chat-sidebar.js, which also swaps
+   Goal's icon under the pointer), Plan's named the same way; the round × also in the icon's place under the keys'
+   focus. */
+#homePlan .home-plan-x,
 #homeIde .home-x-mark {
   display: none;
 }
-.home-pill:hover .home-pill-ico,
-.home-pill:focus-visible .home-pill-ico,
+#homeGoal:focus-visible .home-goal-icon,
+#homePlan:hover .home-plan-icon,
+#homePlan:focus-visible .home-plan-icon,
 #homeIde:hover .home-ico,
 #homeIde:focus-visible .home-ico {
   display: none;
 }
-.home-pill:hover .home-x-mark,
-.home-pill:focus-visible .home-x-mark {
+#homeGoal:focus-visible .home-goal-x,
+#homePlan:hover .home-plan-x,
+#homePlan:focus-visible .home-plan-x {
   display: inline-flex;
 }
 #homeIde:hover .home-x-mark,
@@ -664,12 +669,13 @@ body.vscode-high-contrast-light .cx-fa-confirm {
     margin-right: 0;
   }
 }
-.home-pill .home-pill-words {
+#homeGoal .home-goal-word,
+#homePlan .home-plan-word {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 112px;
 }
-#homePlan .home-pill-words {
+#homePlan .home-plan-word {
   max-width: 64px;
 }
 @media (max-width: 472px) {
@@ -678,7 +684,8 @@ body.vscode-high-contrast-light .cx-fa-confirm {
     width: 28px;
     padding: 0;
   }
-  .home-pill .home-pill-words {
+  #homeGoal .home-goal-word,
+  #homePlan .home-plan-word {
     display: none;
   }
 }
@@ -726,18 +733,22 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   align-items: center;
   gap: 4px;
 }
-/* Codex's keyboard badge: in a hover's line of its own words (the @ of "+"), and drawn as a key (/ide). */
-.home-kbd {
+/* Codex's keyboard badge, the page's .home-tip-key (chat-sidebar.js) drawn at Codex's sizes: in a hover's line of its
+   own words (the @ of "+", the model's Ctrl+Shift+M), and drawn as a key (/ide). */
+.home-tip .home-tip-key {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
   min-width: 16px;
+  margin: 0;
   border: 0;
   box-shadow: none;
   font-family: var(--vscode-font-family);
+  white-space: nowrap;
 }
-.home-kbd-tooltip {
+.home-tip .home-tip-key-tooltip {
   height: 18px;
   margin-inline-end: -7px;
   padding: 0 6px;
@@ -746,7 +757,7 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   font-size: 12px;
   line-height: 18px;
 }
-.home-kbd-button {
+.home-tip .home-tip-key-button {
   height: 16px;
   padding: 0 6px;
   border-radius: 8px;
