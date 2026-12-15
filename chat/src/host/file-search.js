@@ -7,7 +7,8 @@
  * Workspace files for the chat page's @ list. vscode.workspace.findFiles runs where the extension runs, which is the
  * remote machine under Remote-SSH. While @ is typed the list is read again only after `ttlMs`; it holds up to
  * `maxFiles` files and leaves out what files.exclude and search.exclude set to true, plus node_modules and .git. The
- * query is matched here. Files git ignores (.gitignore, .git/info/exclude and git's global excludes, as `git check-ignore`
+ * query is matched here: for a Claude Code or OpenCode page as Claude Code's panel matches it (claudeRank), for a
+ * Codex page by rank. Files git ignores (.gitignore, .git/info/exclude and git's global excludes, as `git check-ignore`
  * reads them) are left out too while `ignoreGit()` says so, as Claude Code's panel leaves them out while
  * claudeCode.respectGitIgnore is on; a file git tracks is never ignored. The folders the files are in are listed too
  * (`folder: true`), each once, as Claude Code's and Codex's panels list them.
@@ -132,6 +133,173 @@ function rank(files, query, limit = 50, opened = new Map()) {
   return scored.slice(0, limit).map((x) => x[1]);
 }
 
+/* ---------- Claude Code's order ---------- */
+
+/* What a letter of the query earns where it falls in a path, as Claude Code's file index scores it: a letter matched
+   at all, at a word's start after a separator, at a capital after a small letter, next to the one before, at the
+   path's start; a gap costs GAP_OPEN and GAP a character. At most MAX_LETTERS letters of the query count. */
+const FUZZ = Object.freeze({ LETTER: 16, AFTER_SEPARATOR: 8, CAMEL: 6, ADJACENT: 4, AT_START: 8, GAP_OPEN: 3, GAP: 1, MAX_LETTERS: 64 });
+const NON_ASCII = /[^\0-\x7f]/;
+/* A path's letters without their accents, as the index compares them. */
+const plainLetters = (s) => (NON_ASCII.test(s) ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC') : s);
+const isSeparator = (c) => c === 47 || c === 92 || c === 45 || c === 95 || c === 46 || c === 32;
+function letterBonus(p, at) {
+  if (at === 0) return FUZZ.AT_START;
+  const before = p.charCodeAt(at - 1);
+  if (isSeparator(before)) return FUZZ.AFTER_SEPARATOR;
+  const now = p.charCodeAt(at);
+  return before >= 97 && before <= 122 && now >= 65 && now <= 90 ? FUZZ.CAMEL : 0;
+}
+const bonusOf = (p, places, n) => { let s = 0; for (let i = 0; i < n; i++) s += letterBonus(p, places[i]); return s; };
+const letterMask = (s) => { let m = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i) | 32; if (c >= 97 && c <= 122) m |= 1 << (c - 97); } return m; };
+
+/*
+ * The `limit` best of `paths` for `query`, best first, as Claude Code's file index finds them: every letter of the
+ * query in order in the path, each at its first place after the one before, or, when that leaves gaps and the file's
+ * name holds them all, from the start of its name where that scores higher; scored by the letters (FUZZ) and the more
+ * the shorter the path. Each is { index, score }, `index` the path's place in `paths` and the score its place among
+ * them over their number, a path with "test" in it put 5% further down. The query is matched as typed when it has a capital, else in small letters.
+ */
+function fuzzyFind(paths, query, limit) {
+  if (limit <= 0 || !query) return [];
+  const caseful = query !== query.toLowerCase();
+  const n = Math.min(query.length, FUZZ.MAX_LETTERS);
+  const want = [];
+  let mask = 0;
+  for (let i = 0; i < n; i++) {
+    const c = query.charAt(i);
+    want.push(c);
+    const code = c.charCodeAt(0);
+    if (code >= 97 && code <= 122) mask |= 1 << (code - 97);
+  }
+  const most = n * (FUZZ.LETTER + FUZZ.AFTER_SEPARATOR) + FUZZ.AT_START + 32;
+  const places = new Int32Array(FUZZ.MAX_LETTERS);
+  const fromName = new Int32Array(FUZZ.MAX_LETTERS);
+  const best = [];
+  let least = -Infinity;
+  paths.forEach((p, index) => {
+    const lower = p.toLowerCase();
+    const len = lower.length;
+    let nameAt = 0;
+    let nameMask = 0;
+    for (let c = 0; c < len; c++) {
+      const code = lower.charCodeAt(c);
+      if ((code | 32) >= 97 && (code | 32) <= 122) nameMask |= 1 << ((code | 32) - 97);
+      else if ((code === 47 || code === 92) && c < len - 1) { nameAt = c + 1; nameMask = 0; }
+    }
+    if (len !== p.length) nameAt = 0;
+    if ((letterMask(lower) & mask) !== mask) return;
+    const w = caseful ? p : lower;
+    let at = w.indexOf(want[0]);
+    if (at < 0) return;
+    places[0] = at;
+    let gaps = 0;
+    let close = 0;
+    let last = at;
+    for (let i = 1; i < n; i++) {
+      at = w.indexOf(want[i], last + 1);
+      if (at < 0) return;
+      places[i] = at;
+      const gap = at - last - 1;
+      if (gap === 0) close += FUZZ.ADJACENT; else gaps += FUZZ.GAP_OPEN + gap * FUZZ.GAP;
+      last = at;
+    }
+    let named = -Infinity;
+    if (gaps > 0 && places[0] < nameAt && (nameMask & mask) === mask) {
+      named = 0;
+      let prev = nameAt - 1;
+      for (let i = 0; i < n; i++) {
+        const k = w.indexOf(want[i], prev + 1);
+        if (k < 0) { named = -Infinity; break; }
+        fromName[i] = k;
+        const gap = k - prev - 1;
+        if (i > 0) named += gap === 0 ? FUZZ.ADJACENT : -(FUZZ.GAP_OPEN + gap * FUZZ.GAP);
+        prev = k;
+      }
+    }
+    if (best.length === limit && most + Math.max(close - gaps, named) <= least) return;
+    let score = close - gaps + bonusOf(p, places, n);
+    if (named !== -Infinity) score = Math.max(score, named + bonusOf(p, fromName, n));
+    score += n * FUZZ.LETTER + Math.max(0, 32 - (len >> 2));
+    if (best.length < limit) {
+      best.push({ index, score });
+      if (best.length === limit) { best.sort((a, b) => a.score - b.score); least = best[0].score; }
+    } else if (score > least) {
+      let lo = 0;
+      let hi = best.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (best[mid].score < score) lo = mid + 1; else hi = mid; }
+      best.splice(lo, 0, { index, score });
+      best.shift();
+      least = best[0].score;
+    }
+  });
+  best.sort((a, b) => b.score - a.score);
+  return best.map(({ index }, i) => {
+    const place = i / best.length;
+    return { index, score: paths[index].includes('test') ? Math.min(place * 1.05, 1) : place };
+  });
+}
+
+/* How Claude Code's list ranks a path for the query's last part: 0 for the file of that name (or its name without
+   the extension when the query has none), 1 for the name without the extension when the query has one, else 2. */
+function nameTier(p, query) {
+  const want = plainLetters(String(query).split('\\').join('/').toLowerCase().replace(/^\.?\//, '').replace(/^.*\//, ''));
+  const { base, name } = path.posix.parse(plainLetters(p.toLowerCase()));
+  if (base === want) return 0;
+  if (name !== want) return 2;
+  return want.includes('.') ? 1 : 0;
+}
+/* `list` in the order of the keys `keyOf` gives each (an array of numbers), a stable sort. */
+const sortedBy = (list, keyOf) => list.map((item, i) => ({ item, i, k: keyOf(item) }))
+  .sort((a, b) => { for (let x = 0; x < a.k.length; x++) if (a.k[x] !== b.k[x]) return a.k[x] - b.k[x]; return a.i - b.i; }).map((x) => x.item);
+
+/* The most files Claude Code's list shows for a query, and the most it scores before it orders them by name. */
+const CLAUDE_SHOWN = 100;
+const CLAUDE_SCORED = 1000;
+/* The most files open in the editor that lead the list. */
+const CLAUDE_OPEN = 20;
+
+/*
+ * Files ({ path, rel, folder? }) for a query as Claude Code's panel lists them: with words, the files and folders
+ * fuzzyFind finds in the path relative to the folder the words name before their last "/" (when the list has that
+ * folder; else the whole path), at most CLAUDE_SCORED; when it finds none in a named folder, those whose path holds
+ * the words; then by nameTier, a path with "test" in it half a step down, at most CLAUDE_SHOWN. Without words, the
+ * entries at the top of the folder named (or of the project), by name. Before them come the files open in the editor
+ * (`opened`, path -> place, 0 for the one in front) whose name starts with the words, at most CLAUDE_OPEN, in their
+ * place; all of it in nameTier order. A folder's path counts with a "/" at its end.
+ */
+function claudeRank(files, query, opened = new Map()) {
+  const entry = new Map();
+  const paths = [];
+  for (const f of files) {
+    const p = `${f.rel}${f.folder ? '/' : ''}`;
+    if (!entry.has(p)) { entry.set(p, f); paths.push(p); }
+  }
+  const words = String(query || '').split('\\').join('/').toLowerCase().replace(/^\.?\//, '');
+  const typedDir = words.slice(0, words.lastIndexOf('/') + 1);
+  let root = '';
+  let scope = paths;
+  if (typedDir) {
+    const dir = paths.find((p) => p.toLowerCase() === typedDir) || paths.find((p) => p.endsWith('/') && plainLetters(p.toLowerCase()) === plainLetters(typedDir));
+    const inside = dir ? paths.filter((p) => p.startsWith(dir)) : [];
+    if (inside.length) { root = dir; scope = inside; }
+  }
+  const rest = plainLetters(words.slice(root ? typedDir.length : 0));
+  let found;
+  if (!rest) found = scope.filter((p) => !p.slice(root.length, -1).includes('/')).sort().slice(0, CLAUDE_SHOWN);
+  else {
+    const hits = fuzzyFind(scope.map((p) => plainLetters(p.slice(root.length))), rest, CLAUDE_SCORED)
+      .sort((a, b) => a.score - b.score).map((x) => scope[x.index]);
+    const got = hits.length || !root ? hits : paths.filter((p) => plainLetters(p.toLowerCase()).includes(plainLetters(words)));
+    found = sortedBy(got, (p) => { const t = nameTier(p, words); return [t < 2 && p.includes('test') ? t + 0.5 : t]; }).slice(0, CLAUDE_SHOWN);
+  }
+  const lead = plainLetters(String(query || '').toLowerCase());
+  const open = sortedBy(paths.filter((p) => opened.has(entry.get(p).path) && !entry.get(p).folder
+    && plainLetters(path.posix.basename(p).toLowerCase()).startsWith(lead)), (p) => [opened.get(entry.get(p).path)]).slice(0, CLAUDE_OPEN);
+  const out = [...new Set([...open, ...found])];
+  return sortedBy(out, (p) => [nameTier(p, lead)]).map((p) => entry.get(p));
+}
+
 /* `current()` optional: the file editor the user was last in, which VS Code's activeTextEditor no longer is once the
    chat tab has the focus. `ignoreGit()` optional: whether files git ignores are left out (true when not given). */
 function createFileSearch({ vscode, current = null, ignoreGit = () => true, now = Date.now, maxFiles = MAX_FILES, ttlMs = TTL_MS, git = {} }) {
@@ -175,17 +343,19 @@ function createFileSearch({ vscode, current = null, ignoreGit = () => true, now 
     return loading;
   }
   return {
-    /* [{ path, rel, name, folder? }] for the query, at most `limit`. */
-    async search(query, limit = 50) {
+    /* [{ path, rel, name, folder? }] for the query, at most `limit`; with `order` 'claude' as Claude Code's panel
+       lists them (claudeRank), else as rank orders them. */
+    async search(query, limit = 50, { order = '' } = {}) {
       const files = await list();
       const opened = openFiles();
       const listed = new Set(files.map((f) => f.path));
       const more = [...opened.keys()].filter((p) => !listed.has(p)).map((p) => ({ path: p, rel: relOf(p) }));
-      return rank(more.length ? files.concat(more) : files, query, limit, opened)
+      const all = more.length ? files.concat(more) : files;
+      return (order === 'claude' ? claudeRank(all, query, opened) : rank(all, query, limit, opened))
         .map((f) => ({ path: f.path, rel: f.rel, name: path.basename(f.path), ...(f.folder ? { folder: true } : {}) }));
     },
     clear() { cache = null; },
   };
 }
 
-module.exports = { createFileSearch, rank, excludeGlob, gitIgnored, withoutIgnored, foldersOf, MAX_FILES };
+module.exports = { createFileSearch, rank, claudeRank, fuzzyFind, nameTier, excludeGlob, gitIgnored, withoutIgnored, foldersOf, MAX_FILES };

@@ -10,7 +10,8 @@
  *                  the best of its names; Codex's home page (codex-home.js) and a Codex conversation's page
  *                  (composer.js) both use them
  *   Claude Code    claudeMenu filters and orders sections of commands as the command menu of Claude Code's panel does
- *                  in its new look; the pages of Claude Code's and OpenCode's conversations use it (composer.js)
+ *                  in its new look; the pages of Claude Code's and OpenCode's conversations use it (composer.js), and
+ *                  matchIn to mark the words typed in the rows of their / and @ lists
  *
  * No DOM, so the tests can require it. The pages load it as window.SlashMatch.
  */
@@ -428,5 +429,52 @@
     return q ? withoutNearMisses(claudeOrder(given, q), q) : given;
   }
 
-  return { codexMatcher, codexScore, CODEX_IDS, grade, claudeGood, claudeMenu };
+  /*
+   * Where Claude Code's panel marks the words typed in a row's text: the places in `text` of the letters of `typed`
+   * (already in small letters), in order. A run where the text holds the words as they are; failing that, with `apart`
+   * (the @ list's file names), each letter at its first place after the one before; else none. None when any letter is
+   * missing, or when the text changes length in small letters. With a letter outside ASCII in either, the letters are
+   * compared with their accents taken off, and a mark covers the whole character a letter came from.
+   */
+  const ACCENTS = /[\u0300-\u036f]/;
+  function letterMap(s) {
+    let letters = '';
+    const from = [];
+    for (let i = 0; i < s.length; i++) {
+      for (const c of s.charAt(i).normalize('NFD').toLowerCase()) {
+        if (ACCENTS.test(c)) continue;
+        letters += c;
+        for (let k = 0; k < c.length; k++) from.push(i);
+      }
+    }
+    return { letters, from };
+  }
+  function placesIn(text, typed, apart) {
+    const lower = text.toLowerCase();
+    if (!typed || lower.length !== text.length) return [];
+    const at = lower.indexOf(typed);
+    if (at >= 0) return Array.from({ length: typed.length }, (_, k) => at + k);
+    const out = [];
+    for (let i = 0; apart && i < typed.length; i++) {
+      const k = lower.indexOf(typed.charAt(i), (out.length ? out[out.length - 1] : -1) + 1);
+      if (k < 0) return [];
+      out.push(k);
+    }
+    return out;
+  }
+  function matchIn(text, typed, apart = false) {
+    const t = String(text || '');
+    const q = String(typed || '');
+    if (!q || !/[^\0-\x7f]/.test(t + q)) return placesIn(t, q, apart);
+    const { letters, from } = letterMap(t);
+    const out = new Set();
+    for (const i of placesIn(letters, letterMap(q).letters, apart)) {
+      const start = from[i] !== undefined ? from[i] : 0;
+      const end = Math.max(start + 1, from[i + 1] !== undefined ? from[i + 1] : t.length);
+      for (let k = start; k < end; k++) out.add(k);
+    }
+    return [...out];
+  }
+
+  return { codexMatcher, codexScore, CODEX_IDS, grade, claudeGood, claudeMenu, matchIn };
 }));

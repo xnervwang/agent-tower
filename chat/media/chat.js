@@ -9919,14 +9919,29 @@
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null });
 
   /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches: where they stand
-     together in it. */
-  function matchName(lead, name, query, cls = 'menu-name') {
+     together in it; on a Claude Code or OpenCode page as its panel marks them (C.matchIn), for a file (`apart`) letter
+     by letter in order when they do not stand together. */
+  function matchName(lead, name, query, cls = 'menu-name', apart = false) {
     const box = el('span', cls);
     const n = String(name || '');
     const q = String(query || '').toLowerCase();
-    const at = q ? n.toLowerCase().indexOf(q) : -1;
-    if (at < 0) { box.textContent = `${lead}${n}`; return box; }
-    box.append(`${lead}${n.slice(0, at)}`, el('b', 'menu-match', n.slice(at, at + q.length)), n.slice(at + q.length));
+    if (AGENT === 'Codex') {
+      const at = q ? n.toLowerCase().indexOf(q) : -1;
+      if (at < 0) { box.textContent = `${lead}${n}`; return box; }
+      box.append(`${lead}${n.slice(0, at)}`, el('b', 'menu-match', n.slice(at, at + q.length)), n.slice(at + q.length));
+      return box;
+    }
+    const at = C.matchIn(n, q, apart);
+    if (!at.length) { box.textContent = `${lead}${n}`; return box; }
+    let from = 0;
+    for (let i = 0; i < at.length;) {
+      let j = i;
+      while (j + 1 < at.length && at[j + 1] === at[j] + 1) j += 1;
+      box.append(`${i ? '' : lead}${n.slice(from, at[i])}`, el('b', 'menu-match', n.slice(at[i], at[j] + 1)));
+      from = at[j] + 1;
+      i = j + 1;
+    }
+    box.append(n.slice(from));
     return box;
   }
   /* A slash command's description, with the words typed in bold where they stand in it when its name does not hold
@@ -9999,10 +10014,12 @@
         if (CH) CH.slashRow(it, row);
       } else {
         /* A file or folder by its name, then the folder it is in ("expenses/"), as Claude Code's panel lists them; none
-           for one at the top of the folder. */
+           for one at the top of the folder. Its name marks the words typed after the last /, \ or : letter by
+           letter, as the panel marks them. */
         const rel = String(it.rel || '');
         const dir = rel.slice(0, Math.max(rel.lastIndexOf('/'), rel.lastIndexOf('\\')) + 1);
-        row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', dir));
+        const typed = String(menu.token.query || '').replace(/^.*[/\\:]/, '');
+        row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, typed, 'menu-name', true), el('span', 'menu-desc', dir));
       }
       rows.push(row);
     });
@@ -10083,7 +10100,8 @@
       else { menu.token = at; menu.loading = true; if (CX) menu.items = CX.atItems(at.query, menu.files || null); }
       clearTimeout(fileTimer);
       const seq = ++fileSeq;
-      fileTimer = setTimeout(() => api.postMessage({ type: 'findFiles', query: at.query, seq }), 120);
+      /* A Claude Code or OpenCode page lists the files in Claude Code's panel's order (file-search.js claudeRank). */
+      fileTimer = setTimeout(() => api.postMessage({ type: 'findFiles', query: at.query, seq, ...(AGENT !== 'Codex' ? { order: 'claude' } : {}) }), 120);
       renderMenu();
       return;
     }

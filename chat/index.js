@@ -1051,7 +1051,7 @@ function start(context, log, gate, channel, core) {
       reloadHistory: async () => { conv.saved = historyFor(await conv.reload()); return conv.saved.events; },
       model: conv.model || infoOf(conv.modelName),
       modelInfo: (providerId, modelId) => models.cached(providerId ? `${providerId}/${modelId}` : modelId) || models.cached(modelId),
-      findFiles: (vscode.workspace.workspaceFolders || []).some((f) => f.uri.scheme === 'file') ? (query) => files.search(query) : undefined,
+      findFiles: (vscode.workspace.workspaceFolders || []).some((f) => f.uri.scheme === 'file') ? (query, how) => files.search(query, undefined, how) : undefined,
       /* folderPaths is defined further down this function; a drop comes only once the page has loaded. */
       addFiles: (paths) => mentions.refsOfFiles(paths.map((p) => vscode.Uri.file(p).fsPath), { folders: folderPaths() }),
       selection,
