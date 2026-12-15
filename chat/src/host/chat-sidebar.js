@@ -97,7 +97,7 @@ const embeddedStyle = () => {
 /* The most files the home page holds for its message. */
 const MAX_PICKED = 50;
 /* The home page's asks that go to deps.ask. */
-const ASKS = Object.freeze(['homePlugins', 'homeFiles', 'homeIde', 'homeSound', 'homeCopy', 'homeFeedback', 'homeMcp', 'homeStatus', 'homeInit', 'homeSpeeds', 'homeSpeed', 'homeSignIn', 'homeMcpReauth', 'codexMcpReconnect']);
+const ASKS = Object.freeze(['homePlugins', 'homeFiles', 'homeIde', 'homeSound', 'homeCopy', 'homeFeedback', 'homeMcp', 'homeStatus', 'homeInit', 'homeSignIn', 'homeMcpReauth', 'codexMcpReconnect', 'homeSpeeds', 'homeSpeed']);
 /* The Learn more of Codex's Share feedback dialog: how OpenAI uses the feedback it gets. */
 const FEEDBACK_LEARN = 'https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance';
 /* How many of the conversations active last the home page lists. */
