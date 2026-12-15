@@ -112,9 +112,14 @@ test("an empty page of every agent lists three of the latest conversations in pl
   assert.match(CSS, /\n#welcome\.has-recent > p \{\n\s*display: none;\n\}/);
 });
 
-test('a message waiting in the queue on a Claude Code or OpenCode page is a shade darker, its fill over the page, and says Queued level with its first line', () => {
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\):not\(\.vscode-high-contrast\):not\(\[data-off~="userMessageEdge"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer, \.supervisor\) \{\n\s*--own-bg: color-mix\(in srgb, var\(--own\) 18%, var\(--page-bg\)\);\n\}/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer\) > \.queued-state \{\n\s*top: 8px;\n\s*right: 12px;\n\s*line-height: 18px;\n\}/);
+test("a message waiting in the queue on every agent's page, Codex's own queue too, is a shade darker, its fill over the page, and says Queued level with its first line", () => {
+  assert.match(CSS, /\nbody:not\(\.vscode-high-contrast\):not\(\[data-off~="userMessageEdge"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer, \.supervisor\) \{\n\s*--own-bg: color-mix\(in srgb, var\(--own\) 18%, var\(--page-bg\)\);\n\}/);
+  assert.match(CSS, /\nbody\.vscode-light:not\(\[data-off~="userMessageEdge"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer, \.supervisor\) \{\n\s*--own-bg: color-mix\(in srgb, var\(--own\) 12%, var\(--page-bg\)\);\n\}/);
+  assert.match(CSS, /\nbody #queued \.msg\.user\.queued-msg:not\(\.peer\) > \.queued-state \{\n\s*top: 8px;\n\s*right: 12px;\n\s*line-height: 18px;\n\}/);
+  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*#queued/, 'not only for the other pages');
+  /* Codex's queue is drawn in the same place and the same boxes, Queued beside the box as on the other pages. */
+  assert.match(PAGE, /const row = el\('div', 'msg user queued-msg'\);\n\s*row\.dataset\.queue = it\.id;/);
+  assert.match(PAGE, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/);
 });
 
 test("a running call on a Claude Code or OpenCode page has no word, Run in background is link-coloured words at the row's end, and on a Claude Code page the dot is orange", () => {

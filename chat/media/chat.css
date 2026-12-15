@@ -3315,16 +3315,16 @@ body[data-agent="Codex"] #outline {
   white-space: nowrap;
   user-select: none;
 }
-/* On a Claude Code or OpenCode page, as the Claude Code panel draws a message its program has not taken up yet: the
-   fill of your messages mixed into the page's background rather than the message box's, a shade darker than once it is
-   taken up, and Queued level with the message's first line. */
-body:not([data-agent="Codex"]):not(.vscode-high-contrast):not([data-off~="userMessageEdge"]) #queued .msg.user.queued-msg:not(.peer, .supervisor) {
+/* On every agent's page, Codex's own queue included, as the Claude Code panel draws a message its program has not taken
+   up yet: the fill of your messages mixed into the page's background rather than the message box's, a shade darker
+   than once it is taken up, and Queued level with the message's first line. */
+body:not(.vscode-high-contrast):not([data-off~="userMessageEdge"]) #queued .msg.user.queued-msg:not(.peer, .supervisor) {
   --own-bg: color-mix(in srgb, var(--own) 18%, var(--page-bg));
 }
-body.vscode-light:not([data-agent="Codex"]):not([data-off~="userMessageEdge"]) #queued .msg.user.queued-msg:not(.peer, .supervisor) {
+body.vscode-light:not([data-off~="userMessageEdge"]) #queued .msg.user.queued-msg:not(.peer, .supervisor) {
   --own-bg: color-mix(in srgb, var(--own) 12%, var(--page-bg));
 }
-body:not([data-agent="Codex"]) #queued .msg.user.queued-msg:not(.peer) > .queued-state {
+body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
   top: 8px;
   right: 12px;
   line-height: 18px;
