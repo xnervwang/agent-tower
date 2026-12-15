@@ -454,9 +454,9 @@
   /* The commands whose rows open a list of their own (›), as Codex's composer has Branch chat and MCP. */
   const SUBMENUS = Object.freeze({ fork: 'Branch chat', mcp: 'MCP' });
   /* The rows of the slash menu Codex's own panel names by their title rather than by their command; the others keep
-     their /command. */
+     their /command. The speeds' rows are titled by their names, Fast and Ultrafast. */
   const SLASH_TITLES = Object.freeze({ fork: 'Branch chat', compact: 'Compact', feedback: 'Feedback', goal: 'Goal', ide: 'IDE context', init: 'Init',
-    mcp: 'MCP', plan: 'Plan mode', status: 'Status' });
+    mcp: 'MCP', plan: 'Plan mode', status: 'Status', persistent: 'Persistent mode', approve: 'Approve', memories: 'Memories', fast: 'Fast', ultrafast: 'Ultrafast' });
   const slashTitle = (it) => (it && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_TITLES, it.name) ? SLASH_TITLES[it.name] : '');
 
   /*

@@ -91,7 +91,7 @@ test('Feedback: the dialog\'s kinds, and the report sent with no conversation on
   assert.deepEqual(await h.c.homeAsk({ type: 'homeFeedback', classification: 'bug', reason: '  ' }), { type: 'homeFeedbackDone', ok: false, error: 'Share the details: Codex sends no feedback without them.' });
   assert.equal(h.asked.length, 0, 'nothing asked without the details');
   const r = await h.c.homeAsk({ type: 'homeFeedback', classification: 'bug', reason: 'The totals are off.', includeLogs: true });
-  assert.deepEqual(r, { type: 'homeFeedbackDone', ok: true, said: 'Feedback sent to OpenAI. Its ID is thread-made-up-1.' });
+  assert.deepEqual(r, { type: 'homeFeedbackDone', ok: true, feedbackId: 'thread-made-up-1' }, 'the dialog turns into the Feedback submitted box with the report\'s ID');
   assert.equal(h.asked[0][0], 'Send this feedback to OpenAI?');
   assert.match(h.asked[0][1].detail, /your report and Codex's diagnostic logs to OpenAI/);
   assert.deepEqual(h.sent, [{ cwd: h.folder, classification: 'bug', reason: 'The totals are off.', includeLogs: true }], 'no conversation goes with it');

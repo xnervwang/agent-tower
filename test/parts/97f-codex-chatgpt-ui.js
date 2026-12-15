@@ -111,11 +111,47 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => lastOf('codexSpeeds').selected === 'fast', 'the Speed row');
       eq(sent('config/batchWrite').pop().edits[0].value, 'fast', 'a Speed row sets its speed');
 
+      const asks = asked.length;
       await composer.run('persistent');
+      eq([lastOf('codexPersistentModels') && lastOf('codexPersistentModels').models, conv.getModel().replace(/^codex\//, ''), asked.length - asks],
+        [[{ model: 'gpt-next', name: 'GPT Next' }], 'gpt-test', 0],
+        '/persistent on a model without the persistent effort lists the one that has it for the page, even alone, and asks nothing in VS Code');
+      composer.onMessage({ type: 'codexUsePersistent', model: 'gpt-next' });
+      await until(() => (conv.options().find((o) => o.id === 'effort') || {}).value === 'persistent', 'the model picked in the list');
       eq([conv.getModel().replace(/^codex\//, ''), (conv.options().find((o) => o.id === 'effort') || {}).value], ['gpt-next', 'persistent'],
-        '/persistent puts the conversation on the only model with the persistent effort, on that effort');
+        'the model picked puts the conversation on it, on the persistent effort');
+      eq(page.filter((m) => m.type === 'note' && /Persistent mode is on/.test(m.text)), [], 'and nothing is said once it is on');
       await until(() => lastOf('codexUpgrade') && lastOf('codexUpgrade').upgrade === null, 'the banner read again for the new model');
       eq(lastOf('codexUpgrade').upgrade, null, 'and a model with no replacement has no banner');
+      await until(() => composer.pageCommands().some((c) => c.name === 'persistent'), 'Persistent mode read again for the new model');
+      const lists = page.filter((m) => m.type === 'codexPersistentModels').length;
+      await composer.run('persistent');
+      eq(page.filter((m) => m.type === 'codexPersistentModels').length, lists, '/persistent on a model with the persistent effort puts it on straight away, with no list');
+    });
+
+    await section('the retiring model\'s banner dismissed on one Codex page is not shown on another', async () => {
+      const kept = new Map();
+      const memo = { get: (k, d) => (kept.has(k) ? kept.get(k) : d), update: async (k, v) => { kept.set(k, v); } };
+      const other = await engine.createSession('/w');
+      try {
+        const said = (list) => (type) => [...list].reverse().find((m) => m.type === type);
+        const first = [];
+        const a = composerPart.createCodexComposer({ conversation: other, engine: () => engine, post: (m) => first.push(m), vscode, memo });
+        a.onMessage({ type: 'codexReady' });
+        await until(() => said(first)('codexUpgrade') !== undefined, 'the first page\'s banner');
+        const up = said(first)('codexUpgrade').upgrade;
+        eq(up && up.model, 'gpt-test', 'a conversation on the retiring model has the banner');
+        a.onMessage({ type: 'codexUpgradeDecided', model: up.model, replacement: up.replacement.model });
+        await until(() => Array.isArray(kept.get(composerPart.UPGRADE_KEY)), 'the decision kept');
+        eq(kept.get(composerPart.UPGRADE_KEY), ['gpt-test>gpt-next'], 'its × is kept in the extension\'s global state, for the pair of models');
+        const second = [];
+        const b = composerPart.createCodexComposer({ conversation: other, engine: () => engine, post: (m) => second.push(m), vscode, memo });
+        b.onMessage({ type: 'codexReady' });
+        await until(() => said(second)('codexUpgrade') !== undefined, 'the second page\'s banner');
+        eq(said(second)('codexUpgrade').upgrade, null, 'another page of a conversation on that model gets no banner');
+        a.dispose();
+        b.dispose();
+      } finally { try { other.dispose(); } catch (_) { /* gone */ } }
     });
 
     await section('Usage & billing in the Codex Settings tab', async () => {

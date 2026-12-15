@@ -107,18 +107,18 @@ test('/status writes Session/Chat, Context and each window with what is left and
       { section: 'gpt-spark limit:', label: '2 days usage limit', usedPercent: 3, remainingPercent: 97, resetsAt: 0 },
     ],
   }, now);
-  assert.deepEqual(rows.map((r) => [r.kind, r.label, r.value || '', r.detail || '']), [
+  assert.deepEqual(rows.map((r) => [r.kind, r.label, r.value || '', (r.detail || '').replace(/\s/g, ' ')]), [
     ['text', 'Session/Chat:', 'thread-1', ''],
     ['text', 'Context:', '94% left', '(15,660 used / 258K)'],
-    ['bar', '5 hour limit:', '58% left', 'resets 14:30'],
-    ['bar', 'Weekly limit:', '93% left', 'resets 08:05 on Dec 19'],
+    ['bar', '5 hour limit:', '58% left', 'resets 2:30 PM'],
+    ['bar', 'Weekly limit:', '93% left', 'resets Dec 19'],
     ['section', 'gpt-spark limit:', '', ''],
     ['bar', '2 days usage limit:', '97% left', 'reset time unavailable'],
   ]);
   const none = CX.statusRows({ sessionId: 's', threadIds: ['a', 'b', 'c', 'd'], context: null, limits: [], why: 'Codex reads rate limits only for a ChatGPT sign-in' }, now);
-  assert.deepEqual(none.map((r) => [r.label, r.value, r.title || '']), [['Session:', 's', ''], ['Chats:', 'a, b, c +1', ''],
+  assert.deepEqual(none.map((r) => [r.label, r.value || r.ids, r.title || '']), [['Session:', 's', ''], ['Chats:', ['a', 'b', 'c', 'd'], ''],
     ['Rate limit:', 'Unavailable', 'Codex reads rate limits only for a ChatGPT sign-in']], 'Session and Chats apart with subagents; no limits says why on hover');
-  assert.equal(CX.kfmt(1050000), '1.05M');
+  assert.equal(CX.kfmt(1050000), '1,050K');
 });
 
 test('the Share feedback dialog can be sent once a kind is picked and its details are given', () => {
@@ -179,16 +179,17 @@ test('Persistent is named as Codex names it, and a retiring model\'s banner says
   const now = new Date(2026, 11, 13).getTime();
   const u = { modelName: 'GPT Test', retirementAt: null, hasRetired: false };
   assert.equal(CX.upgradeTitle(u, now), 'GPT Test is retiring');
-  assert.equal(CX.upgradeTitle({ ...u, retirementAt: new Date(2027, 0, 12).getTime() }, now), 'GPT Test retires on January 12, 2027');
+  assert.equal(CX.upgradeTitle({ ...u, retirementAt: new Date(2027, 0, 12).getTime() }, now), 'GPT Test retires on January 12');
   assert.equal(CX.upgradeTitle({ ...u, retirementAt: now - 1 }, now), 'GPT Test was retired');
   assert.equal(CX.upgradeTitle({ ...u, hasRetired: true }, now), 'GPT Test was retired');
 });
 
-test('a suggestion card says Connect, Install or Enable, then Continue as Codex\'s does', () => {
+test('a suggestion card is titled by the tool, says Connect or Enable, then Continue as Codex\'s does', () => {
   assert.deepEqual(CX.suggestionWords({ kind: 'connector', action: 'install', name: 'Linear' }),
-    { open: 'Connect', after: "Click Continue when you're done connecting Linear", title: 'Codex suggests connecting Linear' });
-  assert.equal(CX.suggestionWords({ kind: 'plugin', action: 'install', name: 'Figma' }).after, "Click Continue when you're done installing the Figma plugin");
-  assert.equal(CX.suggestionWords({ kind: 'plugin', action: 'enable', name: 'Figma' }).open, 'Enable');
+    { open: 'Connect', after: "Click Continue when you're done connecting Linear", title: 'Linear' });
+  assert.deepEqual(CX.suggestionWords({ kind: 'plugin', action: 'install', name: 'Figma' }),
+    { open: 'Connect', after: "Click Continue when you're done installing the Figma plugin", title: 'Figma' }, 'a plugin to install says Connect too');
+  assert.deepEqual(CX.suggestionWords({ kind: 'plugin', action: 'enable', name: 'Figma' }), { open: 'Enable', after: '', title: 'Figma' });
 });
 
 test('chat.js gives the part the Speed rows, the effort names and the suggestion card', () => {

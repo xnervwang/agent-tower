@@ -106,6 +106,48 @@
 .cx-status-fill.low {
   background: var(--vscode-editorWarning-foreground, var(--vscode-progressBar-background));
 }
+.cx-status-gap {
+  grid-column: 1 / -1;
+  height: 12px;
+}
+/* A conversation's subagents one under the other, the first five, then +N, which lists the others and folds them
+   away again. */
+.cx-status-ids {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.cx-status-idlist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.cx-status-idlist.many {
+  flex: 1 1 auto;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.cx-status-id {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+.cx-status-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.cx-status-more .codicon {
+  font-size: 10px;
+  transition: transform 0.2s;
+}
+.cx-status-more.open .codicon {
+  transform: rotate(90deg);
+}
 .cx-status-error {
   color: var(--vscode-errorForeground);
 }
@@ -390,7 +432,134 @@
   opacity: 0.4;
   cursor: default;
 }
+/* The box the dialog turns into once the report went, as Codex's Feedback submitted box: a check and the title, what
+   to do if the problem persists with its links, the report's ID with its copy button, and Dismiss. */
+.cx-fb-done-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 28px;
+}
+.cx-fb-done-mark {
+  display: inline-flex;
+  color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+}
+.cx-fb-done-text {
+  margin: 12px 0;
+  line-height: 1.5;
+}
+.cx-fb-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, transparent));
+  border-radius: 4px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+}
+.cx-fb-id-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+}
+.cx-fb-id-label {
+  color: var(--vscode-descriptionForeground);
+}
+.cx-fb-id-value {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-fb-copy {
+  display: inline-flex;
+  flex: none;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.cx-fb-copy:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.cx-fb-done .cx-fb-foot {
+  margin-top: 16px;
+}
+
 /* ---- Share feedback dialog: end ---- */
+
+/* The Chat memories box of /memories, built over the feedback dialog's box: an icon by the title and what the switches
+   apply to, then each switch with its words, and Done. */
+.cx-mem-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cx-mem-head > .codicon {
+  margin-top: 3px;
+}
+.cx-mem-sub {
+  margin-top: 2px;
+  color: var(--muted);
+}
+.cx-mem-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 18px 0;
+}
+.cx-mem-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cx-mem-words {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cx-mem-desc {
+  color: var(--muted);
+  font-size: 0.92em;
+}
+.cx-switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: var(--vscode-input-border, var(--rule));
+  cursor: pointer;
+}
+.cx-switch.on {
+  background: var(--vscode-button-background);
+}
+.cx-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cx-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--vscode-button-foreground, var(--vscode-foreground));
+  transition: left 0.15s;
+}
+.cx-switch.on .cx-switch-thumb {
+  left: 16px;
+}
+.cx-mem .cx-fb-foot button {
+  padding: 4px 14px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
 
 /* A retiring model's banner over the message box, as Codex's composer draws it: what is retiring, what the
    conversation will switch to, Switch now and dismiss. In a row while the banner is 434 pixels wide or more; in a
@@ -425,7 +594,7 @@
   justify-content: center;
   width: 32px;
   min-height: 32px;
-  color: var(--vscode-textLink-foreground);
+  color: var(--vscode-editorWarning-foreground);
 }
 .cx-upgrade-text {
   flex: 1 1 auto;
@@ -558,8 +727,55 @@
   font: inherit;
   cursor: pointer;
 }
-.cx-nudge.settled .cx-nudge-text {
+.cx-nudge-text a.cx-link {
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Approve for me's key, as Codex's button shows ⏎. */
+.cx-key {
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  font: inherit;
+  font-size: 0.85em;
+}
+/* The row of a reply Codex holds back for a safety check: its Dismiss opens This time and Don’t show again. */
+.cx-buffering .cx-nudge-head .codicon {
   color: var(--muted);
+}
+.cx-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.cx-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cx-pop-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 30;
+  min-width: 160px;
+  padding: 4px;
+  border: 1px solid var(--vscode-menu-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+}
+.cx-pop-menu .menu-item {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* The banner of a turn Codex stopped for a safety reason, over the message box as Codex's panel draws it: an icon,
@@ -605,8 +821,58 @@
   font: inherit;
   cursor: pointer;
 }
+.cx-stop-x {
+  align-self: center;
+}
 .cx-in-banner {
   display: none;
+}
+
+/* The usage banner Codex's backend gives, over the message box as Codex's composer draws it: an icon, its title and
+   words with their links, its buttons and × at the right. */
+.cx-upsell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+.cx-upsell > .codicon {
+  flex: none;
+  color: var(--muted);
+}
+.cx-upsell-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.cx-upsell-title {
+  font-weight: 600;
+}
+.cx-upsell-desc {
+  color: var(--muted);
+}
+.cx-upsell a.cx-link {
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cx-upsell-acts {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cx-upsell-acts button:not(.cx-icon-btn) {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* /approve's list: Codex's words above it, then each denied action over why it was denied. */
@@ -630,6 +896,11 @@
 .menu-item.approve .menu-desc {
   max-width: 100%;
   white-space: normal;
+}
+/* While one is being approved, every row waits. */
+.menu-item.approve.disabled {
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 /* Worked for: the line a turn's rows of automatic review fold into, as Codex's panel draws it: the time, a chevron,
