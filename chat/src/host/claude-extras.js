@@ -148,13 +148,16 @@ const plainOf = (v, max) => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
   try { const s = JSON.stringify(v); return s.length <= max ? JSON.parse(s) : undefined; } catch (_) { return undefined; }
 };
-/* An error as the page gets it: its message, its code, a plugin write's `failure`, and a settings edit's `detail` (the
-   program's own words) and `result` (a hook edit's refusal, naming the settings file). */
+/* An error as the page gets it: its message, its code, a plugin write's `failure`, a settings edit's `detail` (the
+   program's own words) and `result` (a hook edit's refusal, naming the settings file), and a plugin options save's
+   `refused` ({ option, message }: which option the program refused, and why). */
 const errorFor = (e) => {
   const failure = plainOf(e && e.failure, RESULT_MAX);
   const result = plainOf(e && e.result, RESULT_MAX);
+  const refused = plainOf(e && e.refused, MAX_ERROR);
   return { message: messageOf(e), code: typeof (e && e.code) === 'string' ? e.code : '',
-    ...(failure ? { failure } : {}), ...(typeof (e && e.detail) === 'string' && e.detail ? { detail: e.detail.slice(0, MAX_ERROR) } : {}), ...(result ? { result } : {}) };
+    ...(failure ? { failure } : {}), ...(typeof (e && e.detail) === 'string' && e.detail ? { detail: e.detail.slice(0, MAX_ERROR) } : {}), ...(result ? { result } : {}),
+    ...(refused ? { refused } : {}) };
 };
 /* The files a hook edit's refusal may open: a settings file of Claude Code's. */
 const SETTINGS_FILE = /^settings(\.local)?\.json$/;

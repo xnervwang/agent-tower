@@ -387,13 +387,16 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const engine = {
       updatePlugin: async (o) => { calls.push(['updatePlugin', o.id, o.scope]); return { needsRestart: true }; },
       pluginOptions: async (o) => { calls.push(['pluginOptions', o.id]); return { options: [] }; },
-      savePluginOptions: async (o) => { calls.push(['savePluginOptions', o.id, o.values]); return { saved: ['k'], needsRestart: true }; },
+      savePluginOptions: async (o) => { calls.push(['savePluginOptions', o.id, o.values]); if (o.values.port) throw Object.assign(new Error('not saved'), { refused: { option: 'port', message: 'Not a number' } }); return { saved: ['k'], needsRestart: true }; },
     };
     const h = hostOf({ engine });
     for (const m of [{ kind: 'pluginUpdate', id: 'p@m', scope: 'managed' }, { kind: 'pluginUpdate', id: 'p@m', scope: 'nope' }, { kind: 'pluginOptions', id: 'p@m' },
       { kind: 'pluginOptionsSave', id: 'p@m', values: { k: 'v' } }]) h.x.onMessage({ type: 'claudeOp', seq: 1, ...m });
     await settle(60);
     eq(calls, [['updatePlugin', 'p@m', 'managed'], ['updatePlugin', 'p@m', undefined], ['pluginOptions', 'p@m'], ['savePluginOptions', 'p@m', { k: 'v' }]], 'each with its plugin, an update with its scope when it is one');
+    h.x.onMessage({ type: 'claudeOp', seq: 5, kind: 'pluginOptionsSave', id: 'p@m', values: { port: 'x' } });
+    await settle(60);
+    eq(h.posted.filter((m) => m.type === 'claudeOpDone' && m.seq === 5).map((m) => m.error.refused), [{ option: 'port', message: 'Not a number' }], 'a refused save names the option for the page');
     const none = hostOf({});
     none.x.onMessage({ type: 'claudeOp', seq: 2, kind: 'pluginUpdate', id: 'p@m' });
     await settle(60);
