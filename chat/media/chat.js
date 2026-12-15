@@ -668,6 +668,22 @@
     if (active && typeof active.closest === 'function' && active.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return 0;
     return e.key === ',' ? -1 : 1;
   }
+  /* Whether `e` is Ctrl+O, the key that opens or closes every thinking row on the Claude Code panel's new look: Ctrl
+     alone on every system, as there, and not while the focus is in a text field. */
+  function thoughtsKey(e, active) {
+    if (!e || e.defaultPrevented || e.isComposing || !e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+    return String(e.key || '').toLowerCase() === 'o' && !inTextField(active);
+  }
+  /* What Ctrl+O sets every thinking row to, given whether each is open: open while any of them is closed, closed once
+     all are open. */
+  const thoughtsOpen = (opens) => opens.some((o) => !o);
+  /* A thinking row's words as the Claude Code panel's new look writes them: "Thinking…" while it runs, "Thought for
+     Ns" when how long it thought is known (`ms`, at least a second), and "Thought" otherwise. */
+  function thoughtLabel(running, ms) {
+    if (running) return 'Thinking…';
+    if (typeof ms === 'number' && Number.isFinite(ms) && ms >= 0) return `Thought for ${Math.max(1, Math.round(ms / 1000))}s`;
+    return 'Thought';
+  }
 
   /* A map that holds at most `count` entries and `chars` characters of keys and values together, `sizeOf` giving a
      value's. Setting an entry forgets the oldest ones past either limit, never the one just set. */
@@ -1205,7 +1221,8 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
+    thoughtsKey, thoughtsOpen, thoughtLabel };
 }));
 
 (function () {
@@ -1727,6 +1744,28 @@
 
   /* The reply the running turn is writing: the last entry, while the conversation is not idle. */
   const streaming = (entry) => !!head && head.status !== 'idle' && ordered[ordered.length - 1] === entry;
+  /* A thinking row's words on a Claude Code or OpenCode page, as the Claude Code panel's new look writes them
+     (P.thoughtLabel). How long it thought is the time the agent gives (`durationMs`), or else, for a row this page saw
+     while it ran, the time from its start to the next row of its turn or to the turn's end; a row only replayed has
+     neither. The rows still thinking are kept in `thinking` and written again when a row comes after them or the turn
+     ends (paintThinking). */
+  const thinking = new Set();
+  function paintThought(entry) {
+    if (!NEW_LOOK || !entry.label || !entry.item) return;
+    const item = entry.item;
+    const running = streaming(entry);
+    if (running) { if (!resetting) entry.thoughtLive = true; thinking.add(entry); }
+    else if (thinking.delete(entry) && entry.thoughtEnd == null) entry.thoughtEnd = hostNow();
+    const ms = typeof item.durationMs === 'number' ? item.durationMs
+      : entry.thoughtLive && entry.thoughtEnd != null && typeof item.at === 'number' ? entry.thoughtEnd - item.at : null;
+    put(entry.label, P.thoughtLabel(running, ms));
+  }
+  function paintThinking(at) {
+    for (const e of [...thinking]) {
+      if (typeof at === 'number' && e.thoughtEnd == null && !streaming(e)) e.thoughtEnd = at;
+      paintThought(e);
+    }
+  }
   /* Entries whose last, still open code block was drawn plain; they are drawn again once the turn ends. */
   const plainOpen = new Set();
   function drawEntry(e) {
@@ -1769,15 +1808,13 @@
      before a reply's text, "row" before another row on the line, nothing before anything else. chat.css sets the gap
      under your message and under an open call's box from it. A Claude Code or OpenCode page, drawn as the Claude Code
      panel's new look, joins only the steps that follow one another, a reply's text ending them: each gets its place in
-     data-steps ("first", "mid" or "last"; none for a step alone), and the thinking rows a Claude Code page does not
-     show do not count. */
+     data-steps ("first", "mid" or "last"; none for a step alone). */
   const NEW_LOOK = !CH;
   function markLines() {
     const b = document.body.classList;
     const shown = (n) => !n.hidden && !(b.contains('hide-subagents') && n.classList.contains('sub-hide'))
       && !(b.contains('one-subagent') && n.classList.contains('sub-out'))
-      && !(b.contains('focus-view') && n.classList.contains('focus-out'))
-      && !(AGENT === 'Claude Code' && n.matches('details.reasoning'));
+      && !(b.contains('focus-view') && n.classList.contains('focus-out'));
     const next = (n, v) => {
       if (v) { if (n.dataset.next !== v) n.dataset.next = v; } else if (n.dataset.next !== undefined) delete n.dataset.next;
     };
@@ -3453,7 +3490,10 @@
         entry.el = el('details', 'reasoning tl');
         const summary = el('summary');
         entry.time = el('span', 'time');
-        summary.append(entry.time, el('span', 'label', 'Thinking'));
+        entry.label = el('span', 'label', 'Thinking');
+        summary.append(entry.time, entry.label);
+        /* The Claude Code panel's new look names the key that opens or closes every thinking row over each. */
+        if (NEW_LOOK) summary.title = 'Ctrl+O opens or closes all thoughts.';
         entry.body = el('div', 'md');
         entry.el.append(summary, entry.body);
         break;
@@ -4049,6 +4089,7 @@
         if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
         if (CT && item.kind === 'reasoning') CT.paintReasoning(entry, item);
+        if (item.kind === 'reasoning') paintThought(entry);
         if (item.text !== entry.text) {
           entry.text = item.text;
           if (streaming(entry)) pace.schedule(entry);
@@ -4972,6 +5013,7 @@
       if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);
     }
     fill(entry, item);
+    if (thinking.size) paintThinking(item.at);
   }
 
   /* ---------- links to other conversations ---------- */
@@ -5750,6 +5792,7 @@
   function applyHead(h) {
     head = h;
     if (h.status === 'idle') turnEnded();
+    if (thinking.size) paintThinking(hostNow());
     document.title = h.title || 'New conversation';
     document.body.dataset.status = h.status;
     paintSend();
@@ -6775,6 +6818,12 @@
     if (bgEl.open) return;
     const step = P.stepKey(e, document.activeElement);
     if (step) { e.preventDefault(); stepTo(step); return; }
+    /* Ctrl+O opens every thinking row, or closes them all once all are open, as on the Claude Code panel's new look. */
+    if (NEW_LOOK && P.thoughtsKey(e, document.activeElement)) {
+      const rows = [...log.querySelectorAll('details.reasoning:not(.aside):not(.other-raw)')];
+      if (rows.length) { e.preventDefault(); const open = P.thoughtsOpen(rows.map((r) => r.open)); for (const r of rows) r.open = open; }
+      return;
+    }
     /* Enter sends the answer picked on Claude Code's question card, as the card's line says once one is picked, while
        the focus is on the card or nowhere in particular (not in a text box). */
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && NEW_LOOK) {

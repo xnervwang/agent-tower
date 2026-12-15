@@ -1,0 +1,65 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for the thinking rows of a Claude Code or OpenCode page, drawn as the Claude Code panel's new look draws them:
+ * shown, folded, written "Thinking…" while they run and "Thought for Ns" or "Thought" after, Ctrl+O opening or closing
+ * them all; and the folded lines of notices, hook feedback and subagent reports shown with them.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const P = require('../../media/chat.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+
+test('a thinking row says Thinking… while it runs, then Thought for Ns when how long is known, else Thought', () => {
+  assert.equal(P.thoughtLabel(true, 4000), 'Thinking…');
+  assert.equal(P.thoughtLabel(false, 4300), 'Thought for 4s');
+  assert.equal(P.thoughtLabel(false, 4600), 'Thought for 5s');
+  assert.equal(P.thoughtLabel(false, 120), 'Thought for 1s', 'at least a second, as the panel writes it');
+  assert.equal(P.thoughtLabel(false, 0), 'Thought for 1s');
+  assert.equal(P.thoughtLabel(false, null), 'Thought');
+  assert.equal(P.thoughtLabel(false, -5), 'Thought', 'a time that went backwards says nothing of how long');
+  assert.equal(P.thoughtLabel(false, NaN), 'Thought');
+});
+
+test('Ctrl+O, with no other key and the focus out of a text field, opens every thinking row, or closes them once all are open', () => {
+  const body = { tagName: 'BODY' };
+  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, body), true);
+  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'O' }, body), true);
+  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, { tagName: 'TEXTAREA' }), false, 'typing in the message box');
+  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, { tagName: 'DIV', isContentEditable: true }), false);
+  assert.equal(P.thoughtsKey({ metaKey: true, key: 'o' }, body), false, 'Ctrl alone, on macOS too, as the panel checks');
+  assert.equal(P.thoughtsKey({ ctrlKey: true, shiftKey: true, key: 'o' }, body), false);
+  assert.equal(P.thoughtsKey({ ctrlKey: true, altKey: true, key: 'o' }, body), false);
+  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'p' }, body), false);
+  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o', defaultPrevented: true }, body), false);
+  assert.equal(P.thoughtsOpen([true, false, true]), true, 'one is closed: all open');
+  assert.equal(P.thoughtsOpen([false, false]), true);
+  assert.equal(P.thoughtsOpen([true, true]), false, 'all are open: all close');
+  assert.match(PAGE, /if \(NEW_LOOK && P\.thoughtsKey\(e, document\.activeElement\)\) \{\n\s*const rows = \[\.\.\.log\.querySelectorAll\('details\.reasoning:not\(\.aside\):not\(\.other-raw\)'\)\];\n\s*if \(rows\.length\) \{ e\.preventDefault\(\); const open = P\.thoughtsOpen\(rows\.map\(\(r\) => r\.open\)\); for \(const r of rows\) r\.open = open; \}/,
+    'the page sets every thinking row, and only those, from it');
+  assert.match(PAGE, /if \(NEW_LOOK\) summary\.title = 'Ctrl\+O opens or closes all thoughts\.';/, 'each row names the key over it');
+});
+
+test('a Claude Code page shows its thinking rows and its folded notice lines', () => {
+  assert.doesNotMatch(CSS, /body\[data-agent="Claude Code"\] details\.reasoning[^{]*\{\s*display: none;/, 'no rule hides them');
+  assert.ok(!PAGE.includes("n.matches('details.reasoning')"), 'they join the line down the reply as the other rows do');
+  assert.match(PAGE, /entry\.label = el\('span', 'label', 'Thinking'\);\n\s*summary\.append\(entry\.time, entry\.label\);/);
+});
+
+test('the page writes a row again when the next row of its turn comes or the turn ends, and only a row it saw run gets a time', () => {
+  assert.match(PAGE, /if \(item\.kind === 'reasoning'\) paintThought\(entry\);/);
+  assert.match(PAGE, /fill\(entry, item\);\n\s*if \(thinking\.size\) paintThinking\(item\.at\);\n\s*\}/, 'a row after it ends it at that row\'s time');
+  assert.match(PAGE, /if \(h\.status === 'idle'\) turnEnded\(\);\n\s*if \(thinking\.size\) paintThinking\(hostNow\(\)\);/, 'and so does a change of status');
+  assert.match(PAGE, /if \(running\) \{ if \(!resetting\) entry\.thoughtLive = true; thinking\.add\(entry\); \}/, 'a replayed row is not one it saw run');
+  assert.match(PAGE, /const ms = typeof item\.durationMs === 'number' \? item\.durationMs\n\s*: entry\.thoughtLive && entry\.thoughtEnd != null && typeof item\.at === 'number' \? entry\.thoughtEnd - item\.at : null;/,
+    'the time the agent gives comes first');
+  assert.match(PAGE, /put\(entry\.label, P\.thoughtLabel\(running, ms\)\);/);
+});

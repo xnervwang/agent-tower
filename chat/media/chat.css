@@ -5936,9 +5936,6 @@ body:not([data-agent="Codex"]) .tool.bare-row > .tool-head .chev {
 body:not([data-agent="Codex"]) .tool-head .tool-act {
   order: 7;
 }
-body[data-agent="Claude Code"] details.reasoning.tl {
-  display: none;
-}
 /* An edit side by side (chat.js splitRows): what went on the left, what came on the right, a thin line between. */
 body:not([data-agent="Codex"]) .diff-split {
   display: grid;
