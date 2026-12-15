@@ -6,11 +6,11 @@
 /*
  * A chat tab after a slow reload, for test/vscode/chat/run.js, its conversation in the conversation host
  * (agentTower.chat.runInBackground, which this step turns on and off again). The extension host that comes back from
- * each reload is kept busy for a few seconds once Agent Tower has activated, as a loaded machine keeps it. What it is
- * asked meanwhile waits, VS Code's request to resolve the restored tab among it, so the chat's look at the tabs in front
- * (chat/src/host/orphan-tabs.js) comes first, finds the tab not resolved and closes it and opens it again, while the
- * first page of the tab is still opening the conversation. After each reload a message typed into the tab is answered.
- * AGENT_TOWER_CHAT_SLOW_RELOADS sets how many reloads there are, 2 by default.
+ * each reload is kept busy for a few seconds once Agent Tower has activated, as a loaded machine keeps it, so that the
+ * chat's look at the tabs in front (chat/src/host/orphan-tabs.js) comes late, before VS Code has resolved the restored
+ * tab. It looks again a moment later, by when VS Code has, and leaves the tab as it is rather than closing it and
+ * opening it again; and a message typed into the tab after each reload is answered. AGENT_TOWER_CHAT_SLOW_RELOADS sets
+ * how many reloads there are, 2 by default.
  */
 const fs = require('fs');
 const path = require('path');
@@ -93,6 +93,7 @@ async function run(t) {
       const again = lines.filter((l) => REOPENED.test(l) && l.includes(id));
       if (again.length) reopened++;
       console.log(`  note  slow reload ${i}: ${Math.round((Date.now() - started) / 1000)} s, extension host held ${held && held.heldMs} ms after Agent Tower activated (${held && held.waitedMs} ms after it started), tab opened again: ${again.length ? 'yes' : 'no'}`);
+      check(!again.length, `after slow reload ${i} the chat leaves the restored tab as it is: it does not close it and open it again`, { held, again });
       check(!!ok, `after slow reload ${i} a message typed into the chat tab is answered`,
         { held, shown: !!shown, page: f ? await look(f) : null, log: lines.filter((l) => /closed in this window|no extension host|opening it again|sending to|failed/i.test(l)).slice(-12) });
       if (!ok) break;

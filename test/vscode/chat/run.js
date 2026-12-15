@@ -53,7 +53,7 @@
  * the other conversation shows it as a message its supervisor sent for the user (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
  * the call is confirmed; resumeConversation() then reopens the idle one with a message, and the conversation replies
  * (lib/conversation-actions.js). After each reload that finds the extension host too busy to resolve a chat tab at
- * first, a message typed into the tab is answered (lib/slow-reload.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
+ * first, the tab keeps its page and a message typed into it is answered (lib/slow-reload.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
  * Command Palette's commands no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
  * bar (lib/diff-answers.js), and a conversation in the chat page in the side bar (lib/sidebar.js).
