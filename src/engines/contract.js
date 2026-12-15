@@ -63,7 +63,9 @@
  *                              Codex give `elsewhere`. Codex's `running` is always true for a `codex exec`, and for any
  *                              other holder true while the latest turn of the conversation has not ended; the row's
  *                              `status` is then 'working', or 'waiting' while it waits for an approval. `status`
- *                              'waiting' with `waitingFor` comes from Claude Code for a conversation it runs, and from
+ *                              'waiting' with `waitingFor` comes from Claude Code for a conversation it runs or another
+ *                              process runs (then `waitingFor` is only { kind }, read from the session records Claude
+ *                              Code writes), and from
  *                              Codex as Codex lists the conversation (`tool` ''), with `tool` the name Codex's hooks give
  *                              the tool (Bash, write_stdin, request_permissions or mcp__<server>__<tool>): for one open
  *                              in this engine, its waitingTool (src/engines/codex/waiting-tool.js), as when its tab is
@@ -95,6 +97,9 @@
  *                                           without it the title is the start of its first message
  *                                namedAt    when Codex last named it, epoch milliseconds: the time of its line in
  *                                           Codex's session index (src/engines/codex/items.js); absent when not known
+ *                              Claude Code's rows have `branch`, `worktree` (the name under .claude/worktrees/), `hover`
+ *                              and `leftRunning` too, the last as { detached, workers, sessions }: commands it detached,
+ *                              `claude -p` workers and `claude --bg` sessions it started that still run.
  *                              opts, when given, is { folders }: the folders whose conversations the caller wants,
  *                              which an engine that lists only its newest conversations lists in full
  *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does. Codex calls
