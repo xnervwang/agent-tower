@@ -204,11 +204,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await kept.dispose(); }
   });
 
-  await section('no Sign in link', async () => {
+  await section('Sign in link', async () => {
     const account = require(path.join(dir, 'account.js'));
     const out = { read: true, account: null, requiresOpenaiAuth: true };
-    eq([account.viewOf({ state: out }).links, account.viewOf({ state: out, channel: 'Work' }).links], [[], []],
-      'signed out, the part has no Sign in link of its own, as Codex\'s own list block has none');
+    eq([account.viewOf({ state: out }).links, account.viewOf({ state: out, channel: 'Work' }).links],
+      [[{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['codex'] }], [{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['codex', 'Work'] }]],
+      'signed out, the part has a Sign in link, for the channel it names, as Claude Code\'s part has one');
   });
 
   await section('the work plan plugin', async () => {
