@@ -200,5 +200,5 @@ test('the model button has Fast\'s bolt or Ultrafast\'s double bolt before the n
   assert.match(own, /const repaint = \(\) => \{ if \(typeof deps\.repaintModel === 'function'\) deps\.repaintModel\(\); \};/);
   const rule = CSS.slice(CSS.indexOf('body.cx-chrome #model .cx-model-tier {'));
   assert.match(rule, /^body\.cx-chrome #model \.cx-model-tier \{\n\s+display: inline-flex;\n\s+flex: none;\n\s+align-items: center;\n\s+width: 14px;\n\s+height: 14px;\n\s+margin-right: 4px;\n\s+color: var\(--vscode-foreground\);/);
-  assert.match(inMedia('@media (max-width: 302px)', 'body.cx-chrome #model .cx-model-tier'), /display: none;/, 'it goes with the name on a narrow page');
+  assert.doesNotMatch(CSS, /@media \(max-width: 302px\) \{\n\s*body\.cx-chrome #model \.cx-model-tier \{/, 'it stays with the name, which a narrow page keeps');
 });

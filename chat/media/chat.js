@@ -2348,12 +2348,12 @@
       target.classList.add('plain');
       return;
     }
-    const wrappedBlocks = wrappedCodeBlocks(target);
+    const unwrappedBlocks = unwrappedCodeBlocks(target);
     target.innerHTML = P.markdownHtml(md, C.driveSlashes(CM ? CM.takeComments(text) : text), plainOpen);
-    /* On a page other than Codex's a code block's long lines break at the panel's edge, as in the Claude Code panel's
-       new look, rather than scrolling sideways (P.codeLines); Codex's page keeps its Wrap button. Done before the
-       paths in the block are linked. */
-    if (AGENT !== 'Codex') for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML);
+    /* On every agent's page a code block's long lines break at the panel's edge, as in the Claude Code panel's new look,
+       rather than scrolling sideways (P.codeLines); Codex's page keeps its Wrap button, which makes them scroll again.
+       Done before the paths in the block are linked. */
+    for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML);
     placeImages(target);
     if (convLinksHere) linkConversations(target);
     linkFiles(target);
@@ -2365,7 +2365,7 @@
       wrap.appendChild(pre);
       /* Only Codex's page has a Wrap button, Codex's own, left of the copy button; the Claude Code panel's new look has
          the copy button alone. */
-      if (AGENT === 'Codex') addWrapButton(wrap, wrappedBlocks.has(block++));
+      if (AGENT === 'Codex') addWrapButton(wrap, !unwrappedBlocks.has(block++));
       const btn = el('button', 'copy');
       btn.type = 'button';
       btn.title = 'Copy code';
@@ -2426,13 +2426,13 @@
   const TABLE_STEP = 40;
 
   /* A Codex code block's Wrap button, left of its copy button as on the Codex page: pressed, the block's long lines
-     break at the edge of the panel instead of scrolling sideways; pressed again, they scroll. The blocks of `target`
-     that have it pressed (by their place in the reply) stay so when the reply is drawn again, as it is while it
-     streams. */
-  function wrappedCodeBlocks(target) {
-    const on = new Set();
-    target.querySelectorAll('.code').forEach((c, i) => { if (c.classList.contains('wrapped')) on.add(i); });
-    return on;
+     break at the edge of the panel, as they do on the other pages; let go, they scroll sideways. It starts pressed,
+     the block drawn as on the other pages; the blocks of `target` it was let go on (by their place in the reply) stay
+     so when the reply is drawn again, as it is while it streams. */
+  function unwrappedCodeBlocks(target) {
+    const off = new Set();
+    target.querySelectorAll('.code').forEach((c, i) => { if (c.querySelector('.wrap-code') && !c.classList.contains('wrapped')) off.add(i); });
+    return off;
   }
   function addWrapButton(wrap, on) {
     const btn = el('button', 'wrap-code');
@@ -5559,9 +5559,9 @@
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
         else if (typeof item.fetched === 'boolean' && item.state === 'done') entry.state.textContent = item.fetched ? 'Fetched' : 'Not fetched';
         else if (own && own.entered && item.state === 'done') entry.state.textContent = 'Entered';
-        /* A call that runs has no word on a Claude Code or OpenCode page, as the Claude Code panel's new look draws one:
-           its dot says it. */
-        else if (item.state === 'running' && AGENT !== 'Codex') entry.state.textContent = '';
+        /* A call that runs has no word on any agent's page, as the Claude Code panel's new look draws one: its dot says
+           it. */
+        else if (item.state === 'running') entry.state.textContent = '';
         /* A call that ended says what its result is called, where it has a name for it; the new look's rows do not count
            its lines. */
         else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label : '');
@@ -7420,18 +7420,17 @@
     return learnt;
   }
 
-  /* The latest conversations of the folder under an empty page's mark. On a Claude Code or OpenCode page, as the Claude
-     Code panel's new look lists its recent sessions: the first three in place of the line under the mark, each with how
-     long ago, and the agent's name only for a conversation of another agent. */
+  /* The latest conversations of the folder under an empty page's mark, on every agent's page as the Claude Code panel's
+     new look lists its recent sessions: the first three in place of the line under the mark, each with how long ago,
+     and the agent's name only for a conversation of another agent. */
   const RECENT_SHOWN = 3;
   function paintRecent(items) {
     const box = $('recent');
     if (!box) return;
-    const cc = AGENT !== 'Codex';
-    const rows = cc ? items.slice(0, RECENT_SHOWN) : items;
+    const rows = items.slice(0, RECENT_SHOWN);
     box.replaceChildren();
     box.hidden = !rows.length;
-    if (cc && box.parentElement) box.parentElement.classList.toggle('has-recent', rows.length > 0);
+    if (box.parentElement) box.parentElement.classList.toggle('has-recent', rows.length > 0);
     if (!rows.length) return;
     box.append(el('div', 'recent-head', 'Recent conversations'));
     for (const it of rows) {
@@ -7440,11 +7439,11 @@
       b.title = String(it.title || '');
       /* How long ago, as the Claude Code panel lists its recent sessions; the hover has the time. */
       const ago = it.at && KIT && typeof KIT.age === 'function' ? KIT.age(it.at, hostNow()) : '';
-      const agent = cc && it.agent === AGENT ? '' : it.agent;
-      const when = ago ? (ago === 'now' && !cc ? 'just now' : ago) : it.at ? stamp(it.at) : '';
-      const meta = el('span', 'recent-meta', [agent, cc && it.waiting === true ? '' : when].filter(Boolean).join(' · '));
+      const agent = it.agent === AGENT ? '' : it.agent;
+      const when = ago || (it.at ? stamp(it.at) : '');
+      const meta = el('span', 'recent-meta', [agent, it.waiting === true ? '' : when].filter(Boolean).join(' · '));
       if (it.at) meta.title = stamp(it.at);
-      /* One that waits for you says so, as the Claude Code panel's list does, on its page in place of how long ago. */
+      /* One that waits for you says so in place of how long ago, as the Claude Code panel's list does. */
       if (it.waiting === true) { if (meta.textContent) meta.append(' · '); meta.append(el('b', 'recent-needs', 'Needs input')); }
       b.append(el('span', 'recent-title', String(it.title || '(untitled)')), meta);
       b.addEventListener('click', () => api.postMessage({ type: 'openRecent', id: String(it.id || '') }));
