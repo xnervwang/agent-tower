@@ -57,4 +57,5 @@ You need VS Code 1.96 or later to use Agent Tower. The [request limit](request-l
 - OpenCode 1 lacks several features, and a conversation that Agent Tower reads back from OpenCode shows fewer details: [Chat pages](chat.md#limits).
 - The Agent map shows detached commands and `claude -p` workers only on Linux: [Chat pages](chat.md#limits).
 - With every VS Code window closed, supervisors cannot tell what Codex and OpenCode conversations are doing: [Supervisor panel](supervisor.md#limits).
+- A Codex or OpenCode supervisor's tools need Python 3.7 or later: [Supervisor panel](supervisor.md#limits).
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).
