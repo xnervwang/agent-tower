@@ -15,9 +15,19 @@
  * values and range in package.json (fits), and once: the keys taken are kept in the global state (KEPT), so that a
  * setting the user later puts back to its default stays there. Claude Code Plus's own values are left as they are, since
  * it may still be installed and read them.
+ *
+ * The Codex extension it replaces named its settings codexPlus.* (CODEX_PREFIX), and those carried over are in
+ * CODEX_TAKEN, the same way. A page setting both extensions had goes to the one setting the chat pages share, and is
+ * carried from the Claude one when both were set. Not carried: codexPlus.contextMeter, which off showed Codex's own
+ * meter where the chat pages' setting shows none; codexPlus.deleteArchivedAfterDays, whose 0 turned deletion off and
+ * which counted only Codex's archived conversations; and the main switch, loadRestoredTabs and manageCodexUpdates,
+ * which Agent Tower has no setting for. Once skillsListBudget and disabledSkills are carried over, the Codex engine
+ * writes them into config.toml, where that extension left the same values, and keeps them as its own
+ * (src/engines/codex/skill-settings.js), so that putting them back from here takes them out again.
  */
 const PREFIXES = Object.freeze(['claudeCodePlus.', 'claudeCodeWorkPlan.', 'claudeCodeExtras.']);
 const OLD_ONLY = Object.freeze({ conversations: 'agentTower.conversationsView', webviewRequestLimit: 'agentTower.webviewRequestLimit' });
+const CODEX_PREFIX = 'codexPlus.';
 const SELF = 'xnervwang.agent-tower';
 const KEPT = 'agentTower.chat.plusSettingsTaken';
 
@@ -55,7 +65,41 @@ const TAKEN = Object.freeze({
   detachedEndNotices: 'agentTower.chat.claude.detachedEndNotices',
 });
 
-/* Whether `v` fits the setting `schema` (a property of package.json): its type, its values, its range. */
+/* Agent Tower's setting for each of the replaced Codex extension's, by the name after its prefix. */
+const CODEX_TAKEN = Object.freeze({
+  contextWindow: 'agentTower.chat.codex.contextWindow',
+  skillsListBudget: 'agentTower.chat.codex.skillsListBudget',
+  disabledSkills: 'agentTower.chat.codex.disabledSkills',
+  wakeUps: 'agentTower.chat.codex.wakeUps',
+  detachedEndNotices: 'agentTower.chat.codex.detachedEndNotices',
+  tellCodexYourTimeZone: 'agentTower.chat.tellCodexYourTimeZone',
+  workPlan: 'agentTower.chat.workPlan',
+  conversationBrief: 'agentTower.chat.conversationBrief',
+  workPlanOfferMinTurns: 'agentTower.chat.workPlanOfferMinTurns',
+  workPlanOfferMinToolCalls: 'agentTower.chat.workPlanOfferMinToolCalls',
+  workPlanQuietWhenReplyMatches: 'agentTower.chat.workPlanQuietWhenReplyMatches',
+  tabBarButton: 'agentTower.chat.tabBarButton',
+  reopenDroppedTabs: 'agentTower.chat.reopenDroppedTabs',
+  reopenClosedSessionShortcut: 'agentTower.chat.reopenClosedSessionShortcut',
+  replyImages: 'agentTower.chat.replyImages',
+  timestamps: 'agentTower.chat.timestamps',
+  replyDuration: 'agentTower.chat.replyDuration',
+  turnFigures: 'agentTower.chat.turnFigures',
+  conversationNavigation: 'agentTower.chat.conversationNavigation',
+  userMessageColor: 'agentTower.chat.userMessageColor',
+  userMessageEdge: 'agentTower.chat.userMessageEdge',
+  foldedMessageLines: 'agentTower.chat.foldedMessageLines',
+  supervisorBadgeLanguage: 'agentTower.chat.supervisorBadgeLanguage',
+  lowContextOutline: 'agentTower.chat.lowContextOutline',
+  conversationLinks: 'agentTower.chat.conversationLinks',
+  planBar: 'agentTower.chat.planBar',
+  chime: 'agentTower.chat.chime',
+  chimeButton: 'agentTower.chat.chimeButton',
+  infoButton: 'agentTower.chat.infoButton',
+});
+
+/* Whether `v` fits the setting `schema` (a property of package.json): its type, its values, its range, and for a list
+   or a map the type of each item or value. */
 function fits(v, schema) {
   if (!schema) return false;
   const types = [].concat(schema.type || []);
@@ -64,6 +108,9 @@ function fits(v, schema) {
   if (!typeOk) return false;
   if (Array.isArray(schema.enum) && !schema.enum.includes(v)) return false;
   if (typeof v === 'number' && ((typeof schema.minimum === 'number' && v < schema.minimum) || (typeof schema.maximum === 'number' && v > schema.maximum))) return false;
+  if (Array.isArray(v) && schema.items && schema.items.type && !v.every((x) => fits(x, schema.items))) return false;
+  const each = schema.additionalProperties;
+  if (v && typeof v === 'object' && !Array.isArray(v) && each && typeof each === 'object' && each.type && !Object.values(v).every((x) => fits(x, each))) return false;
   return true;
 }
 
@@ -86,7 +133,8 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
     const conf = vscode.workspace.getConfiguration();
     const kept = new Set(Array.isArray(state.get(KEPT)) ? state.get(KEPT).filter((k) => typeof k === 'string') : []);
     const before = kept.size;
-    const all = [...Object.entries(TAKEN).map(([name, to]) => [name, to, PREFIXES]), ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, PREFIXES.slice(1)])];
+    const all = [...Object.entries(TAKEN).map(([name, to]) => [name, to, PREFIXES]), ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, PREFIXES.slice(1)]),
+      ...Object.entries(CODEX_TAKEN).map(([name, to]) => [name, to, [CODEX_PREFIX]])];
     for (const [name, to, prefixes] of all) {
       if (kept.has(to)) continue;
       const found = prefixes.map((p) => { const i = conf.inspect(p + name); return { key: p + name, value: i ? i.globalValue : undefined }; })
@@ -102,9 +150,9 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
       } catch (e) { kept.delete(to); log(`carrying ${found.key} over to ${to} failed: ${(e && e.message) || e}`); }
     }
     if (kept.size !== before) await state.update(KEPT, [...kept].sort());
-    if (done.length) log(`carried over from Claude Code Plus: ${done.map(([from, to]) => `${from} -> ${to}`).join(', ')}`);
-  } catch (e) { log(`carrying Claude Code Plus's settings over failed: ${(e && e.message) || e}`); }
+    if (done.length) log(`carried over from the extensions Agent Tower replaces: ${done.map(([from, to]) => `${from} -> ${to}`).join(', ')}`);
+  } catch (e) { log(`carrying the replaced extensions' settings over failed: ${(e && e.message) || e}`); }
   return done;
 }
 
-module.exports = { takePlusSettings, fits, TAKEN, OLD_ONLY, PREFIXES, KEPT };
+module.exports = { takePlusSettings, fits, TAKEN, OLD_ONLY, CODEX_TAKEN, PREFIXES, CODEX_PREFIX, KEPT };

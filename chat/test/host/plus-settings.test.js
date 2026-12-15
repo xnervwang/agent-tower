@@ -5,13 +5,18 @@
 'use strict';
 /*
  * Claude Code Plus's settings carried over to the chat pages' own (src/host/plus-settings.js): which, from which of its
- * three prefixes, only into settings the user has not set, and each once.
+ * three prefixes, only into settings the user has not set, and each once. Then the same for the Codex extension it
+ * replaces, and the skills budget and the skills turned off that extension wrote into config.toml, which the Codex
+ * engine's skill settings (src/engines/codex/skill-settings.js) take as their own once carried over.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { takePlusSettings, fits, TAKEN, OLD_ONLY, KEPT } = require('../../src/host/plus-settings');
+const { takePlusSettings, fits, TAKEN, OLD_ONLY, CODEX_TAKEN, KEPT } = require('../../src/host/plus-settings');
+const { codexSettings } = require('../../src/host/codex-settings');
+const skillSettings = require('../../../src/engines/codex/skill-settings');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -23,10 +28,14 @@ function fake(user) {
   const memo = new Map();
   const vscode = {
     ConfigurationTarget: { Global: 1 },
-    workspace: { getConfiguration: () => ({
-      inspect: (k) => ({ key: k, globalValue: user[k] }),
-      update: async (k, v, target) => { if (k === 'agentTower.chat.cost') throw new Error('read-only'); writes.push([k, v, target]); user[k] = v; },
-    }) },
+    workspace: { getConfiguration: (section) => {
+      const full = (k) => (section ? `${section}.${k}` : k);
+      return {
+        get: (k, d) => (full(k) in user ? user[full(k)] : d),
+        inspect: (k) => ({ key: full(k), globalValue: user[full(k)] }),
+        update: async (k, v, target) => { if (full(k) === 'agentTower.chat.cost') throw new Error('read-only'); writes.push([full(k), v, target]); user[full(k)] = v; },
+      };
+    } },
   };
   const state = { get: (k) => memo.get(k), update: async (k, v) => { memo.set(k, v); } };
   return { vscode, state, writes, memo, user, props: PROPS };
@@ -92,4 +101,104 @@ test('the chat pages carry them over at activation, and nothing it reads breaks 
   assert.match(INDEX, /takePlusSettings\(\{ vscode, state: context\.globalState, log \}\)\.catch\(\(\) => \{\}\);/);
   const broken = { vscode: { workspace: { getConfiguration: () => { throw new Error('no settings'); } } }, state: { get: () => undefined, update: async () => {} } };
   assert.deepEqual(await takePlusSettings(broken), []);
+});
+
+/* ── the Codex extension it replaces ── */
+
+test('the Codex extension\'s settings it carries over are Agent Tower\'s of the same effect; those alike only in name, or with no counterpart, are not', () => {
+  for (const [from, to] of Object.entries(CODEX_TAKEN)) assert.ok(PROPS[to], `codexPlus.${from} -> ${to}`);
+  for (const name of ['enabled', 'contextMeter', 'deleteArchivedAfterDays', 'loadRestoredTabs', 'manageCodexUpdates']) {
+    assert.equal(name in CODEX_TAKEN, false, `codexPlus.${name} is not carried`);
+  }
+  assert.deepEqual([CODEX_TAKEN.skillsListBudget, CODEX_TAKEN.disabledSkills, CODEX_TAKEN.contextWindow],
+    ['agentTower.chat.codex.skillsListBudget', 'agentTower.chat.codex.disabledSkills', 'agentTower.chat.codex.contextWindow']);
+  assert.deepEqual(['timestamps', 'chime', 'infoButton', 'chimeButton', 'conversationNavigation'].map((n) => CODEX_TAKEN[n]),
+    [TAKEN['show.timestamps'], TAKEN['show.chime'], TAKEN['show.footerInfo'], TAKEN['show.footerMute'], TAKEN['show.toc']],
+    'a page setting goes to the one the chat pages share, as the Claude one does');
+});
+
+test('a setting chosen in the Codex extension is carried over unless the user set Agent Tower\'s, once, and that extension keeps its value', async () => {
+  const f = fake({ 'codexPlus.skillsListBudget': 5000, 'codexPlus.disabledSkills': ['x'], 'codexPlus.contextWindow': { 'gpt-6.1-sol': '1.05M' },
+    'codexPlus.wakeUps': false, 'codexPlus.detachedEndNotices': false, 'agentTower.chat.codex.detachedEndNotices': true, 'codexPlus.timestamps': false,
+    'codexPlus.tabBarButton': 'sidebar', 'codexPlus.contextMeter': false, 'codexPlus.deleteArchivedAfterDays': 0, 'codexPlus.enabled': false });
+  const done = await takePlusSettings(f);
+  assert.deepEqual(done.map(([from, to, v]) => [from, to, v]), [
+    ['codexPlus.contextWindow', 'agentTower.chat.codex.contextWindow', { 'gpt-6.1-sol': '1.05M' }],
+    ['codexPlus.skillsListBudget', 'agentTower.chat.codex.skillsListBudget', 5000],
+    ['codexPlus.disabledSkills', 'agentTower.chat.codex.disabledSkills', ['x']],
+    ['codexPlus.wakeUps', 'agentTower.chat.codex.wakeUps', false],
+    ['codexPlus.tabBarButton', 'agentTower.chat.tabBarButton', 'sidebar'],
+    ['codexPlus.timestamps', 'agentTower.chat.timestamps', false],
+  ], 'one the user set here is left; one alike only in name, or with no counterpart, is not carried');
+  assert.equal(f.user['agentTower.chat.codex.detachedEndNotices'], true);
+  assert.equal(['agentTower.chat.contextMeter', 'agentTower.sessions.deleteAfterDays', 'agentTower.sessions.deleteArchived'].some((k) => k in f.user), false);
+  assert.equal(f.user['codexPlus.skillsListBudget'], 5000, 'the Codex extension\'s own value stays');
+  assert.ok(f.writes.every(([, , t]) => t === 1), 'written to the user\'s settings');
+  assert.ok(f.memo.get(KEPT).includes('agentTower.chat.codex.detachedEndNotices'), 'one the user had set counts as taken');
+  delete f.user['agentTower.chat.codex.skillsListBudget'];
+  f.user['agentTower.chat.codex.disabledSkills'] = [];
+  assert.deepEqual(await takePlusSettings(f), [], 'each is carried over once');
+  assert.deepEqual(['agentTower.chat.codex.skillsListBudget' in f.user, f.user['agentTower.chat.codex.disabledSkills']], [false, []]);
+});
+
+test('a page setting both replaced extensions had: the Claude one is carried, and one taken before is not taken again from the Codex one', async () => {
+  const f = fake({ 'claudeCodePlus.show.timestamps': true, 'codexPlus.timestamps': false, 'codexPlus.chime': false, 'codexPlus.planBar': false,
+    'codexPlus.disabledSkills': ['ok', 3], 'codexPlus.contextWindow': { m: 512000 } });
+  f.memo.set(KEPT, ['agentTower.chat.chime']);
+  const lines = [];
+  const done = await takePlusSettings({ ...f, log: (l) => lines.push(l) });
+  assert.deepEqual(done.map(([from, to, v]) => [from, to, v]), [
+    ['claudeCodePlus.show.timestamps', 'agentTower.chat.timestamps', true],
+    ['codexPlus.planBar', 'agentTower.chat.planBar', false],
+  ]);
+  assert.equal('agentTower.chat.chime' in f.user, false);
+  assert.ok(lines.some((l) => l.startsWith('not carried over: codexPlus.disabledSkills is ["ok",3]')), 'a list with an item of another type');
+  assert.ok(lines.some((l) => l.startsWith('not carried over: codexPlus.contextWindow is {"m":512000}')), 'a window given as a number, not as text');
+  assert.deepEqual([fits(['a'], { type: 'array', items: { type: 'string' } }), fits({ m: '1M' }, { type: 'object', additionalProperties: { type: 'string' } })], [true, true]);
+});
+
+test('a skills budget and a skill turned off carried over from the Codex extension, the same in config.toml, are taken as the skill settings\' own and undone from Agent Tower', async () => {
+  const f = fake({ 'codexPlus.skillsListBudget': 5000, 'codexPlus.disabledSkills': ['x'] });
+  /* config.toml as the replaced extension left it, behind a stand-in app-server that edits it as Codex does. */
+  const toml = { skills: { max_context_tokens: 5000, config: [{ name: 'x', enabled: false }] } };
+  const sent = [];
+  const server = {
+    async request(method, params) {
+      sent.push([method, params]);
+      if (method === 'config/value/write' && params.keyPath === 'skills.max_context_tokens') {
+        if (params.value === null) delete toml.skills.max_context_tokens; else toml.skills.max_context_tokens = params.value;
+        return { status: 'ok' };
+      }
+      if (method === 'skills/config/write') {
+        const list = (toml.skills.config || []).filter((e) => e.name !== params.name);
+        if (params.enabled === false) list.push({ name: params.name, enabled: false });
+        if (list.length) toml.skills.config = list; else delete toml.skills.config;
+        return { effectiveEnabled: params.enabled !== false };
+      }
+      throw new Error(`not answered here: ${method}`);
+    },
+  };
+  await takePlusSettings(f);
+  assert.deepEqual([f.user['agentTower.chat.codex.skillsListBudget'], f.user['agentTower.chat.codex.disabledSkills']], [5000, ['x']], 'both carried over');
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'at-plus-skill-settings-')));
+  const home = path.join(dir, 'codex-home');
+  const stateFile = path.join(dir, skillSettings.STATE_FILE);
+  const part = skillSettings.create({ ctx: { storageDir: dir, codexSettings: () => codexSettings(f.vscode) }, codexHomeOf: () => home });
+  try {
+    assert.deepEqual(await part.skillSettings.apply(server), { maxTokens: 5000, disabled: ['x'] });
+    assert.deepEqual(JSON.parse(fs.readFileSync(stateFile, 'utf8')), { [home]: { maxTokens: 5000, disabled: ['x'] } }, 'kept as written by the skill settings');
+    assert.deepEqual(toml, { skills: { max_context_tokens: 5000, config: [{ name: 'x', enabled: false }] } }, 'config.toml holds the same two');
+    sent.length = 0;
+    f.user['agentTower.chat.codex.skillsListBudget'] = 0;
+    f.user['agentTower.chat.codex.disabledSkills'] = [];
+    assert.deepEqual(await part.skillSettings.apply(server), { maxTokens: 0, disabled: [] });
+    assert.deepEqual(sent, [
+      ['config/value/write', { keyPath: 'skills.max_context_tokens', value: null, mergeStrategy: 'replace' }],
+      ['skills/config/write', { name: 'x', enabled: true }],
+    ], 'back to 0 and with the name taken out, both are taken out of config.toml');
+    assert.deepEqual([toml, JSON.parse(fs.readFileSync(stateFile, 'utf8'))], [{ skills: {} }, {}]);
+  } finally {
+    part.dispose();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
