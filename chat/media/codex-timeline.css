@@ -19,7 +19,8 @@ body.cx-tl #log details.reasoning.tl {
   padding-top: 5px;
   padding-bottom: 5px;
 }
-/* A call's row has no time of its own; a reply's text keeps its time and figures, without the delay after your
+/* A call's row has no time of its own, nor the figures the other agents' pages put over it (Codex's page draws neither,
+   whatever the settings); a reply's text keeps its time and figures, without the delay after your
    message, and without the turn's duration where its Worked for line says it (codex-timeline.js marks the figures of a
    turn without one cx-own-dur). */
 body.cx-tl #log .tool.cx-call > .meta,
@@ -31,11 +32,6 @@ body.cx-tl #log .elapsed,
 body.cx-tl #log .figures:not(.cx-own-dur) .dur,
 body.cx-tl #log .figures:not(.cx-own-dur) .dur-sep {
   display: none;
-}
-/* A call that has figures (chat.js callFiguresInto) keeps the line they go on, with its times, as on the other
-   agents' pages. */
-body.cx-tl:not([data-off~="turnFigures"]) #log .tool.cx-call > .meta:has(> .call-figures:not(:empty)) {
-  display: block;
 }
 /* Codex's page shows neither the reasoning's raw text nor a row for it. */
 body.cx-tl #log details.other-raw {
@@ -549,7 +545,7 @@ body.cx-tl #log .day-line {
   color: var(--muted);
 }
 .cx-day-day {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* The time under a turn's reply, after its buttons, while the pointer is over the reply. */
@@ -561,6 +557,23 @@ body.cx-tl #log .day-line {
 }
 .msg.reply:hover .cx-reply-time,
 .msg.reply:focus-within .cx-reply-time {
+  opacity: 1;
+}
+/* Where the page's own times are off, your message has its time among its buttons, shown with them while the pointer is
+   over it, as Codex's page has it; where they are on, the time over your message says it. */
+.cx-user-time {
+  display: none;
+  align-self: center;
+  margin-left: 6px;
+  font-size: var(--small);
+  color: var(--muted);
+  opacity: 0;
+}
+body[data-off~="timestamps"] .cx-user-time {
+  display: inline;
+}
+.msg.user:hover .cx-user-time,
+.msg.user:focus-within .cx-user-time {
   opacity: 1;
 }
 
@@ -907,9 +920,78 @@ body.cx-tl #log .tool.other.cx-divider > .tool-body {
 .cx-divider-info {
   display: inline-flex;
   cursor: default;
+  border-radius: 3px;
 }
-.cx-divider-info .codicon {
+.cx-divider-info:focus-visible,
+.cx-reroute-btn:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+.cx-divider-info .codicon,
+.cx-divider-mark .codicon,
+.cx-reroute-btn .codicon {
   font-size: 13px;
+}
+/* A model change's icon before its words. */
+.cx-divider-mark {
+  display: inline-flex;
+  margin-right: -4px;
+}
+.cx-divider-mark[hidden] {
+  display: none;
+}
+/* The button after a rerouted request's words, whose tip stays while the pointer is in it or the button has the focus,
+   so that its link can be clicked. */
+.cx-reroute {
+  position: relative;
+  display: inline-flex;
+}
+.cx-reroute[hidden] {
+  display: none;
+}
+.cx-reroute-btn {
+  display: inline-flex;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.cx-reroute-tip {
+  display: none;
+  position: absolute;
+  z-index: 100;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 16rem;
+  padding: 5px 8px;
+  text-align: center;
+  white-space: normal;
+  font-size: var(--small);
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
+  background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--rule));
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.cx-reroute:hover .cx-reroute-tip,
+.cx-reroute:focus-within .cx-reroute-tip {
+  display: block;
+}
+.cx-reroute-line {
+  display: block;
+}
+.cx-reroute-line + .cx-reroute-line {
+  margin-top: 8px;
+}
+.cx-reroute-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
 /* A tip drawn over the page, as Codex's page draws its own, in place of the browser's. */
@@ -1062,11 +1144,26 @@ body.cx-tl #log .review-start.cx-review-bubble > details > .md {
 body.cx-tl #log details.aside.cx-hook {
   padding: 6px 0;
   text-align: right;
+  color: var(--muted);
+  cursor: pointer;
 }
+/* Folded to one dim line of all its words (codex-timeline.js asideFold) until a click opens it on them all. */
 body.cx-tl #log details.aside.cx-hook .aside-text {
   display: block;
   white-space: pre-wrap;
-  color: var(--vscode-foreground);
+  color: var(--muted);
+}
+body.cx-tl #log details.aside.cx-hook.cx-folded .aside-text,
+body.cx-tl #log details.aside.cx-hook:not(.cx-folded) .cx-fold-line {
+  display: none;
+}
+.cx-fold-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cx-hook-label[hidden] {
+  display: none;
 }
 .cx-hook-label {
   display: flex;
@@ -1103,6 +1200,107 @@ body.cx-tl #log .tool.cx-child > :not(.cx-child-line) {
   align-items: center;
   gap: 6px;
   color: var(--muted);
+}
+/* One that opens the sub-agent's conversation is a button the width of the line, its words lighter under the pointer. */
+button.cx-child-line {
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+button.cx-child-line:hover {
+  color: var(--vscode-foreground);
+}
+button.cx-child-line:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 0;
+}
+
+/* A compaction under way shimmers as a running line does. */
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) .compaction-label.cx-shimmer {
+    color: transparent !important;
+  }
+}
+
+/* Copy output over a command's output, at its top right, shown while the pointer is over the output or the button has
+   the focus, as on Codex's Shell card. */
+body.cx-tl #log .tool.cx-shell .tool-out {
+  position: relative;
+}
+.cx-copy-out {
+  position: absolute;
+  top: 2px;
+  right: 10px;
+  padding: 2px 4px;
+  color: var(--muted);
+  background: none;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+}
+.cx-copy-out .codicon {
+  font-size: 12px;
+}
+.tool-out:hover .cx-copy-out,
+.cx-copy-out:focus-visible {
+  opacity: 1;
+}
+.cx-copy-out[hidden] {
+  display: none;
+}
+/* A read, a search or a listing is a line with nothing to open nor copy, as on Codex's page. */
+body.cx-tl #log .tool.cx-explore > .tool-head .tool-copy {
+  display: none;
+}
+
+/* The line of a turn's reconnects to the model, grey words that open on Codex's details when it gives some, the
+   chevron showing under the pointer, as Codex's page draws it. */
+.cx-reconnect {
+  padding: 5px 0;
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
+}
+.cx-reconnect-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.cx-reconnect-more > .cx-reconnect-head {
+  cursor: pointer;
+}
+.cx-reconnect-head .chev {
+  opacity: 0;
+}
+.cx-reconnect-head:hover .chev,
+.cx-reconnect.open .cx-reconnect-head .chev {
+  opacity: 1;
+}
+.cx-reconnect-details {
+  display: none;
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+.cx-reconnect.open .cx-reconnect-details {
+  display: block;
+}
+/* Retry under a turn the busy server failed. */
+.cx-retry {
+  display: block;
+  margin-top: 6px;
+  padding: 2px 10px;
+  color: var(--vscode-foreground);
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.cx-retry[hidden] {
+  display: none;
 }
 
 /* A file change's card, as Codex's page draws it: a head with the file's name, its counts and a copy button, then its
