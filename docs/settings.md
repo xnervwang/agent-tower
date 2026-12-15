@@ -49,6 +49,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.codex.skillsListBudget` | `0` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.disabledSkills` | `[]` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.followUpQueueMode` | `queue` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.codex.conversationDetailMode` | `STEPS_COMMANDS` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.reviewDelivery` | `inline` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.wakeUps` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |

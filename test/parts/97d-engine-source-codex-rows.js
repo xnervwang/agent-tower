@@ -140,12 +140,17 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const lines = ['A sub-agent is still running: Mill', long, '', 7, 'A command it detached is still running: sleep 600', 'a', 'b', 'c', 'd'];
     const left = rowOf(normInfo({ id: HELD, hover: lines, leftRunning: { detached: 1, codexExec: 0 } }), null);
     eq([left.hover.length, left.hover[0], left.hover[1].length, left.hover[2], left.leftRunning, left.activity, left.running],
-      [6, 'A sub-agent is still running: Mill', 200, 'A command it detached is still running: sleep 600', { detached: 1, codexExec: 0 }, 'background', undefined],
+      [6, 'A sub-agent is still running: Mill', 200, 'A command it detached is still running: sleep 600', { detached: 1, codexExec: 0, workers: 0, sessions: 0 }, 'background', undefined],
       'the engine\'s hover lines reach the row, at most 6 of 200 characters, and one not open here that left a command running is drawn with the green ring');
     const none = rowOf(normInfo({ id: HELD, leftRunning: { detached: 0, codexExec: 0 } }), null);
     eq(['hover' in none, 'leftRunning' in none, none.activity, none.running], [false, false, 'stopped', false], 'a row that left nothing running is stopped, as before');
     const exec = rowOf(normInfo({ id: HELD, leftRunning: { codexExec: 2 } }), null);
-    eq([exec.activity, exec.leftRunning], ['background', { detached: 0, codexExec: 2 }], 'so is one whose codex exec still runs');
+    eq([exec.activity, exec.leftRunning], ['background', { detached: 0, codexExec: 2, workers: 0, sessions: 0 }], 'so is one whose codex exec still runs');
+    const claudeLeft = rowOf(normInfo({ id: HELD, leftRunning: { detached: 0, workers: 1, sessions: 0 } }), null);
+    const claudeBg = rowOf(normInfo({ id: HELD, leftRunning: { sessions: 2 } }), null);
+    eq([claudeLeft.activity, claudeLeft.leftRunning, claudeBg.activity, claudeBg.leftRunning],
+      ['background', { detached: 0, codexExec: 0, workers: 1, sessions: 0 }, 'background', { detached: 0, codexExec: 0, workers: 0, sessions: 2 }],
+      'a Claude Code row whose claude -p worker or claude --bg session still runs keeps those counts and is drawn with the green ring');
   }
 
   /* ── elsewhere, sub-agents, background runs, worktrees, unread ── */

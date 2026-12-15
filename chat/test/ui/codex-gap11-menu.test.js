@@ -538,7 +538,7 @@ test('while Codex\'s models load the model button is off, busy, a shimmering bar
   const ico = P.make('span');
   assert.equal(CH.modelPillState(b, 'loading', { icon: ico }), true);
   assert.deepEqual([b.getAttribute('aria-busy'), b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.dataset.cxModelState], ['true', 'true', 'Loading model…', 'loading']);
-  assert.deepEqual(b.children.map((c) => c.className), ['', 'cx-model-shimmer'], 'its icon, then the bar');
+  assert.deepEqual(b.children.map((c) => c.className), ['cx-model-shimmer'], 'the bar alone, as Codex\'s');
   assert.equal(CH.modelPillState(b, 'failed'), true);
   assert.deepEqual([b.getAttribute('aria-busy'), b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.textContent], [null, null, null, 'Retry loading models']);
   assert.equal(CH.modelPillState(b, 'ready'), false);
@@ -547,15 +547,15 @@ test('while Codex\'s models load the model button is off, busy, a shimmering bar
   assert.match(rule('[data-cx-model-state="loading"]'), /opacity: 0\.4;/);
   assert.match(rule('.cx-model-shimmer::before'), /animation: cx-model-shimmer 3s linear infinite;/);
   const own = read('media', 'codex-chrome.js');
-  assert.match(own, /if \(m && m\.type === 'models'\) modelsState = Array\.isArray\(m\.models\) && m\.models\.length \? 'ready' : 'failed';/, 'a list without a Codex model is one Codex could not give');
+  assert.match(own, /if \(Array\.isArray\(m\.models\) && m\.models\.length\) \{ retries\.listed\(\); modelsState = 'ready'; \} else modelsState = retries\.failed\(\);/, 'a list without a Codex model is one Codex could not give');
   assert.match(read('media', 'codex-home.js'), /CH\.modelPillState\(modelBtn, state, \{ icon: ico, words: 'home-words' \}\);/, 'the home page\'s bar and words fit its toolbar as its words do');
-  assert.match(own, /modelsState = 'loading';\n\s+modelPillState\(\$\('model'\), 'loading', \{ icon: pillIcon\(\) \}\);\n\s+api\.postMessage\(\{ type: 'reloadModels' \}\);/, 'Retry asks the host again');
+  assert.match(own, /modelsState = 'loading';\n\s+modelPillState\(\$\('model'\), 'loading'\);\n\s+retries\.again\(\);/, 'Retry asks the host again');
   assert.match(own, /if \(modelsState === 'loading'\) return \[MODEL_STATE_WORDS\.loading\];\n\s+if \(modelsState === 'failed'\) return \[MODEL_STATE_WORDS\.unavailable\];/, 'the hovers, as Codex\'s');
   const home = read('media', 'codex-home.js');
-  assert.match(home, /if \(modelState\(\) === 'failed'\) \{ H\.codex\.modelState = 'loading'; paint\(\); api\.postMessage\(\{ type: 'homeRetryModels' \}\); return; \}/);
+  assert.match(home, /if \(modelState\(\) === 'failed'\) \{ H\.codex\.modelState = 'loading'; paint\(\); homeRetries\.again\(\); return; \}/);
   assert.match(home, /fitOf\(modelBtn\)\.classList\.toggle\('home-fit-loading', state === 'loading'\);/);
   const side = read('src', 'host', 'chat-sidebar.js');
-  assert.match(side, /\.home-fit\.home-fit-loading \{ flex: none; \}\n\.home-fit\.home-fit-loading \.home-fit-size \{ width: 83px; box-sizing: content-box; \}/, 'the bar keeps its width in a short row, as Codex\'s');
+  assert.match(side, /\.home-fit\.home-fit-loading \.home-fit-size \{ width: 144px; box-sizing: content-box; \}/, 'the bar Codex\'s 144px while the row has the room');
   assert.match(side, /else if \(m\.type === 'homeRetryModels'\) tellHome\(\);/);
   assert.match(side, /if \(homeInfo && homeInfo\.later && typeof homeInfo\.later\.then === 'function'\) homeInfo\.later\.then\(\(\) => \{ if \(n === homeSeq\) tellHome\(\); \}\);/, 'told again once they are listed');
   const cmds = read('src', 'host', 'codex-cmds.js');

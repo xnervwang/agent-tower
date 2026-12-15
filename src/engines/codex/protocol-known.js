@@ -92,12 +92,12 @@ const NOTIFICATIONS = Object.freeze({
   'item/fileChange/outputDelta': { in: 'native.js', handled: 'left off the page on purpose: a delta of a file change, which comes whole once completed' },
   'item/fileChange/patchUpdated': { in: 'native.js', handled: 'left off the page on purpose: a file change in progress, which comes whole once completed' },
   'item/mcpToolCall/progress': { in: 'native.js', handled: 'left off the page on purpose: progress of an MCP call, whose result comes once completed' },
-  'mcpServer/oauthLogin/completed': answersUnused('mcpServer/oauth/login'),
-  'mcpServer/startupStatus/updated': { in: 'native.js', handled: 'no row, as on Codex\'s page; the MCP lists read it (settings.js, items.js)' },
+  'mcpServer/oauthLogin/completed': { in: 'mcp-reauth.js', handled: 'ends the prompt to reconnect an MCP server whose sign-in expired, or says that sign-in did not finish' },
+  'mcpServer/startupStatus/updated': { in: 'native.js', handled: 'no row, as on Codex\'s page; the MCP lists read it (settings.js, items.js), and a server that wants a new sign-in is prompted for (mcp-reauth.js)' },
   'mcpServer/event/stream/notification': { ignored: 'events of an MCP server stream a client subscribed to, which this engine does not do' },
   'account/updated': { in: 'account.js', handled: 'Account & usage changes its sign-in line and reads the account again' },
   'account/gatewayOAuth/changed': { in: 'account.js', handled: 'Account & usage reads the account again once the sign-in succeeded or failed' },
-  'account/login/completed': { in: 'account.js', handled: 'Account & usage reads the account again' },
+  'account/login/completed': { in: 'account.js', handled: 'Account & usage reads the account again, and a sign-in begun on the home page ends (sign-in.js)' },
   'account/rateLimits/updated': { in: 'account.js', handled: 'merged into the limits Account & usage shows for the channel that sent it' },
   'app/list/updated': { ignored: NOT_SHOWN },
   'remoteControl/status/changed': { ignored: NOT_SHOWN },
@@ -181,7 +181,7 @@ const TURN_STATUSES = Object.freeze({
  * A question that arrives as a server request names that request in `via`.
  */
 const QUESTION_TOOLS = Object.freeze({
-  request_user_input: { via: 'item/tool/requestUserInput', handled: 'its questions arrive as that server request' },
+  request_user_input: { via: 'item/tool/requestUserInput', in: 'items.js', handled: 'its questions arrive as that server request; a replay reads them and their answers from the rollout' },
   request_permissions: { via: 'item/permissions/requestApproval', in: 'conversation.js', handled: 'it asks through that server request, and its permission event is named after this tool, as Codex\'s hooks name it' },
   /* By the messages next to its handler in the codex program, it asks through an elicitation. */
   request_plugin_install: { via: 'mcpServer/elicitation/request', handled: 'it asks through an elicitation, which arrives as that server request' },

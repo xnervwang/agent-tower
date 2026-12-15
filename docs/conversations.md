@@ -42,7 +42,7 @@ Each header shows how many rows match your [current filter](#narrow-the-list). C
 
 | Part | What it tells you |
 | --- | --- |
-| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else, in another VS Code window, a terminal or another program. Grey: closed in this window lately, one of the last 50 closed here |
+| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else, in another VS Code window, a terminal or another program. Grey: closed in this window lately, one of the last 50 closed here; its tooltip adds "still running" while the conversation runs |
 | Agent logo | The agent the conversation runs in |
 | Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Red ring: such a question while it is still working. Green: a turn is running. Green ring: only background work runs. No dot: stopped, with nothing asked |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |

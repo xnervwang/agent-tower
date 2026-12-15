@@ -16,11 +16,19 @@
  *                      gone, whichever process has its id by then (holders.js). Another machine's records are left
  *                      alone: machines that share a home folder share the storage folder, and its process ids mean
  *                      nothing here.
+ *                      A beat more than BEAT_LATE_MS late, whether the beat itself or a reader of the records finds it
+ *                      so, tells this window it was not running meanwhile: the machine slept or the process was
+ *                      stopped. The other windows slept as long and may not have had their beat yet, so this window's
+ *                      record is written again first, and until a beat has passed since, every reading of the other
+ *                      windows' records here judges them by their extension host's id alone (holders.js recordRuns
+ *                      `waking`; waking() below, which the engine's own readings ask too).
  *                      When the engine starts, the records of this machine's extension hosts that have gone are
  *                      removed once their app-servers have gone too. Where there is no lock list such a record is the
  *                      only sign that the app-server of the window before a reload still holds a conversation for a
  *                      moment, so one whose app-server still runs, or a record that names none, is kept for LET_GO_MS
- *                      (ctx.goneRecordMs) and removed then if its extension host is still gone.
+ *                      (ctx.goneRecordMs) and removed then if its extension host is still gone; while this window has
+ *                      just woken, it is looked at again a beat later. A window that starts as the machine wakes has no
+ *                      beat of its own to go by, and judges the others' records by age before their beats come.
  *   held(id, holder)   called by the engine when it does not open `id` because another process holds it. The id is
  *                      watched, and once nothing else holds it, onDidChangeSessions gets { sessionId: id, released:
  *                      true }, for a tab showing it to open it now. Watched every 2 seconds for the first 2 minutes,
@@ -50,7 +58,8 @@
  *                      so cannot be deleted now.
  *
  * ctx, besides what the engine reads: watchMs (in place of the 2-second watch), listScanMs (in place of 15 seconds),
- * goneRecordMs (in place of LET_GO_MS for the records kept after a reload), recordBeatMs (in place of RECORD_BEAT_MS).
+ * goneRecordMs (in place of LET_GO_MS for the records kept after a reload), recordBeatMs (in place of RECORD_BEAT_MS),
+ * now() (in place of Date.now() for the host records and for when this window woke).
  */
 const fs = require('fs');
 const os = require('os');
@@ -71,6 +80,9 @@ const LIST_IDLE_MS = 10 * 60 * 1000;
 const LOCK_SETTLE_MS = 150;
 /* How long after the lock folder could not be watched (not made yet, in a new CODEX_HOME) it is tried again. */
 const WATCH_RETRY_MS = 10000;
+/* How late this window's beat may come and still count as on time. A busy process runs a timer a little late; one later
+   than this was most likely not running, and taking it so costs only a beat before a window that has gone is told. */
+const BEAT_LATE_MS = 5000;
 /* What thread/read answers for a conversation Codex has no record of: one of its own app-server's, or of another. */
 const NOT_KEPT = /no rollout found|thread not loaded/i;
 /* The states Codex gives the newest turn of a conversation another process runs while that turn has not ended. */
@@ -85,15 +97,19 @@ function create(api) {
   const hostPid = Number(ctx.hostPid) || process.pid;
   const hosts = ctx.storageDir ? path.join(ctx.storageDir, H.HOSTS_DIR) : '';
   const sees = () => { try { return fs.existsSync(path.join(proc, 'locks')); } catch (_) { return false; } };
-  /* Whether the window of record `rec` runs: from /proc where there is one, else as holders.js recordRuns() says. */
-  const hostRuns = (rec) => (sees() ? H.hostAlive(rec.pid, { proc }) : H.recordRuns(rec, ctx.alive || H.pidAlive));
+  const clock = () => (typeof ctx.now === 'function' ? ctx.now() : Date.now());
+  const beatMs = Number.isFinite(ctx.recordBeatMs) ? ctx.recordBeatMs : H.RECORD_BEAT_MS;
+  /* Whether the window of record `rec` runs: from /proc where there is one, else as holders.js recordRuns() says, by
+     its extension host's id alone while this window has just woken (`waking`). */
+  const hostRuns = (rec, waking = false) => (sees() ? H.hostAlive(rec.pid, { proc }) : H.recordRuns(rec, ctx.alive || H.pidAlive, clock(), { waking }));
   /* Whether a process runs, any process: from /proc where there is one, there and not a zombie. */
   const running = (pid) => {
     if (!sees()) return (ctx.alive || H.pidAlive)(pid);
     try { const st = fs.readFileSync(path.join(proc, String(pid), 'stat'), 'utf8'); return !/^[ZXx]$/.test(st.slice(st.lastIndexOf(')') + 2).split(' ')[0]); } catch (_) { return false; }
   };
+  /* What holders.js holderOfThread() is told: the records judged by their ids alone while this window has just woken. */
   const optsFor = (s, extra = {}) => ({ codexHome: api.codexHomeOf(s || (api.ownServers()[0] || null)), proc, hostPid, hosts, home: ctx.home,
-    alive: ctx.alive || H.pidAlive, exclude: api.ownServers().map((o) => o.pid).concat(s && s.pid ? [s.pid] : []), ...extra });
+    alive: ctx.alive || H.pidAlive, exclude: api.ownServers().map((o) => o.pid).concat(s && s.pid ? [s.pid] : []), now: clock(), waking: waking(), ...extra });
   let stopped = false;
 
   /* ── this window's host record ── */
@@ -104,30 +120,55 @@ function create(api) {
   const writeRecord = () => {
     if (!hosts) return;
     const servers = typeof api.ownServers === 'function' ? api.ownServers().map((o) => Number(o.pid)).filter((p) => p > 0) : [];
-    if (!H.writeHostRecord(hosts, { pid: hostPid, open: [...openHere], closed: closedHere, stopping, servers })) log(`the host record in ${hosts} could not be written`);
+    if (!H.writeHostRecord(hosts, { pid: hostPid, open: [...openHere], closed: closedHere, stopping, servers }, { now: clock() })) log(`the host record in ${hosts} could not be written`);
     else recorded = true;
   };
+  /* The beat: the record written again while the engine runs, once there is one, also when another window has removed it
+     as one that took it for a window that has gone; and when this window last beat, and last woke. A window just started
+     has not slept. */
+  let beatAt = clock();
+  let wokeAt = -Infinity;
+  const overdue = (now) => now - beatAt > beatMs + BEAT_LATE_MS;
+  function beat() {
+    const now = clock();
+    if (overdue(now)) wokeAt = now;
+    beatAt = now;
+    if (recorded && !stopped) writeRecord();
+  }
+  /* Whether this window has just woken, for each reading of another window's record: a reader that finds the beat
+     overdue beats first. True until a beat has passed since: every other window's beat, due within a beat of the moment
+     the machine woke, has come by then. */
+  function waking() {
+    if (!hosts) return false;
+    if (overdue(clock())) beat();
+    return clock() - wokeAt < beatMs;
+  }
   /* The records of windows gone before this one started: dropped now once their app-servers have gone, the rest when
      Codex has let go of what those app-servers held. */
   const kept = new Set();
   for (const rec of H.readHostRecords(hosts)) {
-    if (rec.pid === hostPid || hostRuns(rec)) continue;
+    if (rec.pid === hostPid || hostRuns(rec, waking())) continue;
     if (rec.servers && !rec.servers.some(running)) H.dropHostRecord(hosts, rec.pid);
     else kept.add(rec.pid);
   }
   let keptTimer = null;
-  if (kept.size) {
-    keptTimer = setTimeout(() => {
-      keptTimer = null;
-      for (const pid of kept) { const rec = H.readHostRecord(hosts, pid); if (rec && !hostRuns(rec)) H.dropHostRecord(hosts, pid); }
-    }, Number.isFinite(ctx.goneRecordMs) ? ctx.goneRecordMs : H.LET_GO_MS);
+  const keepFor = (ms) => {
+    keptTimer = setTimeout(sweepKept, ms);
     if (keptTimer.unref) keptTimer.unref();
+  };
+  function sweepKept() {
+    keptTimer = null;
+    if (stopped) return;
+    const woke = waking();
+    for (const pid of kept) { const rec = H.readHostRecord(hosts, pid); if (rec && !hostRuns(rec, woke)) H.dropHostRecord(hosts, pid); }
+    if (!woke) return;
+    log('this window has just woken: the records of windows gone before it started are looked at again in a beat');
+    keepFor(beatMs);
   }
+  if (kept.size) keepFor(Number.isFinite(ctx.goneRecordMs) ? ctx.goneRecordMs : H.LET_GO_MS);
   H.dropFlatRecords(hosts);
   if (hosts && H.readHostRecord(hosts, hostPid)) writeRecord();
-  /* The record written again while the engine runs, once there is one: also when another window has removed it, as one
-     that took it for a window that has gone while this one slept. */
-  let beatTimer = hosts ? setInterval(() => { if (recorded && !stopped) writeRecord(); }, Number.isFinite(ctx.recordBeatMs) ? ctx.recordBeatMs : H.RECORD_BEAT_MS) : null;
+  let beatTimer = hosts ? setInterval(beat, beatMs) : null;
   if (beatTimer && beatTimer.unref) beatTimer.unref();
 
   /* ── watching conversations held elsewhere ── */
@@ -264,6 +305,8 @@ function create(api) {
   }
 
   return {
+    /* For the engine's own readings of the host records (index.js holderInfo). */
+    waking,
     conversation(conv) {
       const id = String(conv.id || '').toLowerCase();
       openHere.add(id);
@@ -274,7 +317,7 @@ function create(api) {
       const close = conv.dispose;
       if (typeof close === 'function') {
         conv.dispose = function dispose(...args) {
-          if (openHere.delete(id)) { closedHere[id] = Date.now(); writeRecord(); }
+          if (openHere.delete(id)) { closedHere[id] = clock(); writeRecord(); }
           return close.apply(conv, args);
         };
       }

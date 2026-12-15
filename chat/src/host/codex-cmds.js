@@ -57,6 +57,7 @@ const path = require('path');
 const brand = require('../brand');
 const { pluginsForPage, mentionsOf, statusForPage, feedbackOf, FEEDBACK_KINDS, SEND } = require('./codex-composer');
 const { serverForPage } = require('./codex-chrome');
+const { createCodexMcpReauth } = require('./codex-mcp-reauth');
 
 /* The home page's MCP rows, as Codex's home page lists them: only the servers Codex's status list has (`listed`), by
    name, a server whose sign-in Codex does not know said to support none, as Codex's list says it. */
@@ -367,6 +368,10 @@ function createCodexCmds(deps) {
     if (m && m.type === 'homeMcp') return { type: 'homeMcp', seq, ...(await homeMcp()) };
     if (m && m.type === 'homeStatus') return { type: 'homeStatus', ...(await homeStatus()) };
     if (m && m.type === 'homeInit') return homeInit(m);
+    if (m && m.type === 'homeSignIn') return homeSignIn(m);
+    /* The prompt to reconnect an MCP server whose sign-in expired, as a conversation's page has it. */
+    if (m && m.type === 'homeMcpReauth') { homeReauth().ready(); return null; }
+    if (m && m.type === 'codexMcpReconnect') { homeReauth().onMessage(m); return null; }
     return null;
   }
   /* The speeds the home page's model popup offers for the model it names (m.model), after the one m.tier picks
@@ -385,6 +390,97 @@ function createCodexCmds(deps) {
       log(`codex commands: the home page's speeds: ${(err && err.message) || err}`);
       return null;
     }
+  }
+  let reauthPart = null;
+  const homeReauth = () => {
+    if (!reauthPart) {
+      reauthPart = createCodexMcpReauth({ conversation: { id: '' }, engine: codexEngine, post: (msg) => homeSays(msg), vscode, log });
+      subs.push({ dispose: () => reauthPart.dispose() });
+    }
+    return reauthPart;
+  };
+  /*
+   * The sign-in page of the home page (media/codex-signin.js), while Codex has no credentials and its provider takes an
+   * OpenAI sign-in: Codex's own sign-in with ChatGPT or a device code, whose page opens in the browser, or with an API
+   * key, which Codex keeps (src/engines/codex/sign-in.js). Its 'envKey' gets the key OPENAI_API_KEY holds, as Codex's
+   * page fills its box with it; 'accepted' keeps that the step after a sign-in was seen, for each way of signing in,
+   * as Codex's page shows it once.
+   */
+  const SIGNED_KEY = `${brand.prefix}.codexSignInSeen`;
+  const seenKinds = () => { try { const v = deps.memo && typeof deps.memo.get === 'function' ? deps.memo.get(SIGNED_KEY, []) : []; return Array.isArray(v) ? v.filter((k) => k === 'chatgpt' || k === 'apiKey') : []; } catch (_) { return []; } };
+  /* The sign-in begun here and not ended: { loginId, kind }. */
+  let signing = null;
+  const openUrl = (url) => { if (/^https:\/\/\S+$/i.test(url) && url.length <= 8000) Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url))).catch((err) => log(`codex commands: opening ${url.split('?')[0]}: ${(err && err.message) || err}`)); };
+  const failedSay = (err) => ({ type: 'homeToast', text: `Sign-in failed: ${String((err && err.message) || err || 'Unknown error').slice(0, 300)}` });
+  async function homeSignIn(m) {
+    const e = codexEngine();
+    const how = String((m && m.how) || '');
+    if (how === 'refresh') { if (deps.sidebar && typeof deps.sidebar.refreshHome === 'function') deps.sidebar.refreshHome(); return null; }
+    if (how === 'open') { openUrl(typeof m.url === 'string' ? m.url : ''); return null; }
+    if (how === 'copy') {
+      if (typeof m.text === 'string' && m.text && vscode.env && vscode.env.clipboard) {
+        try { await vscode.env.clipboard.writeText(m.text.slice(0, 64)); return { type: 'homeToast', text: 'Copied device code' }; } catch (err) { log(`codex commands: copying the device code: ${(err && err.message) || err}`); }
+      }
+      return null;
+    }
+    if (how === 'envKey') return { type: 'homeSignInKey', value: typeof process.env.OPENAI_API_KEY === 'string' ? process.env.OPENAI_API_KEY.slice(0, 1000) : '' };
+    if (how === 'accepted') {
+      const kind = m.kind === 'apiKey' ? 'apiKey' : 'chatgpt';
+      const seen = seenKinds();
+      if (!seen.includes(kind) && deps.memo && typeof deps.memo.update === 'function') Promise.resolve(deps.memo.update(SIGNED_KEY, [...seen, kind])).catch(() => {});
+      return null;
+    }
+    if (!e || typeof e.signInStart !== 'function') return { type: 'homeSignInState', state: 'idle' };
+    followSignIn();
+    if (how === 'cancel') {
+      const loginId = String((m && m.loginId) || (signing && signing.loginId) || '');
+      signing = null;
+      if (loginId && typeof e.signInCancel === 'function') await e.signInCancel({ loginId }).catch(() => false);
+      return { type: 'homeSignInState', state: 'idle' };
+    }
+    if (how === 'apiKey') {
+      try {
+        await e.signInApiKey({ apiKey: typeof m.apiKey === 'string' ? m.apiKey : '' });
+        signing = null;
+        return { type: 'homeSignInState', state: 'done', kind: 'apiKey', accepted: seenKinds() };
+      } catch (err) {
+        homeSays({ type: 'homeSignInState', state: 'idle' });
+        return failedSay(err);
+      }
+    }
+    if (how === 'chatgpt' || how === 'deviceCode') {
+      try {
+        const r = await e.signInStart({ how });
+        signing = { loginId: String(r.loginId || ''), kind: 'chatgpt' };
+        openUrl(String(r.url || ''));
+        return how === 'chatgpt' ? { type: 'homeSignInState', state: 'pending', loginId: signing.loginId }
+          : { type: 'homeSignInState', state: 'device', loginId: signing.loginId, userCode: String(r.userCode || ''), url: String(r.url || '') };
+      } catch (err) {
+        signing = null;
+        homeSays({ type: 'homeSignInState', state: 'idle' });
+        return failedSay(err);
+      }
+    }
+    return null;
+  }
+  /* Codex says a sign-in ended: the one begun on the home page ends there, and the home page is drawn anew when it was
+     the page's or another way signed Codex in. */
+  let signSub = null;
+  function followSignIn() {
+    if (signSub) return;
+    const e = codexEngine();
+    if (!e || typeof e.onDidChangeSignIn !== 'function') return;
+    try {
+      signSub = e.onDidChangeSignIn((c) => {
+        const mine = signing && c && c.loginId && c.loginId === signing.loginId;
+        if (mine) {
+          signing = null;
+          if (c.success) homeSays({ type: 'homeSignInState', state: 'done', kind: 'chatgpt', accepted: seenKinds() });
+          else { homeSays({ type: 'homeSignInState', state: 'idle' }); if (c.error) homeSays(failedSay(c.error)); }
+        } else if (c && c.success && !signing && deps.sidebar && typeof deps.sidebar.refreshHome === 'function') deps.sidebar.refreshHome();
+      });
+      if (signSub && typeof signSub.dispose === 'function') subs.push(signSub);
+    } catch (_) { signSub = null; }
   }
   /* The kinds of the home page's Share feedback dialog: Codex's, else the six its page has. */
   async function feedbackKinds() {
@@ -487,9 +583,15 @@ function createCodexCmds(deps) {
     } catch (err) { modelState = 'failed'; log(`codex commands: the model of a new conversation: ${(err && err.message) || err}`); }
     let ide = null;
     try { ide = deps.ideContext && typeof deps.ideContext.on === 'function' ? deps.ideContext.on() !== false : null; } catch (_) { ide = null; }
+    /* Codex with no credentials whose provider takes an OpenAI sign-in: the home page is its sign-in page. */
+    let signIn = false;
+    try {
+      const e = typeof deps.codexEngine === 'function' ? deps.codexEngine() : null;
+      if (e && typeof e.signInState === 'function') { signIn = (await e.signInState({})).needed === true; if (signIn) followSignIn(); }
+    } catch (err) { log(`codex commands: whether Codex is signed in: ${(err && err.message) || err}`); }
     return { modes, mode: given && typeof given.mode === 'string' ? given.mode : '', title: CHROME.APPROVAL_TITLE, learn: CHROME.APPROVAL_LEARN,
       ...(model && typeof model.model === 'string' && model.model ? { model: modelForPage(model) } : {}), ...(modelState ? { modelState } : {}), ...(later ? { later } : {}),
-      ...(ide !== null ? { ide } : {}), tools: homeTools(), init: initOffered(cwd, os.homedir()) };
+      ...(ide !== null ? { ide } : {}), tools: homeTools(), init: initOffered(cwd, os.homedir()), ...(signIn ? { signIn: true } : {}) };
   }
   /* newConversationModel()'s answer as the home page takes it, every field checked. */
   function modelForPage(m) {

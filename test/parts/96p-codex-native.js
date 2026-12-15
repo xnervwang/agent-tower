@@ -98,8 +98,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     m.handle('warning', { threadId: 'th', message: 'clamping a hook timeout to 3s' });
     m.handle('mcpServer/startupStatus/updated', { threadId: 'th', name: 'docs', status: 'starting' });
     m.handle('mcpServer/startupStatus/updated', { threadId: 'th', name: 'docs', status: 'failed', error: 'spawn docs ENOENT' });
-    eq(others(got), [['hook/completed', 'hook:run-2', 'failed', 'PreToolUse hook blocked: rm is not allowed'], ['warning', 'warning:0', 'done', 'clamping a hook timeout to 3s']],
-      'a hook that only adds context gives no row and one that blocks does; a warning Codex repeats every turn shows once; an MCP server starting or failing to start is no row, as on Codex\'s page');
+    eq(others(got), [['hook/completed', 'hook:run-2', 'failed', 'PreToolUse hook blocked: rm is not allowed']],
+      'a hook that only adds context gives no row and one that blocks does; a warning Codex sends about the conversation and an MCP server starting or failing to start are no row, as on Codex\'s page');
 
     got.length = 0;
     m.handle('item/autoApprovalReview/started', { threadId: 'th', turnId: 't1', reviewId: 'rv1', action: { type: 'command', command: 'curl example.com', cwd: '/w', source: 'shell' }, review: { status: 'inProgress' } });

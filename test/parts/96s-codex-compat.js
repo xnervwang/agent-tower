@@ -179,6 +179,21 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
           'and one held by the app-server of a window that has gone is waited for, and opens once it lets go');
         if (c && c.dispose) c.dispose();
       } finally { await engine.dispose(); }
+      /* The whole machine slept ten minutes, and the window whose extension host runs has not had its turn to write its
+         record since. This engine reads a clock of the check's, which reaches the real time as the machine wakes. */
+      const SLEPT = '01a2abcd-0000-7000-8000-0000000000f4';
+      const slept = path.join(tmp('codex-compat-store-slept'), H.HOSTS_DIR);
+      let t = Date.now() - 10 * 60 * 1000;
+      H.writeHostRecord(slept, { pid: live.pid, open: [SLEPT], closed: {}, stopping: false }, { now: t - 20000 });
+      const woke = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log } }],
+        env: process.env, storageDir: path.dirname(slept), hostPid: fakePid(4100), now: () => t });
+      try {
+        t += 10 * 60 * 1000;
+        const first = await woke.runningElsewhere(SLEPT);
+        t += H.RECORD_BEAT_MS + 1000;
+        eq([first, await woke.runningElsewhere(SLEPT)], ['Agent Tower in another window', ''],
+          'after the machine slept, the window reading first takes another whose extension host runs for one that runs, and a beat later judges it by its record\'s age');
+      } finally { await woke.dispose(); }
     } catch (e) { bad(`the host records alone: ${(e && e.stack) || e}`); } finally {
       for (const k of kids) { try { k.kill(); } catch (_) { /* gone */ } }
     }

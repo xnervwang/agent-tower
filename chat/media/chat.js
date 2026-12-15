@@ -5790,7 +5790,10 @@
     showReplyForks();
     paintEarlier();
     paintImplement();
+    const waitsChanged = (h.status === 'waiting') !== headWaits;
+    headWaits = h.status === 'waiting';
     if (C.inTurnOf(h) !== inTurn || (inTurn && !agentMap)) { inTurn = C.inTurnOf(h); drawMap(); }
+    else if (waitsChanged) drawMap();
     renderBackground(h.background);
     chimeFor(h);
     renderStatus();
@@ -5910,6 +5913,8 @@
   let agentMap = null;
   /* The commands the running turn runs now, which the pill counts with its terminals (composer.js inTurnOf). */
   let inTurn = 0;
+  /* Whether the last head said the conversation waits for the user, which the pill's dot and words follow (pillMap). */
+  let headWaits = false;
   /* head().background, which knows the row in the log that each background command and subagent is drawn on. */
   let bgItems = [];
   let bgKey = '';
@@ -6902,6 +6907,14 @@
   let models = { list: [], free: false, error: '' };
   const modelOpen = new Set();
   let modelIndex = 0;
+  /* A Claude Code page's list has no box to filter it, as the Claude Code panel's has not: the menu takes the keys. */
+  if (AGENT === 'Claude Code') { modelFilter.hidden = true; modelMenu.tabIndex = -1; }
+  /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is
+     (composer.js claudeCurrent). */
+  const menuCurrent = () => {
+    const given = modelSel.dataset.current || '';
+    return (AGENT === 'Claude Code' ? C.claudeCurrent(models.list, given) : C.listedCurrent(models.list, given)) || given;
+  };
 
   /* The thinking effort the conversation offers, as { values, value, name } of its 'effort' option, or null. */
   function effortNow() {
@@ -7057,9 +7070,8 @@
   }
 
   function renderModelMenu() {
-    const given = modelSel.dataset.current || '';
     /* The listed model the conversation runs, also when Claude Code names it without the context mark its list has. */
-    const current = C.listedCurrent(models.list, given) || given;
+    const current = menuCurrent();
     const query = modelFilter.value.trim();
     const actions = [];
     if (caps.connect) actions.push(modelRow('model-action', 'Connect a provider…', '', { action: 'connect' }, false));
@@ -7074,13 +7086,16 @@
     const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf, { ordered: AGENT === 'Claude Code' }), query);
     const out = [];
     if (models.error) out.push(el('div', 'menu-empty', `Couldn't list models: ${models.error}`));
+    /* A Claude Code page's list is one, with no name over it, as the Claude Code panel's; one model it does not list is
+       checked as Default (menuCurrent), with no In use group of its own. */
     const section = (label, families) => {
       const g = el('div', 'model-group');
       g.dataset.label = label;
-      g.append(el('div', 'model-group-label', label), ...families);
+      if (AGENT !== 'Claude Code') g.append(el('div', 'model-group-label', label));
+      g.append(...families);
       return g;
     };
-    if (current && !query && !models.list.some((x) => x.id === current)) {
+    if (AGENT !== 'Claude Code' && current && !query && !models.list.some((x) => x.id === current)) {
       out.push(section('In use', [familyEl({ key: current, name: current, variants: [{ id: current, name: current, geo: '', label: '' }] }, current, '')]));
     }
     for (const g of groups) out.push(section(g.label, g.families.map((f) => familyEl(f, current, query))));
@@ -7115,7 +7130,7 @@
     closeMenu();
     closeModeMenu(false);
     modelFilter.value = '';
-    const current = C.listedCurrent(models.list, modelSel.dataset.current || '') || modelSel.dataset.current || '';
+    const current = menuCurrent();
     if (current) modelOpen.add(C.modelVariant(current).base);
     modelMenu.hidden = false;
     if (!CH) {
@@ -7128,7 +7143,7 @@
     const i = modelRows().findIndex((r) => r.dataset.modelId === current);
     modelIndex = i >= 0 ? i : 0;
     markModel();
-    if (!(CH && CH.modelsOpened())) modelFilter.focus();
+    if (!(CH && CH.modelsOpened())) (modelFilter.hidden ? modelMenu : modelFilter).focus();
   }
 
   function closeModels(refocus) {
@@ -7157,7 +7172,7 @@
       api.postMessage({ type: 'connectProvider' });
     } else if (row.dataset.action === 'speed') {
       api.postMessage({ type: 'codexSpeed', tier: row.dataset.tier || '' });
-    } else if (row.dataset.modelId && row.dataset.modelId !== (modelSel.dataset.current || '')) {
+    } else if (row.dataset.modelId && row.dataset.modelId !== menuCurrent()) {
       api.postMessage({ type: 'setModel', id: row.dataset.modelId });
     }
   }
@@ -7169,7 +7184,7 @@
     modelIndex = Math.max(0, i);
     markModel();
   });
-  modelFilter.addEventListener('keydown', (e) => {
+  const modelKeys = (e) => {
     const rows = modelRows();
     const row = rows[modelIndex];
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -7186,8 +7201,10 @@
       e.preventDefault();
       toggleFamily(row.dataset.family, e.key === 'ArrowRight');
     }
-  });
-  /* A click in the list keeps the focus in the filter, so the keys go on working. */
+  };
+  modelFilter.addEventListener('keydown', modelKeys);
+  if (modelFilter.hidden) modelMenu.addEventListener('keydown', modelKeys);
+  /* A click in the list keeps the focus in the filter, or in the menu with no filter, so the keys go on working. */
   modelMenu.addEventListener('mousedown', (e) => { if (e.target !== modelFilter) e.preventDefault(); });
   modelMenu.addEventListener('click', (e) => activateModelRow(e.target.closest('.menu-item')));
   document.addEventListener('mousedown', (e) => {

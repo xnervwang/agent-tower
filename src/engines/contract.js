@@ -63,7 +63,9 @@
  *                              Codex give `elsewhere`. Codex's `running` is always true for a `codex exec`, and for any
  *                              other holder true while the latest turn of the conversation has not ended; the row's
  *                              `status` is then 'working', or 'waiting' while it waits for an approval. `status`
- *                              'waiting' with `waitingFor` comes from Claude Code for a conversation it runs, and from
+ *                              'waiting' with `waitingFor` comes from Claude Code for a conversation it runs or another
+ *                              process runs (then `waitingFor` is only { kind }, read from the session records Claude
+ *                              Code writes), and from
  *                              Codex as Codex lists the conversation (`tool` ''), with `tool` the name Codex's hooks give
  *                              the tool (Bash, write_stdin, request_permissions or mcp__<server>__<tool>): for one open
  *                              in this engine, its waitingTool (src/engines/codex/waiting-tool.js), as when its tab is
@@ -95,6 +97,9 @@
  *                                           without it the title is the start of its first message
  *                                namedAt    when Codex last named it, epoch milliseconds: the time of its line in
  *                                           Codex's session index (src/engines/codex/items.js); absent when not known
+ *                              Claude Code's rows have `branch`, `worktree` (the name under .claude/worktrees/), `hover`
+ *                              and `leftRunning` too, the last as { detached, workers, sessions }: commands it detached,
+ *                              `claude -p` workers and `claude --bg` sessions it started that still run.
  *                              opts, when given, is { folders }: the folders whose conversations the caller wants,
  *                              which an engine that lists only its newest conversations lists in full
  *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does. Codex calls
@@ -254,6 +259,10 @@
  *   Codex's engine and conversations have more calls of their own (wake-ups, the work plan plugin, commands left
  *   running, readHistory), each described in its part of the engine; src/engines/codex/features.js lists the parts.
  *   Among the work plan plugin's (src/engines/codex/plugin.js):
+ *     pluginStatus({ python, channel? })  `installed.record`, on Linux and macOS with `python`: this machine's Python
+ *                              file in the plugin's data directory, which machines sharing a home folder each keep
+ *                              there: 'same', 'written' (the copy is current and the file was just written), or, while
+ *                              the copy is not current, 'missing' or 'other'; installPlugin writes it.
  *     dropStrayPlugins({ channel?, installed? })   Promise of { dropped: [id], left: [{ id, said }] }: takes out of
  *                              config.toml, with Codex's config/batchWrite, the registration of each other copy of the
  *                              plugin Codex loads that no installed extension keeps (an uninstalled extension can leave
@@ -345,6 +354,22 @@
  *                              and `tier` when another client changed a conversation's speed), or 'hooks', 'plugins',
  *                              'memories', 'instructions', 'account' after one of the writes above
  *   A write that another layer of Codex's configuration overrides rejects, saying so.
+ *
+ *   An MCP server that wants a new sign-in (src/engines/codex/mcp-reauth.js), while config.toml's desktop setting
+ *   mcp_startup_authentication is on, as Codex's page prompts for it; remote calls and a remote event, `o` as above:
+ *     mcpReauthPrompts({ ...o, list? })   [{ channel, server, threadId }]: the channel's servers waiting; `list` reads
+ *                              Codex's list of MCP servers too, as Codex's page does when it opens
+ *     mcpReconnect({ ...o, server })   { url }: the server's sign-in begun, `url` its page for the caller to open;
+ *                              refused in Codex's page's words when Codex cannot begin it
+ *     onDidChangeMcpReauth(fn) { dispose }; fn({ channel, done?, failed? }) each time a channel's servers waiting change,
+ *                              `done` and `failed` naming a server whose sign-in finished or did not
+ *   Signing Codex in from its page (src/engines/codex/sign-in.js), the same way:
+ *     signInState(o)           { needed, channel }: Codex has no credentials and its provider takes an OpenAI sign-in
+ *     signInStart({ ...o, how: 'chatgpt' | 'deviceCode' })   { loginId, url, userCode? }: Codex's own sign-in begun,
+ *                              `url` its page for the caller to open
+ *     signInCancel({ ...o, loginId })   whether Codex cancelled it
+ *     signInApiKey({ ...o, apiKey })    {} once Codex keeps the key (in its CODEX_HOME's auth.json)
+ *     onDidChangeSignIn(fn)    { dispose }; fn({ channel, loginId, success, error }) each time Codex says a sign-in ended
  *
  * Each Conversation has an `engine` field with its engine's id. Among its options() are { id: 'channel', name:
  * 'Channel', value, values } when the engine has more than one channel, and { id: 'effort', ... } when the model has
@@ -443,6 +468,7 @@
  *   { kind: 'permission', message: string, action?: string } |
  *   { kind: 'modelNotEnabled', message: string } |
  *   { kind: 'throttled', message: string, retryAfterMs?: number } |
+ *   { kind: 'usageLimit', message: string } |
  *   { kind: 'contextTooLong', message: string } |
  *   { kind: 'badRequest', message: string, field?: string } |
  *   { kind: 'refused', message: string } |
@@ -452,6 +478,9 @@
  *   { kind: 'notStarted', message: string } |
  *   { kind: 'exited', message: string }
  * )} ProviderError
+ * 'usageLimit' is a turn stopped at the account's usage limit: its message is the whole line the page shows, with no
+ * label in front, and the page's notice of it is information (level 'info'), as Codex's page tells of it, carrying
+ * `errorKind: 'usageLimit'` (chat/src/ui/view-model.js).
  */
 
 /**
@@ -596,7 +625,9 @@
  *                    not required, and the answer gives it only when none of `<key>`'s answers was picked. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content. Codex's `blocking: false`
  *                    marks one the agent answers by itself when nobody does, after `autoResolveMs` when it says; the
- *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`. Its `approval` marks one asking to approve an MCP tool's
+ *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`. A
+ *                    `questionSettled` may carry the `answer` given, by property, for the page to write it again when
+ *                    the conversation is opened anew (Codex's for the model's questions). Its `approval` marks one asking to approve an MCP tool's
  *                    call, `tool` named as Codex's hooks name it (`mcp__<server>__<tool>`) when Codex says which; the
  *                    conversation's waitingKind is then 'permission', and its waitingTool that name when there is one.
  *                    Its `suggestion`, from Codex, marks a connector or plugin Codex suggests installing or turning on:
@@ -670,7 +701,7 @@
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string }, server?: string, serverTitle?: string,
  *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |
- *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', timedOut?: true } |
+ *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', timedOut?: true, answer?: object } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
  *     compactAt?: number, compactSource?: 'limit' | 'window',
@@ -955,7 +986,7 @@
 
 const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex']);
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
-const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'exited']);
+const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'exited']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
 /* What a rewind takes back (rewindModes()), in the order Claude Code's panel lists them. */
 const REWIND_MODES = Object.freeze(['both', 'conversation', 'code']);

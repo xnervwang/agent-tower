@@ -66,6 +66,8 @@
  *                           conversation host does (src/host/session-manager.js)
  *   onDidChangeHost(fn)     optional: { dispose }; fn() when the conversation host's conversations change
  *                           (src/host/host-states.js watchHost), for one that runs with no page of it here
+ *   hostEngine(id)          optional: the engine of conversation `id` as the conversation host has it open
+ *                           (src/agent-host/alive.js engineOf), or '', for one the backend has not listed
  *   hosted(engine)          optional: Promise of what the conversation host says of that engine's conversations,
  *                           [{ id, state, waitingFor, lastReplyAt }] (src/host/host-states.js hostConversations). A row
  *                           no page of this window shows takes its state from there: the engine's list says only whether
@@ -268,12 +270,17 @@ function procsOf(v) {
   return out;
 }
 
-/* A row's leftRunning as counts, or null without any. */
+/* The kinds of work a row not open here can have left running: commands it detached, Codex's `codex exec` runs, and
+   Claude Code's `claude -p` workers and `claude --bg` sessions. */
+const LEFT_KINDS = Object.freeze(['detached', 'codexExec', 'workers', 'sessions']);
+const leftTotal = (left) => LEFT_KINDS.reduce((sum, k) => sum + left[k], 0);
+
+/* A row's leftRunning as counts, one for each of LEFT_KINDS, or null without any. */
 function leftOf(v) {
   if (!v || typeof v !== 'object') return null;
   const n = (x) => Math.max(0, Math.floor(Number(x) || 0));
-  const out = { detached: n(v.detached), codexExec: n(v.codexExec) };
-  return out.detached + out.codexExec > 0 ? out : null;
+  const out = Object.fromEntries(LEFT_KINDS.map((k) => [k, n(v[k])]));
+  return leftTotal(out) > 0 ? out : null;
 }
 
 /* `goal`, when given, is the goal the conversation open here knows, newer than the row's; `fork` puts Fork
@@ -337,7 +344,7 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     if (row.waitingFor && row.waitingFor.kind) {
       out.waitingFor = reasonOf(row.waitingFor) || { kind: 'permission' };
     }
-  } else if (left && left.detached + left.codexExec > 0) {
+  } else if (left && leftTotal(left) > 0) {
     /* No turn runs, but something it started still does: the list draws the green ring. */
     out.activity = 'background';
   } else {
@@ -421,7 +428,16 @@ function createEngineSource(agent, deps) {
   const focused = emitter(), conversationsChanged = emitter(), sessionsChanged = emitter();
   const subs = [];
 
-  const mine = (id) => { try { return !!id && deps.backend.engineOf(id) === agent.engine; } catch (_) { return false; } };
+  /* A conversation of this engine: as the backend knows it from the lists it read and the conversations it opened, or,
+     for one it knows nothing of, as the conversation host has it open (deps.hostEngine), such as one of another
+     window's folders whose tab closed while its agent goes on. */
+  const mine = (id) => {
+    if (!id) return false;
+    let e = '';
+    try { e = String(deps.backend.engineOf(id) || ''); } catch (_) { e = ''; }
+    if (!e && typeof deps.hostEngine === 'function') { try { e = String(deps.hostEngine(id) || ''); } catch (_) { e = ''; } }
+    return e === agent.engine;
+  };
   const snapshotOf = (id) => { try { return deps.manager.has(id) ? deps.manager.snapshot(id) : null; } catch (_) { return null; } };
   /* Closing its page ends nothing of a conversation that goes on without it. */
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
