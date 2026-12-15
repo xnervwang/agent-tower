@@ -3173,6 +3173,7 @@ async function main() {
     if (!real && step('palette')) await require('./lib/palette').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front, second });
+    if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
     if (!real && step('host-detach')) {
       /* A window of its own on the same home for lib/host-detach.js, which quits it and opens it again on the same
          folders: extensions, user data and control folders of its own, Agent Tower installed in it as in this one. */
