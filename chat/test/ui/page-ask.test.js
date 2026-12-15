@@ -46,7 +46,7 @@ test("the host asks the background pill's map whether a conversation holds work,
   assert.match(HOST, /rewinding\.choicePage\(\{ modes, staged, error, cwd, first, held \}\)/);
   assert.match(HOST, /return rewound\(id, e, chat, target, mid, chosen\.mode, staged, false, first \|\| held\);/);
   assert.match(HOST, /'conversation', await backend\.rewindStage\(id, mid, \{ mode: 'conversation' \}\), false, holdsWork\(chat\)\);/, 'Rewind session to here, should work start by then');
-  assert.match(HOST, /if \(beside\) \{\n\s*await openSession\(r\.id, 'tab'\);/, 'a tab of its own, this one left as it is');
+  assert.match(HOST, /if \(beside\) \{\n\s*await nameFork\(id, r\.id, mid, target\);\n\s*await openSession\(r\.id, 'tab'\);/, 'a tab of its own, this one left as it is');
   assert.match(PAGE, /!first && !\(NEW_LOOK && C\.holdsWork\(agentMap, head\)\)\) rewinds\.push\(\{ act: 'rewind-session', label: 'Rewind session to here' \}\);/,
     'no Rewind session to here in the message menu meanwhile');
 });
@@ -102,7 +102,7 @@ test('the host asks on the page only where the page can show it, and in a modal 
 
 test('on the first message the copy opens beside the conversation, which stays as it is', () => {
   assert.match(HOST, /return rewound\(id, e, chat, target, mid, chosen\.mode, staged, true, first \|\| held\);/);
-  assert.match(HOST, /if \(beside\) \{\n\s*await openSession\(r\.id, 'tab'\);/);
+  assert.match(HOST, /if \(beside\) \{\n\s*await nameFork\(id, r\.id, mid, target\);\n\s*await openSession\(r\.id, 'tab'\);/, 'a fork of it, named before it opens');
   assert.match(HOST, /async function firstMessage\(id, mid, target\) \{/);
   assert.match(HOST, /return \(users\[0\]\.id \|\| users\[0\]\.messageId\) === mid;/, "by OpenCode's id or Claude Code's messageId");
 });
@@ -124,14 +124,16 @@ test('a Claude Code conversation without a title is "Claude Code" on its tab', (
 });
 
 test('a Claude Code fork is named after the conversation, with " (fork)"', () => {
-  assert.match(HOST, /const from = backend\.engineOf\(id\) === 'claude' && [^\n]* \? plainTitle\(titleOf\(id\)\) : '';\n\s*if \(from\) await renameConversation\(f\.id, \/ \\\(fork\\\)\$\/\.test\(from\) \? from : `\$\{from\} \(fork\)`\)/);
+  assert.match(HOST, /const from = backend\.engineOf\(id\) === 'claude' && [^\n]* \? plainTitle\(titleOf\(id\)\) : '';\n\s*if \(from\) await renameConversation\(copyId, \/ \\\(fork\\\)\$\/\.test\(from\) \? from : `\$\{from\} \(fork\)`\)/);
+  const fork = /async function forkFromMessage\(id, target, chat = null\) \{([\s\S]*?)\n  \}\n/.exec(HOST)[1];
+  assert.ok(fork.indexOf('await nameFork(id, f.id, mid, target);') >= 0 && fork.indexOf('await nameFork(') < fork.indexOf('await openSession(f.id)'), 'Fork from here names its copy before it opens');
 });
 
 test('a Claude Code fork from the first message is a new conversation, left untitled as the panel leaves it', () => {
-  const fork = /async function forkFromMessage\(id, target, chat = null\) \{([\s\S]*?)\n  \}\n/.exec(HOST)[1];
-  assert.match(fork, /const from = backend\.engineOf\(id\) === 'claude' && !\(await firstMessage\(id, mid, target\)\) \? plainTitle\(titleOf\(id\)\) : '';/,
+  const name = /async function nameFork\(id, copyId, mid, target\) \{([\s\S]*?)\n  \}\n/.exec(HOST)[1];
+  assert.match(name, /const from = backend\.engineOf\(id\) === 'claude' && !\(await firstMessage\(id, mid, target\)\) \? plainTitle\(titleOf\(id\)\) : '';/,
     'no " (fork)" name for the copy made from before the first message');
-  assert.ok(fork.indexOf('firstMessage(id, mid, target)') < fork.indexOf('renameConversation('), 'decided before the copy is named');
+  assert.ok(name.indexOf('firstMessage(id, mid, target)') < name.indexOf('renameConversation('), 'decided before the copy is named');
 });
 
 test('a Codex conversation\'s page asks its rewind question itself, with its list and keys, rather than a modal', async () => {
