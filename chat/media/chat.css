@@ -4169,6 +4169,39 @@ body.vscode-high-contrast .send-btn {
 #send.empty {
   opacity: 0.4;
 }
+/* On a Claude Code page the send and stop buttons and the message box's edge while it has the focus are in Claude's
+   orange, as on the Claude Code panel: the buttons filled in its clay with ivory marks, the send button with nothing
+   to send a faint orange with a dimmed mark. An OpenCode page and a high contrast theme keep the theme's colours. */
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) {
+  --cc-orange: #d97757;
+  --cc-clay: #c6613f;
+  --cc-ivory: #faf9f5;
+  --cc-edge: var(--cc-orange);
+  --cc-tint: color-mix(in srgb, var(--cc-orange) 18%, transparent);
+}
+body.vscode-light[data-agent="Claude Code"] {
+  --cc-edge: var(--cc-clay);
+  --cc-tint: color-mix(in srgb, var(--cc-orange) 16%, transparent);
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) .send-btn {
+  background: var(--cc-clay);
+  color: var(--cc-ivory);
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) .send-btn:hover {
+  background: color-mix(in srgb, var(--cc-clay) 92%, black);
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty {
+  opacity: 1;
+  background: var(--cc-tint);
+  color: color-mix(in srgb, var(--cc-orange) 64%, transparent);
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) #composer:focus-within {
+  border-color: var(--cc-edge);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .22);
+}
+body.vscode-light[data-agent="Claude Code"] #composer:focus-within {
+  box-shadow: 0 3px 14px rgba(0, 0, 0, .08);
+}
 .stop-mark {
   width: 10px;
   height: 10px;

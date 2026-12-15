@@ -79,3 +79,11 @@ test('a narrow message box on a Claude Code or OpenCode page puts the model over
   assert.match(narrow, /^@container composer \(max-width: 400px\) \{\n\s*body:not\(\[data-agent="Codex"\]\) #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\}/);
   assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) #tools \.mode-pick select \{\n\s*max-width: 0;/);
 });
+
+test("a Claude Code page's send and stop buttons and its focused message box are in Claude's orange; an OpenCode page and high contrast keep the theme's", () => {
+  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \{\n\s*--cc-orange: #d97757;\n\s*--cc-clay: #c6613f;\n\s*--cc-ivory: #faf9f5;/);
+  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.send-btn \{\n\s*background: var\(--cc-clay\);\n\s*color: var\(--cc-ivory\);\n\}/);
+  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) #send\.empty \{\n\s*opacity: 1;\n\s*background: var\(--cc-tint\);/);
+  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) #composer:focus-within \{\n\s*border-color: var\(--cc-edge\);/);
+  assert.doesNotMatch(CSS, /body\[data-agent="OpenCode"\][^{]*\.send-btn \{/, 'an OpenCode page keeps the theme\'s button');
+});
