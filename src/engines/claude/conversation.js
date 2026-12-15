@@ -50,7 +50,10 @@
  * The model and effort the program first says it applies (get_settings) go to `onApplied(applied)`, so that the engine
  * can keep the ones the conversation was shown with. A message that is only `/model <name>` is the program's own model
  * command, which applies to this process; once its turn has ended the program is asked again, and the model it then
- * applies is the conversation's, told to `onModelCommand(name)`.
+ * applies is the conversation's, told to `onModelCommand(name)`. A message that is only `/effort <words>` is its effort
+ * command, after whose turn the effort option shows the one the program then applies (afterEffortCommand()). A turn run
+ * here ends with the effort its last reply was sent with, as the transcript says it (turnEnd's `effort`), when it says
+ * one, which may differ from the one the turn began with.
  *
  * ExitPlanMode's prompt is a `permission` whose request offers the choices of Claude Code's own plan card
  * (planRequest()), and the conversation waits for a 'plan' meanwhile; an accepting choice switches the program's mode
@@ -91,7 +94,8 @@
  * mark of the model the conversation runs on when it is that model (history.js withMillionMark): the one the program
  * says it runs on in place of the one it was given, else the one chosen here, else the one the program says it applies,
  * else the one Claude Code's settings start it with. Each usage event of a model call names the model its reply came
- * from (its message.model), with that mark the same way and named as turnStart names one (claude/<model>). A
+ * from (its message.model), with that mark the same way and named as turnStart names one (claude/<model>), and says
+ * `fast` when the program said its fast mode was on, or cooling down, as it made it (fast_mode_state). A
  * replayed turn's usage event without a context window gets the one `windowOf` gives for its model; when the newest
  * one still has none and
  * the engine learns that window later (windowsChanged()), a usage event outside any turn gives it.
@@ -133,7 +137,8 @@ const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
 const sessions = require('./sessions');
-const { withMillionMark, restrictionOf, baseModel } = require('./history');
+const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./history');
+const { switchedWords } = require('./program-dialogs');
 
 const INIT_TIMEOUT_MS = 60000;
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
@@ -183,7 +188,7 @@ const ON_OFF = Object.freeze([{ value: 'on', name: 'On' }, { value: 'off', name:
 /* How many characters of one line of the program's error output go to the log. */
 const LOGGED_LINE = 2000;
 const MODE_NAMES = Object.freeze({
-  default: 'Ask before edits', acceptEdits: 'Edit automatically', plan: 'Plan mode', auto: 'Auto mode', bypassPermissions: 'Bypass permissions',
+  default: 'Ask before edits', acceptEdits: 'Edit automatically', plan: 'Plan mode', auto: 'Auto mode', dontAsk: 'Don’t ask', bypassPermissions: 'Bypass permissions',
 });
 
 /*
@@ -223,11 +228,28 @@ function ideBlockOf(f) {
   return { type: 'text', text: `<ide_opened_file>The user opened the file ${f.path} in the IDE. ${IDE_TAIL}</ide_opened_file>` };
 }
 
+/* The whitespace and the CJK punctuation before which Claude Code's panel takes an @ to begin a mention. */
+const MENTION_GAP = /[\s。、？！]@/;
 /*
- * The content blocks of a message: its text, its images, and a line for each file, which the program reads itself. A
- * file marked `opened` is the editor's, which went with the message without the user adding it (the file open in the
- * editor, or with `text` the lines selected there): as in Claude Code's own panel it is a block of its own before the
- * text, which says only where it is, and the program does not read it.
+ * The @ mention of file `p` as Claude Code's panel writes one: @<path> when the program reads the path to its end
+ * unquoted, else @"<path>", such as for a path with a space or a colon; null for a path a mention cannot name, one the
+ * program would read as another mention (with a quote, a #, an @ after a space, leading or trailing spaces, or ~).
+ */
+function mentionOf(p) {
+  const s = String(p || '');
+  if (!s || s.includes('"') || MENTION_GAP.test(s) || /@terminal:|@browser(?=[:\s]|$)/.test(s) || s.includes('#') || /^\s|\s$/.test(s)
+    || s === '~' || s.startsWith('~/') || s.endsWith(' (agent)')) return null;
+  const bare = !/[\s:]/.test(s) && !s.startsWith('agent-') && s !== 'browser' && /[A-Za-z0-9_]$/.test(s.replace(/\/+$/, ''))
+    && (!/\/$/.test(s) || !/^[\\/]/.test(s));
+  return bare ? `@${s}` : `@"${s}"`;
+}
+
+/*
+ * The content blocks of a message: its text, its images, and a line for each file, which the program reads itself: its
+ * mention (mentionOf()), or its path alone when no mention can name it. A file marked `opened` is the editor's, which
+ * went with the message without the user adding it (the file open in the editor, or with `text` the lines selected
+ * there): as in Claude Code's own panel it is a block of its own before the text, which says only where it is, and the
+ * program does not read it.
  */
 function contentOf(text, extra) {
   const ex = Array.isArray(extra) ? { images: extra } : extra || {};
@@ -240,7 +262,7 @@ function contentOf(text, extra) {
     if (typeof f.text === 'string') {
       const lines = f.startLine ? `:${f.startLine}${f.endLine && f.endLine !== f.startLine ? `-${f.endLine}` : ''}` : '';
       parts.push(`\n\n${f.path}${lines}:\n\`\`\`\n${f.text}\n\`\`\``);
-    } else parts.push(`\n\n@${f.path}`);
+    } else parts.push(`\n\n${mentionOf(f.path) || f.path}`);
   }
   const blocks = [...opened.map(ideBlockOf), { type: 'text', text: parts.join('') },
     ...images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }))];
@@ -328,6 +350,26 @@ function settingsMode(cwd, home) {
     if (MODES.includes(m)) return m;
   }
   return '';
+}
+
+/* Where Claude Code keeps the managed settings on `platform`. */
+const managedFolder = (platform = process.platform) => (platform === 'darwin' ? '/Library/Application Support/ClaudeCode' : platform === 'win32' ? 'C:\\Program Files\\ClaudeCode' : '/etc/claude-code');
+
+/*
+ * Whether a settings file turns Bypass permissions off for a conversation in folder `cwd`
+ * (permissions.disableBypassPermissionsMode 'disable'): the managed settings (managed-settings.json and the files of
+ * managed-settings.d), the project's local and shared settings, the user's in Claude Code folder `home`. A file that
+ * cannot be read sets nothing.
+ */
+function bypassDisabled(cwd, home, { managed = managedFolder() } = {}) {
+  let dropIns = [];
+  try { dropIns = fs.readdirSync(path.join(managed, 'managed-settings.d')).filter((n) => n.endsWith('.json')).map((n) => path.join(managed, 'managed-settings.d', n)); } catch (_) { dropIns = []; }
+  const files = [...dropIns, path.join(managed, 'managed-settings.json'), cwd && path.join(cwd, '.claude', 'settings.local.json'), cwd && path.join(cwd, '.claude', 'settings.json'), home && path.join(home, 'settings.json')];
+  return files.filter(Boolean).some((file) => {
+    let d;
+    try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return false; }
+    return !!d && typeof d === 'object' && !!d.permissions && typeof d.permissions === 'object' && d.permissions.disableBypassPermissionsMode === 'disable';
+  });
 }
 
 /* The model Claude Code starts a conversation in folder `cwd` with when none is passed: ANTHROPIC_MODEL in `env`, else
@@ -553,6 +595,19 @@ function createConversation(opts) {
      message, one of the <synthetic> model apart; and the conversation's cost so far, as a page adds it up. */
   let reply = { turn: '', id: '', synthetic: '' };
   let costHere = 0;
+  /* The program's fast mode as it last said it ('on', 'cooldown', 'off'): in its system init message and its results,
+     else in its answer to initialize; '' while it has not said. */
+  let fastState = '';
+  const noteFast = (msg) => {
+    if (!msg) return;
+    if (msg.type === 'system' && msg.subtype === 'init') fastState = typeof msg.fast_mode_state === 'string' && msg.fast_mode_state ? msg.fast_mode_state : 'off';
+    else if (msg.type === 'result' && typeof msg.fast_mode_state === 'string' && msg.fast_mode_state) fastState = msg.fast_mode_state;
+  };
+  /* Whether a reply made now is made in fast mode, as Claude Code Plus tells it: the state is any but off. */
+  const fastNow = () => {
+    const s = fastState || (info && typeof info.fast_mode_state === 'string' ? info.fast_mode_state : '');
+    return !!s && s !== 'off';
+  };
   /* Keeps a turn's figures when its turnEnd comes with its usage, from the program's message `msg` and its events. */
   const noteFigures = (msg, evs) => {
     let usage = null;
@@ -591,16 +646,32 @@ function createConversation(opts) {
   };
 
   const conv = { id, engine: PROVIDER, cwd, title: '', status: 'idle', waitingTool: '', waitingInput: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0 };
+  /* What the program waits on the user for besides a prompt (conv.waitsOn(), extras.js): a dialog to choose in
+     ('choice'), a message from another session held for review ('heldMessage'), by key, the last added last. They
+     last while the program that asks runs. */
+  const otherWaits = new Map();
   const setStatus = (status, kind = '', tool = '', input = '') => {
+    if (!proto || proto.closed) otherWaits.clear();
+    /* While no prompt waits, the conversation waits for such a choice whether a turn runs or not. */
+    if (status !== 'waiting' && otherWaits.size) { kind = [...otherWaits.values()].pop(); status = 'waiting'; tool = ''; input = ''; }
     const changed = conv.status !== status || conv.waitingKind !== kind || conv.waitingTool !== tool || conv.waitingInput !== input;
     conv.status = status; conv.waitingKind = kind; conv.waitingTool = tool; conv.waitingInput = input;
     if (changed) { try { onChange(); } catch (_) { /* heard */ } }
   };
-  /* After a prompt was answered: the one still waiting, last asked, else the turn at work. */
+  /* After a prompt was answered: the one still waiting, last asked, else another wait (otherWaits), else the turn at
+     work. */
   const stillWaiting = () => {
     const last = [...pendingAsks.values()].pop();
     if (last) setStatus('waiting', last.isQuestion ? 'question' : last.isPlan ? 'plan' : 'permission', String(last.req.tool_name || ''), callSubject(last.req));
-    else if (conv.status === 'waiting') setStatus(current ? 'working' : 'idle');
+    else if (conv.status === 'waiting' || otherWaits.size) setStatus(current ? 'working' : 'idle');
+  };
+  /* The program waits on the user for `kind` ('choice', 'heldMessage') under `key` until a call with no kind: the
+     conversation's status says so while no prompt waits. */
+  conv.waitsOn = (key, kind) => {
+    const k = String(key || '');
+    if (!k) return;
+    if (kind) { otherWaits.delete(k); otherWaits.set(k, String(kind)); } else if (!otherWaits.delete(k)) return;
+    if (!pendingAsks.size) stillWaiting();
   };
   /* Whether the conversation has a title of its own (a rename, one the program gave it), and how many times it asked the
      program for one: only a new conversation asks. */
@@ -645,8 +716,15 @@ function createConversation(opts) {
     /* A replayed event (catchUp()) has its model marked already, by the replay's pick. */
     if (ev.type === 'turnStart') { if (!replaying) markModel(ev); unwindowed = null; }
     if (ev.type === 'usage' && !replaying && typeof ev.model === 'string' && ev.model) ev.model = asModelId(withMillionMark(ev.model, modelName(pickNow())));
+    /* The figures of a reply made in fast mode say so (`fast`); a replayed turn's say it as its record does (history.js). */
+    if (ev.type === 'usage' && !replaying && current && fastNow()) ev.fast = true;
     if (ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
     if (ev.type === 'turnEnd') { noteKnown(); if (modelCommand) { modelCommand = false; afterModelCommand(); } }
+    if (ev.type === 'turnEnd' && current && current.turnId === ev.turnId) {
+      const said = [...inbox.values()].filter((e) => e.turn === current && e.effortCommand).pop();
+      if (said) afterEffortCommand(said.effortCommand);
+    }
+    if (ev.type === 'turnEnd' && !replaying) replyEffort(ev);
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
     /* The permission mode the program says it runs in (mapper.js): the mode option follows it. */
     if (ev.type === 'permissionMode') { modeSeen(ev.mode); return; }
@@ -672,7 +750,9 @@ function createConversation(opts) {
       setStatus('working');
     }
     if (ev.type === 'turnEnd') {
-      setStatus('idle');
+      /* A prompt that still waits once the turn is over (a background subagent's, which can come before the turn's
+         result) keeps the conversation waiting for the user. */
+      if (pendingAsks.size) stillWaiting(); else setStatus('idle');
       if (current && current.turnId === ev.turnId) {
         const c = current;
         current = null;
@@ -806,6 +886,32 @@ function createConversation(opts) {
       modelTyped = '';
       try { if (typeof opts.onModelCommand === 'function') opts.onModelCommand(next, typed); } catch (_) { /* the engine's own */ }
     });
+  };
+  /*
+   * After the turn of an `/effort <said>` message, the program's own effort command for this session: the effort option
+   * shows what the program then applies. A level it applies is the conversation's, as one chosen in the option is; after
+   * `auto` none is chosen here and the program's own applies; after `ultracode on|off` the Ultracode switch follows the
+   * program. Told to `onEffortCommand(effort)`, the level chosen here now ('' for none).
+   */
+  const afterEffortCommand = (said) => {
+    const word = String(said || '').trim().toLowerCase().split(/\s+/)[0];
+    readApplied().then(() => {
+      const before = effort;
+      if (EFFORTS.includes(word) && applied.effort === word) effort = word;
+      else if (word === 'auto') effort = '';
+      else if (word === 'ultracode') ultracodeWanted = null;
+      emit({ type: 'options', options: conv.options() });
+      if (effort !== before) { try { if (typeof opts.onEffortCommand === 'function') opts.onEffortCommand(effort); } catch (_) { /* the engine's own */ } }
+    });
+  };
+  /* A turn of this process ends: its effort is the one the transcript says its last reply was sent with, when it says one
+     (history.js replyEffortOf), which may differ from the one the turn began with. */
+  const replyEffort = (ev) => {
+    const uuid = reply.turn === ev.turnId ? reply.id : '';
+    if (!uuid) return;
+    let said = '';
+    try { said = replyEffortOf(ownTranscript(), uuid); } catch (_) { said = ''; }
+    if (EFFORTS.includes(said)) ev.effort = said;
   };
 
   /* A message the program has taken belongs to the turn in progress, or to one begun for it. */
@@ -1009,6 +1115,7 @@ function createConversation(opts) {
           }
           const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
           const evs = mapper.feed(msg).map(savedModel);
+          noteFast(msg);
           noteFigures(msg, evs);
           if (!mine) { for (const ev of evs) emit(ev); return; }
           const echo = evs.find((ev) => ev.type === 'userMessage');
@@ -1018,9 +1125,30 @@ function createConversation(opts) {
       });
       proto.handle('can_use_tool', askPermission);
       if (typeof opts.onProtocol === 'function') opts.onProtocol(proto);
-      /* The editor's tools and any other MCP server of the engine's own (protocol.js serveMcp), which initialize names. */
-      if (typeof opts.mcpServers === 'function') { try { proto.serveMcp(opts.mcpServers() || {}); } catch (_) { /* started without them */ } }
-      proto.request('initialize', { hooks: null, ...(trust && trust.workspaceTrust ? { workspaceTrust: trust.workspaceTrust } : {}),
+      /* The editor's tools and any other MCP server of the engine's own (protocol.js serveMcp), which initialize names,
+         with the hooks a server has (ide-tools.js: the problems an edit brings), which initialize gives the program and
+         the program calls back with hook_callback. What a hook has for the page comes as an `other` event with the id
+         of the tool call it is about (`detail.toolId`): the program's output does not carry a hook's context. */
+      let hooks = null;
+      if (typeof opts.mcpServers === 'function') {
+        try {
+          const servers = opts.mcpServers() || {};
+          proto.serveMcp(servers);
+          const hooked = Object.values(servers).map((s) => s && s.hooks).filter((h) => h && h.payload && typeof h.call === 'function');
+          if (hooked.length) {
+            hooks = {};
+            for (const h of hooked) for (const [event, list] of Object.entries(h.payload)) hooks[event] = (hooks[event] || []).concat(list);
+            proto.handle('hook_callback', (req, { signal }) => {
+              const h = hooked.find((x) => typeof x.owns !== 'function' || x.owns(req.callback_id));
+              const toolId = typeof req.tool_use_id === 'string' ? req.tool_use_id : '';
+              const found = (ev) => emit({ ...ev, type: 'other', id: `${ev.kind}:${toolId || req.callback_id}`, detail: { ...(ev.detail || {}), toolId }, at: now() });
+              return h ? h.call(req.callback_id, req.input || {}, { signal, found }) : { continue: true };
+            });
+          }
+        } catch (_) { /* started without them */ }
+      }
+      proto.request('initialize', { hooks, ...(trust && trust.workspaceTrust ? { workspaceTrust: trust.workspaceTrust } : {}),
+        ...suggestionFields(),
         ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
         info = r || {};
         if (Array.isArray(info.commands)) emit({ type: 'commands', commands: commandsOf(info.commands) });
@@ -1185,6 +1313,9 @@ function createConversation(opts) {
     const { blocks, attachments } = contentOf(text, ex);
     if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) modelCommand = true;
     const e = { uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false };
+    /* `/effort <words>`: the turn that takes it reads back the effort it leaves (afterEffortCommand()). */
+    const effortTyped = /^\s*\/effort\s+(\S[^\n]*?)\s*$/.exec(String(text || ''));
+    if (effortTyped && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) e.effortCommand = effortTyped[1];
     if (ide) ideCarrier = e;
     deliver(e);
   });
@@ -1297,8 +1428,15 @@ function createConversation(opts) {
     let projectOk = true;
     try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
     const shown = mode || initMode || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
-    const offered = MODES.filter((m) => m !== 'bypassPermissions' || shown === m || allowBypass());
-    out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })) });
+    /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
+       mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
+       `unavailable` with the reason its menu gives, and Bypass permissions while the settings allow it. */
+    let auto = null;
+    try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
+    const autoOff = !!auto && (auto.available === 'settings' || auto.available === 'model') && shown !== 'auto';
+    const offered = MODES.filter((m) => (m !== 'bypassPermissions' || shown === m || allowBypass()) && (m !== 'dontAsk' || shown === m) && (m !== 'auto' || !autoOff));
+    out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })),
+      ...(autoOff ? { unavailable: [{ value: 'auto', name: MODE_NAMES.auto, reason: auto.unavailable || (auto.available === 'settings' ? 'Turned off in Claude Code settings' : 'Not available for the selected model') }] } : {}) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
     if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
     if (now_ && now_.supportsThinkingOff === true) out.push(toggle('thinking', !thinkingOff));
@@ -1307,13 +1445,19 @@ function createConversation(opts) {
   };
 
   /*
-   * Whether the program runs tools without asking (contract.js): true in bypassPermissions; null in plan mode, which can
-   * lead into bypassing once the plan is accepted where the program's settings allow that, and null before the mode is
-   * known; false in the other modes.
+   * Whether the program runs tools without asking (contract.js): true in bypassPermissions; in plan mode, which can lead
+   * into bypassing, as Claude Code counts it: true while the window's settings allow Bypass permissions and no settings
+   * file turns it off (permissions.disableBypassPermissionsMode, bypassDisabled()), false otherwise; null before the
+   * mode is known; false in the other modes.
    */
   conv.runsUnasked = () => {
     const m = mode || initMode;
-    if (!m || m === 'plan') return null;
+    if (!m) return null;
+    if (m === 'plan') {
+      let projectOk = true;
+      try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
+      return allowBypass() && !bypassDisabled(projectOk ? cwd : '', sessions.homeOf(here()));
+    }
     return m === 'bypassPermissions';
   };
 
@@ -1372,14 +1516,121 @@ function createConversation(opts) {
     emit({ type: 'options', options: conv.options() });
   };
 
+  /* The permission mode the conversation is in, '' before it is known. */
+  conv.permissionMode = () => mode || initMode || '';
+  /* Whether "Switch to bypass permissions?" was answered by switching back (answerBypassSwitch()): it is not asked
+     again in this conversation. */
+  let switchAnswered = false;
+  conv.bypassSwitchAnswered = () => switchAnswered;
+  /*
+   * Answers Claude Code's "Switch to bypass permissions?" (extras.js autoMode().bypassSwitch, asked when Bypass
+   * permissions is chosen while the program started in another mode in place of the one the settings ask for) with one
+   * of its choices' ids: bypass_now and bypass_always switch the program back to Bypass permissions and tell it which
+   * (answers_bypass_switch_back: for the offer's days, or whenever the settings ask for it); auto, plan and manual
+   * switch to that mode; stay keeps the mode. A program started without allowing Bypass permissions is started again
+   * with it, as setOption() does, and is not told which. Resolves to { outcome, line }: 'applied', 'unchanged' or
+   * 'refused', and what Claude Code's panel says then, which shows as a line of the conversation too. Rejects for an
+   * answer that is not one of the choices.
+   */
+  conv.answerBypassSwitch = async (answer) => {
+    let auto = null;
+    try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
+    const sw = auto && auto.bypassSwitch;
+    const choice = sw && Array.isArray(sw.choices) ? sw.choices.find((c) => c.id === answer) : null;
+    if (!choice) throw new Error(`Not an answer to Switch to bypass permissions?: ${answer}`);
+    const from = mode || initMode || 'default';
+    const to = choice.mode || from;
+    const back = answer === 'bypass_now' || answer === 'bypass_always';
+    let outcome = 'unchanged';
+    if (to !== from) {
+      try {
+        if (back && !allowBypass()) throw new Error('Bypass permissions is not allowed.');
+        if (back && proto && !proto.closed && launchedAllowing) {
+          await proto.request('set_permission_mode', { mode: 'bypassPermissions', answers_bypass_switch_back: answer });
+          mode = 'bypassPermissions';
+        } else await conv.setOption('mode', to);
+        if (back) switchAnswered = true;
+        outcome = 'applied';
+      } catch (_) { outcome = 'refused'; }
+    }
+    const line = switchedWords(answer, { pauseDays: sw.pauseDays, from, to, outcome });
+    emit({ type: 'other', kind: 'localCommand', id: `bypass-switch:${crypto.randomUUID()}`, title: line, text: line, status: 'done', at: now() });
+    emit({ type: 'options', options: conv.options() });
+    return { outcome, line };
+  };
+
   conv.commands = () => commands.slice();
   conv.attachments = () => ({ images: true, files: true, selection: true });
+
+  /*
+   * What the slash commands Claude Code's panel runs itself ask the program, over its control channel, started first
+   * when it does not run, as the panel starts it for them. Each rejects with the program's error, such as a login that
+   * offers no spend tags.
+   */
+  const programNow = async () => {
+    if (!proto || proto.closed) await conv.start();
+    if (!proto || proto.closed) throw new Error('Claude Code is not running.');
+    return proto;
+  };
+  /* The session's plan (get_plan), for /plan: { exists, content, path }, `exists` false while none was written. */
+  conv.readPlan = async () => {
+    const r = await (await programNow()).request('get_plan', {});
+    const ok = !!r && r.exists === true && typeof r.content === 'string' && !!r.content;
+    return { exists: ok, content: ok ? r.content : '', path: ok && typeof r.path === 'string' ? r.path : '' };
+  };
+  /* The session's spend tags, for /tags (get_spend_tags): `find` is { search, keys } to look values up, { owed: true }
+     for the keys the organization asks for, or nothing for what the dialog first shows. Resolves to the program's
+     answer as it gives it. */
+  conv.spendTags = async (find) => {
+    const f = find && typeof find === 'object' ? find : null;
+    const keys = f && Array.isArray(f.keys) ? f.keys.filter((k) => k && typeof k.key_id === 'string').slice(0, 100).map((k) => ({ key_id: k.key_id, name: String(k.name || '') })) : null;
+    const fields = !f ? {} : f.owed === true ? { owed: true } : { search: String(f.search || '').slice(0, 500), ...(keys ? { keys } : {}) };
+    return (await programNow()).request('get_spend_tags', fields);
+  };
+  /* Sets the session's spend tags to `wire`, the dialog's choices as the panel writes them; '' or null clears them. */
+  conv.setSpendTags = async (wire) => {
+    await (await programNow()).request('set_spend_tags', { spend_tags: typeof wire === 'string' && wire ? wire.slice(0, 10000) : null });
+    return true;
+  };
+  /* The output styles the program offers, as it said when it started or, since then, last loaded them
+     (reload_output_styles: { info, list }, `info` the start's answer to initialize). */
+  let reloadedStyles = null;
+  const stylesNow = () => (reloadedStyles && reloadedStyles.info === info ? reloadedStyles.list : info && Array.isArray(info.available_output_styles) ? info.available_output_styles : [])
+    .filter((s) => typeof s === 'string' && s);
+  /*
+   * Claude Code's Output styles dialog: { outputStyle, availableStyles, userDir }, the style the settings name ('' for
+   * the default), the ones the program offers and the folder of the user's own, which the program names when it starts
+   * (else output-styles in Claude Code's folder).
+   */
+  conv.outputStyles = async () => {
+    const p = await programNow();
+    const s = await p.request('get_settings', {}, { timeout: SETTINGS_WAIT_MS });
+    const eff = s && s.effective && typeof s.effective === 'object' ? s.effective : {};
+    const said = info && typeof info.user_output_styles_dir === 'string' ? info.user_output_styles_dir : '';
+    const userDir = said && path.isAbsolute(said) && path.resolve(said) === said && path.basename(said) === 'output-styles' ? said : path.join(sessions.homeOf(here()), 'output-styles');
+    return { outputStyle: typeof eff.outputStyle === 'string' ? eff.outputStyle : '', availableStyles: stylesNow(), userDir };
+  };
+  /* Picks output style `name` for this folder, in its local settings, as the panel's picker writes it. */
+  conv.setOutputStyle = async (name) => {
+    const n = typeof name === 'string' ? name.trim() : '';
+    if (!n || n.length > 200) throw new Error('Not an output style.');
+    await (await programNow()).request('update_settings', { source: 'localSettings', settings: { outputStyle: n } });
+    return conv.outputStyles();
+  };
+  /* Has the program read the output style files again, after one was saved: resolves to the styles it then offers. */
+  conv.reloadOutputStyles = async () => {
+    const r = await (await programNow()).request('reload_output_styles', {});
+    if (r && Array.isArray(r.available_output_styles)) reloadedStyles = { info, list: r.available_output_styles.slice() };
+    return stylesNow();
+  };
 
   /*
    * `opts`, with a denial, is { message }: what the user tells Claude to do instead (a string is taken as the message
    * too). As with Claude Code's own No and a reason,
    * the model reads it in place of the call's result and the turn goes on. Without one the turn stops there and waits
-   * for what the user says next. allowSession applies what the request's allowSession names (mapper.js grantOf()).
+   * for what the user says next. allowSession applies what the request's allowSession names (mapper.js grantOf()),
+   * kept where `opts.destination` says when it is one of the request's `places` (localSettings, userSettings,
+   * projectSettings, session), as Claude Code's prompt keeps it where the user moved it with the arrow keys.
    * With an allowing decision, `opts.input` changes the call's input before it runs, its fields over the call's own
    * (updatedInput): a part of an edit accepted, its new_string or content the part kept.
    */
@@ -1391,7 +1642,8 @@ function createConversation(opts) {
     const input = { ...(ask.req.input || {}), ...(edited || {}) };
     if (decision === 'allowOnce') return settle(requestId, decision, { behavior: 'allow', updatedInput: input });
     if (decision === 'allowSession') {
-      return settle(requestId, decision, { behavior: 'allow', updatedInput: input, updatedPermissions: grantOf(ask.req.permission_suggestions) });
+      const at = opts && typeof opts === 'object' && typeof opts.destination === 'string' ? opts.destination : '';
+      return settle(requestId, decision, { behavior: 'allow', updatedInput: input, updatedPermissions: grantOf(ask.req.permission_suggestions, at) });
     }
     const message = opts && typeof opts === 'object' ? opts.message : opts;
     const instead = typeof message === 'string' ? message.trim() : '';
@@ -1404,16 +1656,20 @@ function createConversation(opts) {
    * draws none: allowSession as the first choice, allowOnce as acceptManual. An accepting choice switches the program to
    * its mode first, as Claude Code's own card does; auto mode, when the program refuses it, falls back to accepting
    * edits. A denial keeps the model planning: with the user's words it reads them and goes on, without, the turn stops;
-   * with only comments on the plan it goes on planning with them, as after Claude Code's card.
+   * with only comments on the plan it goes on planning with them, as after Claude Code's card. A conversation switched
+   * out of plan mode while the plan waited (the mode menu, Shift+Tab) goes back to it first, as after Claude Code's card,
+   * whose screen reader then says "Back in plan mode": its permissionSettled event says `backToPlan`.
    */
   const answerPlan = (requestId, ask, decision, opts) => {
     const input = ask.req.input || {};
     if (decision === 'deny') {
       const message = opts && typeof opts === 'object' ? opts.message : opts;
       const instead = typeof message === 'string' ? message.trim() : '';
-      if (PLAN_COMMENTS.test(instead)) return settle(requestId, 'deny', { behavior: 'deny', message: `${PLAN_KEEP}\n\n${instead}`, interrupt: false }, 'deny');
-      return settle(requestId, 'deny', instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false }
-        : { behavior: 'deny', message: PLAN_KEEP, interrupt: true }, 'deny');
+      const denial = PLAN_COMMENTS.test(instead) ? { behavior: 'deny', message: `${PLAN_KEEP}\n\n${instead}`, interrupt: false }
+        : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false } : { behavior: 'deny', message: PLAN_KEEP, interrupt: true };
+      const back = (mode || initMode) !== 'plan' && !!proto && !proto.closed;
+      if (back) ask.settled = ((was) => (d, c) => ({ ...was(d, c), backToPlan: true }))(ask.settled);
+      return settle(requestId, 'deny', back ? switchMode('plan').then(() => denial) : denial, 'deny');
     }
     const choice = decision === 'allowSession' ? planRequest(ask.req).choices[0].id : decision === 'allowOnce' ? 'acceptManual' : decision;
     const next = PLAN_MODES[choice];
@@ -1689,6 +1945,106 @@ function createConversation(opts) {
   conv.usage = () => (proto && !proto.closed
     ? proto.request('get_usage', { skip_behaviors: true }, { timeout: 10000 }).catch(() => null)
     : Promise.resolve(null));
+
+  /*
+   * A side question (/btw), as Claude Code's own panel asks one: the model answers `question` about the conversation
+   * beside it, in no turn, so that a turn that runs goes on (the program's side_question request). `o.history` is the
+   * thread of side questions answered before, [{ question, response, fallbackNotice? }], which the model reads first.
+   * One is asked at a time: a newer one withdraws the one before, as aborting `o.signal` does, and so does the program
+   * not answering within SIDE_QUESTION_MS, the five minutes Claude Code's panel waits (`opts.sideQuestionMs` for
+   * checks). A program that does not run is started first, without a message. Resolves, never rejects, with
+   *   { response, synthetic, fallbackNotice? }   `response` the answer, null when the program gave none; `synthetic` true
+   *                                             when the program wrote it rather than the model (an error worded as a
+   *                                             reply); `fallbackNotice` what the program says when the model refused and
+   *                                             another model answered
+   *   { error, code }                            when none came: code 'superseded', 'cancelled' or 'timeout' for a
+   *                                             question withdrawn, 'empty' for no question, else what kept the program
+   *                                             from starting or answering ('elsewhere', 'closed', the program's own code,
+   *                                             or 'failed')
+   */
+  const SIDE_QUESTION_MS = 300000;
+  let sideAsking = null;
+  const sideStop = (message, code) => Object.assign(new Error(message), { code });
+  conv.sideQuestion = async (question, o = {}) => {
+    const q = typeof question === 'string' ? question.trim() : '';
+    if (!q) return { error: 'A side question cannot be empty.', code: 'empty' };
+    if (disposed) return { error: 'The conversation is closed.', code: 'closed' };
+    if (sideAsking) sideAsking.abort(sideStop('Side question superseded by a newer one', 'superseded'));
+    const ctl = new AbortController();
+    sideAsking = ctl;
+    const outer = o && o.signal && typeof o.signal.addEventListener === 'function' ? o.signal : null;
+    const onOuter = () => ctl.abort(sideStop('Side question cancelled', 'cancelled'));
+    if (outer) { if (outer.aborted) onOuter(); else outer.addEventListener('abort', onOuter, { once: true }); }
+    const timer = setTimeout(() => ctl.abort(sideStop('Side question timed out', 'timeout')), opts.sideQuestionMs > 0 ? opts.sideQuestionMs : SIDE_QUESTION_MS);
+    if (timer.unref) timer.unref();
+    const withdrawn = () => {
+      const r = ctl.signal.reason;
+      return { error: r && r.message ? r.message : 'Side question cancelled', code: r && r.code ? r.code : 'cancelled' };
+    };
+    const gone = new Promise((resolve) => { if (ctl.signal.aborted) resolve(); else ctl.signal.addEventListener('abort', resolve, { once: true }); });
+    const history = (o && Array.isArray(o.history) ? o.history : [])
+      .filter((h) => h && typeof h.question === 'string' && typeof h.response === 'string')
+      .map((h) => ({ question: h.question, response: h.response, ...(typeof h.fallbackNotice === 'string' && h.fallbackNotice ? { fallback_notice: h.fallbackNotice } : {}) }));
+    try {
+      if (!proto || proto.closed || proc === ending || starting) {
+        const started = conv.start();
+        started.catch(() => {});
+        try { await Promise.race([started, gone]); } catch (e) {
+          /* A start that waited for an earlier window's process says the conversation works meanwhile. */
+          if (!current && conv.status === 'working') setStatus('idle');
+          return ctl.signal.aborted ? withdrawn() : { error: e.message, code: e.code || 'notStarted' };
+        }
+      }
+      if (ctl.signal.aborted) return withdrawn();
+      if (!proto || proto.closed) return { error: 'Claude Code is not running.', code: 'closed' };
+      let r;
+      try {
+        r = await proto.request('side_question', { question: q, ...(history.length ? { history } : {}) }, { timeout: 0, signal: ctl.signal });
+      } catch (e) { return ctl.signal.aborted ? withdrawn() : { error: e.message, code: e.code || 'failed' }; }
+      const fb = r && r.refusal_fallback && typeof r.refusal_fallback.content === 'string' ? r.refusal_fallback.content : '';
+      return { response: r && typeof r.response === 'string' ? r.response : null, synthetic: !!(r && r.synthetic === true), ...(fb ? { fallbackNotice: fb } : {}) };
+    } finally {
+      clearTimeout(timer);
+      if (outer) outer.removeEventListener('abort', onOuter);
+      if (sideAsking === ctl) sideAsking = null;
+    }
+  };
+
+  /*
+   * Prompt suggestions, as Claude Code's own panel has them: a program started with them on (initialize
+   * promptSuggestions, from ctx.claudeSettings().promptSuggestions, on unless false) may send, after a turn, the message
+   * it expects the user to type next, a `promptSuggestion` event { suggestion } (mapper.js; '' takes one back).
+   * pauseSuggestions(true) has the program stop making them, as Claude Code's panel has it while the panel cannot be
+   * seen (set_prompt_suggestions_paused), and pauseSuggestions(false) has it go on; the setting turned off pauses them
+   * too, from the next call or start. The state is kept for the next process, which is told it as it starts, and a
+   * process is told only what differs from what it was told last. A program that does not know the request refuses it,
+   * which changes nothing.
+   */
+  let suggestionsPaused = false;
+  /* The process last told whether suggestions pause, and what it was told; a process started with them on starts with
+     them going, one started with them off makes none, as if paused. */
+  let suggestionsTold = { to: null, paused: false };
+  const suggestionsOn = () => {
+    try { const s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; return !(s && s.promptSuggestions === false); } catch (_) { return true; }
+  };
+  const tellSuggestions = () => {
+    const p = proto;
+    if (!p || p.closed) return;
+    const paused = suggestionsPaused || !suggestionsOn();
+    const told = suggestionsTold.to === p ? suggestionsTold.paused : false;
+    suggestionsTold = { to: p, paused };
+    if (told === paused) return;
+    p.request('set_prompt_suggestions_paused', { paused }, { timeout: 10000 }).catch(() => {});
+  };
+  /* The initialize field of the process starting; once the request is written, the process is told when suggestions
+     pause. */
+  const suggestionFields = () => {
+    const on = suggestionsOn();
+    suggestionsTold = { to: proto, paused: !on };
+    Promise.resolve().then(tellSuggestions);
+    return { promptSuggestions: on };
+  };
+  conv.pauseSuggestions = (paused) => { suggestionsPaused = paused === true; tellSuggestions(); };
 
   /*
    * Moves tool call `toolId`, a command or a subagent running in the foreground, to the background, as Claude Code's
