@@ -48,18 +48,26 @@
    *                  the page's others; with words the groups, and the sections in a group, in the order of their best
    *                  command
    */
+  /* The title a Codex page shows a command by (`titleOf`), else its name. */
+  const codexTitle = (c, titleOf) => (typeof titleOf === 'function' && titleOf(c)) || c.name;
+  const byCodexTitle = (titleOf) => (a, b) => (codexTitle(a, titleOf) < codexTitle(b, titleOf) ? -1 : codexTitle(a, titleOf) > codexTitle(b, titleOf) ? 1 : 0);
+  /* A command's score for `words` as Codex's matcher gives it (slash-match.js codexScore): by its title, its name,
+     Codex's id for it, any of its `searchAliases` and the `more` names given. Codex searches its Goal by the words with
+     "goo…" taken as "go", so that "/gooal" still finds it. */
+  function codexScoreOf(c, words, titleOf, more = []) {
+    const M = matchOf();
+    const id = Object.prototype.hasOwnProperty.call(M.CODEX_IDS, c.name) ? M.CODEX_IDS[c.name] : '';
+    const asked = c.name === 'goal' ? words.replace(/^go+(?=a?l?$)/i, 'go') : words;
+    return M.codexScore(asked, [codexTitle(c, titleOf), c.name, id, ...(Array.isArray(c.searchAliases) ? c.searchAliases : []), ...more]);
+  }
+
   function matchGroups(groups, query, { agentName, titleOf } = {}) {
     const M = matchOf();
     const words = String(query || '').trim();
     if (agentName === CODEX) {
       if (!words) return groups;
-      const title = (c) => (typeof titleOf === 'function' && titleOf(c)) || c.name;
-      const id = (c) => (Object.prototype.hasOwnProperty.call(M.CODEX_IDS, c.name) ? M.CODEX_IDS[c.name] : '');
-      const byTitle = (a, b) => (title(a) < title(b) ? -1 : title(a) > title(b) ? 1 : 0);
-      const names = (c) => [title(c), c.name, id(c), ...(Array.isArray(c.searchAliases) ? c.searchAliases : [])];
-      /* Codex searches its Goal by the words with "goo…" taken as "go", so that "/gooal" still finds it. */
-      const asked = (c) => (c.name === 'goal' ? words.replace(/^go+(?=a?l?$)/i, 'go') : words);
-      return groups.map((g) => ({ ...g, list: g.list.map((c) => ({ c, s: M.codexScore(asked(c), names(c)) })).filter((x) => x.s > 0)
+      const byTitle = byCodexTitle(titleOf);
+      return groups.map((g) => ({ ...g, list: g.list.map((c) => ({ c, s: codexScoreOf(c, words, titleOf) })).filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s || byTitle(a.c, b.c)).map((x) => x.c) }));
     }
     const sections = [];
@@ -111,7 +119,9 @@
     const taken = new Set(theirs.map((c) => c.name.toLowerCase()));
     const typed = !!String(query || '').trim();
     const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()) && (typed || c.filterOnly !== true));
-    /* An OpenCode conversation's menu is laid out as a Claude Code one's, as the command menu of Claude Code's panel. */
+    /* An OpenCode conversation's menu is laid out as a Claude Code one's, as the command menu of Claude Code's panel; a
+       Codex one's in that panel's sections too, with Codex's own commands in a section of their own (codexPanel). */
+    if (how.agentName === CODEX) return codexPanel(theirs, own, query, how);
     if (how.agentName === CLAUDE || how.agentName === OPENCODE) return claudePanel(theirs, own, query, how.agentName);
     return matchGroups([{ page: true, list: own }, { page: false, list: theirs }], query, how)
       .flatMap((g) => g.list.slice(0, COMMANDS_SHOWN).map((c) => ({ ...c, page: g.page })));
@@ -150,10 +160,65 @@
   });
 
   /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
-     things: an OpenCode conversation's instructions are its AGENTS.md. */
+     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, and Codex's Status shows what Codex's
+     /status does. */
   const AGENT_WORDS = Object.freeze({
     [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }) }),
+    [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
+      status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }) }),
   });
+
+  /* The page's commands of a Codex conversation that do what an action of Claude Code's panel does, by the page
+     command's name: a new conversation and the folder's others (the host runs both for every agent's page), the export
+     and the help, the folder's instructions file and the conversation's status. Every other command is Codex's own. */
+  const CODEX_SHARED = Object.freeze(['new', 'history', 'export', 'instructions', 'status', 'docs']);
+  /* The section of a Codex conversation's menu with Codex's own commands, where the panel has its slash commands. */
+  const CODEX_SECTION = 'Codex';
+  /*
+   * A Codex conversation's page's commands and Codex's (`own`, `theirs`) as Claude Code's command menu lays them out in
+   * its new look: those of CODEX_SHARED under their actions' sections, by the actions' names and the words beside them
+   * (in Codex's words for Codex's own things, AGENT_WORDS), New and Resume session once words are typed; every other
+   * command, the page's first, in the order given, under CODEX_SECTION, which a Codex page draws as Codex's composer
+   * draws its rows. The words typed are matched as Codex's matcher matches them (codexScoreOf), an action also by its
+   * names in the panel; each section then keeps the commands that answer them, the best first (Codex's own the page's
+   * first, as matchGroups matches each group apart), and the sections come in the order of their best command, as the
+   * panel orders them.
+   */
+  function codexPanel(theirs, own, query, { titleOf } = {}) {
+    const words = String(query || '').trim();
+    const sections = CLAUDE_SECTIONS.map((s) => (s === SLASH_SECTION ? CODEX_SECTION : s));
+    const agentWords = AGENT_WORDS[CODEX];
+    const entries = [];
+    for (const c of own) {
+      const a = CODEX_SHARED.includes(c.name) ? CLAUDE_ACTIONS[c.name] : null;
+      if (a && a.filterOnly && !words) continue;
+      entries.push({ c, page: true, a });
+    }
+    for (const c of theirs) entries.push({ c, page: false, a: null });
+    const sectionOf = (x) => (x.a ? x.a.section : CODEX_SECTION);
+    const item = (x) => {
+      if (!x.a) return { ...x.c, page: x.page, section: CODEX_SECTION };
+      const note = Object.prototype.hasOwnProperty.call(agentWords, x.c.name) ? agentWords[x.c.name].note : x.a.note;
+      return { ...x.c, page: true, section: x.a.section, panel: true, action: x.a.id, label: x.a.label, ...(note ? { note } : {}) };
+    };
+    if (!words) {
+      return sections.flatMap((s) => {
+        const list = entries.filter((x) => sectionOf(x) === s);
+        if (s !== CODEX_SECTION) list.sort((p, q) => p.a.place - q.a.place);
+        return list.slice(0, COMMANDS_SHOWN).map(item);
+      });
+    }
+    const byTitle = byCodexTitle(titleOf);
+    const better = (p, q) => q.s - p.s || byTitle(p.c, q.c);
+    const scored = entries.map((x) => ({ ...x, s: codexScoreOf(x.c, words, titleOf, x.a ? [x.a.label, ...(x.a.aliases || [])] : []) })).filter((x) => x.s > 0);
+    const groups = sections.map((s, at) => {
+      const list = scored.filter((x) => sectionOf(x) === s);
+      list.sort(s === CODEX_SECTION ? (p, q) => (p.page === q.page ? better(p, q) : p.page ? -1 : 1) : better);
+      return { at, list, best: list.reduce((m, x) => Math.max(m, x.s), 0) };
+    }).filter((g) => g.list.length);
+    groups.sort((p, q) => q.best - p.best || p.at - q.at);
+    return groups.flatMap((g) => g.list.slice(0, COMMANDS_SHOWN).map(item));
+  }
 
   /*
    * The page's commands and the agent's (`own`, `theirs`) as Claude Code's command menu lists them in its new look:
@@ -1061,5 +1126,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { addMenu, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
+  return { addMenu, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
 }));

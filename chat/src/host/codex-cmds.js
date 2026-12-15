@@ -35,7 +35,9 @@
  *   missing program                         whether the session list says Codex was not found (codexWanted): once Codex
  *                                           is the agent of new conversations, a model setting names a Codex model, or
  *                                           Codex has kept conversations on this machine (its CODEX_HOME's sessions)
- *   the sidebar's home page                 while Codex is the agent of new conversations, the home page has Codex's
+ *   the sidebar's home page                 while Codex is the agent of new conversations and the sidebar's empty view
+ *                                           shows its home page (Codex wants a sign-in, or no new conversation's page
+ *                                           could be made: src/host/chat-sidebar.js standby), the home page has Codex's
  *                                           composer buttons (home(), media/codex-home.js): the approval mode the
  *                                           conversation it starts gets, "+" and "@" with Files and folders, Goal, Plan
  *                                           mode, Codex's plugins for the window's folder and the folder's files
@@ -296,26 +298,32 @@ function createCodexCmds(deps) {
    * A new conversation in the sidebar, of `engine` ('' for the agent New Conversation starts), in `folder` when given,
    * sent `text` once it is open. From the home page also: `mode`, the approval mode, and `plan`, plan mode, set before the
    * message; `files`, absolute paths that go with it, which send it with no text. `source`, as Codex names what started a
-   * conversation (implement_todo), is the conversation's threadSource and its first turn's turnTrigger.
+   * conversation (implement_todo), is the conversation's threadSource and its first turn's turnTrigger. From the page of
+   * the sidebar's conversation that waited for this one's first message: `channel`, the channel picked there, and
+   * `extra`, what goes with the message as that page made it (images, files, mentions, the IDE's state), in place of
+   * `files`, `mentions` and `ide`.
    */
-  async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [], model = '', effort = '', goal = false, ide = null, mentions = [], source = '' } = {}) {
+  async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [], model = '', effort = '', goal = false, ide = null, mentions = [], source = '',
+    channel = '', extra: given = null } = {}) {
     const asked = typeof model === 'string' && /^codex\/\S+$/.test(model) ? { model, ...(typeof effort === 'string' && effort ? { effort } : {}) } : {};
-    const id = await deps.newConversationId({ engine, where: 'sidebar', ...(folder ? { folder } : {}), ...asked, ...(source ? { threadSource: source } : {}) });
+    const id = await deps.newConversationId({ engine, where: 'sidebar', ...(folder ? { folder } : {}), ...asked, ...(source ? { threadSource: source } : {}),
+      ...(typeof channel === 'string' && channel ? { channel } : {}) });
     if (!id) return '';
     const words = String(text || '');
     const paths = (Array.isArray(files) ? files : []).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);
+    const made = given && typeof given === 'object' && Object.keys(given).length ? { ...given } : null;
     const settings = { mode: typeof mode === 'string' ? mode : '', plan: plan === true };
-    if (!words.trim() && !paths.length && !settings.mode && !settings.plan) return id;
+    if (!words.trim() && !paths.length && !made && !settings.mode && !settings.plan) return id;
     if (!(await whenOpen(id))) return id;
     if (settings.mode || settings.plan) await setUp(id, settings);
     /* With Goal the words are the conversation's goal, which Codex then works toward: as Codex's page starts a
        conversation with a goal, its first message is "/goal <the goal>", and the goal is set after it. */
     const asGoal = goal === true && !!words.trim();
-    if (!words.trim() && !paths.length) return id;
-    const extra = { ...(attachmentsOf(paths) || {}) };
-    const named = mentionsOf(mentions);
+    if (!words.trim() && !paths.length && !made) return id;
+    const extra = made || { ...(attachmentsOf(paths) || {}) };
+    const named = made ? [] : mentionsOf(mentions);
     if (named.length) extra.mentions = named;
-    const context = ide === true ? ideText(folder) : '';
+    const context = !made && ide === true ? ideText(folder) : '';
     if (context) extra.ideContext = context;
     if (source) extra.turnTrigger = source;
     const said = asGoal ? `/goal ${words.trim()}` : words;

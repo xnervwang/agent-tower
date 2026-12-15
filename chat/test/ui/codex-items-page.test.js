@@ -62,27 +62,19 @@ test('a command Codex read as reading, searching or listing files, and an MCP ca
   assert.deepEqual(O.callHead({ mcp: m, state: 'done' }), { name: 'Budget Db', summary: 'Looked up rows' });
   assert.deepEqual(O.callHead({ mcp: m, state: 'error' }), { name: 'Budget Db', summary: 'Look up budget rows' }, 'a failed call is named by its title');
   assert.deepEqual(O.callHead({ mcp: { server: 'x', tool: 'y', serverTitle: 'X' }, state: 'done' }), { name: 'X', summary: 'y' });
-  assert.match(PAGE, /const named = own \|\| \(review && review\.head\) \|\| \(problems && problems\.head\) \|\| O\.callHead\(item\) \|\| \(viewed[^\n]*\n\s*entry\.name\.textContent = asking \? 'Question' : named \? named\.name : item\.name;/);
+  assert.match(PAGE, /const named = own \|\| \(review && review\.head\) \|\| \(problems && problems\.head\) \|\| O\.callHead\(item\) \|\| \(viewed[^\n]*\n\s*entry\.name\.textContent = asking \? 'Question' : named \? named\.name : callName\(item\);/);
   assert.match(PAGE, /const said = inFolder\(\(named \? named\.summary : item\.summary\) \|\| ''\);/);
   assert.match(PAGE, /if \(!shut && P\.isShell\(item\.name\) && !named && !entry\.shownOnce/, 'a read is a line, not an open command card');
 });
 
-test('a Codex command card ends with Success, Exit code N or Stopped, from the exit code Codex gives', () => {
-  assert.equal(O.commandFooter('Codex', true, 'done', { exitCode: 0 }), 'Success');
-  assert.equal(O.commandFooter('Codex', true, 'done', null), 'Success', 'ended well without a code');
-  assert.equal(O.commandFooter('Codex', true, 'error', { exitCode: 2 }), 'Exit code 2');
-  assert.equal(O.commandFooter('Codex', true, 'done', { exitCode: 1 }), 'Exit code 1');
-  assert.equal(O.commandFooter('Codex', true, 'aborted', { exitCode: null }), 'Stopped');
-  assert.equal(O.commandFooter('Codex', true, 'running', null), '');
-  assert.equal(O.commandFooter('Codex', true, 'error', { exitCode: null }), '', 'a failure with no code is told by its output');
-  assert.equal(O.commandFooter('Codex', false, 'done', { exitCode: 0 }), '', 'only a command');
-  assert.equal(O.commandFooter('Claude Code', true, 'done', { exitCode: 0 }), '');
+test('a failed command names its exit code at the end of its row, from the exit code Codex gives, as on the other pages', () => {
+  assert.equal(O.commandFooter, undefined, 'no Success, Exit code N or Stopped under its output, as Codex\'s own card ends');
   assert.equal(O.failedCode({ exitCode: 3 }), 3);
   assert.equal(O.failedCode({ exitCode: 0 }), null);
   assert.equal(O.failedCode(null), null);
   assert.match(PAGE, /const given = O\.failedCode\(item\.display\);\n\s*const code = item\.state === 'error' \? \(given != null \? given : P\.exitCode\(item\.name, item\.result\)\) : null;/);
-  assert.match(PAGE, /entry\.endLine\.classList\.toggle\('failed', \/\^Exit code\/\.test\(footer\)\);/);
-  assert.match(CSS, /\.tool-end\.failed \{\s*color: var\(--vscode-errorForeground\);/);
+  assert.match(PAGE, /\n\s*entry\.exitAtEnd = code != null;/);
+  assert.ok(!CSS.includes('.tool-end.failed'), 'no line under the output says how it ended');
 });
 
 test('an image Codex looked at shows small under its row', () => {

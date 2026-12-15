@@ -34,10 +34,10 @@ test('an effort Codex gives a model it does not list is named as its composer na
   assert.equal(`${w.model} ${w.effort}`, 'Custom Medium');
 });
 
-test('the page asks for it where the conversation offers no effort, and draws the pill and slider again when it comes', () => {
+test('the page asks for it where the conversation offers no effort, and draws the pill and popup again when it comes', () => {
   assert.match(PAGE, /if \(!values\.length\) return CH && models\.list\.length \? CH\.givenEffort\(models\.list\.find\(\(x\) => x\.id === \(modelSel\.dataset\.current \|\| ''\)\)\) : null;/,
     'effortNow() gives the page the effort of a model Codex does not list, once the list is known');
-  assert.match(PAGE, /repaintModel: \(\) => \{ paintModelBtn\(!lastModels\); if \(!modelMenu\.hidden\) renderEffort\(\); \}/);
+  assert.match(PAGE, /repaintModel: \(\) => \{ paintModelBtn\(!lastModels\); if \(!modelMenu\.hidden\) renderModelMenu\(\); \}/);
   assert.match(OWN, /if \(m\.type === 'cxChromeEffort'\) \{/);
   assert.match(OWN, /const m = meterModel\(h, \{ effort: deps\.effort\(\) \|\| given, plan,/, 'the meter\'s box names the effort as Codex runs it (… ultra)');
   assert.equal(CH.meterModel({ model: { id: 'openai.gpt-6.1-sol' }, contextUsed: 1, contextWindow: 100, compactAt: 90 }, { effort: 'ultra' }).who, 'openai.gpt-6.1-sol ultra');
@@ -77,10 +77,10 @@ test('the host sends the effort once the page has loaded, and again when the con
   assert.match(COMPOSER_HOST, /chrome\.dispose\(\);\n\s+\},/);
 });
 
-test('a pick on the slider of an effort Codex gives goes to the host, which sets it while the conversation lists no effort', async () => {
-  assert.match(OWN, /api\.postMessage\(e\.given \? \{ type: 'cxChromeEffortPick', value: stop\.effort \} : \{ type: 'setOption', id: 'effort', value: stop\.effort \}\);/,
+test('a pick in the efforts\' row of an effort Codex gives goes to the host, which sets it while the conversation lists no effort', async () => {
+  assert.match(OWN, /api\.postMessage\(e\.given \? \{ type: 'cxChromeEffortPick', value \} : \{ type: 'setOption', id: 'effort', value \}\);/,
     'the page\'s own setOption sets only an option the conversation lists');
-  assert.match(OWN, /if \(e\.given \|\| s\.kind === 'default'\) \{\n\s+track\.addEventListener\('click', \(c\) => \{[\s\S]*?c\.stopPropagation\(\);\n\s+pick\(s\.stops\.find\(/);
+  assert.match(PAGE, /const pickEffort = \(value\) => \(CH \? CH\.pickEffort\(value\) : api\.postMessage\(\{ type: 'setOption', id: 'effort', value \}\)\);/, 'the row\'s picks go through it');
   const set = [];
   let options = [{ id: 'mode', value: 'ask', values: [{ value: 'ask' }] }];
   const conversation = { id: 'th1', givenEffort: async () => 'ultra', options: () => options, setOption: async (id, v) => { set.push([id, v]); } };

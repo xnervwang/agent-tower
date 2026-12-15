@@ -975,6 +975,8 @@ function start(context, log, gate, channel, core) {
       openRecent: (id) => openSession(id, panel.inSidebar === true ? 'sidebar' : 'tab'),
       /* The sidebar's page in its empty view: its program waits for the user (src/host/chat-sidebar.js standby). */
       waitToStart: typeof panel.waitsToStart === 'function' ? () => panel.waitsToStart() : undefined,
+      /* A Codex one has no thread: its first message starts a conversation in its place (startFromStandby). */
+      startAnew: conv.engine === 'codex' ? (m) => startFromStandby(entry.id, m) : undefined,
       /* The agent's model list changed under this tab: its other tabs list the models again too. */
       modelsChanged: () => {
         for (const c of chats) if (c !== chat && !c.disposed && c.conversation && (c.conversation.engine || 'opencode') === (conv.engine || 'opencode')) c.reloadModels();
@@ -1955,7 +1957,7 @@ function start(context, log, gate, channel, core) {
   }));
 
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
-    threadSource = '' } = {}) {
+    threadSource = '', channel = '', standby = false } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar. */
     const model = pickedModel || named();
@@ -1972,6 +1974,12 @@ function start(context, log, gate, channel, core) {
     /* What started it, which Codex records with the thread (thread/start threadSource), such as implement_todo for
        Implement with Codex; the other engines ignore it. */
     if (threadSource) opts.threadSource = String(threadSource);
+    /* The channel its caller picked, such as the one picked on the page of the sidebar's conversation that waited for
+       this one's first message (startFromStandby). */
+    if (channel) opts.channel = String(channel);
+    /* `standby`: a Codex conversation for the sidebar's empty view, which has no thread (codexStandby): it gets no
+       title record, and one that could not be made is said only in the log, the view showing its home page. */
+    if (standby) opts.standby = true;
     if (engine === 'codex') beforeCodex();
     /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
        program to start; the status bar says so meanwhile. */
@@ -1987,14 +1995,14 @@ function start(context, log, gate, channel, core) {
       /* Where OpenCode can be downloaded, the offer to download it is the one notification that it was not found. */
       const offering = engine === 'opencode' && fetcher.willOffer(e);
       usedEngine(engine, e);
-      if (offering) log(`A new conversation could not be started: ${(e && e.message) || e}`);
+      if (offering || standby) log(`A new conversation could not be started: ${(e && e.message) || e}`);
       else fail('A new conversation could not be started', e);
       return '';
     }
     usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();
-    titleRecords.noteCreated(s.id);
+    if (!standby) titleRecords.noteCreated(s.id);
     made.set(s.id, s);
     if (temp) temporaries.of(engine).starting(s.id);
     if (where === 'none') return s.id;
@@ -2217,24 +2225,61 @@ function start(context, log, gate, channel, core) {
   const history = historyList.createHistoryList({ core, ownId: () => ap.ID, openChat: (id, where) => openSession(id, where, { fromList: true }), log });
   subs.push(history);
   /* The sidebar's empty view as a new conversation's page, as Claude Code's panel has its sidebar, while New Conversation
-     starts Claude Code: the conversation is made with no program, which Claude Code's engine starts with the first
-     message, and its page waits for the user before starting it (ChatPanel waitToStart). key() names the agent, model
-     and folder it starts with, so that one made with other choices is not shown again; '' while the view draws its home
-     page instead: Codex's own, and OpenCode's, as OpenCode makes a conversation only by starting its program and lists
-     it from then on. start(kept) resolves { id, key, at }: `kept` itself while it was made with the choices of now and
-     the engine still keeps it as made (STANDBY_KEEP_MS), else a new one; null when none starts. */
+     starts Claude Code or Codex. A Claude Code one is made with no program, which Claude Code's engine starts with the
+     first message, and its page waits for the user before starting it (ChatPanel waitToStart). A Codex one is made with
+     no thread (the engine's createSession opts.standby), as Codex's thread/start takes no id of ours and runs the MCP
+     servers of config.toml for each thread it starts: its first message starts a conversation of its own, which takes the
+     view (startFromStandby). key() names the agent, model and folder it starts with, so that one made with other choices
+     is not shown again; '' while the view draws its home page instead, OpenCode's, as OpenCode makes a conversation only
+     by starting its program and lists it from then on. start(kept) resolves { id, key, at, startsAnew? }: for Claude
+     Code `kept` itself while it was made with the choices of now and the engine still keeps it as made
+     (STANDBY_KEEP_MS), else a new one; for Codex always a new one, as one let go of has nothing to open again; null when
+     none starts, and for Codex while it wants a sign-in, for the home page, which is Codex's sign-in page then. */
   const STANDBY_KEEP_MS = require('../src/engines/unsent-ids').MAX_AGE_MS / 2;
+  const standbyEngines = ['claude', 'codex'];
   const sidebarStandby = {
-    key: () => (newEngine() === 'claude' ? JSON.stringify(['claude', named(), newFolder('claude', vscode.workspace.workspaceFolders, os.homedir())]) : ''),
+    key: () => {
+      const e = newEngine();
+      return standbyEngines.includes(e) ? JSON.stringify([e, named(), newFolder(e, vscode.workspace.workspaceFolders, os.homedir())]) : '';
+    },
     start: async (kept) => {
       await lookAuto();
       const key = sidebarStandby.key();
       if (!key) return null;
+      if (newEngine() === 'codex') return codexStandby(key);
       if (kept && kept.key === key && typeof kept.id === 'string' && kept.id && Date.now() - Number(kept.at || 0) < STANDBY_KEEP_MS) return kept;
       const id = await newConversationId({ engine: 'claude', where: 'none' });
       return id ? { id, key, at: Date.now() } : null;
     },
   };
+  /* The Codex conversation of the sidebar's empty view, made as New Conversation would make one, with nothing said in
+     the status bar; null while Codex wants a sign-in, or when none could be made. */
+  async function codexStandby(key) {
+    const e = backend.engine('codex');
+    try {
+      if (e && typeof e.signInState === 'function' && (await e.signInState({})).needed === true) return null;
+    } catch (err) { log(`whether Codex is signed in, for the sidebar's new conversation: ${(err && err.message) || err}`); }
+    const id = await newConversationId({ engine: 'codex', where: 'none', standby: true });
+    return id ? { id, key, at: Date.now(), startsAnew: true } : null;
+  }
+  /* The first message of the sidebar's Codex conversation that waits (codexStandby), or a goal set on its page: a
+     conversation of its own is started in the sidebar in its place, in its folder and channel, with the model, effort,
+     approval mode and plan mode picked on its page (the engine keeps an approval mode and memory switches picked there
+     for the next new conversation too), and is sent the message with what goes with it, or given the goal; it takes the
+     view, which lets the one that waited go. Resolves whether it started. */
+  async function startFromStandby(id, { text = '', extra = {}, goal = false } = {}) {
+    const e = manager.get(id);
+    const conv = e && e.conversation;
+    if (!conv) return false;
+    let options = [];
+    try { options = conv.options() || []; } catch (_) { options = []; }
+    const value = (k) => { const o = options.find((x) => x && x.id === k); return o ? String(o.value || '') : ''; };
+    let model = '';
+    try { model = String(conv.getModel() || ''); } catch (_) { model = ''; }
+    const next = await codexCmds.startInSidebar({ engine: 'codex', text, folder: conv.cwd || '', model, effort: value('effort'), mode: value('mode'),
+      plan: value('collaborationMode') === 'plan', channel: value('channel'), goal: goal === true, extra: extra && typeof extra === 'object' ? extra : {} });
+    return !!next;
+  }
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),

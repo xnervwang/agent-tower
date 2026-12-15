@@ -139,7 +139,10 @@
  *                              Codex's, its cwd is '', its sendBlocked() says why, and session() opens it again as it
  *                              was, still refusing, after the engine restarts (as adding the window's first folder
  *                              restarts the extension host). Codex's also takes `memories` ({ useMemories,
- *                              generateMemories }, the /memories dialog's switches), which its thread/start carries.
+ *                              generateMemories }, the /memories dialog's switches), which its thread/start carries,
+ *                              and `standby` true for a page that waits for its first message, as the chat sidebar's
+ *                              empty view: no thread is started, nothing of it is kept and onDidChangeSessions is not
+ *                              told of it, and its conversation's standsBy() says so (the others ignore it).
  *   session(id, { cwd, folders })   Promise of a Conversation for an existing conversation id. `folders`, the
  *                              opening window's, are where Codex's goes on when the folder it was recorded in is gone
  *                              (src/engines/codex/missing-cwd.js), also for one already open; the others ignore them.
@@ -1136,6 +1139,11 @@
  *                    is refused with, "Please open a folder or workspace to continue" for one started with no folder
  *                    open. Unlike readOnly(), the page is a new conversation's as any other: it says the sentence in a
  *                    dialog when a message is sent, and keeps the message in the box (chat/src/host/send-blocked.js).
+ *   standsBy         optional (Codex, among its remoteFields): true for one made with createSession's `standby`, which
+ *                    has no thread: send() resolves with a turnEnd whose reason is 'error' (error.standby true) and
+ *                    nothing reaches the agent; the model, effort and modes picked on it stay with it, and its chat
+ *                    page gives its first message to a conversation started in its place with them
+ *                    (chat/src/ui/chat-panel.js startAnew).
  *   stopBackground   optional: stops one item of what the conversation left running after its turn, named by the id its
  *                    events gave it: a `background` event's id, or a `subagent` event's childId. Promise of { ok, said },
  *                    `said` a sentence for the user when nothing was stopped. Claude Code's stops its commands,

@@ -278,14 +278,12 @@ test('Ultra or Persistent picked while the choice is explicit: Codex\'s words in
   assert.equal(ends.length, 1, 'no end of a note that was cleared');
 });
 
-test('the words drawn on both pages: a pick of Ultra or Persistent starts them, the head drawn with them, the popup closing ends them', () => {
+test('the words drawn on both pages: a pick of Ultra or Persistent starts them, under the efforts or in the head, the popup closing ends them', () => {
   const own = read('media', 'codex-chrome.js');
-  assert.match(own, /usage: !pair && !note && usage\.shows\(current, value\),/, 'the head of a conversation\'s page drawn with the words while they are on');
-  assert.match(own, /if \(!stop \|\| \(stop\.model === current && stop\.effort === e\.value\)\) return;\n\s+picking\(stop\.model, stop\.effort, !pair\);/, 'a pick by the keys or Persistent\'s button');
-  assert.match(own, /if \(b && b\.dataset\.effort !== e\.value\) picking\(current, b\.dataset\.effort, true\);/, 'a stop clicked, which the page sets');
-  assert.match(own, /if \(usage\.clear\(\)\) pickerHeadPlain\(menuEl\.querySelector\('\.cx-mp-top'\)\);\n\s+shell\.open\(m\);/, 'none when the popup opens again');
-  assert.match(own, /const was = usage\.clear\(\);\n\s+usage\.pick\(model, effort, explicit\);\n\s+if \(was\) setTimeout\(\(\) => \{ if \(!usage\.active\(\) && menuEl\) pickerHeadPlain/,
-    'another pick: the head drawn for the new stop has no words, as on Codex\'s where the two change at once, else they go shortly after');
+  assert.match(own, /if \(usage\.shows\(current, e\.value\)\) after\.push\(el\('div', 'model-effort-note', USAGE_WORDS\)\);/, 'a conversation\'s page: a line under its efforts while they are on');
+  assert.match(own, /const explicit = sliderOf\(\{ set: defaults\.set, names: defaults\.names, model: current, effort: e\.value, picked: picked === true \}\)\.kind !== 'default';\n\s+usage\.pick\(current, value, explicit\);/,
+    'a pick on the row, while the choice is explicit');
+  assert.match(own, /const usage = usageNote\(\{ win: window, end: repaint \}\);/, 'the row drawn again without them once they go');
   const home = read('media', 'codex-home.js');
   assert.match(home, /usage: !pair && !note && homeUsage\.shows\(H\.model, value\),/);
   assert.match(home, /homeUsage\.pick\(model, stop\.effort, !pair && model === H\.model\);/);

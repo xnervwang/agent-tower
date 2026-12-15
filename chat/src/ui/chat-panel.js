@@ -624,6 +624,12 @@ class ChatPanel {
        asking (startTyped), else with the first message, which asks about the folder as any message does. */
     this.waitToStart = typeof opts.waitToStart === 'function' ? opts.waitToStart : null;
     this.typedAsking = false;
+    /* `startAnew` ({ text, extra, goal? }) => Promise<boolean>, optional: for a conversation that has no thread and
+       sends nothing, as the Codex one the sidebar makes for its empty view (its standsBy()), the page's first message
+       (or a goal set on the page, `goal`) goes to a conversation this starts in its place; false or a failure gives
+       the words back to the box (sendAnew). */
+    this.startAnew = typeof opts.startAnew === 'function' ? opts.startAnew : null;
+    this.startingAnew = false;
     /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
@@ -955,6 +961,29 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (!this.waitToStart || this.programStarted) return false;
     try { if (!this.waitToStart()) return false; } catch (_) { return false; }
     return !(this.state && Array.isArray(this.state.items) && this.state.items.length);
+  }
+  /* Whether a message from the page goes to startAnew rather than to the conversation: one that stands by. */
+  standsBy() {
+    const c = this.conversation;
+    if (!this.startAnew || !c || typeof c.standsBy !== 'function') return false;
+    try { return c.standsBy() === true; } catch (_) { return false; }
+  }
+  /* The page's first message to a conversation that stands by, given to startAnew once and shown as sending meanwhile;
+     one sent before startAnew has answered comes back to the box, as do these words when it says no or fails. Once it
+     has started the other conversation, that one's page takes this one's place. */
+  sendAnew(text, extra, { goal = false } = {}) {
+    if (this.startingAnew) { this.post({ type: 'draft', text }); return; }
+    this.startingAnew = true;
+    if (!goal) this.dispatch({ type: 'ui.sending', text });
+    const back = (err) => {
+      this.startingAnew = false;
+      if (this.disposed) return;
+      if (!goal) this.dispatch({ type: 'ui.unsent', text });
+      this.post({ type: 'draft', text });
+      if (err) this.showError(err);
+    };
+    Promise.resolve().then(() => this.startAnew({ text, extra: extra || {}, ...(goal ? { goal: true } : {}) }))
+      .then((ok) => { if (ok === false) back(null); }, (err) => back(err));
   }
   /* The user typed in the box of a page whose program waits: it starts now where the folder is trusted without a box,
      one that would otherwise come up under the user's keys; elsewhere it waits for the first message. */
@@ -2321,6 +2350,12 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */
       case 'setGoal':
+        /* A conversation that stands by has no thread to set it on: the goal starts a conversation in its place. */
+        if (this.standsBy() && msg.edit !== true) {
+          const objective = typeof msg.objective === 'string' ? msg.objective.slice(0, 20000).trim() : '';
+          if (objective) this.sendAnew(objective, {}, { goal: true });
+          break;
+        }
         this.setGoalFromPage(typeof msg.objective === 'string' ? msg.objective.slice(0, 20000) : '', { edit: msg.edit === true }).catch((err) => this.showError(err));
         break;
       /* Edit message on your latest message: Codex drops it and what came after, and sends it again with these words. */
@@ -2386,6 +2421,8 @@ ${hl}<script src="${media('kit.js')}"></script>
            button. The file or selection the editor offers on its own does not count. */
         const attached = (extra.images && extra.images.length) || (Array.isArray(msg.selections) && msg.selections.length);
         if (!text.trim() && !attached) break;
+        /* One that stands by sends nothing: the message, with what goes with it, starts a conversation in its place. */
+        if (this.standsBy()) { this.sendAnew(text, ide ? { ...extra, ideContext: ide } : extra); break; }
         if (this.state.status !== 'idle') {
           this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
         } else {

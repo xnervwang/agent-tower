@@ -60,7 +60,7 @@ test("a model's description reads as Claude Code's model list reads it: the deta
   assert.deepEqual(w('Fable 5', 'Custom model · claude-fable-5'), ['Fable 5', 'Custom model · claude-fable-5'], 'a head that is another name stays');
 });
 
-test("a Claude Code page lists its models in the order the program gives, with no Reload, and only OpenCode's offers Connect a provider", () => {
+test("a Claude Code page lists its models in the order the program gives, with no Reload, and only OpenCode's offers Reload and Connect a provider", () => {
   const list = [{ id: 'claude/default', name: 'Default' }, { id: 'claude/claude-fable-5-2', name: 'Fable 5.2' }, { id: 'claude/sonnet', name: 'Sonnet 5.5' }, { id: 'claude/opus', name: 'Opus 5.5' }];
   const one = (o) => C.modelFamilies(list, () => 'Anthropic', o)[0].families.map((f) => f.name);
   assert.deepEqual(one({ ordered: true }), ['Default', 'Fable 5.2', 'Sonnet 5.5', 'Opus 5.5'], 'in the order the program lists them');
@@ -70,7 +70,8 @@ test("a Claude Code page lists its models in the order the program gives, with n
   const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
   assert.match(PAGE, /C\.modelFamilies\(models\.list, groupOf, \{ ordered: AGENT === 'Claude Code' \}\)/);
-  assert.match(PAGE, /if \(AGENT !== 'Claude Code'\) actions\.push\(modelRow\('model-action', 'Reload the model list', '', \{ action: 'reload' \}, false\)\);/);
+  assert.match(PAGE, /if \(AGENT === 'OpenCode'\) actions\.push\(modelRow\('model-action', 'Reload the model list', '', \{ action: 'reload' \}, false\)\);/,
+    "a Codex page's list asks again itself, with Codex's Retry where it could not list them");
   assert.match(INDEX, /connectProvider: \(conv\.engine \|\| 'opencode'\) === 'opencode' \? \(\) => connectProvider\(\) : undefined,/);
 });
 

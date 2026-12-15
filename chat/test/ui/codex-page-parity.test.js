@@ -136,12 +136,9 @@ test("drawing a plan card again keeps the classes Codex's page put on it, so it 
   assert.match(body, /const own = \[\.\.\.entry\.el\.classList\]\.filter\(\(c\) => c\.startsWith\('cx-'\)\);\n\s*entry\.el\.className = `plan-card tl state-\$\{item\.state\}`;\n\s*if \(own\.length\) entry\.el\.classList\.add\(\.\.\.own\);/);
 });
 
-test("a Codex command's card has Copy command at the top right of the line it ran, under the pointer, copying the command as the line shows it", () => {
-  assert.match(PAGE, /entry\.inCopy = el\('button', 'in-copy'\);\n\s*entry\.inCopy\.type = 'button';\n\s*entry\.inCopy\.title = 'Copy command';\n\s*entry\.inCopy\.setAttribute\('aria-label', 'Copy command'\);/);
-  assert.match(PAGE, /const line = typeof entry\.inputText === 'string' && entry\.inputText\.startsWith\('\$ '\) \? entry\.inputText\.slice\(2\) : P\.commandOf\(entry\.item && entry\.item\.input\);\n\s*if \(!line\) return;\n\s*api\.postMessage\(\{ type: 'copy', text: line \}\);/);
-  assert.match(PAGE, /entry\.inBox\.append\(entry\.inCopy\);/);
-  assert.match(PAGE, /if \(entry\.inCopy\) entry\.inCopy\.hidden = AGENT !== 'Codex' \|\| !entry\.copyCmd \|\| entry\.copyCmd\.hidden;/, 'only on a Codex page, and only for a command');
-  assert.match(rule('body[data-agent="Codex"] .tool-row.tool-in'), /position: relative;/);
-  assert.match(rule('.in-copy'), /position: absolute;\n\s*top: 2px;\n\s*right: 10px;[\s\S]*opacity: 0;/);
-  assert.match(CSS, /\n\.tool-in:hover \.in-copy,\n\.in-copy:focus-visible \{\n\s*opacity: 1;\n\}/);
+test("a Codex command's card has no copy button of its own on the line it ran: Copy command is on its row, as on the other pages", () => {
+  assert.ok(!PAGE.includes('entry.inCopy'), 'no Copy command on the line it ran');
+  assert.ok(!CSS.includes('.in-copy'), 'nor its style');
+  assert.match(PAGE, /if \(entry\.copyCmd\) entry\.copyCmd\.hidden = !\(P\.isShell\(item\.name\) && P\.commandOf\(item\.input\)\);/, "the row's own, on every page");
 });
+

@@ -42,7 +42,7 @@ test('a reasoning summary is a thinking row that says Thought for Ns, as on the 
   assert.match(PAGE, /function paintThought\(entry\) \{\n\s*if \(!entry\.label \|\| !entry\.item\) return;/);
   assert.match(PAGE, /if \(item\.kind === 'reasoning'\) thoughtModelInto\(entry, item\);/);
   assert.ok(!PAGE.includes('CT.paintReasoning'), 'no Codex heading in its place');
-  assert.match(TL_CSS, /body\.cx-tl #log :is\(details\.reasoning, \.interrupted-row\)\.tl::before \{\n  display: block;/, 'with the new look\'s dot, as the Interrupted row has its hollow one');
+  assert.ok(!/body\.cx-tl #log [^{]*\.tl::before[^{]*\{\s*display: none;/.test(TL_CSS), 'with the new look\'s dot, as every row of the log has it');
 });
 
 test('the working line has the new look\'s dots and word at the log\'s end, and no Thinking line of Codex\'s stands for it', () => {
@@ -55,14 +55,14 @@ test('the working line has the new look\'s dots and word at the log\'s end, and 
 });
 
 test('a turn\'s work stays in the log under no Worked for line, its time on its reply\'s first line', () => {
-  assert.match(TL, /const folds = new Map\(\);/);
+  assert.ok(!TL.includes('cx-work-line') && !TL.includes('workFolds'), 'no Worked for line, nor the folds it held');
   assert.match(CSS, /\nbody \.msg\.reply\.tl > \.meta \{\n\s*float: left;/);
   assert.ok(!TL.includes("el('div', 'cx-day')"), 'no separator of Codex\'s between messages far apart');
   assert.match(PAGE, /if \(day !== last && last\) \{/, 'the date line where the day changes');
 });
 
 test('a code block\'s head is named at its top left as the new look names it; only the Wrap button is Codex\'s own', () => {
-  assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', false, code \? code\.textContent : ''\);/);
+  assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', code \? code\.textContent : ''\);/);
   assert.match(CSS, /\n\.code > \.code-lang \{\n\s*top: 6px;\n\s*left: 10px;/);
   assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, wrappedBlocks\.has\(block\+\+\)\);/);
 });

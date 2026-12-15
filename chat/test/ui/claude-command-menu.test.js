@@ -56,7 +56,7 @@ test("the page draws the panel's rows: section names with a line between, no ico
   assert.match(PAGE_JS, /if \(focus\) Object\.assign\(focus, \{ toggle: !!view\.focus, label: 'Focus view' \}\);/);
 });
 
-test("an OpenCode conversation's menu is laid out as a Claude Code one's, in its own words for its AGENTS.md; a Codex one keeps its own", () => {
+test("an OpenCode conversation's menu is laid out as a Claude Code one's, in its own words for its AGENTS.md; a Codex one has Codex's own under Codex", () => {
   const oc = C.slashItems(AGENT, PAGE, '', { agentName: 'OpenCode' });
   assert.ok(oc.length && oc.every((c) => c.panel), 'the panel layout');
   assert.deepEqual(oc.map((c) => c.section), C.slashItems(AGENT, PAGE, '', how).map((c) => c.section), 'the same sections in the same order');
@@ -68,7 +68,9 @@ test("an OpenCode conversation's menu is laid out as a Claude Code one's, in its
   const oc1 = (q) => C.slashItems(AGENT, PAGE, q, { agentName: 'OpenCode' });
   assert.equal(oc1('history')[0].label, 'Resume session', "an OpenCode page's action is found by its command's name too, as its own menu found it");
   assert.deepEqual(C.slashEnter({ items: oc1('history'), index: -1, query: 'history', moved: false }), { pick: 0 }, 'so /history and Enter opens the list');
-  assert.ok(C.slashItems(AGENT, PAGE, '', { agentName: 'Codex' }).every((c) => !c.panel));
+  const cx = C.slashItems(AGENT, PAGE, '', { agentName: 'Codex' });
+  assert.ok(cx.filter((c) => c.section === 'Codex').length && cx.filter((c) => c.section === 'Codex').every((c) => !c.panel), "a Codex page's own commands under Codex, as Codex draws them");
+  assert.ok(cx.filter((c) => c.section !== 'Codex').every((c) => c.panel), "the panel's actions it shares as the panel's rows (codex-shared-menus.test.js)");
   assert.match(PAGE_JS, /\/\* As Claude Code's panel lists them, on an OpenCode page too: [^*]*\*\/\n\s*if \(AGENT !== 'Codex'\) \{\n\s*const model = list\.find/,
     'Switch model with the model at its right and Focus view as a switch on an OpenCode page too');
 });

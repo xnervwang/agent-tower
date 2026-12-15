@@ -6,8 +6,8 @@
 /*
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog and the box it turns into once sent, the
- * Chat memories box of /memories, Persistent mode's list of models, the Speed rows of the model popup, the banners of
- * a retiring model and of the account's usage, and the card of a connector or plugin Codex suggests; and around
+ * Chat memories box of /memories, Persistent mode's list of models, the banners of a retiring model and of the
+ * account's usage, and the card of a connector or plugin Codex suggests; and around
  * approvals, the Open link of a server's Action required card, which opens its page first, the suggestion of Approve
  * for me with its two buttons, the row of a reply Codex holds back for a safety check, the banner over the message box
  * of a turn Codex stopped for a cybersecurity or biology request or as a precaution, the list of /approve, the rows of
@@ -657,7 +657,6 @@
     let pluginsSeq = 0;
     let pluginsAsked = 0;
     let picked = [];
-    let speeds = { available: false, tiers: [], selected: null };
     /* /approve's list while it is open, and the rows it was last drawn with. */
     let approveMenu = null;
     let approveRows = [];
@@ -849,16 +848,6 @@
       if (!m) return null;
       if (!picked.some((x) => x.kind === m.kind && x.path === m.path)) picked.push({ kind: m.kind, name: m.name, path: m.path });
       return insertAt(text, menu.token, tokenOf(m));
-    }
-
-    /* ---- the model popup's Speed rows ---- */
-
-    /* Standard and each speed, the one in use checked, drawn with chat.js's own rows (`row(cls, name, desc, data,
-       current)`); none without a sign-in that has speeds. */
-    function speedRows(row) {
-      if (!speeds.available || !speeds.tiers.length) return [];
-      return [el('div', 'model-group-label', 'Speed'), row('model-action speed', 'Standard', 'Default speed', { action: 'speed', tier: '' }, !speeds.selected),
-        ...speeds.tiers.map((t) => row('model-action speed', t.name, t.description, { action: 'speed', tier: t.id }, speeds.selected === t.id))];
     }
 
     /* ---- the banner of a retiring model ---- */
@@ -1561,7 +1550,6 @@
       accept,
       /* The menus this part draws in chat.js's list; the "@" menu is the "+" menu's, with the files found. */
       owns: (kind) => kind === 'skill' || kind === 'plus' || kind === 'approve' || kind === 'persistent' || kind === 'at',
-      speedRows,
       /* The conversation's options as the page draws them; their approval mode decides what the suggestion of Approve
          for me shows. */
       namedOptions(options) {
@@ -1612,9 +1600,6 @@
         } else if (m.type === 'codexStale') {
           if (m.what === 'skills' || m.what === 'apps') { skills = null; apps = null; skillsAsked = 0; deps.refresh('skill'); }
           if (m.what === 'plugins') { plugins = null; pluginsAsked = 0; deps.refresh('plus'); }
-        } else if (m.type === 'codexSpeeds') {
-          speeds = { available: m.available === true, selected: typeof m.selected === 'string' && m.selected ? m.selected : null,
-            tiers: (Array.isArray(m.tiers) ? m.tiers : []).filter((t) => t && t.id).map((t) => ({ id: String(t.id), name: String(t.name || t.id), description: String(t.description || '') })) };
         } else if (m.type === 'codexUpgrade') {
           showUpgrade(m.upgrade && m.upgrade.replacement ? m.upgrade : null);
         } else if (m.type === 'codexUpsell') {

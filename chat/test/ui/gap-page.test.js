@@ -519,7 +519,7 @@ test("while a question waits its call is a Question row in the log, and once ans
   assert.equal(P.questionAsking(call, { ...open, id: 'i9' }), false, 'another question');
   assert.equal(P.questionAsking({ ...call, questionItem: undefined }, open), false, 'a call without a question');
   assert.match(PAGE, /entry\.el\.hidden = !!item\.questionItem && !asking;/, 'otherwise the call of a question is left out');
-  assert.match(PAGE, /entry\.name\.textContent = asking \? 'Question' : named \? named\.name : item\.name;/);
+  assert.match(PAGE, /entry\.name\.textContent = asking \? 'Question' : named \? named\.name : callName\(item\);/);
   assert.match(PAGE, /if \(e\.item && e\.item\.kind === 'tool' && e\.item\.questionItem === item\.id\) fill\(e, e\.item\);/, 'drawing or answering a question redraws its call');
   assert.match(CSS, /\.tool\.asking::before \{\s*background: var\(--muted\);\s*animation: none;/, 'a grey dot, not the running one');
   assert.match(CSS, /\.tool\.asking \.tool-summary, \.tool\.asking \.tool-state, \.tool\.asking \.chev, \.tool\.asking > \.tool-body \{\s*display: none;/);
@@ -675,25 +675,26 @@ test('an answered question shows only the picked choices until Show all options'
   assert.match(CSS, /\.question\.settled:not\(\.q-all\) \.q-option:has\(input:not\(:checked\):not\(\[data-bool\]\):not\(\.q-other\)\) \{\s*display: none;/,
     'unpicked choices are hidden; a yes-or-no checkbox left unticked stays, and so does a picked Other row with its text box');
   assert.match(PAGE, /entry\.allBtn = el\('button', 'q-show-all'\);/);
-  assert.match(PAGE, /const folds = AGENT === 'Codex' \? unpicked > 0 : unpicked > 1;\n\s*entry\.allBtn\.hidden = !folds;/,
-    'the button shows only when a choice is hidden, on a Claude Code or OpenCode page only when two are');
+  assert.match(PAGE, /const folds = unpicked > 1;\n\s*entry\.allBtn\.hidden = !folds;/,
+    'the button shows only when two choices are hidden, on every agent\'s page');
   assert.match(PAGE, /entry\.el\.classList\.toggle\('q-all', decided && \(!!entry\.allOptions \|\| \(!folds && unpicked > 0\)\)\);/, 'with one left out every choice shows');
   assert.match(PAGE, /entry\.allOptions \? 'Show only the answer' : 'Show all options'/);
   assert.match(PAGE, /\$\{decided && entry\.allOptions \? ' q-all' : ''\}/, 'redrawing the card keeps what was shown');
 });
 
-test("on a Claude Code or OpenCode page an answered question's row has a time line, Answered with an arrow that folds its box, and Show all options in that box", () => {
-  assert.match(PAGE, /if \(AGENT !== 'Codex'\) answeredRow\(entry\);\n\s*if \(AGENT === 'Claude Code'\) ccAskCard\(entry\);/);
-  assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{ answeredRow\(entry\); entry\.heading\.append\(entry\.askState\); \}/, 'a card for questions left in a reply as well');
+test("on every agent's page an answered question's row has a time line, Answered with an arrow that folds its box, and Show all options in that box", () => {
+  assert.match(PAGE, /entry\.formLook = cxOwn && item\.server !== 'codex_settings';\n\s*answeredRow\(entry\);\n\s*if \(AGENT === 'Claude Code' \|\| \(AGENT === 'Codex' && !cxOwn\)\) ccAskCard\(entry\);/);
+  assert.match(PAGE, /entry\.el\.append\(meta, entry\.heading, entry\.result, entry\.form, entry\.allBtn, entry\.actions, entry\.hint\);\n\s*answeredRow\(entry\);\n\s*entry\.heading\.append\(entry\.askState\);/, 'a card for questions left in a reply as well');
   assert.match(PAGE, /entry\.qBox\.append\(entry\.form, entry\.allBtn\);/, 'Show all options in the box, outside the inert form');
   assert.match(PAGE, /entry\.askState\.append\(el\('span', null, 'Answered'\), el\('span', 'chev'\)\);/);
   assert.match(PAGE, /from, \.\.\.\(entry\.askState \? \[entry\.askState\] : \[\]\)\);/, 'kept at the end of the heading when it is drawn');
   assert.match(PAGE, /if \(asked && asked\.qBox && asked\.time && !asking\) callFiguresInto\(asked, item\);/, "the question call's figures on its time line");
   assert.match(PAGE, /entry\.el\.classList\.toggle\('q-shut', decided && !!entry\.askShut\);/, 'redrawing the card keeps it folded');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.question\.settled\.tl > \.meta \{\n\s*display: block;/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.question\.settled\.q-shut > \.q-box \{\n\s*display: none;/);
+  assert.match(CSS, /\nbody \.question\.settled\.tl > \.meta \{\n\s*display: block;/);
+  assert.match(CSS, /\nbody \.question\.settled\.q-shut > \.q-box \{\n\s*display: none;/);
   assert.match(CSS, /\.question\.q-shut \.q-state \.chev::before \{\n\s*content: '\\eab6';/, 'its arrow points right while folded');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.question\.settled \.q-other-row:not\(:has\(input:checked\)\) \{\n\s*display: none;/, 'an Other row left empty is not among all the choices');
+  assert.match(CSS, /\nbody \.question\.settled \.q-other-row:not\(:has\(input:checked\)\) \{\n\s*display: none;/, 'an Other row left empty is not among all the choices');
+  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\) \.question/, 'nor are these rules kept from a Codex page');
 });
 
 test("a permission request carries the change its card can show: the whole file's when it brings one, else its call's own", () => {

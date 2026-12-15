@@ -148,9 +148,9 @@ test('a turn whose figures say they begin with its duration has it drawn as the 
   assert.equal(el.children[0].className, 'dur', 'figures from before the field: a second or more');
 });
 
-test('on Codex\'s page agentTower.chat.turnFigures leaves the turn\'s own time over a reply, and its figures have no hover', () => {
-  assert.ok(CSS.includes('body[data-off~="turnFigures"] .figures:not(.cx-own-dur),'), 'a Codex turn without Worked for keeps its figures\' line');
-  assert.ok(CSS.includes('body.cx-tl[data-off~="turnFigures"] .figures.cx-own-dur > :not(.dur),'), 'with only its time on it');
+test('agentTower.chat.turnFigures hides the line over a reply on every page, a Codex page\'s too, and a Codex reply\'s figures have no hover', () => {
+  assert.ok(CSS.includes('body[data-off~="turnFigures"] .figures,'), 'its time with the rest');
+  assert.ok(!CSS.includes('cx-own-dur'), 'no exception for a Codex turn');
   assert.ok(CSS.includes('body[data-off~="replyDuration"] .figures .dur,'), 'which replyDuration still hides');
   assert.match(PAGE, /entry\.el\.title = AGENT === 'Codex' \? '' : parts\.join\('\\n'\);/);
 });
