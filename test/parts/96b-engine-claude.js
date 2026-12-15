@@ -486,8 +486,8 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
       { type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: 0.25, session_id: S,
         usage: { input_tokens: 5, output_tokens: 14, cache_read_input_tokens: 2100, cache_creation_input_tokens: 50 }, modelUsage: { 'claude-x': { contextWindow: 200000 } } },
     ]);
-    eq(types(evs), ['userMessage', 'reasoning', 'reasoning', 'toolCall', 'usage', 'toolResult', 'text', 'text', 'usage', 'usage', 'turnEnd'],
-      'reasoning and text come from the deltas, not again from the whole blocks; the tool call comes from its whole block and its result from the user message');
+    eq(types(evs), ['userMessage', 'thinkingTokens', 'thinkingTokens', 'reasoning', 'reasoning', 'toolCall', 'usage', 'toolResult', 'text', 'text', 'usage', 'usage', 'turnEnd'],
+      'reasoning and text come from the deltas, not again from the whole blocks, the thinking block\'s estimate (0, then null as its text starts) before them; the tool call comes from its whole block and its result from the user message');
     const by = (t) => evs.filter((e) => e.type === t);
     eq([by('userMessage')[0], by('toolCall')[0], by('toolResult')[0]],
       [{ type: 'userMessage', text: 'run it', at: AT, messageId: 'u-1' }, { type: 'toolCall', id: 'tu1', name: 'Bash', input: { command: 'ls', description: 'List' }, at: AT },
