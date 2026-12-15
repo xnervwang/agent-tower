@@ -339,6 +339,19 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const both = await engine.pluginStatus({ source: tree });
     eq([both.others, both.load], [['agent-work-plan@elsewhere'], 'loaded'], 'the status names the other copy Codex loads');
     eq(await engine.setPluginLoaded({ enabled: false }), { enabled: false }, 'this one can still be stopped');
+    const stepped = await engine.pluginStatus({ source: tree });
+    const loadsOf = (id) => /enabled = (true|false)/.exec(config().split(`[plugins."${id}"]`)[1] || '');
+    eq([stepped.load, stepped.others, (loadsOf('agent-work-plan@agent-tower') || [])[1], (loadsOf('agent-work-plan@elsewhere') || [])[1]],
+      ['not loaded', ['agent-work-plan@elsewhere'], 'false', 'true'],
+      'with both copies loaded, stopping this one is written for this one alone, without the other being stopped first');
+    /* Both loaded again, as the user may set them by hand: Interface features unloads this one, and the other stays. */
+    await raw((s) => s.request('config/batchWrite', { edits: [{ keyPath: 'plugins."agent-work-plan@agent-tower".enabled', value: true, mergeStrategy: 'upsert' }],
+      filePath: null, expectedVersion: null, reloadUserConfig: true }));
+    const asInterface = await engine.pluginTokenMode({ unload: true, source: tree });
+    const afterInterface = await engine.pluginStatus({ source: tree });
+    eq([asInterface, afterInterface.load, afterInterface.unloadedByTokenMode, afterInterface.others, (loadsOf('agent-work-plan@elsewhere') || [])[1]],
+      ['unloaded', 'not loaded', true, ['agent-work-plan@elsewhere'], 'true'],
+      'and Interface features unloads this one beside a loaded other copy, which stays loaded');
     const held = config();
     const asked = requests().length;
     const refusedInstall = await engine.installPlugin({ source: tree, python: S, load: true });

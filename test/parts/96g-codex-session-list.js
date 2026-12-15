@@ -89,6 +89,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const home = path.join(top, 'codex-home');
   fs.mkdirSync(home, { recursive: true });
   const requests = () => { try { return readJsonLines(logFile); } catch (_) { return []; } };
+  /* The session list's own reads of when a reply landed; the latest-reply file of a conversation not open here reads
+     the turns' items (reply-unopened.js), after the listing. */
+  const listRead = (q) => !(q.params && q.params.itemsView === 'full');
   const env = { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_THREADS: file, FAKE_CODEX_LOG: logFile, CODEX_HOME: home };
   const logged = [];
   const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1, log: (l) => logged.push(l) });
@@ -122,22 +125,22 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([lists.some((q) => q.params.cwd && [].concat(q.params.cwd).includes(real)), lists.some((q) => q.params.archived === true),
         lists.some((q) => (q.params.sourceKinds || []).includes('exec') && (q.params.sourceKinds || []).includes('subAgentThreadSpawn'))],
       [true, true, true], 'Codex is asked for the other worktree\'s folder, for its archived conversations, and for background runs and sub-agents');
-      const read = requests().filter((q) => q.method === 'thread/turns/list').map((q) => q.params.threadId);
+      const read = requests().filter((q) => q.method === 'thread/turns/list' && listRead(q)).map((q) => q.params.threadId);
       eq([read.includes(U1), read.includes(SA), read.includes(EX), read.includes(GU), read.includes(OUT)], [true, true, true, false, false],
         'when the last reply landed is read for the project\'s conversations, sub-agents and exec runs, not for approval reviews or conversations outside the window\'s folders');
     });
 
     await step('a turn that ended elsewhere', async () => {
-      const before = requests().filter((q) => q.method === 'thread/turns/list').length;
+      const before = requests().filter((q) => q.method === 'thread/turns/list' && listRead(q)).length;
       await engine.listSessions({ folders: [proj] });
-      const again = requests().filter((q) => q.method === 'thread/turns/list').length;
+      const again = requests().filter((q) => q.method === 'thread/turns/list' && listRead(q)).length;
       const d = load();
       const u = d.threads.find((x) => x.id === U1);
       u.updatedAt = 1797000500; u.recencyAt = 1797000450;
       d.turns[U1].unshift(turn(1797000450, 1797000500));
       save(d);
       const rows2 = byId(await engine.listSessions({ folders: [proj] }));
-      const read = requests().filter((q) => q.method === 'thread/turns/list').slice(again).map((q) => q.params.threadId);
+      const read = requests().filter((q) => q.method === 'thread/turns/list' && listRead(q)).slice(again).map((q) => q.params.threadId);
       eq([again - before, read, rows2.get(U1).lastReplyAt, rows2.get(U1).lastActiveAt], [0, [U1], 1797000500000, 1797000500000],
         'an unchanged conversation is not read again; one whose turn ended in another process is, and its row has the new reply\'s time');
     });

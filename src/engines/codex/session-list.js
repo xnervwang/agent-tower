@@ -63,6 +63,8 @@ const fs = require('fs');
 const path = require('path');
 const { realPath } = require('../../folders');
 const { sessionInfoOf, secondsToMs } = require('./mapper');
+/* The latest-reply file of a conversation a person started that Agent Tower does not have open. */
+const replyUnopened = require('./reply-unopened');
 
 const LIST_LIMIT = 100;
 /* Pages of the newest conversations on the machine. */
@@ -222,6 +224,7 @@ function create(api) {
   const log = (line) => api.log(`session list: ${line}`);
   /* When the last reply of each conversation landed, as last read: id → { updatedAt, at }. */
   const replies = new Map();
+  const unopened = replyUnopened.create(api);
   const reading = new Set();
   let readingLater = null;
   /* Each conversation's descendants as last read: id → { updatedAt, archived, threads, live, stale }, `live` when one of
@@ -318,6 +321,7 @@ function create(api) {
         } catch (e) { log(`thread/turns/list ${id}: ${e.message}`); }
         reading.delete(id);
         replies.set(id, { updatedAt: t.updatedAt, at });
+        unopened.note(s, t, at);
       }
     };
     await Promise.all(Array.from({ length: Math.min(READS_AT_ONCE, queue.length) }, one));
@@ -503,6 +507,8 @@ function create(api) {
         await s.request('thread/unarchive', { threadId: String(id) });
         api.fireSessions({ sessionId: String(id) });
       },
+      /* Settles once the latest-reply files asked for so far are written: for the checks. */
+      _unopenedReplies: () => unopened.idle(),
     },
     status() {
       if (!lastCounts) return 'Codex conversations: the session list has not read them in this window yet';
@@ -533,7 +539,7 @@ function create(api) {
         replies.delete(id);
       }
     },
-    dispose() { disposed = true; },
+    dispose() { disposed = true; unopened.dispose(); },
   };
 }
 

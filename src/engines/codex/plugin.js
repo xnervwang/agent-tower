@@ -488,7 +488,9 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
 /*
  * Tells Codex to load the plugin or not, leaving it installed, its marketplace registered and its hooks' trust in place,
  * as "Stop Loading the Work Plan Plugin" does. Resolves to { enabled }, or, when it is to be loaded while Codex loads
- * another copy of the plugin, to { skipped, others } with nothing written.
+ * another copy of the plugin, to { skipped, others } with nothing written. Not loading it is written whatever other
+ * copies Codex loads, and only for this copy: with two copies loaded, this one steps aside without the other being
+ * stopped first.
  */
 async function setLoaded({ server, enabled } = {}) {
   if (enabled) {
