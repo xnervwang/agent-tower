@@ -48,8 +48,11 @@ test('Enter sends an agent\'s command typed in full, runs a page command typed i
 
 test('the page sends the typed text on Enter, moves the highlight with the arrow keys, and Tab still completes', () => {
   assert.match(PAGE, /if \(menu\.kind === 'slash' && e\.key === 'Enter'\) \{\n\s*const how = C\.slashEnter\(\{ items: menu\.items, index: menu\.index, query: menu\.token\.query, moved: menu\.moved \}\);\n\s*if \(how\.send\) \{ closeMenu\(\); submit\(\); return; \}\n\s*accept\(how\.pick\);/);
-  assert.match(PAGE, /menu\.index = \(menu\.index \+ \(e\.key === 'ArrowDown' \? 1 : n - 1\)\) % n;\n\s*menu\.moved = true;/);
-  assert.match(PAGE, /const moved = !!\(keep && menu\.moved && menu\.token\.query === slash\.query\);\n\s*menu = \{ kind: 'slash', items, index, token: slash, moved \};/, 'typing more lets the highlight go');
+  assert.match(PAGE, /menu\.index = menu\.index < 0 \? \(e\.key === 'ArrowDown' \? 0 : n - 1\) : \(menu\.index \+ \(e\.key === 'ArrowDown' \? 1 : n - 1\)\) % n;\n\s*menu\.moved = true;/,
+    'with no row lit, Down lights the first and Up the last');
+  assert.match(PAGE, /const keep = menu && menu\.kind === 'slash' && menu\.token\.query === slash\.query \? menu\.items\[menu\.index\] : null;/, 'typing more lets the highlight go');
+  assert.match(PAGE, /const moved = !!\(keep && menu\.moved && kept >= 0\);\n\s*menu = \{ kind: 'slash', items, index, token: slash, moved \};/);
   assert.equal(C.enterAction({ key: 'Tab', menu: true }), 'accept');
-  assert.match(PAGE, /accept\(menu\.index\);\n\s*return;\n\s*\}/, 'Tab, and Enter in the other menus, take the highlighted item');
+  assert.match(PAGE, /accept\(menu\.index >= 0 \? menu\.index : menu\.kind === 'slash' && first && typeof first\.toggle !== 'boolean' && !first\.action \? 0 : -1\);\n\s*return;\n\s*\}/,
+    'Tab, and Enter in the other menus, take the highlighted item, Tab the first slash command with none lit');
 });

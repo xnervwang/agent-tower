@@ -1205,7 +1205,30 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField };
+  /* A compaction's summary as the Claude Code panel's new look shows it: without the sentence the program puts before
+     it, the tools it lists there and the "Summary:" line, nor the closing paragraphs that tell the model to go on; the
+     whole text when nothing else would be left. */
+  const COMPACT_LEAD = 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.';
+  const TOOL_NAME = '[\\w.:-]{1,256}';
+  const COMPACT_HEAD = new RegExp(`^${COMPACT_LEAD.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n\n(?:<system-reminder>\n<tools-used-before-summary>`
+    + `(?:${TOOL_NAME}(?:, ${TOOL_NAME})*)?</tools-used-before-summary>\n</system-reminder>\n)?(?:Summary:\n)?`);
+  const COMPACT_TAILS = Object.freeze([
+    '\n\nThe messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.',
+    '\nContinue the conversation from where it left off without asking the user any further questions. Resume directly \u2014 do not acknowledge the summary, do not recap what was happening, do not preface with "I\'ll continue" or similar. Pick up the last task as if the break never happened.',
+  ]);
+  function compactShown(summary) {
+    const text = String(summary || '');
+    const cut = COMPACT_TAILS.reduce((t, tail) => (t.endsWith(tail) ? t.slice(0, -tail.length) : t), text.replace(COMPACT_HEAD, ''));
+    return cut.trim() ? cut : text;
+  }
+
+  /* The first words of a warning line, which the Claude Code panel's new look sets in strong type: up to the first
+     ":", ";", "," or "." that ends a clause, " · ", " because " or the line's end, at most 64 characters, or
+     "Couldn't <verb>" before a quote. */
+  const WARNING_LEAD = /^(?:Couldn't \w+(?= ")|[^"\u201c\n]{1,64}?(?=[:;,.](?:\s|$)|[\uff1a\uff0c\u3002]| \u00b7| because |\s*$|\r?\n))/;
+  const warningLead = (text) => (WARNING_LEAD.exec(String(text || '')) || [''])[0];
+
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, compactShown, warningLead };
 }));
 
 (function () {
@@ -2490,6 +2513,13 @@
     entry.bodyBox.append(entry.diffBox, entry.body, entry.textBox, entry.detailBox);
     entry.el.append(meta, entry.head, entry.bodyBox);
   }
+  /* A warning the program gave (a 'line' of level 'warning'), as the Claude Code panel's new look draws it: a warning
+     sign after its time, its first words standing out (P.warningLead). */
+  function warningLine(entry, said, spans) {
+    const lead = P.warningLead(said);
+    entry.lineBody.replaceChildren(...(lead ? [el('b', 'warning-head', lead)] : []), ...spans(said.slice(lead.length)));
+    entry.el.replaceChildren(entry.lineTime, icon('warning'), entry.lineBody);
+  }
   function fillOther(entry, item, prev) {
     if (entry.ask) { fillAsk(entry, item); return; }
     if (entry.cxOwn) { CX.fillOther(entry, item); return; }
@@ -2513,6 +2543,7 @@
       const rewound = NEW_LOOK && item.otherKind === 'codeRewind';
       entry.lineTime.hidden = rewound;
       if (!rewound) stampIn(entry.lineTime, item);
+      const warned = NEW_LOOK && !rewound && item.level === 'warning';
       if (entry.lineWords !== said) {
         entry.lineWords = said;
         const skipped = /^Code rewind completed/.exec(said);
@@ -2524,8 +2555,9 @@
           entry.el.replaceChildren(entry.lineTime, skipped ? icon('warning') : el('span', 'cr-dash', '–'), words);
           entry.el.classList.add('code-rewind');
           entry.el.classList.toggle('code-rewind-skipped', !!skipped);
-        } else entry.lineBody.replaceChildren(...spans(said));
+        } else if (warned) { warningLine(entry, said, spans); } else entry.lineBody.replaceChildren(...spans(said));
       }
+      entry.el.classList.toggle('line-warning', warned);
       entry.el.classList.toggle('failed', item.state === 'error');
       return;
     }
@@ -4325,8 +4357,10 @@
           : item.status === 'completed' ? compactedWords(item.detail)
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
-        if (item.summary && item.summary !== entry.text) {
-          entry.text = item.summary;
+        /* In the new look the summary shows without the program's own words around it (P.compactShown). */
+        const summary = item.summary && NEW_LOOK ? P.compactShown(item.summary) : item.summary;
+        if (summary && summary !== entry.text) {
+          entry.text = summary;
           scheduleRender(entry);
         }
         break;
@@ -6091,12 +6125,14 @@
     if (last && last.kind === 'tool') return [String(last.name || 'tool'), String(last.summary || '')].filter(Boolean).join(' · ');
     return child && child.last ? String(child.last) : '';
   }
+  /* The kinds of subagent the Claude Code panel's details leave unnamed. */
+  const SUB_DEFAULT_KINDS = Object.freeze(['general-purpose', 'worker']);
   /* Field `name` of the input of the call a subagent was started by (P.inputField). */
   const inputField = (item, name) => P.inputField(item && item.input, name);
   /* A subagent's details, which take the list's place, in the Claude Code panel's order: how it is doing, for how long
-     and its tokens, its kind, its last step while it works, its report once it ended with one, the prompt it was given,
-     its tool calls, and the buttons that show its call in the conversation, open its transcript where the engine names
-     the file, and stop it. */
+     and its tokens, its kind and the model it runs on, its last step while it works, its report once it ended with one,
+     the prompt it was given, its tool calls, and the buttons that show its call in the conversation, open its transcript
+     where the engine names the file, and stop it. */
   function subDetail(e) {
     const { row, item, child } = subRow(e);
     const out = [];
@@ -6104,7 +6140,10 @@
       e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : '', C.tokenText(e)].filter(Boolean);
     out.push(tickedMeta(state));
     const type = inputField(item, 'subagent_type');
-    const kind = [typeof type === 'string' ? type : '', inputField(item, 'run_in_background') === true ? 'background' : ''].filter(Boolean);
+    /* Its kind but for the default ones, the model it runs on where the engine names it, and whether it runs in the
+       background: "Sonnet 5.5 · background", as the Claude Code panel's. */
+    const kind = [typeof type === 'string' && !SUB_DEFAULT_KINDS.includes(type) ? type : '', e.model ? P.modelLabel(e.model) : '',
+      inputField(item, 'run_in_background') === true ? 'background' : ''].filter(Boolean);
     if (kind.length) {
       const meta = el('span', 'map-meta');
       metaParts(meta, kind);
@@ -6130,6 +6169,7 @@
       out.push(subFold(`${e.key}:tools`, `Tool calls (${tools.length})`, [list], true));
     }
     const acts = el('div', 'map-acts');
+    /* The Claude Code panel's details have no way to the call; without this one the map would have none. */
     if (row) {
       const show = el('button', 'map-act map-show', 'Show in conversation');
       show.type = 'button';
@@ -6454,7 +6494,7 @@
       return;
     }
     const transcript = e.target.closest('.map-transcript');
-    if (transcript) { api.postMessage({ type: 'openFile', path: transcript.dataset.path || '', line: 0, col: 0 }); return; }
+    if (transcript) { api.postMessage({ type: 'openFile', path: transcript.dataset.path || '', line: 0, col: 0, transcript: true }); return; }
     const stop = e.target.closest('.map-stop');
     if (stop) {
       const key = stop.dataset.key || '';
@@ -7714,20 +7754,60 @@
     button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
+    /* As Claude Code's panel lists them: Switch model with the model in use at its right, Focus view as a switch. */
+    if (AGENT === 'Claude Code') {
+      const model = list.find((c) => c.name === 'model');
+      if (model) model.trail = (modelSel.textContent || '').trim();
+      const focus = list.find((c) => c.name === 'focus');
+      if (focus) Object.assign(focus, { toggle: !!view.focus, label: 'Focus view' });
+    }
     /* A section's commands come last, so that no command of the page's own list follows its heading. */
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null });
 
-  /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches. */
-  function matchName(lead, name, query) {
-    const box = el('span', 'menu-name');
+  /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches: where they stand
+     together in it. */
+  function matchName(lead, name, query, cls = 'menu-name') {
+    const box = el('span', cls);
     const n = String(name || '');
     const q = String(query || '').toLowerCase();
     const at = q ? n.toLowerCase().indexOf(q) : -1;
     if (at < 0) { box.textContent = `${lead}${n}`; return box; }
     box.append(`${lead}${n.slice(0, at)}`, el('b', 'menu-match', n.slice(at, at + q.length)), n.slice(at + q.length));
     return box;
+  }
+  /* A slash command's description, with the words typed in bold where they stand in it when its name does not hold
+     them and more than two letters are typed, as Claude Code's panel marks its rows' notes. */
+  function matchDesc(name, description, query) {
+    const q = String(query || '').toLowerCase();
+    if (!NEW_LOOK || q.length <= 2 || String(name || '').toLowerCase().includes(q)) return el('span', 'menu-desc', description || '');
+    return matchName('', description, q, 'menu-desc');
+  }
+  /* A row of a Claude Code conversation's command menu as its panel's new look lays it out (C.slashItems): its section's
+     name over the first of the section, with a line above it after another section; an action of the panel by its name,
+     with the words beside it, or what it shows at the right (the model in use), or its switch; a slash command by its
+     name and description; no icons. */
+  function panelRow(it, i) {
+    const out = [];
+    const prev = menu.items[i - 1];
+    if (!prev || prev.section !== it.section) out.push(el('div', `model-group-label panel-section${prev ? ' after' : ''}`, it.section));
+    const row = el('div', `menu-item slash panel${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
+    row.dataset.index = String(i);
+    row.setAttribute('role', 'option');
+    const q = menu.token.query;
+    if (typeof it.toggle === 'boolean') {
+      const track = el('span', `switch-track${it.toggle ? ' on' : ''}`);
+      track.append(el('span', 'switch-thumb'));
+      row.classList.add('menu-switch');
+      row.setAttribute('aria-checked', it.toggle ? 'true' : 'false');
+      row.append(matchName('', it.label || it.name, q), track);
+    } else if (it.action) {
+      row.append(matchName('', it.label, q), it.trail ? el('span', 'menu-trail', it.trail) : matchDesc(it.label, it.note || '', q));
+    } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.description, q));
+    row.title = it.description || '';
+    out.push(row);
+    return out;
   }
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
@@ -7737,7 +7817,11 @@
     if (menu.kind === 'review') rows.push(el('div', 'model-group-label', menu.branches ? 'Review against a base branch' : '/review'));
     if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
-      if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
+      if (it.panel) { rows.push(...panelRow(it, i)); return; }
+      /* The page's own commands come under 'This page', also after a section of the page's that came first (words that
+         match Claude Code's Model switches best), which has its own name over it. */
+      if (grouped && (i === 0 || it.page !== menu.items[i - 1].page) && !(it.page && it.section)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
+      else if (menu.kind === 'slash' && it.page && !it.section && i > 0 && menu.items[i - 1].page && menu.items[i - 1].section) rows.push(el('div', 'model-group-label', 'This page'));
       /* A page command of a section of its own (Claude Code's Model) comes under the section's name. */
       if (menu.kind === 'slash' && it.section && (i === 0 || menu.items[i - 1].section !== it.section)) rows.push(el('div', 'model-group-label', it.section));
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
@@ -7756,12 +7840,14 @@
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
         /* A Codex page names the rows Codex's own panel names by their title (IDE context, Branch chat) so. */
         const title = CH ? CH.slashTitle(it) : '';
-        row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
+        row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), matchDesc(title || it.name, it.description, menu.token.query));
         if (CH) CH.slashRow(it, row);
       } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : 'No file matches'));
+    /* Claude Code's panel says when nothing answers the words typed after the slash. */
+    if (!rows.length && menu.kind === 'slash' && NEW_LOOK) rows.push(el('div', 'menu-empty', menu.token.query ? 'No matching commands' : 'No slash commands available'));
     if (menu.kind === 'review' && menu.branches && !menu.items.length) rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for branches…' : 'No branch to compare with'));
     if (!rows.length) { closeMenu(); return; }
     menuEl.hidden = false;
@@ -7782,11 +7868,15 @@
     const slash = C.slashToken(text, caret);
     if (slash) {
       const items = slashCommands(slash.query);
-      if (!items.length) { closeMenu(); return; }
-      const keep = menu && menu.kind === 'slash' && menu.items[menu.index];
-      const index = keep ? Math.max(0, items.findIndex((x) => x.name === keep.name && x.page === keep.page)) : 0;
-      /* A highlight the user moved holds while the words typed stay the same (C.slashEnter). */
-      const moved = !!(keep && menu.moved && menu.token.query === slash.query);
+      /* In Claude Code's and OpenCode's conversations the menu stays to say nothing matches (renderMenu). */
+      if (!items.length && !NEW_LOOK) { closeMenu(); return; }
+      /* A highlight holds while the words typed stay the same; new words light the first row again, and in Claude
+         Code's and OpenCode's conversations only when it is a good match for them (C.slashLit), as Claude Code's panel
+         lights it. A highlight the user moved counts for Enter (C.slashEnter). */
+      const keep = menu && menu.kind === 'slash' && menu.token.query === slash.query ? menu.items[menu.index] : null;
+      const kept = keep ? items.findIndex((x) => x.name === keep.name && x.page === keep.page) : -1;
+      const index = kept >= 0 ? kept : C.slashLit(items, slash.query, { agentName: AGENT }) ? 0 : -1;
+      const moved = !!(keep && menu.moved && kept >= 0);
       menu = { kind: 'slash', items, index, token: slash, moved };
       renderMenu();
       return;
@@ -8063,7 +8153,8 @@
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const n = menu.items.length;
-        menu.index = (menu.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+        /* With no row lit, Down lights the first and Up the last. */
+        menu.index = menu.index < 0 ? (e.key === 'ArrowDown' ? 0 : n - 1) : (menu.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
         menu.moved = true;
         renderMenu();
         return;
@@ -8110,7 +8201,9 @@
         accept(how.pick);
         return;
       }
-      accept(menu.index);
+      /* Tab with no row lit takes the first when it is a slash command, as Claude Code's panel completes one. */
+      const first = menu.items[0];
+      accept(menu.index >= 0 ? menu.index : menu.kind === 'slash' && first && typeof first.toggle !== 'boolean' && !first.action ? 0 : -1);
       return;
     }
     if (goalMode && !menu && e.key === 'Escape' && !input.value && !e.ctrlKey && !e.metaKey) {

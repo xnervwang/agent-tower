@@ -1712,9 +1712,9 @@
     window.addEventListener('message', (ev) => {
       const m = ev && ev.data;
       if (!m || m.type !== 'models') return;
-      /* A list without a Codex model: Codex could not list them (the host lists every agent's models, one that fails
-         listing none). */
-      if (Array.isArray(m.models) && m.models.length) { retries.listed(); modelsState = 'ready'; } else modelsState = retries.failed();
+      /* Codex could not list them when the host says why (`error`); a list with no model is a list of none. A failure
+         keeps the pill loading through the asks again it makes first (modelRetries). */
+      if (m.error) modelsState = retries.failed(); else { retries.listed(); modelsState = 'ready'; }
     });
     /* The pill while the models load or could not be listed is its own: a click on it does nothing or asks again. */
     if ($('model')) {

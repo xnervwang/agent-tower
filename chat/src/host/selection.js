@@ -17,6 +17,7 @@
 const path = require('path');
 
 const MAX_CHARS = 100000;
+const MAX_ASIDES = 100;
 const SETTLE_MS = 150;
 
 function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTLE_MS }) {
@@ -24,8 +25,11 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
   let lastFile = null;
   let hooks = [];
   let timer = null;
+  /* Files the chat opened for the user to read beside it (aside), such as a subagent's transcript: no editor of one
+     is the editor's file or selection a message takes. */
+  const asides = new Set();
 
-  const isFile = (ed) => !!ed && !!ed.document && !!ed.document.uri && ed.document.uri.scheme === 'file';
+  const isFile = (ed) => !!ed && !!ed.document && !!ed.document.uri && ed.document.uri.scheme === 'file' && !asides.has(ed.document.uri.fsPath);
   const usable = (ed) => isFile(ed) && ed.selection && !ed.selection.isEmpty;
   const visible = (ed) => (vscode.window.visibleTextEditors || []).includes(ed);
   /* The file editor active last: what goes with a message is its file and selection, while it is visible. */
@@ -121,6 +125,13 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
       return { selection, file };
     },
     lastEditor() { return lastFile && visible(lastFile) ? lastFile : null; },
+    /* File `fsPath` was opened beside the chat for reading, not by the user's pick: its editors do not count. */
+    aside(fsPath) {
+      if (typeof fsPath !== 'string' || !fsPath) return;
+      asides.delete(fsPath);
+      asides.add(fsPath);
+      while (asides.size > MAX_ASIDES) asides.delete(asides.values().next().value);
+    },
     onDidChange(fn) {
       listeners.add(fn);
       hook();

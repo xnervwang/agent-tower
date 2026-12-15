@@ -50,6 +50,8 @@
  *                                among its remoteCalls; null before the engines have been made
  *   isChild(id)                  whether a session is a subagent's; false until the module is loaded
  *   listModels(), defaultModel() Promise<ModelInfo[]>, Promise<ModelInfo | string | null>
+ *   modelErrors()                Promise of { [engine id]: words }: why each engine whose last listing of its models
+ *                                failed could not list them; {} where the engines cannot say
  *   keepSupervisorChoice(id, { model, effort })  Promise<boolean>: a supervisor's choice for a conversation no window
  *                                shows, set when it next opens
  *   bedrockStatus(), restart(settings), detect()   passed through
@@ -221,6 +223,8 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     engines: () => { try { const b = get(); return typeof b.engines === 'function' ? b.engines() : []; } catch (_) { return []; } },
     isChild: (id) => { try { return !!made && typeof made.isChild === 'function' && made.isChild(id) === true; } catch (_) { return false; } },
     listModels: () => call('listModels').then((l) => (Array.isArray(l) ? l : [])),
+    modelErrors: () => (made && typeof made.modelErrors !== 'function' ? Promise.resolve({}) : call('modelErrors'))
+      .then((o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}), () => ({})),
     keepSupervisorChoice: (id, choice) => call('keepSupervisorChoice', id, choice || {}).then((r) => r === true),
     defaultModel: () => (made && typeof made.defaultModel !== 'function' ? Promise.resolve(null) : call('defaultModel')),
     bedrockStatus: () => (made && typeof made.bedrockStatus !== 'function' ? Promise.resolve(null) : call('bedrockStatus')),
