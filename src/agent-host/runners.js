@@ -4,10 +4,14 @@
 
 'use strict';
 /*
- * The host's side of its runners (runner.js): spawn() starts an engine's program in a runner of its own and returns
- * an object shaped like child_process.spawn's ChildProcess (stdin, stdout, stderr, pid, exitCode, signalCode, kill(),
- * and 'spawn', 'exit', 'close', 'error'), so that an engine written for child_process works unchanged with this as
- * ctx.spawn (src/engines/contract.js). The program's output reaches it through the runner's socket, from byte 0.
+ * The host's side of its runners (runner.js): spawn() starts an engine's program in a runner and returns an object
+ * shaped like child_process.spawn's ChildProcess (stdin, stdout, stderr, pid, exitCode, signalCode, kill(), and
+ * 'spawn', 'exit', 'close', 'error'), so that an engine written for child_process works unchanged with this as ctx.spawn
+ * (src/engines/contract.js). The program's output reaches it through the runner's socket, from byte 0.
+ *
+ * A runner process this host started holds more programs while it has room (runner.js `carry`): a program is started
+ * in one of them, waiting for one that is starting to be up, and a runner process of its own is started only when
+ * none has room or the one asked does not take it. Each program still has its own folder and connection.
  *
  * An engine keeps what it needs to take its program on again in the runner's folder (child.checkpoint(state),
  * checkpoint.json beside the runner's own files, which the runner never reads). A host that starts finds the runners an
@@ -29,6 +33,11 @@ const { privateDir, readJson, writeAtomic } = require('./files');
 const START_MS = 15000;
 const STOP_GRACE_MS = 10000;
 const CHECKPOINT_FORMAT = 1;
+/* How long a runner asked to start another program has to say whether it did. */
+const CARRY_MS = 5000;
+/* How many programs a runner process being started is taken to hold until it says (runner.js CARRY_MAX): the
+   programs started meanwhile wait for it rather than each starting one. */
+const CARRY_GUESS = require('./runner').CARRY_MAX;
 
 /* Copies runner.js to d.runner unless the same file is there; returns its path. */
 function installRunner(d, source = path.join(__dirname, 'runner.js')) {
@@ -41,12 +50,13 @@ function installRunner(d, source = path.join(__dirname, 'runner.js')) {
 }
 
 /* Opens an authenticated control connection to the runner whose files are `rd`, through its socket `socket`. Resolves
-   { sock, ready, send, onMessage } or rejects. */
+   { sock, hello, ready, send, onMessage } or rejects. */
 function connectRunner(socket, key, { timeoutMs = 3000 } = {}) {
   return new Promise((resolve, reject) => {
     const sock = net.connect(socket);
     let buf = '';
     let stage = 0;
+    let hello = null;
     const handlers = new Set();
     const t = setTimeout(() => { sock.destroy(); reject(new Error('the runner did not answer')); }, timeoutMs);
     const send = (msg) => { if (!sock.destroyed && sock.writable) sock.write(`${JSON.stringify(msg)}\n`); };
@@ -64,11 +74,12 @@ function connectRunner(socket, key, { timeoutMs = 3000 } = {}) {
         if (stage === 0 && m.t === 'hello') {
           if (m.protocol !== RUNNER_PROTOCOL) { sock.destroy(); reject(new Error(`the runner speaks protocol ${m.protocol}`)); return; }
           stage = 1;
+          hello = m;
           send({ t: 'auth', proof: crypto.createHmac('sha256', key).update(String(m.nonce)).digest('hex') });
         } else if (stage === 1 && m.t === 'ready') {
           stage = 2;
           clearTimeout(t);
-          resolve({ sock, ready: m, send, onMessage: (fn) => handlers.add(fn) });
+          resolve({ sock, hello, ready: m, send, onMessage: (fn) => handlers.add(fn) });
         } else if (stage === 2) {
           for (const fn of [...handlers]) fn(m);
         }
@@ -94,6 +105,9 @@ class RunnerChild extends EventEmitter {
     this.kept = null;
     this.detached = false;
     this.checkpointFile = '';
+    /* The runner's socket and key, by which another program is started in the same process (createRunners). */
+    this.socket = '';
+    this.key = '';
     this.stdout = new PassThrough();
     this.stderr = new PassThrough();
     const self = this;
@@ -186,11 +200,52 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
   const live = new Map();
   /* Called each time one of this host's runners is gone (onGone()). */
   const goneListeners = new Set();
+  /*
+   * The runner processes this host started, to start more programs in: each { members, the programs it holds that
+   * connected; slots, those and the ones being started in it; max, how many it takes (its hello's `carries`); up, a
+   * Promise of whether it can be asked, settled once its first program connected or failed; gone }.
+   */
+  const hubs = new Set();
+  const leaveHub = (child) => {
+    const h = child.hub;
+    if (!h) return;
+    child.hub = null;
+    h.members.delete(child);
+    h.slots -= 1;
+    if (h.slots <= 0) { h.gone = true; hubs.delete(h); if (h.settle) h.settle(false); }
+  };
   const left = (id) => {
+    const child = live.get(id);
     if (!live.delete(id)) return;
+    leaveHub(child);
     for (const fn of [...goneListeners]) { try { fn(); } catch (_) { /* the next one is still told */ } }
   };
   let script = '';
+
+  const roomIn = () => [...hubs].find((h) => !h.gone && h.slots < h.max) || null;
+  /* A program of `hub` still connected, through whose socket the process is asked. */
+  const contactOf = (hub) => [...hub.members].find((c) => c.conn && !c.conn.sock.destroyed && !c.detached && c.exitCode === null && !c.signalCode && c.socket && c.key) || null;
+  /*
+   * Asks the process `hub` holds to start the program of folder `dir` too (runner.js `carry`). Resolves 'started';
+   * 'failed', when it tried and exit.json in `dir` says why; 'refused', when nothing was started and the program wants
+   * a runner of its own; 'unknown', when no answer came after the asking, and the program is looked for as started.
+   */
+  async function carryInto(hub, dir, spec, env) {
+    if (!(await hub.up)) return 'refused';
+    const m = contactOf(hub);
+    if (!m) return 'refused';
+    let conn;
+    try { conn = await connectRunner(m.socket, m.key, { timeoutMs: 3000 }); } catch (_) { return 'refused'; }
+    if (!(conn.hello && conn.hello.carries > 0) || conn.sock.destroyed || !conn.sock.writable) { try { conn.sock.end(); } catch (_) { /* gone */ } return 'refused'; }
+    return new Promise((resolve) => {
+      let t = null;
+      const done = (r) => { clearTimeout(t); try { conn.sock.end(); } catch (_) { /* gone */ } resolve(r); };
+      t = setTimeout(() => done('unknown'), CARRY_MS);
+      conn.onMessage((x) => { if (x && x.t === 'carried' && x.dir === dir) done(x.ok === true ? 'started' : x.refused === true ? 'refused' : 'failed'); });
+      conn.sock.on('close', () => done('unknown'));
+      conn.send({ t: 'carry', dir, spec, env });
+    });
+  }
 
   function spawn(command, args = [], opts = {}) {
     const child = new RunnerChild();
@@ -200,6 +255,8 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     child.checkpointFile = rd.checkpoint;
     const key = crypto.randomBytes(32).toString('hex');
     const fail = (e) => {
+      const h = child.hub;
+      if (h && h.settle && !h.members.size) h.settle(false);
       left(id);
       child.exitCode = child.exitCode === null ? -2 : child.exitCode;
       const err = e instanceof Error ? e : new Error(String(e));
@@ -214,15 +271,9 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     const spec = Buffer.from(JSON.stringify({ id, command: String(command), args: (args || []).map(String), cwd: opts.cwd || '' })).toString('base64');
     const env = { ...(opts.env || process.env), ...nodeEnv };
     if (nodeEnv.ELECTRON_RUN_AS_NODE) env.AGENT_TOWER_RUNNER_ELECTRON = '1';
-    let proc;
-    try {
-      proc = spawnProcess(node, [script, rd.dir, spec], { detached: true, stdio: 'ignore', env, cwd: opts.cwd || d.base, windowsHide: true });
-      proc.on('error', (e) => fail(e));
-      proc.unref();
-    } catch (e) { fail(e); return child; }
     live.set(id, child);
 
-    const until = Date.now() + START_MS;
+    let until = 0;
     const attempt = () => {
       const meta = readJson(rd.meta);
       const exitNow = readJson(rd.exit);
@@ -230,12 +281,45 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
       if (!meta || !meta.socket) { if (Date.now() > until) fail(new Error('the runner did not start')); else setTimeout(attempt, 50); return; }
       connectRunner(meta.socket, key).then((conn) => {
         const follow = wire(child, conn, { log, onGone: () => left(id), name: path.basename(String(command)) });
+        child.socket = meta.socket;
+        child.key = key;
+        const h = child.hub;
+        if (h) {
+          h.members.add(child);
+          /* Its first program says how many the process takes. */
+          if (h.settle) { h.max = conn.hello && conn.hello.carries > 0 ? Math.max(1, Number(conn.hello.carries) || 1) : 1; h.settle(h.max > 1); }
+        }
         follow(0);
         for (const msg of child.queue.splice(0)) conn.send(msg);
         child.emit('spawn');
       }, (e) => { if (Date.now() > until) fail(e); else setTimeout(attempt, 100); });
     };
-    setTimeout(attempt, 30);
+    const begin = () => { until = Date.now() + START_MS; setTimeout(attempt, 30); };
+    /* A runner process of its own, which later programs may be started in. Its folder is the host's, so that it holds
+       no conversation's folder for longer than that conversation's program runs. */
+    const own = () => {
+      const h = { members: new Set(), slots: 1, max: CARRY_GUESS, gone: false, up: null, settle: null };
+      h.up = new Promise((r) => { h.settle = (v) => { h.settle = null; if (!v) { h.gone = true; } r(v); }; });
+      hubs.add(h);
+      child.hub = h;
+      let proc;
+      try {
+        proc = spawnProcess(node, [script, rd.dir, spec], { detached: true, stdio: 'ignore', env, cwd: d.base, windowsHide: true });
+        proc.on('error', (e) => fail(e));
+        proc.unref();
+      } catch (e) { fail(e); return; }
+      begin();
+    };
+    const hub = roomIn();
+    if (!hub) own();
+    else {
+      hub.slots += 1;
+      child.hub = hub;
+      carryInto(hub, rd.dir, spec, env).then((r) => {
+        if (child.exitCode !== null) return;
+        if (r === 'refused') { leaveHub(child); own(); } else begin();
+      }, () => { leaveHub(child); own(); });
+    }
     return child;
   }
 
