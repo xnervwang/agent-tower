@@ -65,7 +65,12 @@
  *                              Code window (Claude Code's only for one another window of this extension drives, Codex's
  *                              also for Codex's panel there), 'terminal', 'desktop', 'exec' (a background run) or
  *                              'other' (such as the agent's own panel), `label` a few words that read after "open in",
- *                              `detail` lines for the hover and `running` true while a turn runs there. Claude Code and
+ *                              `detail` lines for the hover and `running` true while a turn runs there. An entry for
+ *                              the agent's own official panel may also carry `official`, the agent whose panel it is
+ *                              ('claude' for Claude Code's), and, when that panel is in the window the list is for (its
+ *                              process descends from that window's extension host, opts.hostPid), `thisWindow: true`
+ *                              with `pid`, the panel's process; an official panel of another window has no
+ *                              `thisWindow`. Claude Code and
  *                              Codex give `elsewhere`. Codex's `running` is always true for a `codex exec`, and for any
  *                              other holder true while the latest turn of the conversation has not ended; the row's
  *                              `status` is then 'working', or 'waiting' while it waits for an approval. `status`
@@ -109,8 +114,11 @@
  *                              Claude Code's rows have `branch`, `worktree` (the name under .claude/worktrees/), `hover`
  *                              and `leftRunning` too, the last as { detached, workers, sessions }: commands it detached,
  *                              `claude -p` workers and `claude --bg` sessions it started that still run.
- *                              opts, when given, is { folders }: the folders whose conversations the caller wants,
- *                              which an engine that lists only its newest conversations lists in full
+ *                              opts, when given, is { folders, hostPid }: the folders whose conversations the caller
+ *                              wants, which an engine that lists only its newest conversations lists in full, and the
+ *                              pid of the extension host of the window the list is for, which a window gives when the
+ *                              engine runs in the conversation host (an engine in the window's own extension host
+ *                              counts its process as that host)
  *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does. Codex calls
  *                              fn({ sessionId, released: true }) once nothing else holds a conversation that session()
  *                              refused as open elsewhere (src/engines/codex/elsewhere.js), for a tab showing it to open
