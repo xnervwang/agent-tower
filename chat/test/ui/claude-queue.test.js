@@ -139,8 +139,8 @@ test('the page draws each queued message as your message\'s box with Queued, and
 
 test('on a Claude Code or OpenCode page the queue is the log\'s last row, each message in it your message\'s box with Queued; a Codex page keeps its queue over the message box', () => {
   for (const words of ["const QUEUE_IN_LOG = AGENT !== 'Codex';", 'if (QUEUE_IN_LOG && log.lastElementChild !== queuedEl) log.appendChild(queuedEl);',
-    "if (item.kind !== 'figures') { (resetting ? staged : log).appendChild(entry.el); if (!resetting) keepQueuedLast(); }",
-    '      log.replaceChildren();\n      keepQueuedLast();', '(QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q))',
+    "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) keepQueuedLast();",
+    '      staged.replaceChildren();\n      keepQueuedLast();', '(QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q))',
     "const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);", "row.append(box, el('span', 'queued-state', 'Queued'));",
     "row.append(mark, meta, box, el('span', 'queued-state', 'Queued'));",
     "clip.append(meta, el('div', 'bubble', C.queuedText(q)));", "time.textContent = q.at ? stamp(q.at) : '';"]) {

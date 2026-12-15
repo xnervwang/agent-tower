@@ -6069,7 +6069,8 @@
         if (item.kind === 'user') userEntries.push(entry);
         /* A row of the agent's own or an aside after the reply (a turn's diff, a hook) leaves the reply its figures. */
         else if (item.kind !== 'figures' && item.kind !== 'other' && item.kind !== 'aside') turnLast.set(item.turn, entry);
-        if (item.kind !== 'figures') { (resetting ? staged : log).appendChild(entry.el); if (!resetting) keepQueuedLast(); }
+        if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);
+        if (!resetting) keepQueuedLast();
       }
       fill(entry, item);
     } catch (err) {
@@ -6110,7 +6111,8 @@
     for (const e of rows) e.el.classList.add('turn-hidden');
     const first = rows.find((e) => e.el.parentNode);
     if (first) first.el.before(broken.card);
-    else if (!broken.card.parentNode) { (resetting ? staged : log).appendChild(broken.card); if (!resetting) keepQueuedLast(); }
+    else if (!broken.card.parentNode) (resetting ? staged : log).appendChild(broken.card);
+    if (!resetting) keepQueuedLast();
   }
   function retryTurn(key) {
     const broken = brokenTurns.get(key);
@@ -10450,8 +10452,8 @@
       plainOpen.clear();
       for (const q of [...dock.querySelectorAll(':scope > .question.docked')]) q.remove();
       log.replaceChildren();
-      keepQueuedLast();
       staged.replaceChildren();
+      keepQueuedLast();
       focusLineOf.clear();
       scheduleSide();
       resetting = true;
