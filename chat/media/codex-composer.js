@@ -148,6 +148,19 @@
     return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(d);
   }
 
+  /* A usage banner's reset, as Codex writes its {time}: the time of day ("2:30 PM") on the same calendar day, else
+     the day and the time ("Dec 16, 2026, 9:00 AM"), in the page's time zone. */
+  function upsellTime(ms, now = Date.now()) {
+    if (!(Number(ms) > 0)) return '';
+    const d = new Date(ms);
+    const n = new Date(now);
+    if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return d.toLocaleTimeString('en-US', { timeStyle: 'short' });
+    return d.toLocaleString('en-US', { timeStyle: 'short', dateStyle: 'medium' });
+  }
+  /* Whether a usage banner put away for one reset (epoch milliseconds, or null for none) is the one for another, as
+     Codex takes resets within five seconds of each other for the same. */
+  const upsellSameReset = (a, b) => (a == null || b == null ? a == null && b == null : Math.abs(Number(a) - Number(b)) <= 5000);
+
   /* How many of a conversation's subagents the /status box lists before its +N, as Codex's lists them. */
   const STATUS_CHATS_SHOWN = 5;
   /* How little of a limit may be left before its bar takes the warning colour, as on Codex's /status. */
@@ -726,13 +739,14 @@
 
     /* ---- the usage banner Codex's backend gives ---- */
 
-    /* As Codex's composer draws a rateLimitUpsell over the message box: its title and words ({time} written as the
-       limit's reset), the links of its words, its buttons (a link's opens it in the browser, New chat starts one; the
-       ones that need ChatGPT's own pages open their address when the backend gives one), and × (Dismiss usage banner)
-       when it may be dismissed, which puts it away for this conversation until the backend gives another. */
+    /* As Codex's composer draws a rateLimitUpsell over the message box: its usage icon, its title and words ({time}
+       written as the limit's reset, as Codex writes it there), the links of its words, its buttons (a link's opens it
+       in the browser, New chat starts one; the ones that need ChatGPT's own pages open their address when the backend
+       gives one), and × (Dismiss usage banner) when it may be dismissed, which puts away what the host's `dismissal`
+       names: with the backend's policy that banner for its scope, else that kind of banner for the reset it names. */
     let upsellBox = null;
-    const upsellKey = (u) => JSON.stringify([u.type, u.scope, u.model, u.resetAt]);
-    const upsellGone = () => { const st = api.getState() || {}; return Array.isArray(st.cxUpsellDismissed) ? st.cxUpsellDismissed : []; };
+    const upsellGone = () => { const st = api.getState() || {}; return Array.isArray(st.cxUpsellDismissed) ? st.cxUpsellDismissed.filter((d) => d && typeof d.key === 'string') : []; };
+    const upsellDismissed = (d) => !!d && upsellGone().some((g) => g.key === d.key && upsellSameReset(g.resetAt, d.resetAt));
     function withLinks(text) {
       const out = [];
       const re = /\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g;
@@ -745,15 +759,15 @@
     function showUpsell(u) {
       if (upsellBox) upsellBox.remove();
       upsellBox = null;
-      if (!u || upsellGone().includes(upsellKey(u))) return;
-      const when = u.resetAt ? resetText(u.resetAt, typeof deps.now === 'function' ? deps.now() : Date.now()) : '';
+      if (!u || upsellDismissed(u.dismissal)) return;
+      const when = u.resetAt ? upsellTime(u.resetAt, typeof deps.now === 'function' ? deps.now() : Date.now()) : '';
       const fill = (t) => (when ? String(t || '').split('{time}').join(when) : String(t || ''));
       const box = el('div', 'cx-upsell');
       box.setAttribute('role', 'status');
       const words = el('div', 'cx-upsell-words');
       if (u.title) words.append(el('div', 'cx-upsell-title', fill(u.title)));
       const desc = el('div', 'cx-upsell-desc');
-      desc.append(...withLinks(u.markdown ? fill(u.markdown) : fill(u.description)));
+      desc.append(...withLinks(u.markdown ? u.markdown : fill(u.description)));
       words.append(desc);
       const inline = new Set();
       if (u.markdown) for (const m of u.markdown.matchAll(/\]\((https:\/\/[^)\s]+)\)/g)) inline.add(m[1]);
@@ -769,7 +783,7 @@
         });
         acts.append(b);
       });
-      if (u.dismissible) {
+      if (u.dismissible && u.dismissal && typeof u.dismissal.key === 'string') {
         const x = el('button', 'cx-icon-btn cx-upsell-x');
         x.type = 'button';
         x.title = 'Dismiss';
@@ -777,12 +791,12 @@
         x.append(icon('close'));
         x.addEventListener('click', () => {
           const st = api.getState() || {};
-          api.setState({ ...st, cxUpsellDismissed: [...upsellGone(), upsellKey(u)].slice(-20) });
+          api.setState({ ...st, cxUpsellDismissed: [...upsellGone(), { key: u.dismissal.key, resetAt: u.dismissal.resetAt ?? null }].slice(-20) });
           showUpsell(null);
         });
         acts.append(x);
       }
-      box.append(icon('info'), words, acts);
+      box.append(icon('dashboard'), words, acts);
       deps.dock.insertBefore(box, deps.form);
       upsellBox = box;
     }
@@ -1482,7 +1496,7 @@
     return h && !/\s$/.test(h) ? `${h} ${t}` : h + t;
   }
 
-  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, FEEDBACK_ICONS, feedbackDialog, tokenOf, namedOptions,
+  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, upsellTime, upsellSameReset, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, FEEDBACK_ICONS, feedbackDialog, tokenOf, namedOptions,
     upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, STATUS_LOW, STATUS_CHATS_SHOWN,
     NUDGE_LEARN, BUFFERING_KIND, BUFFERING_WORDS, BUFFERING_LEARN, MEMORY_WORDS, FEEDBACK_DONE, feedbackIssueUrl, create };
 }));

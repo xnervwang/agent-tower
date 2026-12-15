@@ -75,6 +75,18 @@ test('Status is Codex\'s /status with no conversation: the account\'s rate limit
   h.c.dispose(); off.c.dispose();
 });
 
+test('Status asks for the limit of the model the home page has picked, as Codex\'s /status picks the one named for it', async () => {
+  const got = [];
+  const h = make({ engine: { statusInfo: async (id, o) => { got.push([id, o]); return { sessionId: '', threadIds: [], context: null, limits: [],
+    alert: { remainingPercent: 7, window: 'Weekly limit' } }; } } });
+  const r = await h.c.homeAsk({ type: 'homeStatus', model: 'codex/gpt-made-up-spark' });
+  assert.deepEqual(got, [['', { model: 'codex/gpt-made-up-spark' }]]);
+  assert.deepEqual(r.status.alert, { remainingPercent: 7, window: 'Weekly limit' }, 'the alert goes to the home page too');
+  await h.c.homeAsk({ type: 'homeStatus' });
+  assert.deepEqual(got[1], ['', { model: '' }], 'no model picked yet');
+  h.c.dispose();
+});
+
 test('MCP lists Codex\'s servers for the window\'s folder by name, each on or off and how it signs in', async () => {
   const h = make();
   const r = await h.c.homeAsk({ type: 'homeMcp', seq: 7 });

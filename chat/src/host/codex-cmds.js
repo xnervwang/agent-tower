@@ -366,7 +366,7 @@ function createCodexCmds(deps) {
     if (m && m.type === 'homeFeedback') return m.open === true ? { type: 'homeFeedbackOpen', kinds: await feedbackKinds() } : { type: 'homeFeedbackDone', ...(await homeFeedback(m)) };
     if (m && (m.type === 'homeSpeeds' || m.type === 'homeSpeed')) return { type: 'homeSpeeds', seq, speeds: await homeSpeeds(m) };
     if (m && m.type === 'homeMcp') return { type: 'homeMcp', seq, ...(await homeMcp()) };
-    if (m && m.type === 'homeStatus') return { type: 'homeStatus', ...(await homeStatus()) };
+    if (m && m.type === 'homeStatus') return { type: 'homeStatus', ...(await homeStatus(m)) };
     if (m && m.type === 'homeInit') return homeInit(m);
     if (m && m.type === 'homeSignIn') return homeSignIn(m);
     /* The prompt to reconnect an MCP server whose sign-in expired, as a conversation's page has it. */
@@ -525,11 +525,13 @@ function createCodexCmds(deps) {
       return { servers: [], error: String((err && err.message) || err).slice(0, 400) };
     }
   }
-  /* The home page's /status: what Codex's /status shows with no conversation, the account's rate limits. */
-  async function homeStatus() {
+  /* The home page's /status: what Codex's /status shows with no conversation, the account's rate limits, the limit
+     named for the model the home page has picked (m.model) among them. */
+  async function homeStatus(m) {
     const e = codexEngine();
     if (!e || typeof e.statusInfo !== 'function') return { error: 'Codex has not started yet.' };
-    try { return { status: statusForPage(await e.statusInfo('')), now: Date.now() }; } catch (err) { return { error: String((err && err.message) || err).slice(0, 400) }; }
+    const model = m && typeof m.model === 'string' ? m.model.slice(0, 200) : '';
+    try { return { status: statusForPage(await e.statusInfo('', { model })), now: Date.now() }; } catch (err) { return { error: String((err && err.message) || err).slice(0, 400) }; }
   }
   /* The home page's /init: with an AGENTS.md in the window's folder already, nothing is sent and the page says so; else a
      new conversation is sent Codex's request to write one, with what the home page picked, as Codex's home page submits

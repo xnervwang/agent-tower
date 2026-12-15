@@ -178,11 +178,35 @@ test('the usage banner Codex\'s backend gives is sent to the page, read again wh
   await settle();
   assert.deepEqual(h.last('codexUpsell').upsell, { type: 'plus_rate_limit_reached', title: 'You hit your limit', description: 'Try again at {time}', markdown: '',
     resetAt: 1797000000000, dismissible: true, scope: 'thread', model: '', ctas: [{ action: 'external_link', label: 'Upgrade', url: 'https://chatgpt.com/upgrade', placement: '' },
-      { action: 'bad', label: 'x', url: '', placement: '' }] });
+      { action: 'bad', label: 'x', url: '', placement: '' }], policy: true,
+    dismissal: { key: JSON.stringify(['policy', 'plus_rate_limit_reached', null, 'thread', ID]), resetAt: null } });
   upsell = null;
   fire();
   await settle();
   assert.equal(h.last('codexUpsell').upsell, null);
+});
+
+test('the usage banner shows while it names no model or the conversation\'s, and its × puts away what Codex keys it by', async () => {
+  let model = 'codex/gpt-made-up';
+  const upsell = { banner_type: 'model_limit', title: 'Model limit', description: '', reset_at: 1797000000, presentation: 'dismissible', model_slug: 'gpt-made-up-spark', ctas: [] };
+  const engine = { rateLimitUpsell: async () => ({ upsell }), onDidChangeCodexSettings: () => ({ dispose() {} }), onDidChangeAccountInfo: () => ({ dispose() {} }) };
+  const h = make({ engine, conv: { getModel: () => model } });
+  h.part.onMessage({ type: 'codexReady' });
+  await settle();
+  assert.equal(h.last('codexUpsell').upsell, null, 'another model\'s banner');
+  model = 'codex/gpt-made-up-spark';
+  h.emit({ type: 'ui.model' });
+  await settle();
+  const shown = h.last('codexUpsell').upsell;
+  assert.equal(shown.title, 'Model limit', 'shown once the conversation is on its model');
+  assert.deepEqual(shown.dismissal, { key: JSON.stringify(['reset', 'model_limit']), resetAt: 1797000000000 }, 'without a dismissal policy, its kind for this reset');
+  const sent = h.posts.filter((m) => m.type === 'codexUpsell').length;
+  h.emit({ type: 'turnStart' });
+  await settle();
+  assert.equal(h.posts.filter((m) => m.type === 'codexUpsell').length, sent, 'not sent again while nothing changed');
+  assert.equal(X.upsellDismissal({ ...X.upsellForPage(upsell), dismissible: false }, ID), null, 'nothing to put away for one that may not be dismissed');
+  assert.deepEqual(X.upsellDismissal(X.upsellForPage({ ...upsell, dismissal_policy: { scope: 'account' } }), ID),
+    { key: JSON.stringify(['policy', 'model_limit', 'gpt-made-up-spark', 'account', null]), resetAt: null }, 'an account\'s scope is no one conversation\'s');
 });
 
 test('Retry of a held reply asks first in Codex\'s words, then sends its message again with the faster model; a failure is said in a toast', async () => {

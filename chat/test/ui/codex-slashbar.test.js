@@ -330,6 +330,7 @@ test('a click on the meter says over it what came of it: Compaction started, Cou
   withPage({}, (p) => {
     const ring = p.el('button', 'ring');
     p.doc.body.append(ring);
+    p.sent.splice(0);
     assert.equal(p.chrome.ringClick({ currentTarget: ring, target: ring, stopPropagation() {} }), true);
     const ask = p.sent.pop();
     assert.equal(ask.type, 'cxChromeCompact');
@@ -496,3 +497,58 @@ test('the queue\'s buttons are named as Codex\'s, and Turn on queueing has its w
   assert.equal(T.QUEUE_WORDS.more, 'Queued message actions');
   assert.equal(T.QUEUE_WORDS.turnOn, 'Turn on queueing');
 });
+
+/* ---- the speeds' rows, the rows that open a list, the placeholder with background agents, Ctrl+F ---- */
+
+test('a speed\'s row is titled by the speed\'s name the host gives, Fast, Ultrafast or another\'s own, as Codex\'s composer titles it', () => withPage({}, (p) => {
+  p.hear({ type: 'codexSpeeds', available: true, selected: null, tiers: [{ id: 'priority', name: 'Fast', description: '1.5x speed, increased usage', kind: 'fast', command: 'fast' },
+    { id: 'flex', name: 'Flex', description: 'Cheaper', kind: null, command: 'flex' }] });
+  assert.equal(p.chrome.slashTitle({ name: 'fast', page: true }), 'Fast');
+  assert.equal(p.chrome.slashTitle({ name: 'flex', page: true }), 'Flex', 'another speed by its own name, not /flex');
+  assert.equal(p.slashRow({ name: 'flex', page: true, description: 'Cheaper' }).querySelector('.menu-name').textContent, 'Flex');
+  assert.equal(p.chrome.slashTitle({ name: 'flex' }), '', 'an agent\'s own /flex keeps its name');
+  p.hear({ type: 'codexSpeeds', available: false, tiers: [] });
+  assert.equal(p.chrome.slashTitle({ name: 'flex', page: true }), '', 'no speeds, no title from them');
+  assert.equal(p.chrome.slashTitle({ name: 'fast', page: true }), 'Fast', 'Fast keeps its name');
+}));
+
+test('/approve has › as its list of denials opens, /persistent while it lists models, as on Codex\'s composer', () => withPage({}, (p) => {
+  const chevron = (row) => !!row.querySelector('.codicon-chevron-right');
+  assert.equal(chevron(p.slashRow({ name: 'approve', page: true, description: 'Approve a recent auto-review denial' })), true);
+  assert.equal(p.chrome.slashPick({ name: 'approve', page: true }), false, 'the composer\'s part opens its list, not this one');
+  const persistent = { name: 'persistent', page: true, description: 'Keep working on long-running tasks' };
+  assert.equal(chevron(p.slashRow(persistent)), false, 'none before the host says');
+  p.hear({ type: 'codexPersistent', submenu: true });
+  assert.equal(chevron(p.slashRow(persistent)), true, 'a list of models to pick from');
+  p.hear({ type: 'codexPersistent', submenu: false });
+  assert.equal(chevron(p.slashRow(persistent)), false, 'none where the conversation\'s own model is put on straight away');
+  assert.equal(chevron(p.slashRow({ name: 'approve', description: '' })), false, 'an agent\'s own /approve has none');
+}));
+
+test('a conversation whose latest turn started background agents asks for a follow-up or an agent tagged, as Codex\'s placeholder', () => withPage({}, (p) => {
+  assert.equal(CH.placeholderOf({ started: true, agents: true }), 'Ask for follow up changes or @ to tag an agent');
+  assert.equal(CH.placeholderOf({ started: true }), 'Ask for follow-up changes');
+  assert.equal(CH.placeholderOf({ agents: true }), 'Ask Codex anything. @ to use plugins or mention files', 'not before the first message');
+  assert.equal(CH.placeholderOf({ started: true, agents: true, plan: true }), 'Describe your task to generate a plan...', 'plan mode\'s first');
+  const user = { kind: 'user', turn: 't1' };
+  const call = { kind: 'tool', turn: 't2', child: { childId: 'sub-made-up-1', title: 'Look' } };
+  assert.equal(CH.agentsShown([user, call]), true, 'a call of the latest turn started one');
+  assert.equal(CH.agentsShown([user, { kind: 'subagent', turn: 't2', childId: 'sub-made-up-2' }]), true, 'or one on a row of its own');
+  assert.equal(CH.agentsShown([call, { kind: 'user', turn: 't3' }]), false, 'an earlier turn\'s');
+  assert.equal(CH.agentsShown([user, call, { kind: 'permission', turn: 't2' }]), false, 'while a request waits for the user over the message box');
+  assert.equal(CH.agentsShown([user, call, { kind: 'permission', turn: 't2', decision: 'allow' }]), true);
+  p.state.items = [user, call];
+  assert.equal(p.chrome.placeholder({ started: true, plan: false }), 'Ask for follow up changes or @ to tag an agent', 'the page reads its own log');
+  p.state.items = [user];
+  assert.equal(p.chrome.placeholder({ started: true, plan: false }), 'Ask for follow-up changes');
+}));
+
+test('a Codex page tells the host it answers Ctrl+F itself, and draws nothing for it, as Codex\'s page opens nothing', () => withPage({}, (p) => {
+  assert.equal(p.sent.filter((m) => m.type === 'ownFind').length, 1, 'once, as it loads');
+  const before = p.doc.body.all().length;
+  const asked = p.sent.length;
+  assert.equal(p.chrome.handles('find'), true);
+  p.hear({ type: 'find' });
+  assert.equal(p.doc.body.all().length, before, 'no find bar');
+  assert.deepEqual(p.sent.slice(asked), [], 'and asks the host nothing');
+}));

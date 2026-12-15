@@ -498,6 +498,11 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.openCodexCommandMenu",
+        "title": "Open Codex Command Menu",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.focusInput",
         "title": "Focus the Message Box",
         "category": "Agent Tower"
@@ -1133,6 +1138,10 @@
         {
           "command": "agentTower.chat.cycleCodexSpeed",
           "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.openCodexCommandMenu",
+          "when": "agentTower.chat.codexFound && isWorkspaceTrusted"
         }
       ],
       "editor/title/context": [

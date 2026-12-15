@@ -564,7 +564,7 @@
         else if (it.id === 'plan') { H.plan = !H.plan; paint(); }
         else if (it.id === 'ide') setIde(H.ide !== true);
         else if (it.id === 'feedback') api.postMessage({ type: 'homeFeedback', open: true });
-        else if (it.id === 'status') api.postMessage({ type: 'homeStatus' });
+        else if (it.id === 'status') api.postMessage({ type: 'homeStatus', model: H.model });
         else if (it.id === 'mcp') { openMcp(null); api.postMessage({ type: 'homeMcp', seq: ++mcpSeq }); return; }
         else if (it.id === 'init') { const { goal, ...picked } = picksOf(H, box.value); api.postMessage({ type: 'homeInit', ...picked }); }
         box.focus();

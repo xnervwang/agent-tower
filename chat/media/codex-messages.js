@@ -67,6 +67,19 @@
   const PARENT_CHAT = 'Parent chat';
   /* A card of the review comments a reply leaves (::code-comment{...}) shows this many before Show N more comments. */
   const COMMENTS_SHOWN = 3;
+  /* The heading only a screen reader reads before each message, in Codex's panel's words: before your message, and
+     before a reply, where the Latest response heading over the message box takes the focus (latestReplyHeading). */
+  const ROLE_WORDS = Object.freeze({ user: 'You said:', assistant: 'ChatGPT said:' });
+  const ROLE_ATTR = 'data-conversation-role';
+  /* The heading of the latest reply of those in `replies` (the log's .msg.reply elements, in order), else null. */
+  function latestReplyHeading(replies) {
+    const list = Array.isArray(replies) ? replies : [...(replies || [])];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const h = list[i] && typeof list[i].querySelector === 'function' ? list[i].querySelector(`[${ROLE_ATTR}="assistant"]`) : null;
+      if (h) return h;
+    }
+    return null;
+  }
 
   const basename = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || String(p || '');
 
@@ -474,9 +487,24 @@
      * above it, and a supervisor's badge or the name of the conversation it came from at the top of its box, above its
      * words. A message that carries out the plan is marked so that it offers no Edit message.
      */
+    /* The heading only a screen reader reads before a message (ROLE_WORDS), put before `before`, its message's own
+       part: a reply's may take the focus. */
+    function roleHeading(msg, role, before) {
+      if (!msg || !before || before.parentElement !== msg) return null;
+      let h = msg.cxRole;
+      if (!h) {
+        h = el('h4', 'cx-role-heading', ROLE_WORDS[role]);
+        h.setAttribute(ROLE_ATTR, role);
+        if (role === 'assistant') h.setAttribute('tabindex', '-1');
+        msg.cxRole = h;
+      }
+      if (h.nextElementSibling !== before || h.parentElement !== msg) before.before(h);
+      return h;
+    }
     function userEntry(entry) {
       if (!entry || !entry.el || !entry.box) return;
       if (entry.meta && entry.el.firstChild !== entry.meta) entry.el.prepend(entry.meta);
+      roleHeading(entry.el, 'user', entry.box);
       const from = [entry.sup && entry.sup.box, entry.peer && entry.peer.box].filter(Boolean);
       if (from.length && !entry.cxHead) {
         entry.cxHead = el('div', 'cx-head');
@@ -539,6 +567,8 @@
      */
     function fileLinks(target) {
       if (!target) return;
+      const msg = target.parentElement;
+      if (msg && msg.classList && msg.classList.contains('msg') && msg.classList.contains('reply')) roleHeading(msg, 'assistant', target);
       for (const a of [...target.querySelectorAll('a[href]')]) {
         if (a.classList.contains('conv-link')) {
           const tip = a.getAttribute('title');
@@ -769,11 +799,11 @@
     const hasCards = () => pastes.length > 0 || ranges.length > 0;
     /* The message went: its pastes and selections went with it. */
     const sent = () => { pastes.length = 0; ranges.length = 0; };
-    return { userItem, userEntry, fileLinks, takeComments, imageOff, imageBlankFor, imageBlank, imageChip, userAttachments, resourceCard, dressViewer, paintViewer,
+    return { userItem, userEntry, fileLinks, latestReplyHeading, takeComments, imageOff, imageBlankFor, imageBlank, imageChip, userAttachments, resourceCard, dressViewer, paintViewer,
       viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent };
   }
 
-  return { goalObjective, userItem, implementsPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
+  return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, implementsPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
     viewerArrows, viewerZoomKey, imageOffParts, aloneInParagraph, imageBlankFor, resourceParts, pasteAttaches, pastePreview, codeCommentOf, takeCodeComments, create,
     CLOSE_IMAGE, IMAGE_OFF, IMAGE_UNAVAILABLE, IMAGE_WRITTEN, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_ATTACH_CHARS, PASTE_RESTORE_MAX, PASTE_NAME, PASTE_SHOW };
 }));

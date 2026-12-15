@@ -708,3 +708,19 @@ body[data-agent="Codex"] .msg.user .att-card.cx-sent-paste .cx-paste-sub {
   font-size: var(--small);
   color: var(--vscode-descriptionForeground, var(--muted));
 }
+/* The heading before each message that only a screen reader reads, "You said:" or "ChatGPT said:", out of sight and
+   out of a selection, as Codex's are (codex-messages.js roleHeading). */
+.cx-role-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}

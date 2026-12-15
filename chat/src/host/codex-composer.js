@@ -41,7 +41,7 @@
  * 'codexUsePersistent', 'codexRetryBuffered', 'codexBufferingOff' and 'codexMemoryMode', and hears 'codexSkills',
  * 'codexPlugins', 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone', 'codexStale' (Codex's skills or plugins
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexUpsell', 'codexNudge',
- * 'codexBuffering', 'codexDenials', 'codexApproveDone', 'codexPersistentModels', 'codexMemoriesOpen',
+ * 'codexBuffering', 'codexDenials', 'codexApproveDone', 'codexPersistent', 'codexPersistentModels', 'codexMemoriesOpen',
  * 'codexMemoriesDone', 'codexToast' and 'codexStopAllDone'; the prompt to reconnect an MCP server whose sign-in
  * expired is src/host/codex-mcp-reauth.js's.
  */
@@ -170,23 +170,25 @@ const SPEED_ICONS = Object.freeze({ fast: 'zap', ultrafast: 'rocket' });
 const speedName = (t) => (SPEED_ICONS[t && t.kind] ? t.kind : String((t && t.id) || '').toLowerCase());
 
 /* The slash commands for the speeds of serviceTiers()'s answer `st`, as Codex's composer offers them, with Codex's
-   description of each, which says how to turn it off while it is the one in use; Fast and Ultrafast with their
-   icons. */
+   description of each, which says how to turn it off while it is the one in use; the icon of its kind (Fast's,
+   Ultrafast's), none for another. The page titles each row by the speed's name (speedsForPage's `command`). */
 function speedCommands(st) {
   if (!st || st.available !== true || !Array.isArray(st.tiers)) return [];
   const seen = new Set();
   return st.tiers.filter((t) => t && /^[a-z][a-z0-9_-]{0,31}$/i.test(String(t.id || '')) && !TAKEN.has(speedName(t)) && !seen.has(speedName(t)) && seen.add(speedName(t))).map((t) => {
     const name = speedName(t);
-    return { name, icon: SPEED_ICONS[name] || '',
+    return { name, icon: SPEED_ICONS[t.kind] || '',
       description: t.id === st.selected ? `Turn off ${str(t.name, 80) || String(t.id)} and return to standard speed` : str(t.description, 200) };
   });
 }
 
-/* What the page's Speed rows show: Standard, then each speed, and which is in use. */
+/* What the page's Speed rows show: Standard, then each speed, and which is in use; with each speed's kind and the
+   slash command it is typed as (speedCommands), whose row the page titles by its name. */
 function speedsForPage(st) {
   if (!st || st.available !== true || !Array.isArray(st.tiers) || !st.tiers.length) return { available: false, tiers: [], selected: null };
   return { available: true, selected: str(st.selected, 80) || null,
-    tiers: st.tiers.filter((t) => t && str(t.id, 80)).map((t) => ({ id: str(t.id, 80), name: str(t.name, 80) || str(t.id, 80), description: str(t.description, 200) })) };
+    tiers: st.tiers.filter((t) => t && str(t.id, 80)).map((t) => ({ id: str(t.id, 80), name: str(t.name, 80) || str(t.id, 80), description: str(t.description, 200),
+      kind: SPEED_ICONS[t.kind] ? t.kind : null, command: speedName(t) })) };
 }
 
 /* modelUpgrade()'s answer for the page's banner, every field checked; null for none. */
@@ -210,8 +212,8 @@ const BUFFERING_OFF_KEY = `${brand.prefix}.codexSafetyBufferingOff`;
 const MEMORY_MODES = new Map();
 
 /* rateLimitUpsell as the page's banner takes it, every field checked (Codex keeps the backend's snake_case keys):
-   { type, title, description, markdown, resetAt (epoch milliseconds) | null, dismissible, scope, ctas: [{ action,
-   label, url }] }; null for none. */
+   { type, title, description, markdown, resetAt (epoch milliseconds) | null, dismissible, scope, policy (whether the
+   backend gave a dismissal policy), model, ctas: [{ action, label, url, placement }] }; null for none. */
 function upsellForPage(u) {
   if (!u || typeof u !== 'object') return null;
   const title = str(u.title, 400);
@@ -222,7 +224,21 @@ function upsellForPage(u) {
   const ctas = (Array.isArray(u.ctas) ? u.ctas : []).filter((c) => c && typeof c === 'object' && str(c.action, 80) && str(c.label, 200)).slice(0, 6)
     .map((c) => ({ action: str(c.action, 80), label: str(c.label, 200), url: /^https:\/\/\S+$/i.test(str(c.url, 2000)) ? str(c.url, 2000) : '', placement: str(c.placement, 40) }));
   return { type: str(u.banner_type, 80), title, description, markdown, resetAt: Number.isFinite(reset) && reset > 0 ? reset * 1000 : null,
-    dismissible: u.presentation === 'dismissible', scope: str(u.dismissal_policy && u.dismissal_policy.scope, 40), model: str(u.model_slug, 200), ctas };
+    dismissible: u.presentation === 'dismissible', scope: str(u.dismissal_policy && u.dismissal_policy.scope, 40), model: str(u.model_slug, 200), ctas,
+    ...(u.dismissal_policy && typeof u.dismissal_policy === 'object' ? { policy: true } : {}) };
+}
+
+/* Whether the usage banner `u` (upsellForPage's) is for the conversation on `model` ('codex/<slug>' or a slug), as
+   Codex's composer shows one the backend names a model for only while that model is the one picked. */
+const upsellFor = (u, model) => !!u && (!u.model || u.model === String(model || '').replace(/^codex\//, ''));
+
+/* What the usage banner's × puts away, as Codex's composer keys it: with the backend's dismissal policy, the banner's
+   kind, model and scope, and for the scope of a thread this conversation, whatever the reset; without one, the
+   banner's kind for the reset it names (`resetAt`, which the page matches within a few seconds). */
+function upsellDismissal(u, conversationId) {
+  if (!u || !u.dismissible) return null;
+  if (u.policy) return { key: JSON.stringify(['policy', u.type, u.model || null, u.scope, u.scope === 'thread' ? String(conversationId || '') : null]), resetAt: null };
+  return { key: JSON.stringify(['reset', u.type]), resetAt: u.resetAt };
 }
 
 /* The fields of the page's 'codexFeedback' that the engine takes, or { error } for one it does not. */
@@ -325,6 +341,9 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
         memories = p && p.memories && p.memories.available === true ? p.memories : null;
       }
       say({ type: 'codexSpeeds', ...speedsForPage(speeds) });
+      /* Whether /persistent opens its list of models (› on its row), as Codex's composer has it but where the
+         conversation's own model takes the persistent effort. */
+      say({ type: 'codexPersistent', submenu: persistent.length > 0 && !persistent.some((m) => m.current) });
     })();
     try { await reading; } finally { reading = null; }
     tellCommands();
@@ -346,12 +365,25 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     if (pair === '>' || decided().includes(pair)) return;
     keep(UPGRADE_KEY, [...decided(), pair].slice(-UPGRADES_KEPT));
   }
-  /* The usage banner Codex's backend gives with the account's rate limits. */
+  /* The usage banner Codex's backend gives with the account's rate limits, shown while it names no model or the
+     conversation's (sent again when that changes), with what its × puts away. */
+  let upsell = null;
+  let upsellShown;
+  const sendUpsell = () => {
+    const model = typeof conversation.getModel === 'function' ? conversation.getModel() : '';
+    const u = upsellFor(upsell, model) ? upsell : null;
+    const k = JSON.stringify(u);
+    if (disposed || k === upsellShown) return;
+    upsellShown = k;
+    say({ type: 'codexUpsell', upsell: u && { ...u, dismissal: upsellDismissal(u, sid()) } });
+  };
   async function readUpsell() {
     const e = codex();
     if (disposed || !e || typeof e.rateLimitUpsell !== 'function') return;
     const r = await e.rateLimitUpsell({ sessionId: sid() }).catch(() => null);
-    if (!disposed) say({ type: 'codexUpsell', upsell: upsellForPage(r && r.upsell) });
+    upsell = upsellForPage(r && r.upsell);
+    upsellShown = undefined;
+    sendUpsell();
   }
   /* The actions automatic review denied in the conversation, for /approve: read again when a review ends, an approval
      is recorded or a turn ends; the page's commands change when the conversation comes to have some or none, or goes
@@ -409,6 +441,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
         if (ev && (ev.type === 'ui.model' || ev.type === 'turnStart' || ev.type === 'options')) {
           const model = String((typeof conversation.getModel === 'function' && conversation.getModel()) || '');
           if (model !== upgradeOf) { readUpgrade(); readOffers(); }
+          if (upsell) sendUpsell();
           /* The approval mode may have changed, which /approve goes with. */
           if (ev.type === 'options' && shownKey !== null) tellCommands();
         }
@@ -695,5 +728,5 @@ function mentionsOf(list) {
 }
 
 module.exports = { createCodexComposer, skillsForPage, pluginsForPage, statusForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
-  speedsForPage, upgradeForPage, denialsForPage, upsellForPage, alertForPage, takesModelRows, FEEDBACK_KINDS, SEND, STATUS, FEEDBACK, PERSISTENT, APPROVE,
+  speedsForPage, upgradeForPage, denialsForPage, upsellForPage, upsellFor, upsellDismissal, alertForPage, takesModelRows, FEEDBACK_KINDS, SEND, STATUS, FEEDBACK, PERSISTENT, APPROVE,
   MEMORIES, REASONING, NUDGE_OFF_KEY, UPGRADE_KEY, BUFFERING_OFF_KEY, RETRY_WORDS, APPROVED, NOT_APPROVED };
