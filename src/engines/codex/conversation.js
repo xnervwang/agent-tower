@@ -12,7 +12,9 @@
  * starts each one as a turn of its own once the turn before it has completed; or steered into the running turn
  * (turn/steer). Queue is the default, the setting followUpQueueMode ('queue' or 'steer', from opts.followUp(), as
  * Codex's panel's chatgpt.followUpQueueMode) changes it, and a message's extra.followUp does the other for that one
- * message. A queued message's userMessage comes when its turn starts, as Codex reports the message with the
+ * message. The first message's extra.threadName, a name given before the conversation had a thread (firstNameOf), is
+ * its title from before the message shows and the name Codex is asked to keep with it (nameFromFirst). A queued
+ * message's userMessage comes when its turn starts, as Codex reports the message with the
  * clientUserMessageId it was queued under; until then the queue event lists it, and it can be taken back (unqueue),
  * changed (editQueued) or steered into the running turn instead (steerQueued). Codex keeps the queue with the
  * conversation, so one opened again lists what was left in it. A turn the user stops leaves the rest of the queue
@@ -957,6 +959,13 @@ function createConversation(opts) {
     return set === 'steer' || set === 'interrupt' ? 'steer' : 'queue';
   }
 
+  /* extra.threadName of a conversation's first message: the name its caller gave it before it had a thread to keep
+     one, as a page renamed before its first message, made one line; '' for none. */
+  function firstNameOf(extra) {
+    const x = extra && !Array.isArray(extra) ? extra.threadName : undefined;
+    return typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : '';
+  }
+
   /* The queue as the queue event and queued() give it: each message's queue id, text and attachments, and whether this
      conversation queued it. */
   const queueItems = () => listed.map((q) => ({ id: q.id, text: q.text, ...(q.attachments.length ? { attachments: q.attachments.map((a) => ({ ...a })) } : {}),
@@ -1144,13 +1153,14 @@ function createConversation(opts) {
 
   /* The conversation's name from its first message, as Codex's own page names a conversation its first message starts
      (first-title.js), asked for before that message's turn, without waiting for Codex's answer, so that the list never
-     shows it under another title and the message does not wait on the name. */
+     shows it under another title and the message does not wait on the name. `given`, a name the conversation was given
+     before it had a thread to keep one (firstNameOf), is that name in place of the one the message's words give. */
   let firstNamed = false;
-  async function nameFromFirst(input, extra) {
+  async function nameFromFirst(input, extra, given = '') {
     firstNamed = true;
     const text = (input.find((c) => c && c.type === 'text') || {}).text || '';
     const excerpts = (Array.isArray(extra) ? [] : (extra && extra.files) || []).filter((f) => f && pasted.isPaste(f.path)).map((f) => pasted.excerptOf(f.path)).filter(Boolean);
-    const name = firstTitle.titleOf(text, excerpts);
+    const name = given || firstTitle.titleOf(text, excerpts);
     if (!name) return;
     const request = async (method, params, o) => (await live()).request(method, params, o);
     if (!(await firstTitle.nameFirst(request, id, name, { log }))) return;
@@ -1192,8 +1202,13 @@ function createConversation(opts) {
       if (turnId) return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId, shown }));
     }
     if (!turnId) modelChangeRow();
+    const naming = !turnId && !persisted && !firstNamed && !String(thread.name || '').trim();
+    /* A name given before the first message is the conversation's title before the message shows, so that nothing
+       names it by the message's words meanwhile. */
+    const given = naming ? firstNameOf(extra) : '';
+    if (given) { title = given; emit({ type: 'title', title: given }); }
     give();
-    if (!turnId && !persisted && !firstNamed && !String(thread.name || '').trim()) nameFromFirst(input, extra).catch((e) => log(`naming conversation ${id}: ${e.message}`));
+    if (naming) nameFromFirst(input, extra, given).catch((e) => log(`naming conversation ${id}: ${e.message}`));
     if (turnId) {
       try {
         const end = waitTurnEnd();

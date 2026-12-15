@@ -1959,7 +1959,7 @@ function start(context, log, gate, channel, core) {
   }));
 
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
-    threadSource = '', channel = '', standby = false } = {}) {
+    threadSource = '', channel = '', standby = false, title: givenTitle = '' } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar. */
     const model = pickedModel || named();
@@ -2006,6 +2006,10 @@ function start(context, log, gate, channel, core) {
     noteVersion();
     if (!standby) titleRecords.noteCreated(s.id);
     made.set(s.id, s);
+    /* `givenTitle`: the name its caller has for it before its agent has one, which its page and the view take as it
+       opens, as the one started for the first message of the sidebar's Codex conversation that was renamed while it
+       waited (startFromStandby). */
+    if (typeof givenTitle === 'string' && plainTitle(givenTitle).trim()) titles.set(s.id, plainTitle(givenTitle));
     if (temp) temporaries.of(engine).starting(s.id);
     if (where === 'none') return s.id;
     return (await openSession(s.id, where)) || temp ? s.id : '';
@@ -2341,6 +2345,11 @@ function start(context, log, gate, channel, core) {
     const e = manager.get(id);
     const conv = e && e.conversation;
     if (!conv) return false;
+    /* The name it was given on its page, which the one started for it takes, as the user's, from the start: the page
+       heads the message it shows as it sends by that name, as it heads the one started for it once that one takes the
+       page over, and never by the message's words. */
+    const name = standbyNames.get(id) || '';
+    if (name) for (const c of pagesOf(id)) c.dispatch({ type: 'title', title: name });
     let options = [];
     try { options = conv.options() || []; } catch (_) { options = []; }
     const value = (k) => { const o = options.find((x) => x && x.id === k); return o ? String(o.value || '') : ''; };
@@ -2351,12 +2360,12 @@ function start(context, log, gate, channel, core) {
     let next = '';
     try {
       next = await codexCmds.startInSidebar({ engine: 'codex', text, folder: conv.cwd || '', model, effort: value('effort'), mode: value('mode'),
-        plan: value('collaborationMode') === 'plan', channel: value('channel'), goal: goal === true, extra: extra && typeof extra === 'object' ? extra : {} });
+        plan: value('collaborationMode') === 'plan', channel: value('channel'), goal: goal === true, extra: extra && typeof extra === 'object' ? extra : {}, name });
     } finally {
       sidebar.inPlaceOf(null);
     }
-    /* The name it was given on its page, which the one started for it takes, as the user's. */
-    const name = standbyNames.get(id) || '';
+    /* Recorded as the user's name for it, and given to Codex once more, should Codex not have kept the one its first
+       message gave it. */
     if (next && name) {
       standbyNames.delete(id);
       try { await titleRecords.rename(next, name, { by: 'user' }, renameConversation); } catch (err) { log(`naming ${next} as its page asked: ${(err && err.message) || err}`); }
