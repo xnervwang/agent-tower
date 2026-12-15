@@ -290,9 +290,9 @@ function start(context, log, gate, channel, core) {
   let codexUsed = false;
   const codexUsedChanged = new vscode.EventEmitter();
   subs.push(codexUsedChanged);
-  /* Before a Codex conversation starts or opens here: Codex counts as used, and the trust its work plan hooks wait for
-     is asked and answered first, since Codex settles a conversation's hooks as it starts it (codexPlan, below, sets
-     `wait`). */
+  /* Before a Codex conversation starts or opens here: Codex counts as used, and the work plan hooks waiting for trust
+     are offered, a dialog asking about them answered first; a notification, which may be left unanswered, is not
+     waited for (codexPlan, below, sets `wait`). */
   const codexReady = { wait: async () => {} };
   const beforeCodex = async () => { usedEngine('codex'); await codexReady.wait(); };
   const usedEngine = (engine, e) => {
