@@ -143,6 +143,8 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Implement with Codex** | no | The link above a TODO comment in a file | [Chat pages](chat.md#commands) |
 | **Show Conversation History** | yes | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Open in New Window** | yes | | [Chat pages](chat.md#commands) |
+| **Open in Primary Editor** | yes | | [Chat pages](chat.md#commands) |
 | **Open the Chat Sidebar** | yes | The button in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
 | **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation | The close button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Open Conversation** | yes | `Open in Agent Tower Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |

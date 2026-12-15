@@ -64,7 +64,7 @@ const { createLocks, windowToken } = require('./src/host/locks');
 const { createSessionManager, historyFrom } = require('./src/host/session-manager');
 const { newFolder } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
-const { placeChat, lockChatGroup: lockGroupOf } = require('./src/host/chat-group');
+const { placeChat, lockChatGroup: lockGroupOf, primaryColumn } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
@@ -1594,6 +1594,19 @@ function start(context, log, gate, channel, core) {
        that tab is brought to the front rather than a second one opened beside it. */
     const tab = chatTabs(id)[0];
     const cfg = vscode.workspace.getConfiguration(brand.prefix);
+    /* Open in Primary Editor (`primary`) puts the tab in a group of chat tabs or the active one, nothing locked; Open in
+       New Window (`window`) moves it to a window of its own, as the Claude Code panel's do, its group locked there as
+       agentTower.chat.lockEditorGroups says. */
+    if (!tab && (where === 'primary' || where === 'window')) {
+      await vscode.commands.executeCommand('vscode.openWith', ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
+        { preview: false, viewColumn: where === 'primary' ? primaryColumn(vscode, ap.isChatTab) : vscode.ViewColumn.Active });
+      if (where === 'window') {
+        await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
+        if (cfg.get('lockEditorGroups', true) !== false) await lockChatGroup(id);
+      }
+      editor.reopen(id);
+      return true;
+    }
     const place = tab ? null : placeChat(vscode, ap.isChatTab, { lock: cfg.get('lockEditorGroups', true) !== false, fromList,
       inActiveGroup: cfg.get('openSessionsInActiveGroup', false) === true });
     await vscode.commands.executeCommand('vscode.openWith', tab ? tab.input.uri : ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
@@ -2044,6 +2057,8 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar' }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window' }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary' }).then((id) => !!id)),
     /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new
        conversation with the agent of the one shown, in a new tab from a tab and in the sidebar from the sidebar. An empty
        sidebar starts the agent New Conversation would. */

@@ -241,6 +241,16 @@
         "icon": "$(add)"
       },
       {
+        "command": "agentTower.chat.newConversationInNewWindow",
+        "title": "Open in New Window",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.newConversationInPrimaryEditor",
+        "title": "Open in Primary Editor",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.openSidebar",
         "title": "Open the Chat Sidebar",
         "category": "Agent Tower",
@@ -896,6 +906,14 @@
         },
         {
           "command": "agentTower.chat.newConversationInSidebar",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.newConversationInNewWindow",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.newConversationInPrimaryEditor",
           "when": "isWorkspaceTrusted"
         },
         {
