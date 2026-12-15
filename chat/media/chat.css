@@ -6139,6 +6139,30 @@ body.vscode-high-contrast:not([data-agent="Codex"])[data-off~="userMessageEdge"]
   border-left-width: 1px;
 }
 
+/* Copy command at the top right of the line a Codex command's card ran (chat.js), shown while the pointer is over the
+   line or the button has the focus, as on Codex's Shell card. */
+body[data-agent="Codex"] .tool-row.tool-in {
+  position: relative;
+}
+.in-copy {
+  position: absolute;
+  top: 2px;
+  right: 10px;
+  padding: 2px 4px;
+  color: var(--muted);
+  background: none;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+}
+.in-copy .codicon {
+  font-size: 12px;
+}
+.tool-in:hover .in-copy,
+.in-copy:focus-visible {
+  opacity: 1;
+}
+
 /* Copy command and Run in background on a call's row (chat.js): the copy button shows on pointing at the row. */
 .tool-head .tool-act {
   flex: none;

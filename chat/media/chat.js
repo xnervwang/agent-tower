@@ -4439,6 +4439,23 @@
         const outRow = toolRow('tool-out', 'OUT');
         entry.inBox = inRow.row;
         entry.inPre = inRow.pre;
+        /* Copy command at the top right of the line a Codex command's card ran, `$ <command>`, while the pointer is
+           over it, as on Codex's Shell card: the command as the line shows it. */
+        entry.inCopy = el('button', 'in-copy');
+        entry.inCopy.type = 'button';
+        entry.inCopy.title = 'Copy command';
+        entry.inCopy.setAttribute('aria-label', 'Copy command');
+        entry.inCopy.append(icon('copy'));
+        entry.inCopy.hidden = true;
+        entry.inCopy.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const line = typeof entry.inputText === 'string' && entry.inputText.startsWith('$ ') ? entry.inputText.slice(2) : P.commandOf(entry.item && entry.item.input);
+          if (!line) return;
+          api.postMessage({ type: 'copy', text: line });
+          entry.inCopy.replaceChildren(icon('check'));
+          setTimeout(() => entry.inCopy.replaceChildren(icon('copy')), 1500);
+        });
+        entry.inBox.append(entry.inCopy);
         entry.outBox = outRow.row;
         entry.outPre = outRow.pre;
         /* A long command output folds its middle behind a button, with its last lines after it. */
@@ -5178,6 +5195,7 @@
         if (reviewed && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
+        if (entry.inCopy) entry.inCopy.hidden = AGENT !== 'Codex' || !entry.copyCmd || entry.copyCmd.hidden;
         if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT);
         if (item.name === 'WebSearch' && AGENT === 'Claude Code') paintHits(entry, item);
         if (entry.artifactAct) {
