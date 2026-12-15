@@ -64,7 +64,7 @@ const { createLocks, windowToken } = require('./src/host/locks');
 const { createSessionManager, historyFrom } = require('./src/host/session-manager');
 const { newFolder } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
-const { placeChat, lockChatGroup: lockGroupOf } = require('./src/host/chat-group');
+const { placeChat, lockChatGroup: lockGroupOf, primaryColumn } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
@@ -1061,6 +1061,28 @@ function start(context, log, gate, channel, core) {
     const list = [...chats];
     return list.find((c) => c.conversation && c.conversation.id === frontId) || list[list.length - 1] || null;
   };
+  /* The chat page a key or the Command Palette means: the chat sidebar's when the key was pressed there (`where`
+     'sidebar'), else the active chat tab's, else the chat tab used last. */
+  const pageMeant = (arg) => {
+    const list = [...chats];
+    const side = list.find((c) => sidebar.isSidebar(c.panel)) || null;
+    if (arg && arg.where === 'sidebar' && side) return side;
+    const tab = activeTab();
+    const id = ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) : '';
+    return (id && list.find((c) => c.conversation && c.conversation.id === id && c !== side)) || frontChat();
+  };
+  /* At the right of the status bar, as the Claude Code panel's ✻ Claude Code: back to the conversation used last. */
+  if (typeof vscode.window.createStatusBarItem === 'function') {
+    const openItem = vscode.window.createStatusBarItem(`${brand.prefix}.open`, vscode.StatusBarAlignment ? vscode.StatusBarAlignment.Right : 2, 0);
+    openItem.name = `${brand.displayName} Chat`;
+    openItem.text = `$(comment-discussion) ${brand.displayName}`;
+    openItem.tooltip = `Open ${brand.displayName} Chat`;
+    openItem.command = `${brand.prefix}.openLastConversation`;
+    const paintOpenItem = () => { if (vscode.workspace.isTrusted !== false) openItem.show(); else openItem.hide(); };
+    paintOpenItem();
+    subs.push(openItem);
+    if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(paintOpenItem));
+  }
   /* Runs `fn` on the chat tab in front after bringing it forward and focusing it, or on a new conversation's tab when no
      chat tab is open. */
   async function toFrontChat(fn) {
@@ -1584,6 +1606,19 @@ function start(context, log, gate, channel, core) {
        that tab is brought to the front rather than a second one opened beside it. */
     const tab = chatTabs(id)[0];
     const cfg = vscode.workspace.getConfiguration(brand.prefix);
+    /* Open in Primary Editor (`primary`) puts the tab in a group of chat tabs or the active one, nothing locked; Open in
+       New Window (`window`) moves it to a window of its own, as the Claude Code panel's do, its group locked there as
+       agentTower.chat.lockEditorGroups says. */
+    if (!tab && (where === 'primary' || where === 'window')) {
+      await vscode.commands.executeCommand('vscode.openWith', ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
+        { preview: false, viewColumn: where === 'primary' ? primaryColumn(vscode, ap.isChatTab) : vscode.ViewColumn.Active });
+      if (where === 'window') {
+        await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
+        if (cfg.get('lockEditorGroups', true) !== false) await lockChatGroup(id);
+      }
+      editor.reopen(id);
+      return true;
+    }
     const place = tab ? null : placeChat(vscode, ap.isChatTab, { lock: cfg.get('lockEditorGroups', true) !== false, fromList,
       inActiveGroup: cfg.get('openSessionsInActiveGroup', false) === true });
     await vscode.commands.executeCommand('vscode.openWith', tab ? tab.input.uri : ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
@@ -2021,12 +2056,21 @@ function start(context, log, gate, channel, core) {
 
   subs.push(
     vscode.commands.registerCommand(`${brand.prefix}.newConversation`, () => newConversation()),
-    /* The same command with the OpenCode mark, for the editor title bar, where the view's plus sign would read as "new file". */
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInEditor`, () => newConversation()),
+    /* The editor title bar's button and the status bar's item, as the Claude Code panel's Open: back to the chat tab
+       used last, else to a chat tab restored and not loaded yet, else a new conversation. */
+    vscode.commands.registerCommand(`${brand.prefix}.openLastConversation`, async () => {
+      const chat = frontChat();
+      if (chat) { chat.panel.reveal(chat.panel.viewColumn, false); return true; }
+      const tab = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((t) => ap.isChatTab(t));
+      if (tab) { await vscode.commands.executeCommand('vscode.openWith', tab.input.uri, ap.VIEW_TYPE, { preview: false, viewColumn: tab.group.viewColumn }); return true; }
+      return newConversation();
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar' }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window' }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary' }).then((id) => !!id)),
     /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new
        conversation with the agent of the one shown, in a new tab from a tab and in the sidebar from the sidebar. An empty
        sidebar starts the agent New Conversation would. */
@@ -2185,10 +2229,29 @@ function start(context, log, gate, channel, core) {
         return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.RESTART)).then((pick) => pick === background.RESTART, () => false); },
       tell, log, askHost: (method, params) => require('../src/agent-host/remote').askHost(method, { log, params }),
     })),
+    /* Go to Next and Previous Prompt (Ctrl+Alt+Down and Up, Cmd+Alt on macOS), as the Claude Code panel's: the page goes
+       to your next or previous message, as its rail's arrows do. */
+    vscode.commands.registerCommand(`${brand.prefix}.nextPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: 1 }); return !!c; }),
+    vscode.commands.registerCommand(`${brand.prefix}.previousPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: -1 }); return !!c; }),
+    /* Focus Last Message, as the Claude Code panel's: the keyboard's focus on the conversation's last message. */
+    vscode.commands.registerCommand(`${brand.prefix}.focusLastMessage`, (arg) => {
+      const c = pageMeant(arg);
+      if (!c) { tell('No open conversation to focus.'); return false; }
+      c.panel.reveal(c.panel.viewColumn, false);
+      c.pageKey({ type: 'focusLast' });
+      return true;
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, () => Promise.resolve(view.setFocus(!view.focus())).then(() => view.focus())),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName) => signIn(engineId, channelName)),
-    vscode.commands.registerCommand(`${brand.prefix}.focusInput`, () => toFrontChat((c) => c.focusInput())),
+    /* Cmd+Esc from an editor (`from` 'editor') takes the lines selected there along as an @ reference, as Claude Code's
+       panel does; from the welcome page, an empty editor group, a list, a text box or the terminal it only moves the
+       focus (package.json keybindings), opening a conversation when no chat tab is open. */
+    vscode.commands.registerCommand(`${brand.prefix}.focusInput`, (from) => {
+      const ed = from === 'editor' ? vscode.window.activeTextEditor : null;
+      const ref = ed && ed.document && ed.document.uri.scheme === 'file' && ed.selection && !ed.selection.isEmpty ? refOf(ed.document.uri.fsPath, ed) : null;
+      return toFrontChat((c) => { if (ref) c.compose({ refs: [ref] }); c.focusInput(); });
+    }),
     /* Back from the chat tab to the file editor last in front. */
     /* src/host/blur-target.js: a file editor or tab, else the first editor group, as Claude Code's panel goes there. */
     vscode.commands.registerCommand(`${brand.prefix}.blurInput`, async () => {

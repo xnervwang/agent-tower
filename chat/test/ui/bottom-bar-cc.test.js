@@ -278,7 +278,7 @@ test('the ring opens the box on hover and keyboard focus, keeps it open on a cli
   assert.doesNotMatch(click, /\/compact|postMessage|\.click\(\)/);
   assert.match(click, /if \(b && !b\.disabled && e\.detail === 0\) b\.focus\(\);/, 'from the keyboard the focus goes to Compact now');
   assert.match(PAGE, /box: !infoBox\.hidden \|\| bgEl\.open \|\| !subMenu\.hidden \|\| !ctxBox\.hidden/, 'Esc closes it before it stops a turn');
-  assert.match(PAGE, /if \(!ctxBox\.hidden && !ctxBox\.contains\(e\.target\) && !ring\.contains\(e\.target\)\) closeCtxBox\(\);/);
+  assert.match(PAGE, /if \(!ctxBox\.hidden && performance\.now\(\) > ctxKeepUntil && !ctxBox\.contains\(e\.target\) && !ring\.contains\(e\.target\)\) closeCtxBox\(\);/);
   assert.doesNotMatch(PAGE, /ring\.title =/, 'no native tooltip under the box');
   assert.match(PAGE, /ring\.setAttribute\('aria-label', pct != null \? `\$\{pct\}% of the context window used\. Context usage` : 'Context usage'\);/);
   assert.match(PAGE, /if \(!ctxBox\.hidden\) \{ fillCtxBox\(\); placeCtxBox\(\); \}/, 'an open box follows each new head');

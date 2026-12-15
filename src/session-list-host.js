@@ -25,6 +25,19 @@ const TEMP_SETTINGS = 'agentTower.temporaryConversations';
 const CLOSED_KEY = 'agentTower.lastClosedWasConversation';
 const ASKS_DAYS = 14;
 
+/* The key of the conversation Next Conversation (`dir` 1) or Previous Conversation (-1) opens, as the Claude Code
+   panel's Next and Previous Session step through its list: the row after or before the one in front (`model.front`),
+   in the order the list shows its groups and Ungrouped, from the last round to the first; with none of them in front,
+   the first or the last. '' for a list with no such row. */
+function stepped(model, dir) {
+  const keys = ((model && model.sections) || []).filter((s) => s.kind === 'group' || s.kind === 'ungrouped')
+    .flatMap((s) => (s.rows || []).map((r) => r && r.key)).filter(Boolean);
+  if (!keys.length) return '';
+  const at = keys.indexOf(model.front);
+  if (at < 0) return dir < 0 ? keys[keys.length - 1] : keys[0];
+  return keys[(at + (dir < 0 ? -1 : 1) + keys.length) % keys.length];
+}
+
 /*
  * `host` is { vscode, context, registry, say, trusted(), shared(name), planOf(sourceId, sessionId), waits(),
  * openElsewhere(target) } from src/views.js; `planOf` gives { plan }, and `waits` and `openElsewhere` become the list's
@@ -136,6 +149,8 @@ function startSessionList(host, opts = {}) {
       }
       return list.create(src.id, m.newWhere, '', { temporary: true });
     },
+    nextConversation: () => { const k = stepped(list.model(), 1); return k ? list.open(k) : undefined; },
+    previousConversation: () => { const k = stepped(list.model(), -1); return k ? list.open(k) : undefined; },
     /* Ctrl+Shift+T after a conversation was closed reopens it; when no closed conversation is left, it reopens the
        editor VS Code would have. */
     reopenClosedConversation: async () => {
@@ -158,4 +173,4 @@ function startSessionList(host, opts = {}) {
   };
 }
 
-module.exports = { startSessionList, VIEW_ID, SETTINGS, CLOSED_KEY, ASKS_DAYS };
+module.exports = { startSessionList, stepped, VIEW_ID, SETTINGS, CLOSED_KEY, ASKS_DAYS };

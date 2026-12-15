@@ -164,6 +164,14 @@
         "icon": "$(search-fuzzy)"
       },
       {
+        "command": "agentTower.nextConversation",
+        "title": "Agent Tower: Next Conversation"
+      },
+      {
+        "command": "agentTower.previousConversation",
+        "title": "Agent Tower: Previous Conversation"
+      },
+      {
         "command": "agentTower.newTemporaryConversation",
         "title": "Agent Tower: New Temporary Conversation"
       },
@@ -174,8 +182,8 @@
         "icon": "$(add)"
       },
       {
-        "command": "agentTower.chat.newConversationInEditor",
-        "title": "Agent Tower: New Conversation",
+        "command": "agentTower.chat.openLastConversation",
+        "title": "Agent Tower: Open",
         "icon": {
           "light": "chat/images/editor-title-light.svg",
           "dark": "chat/images/editor-title-dark.svg"
@@ -239,6 +247,31 @@
         "title": "New Conversation in the Sidebar",
         "category": "Agent Tower",
         "icon": "$(add)"
+      },
+      {
+        "command": "agentTower.chat.nextPrompt",
+        "title": "Go to Next Prompt",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.previousPrompt",
+        "title": "Go to Previous Prompt",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.focusLastMessage",
+        "title": "Focus Last Message",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.newConversationInNewWindow",
+        "title": "Open in New Window",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.newConversationInPrimaryEditor",
+        "title": "Open in Primary Editor",
+        "category": "Agent Tower"
       },
       {
         "command": "agentTower.chat.openSidebar",
@@ -815,7 +848,7 @@
           "when": "false"
         },
         {
-          "command": "agentTower.chat.newConversationInEditor",
+          "command": "agentTower.chat.openLastConversation",
           "when": "false"
         },
         {
@@ -896,6 +929,26 @@
         },
         {
           "command": "agentTower.chat.newConversationInSidebar",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.newConversationInNewWindow",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.nextPrompt",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.previousPrompt",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.focusLastMessage",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.newConversationInPrimaryEditor",
           "when": "isWorkspaceTrusted"
         },
         {
@@ -1124,7 +1177,7 @@
           "group": "1_agentTower.chat@3"
         },
         {
-          "command": "agentTower.chat.newConversationInEditor",
+          "command": "agentTower.chat.openLastConversation",
           "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'sidebar' && config.agentTower.chat.tabBarButton != 'off'",
           "group": "navigation@0.5"
         },
@@ -1772,7 +1825,7 @@
         "agentTower.chat.tabBarButton": {
           "type": "string",
           "enum": ["tab", "sidebar", "off"],
-          "enumDescriptions": ["A new conversation in a tab.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation button either."],
+          "enumDescriptions": ["The chat tab used last, or a new conversation in a tab when none is open.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation button either."],
           "default": "tab",
           "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's mark shows where Codex's program was found: New Codex Conversation, in a tab, except while the Agent Tower button starts Codex too; with `sidebar`, Open Codex Sidebar, which shows the Codex conversation the sidebar holds, or starts one there."
         },
@@ -2017,7 +2070,18 @@
         "mac": "cmd+shift+escape",
         "linux": "ctrl+shift+escape",
         "win": "shift+alt+y",
-        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat'"
+        "when": "isWorkspaceTrusted && (activeCustomEditorId == 'agentTower.chat.chat' || !agentTower.chat.otherChatLast)"
+      },
+      {
+        "command": "runCommands",
+        "args": {
+          "commands": [{ "command": "agentTower.chat.newConversationFromPage", "args": { "where": "tab" } }]
+        },
+        "key": "cmd+shift+escape",
+        "mac": "cmd+shift+escape",
+        "linux": "ctrl+shift+escape",
+        "win": "shift+alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && terminalFocus && !isMac"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",
@@ -2040,12 +2104,39 @@
         "when": "isWorkspaceTrusted && agentTower.chat.codexComposerFocus && activeCustomEditorId == 'agentTower.chat.chat' && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
       },
       {
+        "command": "agentTower.chat.nextPrompt",
+        "key": "ctrl+alt+down",
+        "mac": "cmd+alt+down",
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.nextPrompt",
+        "args": { "where": "sidebar" },
+        "key": "ctrl+alt+down",
+        "mac": "cmd+alt+down",
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+      },
+      {
+        "command": "agentTower.chat.previousPrompt",
+        "key": "ctrl+alt+up",
+        "mac": "cmd+alt+up",
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.previousPrompt",
+        "args": { "where": "sidebar" },
+        "key": "ctrl+alt+up",
+        "mac": "cmd+alt+up",
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+      },
+      {
         "command": "agentTower.chat.toggleFocusView",
         "key": "ctrl+alt+f",
         "when": "activeCustomEditorId == 'agentTower.chat.chat'"
       },
       {
         "command": "agentTower.chat.focusInput",
+        "args": "editor",
         "key": "cmd+escape",
         "mac": "cmd+escape",
         "linux": "ctrl+escape",
@@ -2059,6 +2150,41 @@
         "linux": "ctrl+escape",
         "win": "alt+y",
         "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.blurInput",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+      },
+      {
+        "command": "agentTower.chat.focusInput",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && (inWelcome || editorAreaFocus && activeEditorGroupEmpty)"
+      },
+      {
+        "command": "agentTower.chat.focusInput",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && !editorFocus && !inChat && (listFocus || textInputFocus || inputBoxFocus)"
+      },
+      {
+        "command": "runCommands",
+        "args": {
+          "commands": ["agentTower.chat.focusInput"]
+        },
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && terminalFocus"
       },
       {
         "command": "agentTower.chat.insertAtMention",

@@ -1938,6 +1938,15 @@ body.cx-tl #log .permission.settled {
   border-radius: 3px;
   padding: 1px 4px;
 }
+/* So is the inline code of another notice (chat.js noticeInto), such as the one that says the program is too old. */
+.notice:not(.level-local) > code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--vscode-textPreformat-foreground);
+  background: var(--vscode-textPreformat-background, var(--vscode-textCodeBlock-background));
+  border-radius: 3px;
+  padding: 1px 4px;
+}
 /* A message a hook blocked: a warning line, and under it the hook's event and script. */
 .notice.level-warning .blocked-head {
   display: flex;
@@ -2706,7 +2715,7 @@ button.iv-ctl[hidden] {
   font-size: 0.92em;
   line-height: 1.5;
   border: 1px dashed var(--vscode-input-border, var(--rule));
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--vscode-textCodeBlock-background);
   overflow-wrap: anywhere;
 }
@@ -4227,6 +4236,12 @@ button.ctx-compact {
 }
 .ctx-kinds, .ctx-cost {
   margin-top: 4px;
+}
+/* The breakdown being read, or why it could not be. */
+.ctx-status {
+  margin-top: 4px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 /* The categories in the theme's chart colours, one after another in the order the agent lists them. */
 .sw-0 {
@@ -5935,9 +5950,6 @@ body:not([data-agent="Codex"]) .tool.bare-row > .tool-head .chev {
 }
 body:not([data-agent="Codex"]) .tool-head .tool-act {
   order: 7;
-}
-body[data-agent="Claude Code"] details.reasoning.tl {
-  display: none;
 }
 /* An edit side by side (chat.js splitRows): what went on the left, what came on the right, a thin line between. */
 body:not([data-agent="Codex"]) .diff-split {
