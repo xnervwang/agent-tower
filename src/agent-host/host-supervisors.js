@@ -18,11 +18,12 @@
  *   close              a busy conversation only when confirmed; the tab that shows it is closed, and the conversation goes
  *                      on in the host, its turn and background work too, until the host lets go of it as of any
  *                      conversation no window shows (host.js review)
- *   resume             the host opens it, unless it has it open already with no window showing it, and hands it the
- *                      message; a window whose first folder is its folder shows it. Refused only while a window shows
- *                      it, naming that window
- *   open               a new conversation of the supervisor's agent in `folder`, started in the host and shown the same way,
- *                      only while a window has `folder` as its first folder
+ *   resume             the host opens it, unless it has it open already with no window showing it; a window whose first
+ *                      folder is its folder shows it, and then it is handed the message, so that its chat page holds
+ *                      the message while Claude Code does not trust the folder. Refused only while a window shows it,
+ *                      naming that window
+ *   open               a new conversation of the supervisor's agent in `folder`, started in the host and shown the same way
+ *                      before its first message, only while a window has `folder` as its first folder
  *   model              a window that shows the conversation changes it as its chat tab does, and tells the user there;
  *                      with none, the host changes the conversation's own model and effort
  *   draft, archive     a window does them; with none open they are not received
@@ -44,6 +45,9 @@ const windowEntries = require('../../chat/src/shared/window-entries');
 
 const PASS_MS = 3000;
 const SETTLE_MS = 30000;
+/* How long a conversation a window has just opened may take for its chat page to attach, and how often that is read. */
+const ATTACH_MS = 15000;
+const ATTACH_STEP_MS = 100;
 const PANEL_OPS = Object.freeze(['tick', 'setSwitch', 'selectAll', 'clear', 'untickClosed', 'leadFromHere']);
 
 const no = (reason) => ({ outcome: 'notReceived', reason });
@@ -70,6 +74,15 @@ function createHostSupervisors(api, deps) {
 
   /* Shows a conversation in a window whose first folder is `folder`; none is needed. */
   const show = (sourceId, sessionId, folder) => api.windowAction('openHere', { sourceId, sessionId, folder }, {}).catch(() => null);
+  /* Shows it and, once a window has opened it, waits up to ATTACH_MS for that chat page to attach, so that what is then
+     delivered goes through the page: a page whose folder Claude Code does not trust yet keeps it in its message box. */
+  const showFirst = async (sourceId, sessionId, folder, hk) => {
+    const r = await show(sourceId, sessionId, folder);
+    if (!r || (r.outcome !== 'opened' && r.outcome !== 'shown')) return r;
+    const until = now() + (deps.attachMs > 0 ? deps.attachMs : ATTACH_MS);
+    while (!shownNow(hk) && now() < until) await new Promise((res) => setTimeout(res, ATTACH_STEP_MS));
+    return r;
+  };
   /* What the windows write beside the table (src/supervisors/window.js): their names, folders and the conversations they
      show. */
   const entries = () => { try { return windowEntries.others(dir, { self: process.pid, now: now() }).filter((e) => e.drawn !== false); } catch (_) { return []; } };
@@ -104,13 +117,14 @@ function createHostSupervisors(api, deps) {
     if (!api.record(hk)) {
       try { key = (await api.open(p.sessionId)).key; } catch (e) { return { outcome: 'notOpened', reason: String((e && e.message) || e).slice(0, 200), opened: false }; }
     }
+    const row = rowOf(k);
+    await showFirst(p.sourceId, p.sessionId, (row && row.cwd) || (api.record(key) || {}).cwd || '', key);
     const body = String(text || '');
     if (body) {
       const d = await api.deliver(key, body);
+      if (d.outcome === 'drafted') return { outcome: 'drafted', reason: d.reason || '', opened: true };
       if (d.outcome !== 'submitted') return { outcome: 'notOpened', reason: `it opened, but the message was not received: ${d.reason || d.outcome}`, opened: true };
     }
-    const row = rowOf(k);
-    show(p.sourceId, p.sessionId, (row && row.cwd) || (api.record(key) || {}).cwd || '');
     return { outcome: 'opened', reason: '', opened: true };
   }
 
@@ -121,7 +135,7 @@ function createHostSupervisors(api, deps) {
     const hk = hostKey(k), p = parse(k), r = api.record(hk);
     if (showIt && r && !(r.attached > 0)) {
       const row = rowOf(k);
-      await show(p.sourceId, p.sessionId, (row && row.cwd) || r.cwd || '');
+      await showFirst(p.sourceId, p.sessionId, (row && row.cwd) || r.cwd || '', hk);
     }
     return api.deliver(hk, text);
   }
@@ -140,9 +154,9 @@ function createHostSupervisors(api, deps) {
     let made;
     try { made = await api.create(folder, { engine }); } catch (e) { return no(`the new conversation was not started: ${String((e && e.message) || e).slice(0, 200)}`); }
     const sourceId = api.sourceIdOf(made.engine || engine);
+    await showFirst(sourceId, made.id, folder, made.key);
     const d = await api.deliver(made.key, String(text || ''));
     const out = { outcome: d.outcome, reason: d.reason || '', sessionId: made.id, sessionKey: keys.keyOf(sourceId, made.id) };
-    show(sourceId, made.id, folder);
     if (temp) {
       const t = await api.windowAction('temporary', { sourceId, sessionId: made.id }, { key: made.key }).catch(() => null);
       out.temporary = !!(t && t.ok === true);

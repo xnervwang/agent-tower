@@ -35,7 +35,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const project = tmp('host-sup-project');
   const other = tmp('host-sup-other');
   const listeners = new Set();
-  const log = { delivered: [], actions: [], opened: [], created: [] };
+  const log = { delivered: [], actions: [], opened: [], created: [], attachedAt: [] };
   /* Host records by host key: attached is how many windows have a chat page of it open. */
   const recs = new Map([[`claude:${SUP}`, { attached: 1 }], [`claude:${M}`, { attached: 0 }], [`claude:${IDLE}`, { attached: 1 }]]);
   const rows = new Map([SUP, M, IDLE].map((id) => [id, { key: id, sourceId: 'claude-code', sessionId: id, engine: 'claude', title: id === SUP ? 'Lead' : id.slice(-3),
@@ -49,9 +49,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     record: (hk) => { const r = recs.get(hk); return r ? { key: hk, id: hk.slice(7), engine: 'claude', cwd: project, status: 'idle', state: 'stopped', attached: r.attached } : null; },
     open: async (id) => { log.opened.push(id); recs.set(`claude:${id}`, { attached: 0 }); return { key: `claude:${id}`, id }; },
     create: async (folder) => { const id = crypto.randomUUID(); log.created.push(folder); recs.set(`claude:${id}`, { attached: 0 }); return { key: `claude:${id}`, id, engine: 'claude' }; },
-    deliver: async (hk, text) => { log.delivered.push([hk, text]); return { outcome: 'submitted', reason: '' }; },
+    deliver: async (hk, text) => { log.delivered.push([hk, text]); log.attachedAt.push((recs.get(hk) || {}).attached || 0); return { outcome: 'submitted', reason: '' }; },
     windowAction: async (name, args) => {
       log.actions.push([name, args]);
+      /* The chat page a window opens attaches to the host's record a moment later. */
+      if (name === 'openHere') { const hk = `claude:${args.sessionId}`; setTimeout(() => { if (recs.get(hk)) recs.get(hk).attached = 1; }, 30); }
       if (name === 'archive') return { outcome: 'done', reason: '', results: args.sessionIds.map((id) => ({ sessionId: id, outcome: 'archived', reason: '' })) };
       return { outcome: 'opened', reason: '' };
     },
@@ -87,7 +89,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([r1 && r1.outcome, r1 && r1.opened, log.opened, log.delivered.map(([k]) => k), log.actions.map(([n, a]) => [n, a.sessionId])],
       ['submitted', true, [], [`claude:${M}`], [['openHere', M]]],
       'a conversation the host has open with no window attached, its tab closed, is resumed: a window is asked to show it and it gets the message');
-    log.delivered.length = 0; log.actions.length = 0;
+    eq(log.attachedAt, [1], 'it gets the message once the chat page the window opened has attached, so that the page can keep it while its folder is not trusted');
+    log.delivered.length = 0; log.actions.length = 0; log.attachedAt.length = 0;
     const r2 = await resume(IDLE, 'Again.');
     eq([r2 && r2.outcome, r2 && r2.reason, log.delivered.length, log.actions.length],
       ['refused', 'it is already open in the VS Code window "budget - project"; a plain send reaches it there while this supervisor leads it', 0, 0],
@@ -126,6 +129,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     windowEntry([other], [SUP]);
     const o2 = await open(other, 'Start the report.');
     eq([o2 && o2.outcome, log.created], ['submitted', [other]], 'it is started once a window has that folder first');
+    eq(log.attachedAt.slice(-1), [1], 'and its first message is delivered after a window has shown it and its chat page has attached');
 
     /* ── archive ── */
     rows.get(M).activity = 'working';
