@@ -54,7 +54,7 @@ Choose "Lead it from here" on a ticked "Observer" row. The panel asks "Have "<su
 
 If the current lead is open, it gets a request to hand over the conversation with a short note. The lead changes when it sends the note or after 10 minutes without one. "Lead it from here" is greyed out during the handover.
 
-If the current lead is not open when you confirm, the supervisor in front takes the lead at once. A lead that has not been open for 10 minutes gives each conversation it leads to another supervisor that manages it, if there is one. A lead is open while a window shows it or its agent continues in the background process.
+If the current lead is not open when you confirm, the supervisor in front takes the lead at once. A lead that has not been open for 10 minutes gives each conversation it leads to another supervisor that manages it, if there is one. A lead you archive gives each conversation it leads to another supervisor that manages it at once, even if the archived lead is still open. The new lead's first message to each conversation says the previous lead was archived. A lead is open while a window shows it or its agent continues in the background process.
 
 ## Move conversations to another supervisor
 
@@ -105,7 +105,7 @@ If a supervisor sends a message to a conversation whose tab you closed, Agent To
 Your supervisor receives notices only while it is open in a VS Code window unless the background process runs it, in which case it receives notices whether or not a window shows it. Each notice says it is not a message from you. The supervisor gets at most one notice per minute, with the changes from that interval. It receives a notice when:
 
 - A conversation it leads starts waiting for you. The notice says what it waits for. For Claude Code, it gives the command, file or question in up to 200 characters.
-- A work plan in a conversation it leads has a question for you that the supervisor has not heard about, or drops a question it has heard about. A question given to one supervisor is not given to another.
+- A work plan in a conversation it leads has a question for you that the supervisor has not heard about, or drops a question it has heard about. A question given to one supervisor is not given to another. A supervisor that only observes a conversation does not get its questions. When it gets a notice about that conversation for another reason, the notice names the lead and says which of the conversation's questions for you, and what the conversation waits for you on, were already given to that lead.
 - A turn the supervisor started with a message ends, or a turn ends in a conversation the supervisor's own work plan is waiting on.
 - A conversation with only background work left stops without a later turn.
 - A conversation it leads has been stopped for 20 minutes with plan rows in progress and no question for you. It gets no notice if a scheduled prompt or an alarm of the conversation's own will wake it.

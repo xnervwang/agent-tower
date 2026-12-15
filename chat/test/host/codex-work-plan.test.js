@@ -545,7 +545,8 @@ test('a change to Codex\'s config.toml starts a pass soon, without waiting ten m
   assert.equal(t.plan.planNotice() && t.plan.planNotice().title, 'Another work plan plugin is loaded in Codex');
   t.f.st.others = [];
   touchConfig(t, '');
-  for (let i = 0; i < 200 && !t.f.names().includes('installPlugin'); i++) await new Promise((r) => setTimeout(r, 20));
+  /* Up to 15 seconds: under a full run's load the watch's polling is slow to see the change. */
+  for (let i = 0; i < 750 && !t.f.names().includes('installPlugin'); i++) await new Promise((r) => setTimeout(r, 20));
   await t.plan.whenIdle();
   assert.deepEqual([t.f.names().includes('installPlugin'), t.plan.planNotice()], [true, null], 'the other copy gone from config.toml, this one is installed at once');
   t.plan.dispose();

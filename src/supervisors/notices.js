@@ -416,7 +416,17 @@ function create(deps) {
         if (!conv || details[c.id]) continue;
         names[c.id] = conv.title || '';
         const p = plan(c.id), word = STATE_WORDS[after.get(c.id)] || 'idle';
-        if (leadOf(c.id) !== s) { details[c.id] = { state: word, doing: p.doing, asks: [], waitingOn: '', held: [] }; continue; }
+        /* A supervisor that only observes it is told which of its questions and waits its lead was given, as Claude Code
+           Plus tells it who handles them. */
+        if (leadOf(c.id) !== s) {
+          const lead = leadOf(c.id), seen = [];
+          const givenTo = (k) => { const g = given[c.id] && given[c.id][k]; return g && lead && g.steward === lead ? lead : ''; };
+          p.asks.forEach((q, i) => { if (givenTo(p.askRows[i] || q)) seen.push({ text: q, steward: lead, title: (t[lead] && t[lead].title) || '' }); });
+          const words = after.get(c.id) === 'waiting' ? waitingWords(c.id, conv.waitingFor || {}) : '';
+          if (words && givenTo('wait\n' + words)) seen.push({ text: 'it waits on ' + words, steward: lead, title: (t[lead] && t[lead].title) || '' });
+          details[c.id] = { state: word, doing: p.doing, asks: [], waitingOn: '', held: seen };
+          continue;
+        }
         const before = mine.asked[c.id] || [], own = [], held = [];
         asks[c.id] = p.asks.slice();
         const holder = (k) => { const g = given[c.id] && given[c.id][k]; return g && g.steward !== s && leadOf(c.id) === g.steward ? g.steward : ''; };

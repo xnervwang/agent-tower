@@ -47,6 +47,16 @@ module.exports = async ({ eq, tmp, root }) => {
     /title="Ticks every conversation that starts from now on, except supervisors\. Conversations open now keep their ticks\."><input type="checkbox" data-switch="new">/.test(h0)], [true, true],
   'the two switches have Claude Code Plus\'s hovers');
 
+  /* ── Agents in a fixed order ── */
+  {
+    const mixed = [conv('S1', 'Lead desk', true, 0), { ...conv('X1', 'Codex newest', true, 0), key: 'codex:X1' },
+      { key: 'opencode:O1', sourceId: 'opencode', sessionId: 'O1', label: 'OpenCode', title: 'OpenCode one', open: true, activity: 'stopped', lastActiveAt: NOW, supervises: true },
+      { key: 'C1aude00-0000-4000-8000-000000000001', sourceId: 'claude-code', sessionId: 'C1aude00-0000-4000-8000-000000000001', label: 'Claude Code', title: 'Claude oldest', open: true,
+        activity: 'stopped', lastActiveAt: NOW - 3600000, supervises: true }];
+    const mm = view.model({ ...svc({}), sessions: () => mixed }, front, { windows: [] });
+    eq(mm.groups.map((g) => g.name), ['Claude Code', 'Codex', 'OpenCode'], 'the agents\' groups come Claude Code, Codex, OpenCode, whichever was active last');
+  }
+
   /* ── Groups ── */
   const tbl1 = { 'codex:S1': sup(['codex:A1']), 'codex:O2': sup(['codex:A2']) };
   const m1 = view.model(svc(tbl1), front, { windows });
@@ -117,7 +127,14 @@ module.exports = async ({ eq, tmp, root }) => {
   await panel.act({ type: 'selectAll' });
   eq(picked.map((ks) => ks.slice().sort()), [['codex:A1', 'codex:A2', 'codex:W1']], 'Select all ticks the listed rows that are not supervisors');
   await panel.act({ type: 'lead', key: 'codex:A2' });
-  eq(said, [['warn', 'Have "Lead desk" lead "Alpha open"? It is led by "Other supervisor" now; that one becomes an observer.'],
-    ['info', '"Other supervisor" hands "Alpha open" over first; the lead changes once its note is sent, or in 10 minutes.']],
-  'Lead it from here asks in Claude Code Plus\'s words, and says when the lead hands it over first');
+  const stamp = /^\[\d\d:\d\d(?: [^\]]+)?\] /;
+  eq([said.length, said[0], said[1][0], said[1][1].replace(stamp, ''), stamp.test(said[1][1])],
+    [2, ['warn', 'Have "Lead desk" lead "Alpha open"? It is led by "Other supervisor" now; that one becomes an observer.'],
+      'info', '"Other supervisor" hands "Alpha open" over first; the lead changes once its note is sent, or in 10 minutes.', true],
+  'Lead it from here asks in Claude Code Plus\'s words, and says when the lead hands it over first, with the time before it as other notices have');
+  said.length = 0;
+  acting.panel.tick = async () => ({ outcome: 'full', reason: 'this list is full' });
+  await panel.act({ type: 'tick', key: 'codex:A1', on: true });
+  eq([said.length, said[0] && said[0][0], said[0] && stamp.test(said[0][1]), said[0] && said[0][1].replace(stamp, '')], [1, 'info', true, 'Not ticked: this list is full.'],
+    'a tick refused says so with the time before it');
 };

@@ -33,9 +33,8 @@ another way. If the request was taken but no answer came before the tool stopped
 whether it was done; check with `supervise_list` or `supervise_peek` before you call the tool again.
 
 Only a Claude Code supervisor can open a new conversation, resume a conversation that is not running, close a
-conversation's tab, archive conversations, or put a suggested answer to a conversation's question in Agent Tower's
-Answer view as a draft. No supervisor can move conversations to another supervisor. When the user asks for one of
-these, tell them so; the sections below say what the user can do instead. While the background process runs a
+conversation's tab, archive conversations, move conversations to another supervisor, or put a suggested answer to a
+conversation's question in Agent Tower's Answer view as a draft. When the user asks for one of these, tell them so; the sections below say what the user can do instead. While the background process runs a
 conversation whose tab the user closed, your message still reaches it, and a VS Code window whose first folder is its
 folder shows it again.
 
@@ -430,24 +429,23 @@ comes when the user moved the conversation to another supervisor in the Supervis
 
 === notices-intro
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
-conversation you lead starts waiting for the user or has a new question for the user. You also get a notice when the
+conversation you lead starts waiting for the user, has a new question for the user, or has a background session or
+`claude -p` worker of its own that ended without finishing. You also get a notice when the
 conversation finishes a turn you started with a message. The same applies if a row of your own plan named the
 conversation while the turn ran.
 
 === queued
 
 === idle-notice
-In "Conversations you manage changed:", a line can say that an OpenCode conversation "has been idle for <N> minutes,
-since <HH:MM> UTC, and row <num> of its plan, "<row title>", waits on" the build, someone else or something outside the
-conversation.
+In "Conversations you manage changed:", a line can say that a conversation "has been idle for <N> minutes, since <HH:MM> UTC, and row <num> of its plan, "<row title>", waits on" the build, someone else or something outside the conversation. Agent Tower sends this notice for Claude Code, Codex and OpenCode conversations.
 
-Agent Tower sends this notice only to you as the conversation's lead, after the conversation has been idle for 30
-minutes while the row waits and nothing of the conversation's own watches for what the row waits on. Notices about the row stop when the
-conversation starts something that watches, the row stops waiting or starts waiting on the user.
+Agent Tower sends this notice only to you as the conversation's lead, after the conversation has been idle for 30 minutes while the row waits and nothing of the conversation's own watches for what the row waits on. Notices about the row stop when the conversation starts something that watches, the row stops waiting or starts waiting on the user.
 
-The line names the conversation "<title>" (opencode:<session id>) and lists what could watch there: a background command, subagent, `opencode run` or detached command. On macOS and
-Windows it lists only background commands and subagents, and adds that it cannot see detached commands or `opencode run`
-there.
+The line for a Claude Code conversation names it "<title>" (<session id>). It says the conversation runs no background command, `claude --bg` or `claude -p` job, subagent, scheduled prompt or alarm that would wake it.
+
+The line for a Codex or OpenCode conversation names it "<title>" (<key>). The key is `codex:<session id>` or `opencode:<session id>`. The line says that no background command, subagent, `opencode run` or detached command of the conversation's own is running to wake it. On macOS and Windows it lists only background commands and subagents, and adds that Agent Tower cannot see detached commands or `opencode run` there.
+
+If no chat page in a VS Code window shows the conversation, whichever agent it is, its line says it runs no background command, `claude --bg` or `claude -p` job, helper, scheduled prompt or alarm that would wake it. Agent Tower sends that line only when the conversation's agent extension reports its background work.
 
 === typed-notice
 In "Conversations you manage changed:", a line that says a conversation "finished a turn the user started by

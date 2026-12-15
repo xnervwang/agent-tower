@@ -227,15 +227,15 @@ test("a supervisor's rename through the list is refused when too wide, over a us
   t.records.write(A, { title: 'Placeholder work', by: 'extension' });
   t.records.write(B, { title: 'Mine', by: 'user' });
   const wide = await t.rename(A, { title: 'x'.repeat(33), by: 'supervisor', steward: 'cc:ses1' });
-  assert.deepEqual([wide.outcome, wide.reason], ['refused', `Not renamed: ${WIDE(33)}.`]);
+  assert.deepEqual([wide.outcome, wide.reason], ['refused', WIDE(33)], 'the reason as it is, for the supervisor\'s tool to say nothing was done');
   const mine = await t.rename(B, { title: 'x'.repeat(33), by: 'supervisor', steward: 'cc:ses1' });
-  assert.deepEqual([mine.outcome, mine.reason], ['refused', 'Not renamed: the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead.'],
-    "the user's title is checked before the width, as plan_common.check_title checks them");
+  assert.deepEqual([mine.outcome, mine.reason], ['refused', 'the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead'],
+    "the user's title is checked before the width, as plan_common.check_title and Claude Code Plus's title-record.js check them");
   assert.deepEqual(await t.rename(A, { title: 'Parser rewrite', by: 'supervisor', steward: 'cc:ses1' }), { sessionId: A, outcome: 'done' });
   assert.deepEqual(t.json(A), { format: 1, title: 'Parser rewrite', by: 'supervisor', at: T0, steward: 'cc:ses1' });
   t.clock.at += HOUR;
   const again = await t.rename(A, { title: 'Parser work', by: 'supervisor', steward: 'cc:ses1' });
-  assert.equal(again.reason, 'Not renamed: a supervisor renamed it at 2026-11-30 08:00 UTC; unless the user asks for a new title, it can be renamed again after 2026-12-01 08:00 UTC.');
+  assert.equal(again.reason, 'a supervisor renamed it at 2026-11-30 08:00 UTC; unless the user asks for a new title, it can be renamed again after 2026-12-01 08:00 UTC');
   assert.deepEqual(t.renamed.map((r) => r[1]), ['Parser rewrite']);
   assert.deepEqual(await t.rename(B, { title: 'Better', by: 'user', steward: 'cc:ses1' }), { sessionId: B, outcome: 'done' }, "the user's request relayed by a supervisor");
   assert.deepEqual([t.json(B).by, t.json(B).steward], ['user', ''], "recorded as the user's, with no steward");
