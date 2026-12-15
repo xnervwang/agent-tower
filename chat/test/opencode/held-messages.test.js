@@ -20,6 +20,7 @@ const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 const { createOpenCode } = require('../../src/opencode');
 const vm = require('../../src/ui/view-model');
+const { receive } = require('../../../src/delivery-receipt');
 
 const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -130,6 +131,23 @@ test('a message sent while a turn runs is held at once, and its turn takes it up
   assert.deepEqual(view().held, []);
   assert.deepEqual(view().items.filter((it) => it.kind === 'user').map((it) => [it.text, it.messageId]), [['First.', undefined], ['Second.', undefined]],
     'one item each, the second at the end of the log');
+});
+
+test('a message relayed while the turn runs counts as taken at once, without waiting out the grace', async (t) => {
+  const { oc, agents } = setup(t);
+  const { s } = await opened(oc);
+  const first = s.send('First.');
+  await until(() => agents[0].texts(s.id).length === 1, 'the first prompt');
+  const text = 'Sent by the supervisor "Night" for the user:\nCheck the logs.';
+  const r = receive(s, () => s.send(text), { engine: 'opencode', text, graceMs: 60000, waitMs: 60000 });
+  const got = await Promise.race([r.result, new Promise((res) => setTimeout(() => res(null), 2000))]);
+  /* Held, and named in the queue event that comes with it: either says so at once. */
+  assert.ok(got && got.taken === true && ['held', 'queued'].includes(got.how), JSON.stringify(got));
+  agents[0].finish(s.id);
+  await first;
+  await until(() => agents[0].texts(s.id).length === 2, 'the relayed prompt');
+  agents[0].finish(s.id);
+  await r.end;
 });
 
 test('takeBack() withdraws a held message, whose send() then resolves with nothing, and the rest go on in order', async (t) => {

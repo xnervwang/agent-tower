@@ -22,8 +22,9 @@
  *   cancel(reason, { unsure })  the one that holds the conversation lets it go (below)
  *
  * Taken (`how`):
- *   held      a userMessage of the text marked `held`, from Claude Code: its engine gives it as it writes the message to
- *             the program while a turn runs, and hands it to the next program when that one exits before taking it
+ *   held      a userMessage of the text marked `held`, from Claude Code or OpenCode: Claude Code's engine gives it as it
+ *             writes the message to the program while a turn runs, and hands it to the next program when that one exits
+ *             before taking it; OpenCode's as it queues a message behind the running turn
  *   steered   a userMessage of the text from a Codex conversation that was working when it was sent: Codex steers it
  *             into the running turn, and queues it where it cannot
  *   started   a userMessage of the text, then a turnStart, from a Codex conversation that was not working: Codex began
@@ -34,8 +35,8 @@
  *             Claude Code one whose message began a turn: the engine shows the message as it hands it on, and the turn of
  *             a program that has gone by then fails soon
  *   queued    a `queue` event that lists the text: the program keeps it for its next turn; or a message to an OpenCode
- *             conversation whose turn runs, with nothing against it for graceMs: OpenCode's engine queues it for the
- *             next turn
+ *             conversation whose turn runs, with nothing against it for graceMs, where the conversation gives no held
+ *             userMessage for it
  *   ran       send() ended with a turnEnd that is not an error or a stop
  *   sent      send() ended with nothing at all, not even null: a conversation that gives no receipt, taken as sent
  *   handed    a Codex conversation let go of after it showed the message (cancel)
@@ -71,8 +72,8 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
   const want = flat(text);
   const kind = String(engine || (conv && conv.engine) || '');
   const steering = kind === 'codex' && !!conv && conv.status === 'working';
-  /* An OpenCode conversation keeps a message sent while its turn runs in a queue of its own, showing nothing of it
-     until the turn that takes it begins. */
+  /* An OpenCode conversation keeps a message sent while its turn runs in a queue of its own; its engine shows it held at
+     once, and the grace answers for one that shows nothing of it until the turn that takes it begins. */
   const queuing = kind === 'opencode' && !!conv && conv.status === 'working';
   let decided = null;
   let ours = false;
