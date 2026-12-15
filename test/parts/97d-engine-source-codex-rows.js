@@ -72,6 +72,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     describeDeletion: async (ids, opts) => { asked.push(['describeDeletion', ids, opts]); return ids.map((sessionId) => ({ sessionId, what: 'Codex\'s record of it (1.5 KB)' })); },
   };
   let deleteError = null;
+  let deleteResult;
   const module_ = {
     create: () => ({
       listSessions: async () => rows,
@@ -79,7 +80,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       engineOf: (id) => engines[id] || '',
       engine: (id) => (id === 'codex' ? engine : null),
       renameSession: async () => {},
-      deleteSession: async (id) => { asked.push(['deleteSession', id]); if (deleteError) throw deleteError; },
+      deleteSession: async (id) => { asked.push(['deleteSession', id]); if (deleteError) throw deleteError; return deleteResult; },
     }),
   };
   const backend = createBackend({ load: () => module_ });
@@ -260,10 +261,15 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   /* ── deleting one removes its plan and wake-up ── */
   asked.length = 0;
+  /* Codex deletes its sub-agent with it, and says so (its engine's deleteSession). */
+  for (const s of sides) fs.writeFileSync(path.join(planDir, `${CHILD}${s}`), '{}');
+  deleteResult = { children: [CHILD] };
   eq([(await codex.runSessionAction('delete', [DONE], {})).results[0], asked.filter((a) => a[0] === 'deleteSession')],
-    [{ sessionId: DONE, outcome: 'done', reason: '' }, [['deleteSession', DONE]]], 'a delete goes to Codex');
-  eq([sides.filter((s) => fs.existsSync(path.join(planDir, `${DONE}${s}`))), sides.filter((s) => !fs.existsSync(path.join(planDir, `${ACTIVE}${s}`)))], [[], []],
-    'once Codex has deleted it, its plan, wake-up and the files beside them are deleted from the plan folder, and another conversation\'s are left');
+    [{ sessionId: DONE, outcome: 'done', reason: '', children: [CHILD] }, [['deleteSession', DONE]]], 'a delete goes to Codex, and names the sub-agents deleted with it');
+  deleteResult = undefined;
+  eq([sides.filter((s) => fs.existsSync(path.join(planDir, `${DONE}${s}`))), sides.filter((s) => fs.existsSync(path.join(planDir, `${CHILD}${s}`))),
+    sides.filter((s) => !fs.existsSync(path.join(planDir, `${ACTIVE}${s}`)))], [[], [], []],
+    'once Codex has deleted it, its plan, wake-up and the files beside them are deleted from the plan folder, its sub-agent\'s too, and another conversation\'s are left');
   eq((await claude.runSessionAction('delete', [CC], {})).results[0].outcome, 'done', 'a Claude Code conversation is deleted as before');
 
   /* ── the engine's change notices ── */
@@ -354,8 +360,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const refusedPlain = (await cx.runSessionAction('delete', [PLAIN], { temporary: true })).results[0];
     const gone = (await cx.runSessionAction('delete', [TEMP], { temporary: true })).results[0];
     const left = (id) => ['.json', '.reply.json', '.tz'].filter((x) => fs.existsSync(path.join(tempPlans, `${id}${x}`)));
-    eq([refusedPlain.outcome, gone, deleted, left(TEMP), left(CHILD), left(PLAIN), forgot], ['refused', { sessionId: TEMP, outcome: 'done', reason: '' }, [TEMP], [], [], ['.json', '.reply.json', '.tz'], [TEMP]],
-      'deleting a temporary one is refused for one that is not, and otherwise left to Codex, then its plans and its subagents\' go and this window forgets it');
+    eq([refusedPlain.outcome, gone, deleted, left(TEMP), left(CHILD), left(PLAIN), forgot], ['refused', { sessionId: TEMP, outcome: 'done', reason: '', children: [CHILD] }, [TEMP], [], [], ['.json', '.reply.json', '.tz'], [TEMP]],
+      'deleting a temporary one is refused for one that is not, and otherwise left to Codex, then its plans and its subagents\' go, the answer names them, and this window forgets it');
     supported = false;
     eq([cx.features.includes('temporary'), (await cx.runSessionAction('create', [], { where: 'tab', temporary: true })).results[0].outcome], [false, 'refused'],
       'while this window keeps no temporary conversations, the source offers none');

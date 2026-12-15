@@ -160,7 +160,14 @@ function resultsOf(answer, ids, why) {
   for (const r of Array.isArray(list) ? list : []) {
     const id = sources.get(r, 'sessionId'), outcome = sources.get(r, 'outcome');
     if (typeof id !== 'string') continue;
-    got.set(id, { sessionId: id, outcome: ['done', 'refused', 'failed'].includes(outcome) ? outcome : 'failed', reason: str(sources.get(r, 'reason'), 300) });
+    const res = { sessionId: id, outcome: ['done', 'refused', 'failed'].includes(outcome) ? outcome : 'failed', reason: str(sources.get(r, 'reason'), 300) };
+    /* The sub-agents a delete took with the conversation, at most 200. */
+    const children = sources.get(r, 'children');
+    if (res.outcome === 'done' && Array.isArray(children)) {
+      const ok = children.filter((x) => typeof x === 'string' && sources.usableId(x)).slice(0, 200);
+      if (ok.length) res.children = ok;
+    }
+    got.set(id, res);
   }
   if (!ids.length) return [...got.values()];
   return ids.map((id) => got.get(id) || { sessionId: id, outcome: 'failed', reason: why || 'the agent did not answer' });
@@ -825,7 +832,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
      once. Otherwise, until the source stops listing them, they would be drawn without a record, as if never
      archived. */
   function dropDeleted(e, results) {
-    const ids = new Set(results.filter((r) => r.outcome === 'done').map((r) => r.sessionId));
+    const ids = new Set();
+    /* With the sub-agents a source deleted with a conversation (a result's `children`). */
+    for (const r of results) if (r.outcome === 'done') for (const id of [r.sessionId, ...(Array.isArray(r.children) ? r.children : [])]) if (sources.usableId(id)) ids.add(id);
     if (!ids.size) return;
     store.forget([...ids].map((id) => [e.id, id]));
     const st = lists.get(e.id);

@@ -38,7 +38,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     own = [], caps = null } = {}) {
     const ev = new fake.EventEmitter(), close = new fake.EventEmitter(), focus = new fake.EventEmitter();
     const s = {
-      protocol: 1, id, label: id, features, sessions: list, calls: [], seen: [], pages: [], planDirPath: '', sidebar: new Set(), focused: '',
+      protocol: 1, id, label: id, features, sessions: list, calls: [], seen: [], pages: [], planDirPath: '', sidebar: new Set(), focused: '', childrenOf: {},
       planDir: () => s.planDirPath,
       listSessions: async ({ cursor, limit }) => {
         const from = cursor ? Number(cursor) : 0;
@@ -54,7 +54,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         s.calls.push([action, ids, args]);
         if (action === 'create') return { results: [{ sessionId: s.made || '', outcome: 'done' }] };
         if (action === 'delete') s.sessions = s.sessions.filter((x) => !ids.includes(x.sessionId));
-        return { results: ids.map((x) => ({ sessionId: x, outcome: 'done' })) };
+        return { results: ids.map((x) => ({ sessionId: x, outcome: 'done', ...(action === 'delete' && s.childrenOf[x] ? { children: s.childrenOf[x] } : {}) })) };
       },
       describeDeletion: async (ids) => ids.map((x) => ({ sessionId: x, what: `the file of ${x}` })),
       importSessions: async () => (typeof imported === 'function' ? imported() : imported),
@@ -568,6 +568,25 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await list.act('own:fork', ['claude-code', 'codex', 'opencode'].map((s, i) => JSON.stringify([s, ['cc', 'cx', 'oc'][i]])));
     eq([claude.calls.pop(), codex.calls.pop(), opencode.calls.pop()], [['fork', ['cc'], {}], ['fork', ['cx'], {}], ['fork', ['oc'], {}]],
       'run on rows of all three, it goes to each row\'s own source once');
+    list.dispose();
+  }
+
+  /* ── A deletion forgets the sub-agents the source deleted with the conversation ── */
+  {
+    const t = setup();
+    const codex = source('codex', [conv('a', { title: 'Old' }), conv('k', { title: 'Kid', kind: 'subagent', parentId: 'a' }), conv('z', { title: 'Other' })]);
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    list.store().archive([['codex', 'a']], true); list.store().pin([['codex', 'k'], ['codex', 'z']], true); list.store().flush();
+    await list.refresh();
+    codex.childrenOf = { a: ['k'] };
+    t.control.answer('Delete "', 'Delete');
+    await list.act('delete', ['["codex","a"]']);
+    list.store().flush();
+    const kept = list.store().keys().map((k) => k[1]);
+    eq([kept.includes('a'), kept.includes('k'), list.store().record('codex', 'z').pinned], [false, false, true],
+      "the list forgets the conversation and the sub-agent its source says went with it, and keeps another's record");
     list.dispose();
   }
 

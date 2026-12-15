@@ -745,7 +745,8 @@ function createEngineSource(agent, deps) {
       }
       if (typeof deps.forget === 'function') { try { deps.forget(id); } catch (_) { /* nothing kept */ } }
     }
-    return { sessionId: id, outcome, reason: String(r.reason || '').slice(0, 300) };
+    const children = outcome === 'done' && Array.isArray(r.children) ? r.children.map(String).filter((x) => SESSION_ID.test(x)) : [];
+    return { sessionId: id, outcome, reason: String(r.reason || '').slice(0, 300), ...(children.length ? { children } : {}) };
   }
 
   async function runOne(action, id, args) {
@@ -780,21 +781,27 @@ function createEngineSource(agent, deps) {
         if (deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in this window' };
         const snap = await listSessions({ folders: [] }).then((r) => r.sessions.find((s) => s.sessionId === id), () => null);
         if (snap && (snap.activity === 'working' || snap.activity === 'waiting')) return { sessionId: id, outcome: 'refused', reason: 'it is running in another process' };
-        try { await deps.backend.deleteSession(id); } catch (e) {
+        let r = null;
+        try { r = await deps.backend.deleteSession(id); } catch (e) {
           /* Another process holds it, or is letting go of it: the engine's words say which, and when to try again. */
           if (e && e.code === 'elsewhere') return { sessionId: id, outcome: 'refused', reason: String(e.message || 'it is open in another process').slice(0, 300) };
           throw e;
         }
         saidDeleted(id);
+        /* The sub-agents Codex deleted with it (its engine's deleteSession gives their ids), whose records go with it as
+           Codex Plus forgets them. */
+        const children = agent.engine === 'codex' && r && Array.isArray(r.children) ? r.children.map(String).filter((x) => SESSION_ID.test(x) && x !== id) : [];
         /* Its plan, wake-up and the other files beside them, which the confirmation listed: nothing else clears them. */
         if (agent.engine === 'codex') {
-          try {
-            const gone = removeThreadPlan(id, planDir());
-            if (gone.length) log(`deleted the plan files of ${id}: ${gone.join(', ')}`);
-          } catch (e) { log(`could not delete the plan files of ${id}: ${(e && e.message) || e}`); }
-          await dropPastes(id);
+          for (const x of [id, ...children]) {
+            try {
+              const gone = removeThreadPlan(x, planDir());
+              if (gone.length) log(`deleted the plan files of ${x}: ${gone.join(', ')}`);
+            } catch (e) { log(`could not delete the plan files of ${x}: ${(e && e.message) || e}`); }
+            await dropPastes(x);
+          }
         }
-        return { sessionId: id, outcome: 'done', reason: '' };
+        return { sessionId: id, outcome: 'done', reason: '', ...(children.length ? { children } : {}) };
       }
       /* Agent Tower's closeConversation() sends this only for a conversation that is not busy, or once confirmed. */
       if (action === 'close') {
