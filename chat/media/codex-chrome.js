@@ -1937,9 +1937,12 @@
       const replies = [...document.querySelectorAll('#log .msg.reply')].filter((r) => r.getClientRects().length);
       const reply = replies[replies.length - 1];
       if (reply) {
-        if (!reply.hasAttribute('tabindex')) reply.tabIndex = -1;
+        /* Codex's page takes the focus to the reply's own heading, "ChatGPT said:" (codex-messages.js), else the reply. */
+        const heading = reply.querySelector('[data-conversation-role="assistant"]');
+        const to = heading || reply;
+        if (!to.hasAttribute('tabindex')) to.tabIndex = -1;
         reply.scrollIntoView({ block: 'nearest' });
-        reply.focus({ preventScroll: true });
+        to.focus({ preventScroll: true });
         return;
       }
       if (typeof latest.ariaNotify === 'function') latest.ariaNotify(LATEST_WORDS.none);

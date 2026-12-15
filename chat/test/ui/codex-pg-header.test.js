@@ -152,7 +152,8 @@ test('a hidden heading "Latest response" before the message box takes the focus 
   assert.deepEqual(CH.LATEST_WORDS, { heading: 'Latest response', none: 'No response available' });
   assert.match(OWN, /const latest = el\('h4', 'cx-sr-only cx-latest', LATEST_WORDS\.heading\);\n\s*latest\.tabIndex = 0;/);
   assert.match(OWN, /bottom\.insertBefore\(latest, bottom\.firstChild\)/, 'first in the page\'s foot, before the banners and the message box');
-  assert.match(OWN, /reply\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(OWN, /const heading = reply\.querySelector\('\[data-conversation-role="assistant"\]'\);\n\s*const to = heading \|\| reply;/, 'the reply\'s ChatGPT said: heading, as Codex\'s');
+  assert.match(OWN, /to\.focus\(\{ preventScroll: true \}\)/);
   assert.match(OWN, /LATEST_WORDS\.none/);
   assert.match(CSS, /\.cx-sr-only \{[^}]*clip: rect\(0, 0, 0, 0\);/, 'seen by a screen reader only');
 });
