@@ -383,3 +383,12 @@ test("a Claude Code request's second answer keeps its grant where the user picks
     'the panel passes a place it knows with allowSession only');
   chat.dispose();
 });
+
+test("the places come as the Claude Code engine gives them: on the request, each with its destination", () => {
+  const allowSession = { label: 'Bash(npm test *) for this project (just you)', rules: ['Bash(npm test *)'], directories: [], destination: 'localSettings',
+    where: 'this project (just you)', file: '.claude/settings.local.json' };
+  const places = ['localSettings', 'userSettings', 'projectSettings', 'session'].map((d) => ({ destination: d, where: d, file: '', hint: '', label: d }));
+  assert.deepEqual(P.grantPlaces({ allowSession, places }), ['localSettings', 'userSettings', 'projectSettings', 'session']);
+  assert.deepEqual(P.grantPlaces({ places }), [], 'no grant to keep anywhere');
+  assert.deepEqual(P.grantPlaces({ allowSession, places: [places[3]] }), [], 'one place is no choice');
+});

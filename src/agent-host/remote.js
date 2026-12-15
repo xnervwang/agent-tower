@@ -474,7 +474,9 @@ function connectHost(options = {}) {
         const words = typeof said === 'string' && said.trim() ? { message: said } : {};
         const given = message && typeof message === 'object' ? message.input : null;
         const input = given && typeof given === 'object' && !Array.isArray(given) ? { input: plain(given) } : {};
-        c.request('respondPermission', { key: p.key, requestId, decision, ...words, ...input }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        /* Where allowSession keeps the grant, when the page chose a place (src/engines/contract.js respondPermission). */
+        const place = message && typeof message === 'object' && typeof message.destination === 'string' && message.destination ? { destination: message.destination.slice(0, 40) } : {};
+        c.request('respondPermission', { key: p.key, requestId, decision, ...words, ...input, ...place }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },
       /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */

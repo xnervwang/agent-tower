@@ -46,11 +46,11 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
       getModel: () => 'fake/model', options: () => [], commands: () => [], attachments: () => ({ images: false, files: true, selection: true }),
       setModel: async () => {}, checkBackground() {}, started: 0, start: async () => { c.started++; },
       abort() { for (const a of asks.values()) a(false); asks.clear(); },
-      respondPermission(requestId, decision) {
+      respondPermission(requestId, decision, opts) {
         const a = asks.get(requestId);
         if (!a) return false;
         asks.delete(requestId);
-        answers.push({ id, requestId, decision });
+        answers.push({ id, requestId, decision, ...(opts && typeof opts === 'object' ? { opts } : {}) });
         emit({ type: 'permissionSettled', requestId, decision });
         a(true);
         return true;

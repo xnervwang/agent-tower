@@ -582,10 +582,14 @@
     session: 'Only for this session (not saved)',
   };
   /* The places Claude Code's request lets its second answer keep the grant in, in the order Left and Right go through
-     them (`allowSession.places`, src/engines/contract.js); [] when it lets the user choose none, or only one. */
+     them (the request's `places`, each { destination, ... }, src/engines/contract.js); [] when it lets the user choose
+     none, or only one. */
   function grantPlaces(req) {
-    const g = req && typeof req === 'object' && req.allowSession && typeof req.allowSession === 'object' ? req.allowSession : null;
-    const list = g && Array.isArray(g.places) ? g.places.filter((p, i, a) => typeof p === 'string' && CLAUDE_PLACES[p] && a.indexOf(p) === i) : [];
+    const r = req && typeof req === 'object' ? req : null;
+    const g = r && r.allowSession && typeof r.allowSession === 'object' ? r.allowSession : null;
+    if (!g) return [];
+    const given = Array.isArray(r.places) ? r.places.map((p) => (p && typeof p === 'object' ? p.destination : p)) : Array.isArray(g.places) ? g.places : [];
+    const list = given.filter((p, i, a) => typeof p === 'string' && CLAUDE_PLACES[p] && a.indexOf(p) === i);
     return list.length > 1 ? list : [];
   }
   /* Where a new request's grant goes first, as on Claude Code's panel: the place last chosen (`kept`) when the request
