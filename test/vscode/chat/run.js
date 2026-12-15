@@ -149,7 +149,7 @@ function pageTime(text, near) {
 }
 
 const need = (name) => require(DEPS ? path.join(DEPS, 'node_modules', name) : name);
-const { open, until, sleep, frameWith, pickModel, helpers, focusDiffGroup, CHAT } = require('./lib/window');
+const { open, until, sleep, frameWith, pickModel, helpers, focusDiffGroup, fitZoom, CHAT } = require('./lib/window');
 const restricted = require('./lib/restricted');
 const stewarding = require('./lib/steward');
 const titleOrder = require('./lib/title-order');
@@ -216,6 +216,9 @@ function cliOf(exe) {
   };
 }
 
+/* The zoom level of this run's windows on macOS (lib/window.js fitZoom), from the first window's size. */
+const ZOOM = { level: 0 };
+
 function writeSettings(user, extra) {
   fs.mkdirSync(path.join(user, 'User'), { recursive: true });
   fs.writeFileSync(path.join(user, 'User', 'settings.json'), JSON.stringify({
@@ -227,9 +230,7 @@ function writeSettings(user, extra) {
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
     'window.menuStyle': 'custom',
-    /* macOS runners give VS Code a 1024 by 677 window, where the chat page drops its outline column. Two steps of zoom
-       out give the page about the 1440 by 900 it has on Linux. */
-    ...(process.platform === 'darwin' && process.env.CI === 'true' ? { 'window.zoomLevel': -2 } : {}),
+    ...(ZOOM.level ? { 'window.zoomLevel': ZOOM.level } : {}),
     ...extra,
   }, null, 2));
 }
@@ -407,6 +408,19 @@ async function main() {
     return { ...two, ext: ext2 };
   };
   const { setting, exec, viaUi } = helpers(call);
+  /* A macOS runner gives VS Code a smaller window than the 1440 by 900 the steps are written for, 1024 by 677, where the
+     chat page drops its outline column, and a Mac's own screen may give it another size: there the window is zoomed out
+     to the level that brings it nearest to that size, measured on the window itself, and the windows opened after it
+     take the same level. A window of that size keeps its zoom. */
+  if (process.platform === 'darwin') {
+    const at = await page.evaluate(() => [window.innerWidth, window.innerHeight]).catch(() => null);
+    ZOOM.level = at ? fitZoom(at[0], at[1]) : 0;
+    if (ZOOM.level) {
+      console.log(`  note  the window is ${at[0]} by ${at[1]}; it is zoomed to level ${ZOOM.level}`);
+      await setting('window.zoomLevel', ZOOM.level);
+      await until(async () => ((await page.evaluate(() => window.innerWidth).catch(() => 0)) > at[0] ? true : null), 15000);
+    }
+  }
   /* Clears VS Code's notice that its Agent Host did not start. On Linux with a glibc older than 2.28 the Agent Host's
      native module cannot load, and from VS Code 1.150 the notice comes after every start and reload, over the right end
      of the chat. VS Code has no setting that keeps the Agent Host from starting. notifications.clearAll would also
