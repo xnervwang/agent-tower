@@ -5774,6 +5774,12 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  /* Each part ("ctx 15%", "opus-5-5") stays whole, as Claude Code Plus keeps it, the line wrapping between the parts;
+     only one longer than the line breaks. Below the settings that hide a part, which outrank this. */
+  :where(.tl > .meta.with-figures, .figures-row) .figures :is(.fig, .dur) {
+    display: inline-block;
+    max-width: 100%;
+  }
 }
 /* Under a reply the time takes a line of its own, so neither the reply's last words nor its headings, tables and
    lists wrap around it. */
