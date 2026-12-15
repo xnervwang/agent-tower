@@ -61,3 +61,11 @@ test("OpenCode and Codex conversations keep their own menus", () => {
   assert.ok(oc.every((c) => !c.panel), 'no panel layout');
   assert.ok(C.slashItems(AGENT, PAGE, '', { agentName: 'Codex' }).every((c) => !c.panel));
 });
+
+test("Mention file from this project comes under Context after Attach file, as on Claude Code's panel, and puts an @ at the start of the box", () => {
+  const page = PAGE.concat([{ name: 'mention', description: 'Add a file from this project to your message' }]);
+  const listed = C.slashItems(AGENT, page, '', how).filter((c) => c.section === 'Context').map((c) => [c.label, c.action]);
+  assert.deepEqual(listed, [['Attach file', 'attach-file'], ['Mention file from this project', 'mention-file']]);
+  assert.deepEqual(C.slashItems(AGENT, page, 'mention', how).map((c) => c.label), ['Mention file from this project'], 'found by its name');
+  assert.match(PAGE_JS, /if \(AGENT === 'Claude Code' && caps\.files\) \{\n\s*list\.push\(\{ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',\n\s*run: \(\) => \{ input\.value = `@\$\{input\.value\}`; input\.setSelectionRange\(1, 1\); input\.focus\(\); updateMenu\(\); \} \}\);/);
+});

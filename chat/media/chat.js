@@ -8205,6 +8205,11 @@
       }
     }
     button('attach', 'Attach files or images', 'attach', attachBtn);
+    /* Claude Code's Mention file from this project: an @ at the start of the box, which opens the project's files. */
+    if (AGENT === 'Claude Code' && caps.files) {
+      list.push({ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',
+        run: () => { input.value = `@${input.value}`; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+    }
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     button('focus', view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', 'eye', focusBtn);
     /* The host's /plan, where it gives one, is Claude Code's own: it turns plan mode on and sends or shows the plan. */
