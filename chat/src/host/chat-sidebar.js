@@ -102,6 +102,8 @@ const MAX_PICKED = 50;
 const ASKS = Object.freeze(['homePlugins', 'homeFiles', 'homeIde', 'homeSound', 'homeCopy', 'homeFeedback', 'homeMcp', 'homeStatus', 'homeInit', 'homeSignIn', 'homeMcpReauth', 'codexMcpReconnect', 'homeSpeeds', 'homeSpeed']);
 /* The Learn more of Codex's Share feedback dialog: how OpenAI uses the feedback it gets. */
 const FEEDBACK_LEARN = 'https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance';
+/* The Learn more of Codex's dialog before Full access for a Cyber model: the auto-review settings, as Codex's own links. */
+const CYBER_LEARN = 'https://learn.chatgpt.com/docs/sandboxing/auto-review#configuration';
 /* How many of the conversations active last the home page lists. */
 const RECENT = 3;
 /*
@@ -165,6 +167,8 @@ const ICONS = Object.freeze({
   status: stroke('M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2-4'),
   info: stroke('M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM8 7.5v4M8 5h.1'),
   close: stroke('M4 4l8 8M12 4l-8 8'),
+  /* The round cross Codex's home page draws on a pill (media/codex-home.js CLEAR_MARK): Goal's under the pointer. */
+  clear: '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="currentColor"/><path d="M5.9 5.9l4.2 4.2M10.1 5.9l-4.2 4.2" fill="none" stroke-width="1.4" stroke-linecap="round" style="stroke: var(--vscode-input-background)"/></svg>',
   plus: stroke('M8 4v8M4 8h8'),
   check: stroke('M3.5 8.5l3 3 6-7'),
   chevron: stroke('M6 4l4 4-4 4'),
@@ -385,7 +389,7 @@ body.vscode-light .home-effort-persistent:not(.current), body.vscode-high-contra
 <body><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
 <div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button></div>
 <div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}</div>
-<form id="home"><div id="homeChips" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" aria-label="${esc(CLEAR_GOAL)}" hidden><span class="home-goal-icon" aria-hidden="true">${ICONS.target}</span><span class="home-goal-x" aria-hidden="true">${ICONS.close}</span><span class="home-goal-word">${esc(GOAL_WORD)}</span></button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
+<form id="home"><div id="homeChips" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" aria-label="${esc(CLEAR_GOAL)}" hidden><span class="home-goal-icon" aria-hidden="true">${ICONS.target}</span><span class="home-goal-x" aria-hidden="true">${ICONS.clear}</span><span class="home-goal-word">${esc(GOAL_WORD)}</span></button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
 <div id="homePop" class="home-pop" role="menu" hidden></div>
 ${embeddedScripts().map((code) => `<script nonce="${nonce}">${code}</script>`).join('')}
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
@@ -575,8 +579,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         const run = m.id === 'shortcuts' ? ['workbench.action.openGlobalKeybindings', brand.prefix.split('.')[0]] : m.id === 'settings' ? [`${brand.prefix}.openCodexSettings`] : null;
         if (run) Promise.resolve(vscode.commands.executeCommand(...run)).catch((e) => log(`the home page's settings: ${(e && e.message) || e}`));
       } else if (m.type === 'homeLearn' && homeInfo && vscode.env && vscode.Uri) {
-        /* The approval mode menu's Learn more, or the Share feedback dialog's. */
-        const url = m.what === 'feedback' ? FEEDBACK_LEARN : homeInfo.learn;
+        /* The approval mode menu's Learn more, the Share feedback dialog's, or that of Full access for a Cyber model. */
+        const url = m.what === 'feedback' ? FEEDBACK_LEARN : m.what === 'fullAccessCyber' ? CYBER_LEARN : homeInfo.learn;
         if (/^https:\/\/\S+$/.test(url || '')) Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url))).catch((e) => log(`opening ${url}: ${(e && e.message) || e}`));
       }
     });

@@ -91,3 +91,9 @@ test('the page draws its Chats with that function, again when the home page beco
   assert.match(html, /if \(r\.mark\) \{ w\.className = 'home-time home-mark ' \+ r\.mark;/);
   assert.match(html, /\.home-mark\.running \{[^}]*animation: home-turn/);
 });
+
+test('Goal\'s cross in the home toolbar is the round one Codex\'s home page draws, so the page has nothing to change in it', () => {
+  const HOME = require('../../media/codex-home.js');
+  const x = (markup.match(/<span class="home-goal-x" aria-hidden="true">([\s\S]*?)<\/span>/) || [])[1];
+  assert.equal(x, HOME.CLEAR_MARK);
+});

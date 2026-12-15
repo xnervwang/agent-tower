@@ -163,10 +163,12 @@ test('the home page\'s Feedback, MCP, Status and Init go to the host, Init with 
   say({ type: 'homeFeedback', classification: 'bug', reason: 'r', includeLogs: false, extra: 'dropped' });
   say({ type: 'homeInit', model: 'codex/gpt-5.5', effort: 'high', mode: 'ask', ide: true, files: ['/w/a.txt', 'relative.txt'], goal: true });
   say({ type: 'homeLearn', what: 'feedback' });
+  say({ type: 'homeLearn', what: 'fullAccessCyber' });
   await settle();
   assert.deepEqual(asked, [{ type: 'homeStatus' }, { type: 'homeMcp', seq: 3 }, { type: 'homeFeedback', open: true }, { type: 'homeFeedback', classification: 'bug', reason: 'r', includeLogs: false },
     { type: 'homeInit', mode: 'ask', goal: true, files: ['/w/a.txt'], model: 'codex/gpt-5.5', effort: 'high', ide: true }]);
   assert.ok(posts.some((m) => m.type === 'homeStatus'), 'the answer goes back to the page');
   assert.ok(posts.some((m) => m.opened === 'https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance'), 'the dialog\'s Learn more');
+  assert.ok(posts.some((m) => m.opened === 'https://learn.chatgpt.com/docs/sandboxing/auto-review#configuration'), 'Learn more of Full access for a Cyber model');
   s.dispose();
 });

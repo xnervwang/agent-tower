@@ -3541,7 +3541,10 @@
   function fillPlan(entry, item) {
     stampIn(entry.time, item);
     const h = O.planHead(item);
+    /* The classes Codex's page puts on the card (codex-timeline.js paintPlan, its fold among them) stay on it. */
+    const own = [...entry.el.classList].filter((c) => c.startsWith('cx-'));
     entry.el.className = `plan-card tl state-${item.state}`;
+    if (own.length) entry.el.classList.add(...own);
     /* A Claude Code page names the plan as the Claude Code panel's new look does: Claude's plan, then the plan's own
        title, its first heading without a leading "Plan:". */
     const heading = AGENT === 'Claude Code' && NEW_LOOK ? (/^\s*#{1,6}\s+(.+)$/m.exec(item.text || '') || [])[1] : '';
@@ -4436,6 +4439,23 @@
         const outRow = toolRow('tool-out', 'OUT');
         entry.inBox = inRow.row;
         entry.inPre = inRow.pre;
+        /* Copy command at the top right of the line a Codex command's card ran, `$ <command>`, while the pointer is
+           over it, as on Codex's Shell card: the command as the line shows it. */
+        entry.inCopy = el('button', 'in-copy');
+        entry.inCopy.type = 'button';
+        entry.inCopy.title = 'Copy command';
+        entry.inCopy.setAttribute('aria-label', 'Copy command');
+        entry.inCopy.append(icon('copy'));
+        entry.inCopy.hidden = true;
+        entry.inCopy.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const line = typeof entry.inputText === 'string' && entry.inputText.startsWith('$ ') ? entry.inputText.slice(2) : P.commandOf(entry.item && entry.item.input);
+          if (!line) return;
+          api.postMessage({ type: 'copy', text: line });
+          entry.inCopy.replaceChildren(icon('check'));
+          setTimeout(() => entry.inCopy.replaceChildren(icon('copy')), 1500);
+        });
+        entry.inBox.append(entry.inCopy);
         entry.outBox = outRow.row;
         entry.outPre = outRow.pre;
         /* A long command output folds its middle behind a button, with its last lines after it. */
@@ -4901,7 +4921,7 @@
     let found = null;
     for (const e of nodes.values()) {
       const it = e.item;
-      if (!it || (it.kind !== 'tool' && it.kind !== 'subagent')) continue;
+      if (!it || (it.kind !== 'tool' && it.kind !== 'subagent') || it.said === 'message') continue;
       if (toolId ? it.toolId === toolId : (it.child && it.child.title === title) || (it.kind === 'subagent' && it.title === title)
         || ((it.prompt != null || SUBAGENT_CALL.test(it.name || '')) && it.summary === title)) found = e;
     }
@@ -5175,6 +5195,7 @@
         if (reviewed && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
+        if (entry.inCopy) entry.inCopy.hidden = AGENT !== 'Codex' || !entry.copyCmd || entry.copyCmd.hidden;
         if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT);
         if (item.name === 'WebSearch' && AGENT === 'Claude Code') paintHits(entry, item);
         if (entry.artifactAct) {
@@ -6567,6 +6588,21 @@
     arm = setTimeout(() => { if (landing === stop) document.addEventListener('keydown', stop, true); }, 0);
     timer = setTimeout(tick, LAND_MS);
   }
+  /* The keyboard's focus in the message box, as Focus the Message Box asks. VS Code gives the page the focus only after
+     it has brought the tab forward, and a page that has not got it yet cannot take it: then the box takes it once the
+     page has it, if that comes within BOX_FOCUS_MS and nothing on the page has the focus by then. */
+  const BOX_FOCUS_MS = 3000;
+  let boxFocusUntil = 0;
+  function focusBox() {
+    input.focus();
+    boxFocusUntil = document.hasFocus() && document.activeElement === input ? 0 : performance.now() + BOX_FOCUS_MS;
+  }
+  window.addEventListener('focus', () => {
+    const due = boxFocusUntil && performance.now() <= boxFocusUntil;
+    boxFocusUntil = 0;
+    const at = document.activeElement;
+    if (due && (!at || at === document.body || at === document.documentElement)) input.focus();
+  });
   /* The user's message before (`dir` -1) or after (1) the one at the top of the log; before the first is the first,
      and after the last is the last, as both Plus extensions' , and . and rail arrows stop there, or the end when
      `toEnd`, as Claude Code's Next Prompt command scrolls there. The staged rows all come before those in the log, so
@@ -8714,6 +8750,8 @@
       sel.replaceChildren(...values.map((v) => {
         const opt = option(v.value, v.name || v.value);
         if (v.description) opt.title = v.description;
+        /* A mode Codex's requirements or config.toml keep from being picked is one Shift+Tab passes over. */
+        if (id === 'mode' && typeof v.disabledBy === 'string' && v.disabledBy) opt.disabled = true;
         return opt;
       }));
       /* Setting a value the list does not hold leaves the select empty, and a select sized to its text then has no
@@ -9836,6 +9874,14 @@
         return;
       }
     }
+    /* Backspace with the caret at the start of a Codex conversation's box turns plan mode off, as Codex's composer
+       does: through the page's plan switch. */
+    if (AGENT === 'Codex' && e.key === 'Backspace' && !composing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
+      && input.selectionStart === 0 && input.selectionEnd === 0 && !planBtn.hidden && T.planOn(lastOptions)) {
+      e.preventDefault();
+      planBtn.click();
+      return;
+    }
     /* Tab takes Claude Code's prompt suggestion into the empty box. */
     if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length) && P.takesSuggestion(input.value, suggestion)) {
       e.preventDefault();
@@ -10545,7 +10591,7 @@
     } else if (m.type === 'draftText') {
       api.postMessage({ type: 'draftText', id: m.id, text: input.value });
     } else if (m.type === 'focus') {
-      input.focus();
+      focusBox();
     } else if (m.type === 'step') {
       stepTo(m.dir < 0 ? -1 : 1, true);
     } else if (m.type === 'focusLast') {

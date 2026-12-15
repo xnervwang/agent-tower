@@ -54,3 +54,23 @@ test('Shift+Tab moves the permission mode on to the next one, round to the first
   assert.match(PAGE, /const next = sel && !sel\.hidden && !sel\.disabled \? C\.nextMode\(\[\.\.\.sel\.options\]\.filter\(\(o\) => !o\.disabled\)\.map\(\(o\) => o\.value\), sel\.value\) : null;/);
   assert.match(PAGE, /sel\.value = next;\n\s*sel\.dispatchEvent\(new Event\('change'\)\);/, 'as if picked in the pill');
 });
+
+test('a mode the requirements or config.toml keep from being picked (its disabledBy) is a disabled option, which Shift+Tab passes over', () => {
+  assert.match(PAGE, /const opt = option\(v\.value, v\.name \|\| v\.value\);\n\s*if \(v\.description\) opt\.title = v\.description;\n\s*\/\*[^*]*\*\/\n\s*if \(id === 'mode' && typeof v\.disabledBy === 'string' && v\.disabledBy\) opt\.disabled = true;/);
+  const sel = { options: [{ value: 'read-only' }, { value: 'auto', disabled: true }, { value: 'full-access' }], value: 'read-only' };
+  assert.equal(C.nextMode(sel.options.filter((o) => !o.disabled).map((o) => o.value), sel.value), 'full-access');
+});
+
+test("Backspace with the caret at the start of a Codex conversation's box turns plan mode off, as Codex's composer does", () => {
+  assert.match(PAGE, /if \(AGENT === 'Codex' && e\.key === 'Backspace' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey\n\s*&& input\.selectionStart === 0 && input\.selectionEnd === 0 && !planBtn\.hidden && T\.planOn\(lastOptions\)\) \{\n\s*e\.preventDefault\(\);\n\s*planBtn\.click\(\);\n\s*return;\n\s*\}/);
+  const at = PAGE.indexOf("if (AGENT === 'Codex' && e.key === 'Backspace'");
+  assert.ok(at > PAGE.indexOf("input.addEventListener('keydown', (e) => {"), 'in the box\'s own keys');
+});
+
+test("Focus the Message Box puts the focus in the box once the page has it, when VS Code gives the page the focus after the message", () => {
+  assert.match(PAGE, /\} else if \(m\.type === 'focus'\) \{\n\s*focusBox\(\);/);
+  assert.match(PAGE, /function focusBox\(\) \{\n\s*input\.focus\(\);\n\s*boxFocusUntil = document\.hasFocus\(\) && document\.activeElement === input \? 0 : performance\.now\(\) \+ BOX_FOCUS_MS;\n\s*\}/);
+  assert.match(PAGE, /window\.addEventListener\('focus', \(\) => \{\n\s*const due = boxFocusUntil && performance\.now\(\) <= boxFocusUntil;\n\s*boxFocusUntil = 0;\n\s*const at = document\.activeElement;\n\s*if \(due && \(!at \|\| at === document\.body \|\| at === document\.documentElement\)\) input\.focus\(\);\n\s*\}\);/,
+    'only within the time, once, and not when something on the page has taken the focus');
+  assert.match(PAGE, /const BOX_FOCUS_MS = 3000;/);
+});

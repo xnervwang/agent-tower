@@ -944,9 +944,12 @@ function endTurn(s, ev, at) {
   if (s.sending && s.sending.length) s = { ...s, sending: [] };
   if (ev.reason === 'error') {
     /* Codex's page tells of its usage limit as information, not as an error. `turnError`: an error's notice has Copy
-       error, Try again and Show Logs drawn under it, as the Claude Code panel does. */
+       error, Try again and Show Logs drawn under it, as the Claude Code panel does. A failure because the server was
+       busy (the error's `busy`, which Codex's engine sets) is of kind serverBusy, under which Codex's page offers Retry. */
     const limit = !!ev.error && ev.error.kind === 'usageLimit';
-    s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine), ...(limit ? { errorKind: 'usageLimit' } : { turnError: true }) }).s;
+    const busy = !limit && !!ev.error && ev.error.busy === true;
+    s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
+      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : {}) }) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
@@ -1111,17 +1114,26 @@ function childView(c) {
     since: c.since || 0, ended: c.ended || 0, events: c.events || [] };
 }
 
+/* The states a subagent can be told to be in; all but running are ends. Codex's are interrupted, and unavailable for one
+   it could not find. */
+const CHILD_STATES = Object.freeze(['running', 'done', 'stopped', 'failed', 'interrupted', 'unavailable']);
 function onSubagent(s, ev, at) {
   const childId = typeof ev.childId === 'string' ? ev.childId : '';
   if (!childId) return s;
   const before = s.children[childId] || { childId, title: '', status: 'running', error: '', toolId: '', host: null, entries: [], dropped: 0, last: '', since: at };
+  /* A message a Codex sub-agent sent (`sent`) is a line of its own, Sent message to <its name>, and leaves the
+     sub-agent as it was. */
+  if (ev.sent === true) {
+    const title = typeof ev.title === 'string' && ev.title ? ev.title : before.title;
+    return { ...append(s, { kind: 'subagent', turn: s.turn ? s.turn.id : null, at, childId, title: String(title || ''), said: 'message' }).s, lastAt: at };
+  }
   /* A step of its own (`event`) leaves a subagent that has ended as it ended: Claude Code sends the last steps of a
      subagent it stopped after its end. */
   const late = !!ev.event && before.status !== 'running';
   let c = {
     ...before,
     title: typeof ev.title === 'string' && ev.title ? ev.title : before.title,
-    status: !late && ['running', 'done', 'stopped', 'failed'].includes(ev.status) ? ev.status : before.status,
+    status: !late && CHILD_STATES.includes(ev.status) ? ev.status : before.status,
     error: typeof ev.error === 'string' ? ev.error : before.error,
   };
   c.ended = c.status === 'running' ? 0 : before.ended || at;

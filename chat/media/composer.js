@@ -832,6 +832,8 @@
     for (const it of Array.isArray(items) ? items : []) {
       const id = subagentOwner(it);
       if (!id) continue;
+      /* A message a sub-agent sent (`said` 'message') names one already listed, and lists none of its own. */
+      if (it.kind === 'subagent' && it.said === 'message' && !by.has(id)) continue;
       /* The card that shows its progress has its status; a row it made has only its name. */
       const card = it.kind === 'subagent' ? it : it.kind === 'tool' && it.child && it.child.childId === id ? it.child : null;
       const named = card || it.subagent || null;

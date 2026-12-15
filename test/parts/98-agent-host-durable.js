@@ -435,6 +435,8 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       const redrawn = await until(() => resets.find((r) => r.id === c.id), 20000);
       eq(!!redrawn && started.length >= 2, true, 'a second host starts and the window reads the conversation again');
       const again = redrawn ? await until(() => nowOf(redrawn).find((e) => e.type === 'permission'), 10000) : null;
+      /* The conversation's status comes in a snapshot of its own after the events read again. */
+      if (again) await until(() => c.status === 'waiting', 10000);
       eq([again && again.requestId, redrawn && !nowOf(redrawn).some((e) => e.type === 'permissionSettled'), c.status], [perm && perm.requestId, true, 'waiting'],
         'the request is open again with its id: the turn was told again from its start');
       eq(c.respondPermission(perm.requestId, 'allowOnce'), true, 'and the window answers it there');
