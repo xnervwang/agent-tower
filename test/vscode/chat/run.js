@@ -2197,7 +2197,7 @@ async function main() {
             const answeredGap = await logGap();
             check(answeredGap < 2, 'once the question is answered, the log is at its end and shows the reply', { answeredGap });
             await shot('12b-answered', { features: ['question answered'],
-              expect: 'The answered question appears once in the log, with no question tool row above it: its time on a line of its own (a start and an end time) with the figures after it, then "Question" in the text\'s own weight and, at the right end of that line, a small grey "Answered" with a down chevron; under that a box on a slightly lighter fill, without a frame, holding the question about red or blue, Blue\'s choice with a filled blue round button and not in bold, and a small "Show all options" with a down chevron inside the box; no answer buttons; below it the reply "Blue" (or "blue"), its time and the figures at the right of the line under it.',
+              expect: 'The answered question appears once in the log, with no question tool row above it: its time on a line of its own (a start and an end time) with the figures after it, then "Question" in the text\'s own weight and, at the right end of that line, a small grey "Answered" with a down chevron; under that a box on a slightly lighter fill, without a frame, holding the question about red or blue and both choices, Red faded with an empty round button and Blue with a filled blue one, neither in bold (with only one choice left out every choice shows, so there is no "Show all options"); no answer buttons; below it the reply "Blue" (or "blue"), its time and the figures at the right of the line under it.',
               part: '#workbench\\.parts\\.editor' });
           }
 
@@ -2486,7 +2486,7 @@ async function main() {
             await shot('20-esc-stopped', { features: ['Esc stops'],
               expect: real
                 ? 'The shell row for "sleep 45" ends in an error OpenCode gave it (a red dot; opened, its OUT says the command was interrupted by the user); after its answered permission row (allowed once), a "Stopped." notice and the figures on a line of their own; the square stop button under the message box is back to the send arrow.'
-                : 'The shell row for "sleep 45" ends with the word "Stopped" in a faded row; after it a "Stopped." notice and the figures on a line of their own; the square stop button under the message box is back to the send arrow.',
+                : 'The shell row for "sleep 45" ends with the word "Stopped" in a faded row and is open on its box, "$ sleep 45" with nothing under it; after it a "Stopped." notice and the figures on a line of their own; the square stop button under the message box is back to the send arrow.',
               part: '#workbench\\.parts\\.editor' });
 
             // 3t. The info box.
