@@ -61,7 +61,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * table), view (true to show the panel), now(), procsOf(sourceId, sessionId) (optional: the processes the session list
  * has for a conversation, src/session-list.js sessionOf, each with its `where`), workOf(sourceId, sessionId) (optional:
  * the background work its engine follows, as the session list has it, undefined when its source does not list it),
- * archivedOf(sourceId, sessionId) (optional: whether the session list has it archived); test seams: hostEngines (in place of
+ * archivedOf(sourceId, sessionId) (optional: whether the session list has it archived), createdOf(sourceId, sessionId)
+ * (optional: when it started, as the session list has it, 0 when not known); test seams: hostEngines (in place of
  * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow), onEvent(fn) (in place of window-events.js
  * onEvent).
  */
@@ -86,6 +87,9 @@ function create(deps) {
 
   const archivedOf = (sourceId, sessionId) => {
     try { return typeof deps.archivedOf === 'function' && deps.archivedOf(sourceId, sessionId) === true; } catch (_) { return false; }
+  };
+  const createdOf = (sourceId, sessionId) => {
+    try { const v = typeof deps.createdOf === 'function' ? Number(deps.createdOf(sourceId, sessionId)) : 0; return v > 0 ? v : 0; } catch (_) { return 0; }
   };
   const workOf = (sourceId, sessionId) => {
     try { const w = typeof deps.workOf === 'function' ? deps.workOf(sourceId, sessionId) : undefined; return Array.isArray(w) ? w : undefined; } catch (_) { return undefined; }
@@ -124,6 +128,8 @@ function create(deps) {
         /* When its latest turn ended, as the windows report its source's lastReplyAt, for a turn that ran between two passes
            (notices.js). */
         endedAt: Math.max(Number(had.endedAt) || 0, Number(it && it.lastReplyAt) || 0),
+        /* When it started, which "New conversations" goes by (service.js syncSwitches). */
+        createdAt: had.createdAt || createdOf(sourceId, sessionId),
         plan, open: here || shownElsewhere || alive || !!(it && it.here) || had.open === true, here: here || had.here === true,
         supervises: (c && c.supervises === true) || had.supervises === true,
         procs: had.procs || procsOf(sourceId, sessionId),
