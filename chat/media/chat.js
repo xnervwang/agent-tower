@@ -674,6 +674,9 @@
     if (active && typeof active.closest === 'function' && active.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return 0;
     return e.key === ',' ? -1 : 1;
   }
+  /* The turn a row belongs to, for the card that takes a turn's place once one of its rows could not be drawn: its
+     turn's id, or the row's own id for a row in no turn. */
+  const turnKey = (item) => (item && item.turn != null && item.turn !== '' ? `turn:${item.turn}` : `row:${item ? item.id : ''}`);
   /* Whether `e` is Ctrl+O, the key that opens or closes every thinking row on the Claude Code panel's new look: Ctrl
      alone on every system, as there, and not while the focus is in a text field. */
   function thoughtsKey(e, active) {
@@ -1284,7 +1287,7 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
     thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, partCut, takesSuggestion, focusArg, turnMessage };
 }));
 
@@ -1892,11 +1895,17 @@
     const open = streaming(e) && P.openFence(e.text);
     filesSeen = e.paths = new Set();
     linksSeen = e.links = new Set();
-    /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. */
-    if (e.item && e.item.quiet === true) { e.body.textContent = e.text; e.body.classList.add('plain'); }
-    else { e.body.classList.remove('plain'); renderMarkdown(e.body, e.text, open); }
-    filesSeen = null;
-    linksSeen = null;
+    try {
+      /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. */
+      if (e.item && e.item.quiet === true) { e.body.textContent = e.text; e.body.classList.add('plain'); }
+      else { e.body.classList.remove('plain'); renderMarkdown(e.body, e.text, open); }
+    } catch (err) {
+      turnBroke(e.item, err);
+      return;
+    } finally {
+      filesSeen = null;
+      linksSeen = null;
+    }
     e.rendered = e.text;
     if (open) plainOpen.add(e); else plainOpen.delete(e);
     if (e.plan) repaintPlanMarks(e);
@@ -5164,17 +5173,91 @@
 
   function upsert(item) {
     let entry = nodes.get(item.id);
-    if (!entry) {
-      entry = create(item);
-      nodes.set(item.id, entry);
-      ordered.push(entry);
-      if (item.kind === 'user') userEntries.push(entry);
-      /* A row of the agent's own or an aside after the reply (a turn's diff, a hook) leaves the reply its figures. */
-      else if (item.kind !== 'figures' && item.kind !== 'other' && item.kind !== 'aside') turnLast.set(item.turn, entry);
-      if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);
+    try {
+      if (!entry) {
+        entry = create(item);
+        nodes.set(item.id, entry);
+        ordered.push(entry);
+        if (item.kind === 'user') userEntries.push(entry);
+        /* A row of the agent's own or an aside after the reply (a turn's diff, a hook) leaves the reply its figures. */
+        else if (item.kind !== 'figures' && item.kind !== 'other' && item.kind !== 'aside') turnLast.set(item.turn, entry);
+        if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);
+      }
+      fill(entry, item);
+    } catch (err) {
+      turnBroke(item, err);
+      return;
     }
-    fill(entry, item);
+    if (brokenTurns.has(P.turnKey(item))) hideTurn(P.turnKey(item));
     if (thinking.size) paintThinking(item.at);
+  }
+
+  /* ---------- a turn that could not be drawn ---------- */
+
+  /* The turns one of whose rows threw while it was drawn, by P.turnKey, with the items of the rows that threw. A card
+     takes such a turn's place, as on Codex's own page, until Try again draws those rows anew; the turn's rows still
+     get their updates meanwhile, hidden. */
+  const brokenTurns = new Map();
+  function turnBroke(item, err) {
+    const key = P.turnKey(item);
+    let broken = brokenTurns.get(key);
+    if (!broken) {
+      try { console.error(err); } catch (_) { /* no console */ }
+      const card = el('div', 'turn-broken');
+      card.setAttribute('role', 'alert');
+      const again = el('button', 'error-act turn-broken-again', 'Try again');
+      again.type = 'button';
+      again.addEventListener('click', () => retryTurn(key));
+      card.append(el('span', 'turn-broken-words', "This turn couldn't render"), again);
+      broken = { card, failed: new Map() };
+      brokenTurns.set(key, broken);
+    }
+    if (item) broken.failed.set(item.id, item);
+    hideTurn(key);
+  }
+  /* The rows of a broken turn hidden, and its card before the first of them. */
+  function hideTurn(key) {
+    const broken = brokenTurns.get(key);
+    const rows = ordered.filter((e) => e.item && P.turnKey(e.item) === key);
+    for (const e of rows) e.el.classList.add('turn-hidden');
+    const first = rows.find((e) => e.el.parentNode);
+    if (first) first.el.before(broken.card);
+    else if (!broken.card.parentNode) (resetting ? staged : log).appendChild(broken.card);
+  }
+  function retryTurn(key) {
+    const broken = brokenTurns.get(key);
+    if (!broken) return;
+    brokenTurns.delete(key);
+    broken.card.remove();
+    for (const e of ordered) if (e.item && P.turnKey(e.item) === key) e.el.classList.remove('turn-hidden');
+    for (const item of broken.failed.values()) redrawRow(item);
+    for (const e of ordered) if (e.item && P.turnKey(e.item) === key && e.text != null) scheduleRender(e);
+  }
+  /* A row that threw while it was drawn, drawn anew from `item` in its place among the rows. */
+  function redrawRow(item) {
+    const old = nodes.get(item.id);
+    let place = null;
+    let index = -1;
+    let userAt = -1;
+    if (old) {
+      place = old.el && old.el.parentNode ? { parent: old.el.parentNode, next: old.el.nextSibling } : null;
+      index = ordered.indexOf(old);
+      userAt = userEntries.indexOf(old);
+      if (old.el) old.el.remove();
+      nodes.delete(item.id);
+      if (index >= 0) ordered.splice(index, 1);
+      if (userAt >= 0) userEntries.splice(userAt, 1);
+      if (turnLast.get(item.turn) === old) turnLast.delete(item.turn);
+      toRender.delete(old);
+      plainOpen.delete(old);
+      thinking.delete(old);
+    }
+    upsert(item);
+    const now = nodes.get(item.id);
+    if (!now || now === old) return;
+    if (index >= 0) { ordered.splice(ordered.indexOf(now), 1); ordered.splice(index, 0, now); }
+    if (userAt >= 0) { userEntries.splice(userEntries.indexOf(now), 1); userEntries.splice(userAt, 0, now); }
+    if (place && now.el.parentNode) place.parent.insertBefore(now.el, place.next);
   }
 
   /* ---------- links to other conversations ---------- */

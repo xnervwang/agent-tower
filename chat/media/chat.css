@@ -6517,3 +6517,18 @@ body.vscode-high-contrast .page-ask {
 .error-act:hover {
   background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
 }
+
+/* A turn one of whose rows could not be drawn: one card in its place, as on Codex's own page, with Try again. */
+.turn-hidden {
+  display: none !important;
+}
+.turn-broken {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 6px;
+  color: var(--vscode-descriptionForeground);
+}

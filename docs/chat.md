@@ -52,6 +52,7 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - When Claude Code suggests a rule for a permission request, the second answer names it, for example `Allow npm test * in this project (just you)`.
 - In Focus view, a turn whose tool calls are hidden shows one line with the number of calls and failures, the latest call and how long it ran. Click the line to show the turn's rows.
 - `,` and `.` go to your previous and next message while no text field has the focus. They stop at your last message, and they do nothing while `agentTower.chat.conversationNavigation` is off.
+- If the page can't draw a turn, the turn shows `This turn couldn't render` in its place. Select **Try again** to draw it again. The other turns are drawn as usual.
 - Up and Down in an empty message box bring back the messages you sent in the conversation. Change one and it goes as a new message.
 - Shift+Tab in the message box moves the permission mode on to the next one.
 - Ctrl+F (Cmd+F on macOS) in a chat tab finds words in the conversation.
