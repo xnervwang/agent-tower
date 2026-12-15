@@ -59,6 +59,7 @@ const { createConnection, METHOD_NOT_FOUND, TIMED_OUT, NO_ANSWER } = require('./
 const mapper = require('./mapper');
 const quietWrites = require('./quiet-writes');
 const times = require('./times');
+const { createUserTimes } = require('./user-times');
 const { notTyped } = require('../notices');
 const { stopSession } = require('../host/agent-stop');
 
@@ -242,6 +243,7 @@ function bedrockHelp(major) {
  *   exitWaitMs     overrides EXIT_WAIT_MS
  *   spawn          what starts `opencode acp`, in place of child_process.spawn (the conversation host's runners)
  *   baseEnv()      the environment OpenCode starts from, in place of the extension host's own
+ *   openDatabase(file)  opens OpenCode's database read only, in place of node:sqlite (user-times.js)
  *   findOpenCode, startAcp, execFile, isAlive(pid)   test seams
  */
 function createOpenCode(opts = {}) {
@@ -1745,6 +1747,30 @@ function createOpenCode(opts = {}) {
   /* What session/list returned at the last listing, by the folder asked for ('' for all), for a listing that starts no
      OpenCode (listSessions). */
   const listed = new Map();
+  /* When the user last wrote in a listed conversation, from OpenCode's database, which a conversation not opened here
+     has no other way to say; one opened here keeps the later of the two. */
+  const userTimes = createUserTimes({ log, open: opts.openDatabase });
+  /* OpenCode 2's database, found once for each OpenCode in use: { key, file }, '' when there is none. */
+  let dbOf = { key: null, file: '' };
+  async function databaseFile() {
+    let found;
+    try { found = foundNow(); } catch (_) { return ''; }
+    const key = `${found.path}\0${(found.version && found.version.text) || ''}`;
+    if (dbOf.key === key) return dbOf.file;
+    let file = '';
+    if (((found.version && found.version.major) || 1) >= 2) { try { file = (await api.dataPaths()).db || ''; } catch (_) { file = ''; } }
+    dbOf = { key, file };
+    return file;
+  }
+  async function withUserTimes(rows, sessions) {
+    if (!rows.length) return rows;
+    const file = await databaseFile();
+    if (!file) return rows;
+    const updated = new Map(sessions.map((x) => [x.sessionId, String(x.updatedAt || '')]));
+    const at = userTimes.read(file, rows.map((r) => ({ id: r.id, updatedAt: updated.get(r.id) || '' })));
+    for (const r of rows) if (at.get(r.id) > r.lastUserAt) r.lastUserAt = at.get(r.id);
+    return rows;
+  }
   /* The rows of `sessions` (session/list's) and of the conversations open here in folder `cwd` (any when ''). */
   function rowsOf(sessions, cwd) {
     const seen = new Set();
@@ -1888,7 +1914,8 @@ function createOpenCode(opts = {}) {
     async listSessions({ cwd, limit = 200, background = false } = {}) {
       if (background === true && !(proc && !proc.conn.closed)) {
         noteKinds([]);
-        return newestRoots(rowsOf(listed.get(cwd || '') || [], cwd), limit);
+        const kept = listed.get(cwd || '') || [];
+        return withUserTimes(newestRoots(rowsOf(kept, cwd), limit), kept);
       }
       const p = await ensure();
       if (background !== true) armIdle();
@@ -1918,7 +1945,7 @@ function createOpenCode(opts = {}) {
       noteKinds([]);
       const unknown = rows.filter((r) => !parents.has(r.id)).map((r) => r.id);
       if (unknown.length && ((p.found.version && p.found.version.major) || 1) >= 2) await lookUpParents(p, unknown);
-      return newestRoots(rows, limit);
+      return withUserTimes(newestRoots(rows, limit), sessions);
     },
 
     /* Whether OpenCode runs this session for a subagent of another one, as far as this window has learned. */
@@ -2287,6 +2314,7 @@ function createOpenCode(opts = {}) {
       if (idleTimer) clearTimeout(idleTimer);
       if (restartTimer) clearTimeout(restartTimer);
       changed.clear();
+      userTimes.close();
       const p = proc;
       proc = null;
       settleRestart(Promise.resolve());
