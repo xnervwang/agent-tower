@@ -98,6 +98,39 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       `${name}: a link to a conversation whose agent goes on in the host opens it here at once, asking no other window and saying nothing`);
     h.close();
   }
+  /* ── This window's own entry still listing the tab it closed a moment ago, or a stale reading of the entries, is no
+     reason to ask the other windows first; another window that shows it is ── */
+  {
+    const windowEntries = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js'));
+    const { ownDomain } = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
+    const h = withHost(row('opencode', OC, 'working'), {}, { viewOptions: { ...viewOptions, openWaitMs: 300 } });
+    const planDir = tmp('alive-entries');
+    const entry = (pid, sessions) => windowEntries.publisher(planDir, () => ({ name: 'w', sessions }), { pid, domain: ownDomain() })();
+    const revealed = [], here = [];
+    const asked = () => { try { return fs.readdirSync(path.join(h.b.home, 'open')); } catch (_) { return []; } };
+    /* This window's entry lists the conversation while its tab is open, and the core reads the entries then. */
+    entry(process.pid, [OC]);
+    h.b.api.registerSource({ protocol: 1, id: 'opencode', label: 'OpenCode', features: ['openHere'], planDir: () => planDir, listConversations: async () => [],
+      reveal: async (x) => { revealed.push(x); return false; }, openHere: async (x) => { here.push(x); return true; } });
+    await wait(60);
+    /* Its tab closes, and the entry says so at once. */
+    entry(process.pid, []);
+    let at = Date.now();
+    await h.b.control.state.handlers['agentTower.openConversation']({ sourceId: 'opencode', sessionId: OC, title: 'Alive', cwd: '/w' });
+    eq([here, asked(), Date.now() - at < 250], [[OC], [], true],
+      'a link right after this window closed its tab opens it here at once, though the entries the core read a moment before still list that tab');
+    entry(process.pid, [OC]);
+    here.length = 0;
+    at = Date.now();
+    await h.b.control.state.handlers['agentTower.openConversation']({ sourceId: 'opencode', sessionId: OC, title: 'Alive', cwd: '/w' });
+    eq([here, asked(), Date.now() - at < 250], [[OC], [], true], "and this window's own entry listing it does not count: its tabs are looked at as they are now");
+    entry(process.ppid, [OC]);
+    here.length = 0;
+    await h.b.control.state.handlers['agentTower.openConversation']({ sourceId: 'opencode', sessionId: OC, title: 'Alive', cwd: '/w' });
+    for (let i = 0; i < 50 && !here.length; i++) await wait(20);
+    eq(asked().length > 0, true, 'one another window shows is asked of that window first');
+    h.close();
+  }
   /* ── A supervisor's model change to one whose agent goes on in the host goes to this window's source at once ── */
   for (const [engine, sourceId, id, name] of [['claude', 'claude-code', CC, 'Claude Code'], ['codex', 'codex', CX, 'Codex'], ['opencode', 'opencode', OC, 'OpenCode']]) {
     const h = withHost(row(engine, id, 'stopped'), {}, { viewOptions });
