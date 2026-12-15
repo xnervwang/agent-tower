@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * A Codex conversation's requests as Codex's own page draws them in the message box's place (media/codex-timeline.js):
- * where each answer of an approval goes, the question's address, paths and tool name, a command's box, an MCP tool's
- * risk and parameters, a file change's files, and the row an MCP tool's approval leaves once answered.
+ * A Codex conversation's requests, which chat.js draws as the other agents' pages draw theirs, the Claude Code panel's
+ * new look (media/codex-timeline.js adds what is Codex's own): the question in that panel's words, the card's rules on
+ * every page, an MCP tool's risk and parameters, a file change's diff in the card, and the row an MCP tool's approval
+ * leaves once answered.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,6 +19,8 @@ const { el, icon, findIn, findAll, fire, fakeDocument } = require('./codex-fake-
 
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
 
 const codex = () => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
@@ -54,91 +57,34 @@ function card(request, { choices, decision = null, change = null, toolItem } = {
 }
 const page = (entries = [], more = {}) => CT.create({ el, icon, entries: () => entries, head: () => null, now: () => 0, ...more });
 
-test("an approval's answers go where Codex's page puts them: Deny, Allow once and its ⌄ of Allow once and the one answer of the request's kind, unnumbered", () => {
-  const cmd = CT.requestButtons([ALLOW_ONCE, FOR_SESSION, SIMILAR, DENY, STOP], { heading: 'Terminal' });
-  assert.deepEqual([cmd.allow.id, cmd.deny.id, cmd.lead], ['accept', 'decline', null]);
-  assert.deepEqual(ids(cmd.menu), ['accept', 'acceptWithExecpolicyAmendment', 'cancel'], "a command's ⌄: Allow once, Allow similar commands, and Deny and stop the turn last");
-  assert.ok(cmd.menu.every((c) => c.key === undefined), 'no numbers');
-  const plain = CT.requestButtons([ALLOW_ONCE, FOR_SESSION, DENY, STOP], { heading: 'Terminal' });
-  assert.deepEqual(ids(plain.menu), ['accept', 'cancel'], 'a command Codex proposes no rule for has no Allow this conversation');
-  assert.deepEqual(ids(CT.requestButtons([ALLOW_ONCE, FOR_SESSION, DENY], { heading: 'Terminal' }).menu), [], 'nor any ⌄, when nothing stops the turn');
-  const edit = CT.requestButtons([ALLOW_ONCE, { id: 'acceptForSession', label: 'Allow all edits' }, DENY, STOP], { heading: 'Edit files' });
-  assert.deepEqual(edit.menu.map((c) => c.label), ['Allow once', 'Allow all edits', 'Deny and stop the turn']);
-  const net = CT.requestButtons([ALLOW_ONCE, FOR_SESSION, { id: 'applyNetworkPolicyAmendment:allow:example.com', label: 'Always allow example.com' },
-    { id: 'applyNetworkPolicyAmendment:allow:other.org', label: 'Always allow other.org' }, { id: 'applyNetworkPolicyAmendment:deny:bad.net', label: 'Always deny' }, DENY, STOP], { heading: 'Internet access' });
-  assert.equal(net.lead.id, 'applyNetworkPolicyAmendment:allow:example.com', "an internet access's Always allow is its first rule that allows");
-  assert.deepEqual(ids(net.menu), ['accept', 'acceptForSession', 'cancel'], 'its ⌄ Allow once and Allow this conversation; no rule in it, none that denies');
-  const mcp = CT.requestButtons([ALLOW_ONCE, { id: 'session', label: 'Allow this conversation' }, { id: 'always', label: 'Always allow' }, DENY], { heading: 'Ledger' });
-  assert.deepEqual([mcp.lead.id, ...ids(mcp.menu)], ['always', 'accept', 'session'], "an MCP tool's: Always allow apart, its ⌄ Allow once and Allow this conversation");
-  const perms = [{ id: 'allowOnce', label: 'Allow once' }, { id: 'allowSession', label: 'Allow this conversation' }, { id: 'deny', label: 'Deny' }];
-  assert.deepEqual(ids(CT.requestButtons(perms, { heading: 'Permissions' }).menu), ['allowOnce', 'allowSession']);
-  assert.deepEqual(ids(CT.requestButtons(perms, { heading: 'Permissions', prose: true }).menu), [], 'a permissions request has no Allow this conversation in the everyday mode');
-
-  /* The page: Always allow an outline button at the left, before Deny; the ⌄'s rows without numbers. */
-  const { entry } = card({ heading: 'Internet access', title: 'Allow Codex to connect to https://example.com?' },
-    { choices: [ALLOW_ONCE, FOR_SESSION, { id: 'applyNetworkPolicyAmendment:allow:example.com', label: 'Always allow' }, DENY, STOP] });
+test("a Codex request asks in the Claude Code panel's words: Allow this command? over Codex's reason, Make this edit to its file, else Codex's own question", () => {
+  assert.deepEqual(CT.askWords({ heading: 'Terminal', title: 'Run the test suite', command: 'npm test' }), { label: 'Allow this command?', tool: '', desc: 'Run the test suite' });
+  assert.deepEqual(CT.askWords({ heading: 'Terminal', title: 'Allow Codex to run this command?', command: 'npm test' }).desc, '', "the engine's own question is no reason");
+  assert.deepEqual(CT.askWords({ heading: 'Edit files', title: 'Allow Codex to edit the following file?', path: '/w/src/report.py' }), { label: 'Make this edit to', tool: 'report.py?' });
+  assert.deepEqual(CT.askWords({ heading: 'Edit files', title: 'Allow Codex to edit the following files?', path: '/w/a.py' }), { label: 'Make these edits?', tool: '' });
+  assert.deepEqual(CT.askWords({ heading: 'Internet access', title: 'Allow Codex to connect to example.com?' }), { label: 'Allow Codex to connect to example.com?', tool: '' });
+  assert.equal(CT.askWords({ heading: 'Ledger' }), null);
+  assert.match(PAGE, /const cxAsk = AGENT === 'Codex' && !decided && window\.CodexTimeline \? window\.CodexTimeline\.askWords\(req\) : null;\n\s*if \(cxAsk\) Object\.assign\(lines, cxAsk\);/);
+  /* Its answers are Codex's own, the card's numbered rows (chat.js paintChoices), the one that declines with Esc at its right. */
+  const { entry } = card({ heading: 'Terminal', title: 'Run the test suite', command: 'npm test' }, { choices: [ALLOW_ONCE, FOR_SESSION, SIMILAR, DENY, STOP] });
   page([entry]).paintRequest(entry, entry.item);
-  const acts = findIn(entry.el.parent, /\bcx-req-acts\b/);
-  const lead = findIn(acts, /\bcx-req-lead\b/);
-  assert.ok(lead && !lead.hidden && acts.children.indexOf(lead) < acts.children.indexOf(findIn(acts, /\bcx-req-deny\b/)), 'Always allow first, at the left');
-  assert.deepEqual([lead.textContent, lead.dataset.decision], ['Always allow', 'applyNetworkPolicyAmendment:allow:example.com']);
-  const menu = findIn(acts, /\bcx-req-menu\b/);
-  assert.deepEqual(menu.children.map((r) => r.textContent), ['Allow once', 'Allow this conversation', 'Deny and stop the turn']);
-  assert.equal(findAll(menu, /\bcx-req-n\b/).length, 0, 'no number before them');
-  assert.doesNotMatch(SRC, /cx-req-n\b/);
-  assert.doesNotMatch(CSS, /\.cx-req-n\b/);
-  assert.match(CSS, /\.cx-req-lead \{\n  margin-right: auto;\n  padding: 3px 10px;\n  border: 1px solid var\(--rule\);/, 'an outline button pushed to the left');
+  assert.deepEqual(entry.decide.map((b) => [b.dataset.decision, b.hidden]), ids([ALLOW_ONCE, FOR_SESSION, SIMILAR, DENY, STOP]).map((id) => [id, false]), 'every answer stays a row of the card');
+  assert.equal(findIn(entry.el.parent, /\bcx-req-acts\b/), undefined, "no buttons of Codex's own page under it");
+  assert.ok(entry.el.classList.contains('cx-asking'), 'marked open, for its keys');
 });
 
-test("an internet access's address is a link in its question, a permissions request's paths are chips, an MCP tool's name is heavier, as Codex's page draws them", () => {
-  assert.deepEqual(CT.titleParts({ heading: 'Internet access', title: 'Allow Codex to connect to https://example.com?' }),
-    [{ text: 'Allow Codex to connect to ' }, { link: 'https://example.com' }, { text: '?' }], 'the address read from the question');
-  assert.deepEqual(CT.titleParts({ heading: 'Internet access', title: 'Allow Codex to connect to example.com?' }), [{ text: 'Allow Codex to connect to example.com?' }], 'a host alone is no link');
-  assert.deepEqual(CT.titleParts({ heading: 'Internet access', title: 'Allow Codex to connect to http://h:8080?', destinationUrl: 'http://h:8080' }).map((p) => p.link).filter(Boolean), ['http://h:8080'],
-    'or the address the engine gives');
-  const perm = { heading: 'Permissions', title: 'Allow Codex to view and edit the contents of /w/docs and /w/src/app.js?', paths: ['/w/docs', '/w/src/app.js'] };
-  assert.deepEqual(CT.titleParts(perm), [{ text: 'Allow Codex to view and edit the contents of ' }, { path: '/w/docs' }, { text: ' and ' }, { path: '/w/src/app.js' }, { text: '?' }]);
-  assert.deepEqual(['/w/docs', '/w/src/app.js', 'Makefile'].map(CT.folderPath), [true, false, true], "a last part without a dot is a folder, as Codex's page has it");
-  assert.deepEqual(CT.titleParts({ heading: 'Ledger', tool: 'mcp__ledger__delete_rows', title: 'Allow Ledger to run delete_rows tool?', toolName: 'delete_rows' }),
-    [{ text: 'Allow Ledger to run ' }, { bold: 'delete_rows' }, { text: ' tool?' }]);
-
-  /* The page draws them in chat.js's words of the question. */
-  const net = card({ heading: 'Internet access', title: 'Allow Codex to connect to https://example.com?' }, { choices: [ALLOW_ONCE, DENY] });
-  page([net.entry]).paintRequest(net.entry, net.entry.item);
-  const a = net.entry.toolName.children.find((c) => c.tagName === 'A');
-  assert.ok(a, 'a link');
-  assert.deepEqual([a.getAttribute('href'), a.textContent, net.entry.toolName.textContent], ['https://example.com', 'https://example.com', 'Allow Codex to connect to https://example.com?'],
-    "which chat.js's click on the log opens");
-  const p = card(perm, { choices: [{ id: 'allowOnce', label: 'Allow once' }, { id: 'deny', label: 'Deny' }] });
-  page([p.entry]).paintRequest(p.entry, p.entry.item);
-  const chips = findAll(p.entry.toolName, /\bcx-path-chip\b/);
-  assert.deepEqual(chips.map((c) => [findIn(c, /codicon-/).className, findIn(c, /\bcx-path-name\b/).textContent, c.dataset.tip]),
-    [['codicon codicon-folder', 'docs', '/w/docs'], ['codicon codicon-file', 'app.js', '/w/src/app.js']], 'its icon, its last part, the whole path in its tip');
-  const t = card({ heading: 'Ledger', tool: 'mcp__ledger__delete_rows', title: 'Allow Ledger to run delete_rows tool?', toolName: 'delete_rows' }, { choices: [ALLOW_ONCE, DENY] });
-  page([t.entry]).paintRequest(t.entry, t.entry.item);
-  assert.equal(findIn(t.entry.toolName, /\bcx-req-tool\b/).textContent, 'delete_rows');
-  assert.match(CSS, /\.cx-req-tool \{\n  font-weight: 500;/);
+test("a request's card on a Codex page is the other agents' card: its rules hold on every page, and none of Codex's own page's stands over it", () => {
+  for (const rule of ['.permission:not(.settled),', '.permission:not(.settled) .perm-actions button[data-decision] {', '.perm-actions button[data-esc="Esc"]::after {', '.question.settled.tl > .meta {']) {
+    assert.ok(CHAT_CSS.includes(`\nbody ${rule}`), rule);
+  }
+  assert.doesNotMatch(CHAT_CSS, /body:not\(\[data-agent="Codex"\]\) \.(?:permission|question|perm-)/, 'none kept from a Codex page');
+  assert.doesNotMatch(CSS, /cx-request-open #composer/, 'the message box stays under it');
+  for (const gone of ['cx-req-acts', 'cx-cmd-toggle', 'cx-path-chip', 'cx-req-files', 'cx-q-head', 'cx-asked-row', 'cx-form-row cx-form-wait']) assert.ok(!SRC.includes(`'${gone}'`), gone);
+  assert.doesNotMatch(PAGE, /if \(entry && AGENT === 'Codex'\) return;/, 'the number keys answer it');
+  assert.match(SRC, /const no = \(entry\.decide \|\| \[\]\)\.find\(\(b\) => b && b\.dataset && b\.dataset\.decision === 'decline' && !b\.hidden && !b\.disabled\);\n\s*if \(no\) \{ e\.preventDefault\(\); no\.click\(\); \}/, "Esc declines it, as Codex's own does");
 });
 
-test("a command's box on its request is three lines while folded, with Expand for a longer one, as Codex's page draws it", () => {
-  const long = card({ heading: 'Terminal', title: 'Allow Codex to run this command?', command: 'a\nb\nc\nd\ne' }, { choices: [ALLOW_ONCE, DENY] });
-  const pg = page([long.entry]);
-  pg.paintRequest(long.entry, long.entry.item);
-  const box = findIn(long.entry.el, /\bcx-cmd\b/);
-  assert.ok(box && box.children[0] === long.entry.what, "the command's box holds chat.js's command");
-  const bar = findIn(box, /\bcx-cmd-bar\b/);
-  const btn = findIn(box, /\bcx-cmd-toggle\b/);
-  assert.deepEqual([box.classList.contains('cx-cmd-folded'), bar.hidden, btn.textContent], [true, false, 'Expand']);
-  fire(btn, 'click');
-  assert.deepEqual([box.classList.contains('cx-cmd-folded'), btn.textContent], [false, 'Collapse']);
-  const short = card({ heading: 'Terminal', title: 'x?', command: 'touch a\necho b' }, { choices: [ALLOW_ONCE, DENY] });
-  pg.paintRequest(short.entry, short.entry.item);
-  assert.equal(findIn(short.entry.el, /\bcx-cmd-bar\b/).hidden, true, 'three lines or fewer: nothing to expand');
-  assert.match(CSS, /\.cx-cmd\.cx-cmd-folded > \.perm-what\.mono \{\n  display: -webkit-box;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 3;/);
-  assert.match(CSS, /body\.cx-tl \.permission\.cx-asking \.cx-cmd \{\n  display: flex;\n  flex-direction: column;\n  max-height: 320px;/);
-});
-
-test("an MCP tool's approval of elevated risk is headed Elevated Risk, and its parameters are listed four at a time, long ones folded, as Codex's page lists them", () => {
+test("an MCP tool's approval of elevated risk has Elevated Risk before its question, and its parameters are listed four at a time, long ones folded, as Codex's page lists them", () => {
   const params = [{ name: 'table', label: 'Table', value: 'rows' }, { name: 'ids', label: 'Ids', value: ['a', 'b', 'c', 'd', 'e'] },
     { name: 'filter', label: 'Filter', value: { where: 'amount > 100', order: 'desc', limit: 50, columns: ['id', 'amount'] } },
     { name: 'note', label: 'Note', value: 'one\ntwo\nthree\nfour\nfive' }, { name: 'dry', label: 'Dry', value: false }, { name: 'by', label: 'By', value: 'me' }];
@@ -152,7 +98,9 @@ test("an MCP tool's approval of elevated risk is headed Elevated Risk, and its p
   const { entry } = card(req, { choices: [ALLOW_ONCE, DENY] });
   const pg = page([entry]);
   pg.paintRequest(entry, entry.item);
-  assert.deepEqual([entry.label.textContent, entry.label.classList.contains('cx-risk'), findIn(entry.label, /codicon-/).className], ['Elevated Risk', true, 'codicon codicon-warning']);
+  const mark = findIn(entry.label, /\bcx-risk-mark\b/);
+  assert.deepEqual([entry.label.classList.contains('cx-risk'), mark && mark.textContent, findIn(mark, /codicon-/).className, entry.label.children[0] === mark], [true, 'Elevated Risk', 'codicon codicon-warning', true],
+    'a warning and Elevated Risk before its question');
   const box = findIn(entry.el.parent, /\bcx-params\b/);
   assert.ok(box && entry.detail.hidden, "the parameters stand in the place of chat.js's lines");
   const rows = box.children.filter((c) => /(^|\s)cx-param(\s|$)/.test(c.className));
@@ -169,7 +117,7 @@ test("an MCP tool's approval of elevated risk is headed Elevated Risk, and its p
   assert.equal(findIn(entry.el.parent, /\bcx-params\b/).children.slice(-1)[0].textContent, 'Show fewer items');
   const calm = card({ ...req, riskLevel: 'low' }, { choices: [ALLOW_ONCE, DENY] });
   pg.paintRequest(calm.entry, calm.entry.item);
-  assert.deepEqual([calm.entry.label.textContent, findIn(calm.entry.label, /codicon-/).className], ['Ledger', 'codicon codicon-extensions'], "otherwise the server's name");
+  assert.deepEqual([calm.entry.label.textContent, findIn(calm.entry.label, /\bcx-risk-mark\b/)], ['Ledger', undefined], 'otherwise its question alone');
 });
 
 test("an MCP tool's approval once answered leaves one row, Requested permission, opened its question and how it was answered, as Codex's page does", () => {
@@ -195,40 +143,20 @@ test("an MCP tool's approval once answered leaves one row, Requested permission,
   assert.match(CSS, /body\.cx-tl #log \.permission\.cx-perm-done > :not\(\.cx-perm-row\):not\(\.cx-perm-qa\) \{\n  display: none !important;/);
 });
 
-test("a file change's request lists each file as Codex's page does, its folder grey, its counts, Diff too large to preview, and its diff over the row once the pointer stays", (t) => {
+test("a file change's request shows its change in the card, as the other agents' requests do, and none in the everyday detail mode", () => {
   const evs = [{ type: 'turnStart', turnId: 't', at: 1 }, { type: 'toolCall', id: 'p1', name: 'apply_patch', at: 2,
-    input: { patchText: '*** Begin Patch\n*** Update File: src/report.py\n@@ -1,2 +1,2 @@\n-a\n+b\n c\n*** Add File: notes.txt\n+x\n+y\n*** End Patch' } }];
+    input: { patchText: '*** Begin Patch\n*** Update File: src/report.py\n@@ -1,2 +1,2 @@\n-a\n+b\n c\n*** End Patch' } }];
   const change = itemsOf(evs).find((it) => it.kind === 'tool').change;
-  assert.deepEqual(CT.requestFiles({}, change).map((f) => [f.dir, f.name, f.added, f.removed, f.tooLarge]), [['src', 'report.py', 1, 1, false], ['', 'notes.txt', 2, 0, false]], 'from the change it asks for');
-  assert.deepEqual(CT.requestFiles({ files: [{ path: 'a/b.bin', added: 0, removed: 0, tooLarge: true }] }, change).map((f) => [f.name, f.tooLarge]), [['b.bin', true]], 'or the files the request names');
-  const saved = global.document;
-  global.document = fakeDocument();
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  try {
-    const { entry, log } = card({ heading: 'Edit files', title: 'Allow Codex to edit the following files?', files: [{ path: 'src/report.py', added: 1, removed: 1 }, { path: 'notes.txt', added: 2, removed: 0 }, { path: 'big.json', added: 9000, removed: 0, tooLarge: true }] },
-      { choices: [ALLOW_ONCE, { id: 'acceptForSession', label: 'Allow all edits' }, DENY], change });
-    global.document.body.append(log);
-    page([entry]).paintRequest(entry, entry.item);
-    assert.equal(entry.cardDiff.hidden, true, "chat.js's whole change is put away");
-    const rows = findAll(findIn(entry.el.parent, /\bcx-req-files\b/), /\bcx-req-file\b/);
-    assert.deepEqual(rows.map((r) => [findIn(r, /cx-req-dir/) ? findIn(r, /cx-req-dir/).textContent : '', findIn(r, /cx-req-base/).textContent, findIn(r, /n-add/).textContent, findIn(r, /n-del/).textContent]),
-      [['src/', 'report.py', '+1', '-1'], ['', 'notes.txt', '+2', '-0'], ['', 'big.json', '+9000', '-0']]);
-    assert.equal(rows[0].dataset.tip, 'src/report.py', 'the path in its tip');
-    assert.equal(findIn(rows[2], /cx-req-big/).textContent, 'Diff too large to preview');
-    fire(rows[0], 'mouseenter');
-    t.mock.timers.tick(799);
-    assert.equal(findIn(global.document.body, /\bcx-diff-preview\b/), undefined, 'not before 800 ms');
-    t.mock.timers.tick(1);
-    const box = findIn(global.document.body, /\bcx-diff-preview\b/);
-    assert.ok(box && !box.hidden, 'then its diff over the page');
-    assert.deepEqual(findAll(box, /\bcx-diff-name\b/).map((n) => n.textContent), ['report.py'], "that file's alone");
-    fire(rows[0], 'mouseleave', { relatedTarget: null });
-    assert.equal(box.hidden, true, 'gone once the pointer leaves');
-    fire(rows[2], 'mouseenter');
-    t.mock.timers.tick(900);
-    assert.equal(box.hidden, true, 'none for a file too large to show');
-  } finally { t.mock.timers.reset(); global.document = saved; }
-  assert.match(CSS, /\.cx-req-files \{\n  display: flex;\n  flex-direction: column;\n  max-height: 200px;/);
+  const req = { heading: 'Edit files', title: 'Allow Codex to edit the following file?', path: 'src/report.py', files: [{ path: 'src/report.py', added: 1, removed: 1 }] };
+  const { entry } = card(req, { choices: [ALLOW_ONCE, { id: 'acceptForSession', label: 'Allow all edits' }, DENY], change });
+  entry.cardDiff.hidden = false;
+  const pg = page([entry]);
+  pg.paintRequest(entry, entry.item);
+  assert.equal(entry.cardDiff.hidden, false, "chat.js's change stays in the card");
+  assert.equal(findIn(entry.el.parent, /\bcx-req-files\b/), undefined, 'no list of files of its own');
+  pg.setDetail('STEPS_PROSE');
+  pg.paintRequest(entry, entry.item);
+  assert.equal(entry.cardDiff.hidden, true, 'the everyday detail mode shows no diff');
 });
 
 test("a command run again after it was asked about is not a run of it, its request's mark of it standing once the request is answered, as on Codex's page", () => {

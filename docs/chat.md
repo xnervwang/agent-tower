@@ -215,7 +215,8 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 | What you see | What it is |
 | --- | --- |
 | A row named after what Codex did, such as `Code review`, `Pre tool use hook blocked`, `Auto-review approved` or `Codex switched from … to …` | Something of Codex's own. Click the row to read Codex's text and details. A row that changes, such as a review that starts and then ends, stays one row |
-| `Proposed plan`, `Codex asks` | The plan Codex proposes in plan mode, and the questions in a reply. Both start open; answer a question in your next message |
+| `Codex’s plan` and the plan's title | The plan Codex proposes in plan mode, a row of the turn. Click its title to read the plan in a tab of its own. Under the message box, **Implement this plan?** asks whether to go ahead: press 1 to implement it, or type what to do instead in its box |
+| `Codex asks` | The questions in a reply. It starts open; answer a question in your next message |
 | `Changed <n> files` with its counts | What the whole turn changed. Click it to see the diff, file by file |
 | `Raw reasoning` | The model's own reasoning, when it gives one besides the summary under `Thinking`. Folded until you click it |
 | `Warning`, in the warning colour | A warning Codex gives about this conversation, shown once |

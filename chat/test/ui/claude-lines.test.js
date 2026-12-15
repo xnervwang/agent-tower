@@ -133,7 +133,7 @@ test("a Claude Code conversation's program starts once its page is up, once; oth
 });
 
 test("a Claude Code question is Claude Code's card: above the message box while it waits, numbered, Submit answer", () => {
-  assert.match(PAGE, /if \(AGENT === 'Claude Code'\) ccAskCard\(entry\);/);
+  assert.match(PAGE, /if \(AGENT === 'Claude Code' \|\| \(AGENT === 'Codex' && !cxOwn\)\) ccAskCard\(entry\);/);
   assert.match(PAGE, /dockAsk\(entry, !decided\);/, 'it stays above the box until answered, then goes back to the log');
   assert.match(PAGE, /dock\.insertBefore\(entry\.el, form\);/);
   assert.match(PAGE, /if \(entry\.askSlot && entry\.askSlot\.parentElement\) entry\.askSlot\.replaceWith\(entry\.el\);/);
