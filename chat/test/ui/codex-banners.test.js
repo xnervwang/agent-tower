@@ -334,10 +334,18 @@ test('the Chat memories box: Use memories fixed once the chat started, Generate 
   gen.click();
   assert.deepEqual(posted.filter((m) => m.type === 'codexMemoryMode'), [{ type: 'codexMemoryMode', enabled: true }]);
   assert.equal(gen.disabled, true, 'it waits for Codex');
-  part.onMessage({ type: 'codexMemoriesDone', generate: false });
-  assert.deepEqual([gen.disabled, gen.getAttribute('aria-checked')], [false, 'false'], 'and shows what Codex kept');
+  part.onMessage({ type: 'codexMemoriesDone', use: true, generate: false, started: true });
+  assert.deepEqual([gen.disabled, gen.getAttribute('aria-checked'), use.disabled], [false, 'false', true], 'and shows what Codex kept');
   byText(box, 'Done').click();
   assert.equal(BODY.find((c) => c.classList.contains('cx-mem')), null, 'Done closes it');
+  part.onMessage({ type: 'codexMemoriesOpen', use: true, generate: true, started: false });
+  const fresh = BODY.find((c) => c.classList.contains('cx-mem'));
+  for (const t of ['These switches apply to the chat started from this composer', "Let ChatGPT bring existing memories into this chat's context"]) assert.ok(byText(fresh, t), t);
+  const first = fresh.all((c) => c.classList.contains('cx-switch'))[0];
+  assert.equal(first.disabled, false, 'before the first turn Use memories can change');
+  first.click();
+  assert.deepEqual(posted.filter((m) => m.type === 'codexMemoryMode').pop(), { type: 'codexMemoryMode', use: false });
+  byText(fresh, 'Done').click();
 });
 
 test('the usage banner Codex\'s backend gives: its title with the reset time, its links and buttons, and × when it may be dismissed', () => {

@@ -137,6 +137,7 @@ test('the suggestion of Approve for me has its two buttons, without the sentence
   assert.ok(keep && approve, 'Keep manual approvals and Approve for me');
   approve.click();
   assert.deepEqual(posted.filter((m) => m.type === 'setOption'), [{ type: 'setOption', id: 'mode', value: 'auto-review' }], 'Approve for me puts the conversation in that mode');
+  assert.deepEqual(posted.filter((m) => m.type === 'codexNudgeDismiss'), [{ type: 'codexNudgeDismiss' }], 'and tells the host it was answered');
   assert.equal(entry.el.hidden, true, 'and the row is gone, as Codex\'s card is');
 });
 

@@ -97,21 +97,55 @@ test('/memories is offered while Codex\'s memories feature is on; its Generate m
   await settle();
   assert.equal(h.names().includes('memories'), true);
   await h.part.run('memories');
-  assert.deepEqual(h.last('codexMemoriesOpen'), { type: 'codexMemoriesOpen', use: true, generate: true });
+  assert.deepEqual(h.last('codexMemoriesOpen'), { type: 'codexMemoriesOpen', use: true, generate: true, started: true });
   h.part.onMessage({ type: 'codexMemoryMode', enabled: false });
   await settle();
-  assert.deepEqual([modes, h.last('codexMemoriesDone')], [['disabled'], { type: 'codexMemoriesDone', generate: false }]);
+  assert.deepEqual([modes, h.last('codexMemoriesDone')], [['disabled'], { type: 'codexMemoriesDone', use: true, generate: false, started: true }]);
   await h.part.run('memories');
   assert.equal(h.last('codexMemoriesOpen').generate, false, 'the box opens again as it was set');
   fail = true;
   h.part.onMessage({ type: 'codexMemoryMode', enabled: true });
   await settle();
-  assert.deepEqual(h.last('codexMemoriesDone'), { type: 'codexMemoriesDone', generate: false }, 'a failure puts the switch back');
+  assert.deepEqual(h.last('codexMemoriesDone'), { type: 'codexMemoriesDone', use: true, generate: false, started: true }, 'a failure puts the switch back');
+  h.part.onMessage({ type: 'codexMemoryMode', use: false });
+  await settle();
+  assert.equal(h.last('codexMemoriesDone').use, true, 'Use memories does not change once the conversation has started');
   feature = false;
   const off = make({ engine });
   off.part.onMessage({ type: 'codexReady' });
   await settle();
   assert.equal(off.names().includes('memories'), false, 'not while the feature is off');
+});
+
+test('a conversation that keeps its own memories switches gives them to the box, Use memories until its first turn', async () => {
+  let own = { useMemories: true, generateMemories: false, started: false };
+  const calls = [];
+  const conv = { memories: () => ({ ...own }), setMemories: async (c) => { calls.push(c); own = { ...own, ...c }; return true; },
+    setMemoryMode: async (m) => { calls.push(m); own = { ...own, generateMemories: m === 'enabled' }; } };
+  const engine = { personalization: async () => ({ memories: { available: true, featureEnabled: true, use: false, generate: true } }) };
+  const h = make({ engine, conv });
+  h.part.onMessage({ type: 'codexReady' });
+  await settle();
+  await h.part.run('memories');
+  assert.deepEqual(h.last('codexMemoriesOpen'), { type: 'codexMemoriesOpen', use: true, generate: false, started: false });
+  h.part.onMessage({ type: 'codexMemoryMode', use: false });
+  await settle();
+  assert.deepEqual([calls, h.last('codexMemoriesDone')], [[{ useMemories: false }], { type: 'codexMemoriesDone', use: false, generate: false, started: false }]);
+  h.part.onMessage({ type: 'codexMemoryMode', enabled: true });
+  await settle();
+  assert.deepEqual([calls.slice(1), h.last('codexMemoriesDone').generate], [['enabled'], true]);
+});
+
+test('the suggestion of Approve for me answered, or turned off, lets the engine start its own turns again', async () => {
+  let dismissed = 0;
+  const listeners = [];
+  const h = make({ conv: { dismissNudge: () => { dismissed++; }, on: (fn) => { listeners.push(fn); return () => {}; } } });
+  h.part.onMessage({ type: 'codexNudgeDismiss' });
+  h.part.onMessage({ type: 'codexNudgeOff' });
+  assert.equal(dismissed, 2);
+  await settle();
+  listeners.forEach((fn) => fn({ type: 'other', kind: 'autoReviewNudge', id: 'n1' }));
+  assert.equal(dismissed, 3, 'a suggestion that comes once it is off holds nothing back');
 });
 
 const UPGRADE = { model: 'gpt-test', modelName: 'GPT Test', replacement: { model: 'gpt-next', displayName: 'GPT Next' }, retirementAt: null, hasRetired: false };

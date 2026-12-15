@@ -156,13 +156,19 @@ function alertForPage(a) {
 /* The icons of the speeds Codex's composer draws one for. */
 const SPEED_ICONS = Object.freeze({ fast: 'zap', ultrafast: 'rocket' });
 
-/* The slash commands for the speeds of serviceTiers()'s answer `st`, as Codex's composer offers them: each typed by its
-   id (the page titles Fast and Ultrafast by their names, chat/media/codex-chrome.js), with Codex's description of it,
-   which says how to turn it off while it is the one in use; Fast and Ultrafast with their icons. */
+/* The command a speed is typed as: Fast and Ultrafast by their kind (the engine's tiers[].kind, as Codex's composer
+   tells them), whatever their id, which the page titles by those names (chat/media/codex-chrome.js); another by its
+   id. */
+const speedName = (t) => (SPEED_ICONS[t && t.kind] ? t.kind : String((t && t.id) || '').toLowerCase());
+
+/* The slash commands for the speeds of serviceTiers()'s answer `st`, as Codex's composer offers them, with Codex's
+   description of each, which says how to turn it off while it is the one in use; Fast and Ultrafast with their
+   icons. */
 function speedCommands(st) {
   if (!st || st.available !== true || !Array.isArray(st.tiers)) return [];
-  return st.tiers.filter((t) => t && /^[a-z][a-z0-9_-]{0,31}$/i.test(String(t.id || '')) && !TAKEN.has(String(t.id).toLowerCase())).map((t) => {
-    const name = String(t.id).toLowerCase();
+  const seen = new Set();
+  return st.tiers.filter((t) => t && /^[a-z][a-z0-9_-]{0,31}$/i.test(String(t.id || '')) && !TAKEN.has(speedName(t)) && !seen.has(speedName(t)) && seen.add(speedName(t))).map((t) => {
+    const name = speedName(t);
     return { name, icon: SPEED_ICONS[name] || '',
       description: t.id === st.selected ? `Turn off ${str(t.name, 80) || String(t.id)} and return to standard speed` : str(t.description, 200) };
   });
@@ -393,6 +399,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
           /* The approval mode may have changed, which /approve goes with. */
           if (ev.type === 'options' && shownKey !== null) tellCommands();
         }
+        /* A suggestion of Approve for me the user has turned off holds no turn back. */
+        if (ev && ev.type === 'other' && ev.kind === 'autoReviewNudge' && nudgeOff()) dismissNudge();
         /* After the event's own turn of the engine, which notes the denial once it has sent the review's row. */
         if (ev && (ev.type === 'turnEnd' || (ev.type === 'other' && (ev.kind === 'item/autoApprovalReview/completed' || ev.kind === 'autoReviewApproval')))) setTimeout(readDenials, 0);
       });
@@ -445,27 +453,42 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     }
   }
 
-  /* Chat memories, as Codex's composer has them for a conversation: Use memories as Codex's configuration says, and
+  /* Chat memories, as Codex's composer has them for a conversation: its switches as the conversation has them
+     (memories(): Use memories only until its first turn), else Use memories as Codex's configuration says, fixed, and
      Generate memories, which Codex sets for this conversation (thread/memoryMode/set) and is kept here once it did. */
   const memoryModes = MEMORY_MODES;
-  function openMemories() {
+  function memoryState() {
     const m = memories || {};
-    const generate = memoryModes.has(sid()) ? memoryModes.get(sid()) : m.generate !== false;
-    say({ type: 'codexMemoriesOpen', use: m.use !== false, generate });
+    let own = null;
+    try { own = typeof conversation.memories === 'function' ? conversation.memories() : null; } catch (_) { own = null; }
+    if (own && typeof own === 'object') return { use: own.useMemories !== false, generate: own.generateMemories !== false, started: own.started !== false };
+    return { use: m.use !== false, generate: memoryModes.has(sid()) ? memoryModes.get(sid()) : m.generate !== false, started: true };
   }
-  async function setMemoryMode(enabled) {
+  function openMemories() {
+    say({ type: 'codexMemoriesOpen', ...memoryState() });
+  }
+  async function setMemories(change) {
     const id = sid();
-    const before = memoryModes.has(id) ? memoryModes.get(id) : !(memories && memories.generate === false);
-    if (typeof conversation.setMemoryMode !== 'function') { say({ type: 'codexMemoriesDone', generate: before }); return; }
+    const before = memoryState();
     try {
-      await conversation.setMemoryMode(enabled ? 'enabled' : 'disabled');
-      memoryModes.set(id, enabled);
-      say({ type: 'codexMemoriesDone', generate: enabled });
+      if ('use' in change) {
+        if (typeof conversation.setMemories !== 'function' || before.started) throw new Error('Use memories cannot be changed after the conversation has started.');
+        await conversation.setMemories({ useMemories: change.use });
+      } else {
+        if (typeof conversation.setMemoryMode !== 'function') throw new Error('This Codex cannot set the conversation\'s memories.');
+        await conversation.setMemoryMode(change.generate ? 'enabled' : 'disabled');
+        memoryModes.set(id, change.generate);
+      }
     } catch (err) {
-      log(`memory mode of ${id}: ${messageOf(err)}`);
-      say({ type: 'codexMemoriesDone', generate: before });
+      log(`memories of ${id}: ${messageOf(err)}`);
+      say({ type: 'codexMemoriesDone', ...before });
+      return;
     }
+    say({ type: 'codexMemoriesDone', ...memoryState(), ...('use' in change && typeof conversation.memories !== 'function' ? { use: change.use } : {}) });
   }
+
+  /* The suggestion of Approve for me answered, or not to be shown: the engine starts its own turns again. */
+  const dismissNudge = () => { try { if (typeof conversation.dismissNudge === 'function') conversation.dismissNudge(); } catch (_) { /* gone */ } };
 
   async function listSkills(seq) {
     follow();
@@ -563,7 +586,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (name === FEEDBACK.name) return openFeedback();
       if (name === PERSISTENT.name) return usePersistent();
       if (name === MEMORIES.name) return openMemories();
-      const tier = speeds && Array.isArray(speeds.tiers) ? speeds.tiers.find((t) => String(t.id).toLowerCase() === name) : null;
+      const tier = speeds && Array.isArray(speeds.tiers) ? speeds.tiers.find((t) => t && speedName(t) === name) : null;
       if (tier) return setSpeed(speeds.selected === tier.id ? null : tier.id);
       return undefined;
     },
@@ -596,8 +619,10 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
         say({ type: 'codexBuffering', retry: typeof conversation.retrySafetyBuffered === 'function', off: true });
         return true;
       }
-      /* Generate memories switched in the Chat memories box. */
-      if (msg.type === 'codexMemoryMode') { setMemoryMode(msg.enabled === true); return true; }
+      /* A switch of the Chat memories box: Generate memories, or Use memories before the conversation's first turn. */
+      if (msg.type === 'codexMemoryMode') { setMemories(typeof msg.use === 'boolean' ? { use: msg.use } : { generate: msg.enabled === true }); return true; }
+      /* Approve for me picked on the suggestion. */
+      if (msg.type === 'codexNudgeDismiss') { dismissNudge(); return true; }
       /* Stop all background terminals on the agent map: every command Codex still runs after its turn is stopped. */
       if (msg.type === 'codexStopAll') { stopAll(); return true; }
       /* An action picked in /approve's list: Codex records the approval, and lets the model retry it once. */
@@ -609,6 +634,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       /* Keep manual approvals: Codex's suggestion of Approve for me is not shown again, in any conversation. */
       if (msg.type === 'codexNudgeOff') {
         keep(NUDGE_OFF_KEY, true);
+        dismissNudge();
         say({ type: 'codexNudge', off: true });
         return true;
       }

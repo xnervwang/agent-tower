@@ -113,6 +113,8 @@ test('each speed is a slash command typed by its id with Codex\'s words, the one
   assert.deepEqual(X.speedCommands(st).map((c) => [c.name, c.description, c.icon]), [['fast', 'Turn off Fast and return to standard speed', 'zap'],
     ['ultrafast', 'The fastest available responses for latency-sensitive work', 'rocket']], 'a speed named as one of the page\'s commands, or not as a command, is left out');
   assert.equal(X.speedCommands({ ...st, selected: null })[0].description, '1.5x speed, increased usage');
+  assert.deepEqual(X.speedCommands({ available: true, selected: null, tiers: [{ id: 'priority', kind: 'fast', name: 'Fast', description: '1.5x speed, increased usage' }] })
+    .map((c) => [c.name, c.icon]), [['fast', 'zap']], 'Fast is typed as /fast whatever its id, as Codex\'s composer tells it by its kind');
   assert.deepEqual(X.speedCommands({ ...st, available: false }), [], 'none without a sign-in that has speeds');
   assert.deepEqual(X.speedsForPage(st).tiers.map((t) => t.id), ['fast', 'ultrafast', 'status', 'bad id']);
   assert.deepEqual(X.speedsForPage({ available: true, tiers: [] }), { available: false, tiers: [], selected: null });

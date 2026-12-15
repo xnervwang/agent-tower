@@ -503,9 +503,10 @@
   const APPROVE_WORDS = 'Select an auto-review denial to approve one retry. The retry will still go through auto-review.';
 
   /* The Chat memories box of /memories, in Codex's words for a conversation that has started. */
-  const MEMORY_WORDS = Object.freeze({ title: 'Chat memories', subtitle: 'These switches apply to the current chat', use: 'Use memories',
-    useStarted: 'Cannot be changed after conversation has started', generate: 'Generate memories',
-    generateDesc: 'Allow ChatGPT to use this chat when creating new memories later', done: 'Done' });
+  const MEMORY_WORDS = Object.freeze({ title: 'Chat memories', subtitle: 'These switches apply to the current chat',
+    subtitleNew: 'These switches apply to the chat started from this composer', use: 'Use memories',
+    useDesc: "Let ChatGPT bring existing memories into this chat's context", useStarted: 'Cannot be changed after conversation has started',
+    generate: 'Generate memories', generateDesc: 'Allow ChatGPT to use this chat when creating new memories later', done: 'Done' });
 
   /* ---------- the page part ---------- */
 
@@ -788,9 +789,9 @@
 
     /* ---- the Chat memories box of /memories ---- */
 
-    /* As Codex's composer has it for a conversation that has started: its title and what the switches apply to; Use
-       memories, which cannot change once the conversation has started; Generate memories, which Codex sets for this
-       conversation (codexMemoryMode), waiting while it does; and Done. Escape, × and a click beside it close it too. */
+    /* As Codex's composer has it: its title and what the switches apply to; Use memories, which cannot change once the
+       conversation has started (`started`); Generate memories, which Codex sets for this conversation
+       (codexMemoryMode), each waiting while it is set; and Done. Escape and a click beside it close it too. */
     let memBox = null;
     function closeMemories() {
       if (!memBox) return;
@@ -825,20 +826,23 @@
       box.setAttribute('aria-label', W.title);
       const head = el('div', 'cx-mem-head');
       const words = el('div', 'cx-mem-heading');
-      words.append(el('h2', 'cx-fb-title', W.title), el('div', 'cx-mem-sub', W.subtitle));
+      const started = m.started !== false;
+      words.append(el('h2', 'cx-fb-title', W.title), el('div', 'cx-mem-sub', started ? W.subtitle : W.subtitleNew));
       head.append(icon('book'), words);
-      const use = memorySwitch(m.use !== false, true);
+      const use = memorySwitch(m.use !== false, started);
       const gen = memorySwitch(m.generate !== false, false);
-      gen.addEventListener('click', () => {
-        if (gen.disabled) return;
-        const want = gen.getAttribute('aria-checked') !== 'true';
-        gen.disabled = true;
-        gen.classList.toggle('on', want);
-        gen.setAttribute('aria-checked', want ? 'true' : 'false');
-        api.postMessage({ type: 'codexMemoryMode', enabled: want });
+      const flip = (sw, msg) => sw.addEventListener('click', () => {
+        if (sw.disabled) return;
+        const want = sw.getAttribute('aria-checked') !== 'true';
+        sw.disabled = true;
+        sw.classList.toggle('on', want);
+        sw.setAttribute('aria-checked', want ? 'true' : 'false');
+        api.postMessage({ type: 'codexMemoryMode', ...msg(want) });
       });
+      flip(gen, (want) => ({ enabled: want }));
+      if (!started) flip(use, (want) => ({ use: want }));
       const rows = el('div', 'cx-mem-rows');
-      rows.append(memoryRow(W.use, W.useStarted, use), memoryRow(W.generate, W.generateDesc, gen));
+      rows.append(memoryRow(W.use, started ? W.useStarted : W.useDesc, use), memoryRow(W.generate, W.generateDesc, gen));
       const foot = el('div', 'cx-fb-foot');
       const done = el('button', 'secondary', W.done);
       done.type = 'button';
@@ -848,16 +852,15 @@
       cover.append(box);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) closeMemories(); });
       box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMemories(); } });
-      memBox = { cover, gen };
+      memBox = { cover, gen, use, started };
       document.body.append(cover);
       done.focus();
     }
     function memoriesDone(m) {
       if (!memBox) return;
-      const on = m.generate !== false;
-      memBox.gen.disabled = false;
-      memBox.gen.classList.toggle('on', on);
-      memBox.gen.setAttribute('aria-checked', on ? 'true' : 'false');
+      const show = (sw, on, fixed) => { sw.disabled = fixed; sw.classList.toggle('on', on); sw.setAttribute('aria-checked', on ? 'true' : 'false'); };
+      show(memBox.gen, m.generate !== false, false);
+      if (typeof m.use === 'boolean') show(memBox.use, m.use, memBox.started || m.started === true);
     }
 
     /* A note in the toasts' place at the top of the page: green for 'success', red for 'danger'. */
@@ -967,7 +970,13 @@
       approve.type = 'button';
       approve.append(el('kbd', 'cx-key', '⏎'));
       keep.addEventListener('click', () => { entry.cxChoice = 'keep'; api.postMessage({ type: 'codexNudgeOff' }); paintNudge(entry); });
-      approve.addEventListener('click', () => { entry.cxChoice = 'approve'; api.postMessage({ type: 'setOption', id: 'mode', value: 'auto-review' }); paintNudge(entry); deps.input.focus(); });
+      approve.addEventListener('click', () => {
+        entry.cxChoice = 'approve';
+        api.postMessage({ type: 'setOption', id: 'mode', value: 'auto-review' });
+        api.postMessage({ type: 'codexNudgeDismiss' });
+        paintNudge(entry);
+        deps.input.focus();
+      });
       entry.actions.append(keep, approve);
       entry.approve = approve;
       entry.el.append(meta, head, entry.text, entry.actions);
