@@ -464,7 +464,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       return labels.length >= 2 && labels;
     }), 15000, 300);
     check(!!bar && bar.some((t) => /^Agent Tower - Conversations/.test(t)) && bar.some((t) => /^Agent Tower(?! - )/.test(t)), 'and its two entries are in the activity bar', bar);
-    await look('alone-window', { expect: 'The whole window with only Agent Tower installed. The activity bar on the left has the icon of Agent Tower - Conversations (a box over two boxes) and the list icon of Agent Tower. No notification says that Agent Tower does nothing on its own.' });
+    await look('alone-window', { expect: 'The whole window with only Agent Tower installed. The activity bar on the left has the icon of Agent Tower - Conversations (a control tower) and the list icon of Agent Tower. No notification says that Agent Tower does nothing on its own.' });
   });
   await shut();
 
