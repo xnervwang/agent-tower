@@ -6193,13 +6193,18 @@
   const MAP_TICK_MS = 1000;
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
-  const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec' };
+  const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec',
+    claudeWorker: 'claude -p', claudeBg: 'claude --bg' };
   /* The kinds of a Claude Code conversation's background tasks (the map's `taskKind`, a shell when it gives none). */
   const TASK_WORDS = { shell: 'shell', monitor: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
-  const PILL_TITLE = { waiting: 'This conversation is waiting for you · Click to open the agent map',
-    working: 'Background work is running · Click to open the agent map',
-    timer: 'A scheduled prompt is waiting for its time · Click to open the agent map', idle: 'Click to open the agent map' };
+  /* A Codex conversation's pill is worded as Codex Plus words it. */
+  const PILL_TITLE = AGENT === 'Codex' ? { waiting: 'An agent is waiting for you · Click to open the agent map',
+    working: 'Work this conversation started is still running · Click to open the agent map',
+    timer: 'A wake-up is set · Click to open the agent map', idle: 'Click to open the agent map' }
+    : { waiting: 'This conversation is waiting for you · Click to open the agent map',
+      working: 'Background work is running · Click to open the agent map',
+      timer: 'A scheduled prompt is waiting for its time · Click to open the agent map', idle: 'Click to open the agent map' };
   /* A Codex conversation's subagents section is worded as Codex Plus words it; a Claude Code or OpenCode conversation's
      as the Claude Code panel's, whose subagent cards open to their details. */
   const SUBS_LABEL = AGENT === 'Codex' ? 'Sub-agents' : 'Subagents';
@@ -6207,12 +6212,13 @@
     : 'The subagents this conversation runs. Click one for its details.';
   const UNSEEN_NOTE = 'Has a reply you have not read.';
   const SUB_STATE = { done: 'Finished', failed: 'Failed', stopped: 'Stopped' };
-  const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation started that is still running after its turn: commands Codex still runs '
-    + 'after their turn, commands that left Codex, and codex exec runs. A card\'s hover text is its command line, up to its first 300 characters.'
+  /* A Codex conversation's as Codex Plus words it, but for the background terminals, which have their own section. */
+  const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation or a sub-agent started that is still running after its turn: commands it detached, '
+    + 'codex exec runs, claude -p workers and claude --bg sessions. They keep the conversation\'s dot green. A card\'s hover text is its whole command line.'
     : AGENT === 'Claude Code' ? 'Work this conversation started that is still running after its turn: its background commands, Monitors, '
-    + 'background subagents and claude --bg sessions, and commands that left Claude Code. A card\'s hover text is its command line, up to its first 300 characters.'
+    + 'background subagents and claude --bg sessions, and commands that left Claude Code. A card\'s hover text is its command line, up to its first 500 characters.'
     : 'Work this conversation started that is still running after its turn: commands OpenCode moved to the '
-    + 'background, commands that left OpenCode, and opencode runs. A card\'s hover text is its command line, up to its first 300 characters.';
+    + 'background, commands that left OpenCode, and opencode runs. A card\'s hover text is its command line, up to its first 500 characters.';
   const STOP_TIP = 'Sends SIGTERM to it and to what it started, then SIGKILL to any still running 3 seconds later.';
   const ENGINE_STOP_TIP = AGENT === 'Claude Code' ? 'Asks Claude Code to stop it.' : AGENT === 'OpenCode' ? 'Asks OpenCode to stop it.' : 'Asks Codex to stop it.';
   const NO_STOP = {
@@ -6264,7 +6270,10 @@
   const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
   const cutTo = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
   const entriesOf = (m) => (m ? [...listOf(m.subagents), ...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs), ...listOf(m.codexExec),
-    ...listOf(m.workers), ...listOf(m.sessions)] : []);
+    ...listOf(m.claudeWorkers), ...listOf(m.claudeBg), ...listOf(m.workers), ...listOf(m.sessions)] : []);
+  /* A Codex page's hover texts on the map are drawn over the page as Codex Plus draws them (CT's tips); the others are
+     the browser's own. */
+  const hoverOn = (node, text) => { if (CT) CT.pillTip(node, text || ''); else node.title = text || ''; };
 
   /* The line under a card's title. Each part after the first starts with its own " · " (chat.css .map-sep). */
   function metaParts(meta, parts) {
@@ -6286,7 +6295,7 @@
     const start = Number(meta.dataset.start) || 0;
     metaParts(meta, [...(meta.lead || []), ...(meta.tail ? [...startedFor(start), ...meta.tail] : [startedText(start)])]);
     const c = meta.closest('.map-card');
-    if (c) c.title = cardTitle(c, meta);
+    if (c) hoverOn(c, cardTitle(c, meta));
   }
   /* "started 14:05" and how long since, as Claude Code Plus writes them on its cards. */
   function startedFor(ms) {
@@ -6315,7 +6324,7 @@
     c.dataset.note = note || '';
     c.append(line, meta);
     if (meta.dataset.lead !== undefined) fillMeta(meta);
-    else c.title = cardTitle(c, meta);
+    else hoverOn(c, cardTitle(c, meta));
     return c;
   }
   /* `tail`, when given, comes after the start in Claude Code Plus's words (startedFor), for a detached command and a
@@ -6358,8 +6367,9 @@
       b.disabled = true;
       b.title = 'Stopping…';
       if (b.dataset.busy) b.textContent = b.dataset.busy;
-    } else b.title = e.stop !== 'engine' ? STOP_TIP : e.kind === 'session' ? 'Runs claude stop on it.' : e.kind === 'worker'
+    } else if (AGENT !== 'Codex') b.title = e.stop !== 'engine' ? STOP_TIP : e.kind === 'session' ? 'Runs claude stop on it.' : e.kind === 'worker'
       ? 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.' : e.kind === 'detached' ? STOP_TIP : ENGINE_STOP_TIP;
+    /* Codex Plus's Stop has no hover text. */
     return b;
   }
   function withStop(c, e) {
@@ -6373,14 +6383,18 @@
   function workItem(e) {
     const cmd = String(e.command || '');
     const named = e.kind === 'run' && !!e.title;
-    const title = cutTo(named ? e.title : C.commandTitle(cmd), CMD_SHOWN) || '(command line not read)';
+    /* A claude -p worker and a claude --bg session by the name Claude Code gives them, a session without one by its job,
+       as Codex Plus titles them. */
+    const claude = e.kind === 'claudeWorker' || e.kind === 'claudeBg';
+    const title = cutTo(claude ? e.title || (e.kind === 'claudeBg' ? e.job : C.commandTitle(cmd)) || MAP_WORDS[e.kind] : named ? e.title : C.commandTitle(cmd), CMD_SHOWN)
+      || '(command line not read)';
     const row = e.kind === 'command' ? rowOf(e) : '';
     const notes = [cutTo(cmd, CMD_HOVER)];
     if (e.kind === 'run') notes.push(e.sessionId ? `Session ${e.sessionId}. Once the run is over, open it from the Conversations list.` : 'Its session is not known yet.');
     if (row) notes.push('Click to show it in the conversation.');
     /* A Claude Code conversation's background task is named by its kind, as the Claude Code panel names it. */
     const kind = AGENT === 'Claude Code' && e.kind === 'command' ? TASK_WORDS[e.taskKind] || String(e.taskKind || 'shell').replace(/_/g, ' ') : MAP_WORDS[e.kind] || e.kind;
-    const lead = [kind, e.pid ? `pid ${e.pid}` : ''].filter(Boolean);
+    const lead = [kind, e.kind === 'claudeBg' && e.job ? `job ${e.job}` : '', e.pid ? `pid ${e.pid}` : ''].filter(Boolean);
     /* A Claude Code conversation's background command says how long it has run, as Claude Code Plus writes it; the rest
        say when they started. */
     const ran = AGENT === 'Claude Code' && e.kind === 'command' && e.startMs > 0;
@@ -6397,7 +6411,7 @@
      Code or OpenCode conversation's are drawn as the Claude Code panel draws them: a click opens its details, which
      hold its Stop agent; one that ended with a report (Claude Code's background subagents) shows the report there. */
   function subItem(e) {
-    const title = cutTo(e.title || 'Subagent', CMD_SHOWN);
+    const title = cutTo(e.title || (AGENT === 'Codex' ? '(untitled)' : 'Subagent'), CMD_SHOWN);
     const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
     if (AGENT !== 'Codex') {
       /* As the Claude Code panel writes them: a running one says its latest step, how long it has run and its tokens; an
@@ -6412,8 +6426,10 @@
     }
     const row = e.source ? '' : rowOf(e);
     const meta = e.lastActiveMs > 0 ? tickedMeta(() => [C.activeText(e.lastActiveMs, ago)]) : timedMeta([], e.startMs);
-    const note = [e.source ? 'Click to open it in a tab.' : row ? 'Click to show it in the conversation.' : '', e.unseen ? UNSEEN_NOTE : ''];
-    const c = mapCard('subagent', e.dot || 'working', title, meta, note.filter(Boolean).join('\n'));
+    /* As Codex Plus: the thread's own title first where it is not the name, and the card a button that opens it. */
+    const note = [e.threadTitle && e.threadTitle !== e.title ? e.threadTitle : '', !e.source && row ? 'Click to show it in the conversation.' : '', e.unseen ? UNSEEN_NOTE : ''];
+    const c = mapCard('subagent', e.dot || 'working', title, meta, note.filter(Boolean).join('\n'), e.source ? 'button' : undefined);
+    if (e.source) c.type = 'button';
     if (e.unseen) c.querySelector('.map-line').append(el('span', 'map-env', (agentMap && agentMap.envelope) || '\u{1F4E9}'));
     if (e.source) {
       c.dataset.source = e.source;
@@ -6541,6 +6557,11 @@
       const box = el('div', 'map-body-of');
       box.append(...body);
       d.append(c, box);
+    } else if (AGENT === 'Codex') {
+      /* Codex Plus sets a card's whole text a step in, in a box of its own. */
+      const wrap = el('div', 'map-full-wrap');
+      wrap.append(el('pre', 'map-full', body));
+      d.append(c, wrap);
     } else d.append(c, el('pre', 'map-full', body));
     return d;
   }
@@ -6608,7 +6629,8 @@
       b.type = 'button';
       b.dataset.key = key;
       b.dataset.act = a;
-      b.title = ACT_TIPS[a];
+      /* Codex Plus's buttons on the map have no hover text. */
+      if (AGENT !== 'Codex') b.title = ACT_TIPS[a];
       if (acting.has(key)) b.disabled = true;
       acts.append(b);
     }
@@ -6652,7 +6674,7 @@
     if (cmd) hd.append(el('code', 'map-cmd', cmd));
     hd.append(el('span', 'map-label', label));
     if (count != null) hd.append(el('span', 'map-badge', String(count)));
-    if (note) hd.title = note;
+    if (note) hoverOn(hd, note);
     s.append(hd, ...items);
     return s;
   }
@@ -6664,7 +6686,8 @@
     dlg.tabIndex = -1;
     const shut = el('button', 'map-close');
     shut.type = 'button';
-    shut.title = 'Close';
+    /* Codex Plus's has no hover text. */
+    if (AGENT !== 'Codex') shut.title = 'Close';
     shut.setAttribute('aria-label', 'Close');
     shut.append(icon('close'));
     const top = el('div', 'map-top');
@@ -6706,7 +6729,8 @@
       /* On a Codex page the commands Codex still runs after their turn are its Background processes, as on Codex's
          overview panel, each card with Stop all background terminals (codex-composer.js). */
       const terminals = CX ? listOf(m.background).filter((e) => e.kind === 'command') : [];
-      const work = [...listOf(m.detached), ...listOf(m.background).filter((e) => !terminals.includes(e)), ...listOf(m.runs), ...listOf(m.codexExec)];
+      const work = [...listOf(m.detached), ...listOf(m.background).filter((e) => !terminals.includes(e)), ...listOf(m.runs), ...listOf(m.codexExec),
+        ...listOf(m.claudeWorkers), ...listOf(m.claudeBg)];
       if (terminals.length) body.append(mapSection('map-terminals', 'Background processes', terminals.length, CX.TERMINALS_NOTE, terminals.map((e) => CX.withStopAll(workItem(e), e.key))));
       if (work.length) body.append(mapSection('map-work', 'Work left running', work.length, WORK_NOTE, work.map(workItem)));
     }
@@ -6726,7 +6750,7 @@
     if (!drop.length) return m;
     const v = { ...m };
     for (const k of drop) v[k] = [];
-    const rest = ['background', 'detached', 'runs', 'subagents', 'codexExec', 'workers', 'sessions', 'scheduled', 'wakeups'].some((k) => listOf(v[k]).length);
+    const rest = ['background', 'detached', 'runs', 'subagents', 'codexExec', 'claudeWorkers', 'claudeBg', 'workers', 'sessions', 'scheduled', 'wakeups'].some((k) => listOf(v[k]).length);
     return rest || v.goal ? v : null;
   }
   /* When you last sent a message of your own, 0 before the first. */
@@ -6746,7 +6770,7 @@
     }
     /* A Claude Code page tells of subagents that failed since your last message, as the Claude Code panel's pill does. */
     const failures = AGENT === 'Claude Code' ? C.mapFailures(m, lastAskedAt()) : 0;
-    const dot = C.mapDot(m, inTurn, failures) || 'working';
+    const dot = C.mapDot(m, inTurn, failures, AGENT) || 'working';
     bgEl.dataset.dot = dot;
     bgSum.textContent = C.mapSummary(m, AGENT, inTurn, failures);
     /* The whole line too, which a narrow pill cuts short; on a Claude Code page, worded as the Claude Code panel words it
@@ -6770,7 +6794,22 @@
     const body = bgList.querySelector('.map-body');
     if (body) body.scrollTop = scrolled;
     if (focused) bgList.querySelector('.map-dialog').focus();
+    snapMap();
   }
+  /* The dialog, centred by flex, can sit a fraction of a pixel off, which blurs its edges and its words: a Codex page
+     moves it onto whole device pixels, as Codex Plus does, after each drawing and when the window changes size. */
+  function snapMap() {
+    if (AGENT !== 'Codex' || !bgEl.open) return;
+    const dlg = bgList.querySelector('.map-dialog');
+    if (!dlg) return;
+    dlg.style.left = '';
+    dlg.style.top = '';
+    const r = dlg.getBoundingClientRect(), px = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+    const dx = Math.round(r.left * px) / px - r.left, dy = Math.round(r.top * px) / px - r.top;
+    if (dx) dlg.style.left = `${dx}px`;
+    if (dy) dlg.style.top = `${dy}px`;
+  }
+  window.addEventListener('resize', snapMap);
   function renderBackground(list) {
     bgItems = listOf(list);
     const key = bgItems.map((b) => `${b.kind}:${b.id}:${b.itemId || ''}`).join('\n');
@@ -6801,6 +6840,7 @@
     api.postMessage({ type: 'background' });
     tickMap();
     setMapTicker();
+    snapMap();
     const dlg = bgList.querySelector('.map-dialog');
     if (dlg) dlg.focus();
   });

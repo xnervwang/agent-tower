@@ -1613,9 +1613,13 @@ ${hl}<script src="${media('kit.js')}"></script>
           .map((r) => ({ pid: Number(r.pid), command: String(r.command || ''), startedAt: Number(r.startedAt) || 0, sessionId: String(r.sessionId || ''), title: String(r.title || '') }));
         const codexExec = (found && Array.isArray(found.codexExec) ? found.codexExec : []).filter(valid)
           .map((d) => ({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0 }));
-        this.found = { detached: list, runs, codexExec };
+        /* A Codex conversation's claude -p workers and claude --bg sessions, with their names and a session's job id. */
+        const claudeOf = (k) => (found && Array.isArray(found[k]) ? found[k] : []).filter(valid)
+          .map((d) => ({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0, name: String(d.name || ''), job: String(d.job || '') }));
+        const claudeWorkers = claudeOf('claudeWorkers'), claudeBg = claudeOf('claudeBg');
+        this.found = { detached: list, runs, codexExec, claudeWorkers, claudeBg };
         this.postMap();
-        const count = list.length + runs.length + codexExec.length;
+        const count = list.length + runs.length + codexExec.length + claudeWorkers.length + claudeBg.length;
         try { if (this.onDetached) this.onDetached(count); } catch (_) { /* nobody listening */ }
         if (count && this.recheck && !this.detachedTimer) this.lookForDetached(DETACHED_RECHECK_MS);
       }, () => {});

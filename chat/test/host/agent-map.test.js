@@ -61,7 +61,7 @@ test('the fields of each entry', () => {
   assert.equal(mapOf(snap({ asks: true, activity: 'working' }), found).me.dot, 'working', 'but not while a turn runs');
   assert.deepEqual(odd.background[0], { key: 'command:12:3', kind: 'command', id: '3', pid: 12, command: '', title: '', startMs: 0, stop: '' });
   const long = mapOf(snap(), [{ pid: 5, command: 'x'.repeat(1000), startedAt: T0 }]);
-  assert.equal(long.detached[0].command.length, 300);
+  assert.equal(long.detached[0].command.length, 1000, 'whole, up to 1000 characters, as Codex Plus keeps it; the page cuts its hover to 500');
 });
 
 test('each list is oldest first, then by pid', () => {
@@ -149,7 +149,7 @@ test('the wake-ups: a paused one has no next time, one per conversation, and one
 });
 
 test('a conversation whose engine stops its own work: a command still running after its turn by its id, one that left the agent or a codex exec by pid', () => {
-  assert.deepEqual(ENGINE_STOPS, { command: 'id', detached: 'pid', codexExec: 'pid' });
+  assert.deepEqual(ENGINE_STOPS, { command: 'id', detached: 'pid', codexExec: 'pid', claudeWorker: 'pid', claudeBg: 'pid' });
   assert.equal(stopOf('command', 0, false, true), 'engine', 'Codex gives no pid for a command it still runs');
   assert.equal(stopOf('detached', 777, false, true), 'engine');
   assert.equal(stopOf('codexExec', 920, true, true), 'engine', 'not by signal, even where signals could');
@@ -274,4 +274,13 @@ test("a Codex sub-agent says whether it has a reply nobody has read, and is Code
   assert.deepEqual(m.subagents.map((x) => [x.id, x.unseen, x.source]), [['thr_a', true, 'codex'], ['thr_b', false, 'codex']], 'only true is unseen');
   assert.equal(mapOf(snap({ background: [{ kind: 'subagent', id: 'toolu_1', title: 'x', since: T0 }] })).subagents[0].source, undefined,
     "a subagent of another engine's conversation has no tab of its own to open");
+});
+
+test('a Codex conversation\'s claude -p workers and claude --bg sessions go into the map, by their names and jobs', () => {
+  const m = mapOf({ title: 'c', activity: 'working', background: [] }, { claudeWorkers: [{ pid: 7, command: 'claude -p hi', startedAt: 5, name: 'Fix tests' }],
+    claudeBg: [{ pid: 8, command: 'claude --bg run', startedAt: 6, name: '', job: 'job42' }] }, { engine: true });
+  assert.deepEqual(m.claudeWorkers.map((e) => [e.kind, e.pid, e.title, e.command, e.stop]), [['claudeWorker', 7, 'Fix tests', 'claude -p hi', 'engine']]);
+  assert.deepEqual(m.claudeBg.map((e) => [e.kind, e.pid, e.job, e.stop]), [['claudeBg', 8, 'job42', 'engine']]);
+  const sub = mapOf({ title: 'c', background: [] }, null, { subagents: [{ id: 's1', title: 'worker', threadTitle: 'Look into the parser', dot: 'waiting' }] });
+  assert.equal(sub.subagents[0].threadTitle, 'Look into the parser');
 });

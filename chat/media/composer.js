@@ -454,8 +454,11 @@
       if (parts.length) return parts.join(' · ');
       return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
     }
+    /* A Codex conversation's claude -p workers and claude --bg sessions come after its codex exec runs, as Codex Plus
+       counts them. */
     return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
       agent === 'Codex' ? part(commands, 'terminal', 'terminals') : part(commands, 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
+      part(n('claudeWorkers'), 'claude -p', 'claude -p'), part(n('claudeBg'), 'claude --bg', 'claude --bg'),
       part(n('wakeups'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
   }
 
@@ -488,11 +491,13 @@
   }
 
   /* `failures` (mapFailures, a Claude Code conversation's) makes the dot red, as on the Claude Code panel. */
-  function mapDot(map, inTurn = 0, failures = 0) {
+  /* A Codex conversation's (`agent` 'Codex') is red while one of its sub-agents' cards waits, as Codex Plus has it, not
+     while the conversation itself does. */
+  function mapDot(map, inTurn = 0, failures = 0, agent = '') {
     if (!map || map.shown !== true) return '';
     if (failures > 0) return 'failed';
-    if (map.me && map.me.dot === 'waiting') return 'waiting';
-    if (inTurn > 0 || ['subagents', 'detached', 'background', 'runs', 'codexExec', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
+    if (agent === 'Codex' ? listOf(map, 'subagents').some((x) => x.dot === 'waiting') : map.me && map.me.dot === 'waiting') return 'waiting';
+    if (inTurn > 0 || ['subagents', 'detached', 'background', 'runs', 'codexExec', 'claudeWorkers', 'claudeBg', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
     if (listOf(map, 'wakeups').some((w) => w.paused !== true) || listOf(map, 'scheduled').some((x) => x.armed === true)) return 'timer';
     return 'idle';
   }
@@ -524,7 +529,7 @@
   function wakeupMeta(w, stamp = (ms) => String(ms)) {
     const x = w && typeof w === 'object' ? w : {};
     const at = (ms) => (ms > 0 ? stamp(ms) : '');
-    return [`every ${Number(x.everyMinutes) || 0} min`, x.paused === true ? 'paused until the next turn starts' : at(x.nextMs) && `next ${at(x.nextMs)}`,
+    return [`every ${Number(x.everyMinutes) || 0} min`, x.paused === true ? 'paused until a turn starts' : at(x.nextMs) && `next ${at(x.nextMs)}`,
       at(x.expiresMs) && `until ${at(x.expiresMs)}`].filter(Boolean);
   }
 

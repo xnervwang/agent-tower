@@ -4534,6 +4534,10 @@ button.ctx-compact {
 .map-card[data-item], .map-card[data-detail], .map-card[data-session] {
   cursor: pointer;
 }
+/* A Codex sub-agent's card is a button, which keeps the dialog's font. */
+button.map-card {
+  font: inherit;
+}
 /* The envelope after a Codex sub-agent's name while it has a reply nobody has read, as Codex Plus draws it. */
 .map-env {
   flex-shrink: 0;
@@ -4725,6 +4729,34 @@ button.ctx-compact {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* A Codex conversation's map as Codex Plus draws it: green and red of their own on the pill and the cards' dots, corners
+   of 4px on the cards and their buttons, and a card's whole text a step in under it. */
+body[data-agent="Codex"] #background > summary::before,
+body[data-agent="Codex"] .map-dot.dot-working {
+  background: #22c55e;
+}
+body[data-agent="Codex"] #background[data-dot="waiting"] > summary::before,
+body[data-agent="Codex"] .map-dot.dot-waiting {
+  background: #ef4444;
+}
+body[data-agent="Codex"] .map-dot.dot-background {
+  border-color: #22c55e;
+}
+body[data-agent="Codex"] :is(.map-card, .map-act, .map-close) {
+  border-radius: 4px;
+}
+body[data-agent="Codex"] .map-full-wrap {
+  box-sizing: border-box;
+  width: 300px;
+  max-width: 100%;
+  margin: 6px 0 2px;
+  padding-left: 14px;
+}
+body[data-agent="Codex"] .map-full-wrap > .map-full {
+  width: 100%;
+  margin: 0;
+  border-radius: 4px;
 }
 .map-acts {
   display: flex;

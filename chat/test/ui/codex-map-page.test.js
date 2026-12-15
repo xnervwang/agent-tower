@@ -53,7 +53,7 @@ test("the second lines of the goal's and the wake-up's cards", () => {
   assert.deepEqual(C.goalMeta(null), ['goal', '0 tokens, no budget']);
   const stamp = (ms) => `t${ms}`;
   assert.deepEqual(C.wakeupMeta(wake(), stamp), ['every 10 min', 'next t1000', 'until t2000']);
-  assert.deepEqual(C.wakeupMeta(wake({ paused: true, nextMs: 0 }), stamp), ['every 10 min', 'paused until the next turn starts', 'until t2000']);
+  assert.deepEqual(C.wakeupMeta(wake({ paused: true, nextMs: 0 }), stamp), ['every 10 min', 'paused until a turn starts', 'until t2000']);
   assert.deepEqual(C.wakeupMeta(wake({ nextMs: 0, expiresMs: 0 }), stamp), ['every 10 min']);
   assert.equal(C.firstLine('\n  \n  Check the build  \nthen report'), 'Check the build');
   assert.equal(C.firstLine(''), '');
@@ -72,8 +72,8 @@ test('the page draws the wake-up and goal sections only from their fields, with 
   assert.match(PAGE, /return withActs\(card, g\.key, Array\.isArray\(g\.actions\) \? g\.actions : \[\]\);/, "the goal's buttons are the ones it offers");
   assert.match(PAGE, /api\.postMessage\(\{ type: 'mapAction', key, action: act\.dataset\.act \}\);/);
   assert.match(PAGE, /m\.type === 'mapAction'\) \{\n\s+acting\.delete\(String\(m\.key \|\| ''\)\);/, 'the buttons come back once the extension answers');
-  assert.match(PAGE, /const dot = C\.mapDot\(m, inTurn, failures\) \|\| 'working';/);
-  assert.match(PAGE, /\.\.\.listOf\(m\.runs\), \.\.\.listOf\(m\.codexExec\)\];/, 'a codex exec is work left running');
+  assert.match(PAGE, /const dot = C\.mapDot\(m, inTurn, failures, AGENT\) \|\| 'working';/);
+  assert.match(PAGE, /\.\.\.listOf\(m\.runs\), \.\.\.listOf\(m\.codexExec\),\n\s*\.\.\.listOf\(m\.claudeWorkers\), \.\.\.listOf\(m\.claudeBg\)\];/, 'a codex exec, a claude -p worker and a claude --bg session are work left running');
   assert.match(PAGE, /codexExec: 'codex exec'/);
 });
 
@@ -124,4 +124,32 @@ test("a Codex conversation's sub-agents are drawn as Codex Plus draws them: SUB-
     'a click closes the map and opens the sub-agent in a tab');
   assert.match(CSS, /\.map-card\[data-item\], \.map-card\[data-detail\], \.map-card\[data-session\] \{\n\s+cursor: pointer;/);
   assert.match(CSS, /\.map-env \{\n\s+flex-shrink: 0;\n\s+line-height: 1;/);
+});
+
+test('a Codex conversation\'s map as Codex Plus has it: its words, its red dot, its colours and corners, its hovers, its cards', () => {
+  const map = (x) => ({ type: 'agentMap', shown: true, me: { dot: 'working' }, background: [], detached: [], runs: [], subagents: [], ...x });
+  assert.equal(C.mapDot(map({ me: { dot: 'waiting' }, wakeups: [{ paused: false }] }), 0, 0, 'Codex'), 'timer', 'not red while only the conversation waits');
+  assert.equal(C.mapDot(map({ subagents: [{ dot: 'waiting' }] }), 0, 0, 'Codex'), 'waiting', 'red while a sub-agent\'s card waits');
+  assert.equal(C.mapDot(map({ me: { dot: 'waiting' } }), 0, 0, 'Claude Code'), 'waiting', 'the others as before');
+  assert.equal(C.mapSummary(map({ codexExec: [{}], claudeWorkers: [{}], claudeBg: [{}, {}], wakeups: [{}] }), 'Codex'), '1 codex exec · 1 claude -p · 2 claude --bg · 1 timer');
+  assert.match(PAGE, /waiting: 'An agent is waiting for you · Click to open the agent map',\n\s*working: 'Work this conversation started is still running · Click to open the agent map',\n\s*timer: 'A wake-up is set · Click to open the agent map'/);
+  assert.match(PAGE, /'Work this conversation or a sub-agent started that is still running after its turn: commands it detached, '\n\s*\+ 'codex exec runs, claude -p workers and claude --bg sessions\. They keep the conversation\\'s dot green\. A card\\'s hover text is its whole command line\.'/);
+  assert.doesNotMatch(PAGE, /up to its first 300 characters/);
+  const rule = (sel) => { const at = CSS.indexOf(`${sel} {`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('}', at)); };
+  assert.match(rule('body[data-agent="Codex"] #background > summary::before,\nbody[data-agent="Codex"] .map-dot.dot-working'), /background: #22c55e;/);
+  assert.match(rule('body[data-agent="Codex"] #background[data-dot="waiting"] > summary::before,\nbody[data-agent="Codex"] .map-dot.dot-waiting'), /background: #ef4444;/);
+  assert.match(rule('body[data-agent="Codex"] :is(.map-card, .map-act, .map-close)'), /border-radius: 4px;/);
+  assert.match(rule('body[data-agent="Codex"] .map-full-wrap'), /margin: 6px 0 2px;\n\s*padding-left: 14px;/);
+  assert.match(rule('body[data-agent="Codex"] .map-full-wrap > .map-full'), /margin: 0;\n\s*border-radius: 4px;/);
+  assert.match(PAGE, /const hoverOn = \(node, text\) => \{ if \(CT\) CT\.pillTip\(node, text \|\| ''\); else node\.title = text \|\| ''; \};/, 'cards and headings hover with Codex Plus\'s own box');
+  assert.match(PAGE, /if \(note\) hoverOn\(hd, note\);/);
+  assert.match(PAGE, /if \(AGENT !== 'Codex'\) shut\.title = 'Close';/, 'no hover on Close');
+  assert.match(PAGE, /if \(AGENT !== 'Codex'\) b\.title = ACT_TIPS\[a\];/, 'nor on Remove, Pause, Resume and Clear');
+  assert.match(PAGE, /\} else if \(AGENT !== 'Codex'\) b\.title = e\.stop !== 'engine' \? STOP_TIP/, 'nor on Stop');
+  assert.match(PAGE, /const dx = Math\.round\(r\.left \* px\) \/ px - r\.left, dy = Math\.round\(r\.top \* px\) \/ px - r\.top;/, 'the dialog on whole device pixels');
+  assert.match(PAGE, /window\.addEventListener\('resize', snapMap\);/);
+  assert.match(PAGE, /const title = cutTo\(e\.title \|\| \(AGENT === 'Codex' \? '\(untitled\)' : 'Subagent'\), CMD_SHOWN\);/);
+  assert.match(PAGE, /const note = \[e\.threadTitle && e\.threadTitle !== e\.title \? e\.threadTitle : '', !e\.source && row \? 'Click to show it in the conversation\.' : '', e\.unseen \? UNSEEN_NOTE : ''\];/);
+  assert.match(PAGE, /mapCard\('subagent', e\.dot \|\| 'working', title, meta, note\.filter\(Boolean\)\.join\('\\n'\), e\.source \? 'button' : undefined\);/, 'a card that opens the sub-agent is a button');
+  assert.match(PAGE, /const lead = \[kind, e\.kind === 'claudeBg' && e\.job \? `job \$\{e\.job\}` : '', e\.pid \? `pid \$\{e\.pid\}` : ''\]\.filter\(Boolean\);/);
 });
