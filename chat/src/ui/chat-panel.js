@@ -2529,8 +2529,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     const text = String(objective || '').trim();
     const c = this.conversation;
     if (!text || typeof c.setGoal !== 'function') return;
-    /* Edit goal's Save changes the goal it was opened on. */
-    if (edit) { await c.setGoal({ objective: text, status: 'active' }); return; }
+    /* Edit goal's Save changes the goal it was opened on, which the engine is told is an edit: Codex's page puts no
+       message of it in the conversation. */
+    if (edit) { await c.setGoal({ objective: text, status: 'active', edit: true }); return; }
     let now = null;
     try { now = await Promise.resolve(typeof c.goal === 'function' ? c.goal() : null); } catch (_) { now = null; }
     if (now && typeof now.objective === 'string' && now.objective.trim() && now.objective.trim() !== text && now.status !== 'complete') {
