@@ -10,8 +10,8 @@
  *   what answers       while the turn that asked runs, only a message that answers the questions does; one written
  *                      meanwhile leaves the card open; once that turn is over the next message answers them
  *   under the box      no "Waiting for your answer" line on a Codex page once the turn is over
- *   the message box    one row while the card is open: "+", the box, Composer options and the stop or send button;
- *                      Composer options gives the box its other controls back until the card goes
+ *   the message box    keeps every control while the card is open, as the Claude Code panel's message box does under
+ *                      its question card: nothing folds it to one row and no button is added to it
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -80,32 +80,17 @@ function dock() {
   return { d, form, tools, group, input };
 }
 
-test('while the card is open the message box is one row, and Composer options gives it its other controls back until the card goes', () => {
+test('while the card is open the message box keeps every control, as the Claude Code panel\'s does under its question card', () => {
   const p = dock();
-  const state = { busy: true };
-  const part = CA.create({ api: { postMessage() {} }, el, icon, dock: p.d, form: p.form, input: p.input, busy: () => state.busy, later: (fn) => fn });
+  const before = p.tools.children.slice();
+  const part = CA.create({ api: { postMessage() {} }, el, icon, dock: p.d, form: p.form, input: p.input, busy: () => true, later: (fn) => fn });
   const paint = (s) => part.paint(s.items.map((item) => ({ el: el('div', ''), item, ask: CA.askOf(item) ? true : undefined })));
   paint(vm.reduceAll(asked, codex(), 10));
-  assert.ok(p.d.classList.contains('cx-ask-open'));
-  const more = findIn(p.tools, /\bcx-ask-more\b/);
-  assert.ok(more, 'Composer options is in the tools');
-  assert.deepEqual([more.title, more.getAttribute('aria-label'), more.children[0].className, p.tools.children.indexOf(more), p.tools.children.indexOf(p.group)],
-    ['Composer options', 'Composer options', 'codicon codicon-settings', 1, 2]);
-  more.click();
-  assert.ok(p.d.classList.contains('cx-ask-full'), 'the box has its controls back');
-  state.busy = false;
-  paint(vm.reduceAll([...asked, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 6 }], codex(), 10));
-  assert.deepEqual([p.d.classList.contains('cx-ask-open'), p.d.classList.contains('cx-ask-full')], [false, false], 'once the card goes the box is as it was');
-  paint(vm.reduceAll([...asked, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 6 }, { type: 'turnStart', turnId: 't2', at: 7 },
-    { type: 'other', kind: 'agentMessage', id: 'questions:m2', title: 'Codex asks', status: 'done', text: 'Which size?', detail: { itemId: 'm2', questions: [{ id: 'q0', title: 'Which size?', options: ['S'] }] }, at: 8 }], codex(), 10));
-  state.busy = true;
-  paint(vm.reduceAll([...asked, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 6 }, { type: 'turnStart', turnId: 't2', at: 7 },
-    { type: 'other', kind: 'agentMessage', id: 'questions:m2', title: 'Codex asks', status: 'done', text: 'Which size?', detail: { itemId: 'm2', questions: [{ id: 'q0', title: 'Which size?', options: ['S'] }] }, at: 8 }], codex(), 10));
-  assert.deepEqual([p.d.classList.contains('cx-ask-open'), p.d.classList.contains('cx-ask-full'), p.tools.children.filter((c) => /cx-ask-more/.test(c.className)).length], [true, false, 1],
-    'the next card folds the box again, with the one button');
+  assert.ok(p.d.classList.contains('cx-ask-open'), 'the card is open');
+  assert.equal(findIn(p.tools, /\bcx-ask-more\b/), undefined, 'no Composer options button is added to the tools');
+  assert.deepEqual(p.tools.children, before, 'the tools are as they were');
+  assert.equal(p.d.classList.contains('cx-ask-full'), false);
   const css = read('media', 'codex-ask.css');
-  for (const rule of ['#composer {\n  display: flex;', '#composer > .input-wrap,', '#tools {\n  display: contents;', '#tools > .cx-ask-more {\n  display: inline-flex;']) {
-    assert.ok(css.includes(`body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) ${rule}`), rule);
-  }
-  assert.match(css, /#tools > :not\(#attach\):not\(\.cx-ask-more\):not\(\.send-group\),\n.*#tools > \.send-group > :not\(#stop\):not\(#send\) \{\n\s+display: none !important;/);
+  assert.doesNotMatch(css, /#dock\.cx-ask-open[^{]*(#composer|#tools)/, 'no rule of the open card reaches into the message box');
+  assert.doesNotMatch(css, /cx-ask-more|cx-ask-full/);
 });
