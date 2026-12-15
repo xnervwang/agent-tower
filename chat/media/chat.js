@@ -7135,29 +7135,26 @@
     queueMenu.style.left = `${Math.max(8, Math.min(at.right - queueMenu.offsetWidth, window.innerWidth - queueMenu.offsetWidth - 8))}px`;
     queueMenu.style.top = `${Math.max(8, at.top - queueMenu.offsetHeight - 4)}px`;
   }
-  /* The messages Claude Code's program keeps queued (head.claudeQueue), as Claude Code's own page draws them: your
-     message's box with Queued at its top right, which gives way on hover to Remove from queue, Edit (for words you
-     typed) and, on the last one, Send now (Send all now for more than one). A button pressed says what it does until
-     the program has answered. */
-  const CLAUDE_BUSY = Object.freeze({ remove: 'Removing…', edit: 'Moving…', send: 'Sending…' });
-  const claudeBusy = new Map();
-  function claudeQueueRows(q, h) {
-    for (const id of [...claudeBusy.keys()]) if (!q.items.some((it) => it.id === id)) claudeBusy.delete(id);
+  /* The messages the agent holds for a turn to take up (head.held), as Claude Code's own page draws them at the end of
+     its transcript: each the box queuedBox draws, with Queued at its top right. On one the agent can now take back
+     (head.heldActions) hover gives Queued's place to Remove from queue, Edit (for words you typed) and, on the last of
+     them, Send now (Send all now for more than one). A button pressed says what it does until the agent has
+     answered. */
+  const HELD_BUSY = Object.freeze({ remove: 'Removing…', edit: 'Moving…', send: 'Sending…' });
+  const heldBusy = new Map();
+  function heldRows(h) {
+    const held = Array.isArray(h.held) ? h.held : [];
+    for (const id of [...heldBusy.keys()]) if (!held.some((it) => it.messageId === id)) heldBusy.delete(id);
+    const ids = h.heldActions && Array.isArray(h.heldActions.ids) ? h.heldActions.ids : [];
+    const changeable = held.filter((it) => ids.includes(it.messageId));
     const answering = h.status === 'waiting';
-    return q.items.map((it, i) => {
-      const row = el('div', 'msg user queued-msg');
-      row.dataset.queued = it.id;
-      const busy = claudeBusy.get(it.id) || '';
-      if (busy) row.dataset.busy = busy; else row.dataset.canChange = '';
-      const box = el('div', 'user-box');
-      const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
-      /* The time it was sent before its words, as your messages have it. */
-      const { meta, time } = metaRow();
-      time.textContent = it.at ? stamp(it.at) : '';
-      const clip = el('div', 'fold-clip');
-      clip.append(meta, el('div', 'bubble', words));
-      box.append(clip);
-      const state = el('span', 'queued-state', busy ? CLAUDE_BUSY[busy] : 'Queued');
+    return held.map((it) => {
+      const row = QUEUE_IN_LOG ? queuedBox(it) : queuedChip(it);
+      row.dataset.queued = it.messageId;
+      const state = row.querySelector('.queued-state');
+      if (!QUEUE_IN_LOG || !state || !ids.includes(it.messageId)) return row;
+      const busy = heldBusy.get(it.messageId) || '';
+      if (busy) { row.dataset.busy = busy; state.textContent = HELD_BUSY[busy]; } else row.dataset.canChange = '';
       const acts = el('div', 'queued-actions');
       acts.setAttribute('role', 'group');
       acts.setAttribute('aria-label', 'Queued message');
@@ -7171,20 +7168,20 @@
         b.append(icon(name));
         b.addEventListener('click', (e) => {
           e.stopPropagation();
-          if (disabled || claudeBusy.has(it.id)) return;
-          claudeBusy.set(it.id, action);
-          api.postMessage({ type: 'claudeQueue', action, id: it.id });
+          if (disabled || heldBusy.has(it.messageId)) return;
+          heldBusy.set(it.messageId, action);
+          api.postMessage({ type: 'heldAction', action, id: it.messageId });
           paintQueued(h);
         });
         return b;
       };
       acts.append(act('remove', 'trash', 'Remove from queue', 'Remove from queue'));
       if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));
-      if (q.sendNow && i === q.items.length - 1) {
-        const label = q.items.length > 1 ? 'Send all now' : 'Send now';
-        acts.append(act('send', 'arrow-up', label, answering ? 'Answer first, then send.' : `${label}. Claude may stop what it’s doing.`, answering));
+      if (h.heldActions.sendNow && it === changeable[changeable.length - 1]) {
+        const label = changeable.length > 1 ? 'Send all now' : 'Send now';
+        acts.append(act('send', 'arrow-up', label, answering ? 'Answer first, then send.' : `${label}. ${AGENT === 'Claude Code' ? 'Claude' : AGENT} may stop what it’s doing.`, answering));
       }
-      row.append(box, state, acts);
+      state.after(acts);
       return row;
     });
   }
@@ -7196,8 +7193,7 @@
       if (agentQueueNow) return;
     }
     queuedNow = h.queued || [];
-    const held = h.claudeQueue && h.claudeQueue.items.length ? claudeQueueRows(h.claudeQueue, h) : [];
-    const rows = [...held, ...(h.queued || []).map((q) => (QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q)))];
+    const rows = [...heldRows(h), ...(h.queued || []).map((q) => (QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q)))];
     /* Queued is said once, under the last of the messages queued together. */
     rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });
     queuedEl.replaceChildren(...rows);
@@ -10183,7 +10179,8 @@
   });
   /*
    * Stops the turn. OpenCode drops the messages queued behind it, so the user's own queued messages go back into the
-   * message box, before the text already there; Claude Code and Codex keep theirs.
+   * message box, before the text already there; Claude Code and Codex keep theirs. Those OpenCode held already come
+   * back from the panel, as it withdraws them (userMessageWithdrawn); these are the ones it had not held yet.
    */
   function stopTurn() {
     const mine = AGENT === 'OpenCode' ? queuedNow.filter((q) => !q.supervisor && !q.sender && String(q.text || '').trim()).map((q) => String(q.text).trim()) : [];
@@ -10741,9 +10738,9 @@
       renderSide();
     } else if (m.type === 'note') {
       showNote(typeof m.text === 'string' ? m.text : '');
-    } else if (m.type === 'claudeQueueSettled') {
-      /* The program has answered a queued message's button: the message shows as it is now. */
-      if (claudeBusy.delete(String(m.id || '')) && head) paintQueued(head);
+    } else if (m.type === 'heldSettled') {
+      /* The agent has answered a held message's button: the message shows as it is now. */
+      if (heldBusy.delete(String(m.id || '')) && head) paintQueued(head);
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
     } else if (m.type === 'historyFailed') {

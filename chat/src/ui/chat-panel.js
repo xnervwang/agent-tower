@@ -295,11 +295,11 @@ const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', cyberTitl
 const cyberModel = (id) => /cyber|daybreak/.test(String(id || '').toLowerCase());
 /* What a Codex conversation says when its approval mode could not be changed, as Codex's own does. */
 const PERMISSIONS_FAILED = 'Could not update permissions';
-/* What the page is told when Claude Code's program did not do what a queued message's button asked. */
-const CLAUDE_QUEUE_NOTES = Object.freeze({
-  remove: 'Claude Code has already started on that message.',
-  edit: 'Claude Code has already started on that message.',
-  send: 'Claude Code could not send it now.',
+/* What the page is told when the agent did not do what a held message's button asked, by the agent's name. */
+const HELD_NOTES = Object.freeze({
+  remove: (agent) => `${agent} has already started on that message.`,
+  edit: (agent) => `${agent} has already started on that message.`,
+  send: (agent) => `${agent} could not send it now.`,
 });
 /* The most of a proposed plan saved as PLAN.md: the engine keeps at most 200,000 characters of a plan. */
 const PLAN_MAX = 200000;
@@ -1046,8 +1046,15 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.claudeExtras && ev && typeof ev.type === 'string' && !ev.type.startsWith('ui.')) {
       try { this.claudeExtras.onEvent(ev); } catch (_) { /* the page's extras only */ }
     }
-    /* Claude Code's program says which messages it keeps queued: the page reads them (readClaudeQueue). */
-    if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.readClaudeQueue(); return; }
+    /* The held messages the agent can now take back or send at once, which the page offers the buttons of. */
+    if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.dispatch({ type: 'ui.heldActions', messageIds: ev.messageIds, sendNow: this.canSendNow() }); return; }
+    /* A held message of yours that the agent dropped (OpenCode's, behind a turn the user stopped), or did not send
+       before the conversation was let go: its words go back into the message box, after what the box holds, as Claude
+       Code's panel gives back a queued message that was not sent. */
+    if (ev && ev.type === 'userMessageWithdrawn' && (ev.reason === 'discarded' || ev.reason === 'unsent')) {
+      const row = (this.state.held || []).find((x) => x.messageId === ev.messageId);
+      if (row && row.typed && String(row.full || '').trim()) this.compose({ refs: [], draft: row.full });
+    }
     /* Claude Code's prompt suggestion, the message it expects next, which the page shows in the empty message box; ''
        takes one back, and a message or a turn that starts ends it. It is no item of the conversation. */
     if (ev && ev.type === 'promptSuggestion') { this.suggest(typeof ev.suggestion === 'string' ? ev.suggestion : ''); return; }
@@ -2245,7 +2252,6 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postWorktree();
         this.postReadOnly();
         this.postParent();
-        this.readClaudeQueue();
         this.postTrust();
         this.startProgram();
         if (this.conversation && this.conversation.historyFailed && this.reloadEvents) this.post({ type: 'historyFailed', failed: true, busy: this.reloadingHistory });
@@ -2349,10 +2355,10 @@ ${hl}<script src="${media('kit.js')}"></script>
           .catch((err) => this.showError(err));
         break;
       }
-      /* A button of a message Claude Code's program keeps queued: Remove from queue, Edit (its words go back into the
-         message box) and Send now, as Claude Code's own page has them. */
-      case 'claudeQueue':
-        this.claudeQueueAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
+      /* A button of a held message: Remove from queue, Edit (its words go back into the message box) and Send now, as
+         Claude Code's own page has them. */
+      case 'heldAction':
+        this.heldAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
         break;
       /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
          Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */
@@ -2795,41 +2801,31 @@ ${hl}<script src="${media('kit.js')}"></script>
     return e === 'codex' ? 'Codex' : e === 'claude' ? 'Claude Code' : 'OpenCode';
   }
 
-  /* Whether the conversation's program keeps the messages sent while a turn runs in a queue they can be taken back
-     from or sent at once from (Claude Code's queued(), takeBack() and sendNow()). */
+  /* Whether the conversation's agent can take back the messages it holds while a turn runs, or send them at once
+     (takeBack() and sendNow(), Claude Code's and OpenCode's). */
   takesBack() {
     const c = this.conversation;
-    return !!c && typeof c.queued === 'function' && typeof c.takeBack === 'function';
+    return !!c && typeof c.takeBack === 'function';
   }
 
-  /* Reads the messages Claude Code's program keeps queued into the view (ui.claudeQueue); a later read wins over one
-     still out. */
-  readClaudeQueue() {
-    if (!this.takesBack()) return;
-    const n = (this.claudeQueueRead = (this.claudeQueueRead || 0) + 1);
+  /* Whether sendNow() works now, as the agent's queueActions() says. */
+  canSendNow() {
     const c = this.conversation;
-    Promise.resolve().then(() => c.queued()).then((list) => {
-      if (this.disposed || n !== this.claudeQueueRead) return;
-      let can = null;
-      try { can = typeof c.queueActions === 'function' ? c.queueActions() : null; } catch (_) { can = null; }
-      const items = (Array.isArray(list) ? list : []).filter((x) => x && x.messageId)
-        .map((x) => ({ id: String(x.messageId), text: String(x.text || ''), attachments: Array.isArray(x.attachments) ? x.attachments : [] }));
-      this.dispatch({ type: 'ui.claudeQueue', items, sendNow: !!(can && can.sendNow) });
-    }, () => {});
+    if (!this.takesBack() || typeof c.sendNow !== 'function') return false;
+    try { const can = typeof c.queueActions === 'function' ? c.queueActions() : null; return !!(can && can.sendNow); } catch (_) { return false; }
   }
 
-  /* `remove` takes queued message `id` back; `edit` takes it back and puts its words into the message box, after what
-     the box holds; `send` has the program stop what it does and start on it. The page is told when the program would
-     not. */
-  async claudeQueueAction(action, id) {
+  /* `remove` takes held message `id` back; `edit` takes it back and puts its words into the message box, after what
+     the box holds; `send` has the agent stop what it does and start on it. The page is told when the agent would
+     not. The row goes with the agent's userMessageWithdrawn, or turns into the message once a turn takes it up. */
+  async heldAction(action, id) {
     const c = this.conversation;
-    if (!this.takesBack() || !id || !CLAUDE_QUEUE_NOTES[action]) return;
-    const item = this.state.claudeQueue ? this.state.claudeQueue.items.find((x) => x.id === id) : null;
+    if (!this.takesBack() || !id || !HELD_NOTES[action]) return;
+    const row = (this.state.held || []).find((x) => x.messageId === id);
     let done = false;
-    try { done = action === 'send' ? typeof c.sendNow === 'function' && await c.sendNow(id) : await c.takeBack(id); } finally { this.post({ type: 'claudeQueueSettled', id }); }
-    if (!done) this.post({ type: 'note', text: CLAUDE_QUEUE_NOTES[action] });
-    if (done && action === 'edit' && item && item.text) this.post({ type: 'compose', refs: [], draft: item.text });
-    this.readClaudeQueue();
+    try { done = action === 'send' ? typeof c.sendNow === 'function' && await c.sendNow(id) : await c.takeBack(id); } finally { this.post({ type: 'heldSettled', id }); }
+    if (!done) this.post({ type: 'note', text: HELD_NOTES[action](this.agentName()) });
+    if (done && action === 'edit' && row && row.full) this.post({ type: 'compose', refs: [], draft: row.full });
   }
 
   /* Whether the conversation keeps its follow-ups in its agent's own queue (Codex's queued()). */
