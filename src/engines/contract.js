@@ -666,7 +666,19 @@
  *                    names. Only while the conversation is open here.
  *   text, reasoning  a replayed one may carry the `at` of its message. A Codex text carries `phase` when Codex classes
  *                    the message: 'commentary' for its narration between tool calls, 'partial_answer' or 'final_answer'
- *                    for its answer; live and replayed.
+ *                    for its answer; live and replayed. Claude Code's reasoning carries `durationMs`, how long the model
+ *                    thought in that thinking block (a positive whole number of milliseconds), when the program says,
+ *                    live and replayed. A Claude Code reasoning with an empty `delta` is a thinking block of a signature
+ *                    and no words (as Amazon Bedrock gives them), or, live, just after the words of a block that
+ *                    streamed, how long that block thought (`durationMs`), its words not given again.
+ *   thinkingTokens   (Claude Code) `estimate`, a whole number, says the model call is in a thinking block that shows
+ *                    no thinking text yet, and how many tokens Claude Code estimates the block has used: 0 as the block
+ *                    starts, then each time it changes, from the program's running count (a thinking_tokens system
+ *                    message) once the program gives one, before that from the estimates its thinking deltas carry,
+ *                    added up. null ends that state, once: when the block ends, when its thinking text starts (which
+ *                    then comes as reasoning), when the model starts on its reply, a tool call or its next model call,
+ *                    and when the turn ends. Only while a turn runs, for the conversation's own model calls and not a
+ *                    subagent's; a replay has none.
  *   at               in a replayed event, 0 says the engine does not know when it happened, and its row shows no time;
  *                    without `at`, a replayed event takes the time of the one before it.
  *   permission       `toolId` names the call that asked. `permissionSettled.choice` is the id of the request's choice
@@ -842,7 +854,8 @@
  *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, goal?: true } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
- *   { type: 'reasoning', delta: string, at?: number } |
+ *   { type: 'reasoning', delta: string, at?: number, durationMs?: number } |
+ *   { type: 'thinkingTokens', estimate: number | null } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string } } |
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string },
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,

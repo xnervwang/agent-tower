@@ -65,6 +65,12 @@
  * as the turn's error, so that they show once, and a turn the model goes on in, or that ends otherwise, has it as a
  * reply where it came.
  *
+ * While a thinking block the main thread streams shows no thinking text, `thinkingTokens` events give Claude Code's
+ * estimate of its tokens so far, as its panel writes it in the working row: 0 as the block starts, then each change,
+ * the program's running count (a thinking_tokens system message) once it gives one and before that the estimates its
+ * thinking deltas carry added up; null once when the block ends, its text starts, the model starts on its next block
+ * or model call, or the turn ends. A replay has none.
+ *
  * `notice` is an extra event for a message the program showed the user (a model the organization does not allow, and
  * the model it used instead), which the conversation logs. One that Claude Code's panel shows carries `line`, the line
  * a chat page draws for it (noticeLine()), with `onStart` when the program gave it as it started on a message, and
@@ -827,6 +833,20 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
      the turn ends otherwise, it is a reply where it came. null for none. */
   let failure = null;
   const letGo = (out) => { if (failure) { out.push(failure.ev); failure = null; } };
+  /* The thinking block the main thread's model call streams while it shows no thinking text, by its message and
+     index: { key, index, estimate }, `estimate` the tokens Claude Code estimates it has used so far, which each
+     `thinkingTokens` event gives as it changes. null while there is none. `counted` once the program has given its own
+     running count (a thinking_tokens system message), which is the estimate from then on; before that the estimates its
+     thinking deltas carry are added up. */
+  let hidden = null;
+  let counted = false;
+  const estimateIs = (out, tokens) => {
+    if (!hidden || !Number.isFinite(tokens) || tokens < 0 || Math.floor(tokens) === hidden.estimate) return;
+    hidden.estimate = Math.floor(tokens);
+    out.push({ type: 'thinkingTokens', estimate: hidden.estimate });
+  };
+  /* The block shows no hidden thinking any more: its end, its text, the model's next block or call, the turn's end. */
+  const unhide = (out) => { if (!hidden) return; hidden = null; out.push({ type: 'thinkingTokens', estimate: null }); };
   /* Whether message `msg` carries the turn on past a failed call: the main thread's next model call, its next block,
      or a tool's result. */
   const goesOn = (msg) => !msg.parent_tool_use_id && (msg.type === 'assistant' || msg.type === 'user'
@@ -934,12 +954,27 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && !msg.parent_tool_use_id && !state.model) state.model = ev.message.model;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && ev.message.model && !msg.parent_tool_use_id) callModel = ev.message.model;
     if (ev.type === 'message_start' && ev.message && ev.message.usage && !msg.parent_tool_use_id) started.set(key, ev.message.usage);
-    if (ev.type === 'message_start' && !msg.parent_tool_use_id) { streams = true; nextCall(out, key); }
+    if (ev.type === 'message_start' && !msg.parent_tool_use_id) { unhide(out); streams = true; nextCall(out, key); }
+    /* A thinking block of the main thread's begins with no text shown, and the estimate of its tokens starts at 0. */
+    if (ev.type === 'content_block_start' && !msg.parent_tool_use_id) {
+      unhide(out);
+      const b = ev.content_block || {};
+      if (b.type === 'thinking' && !b.thinking) {
+        beginFor(msg, out, at);
+        hidden = { key, index: ev.index, estimate: 0 };
+        out.push({ type: 'thinkingTokens', estimate: 0 });
+      }
+    }
+    const inHidden = !!hidden && !msg.parent_tool_use_id && hidden.key === key && hidden.index === ev.index;
     if (ev.type === 'content_block_delta' && ev.delta) {
       const d = ev.delta;
       if (d.type === 'text_delta' && d.text) { beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)) })); }
-      else if (d.type === 'thinking_delta' && d.thinking) { beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'reasoning', delta: String(d.thinking) })); }
+      else if (d.type === 'thinking_delta' && d.thinking) {
+        if (inHidden) unhide(out);
+        beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'reasoning', delta: String(d.thinking) }));
+      } else if (d.type === 'thinking_delta' && inHidden && !counted && typeof d.estimated_tokens === 'number') estimateIs(out, hidden.estimate + Math.max(0, d.estimated_tokens));
     }
+    if (ev.type === 'content_block_stop' && inHidden) unhide(out);
     if (ev.type === 'message_delta' && ev.usage && !msg.parent_tool_use_id) {
       const u = usageOf(mergedUsage(key, ev.usage));
       out.push({ type: 'usage', ...u, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), ...(callModel ? { model: callModel } : {}) });
@@ -962,6 +997,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       return;
     }
     if (!msg.parent_tool_use_id && !streams) nextCall(out, key);
+    if (!msg.parent_tool_use_id && hidden && (Array.isArray(m.content) ? m.content : []).some((b) => b && (b.type === 'text' || b.type === 'tool_use'))) unhide(out);
     if (!msg.parent_tool_use_id && typeof m.model === 'string' && m.model && m.model !== '<synthetic>') callModel = m.model;
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (!b) continue;
@@ -1130,9 +1166,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const mine = run ? notices.filter((n) => n.runId === run) : [];
       const first = mine[0] || notices.find((n) => !n.during) || notices[0];
       if (first) flushNotices(out, (n) => n === first);
+      unhide(out);
       return;
     }
     begin(out, at, true);
+    unhide(out);
     const usage = msg.modelUsage && typeof msg.modelUsage === 'object' ? msg.modelUsage : {};
     const mine = usage[state.model] || Object.values(usage)[0];
     if (mine && num(mine.contextWindow)) state.contextWindow = num(mine.contextWindow);
@@ -1202,6 +1240,12 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   const onSystem = (msg, out, at) => {
     const s = msg.subtype;
     if (s === 'init' || s === 'status') noteMode(msg.permissionMode, out);
+    /* The program's running count of the tokens the thinking block it streams has used. */
+    if (s === 'thinking_tokens' && typeof msg.parent_tool_use_id !== 'string' && typeof msg.estimated_tokens === 'number') {
+      counted = true;
+      estimateIs(out, msg.estimated_tokens);
+      return;
+    }
     if (!turn && !opening && (s === 'init' || (s === 'status' && msg.status === 'requesting'))) opening = at;
     if (s === 'init') {
       if (typeof msg.session_id === 'string') state.sessionId = msg.session_id;
@@ -1266,10 +1310,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   return {
     state,
     /* Sets the id of a turn the conversation began with a message, or '' when none runs. */
-    startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; callModel = ''; lastText.clear(); failure = null; },
-    /* The reply held back for a failed call of the turn that runs (failure), as events: the conversation gives it
-       before it ends a turn the program stopped in, whose result never came. */
-    heldReplies() { const out = []; letGo(out); return out; },
+    startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; callModel = ''; lastText.clear(); failure = null; hidden = null; },
+    /* What the turn that runs still owes before it ends without its result (a turn the program stopped in): the end of
+       a thinking block's estimate (hidden), and the reply held back for a failed call (failure). */
+    endingTurn() { const out = []; unhide(out); letGo(out); return out; },
     /* Marks the turn as stopped from here, so that its end is reported as aborted whatever the program says. */
     interrupted() { if (turn) turn.interrupted = true; },
     /* The program runs `model` from its next turn on (a set_model request, a /model message): a turn it begins before
@@ -1329,6 +1373,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones. */
     processEnded() {
       const out = [];
+      unhide(out);
       letGo(out);
       if (compacted) { out.push(compacted); compacted = null; }
       take(work.ended(), out);

@@ -841,8 +841,9 @@ function createConversation(opts) {
     const turnId = mapper.turnId;
     if (!turnId || (current && !current.sent)) return;
     for (const [rid, ask] of pendingAsks) { pendingAsks.delete(rid); emit(ask.settled(ask.isQuestion ? 'cancel' : 'deny')); }
-    /* A failed call's words the mapper held for the turn's result, which will not come, are a reply of the turn. */
-    for (const ev of mapper.heldReplies()) emit(ev);
+    /* What the mapper keeps for the turn's result, which will not come: the end of a thinking block's estimate, and a
+       failed call's words, which are a reply of the turn. */
+    for (const ev of mapper.endingTurn()) emit(ev);
     mapper.startTurn('');
     const aborting = current && current.aborting;
     /* The program stopping while a turn runs is said as such (exited), unless what it said names a cause such as
