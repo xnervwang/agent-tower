@@ -138,7 +138,7 @@ test('the page draws each queued message as your message\'s box with Queued, and
 });
 
 test('on a Claude Code or OpenCode page the queue is the log\'s last row, each message in it your message\'s box with Queued; a Codex page keeps its queue over the message box', () => {
-  for (const words of ["const QUEUE_IN_LOG = AGENT !== 'Codex';", 'if (QUEUE_IN_LOG && log.lastElementChild !== queuedEl) log.appendChild(queuedEl);',
+  for (const words of ["const QUEUE_IN_LOG = AGENT !== 'Codex';", 'if (QUEUE_IN_LOG && (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl)) log.append(statusEl, queuedEl);',
     "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) keepQueuedLast();",
     '      staged.replaceChildren();\n      keepQueuedLast();', '(QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q))',
     "const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);", "const by = el('div', 'relay-by queued-from', w.full);", "row.append(el('span', 'queued-state', 'Queued'));",
@@ -147,7 +147,16 @@ test('on a Claude Code or OpenCode page the queue is the log\'s last row, each m
     assert.ok(PAGE.includes(words), words);
   }
   assert.match(CSS, /#log > #queued \.msg\.user\.queued-msg \{\n\s*margin: 16px 0 8px;/, 'spaced as your messages are');
-  assert.match(CSS, /#log:not\(:empty\):not\(:has\(> #queued:only-child:empty\)\) ~ #welcome \{\n\s*display: none;/, 'the empty queue leaves the empty page its mark and hint');
+  assert.match(CSS, /#log:has\(> :not\(#status, #queued:empty\)\) ~ #welcome \{\n\s*display: none;/, 'the working line and the empty queue leave the empty page its mark and hint');
   assert.match(CSS, /#log > #queued \.msg\.user\.peer\.queued-msg \.user-box \{\n\s*position: relative;\n\s*width: auto;\n\s*padding-right: 64px;\n\s*border: 1px dashed var\(--muted\);/,
     "another conversation's in its own look with the queue's dashed edge");
+});
+
+test('on a Claude Code or OpenCode page the working line is in the log, after its rows and over the queue; a Codex page keeps it over the message box', () => {
+  assert.ok(PAGE.includes("if (QUEUE_IN_LOG) { statusEl.setAttribute('aria-live', 'off'); keepQueuedLast(); }"), 'moved there once the page starts, and quiet to a screen reader as it ticks');
+  assert.ok(PAGE.includes('if (QUEUE_IN_LOG) sized.observe(statusEl);'), 'a log at its end stays there as the line shows, hides or wraps');
+  assert.ok(PAGE.includes('if (stick && endTop >= 0 && log.scrollTop > endTop) { scheduleEnd(); return; }'),
+    'nor does the browser moving it down as the line hides and a request comes in make it leave its end');
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #log > #status \{\n\s*min-height: 24px;\n\s*margin: 4px 0 0;\n\}/, "at the column's left edge, a row's height");
+  assert.match(CSS, /\n#status \{\n\s*display: flex;[^}]*margin: 0 0 29px 6px;/, "a Codex page's line keeps its place over the message box");
 });

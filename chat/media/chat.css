@@ -262,9 +262,9 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   max-width: min(520px, calc(100% - 40px));
   line-height: 1.6;
 }
-/* Gone once the log has a row: the queue a Claude Code or OpenCode page keeps at the log's end does not count while
-   it is empty. */
-#log:not(:empty):not(:has(> #queued:only-child:empty)) ~ #welcome {
+/* Gone once the log has a row: the working line and the queue a Claude Code or OpenCode page keeps at the log's end do
+   not count while the queue is empty. */
+#log:has(> :not(#status, #queued:empty)) ~ #welcome {
   display: none;
 }
 
@@ -6369,10 +6369,76 @@ body #pinned {
 body[data-agent="Codex"] .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: none;
 }
-/* The working line over the message box starts where the log does: the bottom bar's 20px padding and the line's 6px
-   inside it. */
-body:not([data-agent="Codex"]) #status {
-  margin-left: max(6px, calc((100% + 40px - var(--dock)) / 2 - 14px));
+/* The working line at the log's end (chat.js keepQueuedLast), after the rows and over the queue, as the Claude Code
+   panel's new look has its spinner row: at the column's left edge, a row's height. */
+body:not([data-agent="Codex"]) #log > #status {
+  min-height: 24px;
+  margin: 4px 0 0;
+}
+/* Its words while the turn works (chat.js paintWorking), as the new look writes them: three dots that swell in turn in
+   Claude's orange where the spinner was, the word in the text's colour, then how long the turn has worked in small grey
+   figures. */
+body:not([data-agent="Codex"]) #status.working {
+  gap: 0;
+  color: var(--vscode-foreground);
+  --st-dots: #d97757;
+}
+body.vscode-light:not([data-agent="Codex"]) #status.working,
+body.vscode-high-contrast-light:not([data-agent="Codex"]) #status.working {
+  --st-dots: #c6613f;
+}
+body:not([data-agent="Codex"]) #status.working::before {
+  content: none;
+}
+#status .st-dots {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  justify-items: center;
+  width: 13px;
+  height: 13px;
+  margin-right: 7px;
+  color: var(--st-dots);
+}
+#status .st-dots i {
+  width: 3.8px;
+  height: 3.8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: st-dot 1.44s ease-in-out infinite;
+}
+/* Each dot a quarter of the cycle behind the one before it. */
+#status .st-dots i:nth-child(2) {
+  animation-delay: -1.08s;
+}
+#status .st-dots i:nth-child(3) {
+  animation-delay: -0.72s;
+}
+@keyframes st-dot {
+  50% { transform: scale(0.5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #status .st-dots i {
+    animation: none;
+    transform: scale(0.65);
+  }
+  #status .st-dots i:nth-child(2) {
+    transform: scale(1.3);
+  }
+}
+#status .st-word {
+  font-weight: 500;
+}
+#status .st-time {
+  margin-left: 6px;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+body:not([data-agent="Codex"]) #status.working .tool-clock {
+  margin-left: 4px;
+  color: var(--muted);
 }
 body:not([data-agent="Codex"]) #pinned {
   border-top-width: 0;
@@ -6380,20 +6446,34 @@ body:not([data-agent="Codex"]) #pinned {
   border-bottom-width: 0;
   border-radius: var(--at-radius);
 }
-body:not([data-agent="Codex"]) #pinned:not(.peer) .time {
+/* Your pinned message's time at the start of its first line, the words wrapping under it, as Claude Code Plus writes
+   it; chat.js puts it in the words' data-time. */
+body:not([data-agent="Codex"]) #pinned:not(.peer) > .time {
   display: none;
 }
-/* The date only where the day changes (chat.js markDays), between two straight thin lines; no time over your messages
-   and the rows, a thinking row's included. */
+body:not([data-agent="Codex"]):not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {
+  content: attr(data-time);
+  margin-right: 6px;
+  font-family: var(--mono);
+  font-size: var(--small);
+  color: var(--faint);
+}
+/* The date only where the day changes (chat.js markDays), between two straight thin lines; your messages and the
+   thinking rows have their times, as Claude Code Plus writes them, the other rows none. */
 body:not([data-agent="Codex"]) .day-wave {
   height: 1px;
   mask: none;
   background-color: var(--at-hairline);
 }
-body:not([data-agent="Codex"]) .msg.user:not(.peer) .meta .time,
-body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta,
-body:not([data-agent="Codex"]) details.reasoning.tl > summary > :is(.time, .elapsed) {
+body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta {
   display: none;
+}
+/* A thinking row's time, its delay and its model, then the words: "09:53:35 14s · sonnet-5-5  Thought for 12s". */
+body:not([data-agent="Codex"]) details.reasoning .elapsed:has(+ .call-figures) {
+  margin-right: 0;
+}
+body:not([data-agent="Codex"]) details.reasoning > summary > .call-figures {
+  margin-right: 8px;
 }
 /* Except over a call: Claude Code Plus writes each tool call's times, its delay and the figures there. */
 body:not([data-agent="Codex"]) .tool.tl:not(.msg.reply) > .meta {
@@ -6412,6 +6492,13 @@ body:not([data-agent="Codex"]) .tl {
 body:not([data-agent="Codex"]) .tl::before {
   left: 3px;
   top: 11px;
+}
+/* The row that ends a turn you stopped (chat.js paintInterrupted), as the new look draws it: a hollow dot, then
+   Interrupted in the text's colour. */
+body:not([data-agent="Codex"]) .interrupted-row::before {
+  box-sizing: border-box;
+  background: none;
+  border: 1.5px solid var(--muted);
 }
 body:not([data-agent="Codex"]) .tl::after {
   display: none;

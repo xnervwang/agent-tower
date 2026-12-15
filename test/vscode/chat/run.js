@@ -850,17 +850,20 @@ async function main() {
           && spacing.replyDot === 'none' && spacing.timeLine === 0,
           "as in the Claude Code panel's new look, a thinking row's dot is 22.5px below your message's box, the reply's words, without a dot, 10px below the thinking row, and the next call's dot about 22.5px below the words", spacing);
         /* In the new look the date line goes only where the day changes, so the conversation's first message has none;
-           the times over messages and rows are kept in the page and not shown. */
+           your message has its time at the start of its first line and a thinking row its time and delay, as Claude Code
+           Plus writes them. */
         const dayLine = await chat.evaluate(() => {
           const u = document.querySelector('#log .msg.user');
           const d = u && u.querySelector(':scope > .day-line');
           const t = u && u.querySelector('.meta .time');
           const think = document.querySelector('#log details.reasoning.tl summary .time');
+          const words = u && u.querySelector('.bubble');
           const seen = (e) => !!e && e.getClientRects().length > 0;
-          return u ? { day: !!d, dayShown: seen(d), time: t ? t.textContent : '', timeShown: seen(t), thinkTimeShown: seen(think) } : null;
+          return u ? { day: !!d, dayShown: seen(d), time: t ? t.textContent : '', timeShown: seen(t), thinkTimeShown: seen(think),
+            timeFirst: seen(t) && !!words && t.getBoundingClientRect().left <= words.getBoundingClientRect().left + 1 && Math.abs(t.getBoundingClientRect().top - words.getBoundingClientRect().top) < 6 } : null;
         });
-        check(!!dayLine && !dayLine.day && /^\d\d:\d\d:\d\d$/.test(dayLine.time) && !dayLine.timeShown && !dayLine.thinkTimeShown,
-          "as in the Claude Code panel's new look, no date line over the conversation's first message and no time over your messages or a thinking row", dayLine);
+        check(!!dayLine && !dayLine.day && /^\d\d:\d\d:\d\d$/.test(dayLine.time) && dayLine.timeShown && dayLine.timeFirst && dayLine.thinkTimeShown,
+          "as in the Claude Code panel's new look, no date line over the conversation's first message; as Claude Code Plus writes them, your message's time in front of its first line and a thinking row's time", dayLine);
         /* Over each call, as Claude Code Plus writes it: its times, its delay after the message and the figures of the
            reply that made it, here the usage that came after read_file. */
         const callLine = await chat.evaluate(() => {
@@ -874,7 +877,7 @@ async function main() {
           && /^ctx 14% · cost \$0\.01 · \S/.test(callLine.figures || '') && callLine.aboveHead && callLine.turnFigures === 0,
           "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), as Claude Code Plus writes them over each tool call, not counted as a turn's figures", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
-          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line and no time above it. Below it a thinking row that reads "Thought for" and a number of seconds, with a dot and no time, then the reply "I\'ll look at the test first." with no dot, then a read_file row (green dot, "2 lines" at the right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, "Edit sum.js" on the line below it, the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with "Esc" at the right of that row, and under them a small grey "View diff" with no fill.',
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with no dot, then a read_file row (green dot, "2 lines" at the right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, "Edit sum.js" on the line below it, the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with "Esc" at the right of that row, and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {
@@ -2033,18 +2036,19 @@ async function main() {
               const gapAfterSplit = await until(async () => { const g = await logGap(); return g < 40 ? g : null; }, 3000);
               check(gapAfterSplit !== null, 'a log at its end stays there when an editor opened beside the chat narrows it', { gapBeforeSplit, now: await logGap() });
             }
-            /* With the editor beside it the log is narrow; the pinned copy of your message, like the log's own messages in
-               the Claude Code panel's new look, shows no time, so its text starts at its left edge on its first line. */
+            /* With the editor beside it the log is narrow; the pinned copy of your message, like the log's own messages,
+               has its time at the start of its first line as Claude Code Plus writes it, so its words start at its left
+               edge and wrap under the time. */
             const pinNarrow = await chat.evaluate(() => {
               const p = document.getElementById('pinned');
               if (!p || p.hidden) return null;
-              const t = p.querySelector('.time'), x = p.querySelector('.pinned-text').getBoundingClientRect(), box = p.getBoundingClientRect();
+              const t = p.querySelector('.time'), pt = p.querySelector('.pinned-text'), x = pt.getBoundingClientRect(), box = p.getBoundingClientRect();
               return { logWidth: document.getElementById('log').clientWidth, timeShown: !!t && t.getClientRects().length > 0,
-                textLeft: Math.round(x.left - box.left), textTop: Math.round(x.top - box.top) };
+                first: getComputedStyle(pt, '::before').content, textLeft: Math.round(x.left - box.left), textTop: Math.round(x.top - box.top) };
             });
             if (!pinNarrow) console.log('  note  no pinned copy over a narrow log at 11c, so its narrow layout is not checked');
-            else check(!pinNarrow.timeShown && pinNarrow.textLeft <= 20 && pinNarrow.textTop <= 14,
-              "over a narrow log the pinned copy of your message shows no time, its text at the start of its first line, as the log's own messages do", pinNarrow);
+            else check(!pinNarrow.timeShown && /^"\d\d:\d\d:\d\d"$/.test(pinNarrow.first) && pinNarrow.textLeft <= 20 && pinNarrow.textTop <= 14,
+              "over a narrow log the pinned copy of your message has its time at the start of its first line, its words wrapping under it, as the log's own messages do", pinNarrow);
             /* An answered request that wraps puts its answer at the start of a line, where its dot falls in the strip
                the row cuts away left of its text. */
             const permWrap = await chat.evaluate(() => [...document.querySelectorAll('#log .permission.settled')].map((p) => {
@@ -2069,7 +2073,7 @@ async function main() {
             else check(permIn.every((x) => x.pad === x.strip && (x.word === null || x.word >= x.strip)),
               "an answered request's cut strip lies in its left padding, so the first letter of its title shows", permIn);
             await shot('11c-selection', { features: ['selection button', 'pinned message in a narrow log'],
-              expect: 'The editor is split: colours.txt on the right with line 2 selected. In the chat, the row of buttons under the message box has a pill "1 line selected" with a selection icon, and the box holds a chip "Selection colours.txt:2" with a × button. In a narrow chat the pill and the mode pill may be cut short with an ellipsis, such as "1 line s…", and the row stays one row, some buttons showing only their icons or left out. If a copy of your message is pinned at the top of the log, it shows no time, as the messages in the log show none. Where an answered permission row too long for the log shows, it goes on with "Allowed once" at the start of the next line, with no dot in front of it and none at the end of the line above; the pinned copy may cover part of it.',
+              expect: 'The editor is split: colours.txt on the right with line 2 selected. In the chat, the row of buttons under the message box has a pill "1 line selected" with a selection icon, and the box holds a chip "Selection colours.txt:2" with a × button. In a narrow chat the pill and the mode pill may be cut short with an ellipsis, such as "1 line s…", and the row stays one row, some buttons showing only their icons or left out. If a copy of your message is pinned at the top of the log, its time is in front of its words, as the messages in the log have theirs. Where an answered permission row too long for the log shows, it goes on with "Allowed once" at the start of the next line, with no dot in front of it and none at the end of the line above; the pinned copy may cover part of it.',
               part: '#workbench\\.parts\\.editor' });
             /* The row of buttons, with the selection pill in it, can wrap at these widths. The side bar is closed meanwhile,
                so that the chat beside the editor is wide enough for the widest box. On a small screen, such as the Windows
@@ -2482,12 +2486,13 @@ async function main() {
             }
             await chat.focus('#input');
             await chat.press('#input', 'Escape');
-            const stopped = await until(() => chat.evaluate(() => document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .notice')].some((n) => /^Stopped\.$/.test(n.textContent))), 20000);
+            const stopped = await until(() => chat.evaluate(() => document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .interrupted-row')].some((n) => n.textContent === 'Interrupted')
+              && ![...document.querySelectorAll('#log .notice')].some((n) => /^Stopped\.$/.test(n.textContent))), 20000);
             check(running && stopped && (await figures()) > beforeEsc, 'Esc stops the running turn', { running, stopped });
             await shot('20-esc-stopped', { features: ['Esc stops'],
               expect: real
-                ? 'The shell row for "sleep 45" ends in an error OpenCode gave it (a red dot; opened, its OUT says the command was interrupted by the user); after its answered permission row (allowed once), a "Stopped." notice and the figures on a line of their own; the square stop button under the message box is back to the send arrow.'
-                : 'The shell row for "sleep 45" ends with the word "Stopped" in a faded row; after it a "Stopped." notice and the figures on a line of their own; the square stop button under the message box is back to the send arrow.',
+                ? 'The shell row for "sleep 45" ends in an error OpenCode gave it (a red dot; opened, its OUT says the command was interrupted by the user); after its answered permission row (allowed once), an Interrupted row with a hollow grey dot, then the figures on a line of their own; the square stop button under the message box is back to the send arrow.'
+                : 'The shell row for "sleep 45" ends with the word "Stopped" in a faded row; after it an Interrupted row with a hollow grey dot, then the figures on a line of their own; the square stop button under the message box is back to the send arrow.',
               part: '#workbench\\.parts\\.editor' });
 
             // 3t. The info box.
@@ -2762,7 +2767,7 @@ async function main() {
       const history = again && await until(() => again.evaluate((re) => new RegExp(re).test(document.getElementById('log').textContent), firstText), 30000);
       check(!!history, 'the restored tab shows the conversation so far');
       /* OpenCode's record of a session holds no requests and no stop reasons, so answered permission requests, a question
-         left open when its turn stopped and notices such as "Stopped." are not replayed. Nor is a /compact the user typed:
+         left open when its turn stopped, notices and the Interrupted row of a turn stopped are not replayed. Nor is a /compact the user typed:
          OpenCode records only the compaction. An answered or dismissed question comes back from its call; every other
          entry comes back too. */
       const afterReload = again ? await logShape(again).catch(() => null) : null;
@@ -2771,7 +2776,7 @@ async function main() {
       if (lost && lost.length) console.log(`  note  entries before and after the reload differ in: ${lost.join(', ')}`);
       const compacted = beforeReload ? beforeReload.kinds.compaction || 0 : 0;
       const users = beforeReload ? beforeReload.kinds.user || 0 : 0;
-      check(!!lost && lost.every((d) => /^(permission|question|notice) /.test(d) || (real && compacted > 0 && d === `user ${users}->${users - compacted}`)),
+      check(!!lost && lost.every((d) => /^(permission|question|notice|interrupted-row) /.test(d) || (real && compacted > 0 && d === `user ${users}->${users - compacted}`)),
         'after the reload the page has the same messages, replies, tool rows, subagent boxes and compaction lines as before', { before: beforeReload, after: afterReload && afterReload.kinds });
       if (beforeReload && beforeReload.answered.length) {
         check(!!afterReload && JSON.stringify(afterReload.answered) === JSON.stringify(beforeReload.answered) && afterReload.questionRows === beforeReload.questionRows,

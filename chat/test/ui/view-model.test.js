@@ -169,8 +169,8 @@ test('ending a turn cancels open permission requests and stops running tools', (
   assert.equal(s.items[0].state, 'aborted');
   assert.equal(s.items[1].decision, 'cancelled');
   assert.equal(s.status, 'idle');
-  assert.deepEqual(kinds(s), ['tool', 'permission', 'notice', 'figures']);
-  assert.equal(s.items[2].text, 'Stopped.');
+  assert.deepEqual(kinds(s), ['tool', 'permission', 'figures'], 'an OpenCode turn you stopped ends with the Interrupted row its page draws, not a notice');
+  assert.equal(s.items[2].reason, 'aborted');
 });
 
 test('a permission request marks the call it names as waiting until the request is answered', () => {

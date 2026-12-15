@@ -1228,6 +1228,28 @@
     for (const c of String(Number(at) || 0)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     return list[h % list.length];
   }
+  /* How long a running turn has worked, as the Claude Code panel's new look counts it on its working line: the time since
+     it started at `turnAt` less the time it waited for you to allow a request or answer a question (`waiting` now).
+     `kept` is what the last call returned for the same turn; returns { kept, ms }. */
+  function turnWorked(kept, turnAt, waiting, now) {
+    if (!(Number(turnAt) > 0)) return { kept: null, ms: 0 };
+    const k = kept && kept.turn === turnAt ? { ...kept } : { turn: turnAt, paused: 0, since: 0 };
+    if (waiting && !k.since) k.since = now;
+    else if (!waiting && k.since) { k.paused += Math.max(0, now - k.since); k.since = 0; }
+    return { kept: k, ms: Math.max(0, (k.since || now) - turnAt - k.paused) };
+  }
+  /* That time as the working line writes it from 5 s on, as the Claude Code panel's new look does: 8s, 2m 5s, 1h 3m;
+     '' before. */
+  const WORKED_SHOWN_MS = 5000;
+  function workedWords(ms) {
+    if (!(ms >= WORKED_SHOWN_MS)) return '';
+    const s = Math.floor(ms / 1000);
+    const m = Math.floor(s / 60);
+    return s < 60 ? `${s}s` : m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
+  }
+  /* Which stretch of a turn `ms` into it falls in: the Claude Code panel's new look picks another verb for its working
+     line 2 s in, 5 s in and every 5 s from then on. */
+  const verbSlot = (ms) => (ms < 2000 ? 0 : ms < 5000 ? 1 : 2 + Math.floor((ms - 5000) / 5000));
   /* What the working line says in Focus view of the latest call still running, `run` ({ name, summary, at }): its name
      and what it does, then how long it has run and since when, as Claude Code Plus writes a call it cannot show. */
   function focusDoing(run, now, dur, clock) {
@@ -1604,7 +1626,7 @@
     return { head, text: text === undefined ? null : text };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown };
 }));
 
 (function () {
@@ -1723,11 +1745,14 @@
   const AGENT = document.body.dataset.agent || 'OpenCode';
   /* On a Claude Code or OpenCode page the messages sent while a turn runs wait at the end of the log, under its last
      row, as the Claude Code panel keeps them at the end of its transcript; a Codex page keeps its queue over the
-     message box, as Codex's own page does. */
+     message box, as Codex's own page does. The working line goes there too, right after the rows and over the queue,
+     where the Claude Code panel's new look has its spinner row; a Codex page keeps it over the message box. The line
+     says nothing to a screen reader as it ticks, as it said nothing in the bottom bar. */
   const QUEUE_IN_LOG = AGENT !== 'Codex';
   function keepQueuedLast() {
-    if (QUEUE_IN_LOG && log.lastElementChild !== queuedEl) log.appendChild(queuedEl);
+    if (QUEUE_IN_LOG && (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl)) log.append(statusEl, queuedEl);
   }
+  if (QUEUE_IN_LOG) { statusEl.setAttribute('aria-live', 'off'); keepQueuedLast(); }
   /* Claude Code's panel's second answer when the request names nothing it grants. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
@@ -2281,6 +2306,17 @@
     const ms = typeof item.durationMs === 'number' ? item.durationMs
       : entry.thoughtLive && entry.thoughtEnd != null && typeof item.at === 'number' ? entry.thoughtEnd - item.at : null;
     put(entry.label, P.thoughtLabel(running, ms));
+  }
+  /* The model after a thinking row's time and delay on a Claude Code or OpenCode page, as Claude Code Plus writes it
+     there (view-model rowModel). */
+  function thoughtModelInto(entry, item) {
+    const text = String(item.rowModel || '');
+    if (!entry.rowModel) {
+      if (!text) return;
+      entry.rowModel = el('span', 'call-figures');
+      entry.label.before(entry.rowModel);
+    }
+    put(entry.rowModel, text);
   }
   function paintThinking(at) {
     for (const e of [...thinking]) {
@@ -4673,6 +4709,27 @@
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
+  /* A turn you stopped, or that ended as you declined a request (its figures' reason 'aborted'), ends with an
+     Interrupted row after its last row, as the Claude Code panel's new look ends it: a hollow dot and the word; before
+     the turn's figures when they have a row of their own. */
+  function paintInterrupted(entry, item) {
+    if (!(NEW_LOOK && item.reason === 'aborted')) {
+      if (entry.stopRow) { entry.stopRow.remove(); entry.stopRow = null; }
+      return;
+    }
+    if (!entry.stopRow) {
+      entry.stopRow = el('div', 'interrupted-row tl');
+      entry.stopRow.dataset.id = `${item.id}-interrupted`;
+      entry.stopRow.append(el('span', 'interrupted-words', 'Interrupted'));
+    }
+    const row = entry.row && entry.row.parentElement ? entry.row : null;
+    const last = turnLast.get(item.turn);
+    const after = last && last.el && last.el.parentElement ? last.el : null;
+    let moved = false;
+    if (row) { if (row.previousElementSibling !== entry.stopRow) { row.before(entry.stopRow); moved = true; } }
+    else if (after && after.nextElementSibling !== entry.stopRow) { after.after(entry.stopRow); moved = true; }
+    if (moved) scheduleSide();
+  }
   /* "Goal achieved in <time>" at the end of the action row under the reply of the turn that achieved a Codex goal (the
      figures' goalAchieved, view-model markAchieved), after a rule and a check, as Codex's panel has it; on the turn's
      figures row when the turn has no reply. */
@@ -5107,6 +5164,7 @@
         /* A quiet reply (a dash or [[quiet]]) is hidden, as Claude Code Plus hides it. */
         if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
+        if (NEW_LOOK && item.kind === 'reasoning') thoughtModelInto(entry, item);
         if (CT && item.kind === 'reasoning') CT.paintReasoning(entry, item);
         if (item.kind === 'reasoning') paintThought(entry);
         if (item.text !== entry.text) {
@@ -5460,6 +5518,7 @@
         endedTurns.add(item.turn);
         placeChanges();
         paintAchieved(entry, item);
+        paintInterrupted(entry, item);
         break;
       }
       case 'other':
@@ -6544,6 +6603,8 @@
     const fill = (e) => {
       pinTime.textContent = stamp(e.item.at);
       if (pinText.textContent !== e.item.text) pinText.textContent = e.item.text;
+      /* A Claude Code or OpenCode page writes the time in the words' first line, which wrap under it (chat.css). */
+      pinText.dataset.time = pinTime.textContent;
       pinEl.classList.toggle('open', pinOpen && e.item.id === pinnedId);
       pinEl.classList.toggle('supervisor', !!e.item.supervisor);
       pinEl.classList.toggle('peer', !!e.item.sender);
@@ -8403,6 +8464,7 @@
       }
       return;
     }
+    worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow());
     /* Codex's panel says nothing of a retry under the conversation, so a Codex page's line says what the turn does. */
     const r = AGENT === 'Codex' ? null : head.retry;
     statusEl.hidden = head.status === 'waiting' && !r;
@@ -8431,25 +8493,53 @@
          with the turn's figures, as Codex Plus hides them. */
       const tail = `${doing}${clockWords ? ` · ${clockWords}` : ''}`;
       const word = P.workingVerb(verbs, head.turnStartedAt);
-      /* A Claude Code turn reads as Claude Code's panel has it, with no clock: one of Claude Code's own verbs, with the
-         words the settings list added to them in 'append' mode, as Claude Code adds its spinnerVerbs (claudeVerb), or
-         one of those words alone in 'replace' mode. A host that sends the words only combined: the word picked from
-         them once they list any. */
+      /* A Codex page's line: the word and how long the turn has run. */
+      if (AGENT === 'Codex') {
+        const lead = head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word;
+        statusEl.replaceChildren(document.createTextNode(lead), ...(tail ? [el('span', 'tool-clock', tail)] : []));
+        return;
+      }
+      /* A Claude Code or OpenCode page's line reads as the Claude Code panel's new look writes its spinner row (paintWorking):
+         three dots, the word with "…", then from 5 s on how long the turn has worked, its waits for you left out. A Claude
+         Code turn's word is one of Claude Code's own verbs, with the words the settings list added to them in 'append'
+         mode, as Claude Code adds its spinnerVerbs, or one of those words alone in 'replace' mode, picked again as the
+         turn goes on (claudeVerb). A host that sends the words only combined: the word picked from them once they list
+         any. An OpenCode turn's is the word agentTower.chat.spinnerVerbs gives it, Working without one. */
+      const slot = P.verbSlot(worked.ms);
       const listed = verbs.some((w) => w !== 'Working');
       const ccLead = () => {
-        if (verbsOwn) return verbsOwn.mode === 'replace' ? `${P.workingVerb(verbsOwn.listed, head.turnStartedAt)}…` : claudeVerb(head.turnStartedAt, verbsOwn.listed);
-        return listed ? `${word}…` : claudeVerb(head.turnStartedAt);
+        if (verbsOwn) return claudeVerb(head.turnStartedAt, slot, verbsOwn.listed, verbsOwn.mode === 'replace');
+        return listed ? `${word}…` : claudeVerb(head.turnStartedAt, slot);
       };
-      /* While the conversation is compacted, the Claude Code panel's new look says so, with how long it has taken. */
+      /* While the conversation is compacted, the Claude Code panel's new look says so. */
       const compacting = NEW_LOOK ? lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running') : null;
-      const lead = compacting ? `Compacting… ${seconds(Math.max(0, hostNow() - (compacting.item.at || head.turnStartedAt || hostNow())))}`
-        : AGENT === 'Claude Code' ? ccLead()
-          : head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word;
-      statusEl.replaceChildren(document.createTextNode(lead), ...(tail ? [el('span', 'tool-clock', tail)] : []));
+      const lead = compacting ? 'Compacting…' : AGENT === 'Claude Code' ? ccLead() : `${word}…`;
+      paintWorking(lead, P.workedWords(worked.ms), tail);
     }
   }
-  /* A Claude Code turn in progress in the words of Claude Code's panel: one of its verbs, picked anew for each turn,
-     such as "Pontificating…", with no clock. */
+  /* How long the running turn has worked (P.turnWorked), as renderStatus last counted it. */
+  let worked = { kept: null, ms: 0 };
+  /* The working line's parts on a Claude Code or OpenCode page, made once so that the dots swell on undisturbed as the
+     words change. */
+  let workingParts = null;
+  function paintWorking(lead, time, tail) {
+    if (!workingParts) {
+      const dots = el('span', 'st-dots');
+      dots.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < 3; i++) dots.appendChild(el('i'));
+      workingParts = { dots, word: el('span', 'st-word'), time: el('span', 'st-time'), tail: el('span', 'tool-clock') };
+    }
+    const w = workingParts;
+    if (w.dots.parentNode !== statusEl) statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);
+    put(w.word, lead);
+    put(w.time, time);
+    w.time.hidden = !time;
+    put(w.tail, tail);
+    w.tail.hidden = !tail;
+  }
+  /* A Claude Code turn in progress in the words of Claude Code's panel: one of its verbs, such as "Pontificating…", picked
+     anew for each turn and again at each of the turn's slots (P.verbSlot), as the panel's new look picks another as the
+     turn goes on. */
   const CLAUDE_VERBS = ['Accomplishing', 'Actioning', 'Actualizing', 'Baking', 'Booping', 'Brewing', 'Calculating', 'Cerebrating', 'Channeling',
     'Churning', 'Clauding', 'Coalescing', 'Cogitating', 'Computing', 'Combobulating', 'Concocting', 'Considering', 'Contemplating', 'Cooking',
     'Crafting', 'Creating', 'Crunching', 'Deciphering', 'Deliberating', 'Determining', 'Discombobulating', 'Doing', 'Effecting', 'Elucidating',
@@ -8460,12 +8550,14 @@
     'Synthesizing', 'Thinking', 'Tinkering', 'Transmuting', 'Unfurling', 'Unraveling', 'Vibing', 'Wandering', 'Whirring', 'Wibbling', 'Working',
     'Wrangling'];
   let verbTurn = null;
+  let verbSlotNow = -1;
   let verbWord = '';
-  /* `extra` are words the settings add to Claude Code's own ('append'). */
-  function claudeVerb(turnAt, extra = []) {
-    if (verbTurn !== turnAt || !verbWord) {
-      const pool = extra.length ? [...new Set([...CLAUDE_VERBS, ...extra])] : CLAUDE_VERBS;
+  /* `extra` are words the settings add to Claude Code's own ('append'), or with `only` use in their place ('replace'). */
+  function claudeVerb(turnAt, slot, extra = [], only = false) {
+    if (verbTurn !== turnAt || verbSlotNow !== slot || !verbWord) {
+      const pool = only && extra.length ? extra : extra.length ? [...new Set([...CLAUDE_VERBS, ...extra])] : CLAUDE_VERBS;
       verbTurn = turnAt;
+      verbSlotNow = slot;
       verbWord = pool[Math.floor(Math.random() * pool.length)];
     }
     return `${verbWord}…`;
@@ -10349,6 +10441,9 @@
   log.addEventListener('scroll', () => paintToBottom(), { passive: true });
   log.addEventListener('scroll', () => {
     if (stick && log.scrollTop === endTop) return;
+    /* A log following its end that the browser moved down, keeping a row in place as the rows at the end changed (the
+       working line hidden as a request came in, say), still follows it: only a scroll up leaves the end. */
+    if (stick && endTop >= 0 && log.scrollTop > endTop) { scheduleEnd(); return; }
     if (!observed || `${log.clientWidth}x${log.clientHeight}` === seenSize) stick = atBottom();
     /* At the top of the log the browser keeps no row in place as a slice goes in above it, so it would show each new
        slice in turn: the rest go in at once and the log stays at the first message, as with the top button. A row held
@@ -10368,12 +10463,13 @@
     if (b.height && f.height) document.body.style.setProperty('--box-h', `${Math.round(b.bottom - f.top)}px`);
   };
   floatH();
-  /* When the log is resized, or the bottom bar grows (a list, attachments, a status line), a log scrolled to its end
-     stays there. */
+  /* When the log is resized, the bottom bar grows (a list, attachments, a status line) or the working line at the log's
+     end shows, hides or wraps, a log scrolled to its end stays there. */
   if (observed) {
     const sized = new ResizeObserver(() => { seenSize = `${log.clientWidth}x${log.clientHeight}`; gutter(); floatH(); if (stick) scrollEnd(); schedulePin(); });
     sized.observe(log);
     sized.observe(bottom);
+    if (QUEUE_IN_LOG) sized.observe(statusEl);
   }
   /* VS Code hides a tab's page by shrinking its frame and gives the frame its size back when the tab shows again. The
      log is laid out at the small size meanwhile, where the browser moves its scroll position to keep a row in view,
