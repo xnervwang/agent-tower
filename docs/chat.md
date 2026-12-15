@@ -301,6 +301,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Open in Integrated Browser** | Opens that web link in VS Code's integrated browser, or its Simple Browser in a VS Code without one |
 | **Reveal in Explorer View** | Shows the file that link names in the Explorer |
 | **Quote Reply Text** | Puts the words selected in a reply into the message box as a quote, each line after `> ` |
+| **Ask Side Question About Reply Text** | In a Claude Code conversation, opens the side question box above the message box with the words selected in a reply quoted in it |
 | **Archive Conversation** | Archives the conversation of the active chat tab, as Archive on its row in the session list does; the tab stays open |
 | **Set Goal...** | Gives the Codex conversation in the active chat tab a goal to work toward on its own |
 | **Pause Goal** | Pauses the goal of the Codex conversation in the active chat tab, or of the row it is chosen on |

@@ -159,6 +159,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Open in Integrated Browser** | no | The chat page's right-click menu on a web link | [Chat pages](chat.md#commands) |
 | **Reveal in Explorer View** | no | The chat page's right-click menu on a link to a file | [Chat pages](chat.md#commands) |
 | **Quote Reply Text** | no | The chat page's right-click menu on words selected in a reply | [Chat pages](chat.md#commands) |
+| **Ask Side Question About Reply Text** | no | The chat page's right-click menu on words selected in a reply, in a Claude Code conversation | [Chat pages](chat.md#commands) |
 | **Archive Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; `/archive` on the chat page | [Chat pages](chat.md#commands) |
 | **Set Goal...** | yes, with a chat tab in front | `/goal <objective>` in a Codex conversation | [Chat pages](chat.md#commands) |
 | **Pause Goal** | yes, with a chat tab in front | A Codex conversation's row in the session list | [Chat pages](chat.md#commands) |

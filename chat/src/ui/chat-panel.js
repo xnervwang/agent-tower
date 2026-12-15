@@ -833,6 +833,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('codex-timeline.js')}"></script>
 <script src="${media('claude-extras.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
+<script src="${media('side-question.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
 <script src="${media('view-state.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
@@ -1611,6 +1612,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
       editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
       reviewBranches: this.conversation.engine === 'codex', contextUsage: typeof this.conversation.contextUsage === 'function',
+      sideQuestion: typeof this.conversation.sideQuestion === 'function',
       sendBlock: sendBlocked.blockOf(this.conversation) });
     this.postIdeContext();
   }
@@ -1805,6 +1807,11 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Quote Reply Text from the page's right-click menu: the words go into the message box as a quote. */
   quote(text) {
     if (typeof text === 'string' && text.trim()) this.post({ type: 'quote', text: text.slice(0, 20000) });
+  }
+
+  /* Ask Side Question About Reply Text: the side question box opens with `text` quoted in it. */
+  askAbout(text) {
+    if (typeof text === 'string' && text.trim()) this.post({ type: 'askAbout', text: text.slice(0, 20000) });
   }
 
   async openFile(ref, line, col) {
@@ -2141,6 +2148,26 @@ ${hl}<script src="${media('kit.js')}"></script>
       /* What fills the context window, for the box over the context ring when it opens. */
       case 'contextUsage':
         this.askContextUsage();
+        break;
+      /* A side question (media/side-question.js): one at a time, the one before withdrawn; its answer goes back with its
+         id, whatever it is. */
+      case 'sideQuestion': {
+        if (typeof this.conversation.sideQuestion !== 'function') break;
+        const id = String(msg.id || '').slice(0, 40);
+        if (this.sideAsking) this.sideAsking.ctl.abort();
+        const ctl = new AbortController();
+        this.sideAsking = { id, ctl };
+        const history = Array.isArray(msg.history) ? msg.history.slice(-50) : [];
+        Promise.resolve().then(() => this.conversation.sideQuestion(String(msg.question || '').slice(0, 20000), { history, signal: ctl.signal }))
+          .catch((e) => ({ error: (e && e.message) || String(e), code: 'failed' }))
+          .then((r) => {
+            if (this.sideAsking && this.sideAsking.ctl === ctl) this.sideAsking = null;
+            if (!this.disposed) this.post({ type: 'sideAnswer', id, ...(r && typeof r === 'object' ? r : {}) });
+          });
+        break;
+      }
+      case 'cancelSideQuestion':
+        if (this.sideAsking && this.sideAsking.id === String(msg.id || '')) this.sideAsking.ctl.abort();
         break;
       /* The work plan's line of the information box, for the box over the context ring. */
       case 'meterInfo':
@@ -2649,6 +2676,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.detachedTimer) clearTimeout(this.detachedTimer);
     this.detachedTimer = null;
     this.waiting = [];
+    /* A side question still waiting is withdrawn with its tab. */
+    if (this.sideAsking) { this.sideAsking.ctl.abort(); this.sideAsking = null; }
     for (const done of [...this.prefills.values()]) done(false);
     if (this.planPreview) { this.planPreview.dispose(); this.planPreview = null; }
     if (this.held) { this.held = false; try { if (this.onHeld) this.onHeld(false); } catch (_) { /* nobody listening */ } }

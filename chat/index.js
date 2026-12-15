@@ -2147,6 +2147,12 @@ function start(context, log, gate, channel, core) {
       panel.quote(ctx.text);
       return true;
     }),
+    vscode.commands.registerCommand(`${brand.prefix}.askAboutSelection`, (ctx) => {
+      const panel = ctx && typeof ctx.agentTowerChatSession === 'string' ? manager.panelOf(ctx.agentTowerChatSession) : null;
+      if (!panel || typeof ctx.text !== 'string') return false;
+      panel.askAbout(ctx.text);
+      return true;
+    }),
     /* Add to Group from the page's own menu or the Command Palette: the conversation goes into a group of the
        Conversations list (src/host.js addToGroup). */
     vscode.commands.registerCommand(`${brand.prefix}.addToGroup`, async (arg) => {

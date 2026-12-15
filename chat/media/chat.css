@@ -6403,3 +6403,91 @@ body.vscode-high-contrast .page-ask .ask-choice.picked {
 body.vscode-high-contrast .page-ask {
   box-shadow: none;
 }
+
+/* ---------- a Claude Code page's side question box (side-question.js) and the bar beside selected reply text ---------- */
+
+.side-q {
+  margin: 0 0 6px;
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-input-background);
+  display: flex;
+  flex-direction: column;
+  max-height: 45vh;
+}
+.side-q-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--small);
+}
+.side-q-title {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+.side-q-thread {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 6px 10px;
+  min-height: 2.5em;
+}
+.side-q-msg {
+  margin: 2px 0;
+  color: var(--muted);
+}
+.side-q-msg.error {
+  color: var(--vscode-errorForeground);
+}
+.side-q-exchange + .side-q-exchange {
+  margin-top: 8px;
+}
+.side-q-question {
+  font-weight: 600;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 4.5em;
+  overflow: hidden;
+}
+.side-q-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--rule);
+}
+.side-q-input {
+  flex: 1 1 auto;
+  resize: none;
+  min-height: 2.6em;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: transparent;
+  border: none;
+  outline: none;
+}
+.sel-bar {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+}
+.sel-act {
+  padding: 2px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+.sel-act:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}

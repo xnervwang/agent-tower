@@ -332,6 +332,11 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.askAboutSelection",
+        "title": "Ask Side Question About Reply Text",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.addToGroup",
         "title": "Add to Group...",
         "category": "Agent Tower"
@@ -776,6 +781,10 @@
           "when": "false"
         },
         {
+          "command": "agentTower.chat.askAboutSelection",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.newConversationFromPage",
           "when": "false"
         },
@@ -1217,6 +1226,11 @@
           "command": "agentTower.chat.quoteSelection",
           "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected",
           "group": "2_reply@1"
+        },
+        {
+          "command": "agentTower.chat.askAboutSelection",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected && agentTowerChatSideQuestion",
+          "group": "2_reply@2"
         },
         {
           "command": "agentTower.chat.addToGroup",

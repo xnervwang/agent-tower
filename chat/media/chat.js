@@ -966,12 +966,12 @@
      (package.json webview/context): `file` the path a link names, `link` what Copy Link copies, `selected` words
      selected in a reply, `session` the conversation. */
   const QUOTE_MAX = 20000;
-  function menuContext({ file = '', link = '', selected = '', session = '' } = {}) {
+  function menuContext({ file = '', link = '', selected = '', session = '', aside = false } = {}) {
     const ctx = { agentTowerChatSession: String(session || '') };
     if (file) Object.assign(ctx, { agentTowerChatLink: true, agentTowerChatFile: true, link: String(link || file), path: String(file) });
     else if (/^https?:\/\//i.test(String(link || ''))) Object.assign(ctx, { agentTowerChatLink: true, agentTowerChatPage: true, link: String(link) });
     const text = String(selected || '').slice(0, QUOTE_MAX);
-    if (text.trim()) Object.assign(ctx, { agentTowerChatReplySelected: true, text });
+    if (text.trim()) Object.assign(ctx, { agentTowerChatReplySelected: true, text }, aside ? { agentTowerChatSideQuestion: true } : {});
     return ctx;
   }
   /* Words picked by Quote Reply Text as a quote for the message box: each line after "> ". */
@@ -1489,6 +1489,11 @@
     openLink: (href) => api.postMessage({ type: 'openLink', href }), notice: (text) => showNote(text),
     userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at })),
     rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }) }) : null;
+  /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
+     (caps.sideQuestion). */
+  const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
+    render: (target, text) => renderMarkdown(target, text), ctrlEnter: () => composerSet.ctrlEnter === true }) : null;
+  const asksAside = () => !!SQ && caps.sideQuestion === true;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -1536,8 +1541,58 @@
     const at = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
     const selected = at && at.closest('.msg.reply') ? String(sel) : '';
     const file = fileEl && fileEl.dataset.path ? fileEl.dataset.path : to ? to.path : '';
-    document.body.dataset.vscodeContext = JSON.stringify(P.menuContext({ file, link: fileEl ? file : href, selected, session: menuSession }));
+    document.body.dataset.vscodeContext = JSON.stringify(P.menuContext({ file, link: fileEl ? file : href, selected, session: menuSession, aside: asksAside() }));
   }, true);
+  /* Words put into the message box as a quote, each line after "> ", by Quote Reply Text and the selection's Quote. */
+  function quoteIntoBox(text) {
+    const q = P.quoteText(text);
+    if (!q) return;
+    const v = input.value;
+    input.value = `${v}${v && !v.endsWith('\n') ? '\n\n' : ''}${q}\n\n`;
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    input.dispatchEvent(new Event('input'));
+  }
+  /* Words selected in a reply have a bar beside them, as on the Claude Code panel: Quote puts them into the message box as
+     a quote, and Side question, where the conversation answers side questions, opens that box with them quoted. */
+  const selBar = !CH ? el('div', 'sel-bar') : null;
+  if (selBar) {
+    selBar.hidden = true;
+    selBar.setAttribute('role', 'group');
+    selBar.setAttribute('aria-label', 'Selected text');
+    const act = (label, fn) => {
+      const b = el('button', 'sel-act', label);
+      b.type = 'button';
+      b.tabIndex = -1;
+      b.addEventListener('click', () => {
+        const text = String(window.getSelection ? window.getSelection() : '');
+        selBar.hidden = true;
+        if (window.getSelection) window.getSelection().removeAllRanges();
+        fn(text);
+      });
+      return b;
+    };
+    const askBtn = act('Side question', (text) => { if (asksAside()) SQ.open({ draft: window.SideQuestion.quoteDraft(text) }); });
+    selBar.append(act('Quote', quoteIntoBox), askBtn);
+    selBar.addEventListener('mousedown', (e) => e.preventDefault());
+    document.body.append(selBar);
+    let selTimer = 0;
+    const placeSelBar = () => {
+      const sel = window.getSelection ? window.getSelection() : null;
+      const range = sel && sel.rangeCount && !sel.isCollapsed ? sel.getRangeAt(0) : null;
+      const node = range ? range.commonAncestorContainer : null;
+      const at = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
+      const rect = range && at && at.closest('.msg.reply') && log.contains(at) && String(sel).trim() ? range.getBoundingClientRect() : null;
+      if (!rect || (!rect.width && !rect.height)) { selBar.hidden = true; return; }
+      askBtn.hidden = !asksAside();
+      selBar.hidden = false;
+      const w = selBar.offsetWidth, h = selBar.offsetHeight;
+      selBar.style.left = `${Math.round(Math.max(4, Math.min(rect.left + rect.width / 2 - w / 2, window.innerWidth - w - 4)))}px`;
+      selBar.style.top = `${Math.round(rect.top - h - 6 >= 4 ? rect.top - h - 6 : rect.bottom + 6)}px`;
+    };
+    document.addEventListener('selectionchange', () => { clearTimeout(selTimer); selTimer = setTimeout(placeSelBar, 120); });
+    log.addEventListener('scroll', () => { if (!selBar.hidden) placeSelBar(); }, { passive: true });
+  }
   /* How many lines a folded message shows ('fold' { lines }). */
   let foldAt = P.foldLines(null);
 
@@ -7800,6 +7855,7 @@
     };
     const cc = AGENT === 'Claude Code';
     button('model', 'Choose the model', 'sparkle', modelSel, cc);
+    if (cc && asksAside()) own({ name: 'btw', description: 'Ask a side question without interrupting Claude', icon: 'comment-discussion', over: true, run: () => SQ.open() });
     if (cc && !modelSel.hidden && !modelSel.disabled && effortNow()) own({ name: 'effort', description: 'Choose the effort', icon: 'dashboard', section: 'Model', over: true, run: () => { if (modelMenu.hidden) openModels(); } });
     if (cc) own({ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: () => { ctxKeepUntil = performance.now() + 500; openCtxBox(true); } });
     /* Claude Code's command menu has the model's switches in its Model section, as its panel's has them: Thinking and
@@ -8129,6 +8185,17 @@
       closeMenu();
       saveDraft();
       paintSend();
+      return;
+    }
+    /* /btw <question> asks it beside the conversation, in the side question box, as on the Claude Code panel. */
+    const btw = asksAside() ? /^\/btw(?:\s+([\s\S]*))?$/i.exec(text.trim()) : null;
+    if (btw) {
+      input.value = '';
+      closeMenu();
+      saveDraft();
+      paintSend();
+      SQ.open();
+      if (btw[1] && btw[1].trim()) SQ.ask(btw[1]);
       return;
     }
     /* One that stands in for the agent's command of its name, typed bare, runs here as picked from the menu. */
@@ -8851,6 +8918,7 @@
         rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' ? 'menu' : '',
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
+      caps.sideQuestion = m.sideQuestion === true;
       if (head) paintQueued(head);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);
       /* agentTower.chat.replyImages changed: the replies drawn so far show their images, or their words and paths. */
@@ -8935,14 +9003,11 @@
     } else if (m.type === 'menuOf') {
       menuSession = typeof m.id === 'string' ? m.id : '';
     } else if (m.type === 'quote') {
-      const q = P.quoteText(m.text);
-      if (q) {
-        const v = input.value;
-        input.value = `${v}${v && !v.endsWith('\n') ? '\n\n' : ''}${q}\n\n`;
-        input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
-        input.dispatchEvent(new Event('input'));
-      }
+      quoteIntoBox(m.text);
+    } else if (m.type === 'sideAnswer') {
+      if (SQ) SQ.answer(m);
+    } else if (m.type === 'askAbout') {
+      if (asksAside()) SQ.open({ draft: window.SideQuestion.quoteDraft(m.text) });
     } else if (m.type === 'verbs') {
       verbs = (Array.isArray(m.verbs) ? m.verbs : []).filter((w) => typeof w === 'string' && w).slice(0, 100);
       const listed = (Array.isArray(m.listed) ? m.listed : []).filter((w) => typeof w === 'string' && w).slice(0, 100);
