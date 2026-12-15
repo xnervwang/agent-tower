@@ -1298,9 +1298,9 @@ function createHost(deps) {
       if (runners) await runners.stopAll({ waitMs: RUNNERS_STOP_MS });
       leases.releaseAll();
       state.close();
-      /* Handing over, the sends the engines ended as they let go of their conversations (a program left to finish the
-         message) are answered before the connections close, so that a window neither counts such a message as dropped
-         nor sends it again to the next host; for at most ANSWERS_WAIT_MS. */
+      /* Handing over, the sends the engines ended as they let go of their conversations (a program left as it runs)
+         are answered before the connections close, so that a window neither counts such a message as dropped nor
+         sends it again to the next host; for at most ANSWERS_WAIT_MS. */
       if (handingOver) {
         const open = () => [...owing].filter((o) => !o.c.sock.destroyed).length;
         if (open()) log(`writing the answers to ${open()} send(s) of the windows before closing their connections`);
