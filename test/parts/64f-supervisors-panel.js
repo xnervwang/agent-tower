@@ -117,7 +117,14 @@ module.exports = async ({ eq, tmp, root }) => {
   await panel.act({ type: 'selectAll' });
   eq(picked.map((ks) => ks.slice().sort()), [['codex:A1', 'codex:A2', 'codex:W1']], 'Select all ticks the listed rows that are not supervisors');
   await panel.act({ type: 'lead', key: 'codex:A2' });
-  eq(said, [['warn', 'Have "Lead desk" lead "Alpha open"? It is led by "Other supervisor" now; that one becomes an observer.'],
-    ['info', '"Other supervisor" hands "Alpha open" over first; the lead changes once its note is sent, or in 10 minutes.']],
-  'Lead it from here asks in Claude Code Plus\'s words, and says when the lead hands it over first');
+  const stamp = /^\[\d\d:\d\d(?: [^\]]+)?\] /;
+  eq([said.length, said[0], said[1][0], said[1][1].replace(stamp, ''), stamp.test(said[1][1])],
+    [2, ['warn', 'Have "Lead desk" lead "Alpha open"? It is led by "Other supervisor" now; that one becomes an observer.'],
+      'info', '"Other supervisor" hands "Alpha open" over first; the lead changes once its note is sent, or in 10 minutes.', true],
+  'Lead it from here asks in Claude Code Plus\'s words, and says when the lead hands it over first, with the time before it as other notices have');
+  said.length = 0;
+  acting.panel.tick = async () => ({ outcome: 'full', reason: 'this list is full' });
+  await panel.act({ type: 'tick', key: 'codex:A1', on: true });
+  eq([said.length, said[0] && said[0][0], said[0] && stamp.test(said[0][1]), said[0] && said[0][1].replace(stamp, '')], [1, 'info', true, 'Not ticked: this list is full.'],
+    'a tick refused says so with the time before it');
 };
