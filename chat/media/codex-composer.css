@@ -220,7 +220,8 @@
    kinds as round chips at 14px; the details at 12px in a rounded box; the logs box drawn as Codex's 14px square; a
    line 16px from each side; the fine print at 12px with Learn more a link in it; and Submit, 28px high with room for
    the spinner Codex shows in it while sending. */
-/* Nothing dims or blurs the page under it, as under Codex's; the layer only takes a click beside the dialog. */
+/* Nothing dims or blurs the page under it, as under Codex's, and it is not modal: the layer only places the dialog,
+   and a click beside it goes to the page under it. The dialog's corner sizes it, down to Codex's least size. */
 .cx-fb-cover {
   position: fixed;
   inset: 0;
@@ -229,13 +230,18 @@
   align-items: center;
   justify-content: center;
   background: transparent;
+  pointer-events: none;
 }
 .cx-fb {
   position: relative;
   box-sizing: border-box;
   width: min(600px, 92vw);
+  min-width: min(16rem, 92%);
+  min-height: min(10rem, 100%);
   max-height: calc(100% - 32px);
   overflow-y: auto;
+  resize: both;
+  pointer-events: auto;
   margin: 0;
   padding: 20px;
   border: 0;
@@ -254,6 +260,8 @@
   font-size: 16px;
   line-height: 28px;
   font-weight: 600;
+  user-select: none;
+  touch-action: none;
 }
 .cx-fb-x {
   position: absolute;
@@ -1091,4 +1099,275 @@ body.focus-view .cx-worked {
 }
 .cx-undo-toast .cx-icon-btn {
   color: inherit;
+}
+
+/* A plugin's own icon on its row of the "+" and "@" menus, the size of the codicon it stands for. */
+.cx-plugin-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+/* The `$` list when Codex could not list its skills: the words and Try again. */
+.cx-menu-failed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cx-menu-retry {
+  color: var(--vscode-textLink-foreground);
+}
+
+/* The background agents panel over the message box, as Codex's draws it (codex-agents.js): one line saying how many,
+   which opens to a row for each sub-agent the latest turn started, Stop all at the right. */
+.cx-agents {
+  margin-bottom: 6px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  font-size: 12px;
+}
+.cx-agents-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+}
+.cx-agents-toggle {
+  display: inline-flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cx-agents-toggle:hover {
+  color: var(--vscode-foreground);
+}
+.cx-agents-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-agents-lines {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.cx-agents-lines .add {
+  color: var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green));
+}
+.cx-agents-lines .del {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-errorForeground));
+}
+.cx-agents-stop.busy {
+  opacity: 0.6;
+  cursor: default;
+}
+.cx-agents-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0 6px 4px 22px;
+}
+.cx-agents-list[hidden] {
+  display: none;
+}
+.cx-agents-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cx-agents-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.cx-agents-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-agents-state {
+  flex: none;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.cx-agents-row .cx-agents-lines {
+  margin-left: auto;
+}
+/* A sub-agent at work shimmers, as on Codex's panel. */
+.cx-agents-state.working {
+  background: linear-gradient(90deg, var(--muted) 0%, var(--vscode-foreground) 50%, var(--muted) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: cx-agents-shimmer 1.6s linear infinite;
+}
+@keyframes cx-agents-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+/* Review hooks among the message box's tools, with Codex's yellow dot, and its dialog (codex-hooks.js). */
+.cx-hooks-btn {
+  position: relative;
+}
+.cx-hooks-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vscode-charts-yellow, var(--vscode-editorWarning-foreground));
+}
+.cx-hk-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--vscode-editor-background) 40%, transparent);
+}
+.cx-hk {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(640px, 92vw);
+  max-height: min(680px, calc(100% - 4rem));
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-foreground);
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+  font-size: 13px;
+}
+.cx-hk-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.cx-hk-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.cx-hk-row {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.cx-hk-row:hover,
+.cx-hk-row.on {
+  background: var(--vscode-list-hoverBackground);
+}
+.cx-hk-row.on {
+  border-color: var(--vscode-focusBorder);
+}
+.cx-hk-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.cx-hk-name {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  font-weight: 500;
+  user-select: none;
+  cursor: pointer;
+}
+.cx-hk-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-hk-badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 9999px;
+  font-size: 11px;
+  line-height: 18px;
+}
+.cx-hk-badge.added {
+  background: color-mix(in srgb, var(--vscode-testing-iconPassed, var(--vscode-charts-green)) 18%, transparent);
+  color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+}
+.cx-hk-badge.changed {
+  background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 18%, transparent);
+  color: var(--vscode-editorWarning-foreground);
+}
+.cx-hk-more.open .codicon {
+  transform: rotate(180deg);
+}
+.cx-hk-detail {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+  padding: 12px;
+  border-top: 1px solid var(--rule);
+}
+.cx-hk-detail[hidden] {
+  display: none;
+}
+.cx-hk-label {
+  color: var(--muted);
+}
+.cx-hk-value {
+  overflow-wrap: anywhere;
+  font-family: var(--vscode-editor-font-family);
+}
+.cx-hk-error {
+  color: var(--vscode-errorForeground);
+}
+.cx-hk-error:empty {
+  display: none;
+}
+.cx-hk-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cx-hk-later {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cx-hk-settings {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }

@@ -60,7 +60,7 @@ function fakeVscode({ config = {}, own = null } = {}) {
   return { vscode, st };
 }
 
-function make({ config, own, found = true, sidebarShows = '', engines = {} } = {}) {
+function make({ config, own, found = true, sidebarShows = '', engines = {}, log = () => {} } = {}) {
   const { vscode, st } = fakeVscode({ config, own });
   const made = [], delivered = [], composed = [], shown = [];
   const open = new Set();
@@ -70,10 +70,10 @@ function make({ config, own, found = true, sidebarShows = '', engines = {} } = {
   const sidebar = { current: () => current, show: async () => { shown.push(current); }, onDidChangeLook: look.event, set: (id) => { current = id; look.fire(); } };
   let n = 0;
   const c = cmds.createCodexCmds({
-    vscode, log: () => {}, sidebar,
+    vscode, log, sidebar,
     newConversationId: async (o) => { made.push(o); const id = `new-${++n}`; engines[id] = o.engine || 'opencode'; return id; },
     manager: { has: (id) => open.has(id), onDidChange: opened.event },
-    deliver: (id, text) => delivered.push([id, text]),
+    deliver: (id, text, extra) => delivered.push(extra === undefined ? [id, text] : [id, text, extra]),
     toFrontChat: async (fn) => { fn({ compose: (o) => composed.push(o) }); return true; },
     refsOfFiles: (paths) => ({ refs: paths.map((p) => ({ token: `@${path.basename(p)}`, path: p })), note: '' }),
     isChatTab: (t) => !!t && t.chat === true,
@@ -138,30 +138,52 @@ test('the CodeLens is over each TODO comment while Codex is found, the setting o
   off.c.dispose();
 });
 
+test('the CodeLens is over a TODO comment of a file of any length, as Codex\'s extension scans the whole file', () => {
+  const { c, st } = make({ found: true });
+  const big = `${'x'.repeat(2000001)}\n// TODO: x`;
+  const doc = { uri: { scheme: 'file', fsPath: '/w/big.js' }, getText: () => big, positionAt: (i) => ({ line: big.slice(0, i).split('\n').length - 1, character: 0 }) };
+  const got = st.lenses[0].p.provideCodeLenses(doc, { isCancellationRequested: false });
+  assert.deepEqual(got.map((l) => [l.command.command, l.command.arguments[0].line, l.command.arguments[0].comment]), [['agentTower.chat.implementTodo', 2, 'x']]);
+  c.dispose();
+});
+
+test('Open Codex Command Menu opens VS Code\'s command palette, as Codex\'s own command does', async () => {
+  const { c, st } = make();
+  assert.equal(typeof st.commands['agentTower.chat.openCodexCommandMenu'], 'function');
+  await st.commands['agentTower.chat.openCodexCommandMenu']();
+  assert.deepEqual(st.executed.filter((x) => x[0] === 'workbench.action.showCommands'), [['workbench.action.showCommands']]);
+  c.dispose();
+});
+
 test('Implement with Codex starts a Codex conversation in the sidebar and sends the request once it is open', async () => {
   const { c, st, made, delivered, openNow } = make();
   const run = st.commands['agentTower.chat.implementTodo']({ fileName: '/w/a.js', line: 2, comment: 'make it two' });
   await settle();
-  assert.deepEqual(made, [{ engine: 'codex', where: 'sidebar', folder: '/w' }], 'in the workspace folder of the comment\'s file');
+  assert.deepEqual(made, [{ engine: 'codex', where: 'sidebar', folder: '/w', threadSource: 'implement_todo' }],
+    'in the workspace folder of the comment\'s file, from implement_todo as Codex\'s own command starts it');
   assert.deepEqual(delivered, [], 'not before it is open');
   openNow('new-1');
   assert.equal(await run, true);
   assert.equal(delivered.length, 1);
   assert.equal(delivered[0][0], 'new-1');
   assert.match(delivered[0][1], /^Please implement the code as described by the comment on \/w\/a\.js:2\n/);
+  assert.deepEqual(delivered[0][2], { turnTrigger: 'implement_todo' }, 'its first turn is started by implement_todo');
   assert.equal(await st.commands['agentTower.chat.implementTodo']({}), false, 'nothing to implement');
   c.dispose();
 });
 
 test('Implement with Codex in a workspace of several folders starts in the folder of the comment\'s file, as Codex\'s own command does', async () => {
-  const { c, st, vscode, made } = make();
+  const logged = [];
+  const { c, st, vscode, made } = make({ log: (l) => logged.push(l) });
   const folders = ['/repo/app', '/repo/lib'];
   vscode.workspace.getWorkspaceFolder = (uri) => { const f = folders.find((d) => uri.fsPath.startsWith(`${d}/`)); return f ? { uri: { fsPath: f } } : undefined; };
   st.commands['agentTower.chat.implementTodo']({ fileName: '/repo/lib/sum.js', line: 3, comment: 'add them', cwd: '/repo/app' });
-  st.commands['agentTower.chat.implementTodo']({ fileName: '/elsewhere/notes.py', line: 1, comment: 'tidy up' });
+  const none = st.commands['agentTower.chat.implementTodo']({ fileName: '/elsewhere/notes.py', line: 1, comment: 'tidy up', cwd: null });
   await settle();
-  assert.deepEqual(made, [{ engine: 'codex', where: 'sidebar', folder: '/repo/lib' }, { engine: 'codex', where: 'sidebar' }],
-    'the folder the file is in when the lens is clicked; a file in none starts where New Conversation would');
+  assert.deepEqual(made, [{ engine: 'codex', where: 'sidebar', folder: '/repo/lib', threadSource: 'implement_todo' }],
+    'the folder the file is in when the lens is clicked; a file in none starts no conversation, as with Codex\'s own command');
+  assert.equal(await none, false);
+  assert.deepEqual(logged.filter((l) => /no project root found/.test(l)), ['Implement with Codex: no project root found for /elsewhere/notes.py'], 'the output channel says why');
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(index, /async function newConversationId\(\{ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '' \} = \{\}\) \{/);
   assert.match(index, /backend\.createSession\(inFolder \|\| newFolder\(engine, vscode\.workspace\.workspaceFolders, os\.homedir\(\)\), opts\)/, 'index.js starts the conversation there');
@@ -317,6 +339,9 @@ test('with agentTower.chat.reopenDroppedTabs off, the record of the chat tabs st
   again.dispose();
   assert.equal(cmds.droppedNote(1), 'Reopened 1 conversation tab VS Code did not restore');
   assert.equal(cmds.droppedNote(3), 'Reopened 3 conversation tabs VS Code did not restore');
+  assert.equal(cmds.droppedNote(3, ['codex', 'codex', 'codex']), 'Reopened 3 Codex tabs VS Code did not restore', 'all of them Codex\'s, as Codex\'s own words');
+  assert.equal(cmds.droppedNote(1, ['codex']), 'Reopened 1 Codex tab VS Code did not restore');
+  assert.equal(cmds.droppedNote(2, ['codex', 'claude']), 'Reopened 2 conversation tabs VS Code did not restore', 'with another agent\'s among them');
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(index, /tabRecord\.restore\(\{ reopen: vscode\.workspace\.getConfiguration\(brand\.prefix\)\.get\('reopenDroppedTabs'\) !== false \}\)/);
   assert.match(index, /setStatusBarMessage\(droppedNote\(opened\.length, engines\), 10000\)/);

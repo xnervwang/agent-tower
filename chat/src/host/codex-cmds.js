@@ -20,11 +20,13 @@
  *                                           context keys TAB_IN_FRONT, COMPOSER_FOCUS and SIDEBAR_CODEX say so to the
  *                                           key bindings
  *   Add File to Conversation                a file tab's context menu: the whole file, as @-reference, in the chat in front
- *   Implement with Codex                    a CodeLens over each TODO comment of a file (agentTower.chat.codex.
- *                                           commentCodeLens, while Codex's program is found and the workspace trusted):
- *                                           a new Codex conversation in the sidebar, in the workspace folder of the
- *                                           comment's file as Codex's own command starts it, is sent Codex's own
- *                                           request to implement the comment
+ *   Implement with Codex                    a CodeLens over each TODO comment of a file of any length (agentTower.chat.
+ *                                           codex.commentCodeLens, while Codex's program is found and the workspace
+ *                                           trusted): a new Codex conversation in the sidebar, in the workspace folder
+ *                                           of the comment's file as Codex's own command starts it, from implement_todo
+ *                                           (its threadSource and its first turn's turnTrigger), is sent Codex's own
+ *                                           request to implement the comment; none for a file in no workspace folder
+ *   Open Codex Command Menu                 VS Code's command palette, as Codex's own command opens it
  *   openOnStartup                           agentTower.chat.openOnStartup shows the chat sidebar once the window started
  *   Enter                                   agentTower.chat.codex.composerEnterBehavior, Codex's three: Enter sends
  *                                           (`enter`), Enter sends a single line and Ctrl or Cmd+Enter several
@@ -45,7 +47,8 @@
  *                                           starts, the mode and plan mode as its own settings before its first
  *                                           message, which carries the files (an image as an image), the plugins named
  *                                           in it and, while IDE context is on, the editor's state; with Goal the words
- *                                           are the conversation's goal, not a message
+ *                                           are the conversation's goal, its first message "/goal <the words>" as on
+ *                                           Codex's page
  *
  * page(composer, { panel, post }) wraps a Codex page's part of src/host/codex-composer.js: the page says
  * 'codexCmdsReady' once loaded and 'codexComposerFocus' { on } as its message box gains or loses the focus; it hears
@@ -81,6 +84,7 @@ const COMMANDS = Object.freeze({
   openSidebar: `${brand.prefix}.openCodexSidebar`,
   addFile: `${brand.prefix}.addFileToConversation`,
   implementTodo: `${brand.prefix}.implementTodo`,
+  commandMenu: `${brand.prefix}.openCodexCommandMenu`,
 });
 /* A Codex chat tab is the active editor. */
 const TAB_IN_FRONT = `${brand.prefix}.codexTabInFront`;
@@ -89,8 +93,8 @@ const COMPOSER_FOCUS = `${brand.prefix}.codexComposerFocus`;
 /* The chat sidebar shows a Codex conversation. */
 const SIDEBAR_CODEX = `${brand.prefix}.sidebarCodex`;
 const LENS_TITLE = 'Implement with Codex';
-/* A file longer than this gets no CodeLens: reading it for comments on each change would slow typing in it. */
-const MAX_LENS_TEXT = 2000000;
+/* Where the conversations Implement with Codex starts come from, and what starts their first turn, as Codex names them. */
+const IMPLEMENT_TODO = 'implement_todo';
 const ENTER_BEHAVIORS = Object.freeze(['enter', 'cmdIfMultiline', 'cmdAlways']);
 /* How long a message for a new conversation waits for it to open in this window. */
 const OPEN_WAIT_MS = 20000;
@@ -177,8 +181,12 @@ Optimize for speed. Don't over-explore or over-check your work other than what i
 Once you are done, remove the comment.`;
 }
 
-/* The status bar's words after the chat tabs VS Code did not restore were opened again. */
-const droppedNote = (n) => `Reopened ${n} conversation tab${n === 1 ? '' : 's'} VS Code did not restore`;
+/* The status bar's words after the chat tabs VS Code did not restore were opened again: "Codex tabs" when `engines`,
+   the agents of the tabs reopened, are all Codex, else "conversation tabs". */
+const droppedNote = (n, engines = []) => {
+  const all = Array.isArray(engines) && engines.length > 0 && engines.every((e) => e === 'codex');
+  return `Reopened ${n} ${all ? 'Codex' : 'conversation'} tab${n === 1 ? '' : 's'} VS Code did not restore`;
+};
 
 /* A setting's value the user set, in any scope; undefined while it has only its default. */
 function ownValue(config, key) {
@@ -284,11 +292,12 @@ function createCodexCmds(deps) {
   /*
    * A new conversation in the sidebar, of `engine` ('' for the agent New Conversation starts), in `folder` when given,
    * sent `text` once it is open. From the home page also: `mode`, the approval mode, and `plan`, plan mode, set before the
-   * message; `files`, absolute paths that go with it, which send it with no text.
+   * message; `files`, absolute paths that go with it, which send it with no text. `source`, as Codex names what started a
+   * conversation (implement_todo), is the conversation's threadSource and its first turn's turnTrigger.
    */
-  async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [], model = '', effort = '', goal = false, ide = null, mentions = [] } = {}) {
+  async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [], model = '', effort = '', goal = false, ide = null, mentions = [], source = '' } = {}) {
     const asked = typeof model === 'string' && /^codex\/\S+$/.test(model) ? { model, ...(typeof effort === 'string' && effort ? { effort } : {}) } : {};
-    const id = await deps.newConversationId({ engine, where: 'sidebar', ...(folder ? { folder } : {}), ...asked });
+    const id = await deps.newConversationId({ engine, where: 'sidebar', ...(folder ? { folder } : {}), ...asked, ...(source ? { threadSource: source } : {}) });
     if (!id) return '';
     const words = String(text || '');
     const paths = (Array.isArray(files) ? files : []).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);
@@ -296,21 +305,24 @@ function createCodexCmds(deps) {
     if (!words.trim() && !paths.length && !settings.mode && !settings.plan) return id;
     if (!(await whenOpen(id))) return id;
     if (settings.mode || settings.plan) await setUp(id, settings);
-    /* With Goal the words are the conversation's goal, which Codex then works toward. */
-    if (goal === true && words.trim()) {
-      try {
-        const e = typeof deps.codexEngine === 'function' ? deps.codexEngine() : null;
-        if (e && typeof e.setGoal === 'function') await e.setGoal(id, { objective: words.trim(), status: 'active' });
-      } catch (e) { log(`codex commands: setting the goal of ${id} failed: ${(e && e.message) || e}`); }
-      return id;
-    }
+    /* With Goal the words are the conversation's goal, which Codex then works toward: as Codex's page starts a
+       conversation with a goal, its first message is "/goal <the goal>", and the goal is set after it. */
+    const asGoal = goal === true && !!words.trim();
     if (!words.trim() && !paths.length) return id;
     const extra = { ...(attachmentsOf(paths) || {}) };
     const named = mentionsOf(mentions);
     if (named.length) extra.mentions = named;
     const context = ide === true ? ideText(folder) : '';
     if (context) extra.ideContext = context;
-    try { if (Object.keys(extra).length) deps.deliver(id, words, extra); else deps.deliver(id, words); } catch (e) { log(`codex commands: sending to ${id} failed: ${(e && e.message) || e}`); }
+    if (source) extra.turnTrigger = source;
+    const said = asGoal ? `/goal ${words.trim()}` : words;
+    try { if (Object.keys(extra).length) deps.deliver(id, said, extra); else deps.deliver(id, said); } catch (e) { log(`codex commands: sending to ${id} failed: ${(e && e.message) || e}`); }
+    if (asGoal) {
+      try {
+        const e = typeof deps.codexEngine === 'function' ? deps.codexEngine() : null;
+        if (e && typeof e.setGoal === 'function') await e.setGoal(id, { objective: words.trim(), status: 'active' });
+      } catch (e) { log(`codex commands: setting the goal of ${id} failed: ${(e && e.message) || e}`); }
+    }
     return id;
   }
   /* The editor's state as Codex is told it, for a message from the home page while IDE context is on. */
@@ -349,8 +361,13 @@ function createCodexCmds(deps) {
     if (m && m.type === 'homeFiles' && typeof m.query === 'string') {
       const query = m.query.slice(0, 200);
       let files = [];
-      try { files = typeof deps.findFiles === 'function' ? await deps.findFiles(query) : []; } catch (err) { log(`codex commands: the home page's files: ${(err && err.message) || err}`); }
-      return { type: 'homeFiles', seq, query, files: (Array.isArray(files) ? files : []).filter((f) => f && typeof f.path === 'string').slice(0, 50)
+      /* A search that failed is said so, for the page to say it could not search as Codex's page says it. */
+      let error = '';
+      try { files = typeof deps.findFiles === 'function' ? await deps.findFiles(query) : []; } catch (err) {
+        error = String((err && err.message) || err || 'unknown error').slice(0, 400);
+        log(`codex commands: the home page's files: ${error}`);
+      }
+      return { type: 'homeFiles', seq, query, ...(error ? { error } : {}), files: (Array.isArray(files) ? files : []).filter((f) => f && typeof f.path === 'string').slice(0, 50)
         .map((f) => ({ path: f.path, rel: String(f.rel || f.name || ''), name: String(f.name || path.basename(f.path)), ...(f.folder ? { folder: true } : {}) })) };
     }
     if (m && m.type === 'homeIde' && typeof m.on === 'boolean' && deps.ideContext && typeof deps.ideContext.set === 'function') {
@@ -653,7 +670,6 @@ function createCodexCmds(deps) {
     provideCodeLenses(doc, token) {
       if (!lensOn() || !doc || !doc.uri || doc.uri.scheme !== 'file') return [];
       const text = doc.getText();
-      if (text.length > MAX_LENS_TEXT) return [];
       let folder = null;
       try { folder = typeof vscode.workspace.getWorkspaceFolder === 'function' ? vscode.workspace.getWorkspaceFolder(doc.uri) : null; } catch (_) { folder = null; }
       const out = [];
@@ -669,12 +685,16 @@ function createCodexCmds(deps) {
   if (vscode.languages && typeof vscode.languages.registerCodeLensProvider === 'function' && typeof vscode.CodeLens === 'function') {
     subs.push(vscode.languages.registerCodeLensProvider({ scheme: 'file' }, lenses));
   }
+  /* A comment's file outside every workspace folder has no project for the conversation to run in: as with Codex's own
+     command, none is started and the output channel says why. */
   async function implementTodo(arg) {
     const a = arg && typeof arg === 'object' ? arg : {};
     const file = typeof a.fileName === 'string' ? a.fileName : '';
     const line = Number(a.line) || 0;
     if (!file || !line || typeof a.comment !== 'string') return false;
-    return !!(await startInSidebar({ engine: 'codex', text: todoPrompt({ file, line, comment: a.comment }), folder: folderOfFile(file) }));
+    const folder = folderOfFile(file);
+    if (!folder) { log(`Implement with Codex: no project root found for ${file}`); return false; }
+    return !!(await startInSidebar({ engine: 'codex', text: todoPrompt({ file, line, comment: a.comment }), folder, source: IMPLEMENT_TODO }));
   }
   /* The workspace folder `file` is in, as it is when the lens is clicked; '' for a file in none. */
   function folderOfFile(file) {
@@ -705,6 +725,8 @@ function createCodexCmds(deps) {
   });
   reg(COMMANDS.addFile, (...args) => addFile(...args));
   reg(COMMANDS.implementTodo, (arg) => implementTodo(arg));
+  /* Open Codex Command Menu, as Codex's own: VS Code's command palette. */
+  reg(COMMANDS.commandMenu, () => vscode.commands.executeCommand('workbench.action.showCommands'));
 
   const wantedChanged = new vscode.EventEmitter();
   subs.push(wantedChanged);
@@ -805,4 +827,4 @@ function createCodexCmds(deps) {
   };
 }
 
-module.exports = { createCodexCmds, homeServers, todoComments, todoPrompt, enterBehavior, droppedNote, COMMANDS, TAB_IN_FRONT, COMPOSER_FOCUS, SIDEBAR_CODEX, LENS_TITLE, ENTER_BEHAVIORS, MAX_LENS_TEXT };
+module.exports = { createCodexCmds, homeServers, todoComments, todoPrompt, enterBehavior, droppedNote, COMMANDS, TAB_IN_FRONT, COMPOSER_FOCUS, SIDEBAR_CODEX, LENS_TITLE, ENTER_BEHAVIORS, IMPLEMENT_TODO };

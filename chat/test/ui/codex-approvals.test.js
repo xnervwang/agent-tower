@@ -419,7 +419,7 @@ test('each background terminal\'s card gets Stop all background terminals, which
   const c = part.withStopAll(mapItem('command:c1'), 'command:c1');
   assert.equal(btn(c).disabled, true, 'a card drawn again meanwhile is disabled too');
   part.onMessage({ type: 'codexStopAllDone', ok: false, said: 'This Codex cannot stop the commands it left running.' });
-  assert.deepEqual(notes, ['Unable to stop background terminals: This Codex cannot stop the commands it left running.']);
+  assert.deepEqual(notes, ['Unable to stop background terminals'], 'Codex\'s words alone, as its panel says them; why is in the log');
   assert.equal(btn(a).disabled, false, 'usable again');
   part.onMessage({ type: 'codexStopAllDone', ok: true, said: '' });
   assert.equal(notes.length, 1, 'nothing said when they stopped');
@@ -431,10 +431,12 @@ test('the host stops them all through the conversation', async () => {
   h.part.onMessage({ type: 'codexStopAll' });
   await settle();
   assert.deepEqual([asked, h.said.filter((m) => m.type === 'codexStopAllDone')], [1, [{ type: 'codexStopAllDone', ok: true, said: '' }]]);
-  const none = hostWith({});
+  const logged = [];
+  const none = hostWith({}, { log: (l) => logged.push(l) });
   none.part.onMessage({ type: 'codexStopAll' });
   await settle();
   assert.deepEqual(none.said.filter((m) => m.type === 'codexStopAllDone'), [{ type: 'codexStopAllDone', ok: false, said: 'This Codex cannot stop the commands it left running.' }]);
+  assert.deepEqual(logged, ['stopping the background terminals of c1: This Codex cannot stop the commands it left running.'], 'why it failed goes into the log');
   h.part.dispose();
   none.part.dispose();
 });

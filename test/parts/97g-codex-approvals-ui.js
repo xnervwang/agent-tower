@@ -172,7 +172,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       t.part.onMessage({ type: 'codexStopAll' });
       await until(() => t.last('codexStopAllDone'));
       eq(t.last('codexStopAllDone'), { type: 'codexStopAllDone', ok: false, said: 'This Codex cannot stop the commands it left running.' },
-        'a Codex that cannot stop them says why, which the page puts after "Unable to stop background terminals"');
+        'a Codex that cannot stop them says why, which goes into the log while the page says "Unable to stop background terminals"');
       await t.inner._server.request('test/stopNoClean', { on: false });
       await t.conv.stopAllBackground();
       t.done();

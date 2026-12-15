@@ -219,10 +219,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const logouts = sent('account/logout').length;
       answers.warning = undefined;
       eq(await registered.get(commandsPart.COMMANDS.signOut)(), false, 'Log out without a yes does nothing');
-      eq([asked.pop().text, sent('account/logout').length], ['Log out?', logouts], 'it asks "Log out?" first');
+      const question = asked.pop();
+      eq([question.text, question.detail, sent('account/logout').length], ['Log out?', 'You’ll need to sign in again to keep using Codex', logouts],
+        'it asks "Log out?" first, in Codex\'s words with no full stop after them');
       answers.warning = commandsPart.LOG_OUT;
+      const told = infos.length;
       eq(await registered.get(commandsPart.COMMANDS.signOut)(), true, 'with a yes it logs out');
-      eq([sent('account/logout').length, infos.pop()], [logouts + 1, 'Logged out of Codex.'], 'with account/logout');
+      eq([sent('account/logout').length, infos.length], [logouts + 1, told], 'with account/logout, and nothing more said, as Codex says nothing after it');
       const text = await cmds.mcpText(conv.id);
       eq([/In config\.toml:\n {2}echo {2}Disabled {2}\/bin\/echo-mcp --stdio/.test(text), /From plugins:\n {2}work_plan {2}Connected · 1 tool/.test(text)], [true, true],
         `Show MCP Servers lists a Codex conversation's servers with their state (${text.split('\n').slice(2, 6).join(' | ')})`);
@@ -231,11 +234,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
     await section('the Account & usage links', async () => {
       const signedIn = commandsPart.accountLinks({ rows: [{ label: 'Email', value: 'someone@example.com' }], bars: [], links: [] });
-      eq(signedIn.links.map((l) => [l.label, l.command]), [['Log out', commandsPart.COMMANDS.signOut], ['Settings', commandsPart.COMMANDS.openSettings]], 'signed in: Log out and Settings');
+      eq(signedIn.links, [], 'signed in: no Log out or Settings link, as Codex\'s own account and usage part has none');
       const out = commandsPart.accountLinks({ rows: [{ label: 'Channel', value: 'Work' }, { label: 'Sign-in', value: 'Not signed in' }], bars: [],
         links: [{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['codex', 'Work'] }] });
-      eq(out.links.map((l) => [l.label, l.arguments]), [['Sign in', ['codex', 'Work']], ['Settings', [{ channel: 'Work' }]]], 'signed out: Sign in stays and Settings is for that channel');
-      eq(commandsPart.accountLinks({ rows: [{ label: 'Account', value: 'Made-up model' }], links: [] }).links.map((l) => l.label), ['Settings'], 'a provider without a sign-in has nothing to log out of');
+      eq(out.links.map((l) => [l.label, l.arguments]), [['Sign in', ['codex', 'Work']]], 'signed out: Sign in stays');
+      eq(commandsPart.accountLinks({ rows: [{ label: 'Account', value: 'Made-up model' }], links: [] }).links, [], 'a provider without a sign-in has none either');
     });
   } finally {
     if (conv) { try { conv.dispose(); } catch (_) { /* gone */ } }

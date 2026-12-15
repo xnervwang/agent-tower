@@ -73,7 +73,8 @@ test('the Share feedback dialog is built once for both pages, in Codex\'s order,
   const { d } = openDialog();
   const box = d.cover.children[0];
   assert.equal(d.cover.className, 'cx-fb-cover');
-  assert.deepEqual([box.className, box.getAttribute('role'), box.getAttribute('aria-modal'), box.getAttribute('aria-label')], ['cx-fb', 'dialog', 'true', 'Share feedback']);
+  assert.deepEqual([box.className, box.getAttribute('role'), box.getAttribute('aria-modal'), box.getAttribute('aria-label')], ['cx-fb', 'dialog', 'false', 'Share feedback'],
+    'not modal, as Codex\'s');
   assert.deepEqual(box.children.map((c) => c.className), ['cx-fb-title', 'cx-fb-x', 'cx-fb-kinds', 'cx-fb-details', 'cx-fb-logs', 'cx-fb-rule', 'cx-fb-fine', 'cx-fb-error', 'cx-fb-foot']);
   assert.equal(box.children[0].tagName, 'H2', 'the title is the heading Codex\'s is');
   assert.equal(box.children[1].getAttribute('aria-label'), 'Close dialog');
@@ -101,6 +102,8 @@ test('Submit sends once a kind is picked and details are given, and the dialog c
   assert.equal(submit.disabled, true);
   bug.fire('click');
   assert.deepEqual([bug.getAttribute('aria-checked'), bug.classList.contains('on'), /M3\.5 8\.5/.test(bug.firstChild.innerHTML)], ['true', true, true], 'picked: on, with a check');
+  bug.fire('click');
+  assert.equal(bug.getAttribute('aria-checked'), 'true', 'a kind picked again stays picked, as on Codex\'s');
   assert.equal(submit.disabled, true, 'not without details');
   text.value = 'It broke.';
   text.fire('input');
@@ -124,17 +127,35 @@ test('Submit sends once a kind is picked and details are given, and the dialog c
   assert.equal(seen.learn, 2);
 });
 
-test('×, Escape and a click beside the dialog close it', () => {
-  for (const how of ['x', 'escape', 'beside']) {
+test('× and Escape close it; a click beside it does not, as Codex\'s is not modal', () => {
+  for (const how of ['x', 'escape']) {
     const { d, seen } = openDialog();
     const box = d.cover.children[0];
     if (how === 'x') byClass(box, 'cx-fb-x')[0].fire('click');
-    else if (how === 'escape') box.fire('keydown', { key: 'Escape' });
-    else d.cover.fire('mousedown', { target: d.cover });
+    else box.fire('keydown', { key: 'Escape' });
     assert.equal(seen.closed, 1, how);
     d.close();
     assert.equal(seen.closed, 1, `${how}: once`);
   }
+  const { d, seen } = openDialog();
+  d.cover.fire('mousedown', { target: d.cover });
+  d.cover.fire('click', { target: d.cover });
+  assert.equal(seen.closed, 0, 'a click beside it leaves it open');
+});
+
+test('Cmd+Enter in the details submits, as in Codex\'s', () => {
+  const { d, sent } = openDialog();
+  const box = d.cover.children[0];
+  byClass(box, 'cx-fb-kind')[0].fire('click');
+  const text = byClass(box, 'cx-fb-details')[0];
+  text.value = 'It broke.';
+  text.fire('input');
+  const submit = byClass(box, 'cx-fb-submit')[0];
+  submit.click = () => submit.fire('click');
+  text.fire('keydown', { key: 'Enter', metaKey: false });
+  assert.equal(sent.length, 0, 'Enter alone is a new line');
+  text.fire('keydown', { key: 'Enter', metaKey: true });
+  assert.deepEqual(sent, [{ classification: 'bug', reason: 'It broke.', includeLogs: true }]);
 });
 
 test('the dialog\'s rules are one part of the conversation page\'s style, which the home page embeds as it is', () => {
@@ -148,7 +169,9 @@ test('the dialog\'s rules are one part of the conversation page\'s style, which 
   const cover = rule(part, '.cx-fb-cover');
   assert.match(cover, /background: transparent;/, 'nothing dims the page under it, as under Codex\'s');
   assert.doesNotMatch(cover, /backdrop-filter/);
+  assert.match(cover, /pointer-events: none;/, 'and a click beside it reaches the page under it');
   const box = rule(part, '.cx-fb');
+  for (const re of [/min-width: min\(16rem, 92%\);/, /min-height: min\(10rem, 100%\);/, /resize: both;/, /pointer-events: auto;/]) assert.match(box, re, 'its corner sizes it, down to Codex\'s least size');
   for (const re of [/width: min\(600px, 92vw\);/, /padding: 20px;/, /border: 0;/, /border-radius: 20px;/, /background: color-mix\(in srgb, var\(--vscode-input-background\) 90%, transparent\);/,
     /box-shadow: 0 0 0 0\.5px color-mix\(in srgb, var\(--vscode-foreground\) 8%, transparent\), 0 4px 8px -2px color-mix\(in srgb, black 10%, transparent\);/, /backdrop-filter: blur\(24px\);/, /font-size: 14px;\s*line-height: 21px;/]) {
     assert.match(box, re);
