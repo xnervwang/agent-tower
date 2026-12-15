@@ -6087,6 +6087,13 @@
   });
 
   function upsert(item) {
+    /* A part that could not be drawn on a Claude Code or OpenCode page is drawn anew when it changes, as the Claude Code
+       panel's new look draws a part again once its content does. */
+    if (AGENT !== 'Codex' && brokenTurns.has(brokenKey(item))) {
+      brokenTurns.get(brokenKey(item)).failed.set(item.id, item);
+      retryTurn(brokenKey(item));
+      return;
+    }
     let entry = nodes.get(item.id);
     try {
       if (!entry) {
@@ -6104,37 +6111,46 @@
       turnBroke(item, err);
       return;
     }
-    if (brokenTurns.has(P.turnKey(item))) hideTurn(P.turnKey(item));
+    if (brokenTurns.has(brokenKey(item))) hideTurn(brokenKey(item));
     if (thinking.size) paintThinking(item.at);
   }
 
   /* ---------- a turn that could not be drawn ---------- */
 
-  /* The turns one of whose rows threw while it was drawn, by P.turnKey, with the items of the rows that threw. A card
-     takes such a turn's place, as on Codex's own page, until Try again draws those rows anew; the turn's rows still
-     get their updates meanwhile, hidden. */
+  /* What a row that throws while it is drawn takes with it (brokenKey): on a Codex page its turn, as on Codex's own
+     page, whose place a card takes, This turn couldn't render with Try again, until Try again draws those rows anew.
+     Elsewhere the row alone, as the Claude Code panel's new look draws a part it could not show: in its place the error
+     mark, Something went wrong, Couldn't show this part. and the error, until the row changes (upsert). Kept by that
+     key with the items of the rows that threw; the hidden rows still get their updates meanwhile. */
   const brokenTurns = new Map();
+  const brokenKey = (item) => (AGENT === 'Codex' ? P.turnKey(item) : `row:${item ? item.id : ''}`);
   function turnBroke(item, err) {
-    const key = P.turnKey(item);
+    const key = brokenKey(item);
     let broken = brokenTurns.get(key);
     if (!broken) {
       try { console.error(err); } catch (_) { /* no console */ }
       const card = el('div', 'turn-broken');
       card.setAttribute('role', 'alert');
-      const again = el('button', 'error-act turn-broken-again', 'Try again');
-      again.type = 'button';
-      again.addEventListener('click', () => retryTurn(key));
-      card.append(el('span', 'turn-broken-words', "This turn couldn't render"), again);
+      if (AGENT === 'Codex') {
+        const again = el('button', 'error-act turn-broken-again', 'Try again');
+        again.type = 'button';
+        again.addEventListener('click', () => retryTurn(key));
+        card.append(el('span', 'turn-broken-words', "This turn couldn't render"), again);
+      } else {
+        card.classList.add('part-broken');
+        card.append(icon('error'), el('div', 'part-broken-head', 'Something went wrong'), el('div', 'part-broken-what', "Couldn't show this part."),
+          el('div', 'part-broken-rule'), el('code', 'part-broken-why', `Error rendering content: ${(err && err.message) || 'Unknown'}`));
+      }
       broken = { card, failed: new Map() };
       brokenTurns.set(key, broken);
     }
     if (item) broken.failed.set(item.id, item);
     hideTurn(key);
   }
-  /* The rows of a broken turn hidden, and its card before the first of them. */
+  /* The rows of a broken turn (or the broken row) hidden, and its card before the first of them. */
   function hideTurn(key) {
     const broken = brokenTurns.get(key);
-    const rows = ordered.filter((e) => e.item && P.turnKey(e.item) === key);
+    const rows = ordered.filter((e) => e.item && brokenKey(e.item) === key);
     for (const e of rows) e.el.classList.add('turn-hidden');
     const first = rows.find((e) => e.el.parentNode);
     if (first) first.el.before(broken.card);
@@ -6146,9 +6162,9 @@
     if (!broken) return;
     brokenTurns.delete(key);
     broken.card.remove();
-    for (const e of ordered) if (e.item && P.turnKey(e.item) === key) e.el.classList.remove('turn-hidden');
+    for (const e of ordered) if (e.item && brokenKey(e.item) === key) e.el.classList.remove('turn-hidden');
     for (const item of broken.failed.values()) redrawRow(item);
-    for (const e of ordered) if (e.item && P.turnKey(e.item) === key && e.text != null) scheduleRender(e);
+    for (const e of ordered) if (e.item && brokenKey(e.item) === key && e.text != null) scheduleRender(e);
   }
   /* A row that threw while it was drawn, drawn anew from `item` in its place among the rows. */
   function redrawRow(item) {
