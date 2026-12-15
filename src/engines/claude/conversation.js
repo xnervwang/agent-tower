@@ -1018,9 +1018,29 @@ function createConversation(opts) {
       });
       proto.handle('can_use_tool', askPermission);
       if (typeof opts.onProtocol === 'function') opts.onProtocol(proto);
-      /* The editor's tools and any other MCP server of the engine's own (protocol.js serveMcp), which initialize names. */
-      if (typeof opts.mcpServers === 'function') { try { proto.serveMcp(opts.mcpServers() || {}); } catch (_) { /* started without them */ } }
-      proto.request('initialize', { hooks: null, ...(trust && trust.workspaceTrust ? { workspaceTrust: trust.workspaceTrust } : {}),
+      /* The editor's tools and any other MCP server of the engine's own (protocol.js serveMcp), which initialize names,
+         with the hooks a server has (ide-tools.js: the problems an edit brings), which initialize gives the program and
+         the program calls back with hook_callback. What a hook has for the page comes as an `other` event with the id
+         of the tool call it is about (`detail.toolId`): the program's output does not carry a hook's context. */
+      let hooks = null;
+      if (typeof opts.mcpServers === 'function') {
+        try {
+          const servers = opts.mcpServers() || {};
+          proto.serveMcp(servers);
+          const hooked = Object.values(servers).map((s) => s && s.hooks).filter((h) => h && h.payload && typeof h.call === 'function');
+          if (hooked.length) {
+            hooks = {};
+            for (const h of hooked) for (const [event, list] of Object.entries(h.payload)) hooks[event] = (hooks[event] || []).concat(list);
+            proto.handle('hook_callback', (req, { signal }) => {
+              const h = hooked.find((x) => typeof x.owns !== 'function' || x.owns(req.callback_id));
+              const toolId = typeof req.tool_use_id === 'string' ? req.tool_use_id : '';
+              const found = (ev) => emit({ ...ev, type: 'other', id: `${ev.kind}:${toolId || req.callback_id}`, detail: { ...(ev.detail || {}), toolId }, at: now() });
+              return h ? h.call(req.callback_id, req.input || {}, { signal, found }) : { continue: true };
+            });
+          }
+        } catch (_) { /* started without them */ }
+      }
+      proto.request('initialize', { hooks, ...(trust && trust.workspaceTrust ? { workspaceTrust: trust.workspaceTrust } : {}),
         ...suggestionFields(),
         ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
         info = r || {};

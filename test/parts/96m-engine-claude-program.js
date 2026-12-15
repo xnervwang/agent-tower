@@ -169,7 +169,7 @@ async function editorPart({ eq, wait, root }) {
   eq([init.result.protocolVersion, init.result.capabilities, init.result.serverInfo.name], ['2025-11-25', { tools: {} }, 'Agent Tower'], 'initialize answers with the version asked for and the tools capability');
   const list = await server.handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
   eq([list.result.tools.map((t) => t.name), list.result.tools[0].annotations.readOnlyHint, Object.keys(list.result.tools[0].inputSchema.properties)],
-    [['getDiagnostics'], true, ['uri', 'minSeverity']], 'the tool list has getDiagnostics, read-only, with uri and minSeverity');
+    [['getDiagnostics', 'executeCode'], true, ['uri', 'minSeverity']], 'the tool list has getDiagnostics, read-only, with uri and minSeverity, then executeCode');
   const asked = [];
   const sub = tools.onEditorRequest((r) => asked.push(r));
   const file = (uri, ...sev) => ({ uri, linesInFile: 9, diagnostics: sev.map((s, i) => ({ message: `m${i}`, severity: s, range: { start: { line: i, character: 1 }, end: { line: i, character: 4 } }, source: 'pylint', code: 'E1' })) });
