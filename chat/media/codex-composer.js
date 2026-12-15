@@ -16,6 +16,11 @@
  *
  * A skill picked from the list is written into the message as `$<name>`, a plugin as `@<name>`; each still in the text
  * when the message goes, or a `$<name>` of a listed skill typed by hand, goes with it as its mention.
+ *
+ * As on Codex's page, the `$` list has the apps Codex can use after the skills, and the "@" menu ranks its plugins
+ * (each with its own icon where it has one) by the words typed, lists the conversation's agents (codex-agents.js, which
+ * also draws the background agents panel over the message box) and, once words follow the @, the skills; Review hooks
+ * among the box's tools is codex-hooks.js's. Each part says what Codex's says while it loads, fails or finds nothing.
  */
 (function (root, factory) {
   const api = factory();
@@ -60,18 +65,31 @@
     return false;
   }
 
-  /* The token a picked skill or plugin stands as in the text. */
-  const tokenOf = (m) => (m.kind === 'plugin' ? `@${m.name}` : `$${m.name}`);
+  /* The token a picked skill, app, plugin or agent stands as in the text. */
+  const tokenOf = (m) => (m.kind === 'plugin' || m.kind === 'agent' ? `@${m.name}` : `$${m.name}`);
+
+  /* How well `word` answers `query`, as Codex's lists rank their rows: 3 when it starts with it, 2 when a word in it
+     does, 1 when it holds it elsewhere, 0 when not; case aside. */
+  function matchScore(word, query) {
+    const w = String(word || '').toLowerCase();
+    const q = String(query || '').trim().toLowerCase();
+    if (!q || !w) return 0;
+    if (w.startsWith(q)) return 3;
+    const at = w.indexOf(q);
+    if (at < 0) return 0;
+    return /[\s\-_:/.@]/.test(w.charAt(at - 1)) ? 2 : 1;
+  }
+  const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
   /*
    * The mentions that go with `text`: each picked one whose token is still in it, and each listed skill typed as
-   * `$<name>`; once each.
+   * `$<name>`; once each. An agent picked from the "@" menu stays in the words alone, as @<name>.
    */
   function mentionsIn(text, picked, skills) {
     const out = [];
     const add = (m) => {
-      if (!m || !m.name || !m.path || out.some((x) => x.kind === m.kind && x.path === m.path)) return;
-      out.push({ kind: m.kind === 'plugin' ? 'plugin' : 'skill', name: m.name, path: m.path });
+      if (!m || !m.name || !m.path || m.kind === 'agent' || out.some((x) => x.kind === m.kind && x.path === m.path)) return;
+      out.push({ kind: m.kind === 'plugin' || m.kind === 'app' ? m.kind : 'skill', name: m.name, path: m.path });
     };
     for (const m of Array.isArray(picked) ? picked : []) if (m && hasToken(text, tokenOf(m))) add(m);
     for (const s of Array.isArray(skills) ? skills : []) if (s && s.mention && hasToken(text, `$${s.mention.name}`)) add(s.mention);
@@ -95,26 +113,86 @@
     else if (images) out.push({ kind: 'action', id: 'images', group: 'Add', name: 'Images', description: 'Attach images to the message', icon: 'file-media' });
     if (a.goal) out.push({ kind: 'action', id: 'goal', group: 'Add', name: 'Goal', description: 'Set a goal to keep pursuing', icon: 'target' });
     if (a.plan) out.push({ kind: 'action', id: 'plan', group: 'Add', name: 'Plan mode', description: a.planOn ? 'Turn plan mode off' : 'Turn plan mode on', icon: 'lightbulb' });
+    /* A plugin's row has the plugin's own icon where it has one (a data: URL from the host), else Codex's mark. */
     for (const p of Array.isArray(plugins) ? plugins : []) {
-      if (p && p.mention && p.name) out.push({ kind: 'plugin', group: 'Plugins', name: p.name, description: p.description || '', icon: 'extensions', mention: p.mention });
+      if (p && p.mention && p.name) {
+        out.push({ kind: 'plugin', group: 'Plugins', name: p.name, description: p.description || '', icon: 'extensions', mention: p.mention,
+          ...(typeof p.icon === 'string' && /^data:image\//.test(p.icon) ? { iconImage: p.icon } : {}),
+          ...(Array.isArray(p.keywords) ? { keywords: p.keywords.filter((k) => typeof k === 'string') } : {}), ...(p.id ? { pluginId: String(p.id) } : {}) });
+      }
     }
     if (a.files) out.push({ kind: 'action', id: 'search', group: 'Files', name: 'Type to search for files', description: '', icon: 'search', hint: true });
     return out;
   }
 
+  /* The plugins of the "@" menu for words typed after the @, as Codex's ranks them: those whose names (its name, its
+     plugin's, @<name>) or keywords answer the words, by how well the names do, then the keywords, then by name. */
+  function rankPlugins(rows, query) {
+    const q = String(query || '').trim();
+    if (!q) return rows;
+    return rows.map((it, i) => ({ it, i,
+      name: Math.max(0, ...[it.name, `@${it.name}`, String(it.pluginId || '').split('@')[0]].map((w) => matchScore(w, q))),
+      keyword: Math.max(0, ...(it.keywords || []).map((w) => matchScore(w, q))) }))
+      .filter((x) => x.name > 0 || x.keyword > 0)
+      .sort((a, b) => b.name - a.name || b.keyword - a.keyword || byText(a.it.name, b.it.name) || a.i - b.i).map((x) => x.it);
+  }
+
+  /* The Agents section of the "@" menu, as Codex's lists the live agents of the conversation: each sub-agent with a
+     name, by its name and role; without words at most AGENTS_SHOWN, with words those whose name, @<name>, role or state
+     (Thinking, Waiting, Done) answers them, the best first. `agents` are codex-agents.js's: [{ id, name, role, status }]. */
+  const AGENTS_SHOWN = 5;
+  const AGENT_STATES = Object.freeze({ active: 'Thinking', waiting: 'Waiting', done: 'Done' });
+  function agentItems(agents, query) {
+    const q = String(query || '').trim();
+    const list = (Array.isArray(agents) ? agents : []).filter((a) => a && a.id && String(a.name || '').trim());
+    const shown = !q ? list.slice(0, AGENTS_SHOWN) : list.map((a, i) => ({ a, i,
+      s: Math.max(matchScore(a.name, q), matchScore(`@${a.name}`, q), matchScore(a.role || '', q), matchScore(AGENT_STATES[a.status] || '', q)) }))
+      .filter((x) => x.s > 0).sort((x, y) => y.s - x.s || byText(x.a.name, y.a.name) || x.i - y.i).map((x) => x.a);
+    return shown.map((a) => ({ kind: 'agent', group: 'Agents', name: String(a.name).trim().replace(/^@/, ''), description: a.role || '',
+      agent: { id: String(a.id), name: String(a.name).trim().replace(/^@/, '') } }));
+  }
+
+  /* The Skills section of the "@" menu once words follow the @, as Codex's: the skills whose name, shown name or
+     @<shown name> holds the words, the best first, without where each comes from. */
+  function atSkills(skills, query) {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return [];
+    return (Array.isArray(skills) ? skills : []).filter((s) => s && s.name && s.mention).map((s, i) => {
+      const shown = s.title || s.name;
+      const words = [s.name, shown, `@${shown}`];
+      return { s, i, shown, hit: words.some((w) => String(w).toLowerCase().includes(q)), score: Math.max(...words.map((w) => matchScore(w, q))) };
+    }).filter((x) => x.hit).sort((a, b) => b.score - a.score || byText(a.shown, b.shown) || a.i - b.i)
+      .map(({ s }) => ({ kind: 'skill', group: 'Skills', name: s.name, title: s.title || s.name, description: s.description || '', mention: s.mention }));
+  }
+
   /*
    * The "@" menu's rows: the "+" menu's, as Codex's composer opens the same menu for @. With words typed after the @,
-   * the Add and Plugins rows whose name holds them, then the files found, under Files; without words no files, the
-   * Files group only saying to type (filesHint).
+   * the Add rows whose name holds them and the plugins that answer them, best first; then the conversation's agents
+   * (also without words), the skills that answer the words, and the files found, under Files; without words no skills
+   * and no files, the Files group only saying to type (filesHint). `more` is { agents, skills }.
    */
-  function atItems(plus, query, files) {
+  function atItems(plus, query, files, more = {}) {
     const q = String(query || '').toLowerCase();
-    const head = (Array.isArray(plus) ? plus : []).filter((it) => it && it.group !== 'Files' && (!q || String(it.name || '').toLowerCase().includes(q)));
-    if (!q) return head;
-    return [...head, ...(Array.isArray(files) ? files : []).filter((f) => f && f.path).map((f) => ({ ...f, file: true, group: 'Files' }))];
+    const rows = (Array.isArray(plus) ? plus : []).filter((it) => it && it.group !== 'Files');
+    const head = [...rows.filter((it) => it.group !== 'Plugins' && (!q || String(it.name || '').toLowerCase().includes(q))), ...rankPlugins(rows.filter((it) => it.group === 'Plugins'), q)];
+    const m = more && typeof more === 'object' ? more : {};
+    const agents = agentItems(m.agents, q);
+    if (!q) return [...head, ...agents];
+    return [...head, ...agents, ...atSkills(m.skills, q), ...(Array.isArray(files) ? files : []).filter((f) => f && f.path).map((f) => ({ ...f, file: true, group: 'Files' }))];
   }
-  /* What the "@" menu's Files group says while it lists no file. */
-  const filesHint = (query, loading) => (!String(query || '') ? 'Type to search for files' : loading ? 'Looking for files…' : 'No files match');
+  /* What the "@" menu's Files group says while it lists no file, as Codex's: to type, that it searches, that it could
+     not; nothing once a search found none, and the group is then left out. */
+  const filesHint = (query, loading, error) => (!String(query || '') ? 'Type to search for files' : loading ? 'Searching files…' : error ? 'Unable to search files' : '');
+
+  /* The `$` list's words, as Codex's says them while it lists nothing: loading, could not load (with Try again), none. */
+  const SKILL_WORDS = Object.freeze({ loading: 'Loading skills and plugins…', none: 'No skills or apps found', failed: 'Couldn’t load skills.', retry: 'Try again' });
+
+  /* The apps Codex can use (the `apps` of the host's 'codexSkills' answer), as the `$` list has them after the skills:
+     by name, each with its developer where the skills have their source. */
+  function appItems(apps, query) {
+    return filterSkills((Array.isArray(apps) ? apps : []).filter((a) => a && a.name && a.mention), query)
+      .map((a) => ({ kind: 'app', name: a.name, title: a.name, description: a.description || '', source: a.developer || '', mention: a.mention }));
+  }
 
   /* Text and caret after putting `insert` at `token` (a span of the text): with a space after it unless one follows,
      and a space before it when the text before it does not end in one. */
@@ -195,10 +273,12 @@
    * The Share feedback dialog as Codex's draws it, built the same on a conversation's page and on the sidebar's home
    * page (codex-home.js) and drawn by the same rules, the "Share feedback dialog" part of codex-composer.css, which the
    * home page embeds: its title with × in the corner, the kinds as round chips, the details it requires, whether
-   * Codex's logs go too, a line, the fine print with Learn more, and Submit. send({ classification, reason,
-   * includeLogs }) is called once Submit is pressed with a kind and details; learn() for Learn more; closed() once the
-   * dialog is gone, by ×, Escape, a click beside it, or done() with an answer that went. Returns { cover, focus(),
-   * close(), done(r) }; `cover` is for the page to add, and done takes the host's answer: { ok } closes the dialog,
+   * Codex's logs go too, a line, the fine print with Learn more, and Submit. As Codex's, it is not modal: a click beside
+   * it does not close it and the page under it stays usable; its title moves it, its corner sizes it (the stylesheet),
+   * a kind once picked stays picked until another is, and Cmd+Enter in the details submits. send({ classification,
+   * reason, includeLogs }) is called once Submit is pressed with a kind and details; learn() for Learn more; closed()
+   * once the dialog is gone, by ×, Escape, or done() with an answer that went. Returns { cover, focus(), close(),
+   * done(r) }; `cover` is for the page to add, and done takes the host's answer: { ok } closes the dialog,
    * { cancelled } leaves it as it was, { error } says it in the dialog.
    */
   function feedbackDialog({ kinds, send, learn, closed }) {
@@ -208,7 +288,7 @@
     const cover = make('div', 'cx-fb-cover');
     const box = make('div', 'cx-fb');
     box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-modal', 'false');
     box.setAttribute('aria-label', W.title);
     const x = make('button', 'cx-fb-x');
     x.type = 'button';
@@ -238,8 +318,29 @@
     const submit = make('button', 'cx-fb-submit', W.submit);
     submit.type = 'button';
     foot.append(submit);
-    box.append(make('h2', 'cx-fb-title', W.title), x, chips, text, logs, make('div', 'cx-fb-rule'), fine, error, foot);
+    const title = make('h2', 'cx-fb-title', W.title);
+    box.append(title, x, chips, text, logs, make('div', 'cx-fb-rule'), fine, error, foot);
     cover.append(box);
+    /* Its title moves it, as Codex's: dragged with the main button, the dialog follows the pointer. */
+    let moved = { x: 0, y: 0 };
+    title.addEventListener('pointerdown', (e) => {
+      if (!e || e.button !== 0 || e.isPrimary === false) return;
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      const from = { x: e.clientX - moved.x, y: e.clientY - moved.y };
+      const move = (ev) => {
+        moved = { x: ev.clientX - from.x, y: ev.clientY - from.y };
+        if (box.style) box.style.transform = `translate(${moved.x}px, ${moved.y}px)`;
+      };
+      const up = () => {
+        title.removeEventListener('pointermove', move);
+        title.removeEventListener('pointerup', up);
+        title.removeEventListener('pointercancel', up);
+      };
+      if (typeof title.setPointerCapture === 'function' && e.pointerId !== undefined) { try { title.setPointerCapture(e.pointerId); } catch (_) { /* gone */ } }
+      title.addEventListener('pointermove', move);
+      title.addEventListener('pointerup', up);
+      title.addEventListener('pointercancel', up);
+    });
     let kind = '';
     let busy = false;
     let shut = false;
@@ -258,7 +359,7 @@
       c.dataset.kind = k.id;
       c.setAttribute('role', 'radio');
       c.append(mark('cx-fb-ico', 'plus'), make('span', '', k.label));
-      c.addEventListener('click', () => { kind = kind === k.id ? '' : k.id; paint(); });
+      c.addEventListener('click', () => { kind = k.id; paint(); });
       chips.append(c);
     }
     const close = () => {
@@ -279,7 +380,12 @@
     more.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); follow(); } });
     x.addEventListener('click', close);
     text.addEventListener('input', paint);
-    cover.addEventListener('mousedown', (e) => { if (e.target === cover && !busy) close(); });
+    /* Cmd+Enter in the details submits, as in Codex's. */
+    text.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !e.metaKey) return;
+      e.preventDefault();
+      submit.click();
+    });
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !busy) { e.preventDefault(); e.stopPropagation(); close(); } });
     paint();
     return {
@@ -396,6 +502,8 @@
   /* The agent map's section of the commands Codex still runs after their turn, as Codex's overview panel names it. */
   const TERMINALS_NOTE = 'The commands Codex still runs after their turn. Stop all background terminals, on a card, stops every one of them; '
     + 'Stop stops that one. Click one to show it in the conversation.';
+  /* What the page says when they could not all be stopped, as Codex's panel says it. */
+  const STOP_ALL_FAILED = 'Unable to stop background terminals';
 
   /* What /approve's list says above the denied actions, in Codex's words. */
   const APPROVE_WORDS = 'Select an auto-review denial to approve one retry. The retry will still go through auto-review.';
@@ -413,10 +521,15 @@
     const undo = typeof self !== 'undefined' && self.CodexUndo ? self.CodexUndo.create(deps) : null;
     /* The prompt to reconnect an MCP server whose sign-in expired (codex-mcp-reauth.js). */
     const reauth = typeof self !== 'undefined' && self.CodexMcpReauth ? self.CodexMcpReauth.create(deps) : null;
+    /* The conversation's sub-agents, for the "@" menu's Agents and the background agents panel (codex-agents.js). */
+    const agentsPart = typeof self !== 'undefined' && self.CodexAgents ? self.CodexAgents.create(deps) : null;
+    /* Review hooks in the message box's tools (codex-hooks.js). */
+    const hooks = typeof self !== 'undefined' && self.CodexHooks ? self.CodexHooks.create(deps) : null;
     let skills = null;
     let skillsError = '';
     let skillsSeq = 0;
     let skillsAsked = 0;
+    let apps = null;
     let plugins = null;
     let pluginsSeq = 0;
     let pluginsAsked = 0;
@@ -428,6 +541,14 @@
       skillsAsked = ++skillsSeq;
       api.postMessage({ type: 'codexSkills', seq: skillsSeq });
     };
+    /* Try again under "Couldn’t load skills.": the list is asked for once more. */
+    const retrySkills = () => {
+      skills = null;
+      skillsError = '';
+      skillsAsked = 0;
+      askSkills();
+      deps.refresh('skill');
+    };
     const askPlugins = () => {
       if (pluginsAsked && pluginsAsked === pluginsSeq) return;
       pluginsAsked = ++pluginsSeq;
@@ -436,9 +557,10 @@
 
     /* ---- the `$` and "+" menus ---- */
 
+    /* The `$` list: the skills, then the apps Codex can use, that answer the words after the `$`. */
     function skillMenu(token) {
       if (skills === null) askSkills();
-      const items = filterSkills(skills || [], token.query).map((s) => ({ kind: 'skill', ...s }));
+      const items = [...filterSkills(skills || [], token.query).map((s) => ({ kind: 'skill', ...s })), ...appItems(apps || [], token.query)];
       return { items, loading: skills === null, error: skills === null ? '' : skillsError };
     }
     const adds = () => (typeof deps.adds === 'function' ? deps.adds() : null);
@@ -446,10 +568,13 @@
       if (plugins === null) askPlugins();
       return { items: plusItems({ images: deps.images(), plugins: plugins || [], adds: adds() }), loading: plugins === null };
     }
-    /* The "@" menu's rows for `query`, with the files found for it (null while they are looked for). */
+    /* The "@" menu's rows for `query`, with the files found for it (null while they are looked for), the conversation's
+       agents and, once words follow the @, its skills. */
     function atMenuItems(query, files) {
       if (plugins === null) askPlugins();
-      return atItems(plusItems({ images: deps.images(), plugins: plugins || [], adds: adds() }), query, files);
+      if (String(query || '').trim() && skills === null) askSkills();
+      return atItems(plusItems({ images: deps.images(), plugins: plugins || [], adds: adds() }), query, files,
+        { agents: agentsPart ? agentsPart.list() : [], skills: skills || [] });
     }
 
     /* The rows of an open `$`, "+" or /approve menu ({ kind, items, index, token, loading, error }), drawn as chat.js
@@ -471,28 +596,60 @@
       }
       const q = menu.kind === 'skill' || menu.kind === 'at' ? menu.token.query : '';
       const grouped = menu.kind === 'plus' || menu.kind === 'at';
+      /* While the skills are read, the "@" menu's Skills section says so, before Files. */
+      const skillsWait = menu.kind === 'at' && !!String(q || '').trim() && skills === null;
+      let waitShown = false;
+      const showWait = () => { if (skillsWait && !waitShown) { waitShown = true; out.push(el('div', 'model-group-label', 'Skills'), el('div', 'menu-empty', 'Loading skills…')); } };
       menu.items.forEach((it, i) => {
+        if (it.group === 'Files') showWait();
         if (grouped && (i === 0 || it.group !== menu.items[i - 1].group)) out.push(el('div', 'model-group-label', it.group));
         const row = el('div', `menu-item ${menu.kind === 'skill' ? 'skill' : 'plus'}${i === menu.index ? ' active' : ''}${it.hint ? ' cx-menu-hint' : ''}`);
         row.dataset.index = String(i);
         row.setAttribute('role', 'option');
         if (it.file) row.append(icon(it.folder ? 'folder' : 'file'), deps.matchName('', it.name, q), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
         else if (menu.kind === 'skill') {
-          row.append(icon('package'), deps.matchName('', it.title || it.name, q), el('span', 'menu-desc', it.description || ''), el('span', 'menu-source', it.source || ''));
+          row.append(icon(it.kind === 'app' ? 'plug' : 'package'), deps.matchName('', it.title || it.name, q), el('span', 'menu-desc', it.description || ''), el('span', 'menu-source', it.source || ''));
           row.title = `$${it.mention.name}${it.description ? `\n${it.description}` : ''}`;
+        } else if (it.kind === 'agent') {
+          row.append(agentsPart ? agentsPart.mark(it.agent.id) : icon('hubot'), deps.matchName('', it.name, q), el('span', 'menu-desc', it.description || ''));
+        } else if (it.kind === 'skill') {
+          /* A skill in the "@" menu is named and described, without where it comes from. */
+          row.append(icon('package'), deps.matchName('', it.title || it.name, q), el('span', 'menu-desc', it.description || ''));
+          row.title = `$${it.mention.name}`;
         } else if (it.hint) row.append(el('span', 'menu-name', it.name));
-        else row.append(icon(it.icon || 'add'), deps.matchName('', it.name, menu.kind === 'at' ? q : ''), el('span', 'menu-desc', it.description || ''));
+        else {
+          let mark = icon(it.icon || 'add');
+          if (it.iconImage) {
+            mark = el('img', 'cx-plugin-icon');
+            mark.setAttribute('src', it.iconImage);
+            mark.setAttribute('alt', '');
+          }
+          row.append(mark, deps.matchName('', it.name, menu.kind === 'at' ? q : ''), el('span', 'menu-desc', it.description || ''));
+        }
         out.push(row);
       });
+      showWait();
       if (menu.kind === 'at' && !menu.items.some((it) => it.file)) {
-        out.push(el('div', 'model-group-label', 'Files'), el('div', 'menu-empty cx-menu-hint', filesHint(menu.token.query, menu.loading)));
+        const hint = filesHint(menu.token.query, menu.loading, menu.error);
+        if (hint) out.push(el('div', 'model-group-label', 'Files'), el('div', 'menu-empty cx-menu-hint', hint));
       }
+      /* Nothing at all answers the words: the menu says so, as Codex's says it. */
+      if (menu.kind === 'at' && !out.length) out.push(el('div', 'menu-empty', 'No results'));
       if (menu.kind === 'plus' && menu.loading) {
         out.push(el('div', 'model-group-label', 'Plugins'), el('div', 'menu-empty', 'Loading plugins…'));
       }
       if (menu.kind === 'skill' && !menu.items.length) {
-        if (menu.loading) out.push(el('div', 'menu-empty', 'Looking for skills…'));
-        else if (menu.error) out.push(el('div', 'menu-empty', `Codex could not list its skills: ${menu.error}`));
+        if (menu.loading) out.push(el('div', 'menu-empty', SKILL_WORDS.loading));
+        else if (menu.error) {
+          const box = el('div', 'menu-empty cx-menu-failed');
+          const again = el('button', 'cx-text-btn cx-menu-retry', SKILL_WORDS.retry);
+          again.type = 'button';
+          /* The message box keeps the focus, and the list stays where it is. */
+          again.addEventListener('mousedown', (e) => { if (e && e.preventDefault) e.preventDefault(); });
+          again.addEventListener('click', () => retrySkills());
+          box.append(el('span', '', SKILL_WORDS.failed), ' ', again);
+          out.push(box);
+        } else out.push(el('div', 'menu-empty', SKILL_WORDS.none));
       }
       return out;
     }
@@ -526,6 +683,11 @@
         else if (it.id === 'goal' && typeof deps.setGoal === 'function') deps.setGoal();
         else if (it.id === 'plan' && typeof deps.togglePlan === 'function') deps.togglePlan();
         return bare;
+      }
+      /* An agent goes in as @<its name>, as Codex's composer tags it. */
+      if (it.kind === 'agent' && it.agent) {
+        if (agentsPart) agentsPart.tagged(it.agent);
+        return insertAt(text, menu.token, `@${it.agent.name}`);
       }
       if (menu.kind === 'at' && it.mention) {
         const m = it.mention;
@@ -865,6 +1027,8 @@
       if (row && row.el) row.el.classList.add('cx-in-banner');
       stopRow = row;
       placeFolds(typeof deps.ownFolds === 'function' && deps.ownFolds() ? [] : entries);
+      /* The background agents panel follows the log: which sub-agents the latest turn started, and what waits. */
+      if (agentsPart) agentsPart.paint(entries);
     }
 
     /* ---- the agent map's Background processes ---- */
@@ -1008,9 +1172,10 @@
       take(text) {
         const out = mentionsIn(text, picked, skills || []);
         picked = [];
+        if (agentsPart) agentsPart.sent();
         return out;
       },
-      marks: () => marksOf(picked),
+      marks: () => [...marksOf(picked), ...(agentsPart ? agentsPart.marks() : [])],
       undoMount: (entry) => { if (undo) undo.mount(entry); },
       undoFill: (entry, item) => { if (undo) undo.fill(entry, item); },
       undoTurns: (ended) => { if (undo) undo.turns(ended); },
@@ -1018,17 +1183,21 @@
       onMessage(m) {
         if (undo && undo.onMessage(m)) return;
         if (reauth && reauth.onMessage(m)) return;
+        if (agentsPart && agentsPart.onMessage(m)) { deps.refresh('at'); return; }
+        if (hooks && hooks.onMessage(m)) return;
         if (m.type === 'codexSkills') {
           if (m.seq !== skillsSeq) return;
           skills = Array.isArray(m.skills) ? m.skills.filter((s) => s && s.name && s.mention) : [];
           skillsError = typeof m.error === 'string' ? m.error : '';
+          apps = Array.isArray(m.apps) ? m.apps.filter((a) => a && a.name && a.mention) : [];
           deps.refresh('skill');
+          deps.refresh('at');
         } else if (m.type === 'codexPlugins') {
           if (m.seq !== pluginsSeq) return;
           plugins = Array.isArray(m.plugins) ? m.plugins.filter((p) => p && p.name && p.mention) : [];
           deps.refresh('plus');
         } else if (m.type === 'codexStale') {
-          if (m.what === 'skills') { skills = null; skillsAsked = 0; deps.refresh('skill'); }
+          if (m.what === 'skills' || m.what === 'apps') { skills = null; apps = null; skillsAsked = 0; deps.refresh('skill'); }
           if (m.what === 'plugins') { plugins = null; pluginsAsked = 0; deps.refresh('plus'); }
         } else if (m.type === 'codexSpeeds') {
           speeds = { available: m.available === true, selected: typeof m.selected === 'string' && m.selected ? m.selected : null,
@@ -1045,7 +1214,8 @@
         } else if (m.type === 'codexStopAllDone') {
           stoppingAll = '';
           for (const x of stopAllButtons) { if (x.isConnected) paintStopAll(x); else stopAllButtons.delete(x); }
-          if (m.ok !== true) deps.showNote(`Unable to stop background terminals${m.said ? `: ${m.said}` : ''}`);
+          /* Codex's words alone; why it failed is in the extension's log. */
+          if (m.ok !== true) deps.showNote(STOP_ALL_FAILED);
         } else if (m.type === 'codexNudge') {
           nudgeOff = m.off === true;
           paintNudges();
@@ -1066,5 +1236,6 @@
   }
 
   return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, FEEDBACK_ICONS, feedbackDialog, tokenOf, namedOptions,
-    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, create };
+    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, create,
+    matchScore, rankPlugins, agentItems, atSkills, appItems, SKILL_WORDS, AGENTS_SHOWN, STOP_ALL_FAILED };
 }));

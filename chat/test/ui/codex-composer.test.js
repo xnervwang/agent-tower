@@ -80,7 +80,124 @@ test('"@" opens the "+" menu: without words its Files group says to type; with w
   const found = CX.atItems(plus, 'pla', [{ name: 'plan.md', rel: 'docs/plan.md', path: '/w/docs/plan.md' }]);
   assert.deepEqual(found.map((i) => [i.group, i.name, !!i.file]), [['Add', 'Plan mode', false], ['Plugins', 'Work plan', false], ['Files', 'plan.md', true]]);
   assert.equal(found[2].rel, 'docs/plan.md', 'a file keeps what chat.js picks it by');
-  assert.deepEqual([CX.filesHint('pla', true), CX.filesHint('pla', false)], ['Looking for files…', 'No files match']);
+  assert.deepEqual([CX.filesHint('pla', true), CX.filesHint('pla', false), CX.filesHint('pla', false, 'ripgrep died')], ['Searching files…', '', 'Unable to search files'],
+    'as Codex\'s: while it searches, nothing once it found none, and that it could not search');
+});
+
+/* A small stand-in for the elements rows() makes: classes, text, children and listeners. */
+function fakeEl(tag = 'div') {
+  const e = {
+    tagName: String(tag).toUpperCase(), children: [], className: '', dataset: {}, attrs: {}, listeners: {}, title: '', type: '', _text: '',
+    get textContent() { return this._text + this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); },
+    set textContent(t) { this._text = String(t); this.children = []; },
+    append(...kids) { this.children.push(...kids); },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+    addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
+    click() { for (const fn of this.listeners.click || []) fn({ target: this, preventDefault() {} }); },
+  };
+  return e;
+}
+const fel = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fpart = (more = {}) => {
+  const posted = [];
+  const refreshed = [];
+  const part = CX.create({ api: { postMessage: (m) => posted.push(m) }, el: fel, icon: (n) => fel('i', `codicon codicon-${n}`), matchName: (lead, name) => fel('span', 'menu-name', `${lead}${name}`),
+    images: () => false, input: { dispatchEvent() {} }, refresh: (k) => refreshed.push(k), ...more });
+  return { part, posted, refreshed };
+};
+const words = (rows) => rows.map((r) => r.textContent);
+
+test('the "@" menu\'s Files group says what Codex\'s says, and nothing once a search found none', () => {
+  const { part } = fpart();
+  const at = (query, more = {}) => ({ kind: 'at', items: [], index: 0, token: { start: 0, end: query.length + 1, query }, ...more });
+  /* The skills are still being read here, which their own section says before Files. */
+  const files = (menu) => {
+    const w = words(part.rows(menu));
+    if (!menu.token.query) return w;
+    assert.deepEqual(w.slice(0, 2), ['Skills', 'Loading skills…']);
+    return w.slice(2);
+  };
+  assert.deepEqual(files(at('')), ['Files', 'Type to search for files']);
+  assert.deepEqual(files(at('bud', { loading: true })), ['Files', 'Searching files…']);
+  assert.deepEqual(files(at('bud', { loading: false, error: 'ripgrep died' })), ['Files', 'Unable to search files']);
+  assert.deepEqual(files(at('bud', { loading: false })), [], 'no Files group once the search found none');
+  part.atItems('zzz', []);
+  part.onMessage({ type: 'codexSkills', seq: 1, skills: [] });
+  assert.deepEqual(words(part.rows(at('zzz', { loading: false }))), ['No results'], 'and with nothing at all to show, No results, as Codex\'s');
+});
+
+test('the `$` list says Loading skills and plugins…, Couldn’t load skills. with Try again, and No skills or apps found, as Codex\'s', () => {
+  const { part, posted } = fpart();
+  const tok = { start: 0, end: 4, query: 'zzz' };
+  const first = part.skillMenu(tok);
+  assert.deepEqual(words(part.rows({ kind: 'skill', index: 0, token: tok, items: first.items, loading: first.loading, error: first.error })), ['Loading skills and plugins…']);
+  const asked = posted.filter((m) => m.type === 'codexSkills');
+  part.onMessage({ type: 'codexSkills', seq: asked[asked.length - 1].seq, skills: [], error: 'boom' });
+  const failed = part.skillMenu(tok);
+  const rows = part.rows({ kind: 'skill', index: 0, token: tok, items: failed.items, loading: failed.loading, error: failed.error });
+  assert.deepEqual(words(rows), ['Couldn’t load skills. Try again'], 'not the reason, which the log has');
+  const again = rows[0].children.find((c) => c.textContent === 'Try again');
+  const before = posted.filter((m) => m.type === 'codexSkills').length;
+  again.click();
+  assert.equal(posted.filter((m) => m.type === 'codexSkills').length, before + 1, 'Try again asks again');
+  const seq = posted.filter((m) => m.type === 'codexSkills').pop().seq;
+  part.onMessage({ type: 'codexSkills', seq, skills: SKILLS });
+  const none = part.skillMenu(tok);
+  assert.deepEqual(words(part.rows({ kind: 'skill', index: 0, token: tok, items: none.items, loading: none.loading, error: none.error })), ['No skills or apps found']);
+});
+
+test('a plugin\'s row of the "+" and "@" menus has its own icon where it has one, else Codex\'s mark', () => {
+  const plugins = [{ name: 'Work plan', icon: 'data:image/png;base64,AAAA', mention: { kind: 'plugin', name: 'Work plan', path: 'plugin://wp@m' } },
+    { name: 'Plain', mention: { kind: 'plugin', name: 'Plain', path: 'plugin://plain@m' } }, { name: 'Odd', icon: 'https://x/y.png', mention: { kind: 'plugin', name: 'Odd', path: 'plugin://odd@m' } }];
+  const items = CX.plusItems({ plugins });
+  assert.deepEqual(items.map((i) => [i.name, i.iconImage || '', i.icon]), [['Work plan', 'data:image/png;base64,AAAA', 'extensions'], ['Plain', '', 'extensions'], ['Odd', '', 'extensions']],
+    'only a data: image, which the page may show');
+  const { part } = fpart();
+  const rows = part.rows({ kind: 'plus', index: 0, token: { start: 0, end: 0, query: '' }, items });
+  const drawn = rows.filter((r) => r.className.includes('menu-item')).map((r) => r.children[0]);
+  assert.deepEqual(drawn.map((m) => [m.tagName, m.getAttribute('src') || m.className]), [['IMG', 'data:image/png;base64,AAAA'], ['I', 'codicon codicon-extensions'], ['I', 'codicon codicon-extensions']]);
+});
+
+test('with words after the @, the plugins are ranked as Codex ranks them: a name that starts with them first, then by keywords', () => {
+  const p = (name, extra = {}) => ({ name, mention: { kind: 'plugin', name, path: `plugin://${name.toLowerCase().replace(/\s+/g, '-')}@m` }, ...extra });
+  const plus = CX.plusItems({ plugins: [p('Daily budget'), p('Budget tools'), p('Notes', { keywords: ['budget'] }), p('Other')] });
+  assert.deepEqual(CX.atItems(plus, 'bud', []).map((i) => i.name), ['Budget tools', 'Daily budget', 'Notes'], 'the start of a name, a word in it, then a keyword; none that does not answer');
+  assert.deepEqual(CX.atItems(plus, '', []).map((i) => i.name), ['Daily budget', 'Budget tools', 'Notes', 'Other'], 'in Codex\'s order without words');
+});
+
+test('with words after the @ the menu has a Skills section, without where each comes from; a pick goes in as $<name>', () => {
+  const skills = [{ name: 'work-plan', title: 'Work Plan', description: 'Keep the plan', source: 'Local file', mention: { kind: 'skill', name: 'work-plan', path: '/s/wp/SKILL.md' } }, ...SKILLS];
+  assert.deepEqual(CX.atItems(CX.plusItems({ adds: { files: true } }), 'wor', [], { skills }).map((i) => [i.group, i.name]), [['Skills', 'work-plan'], ['Skills', 'agent-work-plan:maintain']],
+    'those whose name answers the words, the best first');
+  assert.deepEqual(CX.atItems(CX.plusItems({}), '', [], { skills }).filter((i) => i.group === 'Skills'), [], 'none without words');
+  const { part, posted } = fpart();
+  assert.deepEqual(part.atItems('wor', []), [], 'nothing yet while the skills are read');
+  part.onMessage({ type: 'codexSkills', seq: posted.filter((m) => m.type === 'codexSkills').pop().seq, skills });
+  const items = part.atItems('wor', []);
+  const rows = part.rows({ kind: 'at', index: 0, token: { start: 0, end: 4, query: 'wor' }, items });
+  assert.deepEqual(rows.map((r) => r.textContent), ['Skills', 'Work PlanKeep the plan', 'Agent Work Plan: MaintainKeep the work plan'], 'named and described, no source');
+  const put = part.accept({ kind: 'at', token: { start: 0, end: 4, query: 'wor' } }, items[0], '@wor');
+  assert.deepEqual(put, { text: '$work-plan ', caret: 11 });
+  assert.deepEqual(part.take('$work-plan please'), [{ kind: 'skill', name: 'work-plan', path: '/s/wp/SKILL.md' }]);
+});
+
+test('the `$` list has the apps Codex can use after the skills, each with its developer, and a picked one goes with the message', () => {
+  const { part, posted } = fpart();
+  part.skillMenu({ start: 0, end: 1, query: '' });
+  const seq = posted.filter((m) => m.type === 'codexSkills').pop().seq;
+  const apps = [{ name: 'Linear', description: 'Issues', developer: 'Linear Inc.', mention: { kind: 'app', name: 'Linear', path: 'app://linear' } }];
+  part.onMessage({ type: 'codexSkills', seq, skills: SKILLS.slice(0, 1), apps });
+  const got = part.skillMenu({ start: 0, end: 4, query: 'lin' });
+  assert.deepEqual(got.items.map((i) => [i.kind, i.name, i.source]), [['app', 'Linear', 'Linear Inc.']]);
+  const put = part.accept({ kind: 'skill', token: { start: 0, end: 4, query: 'lin' } }, got.items[0], '$lin');
+  assert.deepEqual(put, { text: '$Linear ', caret: 8 });
+  assert.deepEqual(part.take('$Linear please'), [{ kind: 'app', name: 'Linear', path: 'app://linear' }]);
+  const { mentionsOf, appsForPage } = require('../../src/host/codex-composer');
+  assert.deepEqual(mentionsOf([{ kind: 'app', name: 'Linear', path: 'app://linear' }, { kind: 'app', name: 'X', path: 'file:///x' }]), [{ kind: 'app', name: 'Linear', path: 'app://linear' }],
+    'an app by its app:// path');
+  assert.deepEqual(appsForPage([{ name: 'Linear', description: 'Issues', developer: 'Linear Inc.', mention: { kind: 'app', name: 'Linear', path: 'app://linear' } }, { name: 'Bad', mention: { path: 'x' } }]),
+    [{ name: 'Linear', description: 'Issues', developer: 'Linear Inc.', mention: { kind: 'app', name: 'Linear', path: 'app://linear' } }]);
 });
 
 test('a pick from the "@" menu: a file goes in as @<path> and is picked by chat.js, an action takes the @ and its words out', () => {
@@ -217,4 +334,37 @@ test('the conversation wrapper passes Persistent mode through', async () => {
   const inner = { on: () => () => {}, setModel: async () => {}, usePersistent: async (m) => `on ${m || 'its own'}` };
   const conv = withModelChoice(inner, { needsChoice: false, choose: async () => null, tell: () => {} });
   assert.equal(await conv.usePersistent('gpt-next'), 'on gpt-next');
+});
+
+test('the host gives a plugin its own icon as a data: URL from the file the engine names, none for a missing or too large one', () => {
+  const os = require('os');
+  const { pluginsForPage, MAX_ICON_BYTES } = require('../../src/host/codex-composer');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-icon-'));
+  const png = path.join(dir, 'icon.png');
+  fs.writeFileSync(png, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  const big = path.join(dir, 'big.png');
+  fs.writeFileSync(big, Buffer.alloc(MAX_ICON_BYTES + 1));
+  const p = (id, icon) => ({ id, description: '', icon, mention: { kind: 'plugin', name: id, path: `plugin://${id}@m` } });
+  const got = pluginsForPage([p('a', { path: png, url: null }), p('b', { path: path.join(dir, 'none.png') }), p('c', { path: big }), p('d', null), p('e', { path: path.join(dir, 'x.exe') })]);
+  assert.deepEqual(got.map((x) => [x.name, x.icon || '']), [['a', 'data:image/png;base64,iVBORw=='], ['b', ''], ['c', ''], ['d', ''], ['e', '']]);
+});
+
+test('the host answers the `$` list with Codex\'s skills and the apps it can use', async () => {
+  const { createCodexComposer } = require('../../src/host/codex-composer');
+  const said = [];
+  const engine = {
+    skillList: async () => ({ skills: [{ name: 'demo', description: 'Hi', source: { label: 'Local file' }, mention: { kind: 'skill', name: 'demo', path: '/u/demo/SKILL.md' } }] }),
+    appList: async (o) => ({ apps: [{ name: 'Linear', description: 'Issues', developer: 'Linear Inc.', mention: { kind: 'app', name: 'Linear', path: 'app://linear' } }], asked: o }),
+  };
+  const part = createCodexComposer({ conversation: { id: 'c1', cwd: '/w', on: () => () => {} }, engine: () => engine, post: (m) => said.push(m), vscode: { env: {}, window: {} } });
+  part.onMessage({ type: 'codexSkills', seq: 7 });
+  await new Promise((r) => setTimeout(r, 20));
+  const answer = said.find((m) => m.type === 'codexSkills');
+  assert.deepEqual([answer.seq, answer.skills.map((s) => s.name), answer.apps], [7, ['demo'], [{ name: 'Linear', description: 'Issues', developer: 'Linear Inc.', mention: { kind: 'app', name: 'Linear', path: 'app://linear' } }]]);
+  delete engine.appList;
+  said.length = 0;
+  part.onMessage({ type: 'codexSkills', seq: 8 });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(said.find((m) => m.type === 'codexSkills').apps, [], 'none from an engine that lists no apps');
+  part.dispose();
 });

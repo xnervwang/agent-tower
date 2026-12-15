@@ -27,7 +27,13 @@
  *                approvals on the suggestion of Approve for me is kept in the extension's global state, for every
  *                conversation
  *   stop all     Stop all background terminals on the agent map stops every command Codex still runs after its turn
- *                (stopAllBackground)
+ *                (stopAllBackground); a failure is said on the page in Codex's words, and why goes into the log
+ *   `$` apps     the apps Codex can use (the engine's appList), after the skills, each picked going with the message
+ *                as its app:// mention
+ *   agents       the conversation's sub-agents, for the "@" menu's Agents and the background agents panel over the
+ *                message box (src/host/codex-agents.js)
+ *   hooks        Review hooks in the message box's tools, while the folder has hooks waiting for the user's trust
+ *                (src/host/codex-hooks.js)
  *
  * The page says 'codexReady' once it has loaded, asks with 'codexSkills', 'codexPlugins', 'codexFeedback',
  * 'codexSpeed', 'codexOpenUrl', 'codexNudgeOff', 'codexApproveDenied' and 'codexStopAll', and hears 'codexSkills',
@@ -35,9 +41,13 @@
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexNudge', 'codexDenials' and
  * 'codexStopAllDone'; the prompt to reconnect an MCP server whose sign-in expired is src/host/codex-mcp-reauth.js's.
  */
+const fs = require('fs');
+const path = require('path');
 const brand = require('../brand');
 const { createCodexChrome } = require('./codex-chrome');
 const { createCodexMcpReauth } = require('./codex-mcp-reauth');
+const { createCodexAgents } = require('./codex-agents');
+const { createCodexHooks } = require('./codex-hooks');
 
 const MAX_SKILLS = 500;
 const MAX_PLUGINS = 100;
@@ -90,9 +100,31 @@ function skillsForPage(list) {
   return out;
 }
 
-/* The plugins of pluginList() the "+" menu offers, those with a mention: { id, name, description, mention }. Plugins of
-   one name are told apart by their ids where they have no description. */
-function pluginsForPage(list) {
+/* A plugin's own icon (pluginList()'s icon.path, a file of the plugin) as a data: URL the page can draw, or '' for none,
+   one that is not an image of a kind a page shows, or one larger than MAX_ICON_BYTES. Read once per file and change. */
+const MAX_ICON_BYTES = 256 * 1024;
+const ICON_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' });
+const icons = new Map();
+function iconData(file) {
+  const p = str(file, 4096);
+  const type = p && path.isAbsolute(p) ? ICON_TYPES[path.extname(p).toLowerCase()] : '';
+  if (!type) return '';
+  let st = null;
+  try { st = fs.statSync(p); } catch (_) { return ''; }
+  if (!st.isFile() || st.size > MAX_ICON_BYTES) return '';
+  const key = `${p}\n${st.size}\n${st.mtimeMs}`;
+  if (icons.has(key)) return icons.get(key);
+  let url = '';
+  try { url = `data:${type};base64,${fs.readFileSync(p).toString('base64')}`; } catch (_) { url = ''; }
+  if (icons.size > MAX_PLUGINS * 2) icons.clear();
+  icons.set(key, url);
+  return url;
+}
+
+/* The plugins of pluginList() the "+" menu offers, those with a mention: { id, name, description, mention, icon?,
+   keywords? }, `icon` the plugin's own as a data: URL (iconOf). Plugins of one name are told apart by their ids where
+   they have no description. */
+function pluginsForPage(list, iconOf = iconData) {
   const out = [];
   const all = (Array.isArray(list) ? list : []).filter((p) => p && p.mention);
   const named = (n) => all.filter((p) => str(p.mention.name) === n).length;
@@ -100,8 +132,25 @@ function pluginsForPage(list) {
     const m = p.mention;
     if (!str(m.name) || !/^plugin:\/\//.test(str(m.path, 4096))) continue;
     const description = oneLine(p.description) || (named(str(m.name)) > 1 ? str(p.id, 200).split('@')[0] : '');
-    out.push({ id: str(p.id, 200), name: str(m.name), description, mention: { kind: 'plugin', name: str(m.name), path: str(m.path, 4096) } });
+    const icon = p.icon && typeof p.icon === 'object' && p.icon.path ? iconOf(p.icon.path) : '';
+    const keywords = (Array.isArray(p.keywords) ? p.keywords : []).filter((k) => typeof k === 'string' && k).slice(0, 20).map((k) => k.slice(0, 80));
+    out.push({ id: str(p.id, 200), name: str(m.name), description, mention: { kind: 'plugin', name: str(m.name), path: str(m.path, 4096) },
+      ...(icon ? { icon } : {}), ...(keywords.length ? { keywords } : {}) });
     if (out.length >= MAX_PLUGINS) break;
+  }
+  return out;
+}
+
+/* The apps of appList() the `$` list offers after the skills: { name, description, developer, mention }, each with an
+   app:// mention. */
+const MAX_APPS = 200;
+function appsForPage(list) {
+  const out = [];
+  for (const a of Array.isArray(list) ? list : []) {
+    const m = a && a.mention;
+    if (!a || !str(a.name) || !m || !/^app:\/\/\S+$/.test(str(m.path, 4096))) continue;
+    out.push({ name: str(a.name), description: oneLine(a.description), developer: str(a.developer, 200), mention: { kind: 'app', name: str(m.name) || str(a.name), path: str(m.path, 4096) } });
+    if (out.length >= MAX_APPS) break;
   }
   return out;
 }
@@ -182,6 +231,10 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   const chrome = createCodexChrome({ conversation, engine, post: say, vscode, log });
   /* The prompt to reconnect an MCP server whose sign-in expired (src/host/codex-mcp-reauth.js). */
   const reauth = createCodexMcpReauth({ conversation, engine, post: say, vscode, log });
+  /* The conversation's sub-agents for the "@" menu and the background agents panel (src/host/codex-agents.js), and
+     Review hooks (src/host/codex-hooks.js). */
+  const agents = createCodexAgents({ conversation, engine, post: say, log });
+  const hookReview = createCodexHooks({ conversation, engine, post: say, vscode, log });
   const nudgeOff = () => !!(memo && typeof memo.get === 'function' && memo.get(NUDGE_OFF_KEY, false) === true);
 
   /* Codex says its skills changed, or a plugin was switched: the page reads its list again when it next shows it. A
@@ -276,7 +329,10 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       r = typeof conversation.stopAllBackground === 'function' ? await conversation.stopAllBackground()
         : { ok: false, said: 'This Codex cannot stop the commands it left running.' };
     } catch (err) { r = { ok: false, said: messageOf(err) }; }
-    say({ type: 'codexStopAllDone', ok: !!(r && r.ok === true), said: str(r && r.said, MAX_TEXT) });
+    const ok = !!(r && r.ok === true);
+    /* The page says only that they could not be stopped, as Codex's does; why goes into the log. */
+    if (!ok) log(`stopping the background terminals of ${sid()}: ${str(r && r.said, MAX_TEXT) || 'unknown error'}`);
+    say({ type: 'codexStopAllDone', ok, said: str(r && r.said, MAX_TEXT) });
   }
 
   /* The conversation's model changed: its banner and its place in Persistent mode are read again. */
@@ -326,16 +382,23 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     }
   }
 
+  /* The apps Codex can use, for the `$` list after its skills; none from an engine without appList or when it fails. */
+  async function listApps(e) {
+    if (!e || typeof e.appList !== 'function') return [];
+    try { const r = await e.appList({ sessionId: sid(), cwd: cwd() }); return appsForPage(r && r.apps); } catch (err) { log(`apps of ${sid()}: ${messageOf(err)}`); return []; }
+  }
+
   async function listSkills(seq) {
     follow();
     const e = codex();
-    if (!e || typeof e.skillList !== 'function') { say({ type: 'codexSkills', seq, skills: [], error: 'Codex has not started yet.' }); return; }
+    if (!e || typeof e.skillList !== 'function') { say({ type: 'codexSkills', seq, skills: [], apps: [], error: 'Codex has not started yet.' }); return; }
+    const apps = listApps(e);
     try {
       const r = await e.skillList({ sessionId: sid(), cwd: cwd() });
-      say({ type: 'codexSkills', seq, skills: skillsForPage(r && r.skills) });
+      say({ type: 'codexSkills', seq, skills: skillsForPage(r && r.skills), apps: await apps });
     } catch (err) {
       log(`skills of ${sid()}: ${messageOf(err)}`);
-      say({ type: 'codexSkills', seq, skills: [], error: messageOf(err).slice(0, MAX_TEXT) });
+      say({ type: 'codexSkills', seq, skills: [], apps: await apps, error: messageOf(err).slice(0, MAX_TEXT) });
     }
   }
 
@@ -427,10 +490,12 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (!msg || typeof msg.type !== 'string' || disposed) return false;
       if (undo && undo.onMessage(msg)) return true;
       if (reauth.onMessage(msg)) return true;
+      if (agents.onMessage(msg)) return true;
+      if (hookReview.onMessage(msg)) return true;
       const seq = Number(msg.seq) || 0;
       /* The page has loaded: what the sign-in and the model offer is read, and sent to it. */
       if (msg.type === 'codexReady') {
-        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready(); reauth.ready();
+        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready(); reauth.ready(); agents.ready(); hookReview.ready();
         say({ type: 'codexNudge', off: nudgeOff() });
         readDenials();
         return true;
@@ -471,17 +536,21 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (offAccount) { try { offAccount.dispose(); } catch (_) { /* gone */ } offAccount = null; }
       if (offConv) { try { offConv(); } catch (_) { /* gone */ } offConv = null; }
       reauth.dispose();
+      agents.dispose();
+      hookReview.dispose();
       chrome.dispose();
     },
   };
 }
 
-/* The mentions of the page's 'send' the engine takes: [{ kind: 'skill' | 'plugin', name, path }], each once. */
+/* The mentions of the page's 'send' the engine takes: [{ kind: 'skill' | 'plugin' | 'app', name, path }], each once: a
+   plugin by its plugin:// path, an app by its app:// path. */
 function mentionsOf(list) {
   const out = [];
   for (const m of Array.isArray(list) ? list : []) {
-    if (!m || (m.kind !== 'skill' && m.kind !== 'plugin') || !str(m.name) || !str(m.path, 4096)) continue;
+    if (!m || (m.kind !== 'skill' && m.kind !== 'plugin' && m.kind !== 'app') || !str(m.name) || !str(m.path, 4096)) continue;
     if (m.kind === 'plugin' && !/^plugin:\/\//.test(m.path)) continue;
+    if (m.kind === 'app' && !/^app:\/\//.test(m.path)) continue;
     if (out.some((x) => x.kind === m.kind && x.path === m.path)) continue;
     out.push({ kind: m.kind, name: str(m.name), path: str(m.path, 4096) });
     if (out.length >= 50) break;
@@ -489,5 +558,5 @@ function mentionsOf(list) {
   return out;
 }
 
-module.exports = { createCodexComposer, skillsForPage, pluginsForPage, statusForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
-  speedsForPage, upgradeForPage, denialsForPage, FEEDBACK_KINDS, SEND, PERSISTENT, APPROVE, NUDGE_OFF_KEY };
+module.exports = { createCodexComposer, skillsForPage, pluginsForPage, appsForPage, iconData, statusForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
+  speedsForPage, upgradeForPage, denialsForPage, FEEDBACK_KINDS, SEND, PERSISTENT, APPROVE, NUDGE_OFF_KEY, MAX_ICON_BYTES };
