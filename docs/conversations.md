@@ -137,6 +137,8 @@ You can choose from up to 200 conversations, with open conversations first, foll
 
 This command uses the same search rules as the search box. If you enter part of a session ID, the list highlights that text in each matching ID.
 
+In the Command Palette, **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** open the conversation after or before the one in front, following the Conversations sidebar's group order and then **Ungrouped**, wrapping between the last and first conversations and skipping **Recently closed** and **Archived**. If none of those conversations is in front, **Agent Tower: Next Conversation** opens the first and **Agent Tower: Previous Conversation** opens the last.
+
 ![Find Conversation by Title or ID with "budget" typed](../images/shots/conversations-find.png)
 
 ## Reopen a closed conversation

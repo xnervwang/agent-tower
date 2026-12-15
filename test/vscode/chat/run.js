@@ -866,7 +866,7 @@ async function main() {
           && /^ctx 14% · cost \$0\.01 · \S/.test(callLine.figures || '') && callLine.aboveHead && callLine.turnFigures === 0,
           "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), as Claude Code Plus writes them over each tool call, not counted as a turn's figures", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
-          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line and no time above it. Below it a "Thinking" row with a dot and no time, then the reply "I\'ll look at the test first." with no dot, then a read_file row (green dot, "2 lines" at the right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, "Edit sum.js" on the line below it, the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with "Esc" at the right of that row, and under them a small grey "View diff" with no fill.',
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line and no time above it. Below it a thinking row that reads "Thought for" and a number of seconds, with a dot and no time, then the reply "I\'ll look at the test first." with no dot, then a read_file row (green dot, "2 lines" at the right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, "Edit sum.js" on the line below it, the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with "Esc" at the right of that row, and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {
@@ -953,7 +953,7 @@ async function main() {
           && replyLine.replyLines.every((d) => d === 'none'),
           "the line down the reply's steps runs from the first one's dot to the last one's dot, not to the bottom of the last row, and its words have none, as in the Claude Code panel's new look", replyLine);
         await shot('04-reply', { features: ['reply', 'reply figures'],
-          expect: 'Below your message\'s box a "Thinking" row with a dot, the reply "I\'ll look at the test first." with no dot, then the read_file and edit_file rows, each with a dot, the two dots joined by a short line that stops at the second dot. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, "Fixed: sum subtracted instead of adding." with a code block, and under it, on one line, small Copy, More, Bookmark and Fork icons at the left and the time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) at the right.',
+          expect: 'Below your message\'s box a thinking row that reads "Thought for" and a number of seconds, with a dot, the reply "I\'ll look at the test first." with no dot, then the read_file and edit_file rows, each with a dot, the two dots joined by a short line that stops at the second dot. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, "Fixed: sum subtracted instead of adding." with a code block, and under it, on one line, small Copy, More, Bookmark and Fork icons at the left and the time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) at the right.',
           part: '#workbench\\.parts\\.editor' });
 
         // 4z. Rename from the chat tab's menu: the tab, the page and the list show the new title.
@@ -2884,27 +2884,34 @@ async function main() {
     }
 
     if (step('title-mark')) {
-      // 7. Every editor's title bar has the OpenCode mark, which starts another conversation.
-      const markAt = '.editor-actions [aria-label^="Agent Tower: New Conversation"]';
+      // 7. Every editor's title bar has the OpenCode mark, which brings back the chat tab used last, as the Claude Code
+      //    panel's Open does.
+      const markAt = '.editor-actions [aria-label="Agent Tower: Open"]';
       const mark = await page.waitForSelector(markAt, { timeout: 15000 }).catch(() => null);
-      check(!!mark, 'the editor title bar has the OpenCode mark that starts a new conversation');
+      check(!!mark, 'the editor title bar has the OpenCode mark that opens the chat tab used last');
       await page.mouse.move(800, 600);
-      await shot('07b-editor-title-mark-dark', { features: ['new conversation from the editor title bar'],
+      await shot('07b-editor-title-mark-dark', { features: ['the last conversation from the editor title bar'],
         expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey OpenCode mark (an upright rectangular frame with the lower two thirds of its inside filled faintly), the same size and tone as the buttons next to it.',
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Light Modern', 'vs'), 'the window switches to the light theme for the title bar shots');
       await page.mouse.move(800, 600);
-      await shot('07c-editor-title-mark-light', { features: ['new conversation from the editor title bar'],
+      await shot('07c-editor-title-mark-light', { features: ['the last conversation from the editor title bar'],
         expect: 'The same title bar in the light theme: the OpenCode mark is dark grey like the buttons beside it and readable on the light bar.',
         unchanged: 'The buttons and their order, apart from the colours of the theme.',
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Dark Modern', 'vs-dark'), 'the window switches back to the dark theme');
       if (mark) {
-        await viaUi('agentTower.chat.newConversationInEditor', () => page.locator(markAt).first().click());
-        const other = await until(() => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab;
+        /* A file in front: the mark brings this conversation's tab back rather than starting another. */
+        await call(`const d = await vscode.workspace.openTextDocument({ content: "" }); await vscode.window.showTextDocument(d, { preview: false }); return true;`);
+        await page.waitForSelector(markAt, { timeout: 15000 }).catch(() => null);
+        const chatTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").length;`);
+        const before = await chatTabs();
+        await viaUi('agentTower.chat.openLastConversation', () => page.locator(markAt).first().click());
+        const back = await until(() => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab;
           return t && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat" ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;`)
-          .then((u) => (u && u !== `agenttowerchat-session:/${sessionId}` ? u : null)), 30000);
-        check(!!other, 'clicking the mark opens a new conversation in its own tab', other);
+          .then((u) => (u === `agenttowerchat-session:/${sessionId}` ? u : null)), 30000);
+        const after = await chatTabs();
+        check(!!back && after === before, 'clicking the mark brings the chat tab used last back to the front, with no new conversation', { back, before, after });
       }
     }
 

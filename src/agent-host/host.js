@@ -65,6 +65,9 @@
  *   info { key }                          the conversation's info() rows for its information box, or null
  *   runInBackground { key, toolId }       moves a call running in the foreground to the background ('moved', 'notFound', ...)
  *   contextUsage { key, estimate }        the context window's use by category, or null
+ *   sideQuestion { key, question, history }  what the conversation's sideQuestion() resolves to; one asked at a time for
+ *                                         each conversation, which cancelSideQuestion { key } withdraws
+ *   pauseSuggestions { key, paused }      the conversation's pauseSuggestions(paused)
  *   stopBackground { key, id }            { ok, said }: stops one item of what the conversation left running
  *   start { key }                         true once the conversation's program runs, where its engine's conversation
  *                                         has start() (the snap's `starts`), so that it says its mode, commands and
@@ -301,6 +304,9 @@ function createHost(deps) {
       ...(typeof c.stopBackground === 'function' ? { stops: true } : {}),
       /* Whether it can start its program before a message (start()). */
       ...(typeof c.start === 'function' ? { starts: true } : {}),
+      /* Whether it answers side questions (sideQuestion()) and can pause its prompt suggestions (pauseSuggestions()). */
+      ...(typeof c.sideQuestion === 'function' ? { asksAside: true } : {}),
+      ...(typeof c.pauseSuggestions === 'function' ? { suggests: true } : {}),
       /* Whether it can take a queued message back or send it at once, and what its program lets it do now. */
       ...(typeof c.takeBack === 'function' ? { takesBack: true, queueActions: read(() => (typeof c.queueActions === 'function' ? c.queueActions() : null), null) } : {}),
     };
@@ -475,6 +481,7 @@ function createHost(deps) {
     if (records.get(rec.key) !== rec) return;
     records.delete(rec.key);
     if (rec.idleTimer) { clearTimeout(rec.idleTimer); rec.idleTimer = null; }
+    if (rec.sideAsking) { rec.sideAsking.abort(); rec.sideAsking = null; }
     if (abort && !keep && busy(rec)) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } }
     try { rec.unsub(); } catch (_) { /* gone */ }
     if (keep) rec.journal.close();
@@ -765,6 +772,28 @@ function createHost(deps) {
     async contextUsage(p) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.contextUsage === 'function' ? rec.conv.contextUsage({ estimate: p.estimate === true }) : null;
+    },
+    /* A side question: a window's AbortSignal stays in its process, so the host keeps one of its own for each
+       conversation, which cancelSideQuestion aborts. */
+    async sideQuestion(p) {
+      const rec = recordOrThrow(p && p.key);
+      if (typeof rec.conv.sideQuestion !== 'function') return { error: 'This agent has no side questions.', code: 'failed' };
+      if (rec.sideAsking) rec.sideAsking.abort();
+      const ctl = new AbortController();
+      rec.sideAsking = ctl;
+      try {
+        return await rec.conv.sideQuestion(String(p.question || ''), { history: Array.isArray(p.history) ? p.history : [], signal: ctl.signal });
+      } finally { if (rec.sideAsking === ctl) rec.sideAsking = null; }
+    },
+    async cancelSideQuestion(p) {
+      const rec = recordOrThrow(p && p.key);
+      if (rec.sideAsking) rec.sideAsking.abort();
+      return true;
+    },
+    async pauseSuggestions(p) {
+      const rec = recordOrThrow(p && p.key);
+      if (typeof rec.conv.pauseSuggestions === 'function') rec.conv.pauseSuggestions(p.paused === true);
+      return true;
     },
     async start(p) {
       const rec = recordOrThrow(p && p.key);

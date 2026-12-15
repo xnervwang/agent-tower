@@ -100,9 +100,13 @@ test('a sender known only by Claude Code\'s name for it goes by its conversation
   const SID = '0A0B0C0D-1111-4222-8333-444455556666';
   const titles = new Map([[`claude-code:${SID.toLowerCase()}`, 'ListAgents session name lookup']]);
   assert.equal(P.senderName({ sourceId: 'claude-code', sessionId: SID, title: 'fx-new-4d', nameOnly: true }, titles), 'ListAgents session name lookup');
-  assert.equal(P.senderName({ sourceId: 'claude-code', sessionId: 'other', title: 'fx-new-4d', nameOnly: true }, titles), 'fx-new-4d', 'not listed: its own name');
-  assert.equal(P.senderName({ sourceId: 'claude-code', sessionId: SID, title: 'Release desk' }, titles), 'Release desk', 'a sender that names its own title keeps it');
+  assert.equal(P.senderName({ sourceId: 'claude-code', sessionId: 'other', title: 'fx-new-4d', nameOnly: true }, titles), '@fx-new-4d', 'not listed: its own name, as "@<name>"');
+  assert.equal(P.senderName({ sourceId: 'claude-code', sessionId: SID, title: 'Release desk' }, titles), 'ListAgents session name lookup', 'the list\'s title before the one its message gives');
+  assert.equal(P.senderName({ sourceId: 'claude-code', sessionId: 'other', title: 'Release desk' }, titles), 'Release desk', 'not listed: the title its message gives');
   assert.equal(P.senderName({ sourceId: 'claude-code', sessionId: '', title: '' }, titles), '');
+  assert.equal(P.senderName({ sourceId: 'claude-code', sessionId: '', title: 'helper-a4' }, titles), '@helper-a4', 'SendMessage with no session: "@<name>"');
+  assert.equal(P.senderWords('en', P.senderName({ sourceId: 'claude-code', sessionId: '', title: 'helper-a4' }, titles), false).full, 'Message from @helper-a4');
+  assert.equal(P.senderName({ sourceId: 'claude-code', sessionId: '', title: '@helper-a4' }, titles), '@helper-a4', 'not twice');
   assert.equal(P.senderName(null, titles), '');
   assert.match(PAGE, /const senderTitle = \(s\) => P\.senderName\(s, titleBy\) \|\| \(s && !s\.sessionId \? 'another Claude Code session' : ''\);/);
   assert.match(PAGE, /if \(k && !titleBy\.has\(k\) && titleOf\(c\.title\)\) titleBy\.set\(k, titleOf\(c\.title\)\);/, 'the titles come with the list, as the colours do');

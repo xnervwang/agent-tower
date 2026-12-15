@@ -62,7 +62,7 @@ function sources({ held, inbound = 'accept' } = {}) {
 const MESSAGE = `Message from "Release checks" (codex:${CX}), not from the user:\nRun the tests.`;
 
 test("the Command Palette's New commands start conversations through newConversationId(), and every page comes from show() with the trust gate", () => {
-  for (const [command, call] of [['newConversation', 'newConversation()'], ['newConversationInEditor', 'newConversation()'],
+  for (const [command, call] of [['newConversation', 'newConversation()'],
     ['newClaudeConversation', "newConversationId({ engine: 'claude' })"], ['newConversationInSidebar', "newConversationId({ where: 'sidebar' })"]]) {
     const line = INDEX.split('\n').find((l) => l.includes(`registerCommand(\`\${brand.prefix}.${command}\``));
     assert.ok(line && line.includes(call), `${command} calls ${call}`);

@@ -22,6 +22,7 @@
  *                        as Claude Code's panel keeps it (noteChoice)
  *   windowName           the window's workspace name, '' for none: the notice of the background work that stopped when
  *                        another window took a conversation over names the window it ran in (src/engines/claude/notices.js)
+ *   promptSuggestions    agentTower.chat.promptSuggestions: false has the program make no prompt suggestions
  *
  * The choices are kept in `memo` (the extension's globalState), as Claude Code keeps them in its own; without one they
  * are left out. onDidChangeSettings(vscode, fn) calls fn when any of these may have changed: a setting, the token mode,
@@ -35,6 +36,7 @@ const KEYS = Object.freeze({
   detachedEndNotices: `${brand.prefix}.claude.detachedEndNotices`,
   initialPermissionMode: `${brand.prefix}.claude.initialPermissionMode`,
   allowDangerouslySkipPermissions: `${brand.prefix}.claude.allowDangerouslySkipPermissions`,
+  promptSuggestions: `${brand.prefix}.promptSuggestions`,
 });
 /* Where the choices are kept in the memo. */
 const MEMO = Object.freeze({ thinkingLevel: 'claude.thinkingLevel', lastMode: 'claude.lastPermissionMode' });
@@ -56,6 +58,7 @@ function claudeSettings(vscode, memo) {
     allowDangerouslySkipPermissions: trusted && config.get('claude.allowDangerouslySkipPermissions', false) === true,
     thinkingLevel: off ? 'off' : 'default_on',
     windowName: String(vscode.workspace.name || ''),
+    promptSuggestions: config.get('promptSuggestions', true) !== false,
   };
 }
 

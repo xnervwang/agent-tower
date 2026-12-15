@@ -162,7 +162,8 @@ async function run(t) {
   await picture('g03-file-links-dark', { features: ['file links'], part: EDITOR,
     expect: `A read row whose file (src/sum.js) is drawn in the link colour, and a reply in which src/sum.js:1 (in a code span) and README.md are links as well${real ? '' : '; notes.txt is a link too, src/missing.js is plain text, and the https address is an ordinary link'}.` });
 
-  // G5. The thinking row is folded: grey, "Thinking", and opens to the reasoning on a click.
+  // G5. The thinking row is folded: grey, "Thought for Ns" (or "Thought" when how long is not known), and opens to the
+  //     reasoning on a click.
   if (!real) await turn('Demo: page-thinking');
   const thinking = await chat.evaluate(() => {
     const d = [...document.querySelectorAll('#log details.reasoning')].pop();
@@ -170,8 +171,8 @@ async function run(t) {
       text: getComputedStyle(document.querySelector('#log .msg.reply .md')).color } : null;
   });
   if (thinking || !real) {
-    check(!!thinking && !thinking.open && thinking.label === 'Thinking' && !thinking.body && thinking.color !== thinking.text,
-      'thinking is one grey "Thinking" row, folded until clicked', thinking);
+    check(!!thinking && !thinking.open && /^Thought( for \d+s)?$/.test(thinking.label) && !thinking.body && thinking.color !== thinking.text,
+      'thinking is one grey "Thought for Ns" row once it ends, folded until clicked', thinking);
   } else {
     console.log('  note  the model gave no reasoning in this conversation, so the thinking row is not checked here');
   }
@@ -180,12 +181,12 @@ async function run(t) {
     await chat.evaluate(() => { const d = [...document.querySelectorAll('#log details.reasoning')].pop(); d.open = false; const l = document.getElementById('log');
       l.scrollTop += d.getBoundingClientRect().top - l.getBoundingClientRect().top - 120; });
     await picture(`g04-thinking-closed-${mode}`, { features: ['thinking folded'], part: EDITOR,
-      expect: `In the ${mode} theme, a reply's thinking is one row with its small grey time and the grey word "Thinking"; the reasoning itself is not shown. The reply's text follows it.` });
+      expect: `In the ${mode} theme, a reply's thinking is one row with its small grey time and the grey words "Thought for" and a number of seconds; the reasoning itself is not shown. The reply's text follows it.` });
     await chat.click('#log details.reasoning >> nth=-1 >> summary');
     const open = await chat.evaluate(() => { const d = [...document.querySelectorAll('#log details.reasoning')].pop(); return d.open && d.querySelector('.md').checkVisibility(); });
     if (mode === 'dark') check(open, 'a click on the thinking row opens it to the reasoning', open);
     await picture(`g04-thinking-open-${mode}`, { features: ['thinking opened'], part: EDITOR,
-      expect: `In the ${mode} theme, the "Thinking" row is open: under it the model's reasoning in grey, slightly smaller text; the reply's text follows it in the normal colour.` });
+      expect: `In the ${mode} theme, the "Thought for …s" row is open: under it the model's reasoning in grey, slightly smaller text; the reply's text follows it in the normal colour.` });
   };
   await thinkShots('dark');
 
