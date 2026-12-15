@@ -700,3 +700,45 @@ test("a permission request carries the change its card can show: the whole file'
   const shell = ask({ name: 'Bash', input: { command: 'ls' } }, { kind: 'command', tool: 'Bash', command: 'ls' });
   assert.equal('change' in shell.perm, false);
 });
+
+test('a jump keeps its row where it put it for about a second, until the user scrolls, as Codex Plus and Claude Code Plus do', () => {
+  const from = PAGE.indexOf('  const LAND_MS = 80, LAND_TRIES = 14, LAND_SLACK = 6;');
+  const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function holdAt(el) {')) + 4;
+  assert.ok(from > 0 && to > from, 'the page has the hold');
+  assert.match(PAGE, /scrollLogTo\(entry\.el, false\);\n\s+holdAt\(entry\.el\);/, 'jumpTo holds the row it jumped to');
+  const make = () => {
+    let now = 0; const timers = [];
+    const setTimeout = (fn, ms) => { timers.push({ fn, at: now + ms, id: timers.length + 1 }); return timers.length; };
+    const clearTimeout = (id) => { const t = timers.find((x) => x.id === id); if (t) t.fn = null; };
+    const run = (ms) => { const end = now + ms; for (;;) { const t = timers.filter((x) => x.fn && x.at <= end).sort((a, b) => a.at - b.at)[0]; if (!t) break; now = t.at; const f = t.fn; t.fn = null; f(); } now = end; };
+    const on = {};
+    const log = { getBoundingClientRect: () => ({ top: 100 }), addEventListener: (k, f) => { on[k] = f; }, removeEventListener: (k) => { delete on[k]; } };
+    const keys = {};
+    const document = { addEventListener: (k, f) => { keys[k] = f; }, removeEventListener: (k) => { delete keys[k]; } };
+    const el = { top: 108, isConnected: true, getBoundingClientRect() { return { top: this.top }; } };
+    let jumps = 0;
+    const scrollLogTo = (e) => { jumps++; e.top = 108; };
+    const holdAt = new Function('log', 'scrollLogTo', 'document', 'setTimeout', 'clearTimeout', `${PAGE.slice(from, to)}\nreturn holdAt;`)(log, scrollLogTo, document, setTimeout, clearTimeout);
+    return { holdAt, run, el, on, keys, jumps: () => jumps };
+  };
+  const a = make();
+  a.holdAt(a.el);
+  a.run(150);
+  a.el.top = 158;
+  a.run(100);
+  assert.equal(a.el.top, 108, 'pushed 50px away within the hold, it is put back');
+  assert.equal(a.jumps(), 1);
+  a.run(2000);
+  assert.ok(!a.on.wheel && !a.keys.keydown, 'once it has stayed, the hold ends');
+  a.el.top = 300;
+  a.run(500);
+  assert.equal(a.el.top, 300, 'and nothing moves it after');
+  const b = make();
+  b.holdAt(b.el);
+  b.run(10);
+  assert.equal(typeof b.keys.keydown, 'function', 'keys end it from the next tick');
+  b.on.wheel();
+  b.el.top = 158;
+  b.run(500);
+  assert.deepEqual([b.el.top, b.jumps()], [158, 0], 'the user\'s wheel ends it');
+});

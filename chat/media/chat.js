@@ -5551,8 +5551,39 @@
       showStaged(undefined, row);
     }
     scrollLogTo(entry.el, false);
+    holdAt(entry.el);
     entry.el.classList.add('flash');
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
+  }
+  /* A jump keeps its row where it put it for about a second, as Codex Plus and Claude Code Plus keep theirs: rows put
+     back from the staging, drawn again or grown while the view moves can push it away. Every LAND_MS the row's place in
+     the log is compared with where the jump left it, and the jump is made again while it is more than LAND_SLACK off,
+     until it has stayed twice in a row or LAND_TRIES have passed. A wheel, a touch or a key of the user's ends the hold;
+     the keys from the next tick on, since a jump made with a key starts while that key's event is still going. */
+  const LAND_MS = 80, LAND_TRIES = 14, LAND_SLACK = 6;
+  let landing = null;
+  function holdAt(el) {
+    if (landing) landing();
+    const placeOf = () => el.getBoundingClientRect().top - log.getBoundingClientRect().top;
+    const want = placeOf();
+    let tries = 0, still = 0, timer = 0, arm = 0;
+    const stop = () => {
+      clearTimeout(timer); clearTimeout(arm);
+      log.removeEventListener('wheel', stop); log.removeEventListener('touchstart', stop);
+      document.removeEventListener('keydown', stop, true);
+      if (landing === stop) landing = null;
+    };
+    const tick = () => {
+      if (landing !== stop) return;
+      if (!el.isConnected || ++tries > LAND_TRIES) { stop(); return; }
+      if (Math.abs(placeOf() - want) <= LAND_SLACK) { if (++still >= 2) { stop(); return; } } else { still = 0; scrollLogTo(el, false); }
+      timer = setTimeout(tick, LAND_MS);
+    };
+    landing = stop;
+    log.addEventListener('wheel', stop, { passive: true });
+    log.addEventListener('touchstart', stop, { passive: true });
+    arm = setTimeout(() => { if (landing === stop) document.addEventListener('keydown', stop, true); }, 0);
+    timer = setTimeout(tick, LAND_MS);
   }
   /* The user's message before (`dir` -1) or after (1) the one at the top of the log; before the first is the first,
      after the last is the end. The staged rows all come before those in the log, so only a step back from the log's
