@@ -6465,3 +6465,6 @@ body.vscode-high-contrast .page-ask .ask-choice.picked {
 body.vscode-high-contrast .page-ask {
   box-shadow: none;
 }
+
+/* The hover of a row of the rail's list on Codex's page (chat.js): its message on as many lines as it takes. */
+.rail-tip .cx-tip-main { white-space: pre-wrap; overflow-wrap: anywhere; }

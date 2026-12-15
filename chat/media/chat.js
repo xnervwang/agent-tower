@@ -5268,7 +5268,7 @@
     rail.hidden = !users;
     navBtn.hidden = !rows.length;
     navBtn.setAttribute('aria-pressed', outlineOpen ? 'true' : 'false');
-    navBtn.title = outlineOpen ? 'Hide the list of your messages' : 'Show a list of your messages';
+    if (AGENT !== 'Codex') navBtn.title = outlineOpen ? 'Hide the list of your messages' : 'Show a list of your messages';
     outlineEl.hidden = !(outlineOpen && rows.length);
     /* While the list is open, the buttons on your messages move to their left end, out from under it. */
     document.body.classList.toggle('outline-open', !outlineEl.hidden);
@@ -5363,7 +5363,9 @@
       } else if (r.kind === 'bookmark') {
         row.append(el('span', 'outline-n', r.at ? stamp(r.at) : ''), icon('bookmark'), el('span', 'outline-text', r.label));
       } else row.append(el('span', 'outline-text', r.label));
-      row.title = `${r.at ? `${stamp(r.at)}  ` : ''}${r.kind === 'bookmark' ? 'Bookmarked reply: ' : ''}${r.kind === 'user' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label}`;
+      const said = `${r.kind === 'bookmark' ? 'Bookmarked reply: ' : ''}${r.kind === 'user' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label}`;
+      if (AGENT === 'Codex') row._tip = C.railRowTip(r.at ? stamp(r.at) : '', said);
+      else row.title = `${r.at ? `${stamp(r.at)}  ` : ''}${said}`;
       return row;
     }));
     if (!shown.length && rows.length) outlineList.appendChild(el('div', 'outline-none', 'No message matches'));
@@ -5576,6 +5578,46 @@
   $('railBottom').addEventListener('click', () => { scrollEnd(); stick = true; });
   $('railPrev').addEventListener('click', () => stepTo(-1));
   $('railNext').addEventListener('click', () => stepTo(1));
+  /* On Codex's page the rail's buttons and the rows of its list are described in a box the page draws, as Codex Plus
+     does: each button in its words, after a moment; a row at once, with its message's time and first RAIL_TIP_CHARS
+     characters, left of the list at the row's height, or over the list under the row where the page has no room on
+     the list's left. */
+  if (AGENT === 'Codex') {
+    let tipBox = null, tipTimer = 0;
+    const hideTip = () => { clearTimeout(tipTimer); if (tipBox) { tipBox.remove(); tipBox = null; } };
+    const showTip = (target, lines, placeAt) => {
+      hideTip();
+      if (!target.isConnected) return;
+      tipBox = el('div', 'cx-tip rail-tip');
+      tipBox.setAttribute('role', 'tooltip');
+      for (const [cls, text] of lines) if (text) tipBox.appendChild(el('div', cls, text));
+      document.body.appendChild(tipBox);
+      const b = tipBox.getBoundingClientRect();
+      const at = placeAt(target.getBoundingClientRect(), b);
+      tipBox.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - b.width - 8))}px`;
+      tipBox.style.top = `${Math.max(8, Math.min(at.top, window.innerHeight - b.height - 8))}px`;
+    };
+    const besideRail = (r, b) => ({ left: r.left - b.width - 6, top: r.top + (r.height - b.height) / 2 });
+    for (const id of ['railTop', 'railPrev', 'navBtn', 'railNext', 'railBottom']) {
+      const b = $(id);
+      b.removeAttribute('title');
+      b.setAttribute('aria-label', C.CODEX_RAIL_WORDS[id]);
+      b.addEventListener('mouseenter', () => { clearTimeout(tipTimer); tipTimer = setTimeout(() => showTip(b, [['cx-tip-main', C.CODEX_RAIL_WORDS[id]]], besideRail), 300); });
+      b.addEventListener('mouseleave', hideTip);
+      b.addEventListener('mousedown', hideTip);
+    }
+    outlineList.addEventListener('mouseover', (e) => {
+      const row = e.target.closest && e.target.closest('.outline-row');
+      if (!row || !row._tip || (tipBox && tipBox._for === row)) return;
+      showTip(row, row._tip, (r, b) => {
+        const list = outlineEl.getBoundingClientRect();
+        return list.left - b.width - 4 >= 8 ? { left: list.left - b.width - 4, top: r.top } : { left: list.left + 4, top: r.bottom + 2 };
+      });
+      if (tipBox) tipBox._for = row;
+    });
+    outlineList.addEventListener('mouseleave', hideTip);
+    outlineList.addEventListener('scroll', hideTip);
+  }
   outlineFilter.addEventListener('input', () => renderSide());
   /* The subagent filter. Its pill shows once the log has a subagent and names what it shows; its menu has All, Main
      and one entry per subagent with the dot of its card. The rows a subagent's entry leaves out carry sub-out, set as
