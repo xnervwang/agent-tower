@@ -18,8 +18,9 @@
  *              waits on the conversation or the conversation asks or asked the user something; the supervisor whose
  *              message started an earlier turn is not told of it
  *   unwoken    the same, when only its background work had been running: that work ended and no turn ran since
- *   stalled    stopped for STALL_MS with plan rows in progress, no question for the user and no background work: its
- *              lead only, once per stop
+ *   stalled    stopped for STALL_MS with plan rows in progress, no question for the user, no background work and nothing
+ *              of its own to wake it (`alarm`), timed from the stop or, for one stopped when first seen, from when it was
+ *              last active: its lead only, once per stop
  *   closed     once it has stopped, the top-level rows of its plan it closed in turns that neither a supervisor nor the
  *              user started (closedOf): its lead only, each row once
  *   ended      a claude --bg session or claude -p worker it started ended without finishing, as its row's `work` says:
@@ -313,6 +314,9 @@ function create(deps) {
           }
         }
         if (cur === 'stopped' && BUSY.has(was)) stoppedAt.set(k, at);
+        /* One already stopped when this place first saw it, as after a reload, counts from when it was last active, as
+           Claude Code Plus counts it. */
+        else if (cur === 'stopped' && was === undefined && !stoppedAt.has(k) && Number(c.lastActiveAt) > 0) stoppedAt.set(k, Number(c.lastActiveAt));
         if (cur !== 'stopped') stoppedAt.delete(k);
         if (!lead) continue;
         const p = plan(k), before = mine.asked[k] || [];
@@ -320,7 +324,9 @@ function create(deps) {
         const gone = before.filter((q) => !p.asks.includes(q));
         if (gone.length) out.push({ id: k, what: 'answered', questions: gone });
         const since = stoppedAt.get(k);
-        if (cur === 'stopped' && c.running !== false && since && at - since >= STALL_MS && p.rows.length && !p.asks.length && Number(mine.stalled[k]) !== since) {
+        /* Not while something of its own will wake it (`alarm`: a scheduled prompt or an alarm), as Claude Code Plus waits for
+           the alarm. */
+        if (cur === 'stopped' && c.running !== false && !c.alarm && since && at - since >= STALL_MS && p.rows.length && !p.asks.length && Number(mine.stalled[k]) !== since) {
           out.push({ id: k, what: 'stalled', since, now: at, rows: p.rows });
           mine.stalled[k] = since;
           saveTold(s);

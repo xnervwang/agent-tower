@@ -214,6 +214,8 @@ function toConversation(s) {
   if (s.lastUserAt > 0) out.lastUserAt = s.lastUserAt;
   if (s.lastReplyAt > 0) out.lastReplyAt = s.lastReplyAt;
   if (s.lastTurnByUser === false) out.lastTurnByUser = false;
+  /* Something of its own will wake it: a scheduled prompt, or what its engine's pending event lists (an alarm, a wait). */
+  if (Number(s.waits) > 0 || (Array.isArray(s.scheduled) && s.scheduled.length)) out.alarm = true;
   if (activity === 'waiting') {
     out.waitingFor = reasonOf(s.waitingFor) || { kind: 'permission' };
   }

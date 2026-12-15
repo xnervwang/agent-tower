@@ -108,6 +108,8 @@ function create(deps) {
         /* The core's list carries no unseen; the windows' reports (the attention files) do. */
         unseen: (it && it.unseen === true) || (c && c.unseen === true) || had.unseen === true,
         lastUserAt: Math.max(Number(had.lastUserAt) || 0, Number(it && it.lastUserAt) || 0),
+        /* Something of its own will wake it (a scheduled prompt, an alarm), as its window reports it. */
+        alarm: !!(it && it.alarm) || had.alarm === true,
         lastActiveAt: Math.max(Number(had.lastActiveAt) || 0, Number(c && (typeof c.lastActiveAt === 'number' ? c.lastActiveAt : Date.parse(c.lastActiveAt || ''))) || 0, Number(it && it.lastActiveAt) || 0),
         /* When its latest turn ended, as the windows report its source's lastReplyAt, for a turn that ran between two passes
            (notices.js). */
