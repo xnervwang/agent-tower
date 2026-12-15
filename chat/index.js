@@ -1223,7 +1223,8 @@ function start(context, log, gate, channel, core) {
     const live = id ? manager.get(id) : null;
     const running = !!live && (live.state === 'working' || live.state === 'waiting');
     const asked = archiving.archiveQuestion(engine, running);
-    if (!asked) return true;
+    /* Without a conversation or a way to archive it, archiveHere() says why at once. */
+    if (!asked || !id || !archiving.canArchive(core)) return true;
     if ((await showModal('warning', asked.question, asked.detail, asked.button)) !== asked.button) return false;
     if (running) { try { if (typeof live.conversation.abort === 'function') await live.conversation.abort(); } catch (_) { /* already stopped */ } }
     return true;
