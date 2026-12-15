@@ -72,3 +72,10 @@ test('a web link ends in the arrow out of a box, kept with its last word; a link
 test('a thinking row on a Claude Code or OpenCode page shows its arrow without the pointer over it', () => {
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) details\.reasoning > summary \.label::after \{\n\s*opacity: 1;\n\}/);
 });
+
+test('a narrow message box on a Claude Code or OpenCode page puts the model over its buttons and keeps them all, the mode with its words', () => {
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #composer \{\n\s*container: composer \/ inline-size;\n\}/);
+  const narrow = CSS.slice(CSS.indexOf('@container composer (max-width: 400px) {'));
+  assert.match(narrow, /^@container composer \(max-width: 400px\) \{\n\s*body:not\(\[data-agent="Codex"\]\) #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\}/);
+  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) #tools \.mode-pick select \{\n\s*max-width: 0;/);
+});

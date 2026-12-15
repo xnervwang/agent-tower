@@ -261,7 +261,7 @@ test("the approval mode's button is drawn as the mode's pill: its icon and name,
   assert.doesNotMatch(CSS, /\.cx-mode \.codicon[^{]*\{\n\s*display: none;/, 'the icon shows at any width');
   const narrow = CSS.slice(CSS.indexOf('@container tools (max-width: 460px) {'));
   assert.match(narrow, /^@container tools \(max-width: 460px\) \{\n\s*body\.cx-chrome #tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'where the mode\'s pill keeps only its icon');
-  assert.match(read('media', 'chat.css'), /@container tools \(max-width: 460px\) \{\n\s*body:not\(\[data-agent="Codex"\]\) #tools \.mode-pick select \{\n\s*max-width: 0;/, 'the width the other pages use');
+  assert.doesNotMatch(read('media', 'chat.css'), /body:not\(\[data-agent="Codex"\]\) #tools \.mode-pick select \{\n\s*max-width: 0;/, 'the other pages keep the mode\'s words');
   assert.doesNotMatch(CSS, /#tools #ring\.empty \{/, 'the ring shows before there is a context use, as on the other pages');
 });
 
