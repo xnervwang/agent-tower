@@ -824,55 +824,51 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .md pre code .code-line::aft
   border-collapse: collapse;
   margin: 0 0 8px;
 }
-.md th, .md td {
-  border: 1px solid var(--rule);
-  padding: 2px 8px;
-}
-/* On a Claude Code or OpenCode page a table is drawn as the Claude Code panel's new look draws one: a rounded box with
-   a code block's fill and an edge that shows only on a very dark page, no lines between its columns, a line over each
-   row and a stronger one under the head, the head in small strong type. */
-body:not([data-agent="Codex"]) .md table {
+/* On every agent's page a table is drawn as the Claude Code panel's new look draws one: a rounded box with a code
+   block's fill and an edge that shows only on a very dark page, no lines between its columns, a line over each row and
+   a stronger one under the head, the head in small strong type. On Codex's page it sits under Copy table (below). */
+body .md table {
   margin: 0.85em 0 4px;
   border: 1px solid oklab(from var(--at-bg) 0.32 a b / clamp(0, (0.2 - l) * 99, 1));
   border-radius: 8px;
   background: var(--at-well);
 }
-:root[data-place="tab"] body:not([data-agent="Codex"]):not(.vscode-high-contrast) .md table {
+:root[data-place="tab"] body:not(.vscode-high-contrast) .md table {
   background: var(--tab-well);
 }
-body.vscode-light:not([data-agent="Codex"]) .md table {
+body.vscode-light .md table {
   border-color: var(--at-hairline);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .md table {
+body.vscode-high-contrast .md table {
   border-color: var(--vscode-contrastBorder);
 }
-body:not([data-agent="Codex"]) .md :is(th, td) {
+.md :is(th, td) {
   padding: 4px 7px;
   border: none;
   text-align: start;
   vertical-align: top;
   font-variant-numeric: tabular-nums;
 }
-body:not([data-agent="Codex"]) .md :is(th, td):first-child {
+.md :is(th, td):first-child {
   padding-left: 10px;
 }
-body:not([data-agent="Codex"]) .md :is(th, td):last-child {
+.md :is(th, td):last-child {
   padding-right: 10px;
 }
-body:not([data-agent="Codex"]) .md th {
+.md th {
   color: var(--at-ink-strong);
   font-size: calc(12em / 13);
   font-weight: 600;
   vertical-align: bottom;
 }
-body:not([data-agent="Codex"]) .md td {
+.md td {
   min-width: 2em;
   border-top: 1px solid var(--at-box-border);
 }
-body:not([data-agent="Codex"]) .md thead + tbody > tr:first-child > td {
+.md thead + tbody > tr:first-child > td {
   border-top-color: var(--at-hairline-strong);
 }
-body:not([data-agent="Codex"]) .md tbody:first-child > tr:first-child > td {
+.md tbody:first-child > tr:first-child > td {
   border-top: none;
 }
 /* A link to a web page ends in a small arrow out of a box, as in the Claude Code panel's new look, kept on the line of

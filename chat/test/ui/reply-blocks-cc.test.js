@@ -57,12 +57,16 @@ test('a page other than Codex\'s splits its code blocks into lines before the pa
   assert.match(CSS, /\.code-line::after \{\n\s*content: "";\n\s*position: absolute;\n\s*top: 1lh;/);
 });
 
-test('a table on a Claude Code or OpenCode page has no lines between its columns, a rounded filled box and a stronger line under its head', () => {
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md table \{\n\s*margin: 0\.85em 0 4px;\n\s*border: 1px solid oklab\(from var\(--at-bg\) 0\.32 a b \/ clamp\(0, \(0\.2 - l\) \* 99, 1\)\);\n\s*border-radius: 8px;\n\s*background: var\(--at-well\);\n\}/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md :is\(th, td\) \{\n\s*padding: 4px 7px;\n\s*border: none;/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md td \{\n\s*min-width: 2em;\n\s*border-top: 1px solid var\(--at-box-border\);\n\}/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md thead \+ tbody > tr:first-child > td \{\n\s*border-top-color: var\(--at-hairline-strong\);\n\}/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md th \{\n\s*color: var\(--at-ink-strong\);\n\s*font-size: calc\(12em \/ 13\);\n\s*font-weight: 600;/);
+test("a table on every agent's page has no lines between its columns, a rounded filled box and a stronger line under its head; Codex's keeps Copy table over it", () => {
+  assert.match(CSS, /\nbody \.md table \{\n\s*margin: 0\.85em 0 4px;\n\s*border: 1px solid oklab\(from var\(--at-bg\) 0\.32 a b \/ clamp\(0, \(0\.2 - l\) \* 99, 1\)\);\n\s*border-radius: 8px;\n\s*background: var\(--at-well\);\n\}/);
+  assert.match(CSS, /\n\.md :is\(th, td\) \{\n\s*padding: 4px 7px;\n\s*border: none;/);
+  assert.match(CSS, /\n\.md td \{\n\s*min-width: 2em;\n\s*border-top: 1px solid var\(--at-box-border\);\n\}/);
+  assert.match(CSS, /\n\.md thead \+ tbody > tr:first-child > td \{\n\s*border-top-color: var\(--at-hairline-strong\);\n\}/);
+  assert.match(CSS, /\n\.md th \{\n\s*color: var\(--at-ink-strong\);\n\s*font-size: calc\(12em \/ 13\);\n\s*font-weight: 600;/);
+  assert.doesNotMatch(CSS, /\.md th, \.md td \{/, 'no grid of lines left for any page');
+  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*\.md (?:table|th|td|:is\(th, td\)|thead|tbody)/, 'not only for the other pages');
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) wrapTables\(target, C\.driveSlashes\(text\)\);/, 'Codex\'s Copy table stays');
+  assert.match(CSS, /\.md-table > \.table-scroll table \{\n\s*margin: 0;\n\}/, 'its table right under the button');
 });
 
 test('a web link ends in the arrow out of a box, kept with its last word; a link to a file, a conversation or a web image does not', () => {
