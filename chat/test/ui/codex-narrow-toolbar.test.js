@@ -49,10 +49,10 @@ test('the home page puts each button\'s icon before its words, keeps the boxes\'
   const own = read('media', 'codex-home.js');
   assert.match(own, /iconWords\(modeBtn, MODE_ICONS\[H\.mode\] \|\| 'gear', mode\);/);
   assert.match(own, /iconWords\(modelBtn, effortIcon\(H\.effort\), label\);\n\s+sizeTo\(modelBtn, label\);/, 'the gauge of its effort');
-  assert.match(own, /if \(!ideBtn\.querySelector\('\.home-words'\)\) iconWords\(ideBtn, 'code', 'IDE context'\);\n\s+sizeTo\(ideBtn, 'IDE context'\);/);
+  assert.match(own, /if \(!ideBtn\.querySelector\('\.home-words'\)\) \{ iconWords\(ideBtn, 'code', 'IDE context'\); ideBtn\.querySelector\('\.home-ico'\)\.after\(clearMark\(\)\); \}\n\s+sizeTo\(ideBtn, 'IDE context'\);/);
   assert.match(own, /hover\(modeBtn, \(\) => MODE_HOVER\);/);
   assert.match(own, /return modelHover\(CH\.sliderOf\(\{ set, model: H\.model, effort: H\.effort, picked: H\.picked \|\| H\.explicit === true \}\)\.kind !== 'default'\);/);
-  assert.match(own, /hover\(ideBtn, \(\) => CH\.IDE_HOVER\);/);
+  assert.match(own, /hover\(ideBtn, ideTip, \{ center: true, tight: true \}\);/);
   assert.match(own, /if \(!H\.codex \|\| modelBtn\.hidden \|\| !CH\.modelKey\(e\)\) return;\n\s+e\.preventDefault\(\);\n\s+openModel\(\);/);
 });
 

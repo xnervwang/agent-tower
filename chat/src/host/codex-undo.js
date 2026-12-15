@@ -15,7 +15,8 @@
  * { turnId, action } and 'codexUndo' { turnId, action }, `action` 'undo' or 'reapply', and hears 'codexUndoState'
  * { turnId, action, ok, why } and 'codexUndoDone' { turnId, action, ok, files? | title, detail, lists, toast }. A
  * refusal in Codex's panel's words (EngineError 'rewindFailed') comes as its dialog: `title`, `detail` (the text under
- * it) and `lists` [{ heading, paths: [{ path, label }] }], the files git applied cleanly, skipped and found in conflict;
+ * it) and `lists` [{ kind, heading, paths: [{ path, label }] }], the files git applied cleanly, skipped and found in
+ * conflict, `kind` 'applied', 'skipped' or 'conflicts' for the colour the page draws the group's heading in;
  * any other failure as `toast`, the panel's "Failed to revert changes".
  *
  * createCodexUndo({ id, backend, post, log }) returns { onMessage(msg) }, true for a message it took; the Codex composer
@@ -26,7 +27,7 @@ const path = require('path');
 const MAX_PATHS = 200;
 const MAX_TEXT = 4000;
 const TOASTS = Object.freeze({ undo: 'Failed to revert changes', reapply: 'Failed to reapply changes' });
-const HEADINGS = Object.freeze([['appliedPaths', 'Applied cleanly'], ['skippedPaths', 'Skipped'], ['conflictedPaths', 'Conflicts']]);
+const HEADINGS = Object.freeze([['appliedPaths', 'Applied cleanly', 'applied'], ['skippedPaths', 'Skipped', 'skipped'], ['conflictedPaths', 'Conflicts', 'conflicts']]);
 
 const str = (v, max = MAX_TEXT) => (typeof v === 'string' ? v.slice(0, max) : '');
 const actionOf = (msg) => (msg && msg.action === 'reapply' ? 'reapply' : 'undo');
@@ -42,9 +43,9 @@ function dialogOf(err) {
   const root = str(err && err.root);
   const lists = [];
   if (r) {
-    for (const [k, heading] of HEADINGS) {
+    for (const [k, heading, kind] of HEADINGS) {
       const list = (Array.isArray(r[k]) ? r[k] : []).filter((p) => typeof p === 'string' && p && !/[\0\n]/.test(p)).slice(0, MAX_PATHS);
-      if (list.length) lists.push({ heading: `${heading} (${list.length})`, paths: list.map((p) => ({ label: p, path: root && !path.isAbsolute(p) ? path.join(root, p) : p })) });
+      if (list.length) lists.push({ kind, heading: `${heading} (${list.length})`, paths: list.map((p) => ({ label: p, path: root && !path.isAbsolute(p) ? path.join(root, p) : p })) });
     }
   }
   /* With the files listed, the text under the title is the panel's line before them; without, all of it. */
