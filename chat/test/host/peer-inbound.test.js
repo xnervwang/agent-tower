@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { crossSessionInbound, settingsFiles } = require('../../src/host/peer-inbound');
+const { crossSessionInbound, inboundSetting, settingsFiles } = require('../../src/host/peer-inbound');
 const { registerAll } = require('../../src/host/engine-source');
 const supervisorLine = require('../../src/shared/supervisor-line');
 
@@ -30,7 +30,7 @@ function folders() {
 }
 const write = (file, v) => fs.writeFileSync(file, typeof v === 'string' ? v : JSON.stringify(v));
 
-test('the managed settings win over the project\'s local settings, those over the project\'s, those over the user\'s', () => {
+test('where crossSessionInbound is read: the managed settings, the project\'s local settings and its settings, the user\'s', () => {
   const { config, cwd } = folders();
   const files = settingsFiles({ config, cwd, platform: 'linux', list: () => ['b.json', 'a.json', 'notes.txt'] });
   assert.deepEqual(files, ['/etc/claude-code/managed-settings.d/b.json', '/etc/claude-code/managed-settings.d/a.json',
@@ -38,20 +38,32 @@ test('the managed settings win over the project\'s local settings, those over th
     path.join(config, 'settings.json')]);
   assert.equal(settingsFiles({ platform: 'darwin', list: () => [] })[0], '/Library/Application Support/ClaudeCode/managed-settings.json');
   assert.equal(settingsFiles({ platform: 'win32', list: () => [] })[0], 'C:\\Program Files\\ClaudeCode\\managed-settings.json');
+});
+
+test('a refusal in any layer wins, then a hold; a project\'s accept does not count; an unknown value holds, or refuses in the managed settings', () => {
+  const { config, cwd } = folders();
   const none = () => [];
+  const user = path.join(config, 'settings.json'), project = path.join(cwd, '.claude', 'settings.json'), local = path.join(cwd, '.claude', 'settings.local.json');
   assert.equal(crossSessionInbound({ config, cwd, list: none }), '', 'unset');
-  write(path.join(config, 'settings.json'), { crossSessionInbound: 'hold' });
-  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'hold', 'the user\'s settings');
-  write(path.join(cwd, '.claude', 'settings.json'), { crossSessionInbound: 'refuse' });
-  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'refuse', 'the project\'s win');
-  write(path.join(cwd, '.claude', 'settings.local.json'), { crossSessionInbound: 'accept' });
-  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'accept', 'the local ones win over those');
-  write(path.join(cwd, '.claude', 'settings.local.json'), { crossSessionInbound: 'sometimes' });
-  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'refuse', 'a value that is none of the three is passed over');
-  write(path.join(cwd, '.claude', 'settings.json'), '{ not json');
-  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'hold', 'and so is a file that does not parse');
-  const managed = { '/etc/claude-code/managed-settings.json': { crossSessionInbound: 'refuse' } };
-  assert.equal(crossSessionInbound({ config, cwd, platform: 'linux', list: none, read: (f) => managed[f] || null }), 'refuse', 'the managed settings');
+  write(user, { crossSessionInbound: 'accept' });
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'accept', 'the user\'s accept');
+  write(user, { crossSessionInbound: 'refuse' });
+  write(local, { crossSessionInbound: 'accept' });
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'refuse', 'the user\'s refusal wins over the project\'s accept');
+  write(user, {});
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), '', 'a project\'s accept alone does not count');
+  write(user, { crossSessionInbound: 'hold' });
+  write(project, { crossSessionInbound: 'refuse' });
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'refuse', 'a refusal wins over a hold');
+  write(project, {});
+  write(local, { crossSessionInbound: 'sometimes' });
+  assert.deepEqual(inboundSetting({ config, cwd, list: none }), { action: 'hold', layer: 'project', invalid: true }, 'a value that is none of the three holds');
+  write(local, '{ not json');
+  write(user, {});
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), '', 'a file that does not parse sets nothing');
+  const managed = { '/etc/claude-code/managed-settings.json': { crossSessionInbound: 'later' } };
+  assert.deepEqual(inboundSetting({ config, cwd, platform: 'linux', list: none, read: (f) => managed[f] || null }), { action: 'refuse', layer: 'managed', invalid: true },
+    'and refuses in the managed settings');
 });
 
 function source({ inbound, unasked = false, activity = 'idle' }) {

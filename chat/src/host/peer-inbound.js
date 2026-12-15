@@ -9,10 +9,12 @@
  * it to the messages other conversations send through Agent Tower too (engine-source.js deliver()), so that a user who
  * set it gets the same from either way of sending.
  *
- * It is read where Claude Code reads its settings, the first that sets it winning: the managed settings
- * (managed-settings.json and the files of managed-settings.d), the project's .claude/settings.local.json and
- * .claude/settings.json in the conversation's folder, then settings.json in Claude Code's configuration folder. A value
- * that is none of the three counts as unset, and so does a file that cannot be read.
+ * It is read where Claude Code reads its settings: the managed settings (managed-settings.json and the files of
+ * managed-settings.d), the project's .claude/settings.local.json and .claude/settings.json in the conversation's folder,
+ * and settings.json in Claude Code's configuration folder (the user's). As Claude Code and Claude Code Plus take it, a
+ * refusal in any of them wins, then a hold; a project may only tighten, so its accept does not count; and a value that
+ * is none of the three counts as a hold, or as a refusal in the managed settings. A file that cannot be read sets
+ * nothing.
  */
 const fs = require('fs');
 const path = require('path');
@@ -33,31 +35,44 @@ function readJson(file) {
   } catch (_) { return null; }
 }
 
-/* The settings files in the order they win, highest first. */
-function settingsFiles({ config, cwd, platform = process.platform, list = (d) => { try { return fs.readdirSync(d); } catch (_) { return []; } } } = {}) {
+/* The settings files, the managed ones first, each with its layer: 'managed', 'project' or 'user'. */
+function layeredFiles({ config, cwd, platform = process.platform, list = (d) => { try { return fs.readdirSync(d); } catch (_) { return []; } } } = {}) {
   const managed = managedDir(platform);
   const pathOf = platform === 'win32' ? path.win32 : path.posix;
   const dropIns = list(pathOf.join(managed, 'managed-settings.d')).filter((n) => n.endsWith('.json')).sort().reverse()
-    .map((n) => pathOf.join(managed, 'managed-settings.d', n));
+    .map((n) => ({ layer: 'managed', file: pathOf.join(managed, 'managed-settings.d', n) }));
   return [
     ...dropIns,
-    pathOf.join(managed, 'managed-settings.json'),
-    ...(cwd ? [path.join(cwd, '.claude', 'settings.local.json'), path.join(cwd, '.claude', 'settings.json')] : []),
-    ...(config ? [path.join(config, 'settings.json')] : []),
+    { layer: 'managed', file: pathOf.join(managed, 'managed-settings.json') },
+    ...(cwd ? [{ layer: 'project', file: path.join(cwd, '.claude', 'settings.local.json') }, { layer: 'project', file: path.join(cwd, '.claude', 'settings.json') }] : []),
+    ...(config ? [{ layer: 'user', file: path.join(config, 'settings.json') }] : []),
   ];
 }
 
+/* The settings files, the managed ones first. */
+const settingsFiles = (o) => layeredFiles(o).map((f) => f.file);
+
 /**
- * crossSessionInbound for a conversation started in `cwd`, with Claude Code's configuration folder `config`: 'accept',
- * 'hold', 'refuse', or '' when no file sets one of them.
+ * The crossSessionInbound that applies to a conversation started in `cwd`, with Claude Code's configuration folder
+ * `config`: { action, layer, invalid }, `action` 'accept', 'hold', 'refuse' or '' when none applies, `layer` where it
+ * was set and `invalid` whether it was a value Claude Code does not recognise.
  */
-function crossSessionInbound({ config, cwd, platform, read = readJson, list } = {}) {
-  for (const file of settingsFiles({ config, cwd, platform, list })) {
+function inboundSetting({ config, cwd, platform, read = readJson, list } = {}) {
+  let refuse = null, hold = null, accept = null;
+  for (const { layer, file } of layeredFiles({ config, cwd, platform, list })) {
     const s = read(file);
     const v = s ? s.crossSessionInbound : undefined;
-    if (VALUES.includes(v)) return v;
+    if (v === undefined) continue;
+    const known = VALUES.includes(v);
+    const action = known ? v : layer === 'managed' ? 'refuse' : 'hold';
+    if (action === 'refuse' && !refuse) refuse = { action, layer, invalid: !known };
+    else if (action === 'hold' && !hold) hold = { action, layer, invalid: !known };
+    else if (action === 'accept' && layer !== 'project' && !accept) accept = { action, layer, invalid: false };
   }
-  return '';
+  return refuse || hold || accept || { action: '', layer: '', invalid: false };
 }
 
-module.exports = { crossSessionInbound, settingsFiles, managedDir, VALUES };
+/** The action of inboundSetting(): 'accept', 'hold', 'refuse', or '' when none applies. */
+const crossSessionInbound = (o = {}) => inboundSetting(o).action;
+
+module.exports = { crossSessionInbound, inboundSetting, settingsFiles, layeredFiles, managedDir, VALUES };
