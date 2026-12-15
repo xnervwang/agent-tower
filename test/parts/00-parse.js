@@ -75,8 +75,13 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq(leftOut, [], 'no module the package carries requires a file .vscodeignore leaves out');
   eq(pack.ignored(rules, 'src/engines/codex/protocol-known.js'), true, 'the Codex engine\'s protocol lists stay out of the package');
   const ids = JSON.stringify(pkg.contributes).match(/"(?:command|id|view)":"[^"]+"/g) || [];
-  const foreign = ids.filter((s) => !/"(agentTower[.A-Za-z]*)"/.test(s));
+  /* VS Code's own runCommands, which a key binding in the terminal wraps around a command of ours, as the Claude Code
+     panel's do, is no id of ours; what it runs is. */
+  const foreign = ids.filter((s) => !/"(agentTower[.A-Za-z]*)"/.test(s) && s !== '"command":"runCommands"');
   eq(foreign, [], 'every container, view and command id is in the agentTower namespace');
+  const wrapped = (pkg.contributes.keybindings || []).filter((k) => k.command === 'runCommands')
+    .flatMap((k) => ((k.args && k.args.commands) || []).map((c) => (typeof c === 'string' ? c : c && c.command)));
+  eq(wrapped.filter((c) => !/^agentTower\./.test(String(c))), [], 'a runCommands key binding runs only commands of ours');
   const settings = Object.keys(pkg.contributes.configuration.properties);
   eq(settings.filter((k) => !k.startsWith('agentTower.')), [], 'every setting is in the agentTower namespace');
   const schemas = (pkg.contributes.jsonValidation || []).filter((v) => (v.fileMatch || []).includes('**/.claude/settings.json'));
