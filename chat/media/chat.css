@@ -2646,6 +2646,10 @@ button.iv-ctl:hover:not(:disabled) {
 button.iv-ctl[hidden] {
   display: none;
 }
+button.iv-ctl:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .iv-tools {
   position: absolute;
   top: 8px;

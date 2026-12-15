@@ -32,13 +32,13 @@ async function until(ok) {
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC';
 
 test('the zoom steps in and out from where it is, within its range', () => {
-  assert.equal(P.zoomStep(1, 1), 1.25);
-  assert.equal(P.zoomStep(1, -1), 0.75);
+  assert.equal(P.zoomStep(1, 1), 1.1);
+  assert.equal(P.zoomStep(1, -1), 0.9);
   assert.equal(P.zoomStep(0.58, 1), 0.67, 'from a fitted size to the next step up');
   assert.equal(P.zoomStep(0.58, -1), 0.5);
   assert.equal(P.zoomStep(P.ZOOMS[P.ZOOMS.length - 1], 1), P.ZOOMS[P.ZOOMS.length - 1], 'no larger than the last');
   assert.equal(P.zoomStep(P.ZOOMS[0], -1), P.ZOOMS[0], 'no smaller than the first');
-  assert.equal(P.zoomStep(0, 1), 1.25, 'no scale yet is its own size');
+  assert.equal(P.zoomStep(0, 1), 1.1, 'no scale yet is its own size');
 });
 
 test('a downloaded image is named after its file, else after the type of its data: URL', () => {
@@ -54,8 +54,8 @@ test('the view has Download image, the zoom, the alt text and Previous and Next 
   assert.match(PAGE, /ivButton\('iv-download', 'desktop-download', 'Download image', \(\) => saveShownImage\(\)\)/);
   assert.match(PAGE, /ivButton\('iv-prev', 'chevron-left', 'Previous image', \(\) => showImageAt\(imageView\.at - 1\)\)/);
   assert.match(PAGE, /ivButton\('iv-next', 'chevron-right', 'Next image', \(\) => showImageAt\(imageView\.at \+ 1\)\)/);
-  assert.match(PAGE, /ivButton\('iv-out', 'zoom-out', 'Zoom out', \(\) => zoomImage\(-1\)\)/);
-  assert.match(PAGE, /ivButton\('iv-in', 'zoom-in', 'Zoom in', \(\) => zoomImage\(1\)\)/);
+  assert.match(PAGE, /ivButton\('iv-out', 'zoom-out', 'Zoom out image', \(\) => zoomImage\(-1\)\)/);
+  assert.match(PAGE, /ivButton\('iv-in', 'zoom-in', 'Zoom in image', \(\) => zoomImage\(1\)\)/);
   assert.match(PAGE, /b\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); run\(\); \}\);/, 'a button does not close the view');
   assert.match(PAGE, /zoom\.addEventListener\('click', \(e\) => e\.stopPropagation\(\)\);/, 'nor a click between its zoom buttons');
   assert.match(PAGE, /put\(imageView\.alt, img\.alt \|\| ''\);/);

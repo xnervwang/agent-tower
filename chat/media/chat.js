@@ -1039,13 +1039,20 @@
     return { kind, name, label, icon: ATT_ICONS[kind] || 'file', path: kind === 'image' ? '' : p, thumb, dataUrl, webUrl, line: lines ? Number(lines.split('-')[0]) : 0 };
   }
 
-  /* The zoom of an image's larger view one step in (dir > 0) or out from `scale`, 1 being the image's own size, among
-     ZOOMS, as Codex's own page steps it with its - and + buttons. */
-  const ZOOMS = Object.freeze([0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5]);
-  function zoomStep(scale, dir) {
+  /* The zooms of an image's larger view, 1 being the image's own size, as Codex's own page steps them with its - and +
+     buttons: ZOOMS, and the scale `fit` that fits the image to the panel when it opens, never above its own size. */
+  const ZOOMS = Object.freeze([0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]);
+  function zoomLevels(fit) {
+    const f = Number(fit) > 0 ? Math.min(1, Number(fit)) : 0;
+    if (!f || ZOOMS.some((z) => Math.abs(z - f) < 1e-3)) return [...ZOOMS];
+    return [...ZOOMS, f].sort((a, b) => a - b);
+  }
+  /* The zoom one step in (dir > 0) or out from `scale` among zoomLevels(fit), no further than the first or last. */
+  function zoomStep(scale, dir, fit) {
+    const levels = zoomLevels(fit);
     const s = Number(scale) > 0 ? Number(scale) : 1;
-    if (dir > 0) return ZOOMS.find((z) => z > s + 1e-3) || ZOOMS[ZOOMS.length - 1];
-    return [...ZOOMS].reverse().find((z) => z < s - 1e-3) || ZOOMS[0];
+    if (dir > 0) return levels.find((z) => z > s + 1e-3) || levels[levels.length - 1];
+    return [...levels].reverse().find((z) => z < s - 1e-3) || levels[0];
   }
   /* The name a downloaded image is saved under: its file's name from the path or file: URL the reply gave, else
      image.<type> from its data: URL. */
@@ -1277,7 +1284,7 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
     thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, partCut, takesSuggestion, focusArg, turnMessage };
 }));
 
@@ -5052,10 +5059,10 @@
     const count = el('span', 'iv-count');
     caption.append(alt, count);
     const zoom = el('div', 'iv-zoom iv-ctl');
-    const out = ivButton('iv-out', 'zoom-out', 'Zoom out', () => zoomImage(-1));
+    const out = ivButton('iv-out', 'zoom-out', 'Zoom out image', () => zoomImage(-1));
     const pct = el('span', 'iv-pct');
     pct.title = 'Zoom (0 fits the image to the panel)';
-    const inn = ivButton('iv-in', 'zoom-in', 'Zoom in', () => zoomImage(1));
+    const inn = ivButton('iv-in', 'zoom-in', 'Zoom in image', () => zoomImage(1));
     zoom.append(out, pct, inn);
     zoom.addEventListener('click', (e) => e.stopPropagation());
     foot.append(caption, zoom);
@@ -5063,7 +5070,7 @@
     box.addEventListener('click', (e) => { e.stopPropagation(); closeImage(); });
     shown.addEventListener('load', () => paintZoom());
     document.body.append(box);
-    imageView = { box, stage, shown, alt, count, pct, prev, next, download, list: [], at: 0, scale: 0 };
+    imageView = { box, stage, shown, alt, count, pct, prev, next, download, out, inn, list: [], at: 0, scale: 0, fit: 0 };
     if (CM) CM.dressViewer(imageView, closeImage);
   }
   function openImage(img) {
@@ -5082,6 +5089,7 @@
     const img = list[i];
     imageView.at = i;
     imageView.scale = 0;
+    imageView.fit = 0;
     imageView.shown.src = img.currentSrc || img.src;
     imageView.shown.alt = img.alt || '';
     imageView.box.setAttribute('aria-label', img.alt || 'Image');
@@ -5096,7 +5104,8 @@
     paintZoom();
   }
   /* 0 is fitted to the panel; any other scale draws the image at that many times its own size, scrolling past the
-     panel's edges. */
+     panel's edges. The scale that fits it is kept for the zoom's steps, and - and + are disabled at its first and
+     last, as on Codex's own page. */
   function paintZoom() {
     if (!imageView) return;
     const img = imageView.shown;
@@ -5107,12 +5116,16 @@
     img.style.width = s > 0 && w ? `${Math.round(w * s)}px` : '';
     img.style.height = s > 0 && h ? `${Math.round(h * s)}px` : '';
     const now = s > 0 ? s : (w ? img.clientWidth / w : 0);
+    if (!(s > 0) && now > 0) imageView.fit = now;
     put(imageView.pct, now > 0 ? `${Math.round(now * 100)}%` : '');
+    const levels = P.zoomLevels(imageView.fit);
+    imageView.out.disabled = now > 0 && now <= levels[0] + 1e-3;
+    imageView.inn.disabled = now > 0 && now >= levels[levels.length - 1] - 1e-3;
   }
   function zoomImage(dir) {
     if (!imageView || !imageView.shown.naturalWidth) return;
     if (dir === 0) imageView.scale = 0;
-    else imageView.scale = P.zoomStep(imageView.scale > 0 ? imageView.scale : imageView.shown.clientWidth / imageView.shown.naturalWidth, dir);
+    else imageView.scale = P.zoomStep(imageView.scale > 0 ? imageView.scale : imageView.shown.clientWidth / imageView.shown.naturalWidth, dir, imageView.fit);
     paintZoom();
   }
   function saveShownImage() {
