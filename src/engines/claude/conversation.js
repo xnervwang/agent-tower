@@ -1021,6 +1021,7 @@ function createConversation(opts) {
       /* The editor's tools and any other MCP server of the engine's own (protocol.js serveMcp), which initialize names. */
       if (typeof opts.mcpServers === 'function') { try { proto.serveMcp(opts.mcpServers() || {}); } catch (_) { /* started without them */ } }
       proto.request('initialize', { hooks: null, ...(trust && trust.workspaceTrust ? { workspaceTrust: trust.workspaceTrust } : {}),
+        ...suggestionFields(),
         ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
         info = r || {};
         if (Array.isArray(info.commands)) emit({ type: 'commands', commands: commandsOf(info.commands) });
@@ -1689,6 +1690,106 @@ function createConversation(opts) {
   conv.usage = () => (proto && !proto.closed
     ? proto.request('get_usage', { skip_behaviors: true }, { timeout: 10000 }).catch(() => null)
     : Promise.resolve(null));
+
+  /*
+   * A side question (/btw), as Claude Code's own panel asks one: the model answers `question` about the conversation
+   * beside it, in no turn, so that a turn that runs goes on (the program's side_question request). `o.history` is the
+   * thread of side questions answered before, [{ question, response, fallbackNotice? }], which the model reads first.
+   * One is asked at a time: a newer one withdraws the one before, as aborting `o.signal` does, and so does the program
+   * not answering within SIDE_QUESTION_MS, the five minutes Claude Code's panel waits (`opts.sideQuestionMs` for
+   * checks). A program that does not run is started first, without a message. Resolves, never rejects, with
+   *   { response, synthetic, fallbackNotice? }   `response` the answer, null when the program gave none; `synthetic` true
+   *                                             when the program wrote it rather than the model (an error worded as a
+   *                                             reply); `fallbackNotice` what the program says when the model refused and
+   *                                             another model answered
+   *   { error, code }                            when none came: code 'superseded', 'cancelled' or 'timeout' for a
+   *                                             question withdrawn, 'empty' for no question, else what kept the program
+   *                                             from starting or answering ('elsewhere', 'closed', the program's own code,
+   *                                             or 'failed')
+   */
+  const SIDE_QUESTION_MS = 300000;
+  let sideAsking = null;
+  const sideStop = (message, code) => Object.assign(new Error(message), { code });
+  conv.sideQuestion = async (question, o = {}) => {
+    const q = typeof question === 'string' ? question.trim() : '';
+    if (!q) return { error: 'A side question cannot be empty.', code: 'empty' };
+    if (disposed) return { error: 'The conversation is closed.', code: 'closed' };
+    if (sideAsking) sideAsking.abort(sideStop('Side question superseded by a newer one', 'superseded'));
+    const ctl = new AbortController();
+    sideAsking = ctl;
+    const outer = o && o.signal && typeof o.signal.addEventListener === 'function' ? o.signal : null;
+    const onOuter = () => ctl.abort(sideStop('Side question cancelled', 'cancelled'));
+    if (outer) { if (outer.aborted) onOuter(); else outer.addEventListener('abort', onOuter, { once: true }); }
+    const timer = setTimeout(() => ctl.abort(sideStop('Side question timed out', 'timeout')), opts.sideQuestionMs > 0 ? opts.sideQuestionMs : SIDE_QUESTION_MS);
+    if (timer.unref) timer.unref();
+    const withdrawn = () => {
+      const r = ctl.signal.reason;
+      return { error: r && r.message ? r.message : 'Side question cancelled', code: r && r.code ? r.code : 'cancelled' };
+    };
+    const gone = new Promise((resolve) => { if (ctl.signal.aborted) resolve(); else ctl.signal.addEventListener('abort', resolve, { once: true }); });
+    const history = (o && Array.isArray(o.history) ? o.history : [])
+      .filter((h) => h && typeof h.question === 'string' && typeof h.response === 'string')
+      .map((h) => ({ question: h.question, response: h.response, ...(typeof h.fallbackNotice === 'string' && h.fallbackNotice ? { fallback_notice: h.fallbackNotice } : {}) }));
+    try {
+      if (!proto || proto.closed || proc === ending || starting) {
+        const started = conv.start();
+        started.catch(() => {});
+        try { await Promise.race([started, gone]); } catch (e) {
+          /* A start that waited for an earlier window's process says the conversation works meanwhile. */
+          if (!current && conv.status === 'working') setStatus('idle');
+          return ctl.signal.aborted ? withdrawn() : { error: e.message, code: e.code || 'notStarted' };
+        }
+      }
+      if (ctl.signal.aborted) return withdrawn();
+      if (!proto || proto.closed) return { error: 'Claude Code is not running.', code: 'closed' };
+      let r;
+      try {
+        r = await proto.request('side_question', { question: q, ...(history.length ? { history } : {}) }, { timeout: 0, signal: ctl.signal });
+      } catch (e) { return ctl.signal.aborted ? withdrawn() : { error: e.message, code: e.code || 'failed' }; }
+      const fb = r && r.refusal_fallback && typeof r.refusal_fallback.content === 'string' ? r.refusal_fallback.content : '';
+      return { response: r && typeof r.response === 'string' ? r.response : null, synthetic: !!(r && r.synthetic === true), ...(fb ? { fallbackNotice: fb } : {}) };
+    } finally {
+      clearTimeout(timer);
+      if (outer) outer.removeEventListener('abort', onOuter);
+      if (sideAsking === ctl) sideAsking = null;
+    }
+  };
+
+  /*
+   * Prompt suggestions, as Claude Code's own panel has them: a program started with them on (initialize
+   * promptSuggestions, from ctx.claudeSettings().promptSuggestions, on unless false) may send, after a turn, the message
+   * it expects the user to type next, a `promptSuggestion` event { suggestion } (mapper.js; '' takes one back).
+   * pauseSuggestions(true) has the program stop making them, as Claude Code's panel has it while the panel cannot be
+   * seen (set_prompt_suggestions_paused), and pauseSuggestions(false) has it go on; the setting turned off pauses them
+   * too, from the next call or start. The state is kept for the next process, which is told it as it starts, and a
+   * process is told only what differs from what it was told last. A program that does not know the request refuses it,
+   * which changes nothing.
+   */
+  let suggestionsPaused = false;
+  /* The process last told whether suggestions pause, and what it was told; a process started with them on starts with
+     them going, one started with them off makes none, as if paused. */
+  let suggestionsTold = { to: null, paused: false };
+  const suggestionsOn = () => {
+    try { const s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; return !(s && s.promptSuggestions === false); } catch (_) { return true; }
+  };
+  const tellSuggestions = () => {
+    const p = proto;
+    if (!p || p.closed) return;
+    const paused = suggestionsPaused || !suggestionsOn();
+    const told = suggestionsTold.to === p ? suggestionsTold.paused : false;
+    suggestionsTold = { to: p, paused };
+    if (told === paused) return;
+    p.request('set_prompt_suggestions_paused', { paused }, { timeout: 10000 }).catch(() => {});
+  };
+  /* The initialize field of the process starting; once the request is written, the process is told when suggestions
+     pause. */
+  const suggestionFields = () => {
+    const on = suggestionsOn();
+    suggestionsTold = { to: proto, paused: !on };
+    Promise.resolve().then(tellSuggestions);
+    return { promptSuggestions: on };
+  };
+  conv.pauseSuggestions = (paused) => { suggestionsPaused = paused === true; tellSuggestions(); };
 
   /*
    * Moves tool call `toolId`, a command or a subagent running in the foreground, to the background, as Claude Code's
