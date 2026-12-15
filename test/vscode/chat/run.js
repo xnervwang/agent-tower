@@ -2432,8 +2432,22 @@ async function main() {
             /* A drive path in a link reaches the page with forward slashes (driveSlashes in chat/media/composer.js). */
             const shownSquare = process.platform === 'win32' ? square.replace(/\\/g, '/') : square;
             check(!!off && /red square/.test(off) && off.includes(shownSquare), 'with agentTower.chat.replyImages off the image shows as its words and its path', { off });
+            /* The reply's time and figures come first on its first line of words: a box in the image's place starts under
+               them, and a paragraph's second line starts at the edge of the reply again. */
+            const placed = await chat.evaluate(() => {
+              const at = (e) => e.getBoundingClientRect();
+              const r = [...document.querySelectorAll('#log .msg.reply')].pop();
+              const box = r && r.querySelector('.image-missing.image-off');
+              const meta = r && r.querySelector(':scope > .meta');
+              const lines = (p) => { const g = document.createRange(); g.selectNodeContents(p); const tops = []; for (const q of g.getClientRects()) { const t = Math.round(q.top); const x = tops.find((y) => Math.abs(y.top - t) < 3); if (x) x.left = Math.min(x.left, q.left); else tops.push({ top: t, left: q.left }); } return tops; };
+              const wrapped = [...document.querySelectorAll('#log .msg.reply > .md > p:first-child')].filter((p) => !p.querySelector('img, .image-missing')).map((p) => ({ p, l: lines(p) })).filter((x) => x.l.length > 1);
+              return box && meta ? { boxTop: Math.round(at(box).top), metaBottom: Math.round(at(meta).bottom), textLeft: Math.round(at(box.querySelector('.image-note-text')).left), pathLeft: Math.round(at(box.querySelector('.image-note-path')).left),
+                seconds: wrapped.map((x) => Math.round(x.l[1].left - at(x.p.parentElement).left)) } : null;
+            });
+            check(!!placed && placed.boxTop >= placed.metaBottom - 1 && placed.textLeft === placed.pathLeft && placed.seconds.every((d) => Math.abs(d) <= 1),
+              "the box in the image's place starts under the reply's time line, its two lines at one left edge, and a wrapped first paragraph's second line starts at the reply's edge", placed);
             await shot('18c-reply-image-off', { features: ['images in replies'],
-              expect: 'The last reply shows, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed.',
+              expect: 'The last reply shows, under its time line, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed, the two lines starting at one left edge.',
               part: '#workbench\\.parts\\.editor' });
             await setting('agentTower.chat.replyImages', undefined);
             const back = await until(() => chat.evaluate(() => {

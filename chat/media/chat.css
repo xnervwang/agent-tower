@@ -6371,8 +6371,9 @@ body:not([data-agent="Codex"]) .tl[data-steps="last"]::after {
   height: 15px;
 }
 /* A reply's words start at the column's edge, with no dot. Its time, and on the turn's last reply the turn's figures,
-   come first on its first line of words, as Claude Code Plus writes them; anything but a paragraph or a heading starts
-   under them. Copy and Bookmark go under the turn's last reply. */
+   come first on its first line of words, as Claude Code Plus writes them, one line high so that the second line of
+   words starts at the edge again; anything but a paragraph or a heading of words starts under them. Copy and Bookmark
+   go under the turn's last reply. */
 body:not([data-agent="Codex"]) .msg.reply.tl {
   padding: 10px 0 8px;
 }
@@ -6386,6 +6387,7 @@ body:not([data-agent="Codex"]) .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h
 body:not([data-agent="Codex"]) .msg.reply.tl > .meta {
   float: left;
   display: block;
+  height: 19.5px;
   margin: var(--meta-drop, 0px) 6px 0 0;
   line-height: 19.5px;
 }
@@ -6399,7 +6401,8 @@ body:not([data-agent="Codex"]) .msg.reply.tl:has(> .md > h2:first-child) {
 body:not([data-agent="Codex"]) .msg.reply.tl:has(> .md > h3:first-child) {
   --meta-drop: 0.1em;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl > .md > :first-child:not(p, h1, h2, h3, h4, h5, h6) {
+body:not([data-agent="Codex"]) .msg.reply.tl > .md > :first-child:not(p, h1, h2, h3, h4, h5, h6),
+body:not([data-agent="Codex"]) .msg.reply.tl > .md > p:first-child:has(> img, > .image-missing) {
   clear: left;
 }
 body:not([data-agent="Codex"]) .msg.reply.tl > .reply-acts {
@@ -6410,6 +6413,7 @@ body:not([data-agent="Codex"]) .msg.reply.tl > .reply-acts {
 @container (max-width: 600px) {
   body:not([data-agent="Codex"]) .msg.reply.tl > .meta {
     float: none;
+    height: auto;
     margin: 0;
   }
 }
