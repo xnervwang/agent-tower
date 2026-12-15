@@ -43,4 +43,13 @@ function archiveWords(r, title) {
   return { error: !!(r && r.outcome === 'failed'), text: `Not archived: ${why}.` };
 }
 
-module.exports = { canArchive, archiveHere, archiveWords };
+/* Codex's panel asks before it archives a chat, and asks to stop it first while a turn of it runs: that question for a
+   Codex conversation, { question, detail, button }, or null for another agent's, which is archived at once. */
+function archiveQuestion(engine, running) {
+  if (engine !== 'codex') return null;
+  return running
+    ? { question: 'Stop and archive this chat?', detail: 'Archiving will stop any ongoing work. You can find it later in your archived chats.', button: 'Stop and archive' }
+    : { question: 'Archive chat?', detail: 'You can find it later in your archived chats.', button: 'Archive' };
+}
+
+module.exports = { canArchive, archiveHere, archiveWords, archiveQuestion };

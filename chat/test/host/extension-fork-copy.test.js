@@ -160,3 +160,14 @@ test('a copy warns of what it could not copy, takes the bookmarks over, and a re
     'and its page takes the bookmark of the reply it kept');
   extension.deactivate();
 });
+
+test('a Codex conversation\'s copy says Branching chat… while it is made and Failed to branch chat when it fails, as Codex\'s panel', () => {
+  const { forkWords } = require('../../src/host/fork-words');
+  assert.deepStrictEqual(forkWords('codex'), { during: 'Branching chat…', failed: 'Failed to branch chat' });
+  assert.deepStrictEqual(forkWords('claude'), { during: '', failed: 'The conversation could not be forked' }, 'the others keep their words');
+  assert.deepStrictEqual(forkWords('opencode'), { during: '', failed: 'The conversation could not be forked' });
+  const index = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
+  assert.match(index, /const words = require\('\.\/src\/host\/fork-words'\)\.forkWords\(backend\.engineOf\(id\)\);/);
+  assert.match(index, /vscode\.window\.withProgress\(\{ location: vscode\.ProgressLocation\.Notification, title: words\.during \}, \(\) => quiet\)/, 'shown while the copy is made');
+  assert.match(index, /fail\(words\.failed, e\);/);
+});

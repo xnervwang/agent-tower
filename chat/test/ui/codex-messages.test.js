@@ -783,3 +783,27 @@ test('a Codex link to another conversation is underlined only on hover, with the
   cm.fileLinks(md);
   assert.deepEqual([conv.getAttribute('title'), conv.dataset.tip], [null, 'Import bank statements · Codex · 2 hours ago']);
 });
+
+
+test('on Codex\'s page a path in a reply\'s words and a name taken for an address stay text, as Codex\'s page leaves them', () => {
+  const fn = PAGE.slice(PAGE.indexOf('  function linkFiles(target) {'), PAGE.indexOf('  /* The file of a read, edit or write row;'));
+  assert.ok(fn.length > 0);
+  assert.match(fn, /if \(CM\) \{ if \(!\/\^www\\\.\/i\.test\(text\)\) a\.replaceWith\(document\.createTextNode\(text\)\); continue; \}/,
+    'http://README.md, made of README.md, goes back to its words; www. addresses stay links');
+  assert.ok(fn.indexOf('if (CM) return;') > 0 && fn.indexOf('if (CM) return;') < fn.indexOf('document.createTreeWalker('), 'no path in the words is linked');
+});
+
+test('on Codex\'s page Edit, Fork and Rewind sit under your message, clear of its time over it', () => {
+  const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  assert.match(CSS, /\.user-actions \{\n\s+position: absolute;\n\s+top: -10px;\n\s+right: 8px;/, 'over the message on the other pages');
+  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user > \.user-actions \{\n\s+top: calc\(100% - 2px\);\n\}/);
+  assert.match(CSS, /\.msg\.user \{\n\s+position: relative;\n\s+margin: 18px 0 14px;/, 'in the room under the message');
+});
+
+test('on Codex\'s page an image in the message box opens in the page\'s viewer, and its × still removes it', () => {
+  const at = PAGE.indexOf("  attachEl.addEventListener('click', (e) => {");
+  const fn = PAGE.slice(at, PAGE.indexOf('\n  });\n', at));
+  assert.match(fn, /const pic = !x && AGENT === 'Codex' && e\.target\.closest\('\.att-image'\) \? e\.target\.closest\('\.att-image'\)\.querySelector\('img'\) : null;/);
+  assert.match(fn, /if \(pic && pic\.getAttribute\('src'\)\) \{ e\.preventDefault\(\); openImage\(pic\); return; \}\n\s+if \(!x\) return;/);
+  assert.match(PAGE, /const chip = el\('span', 'att-chip att-image'\);/, 'the chip it looks in');
+});

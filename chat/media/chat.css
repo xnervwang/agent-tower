@@ -778,6 +778,50 @@ body.vscode-high-contrast .md pre {
   border: 1px solid var(--rule);
   padding: 2px 8px;
 }
+/* A reply's table on Codex's page (chat.js wrapTables): Copy table at its top right, the table scrolling sideways under
+   it, faded at a side that has more. */
+.md-table {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 8px;
+}
+.md-table > .table-copy {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-bottom: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
+}
+.md-table > .table-copy:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.md-table > .table-scroll {
+  overflow-x: auto;
+  outline: none;
+}
+.md-table > .table-scroll:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+.md-table > .table-scroll table {
+  margin: 0;
+}
+.md-table > .table-scroll.more-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+.md-table > .table-scroll.more-left {
+  mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent);
+}
+.md-table > .table-scroll.more-left.more-right {
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
 .md hr {
   border: none;
   border-top: 1px solid var(--rule);
@@ -859,6 +903,20 @@ body.vscode-high-contrast .md pre {
   display: flex;
   gap: 4px;
   margin-top: 8px;
+}
+/* On Codex's page they show while the pointer or the focus is on the reply or a menu of theirs is open, as on Codex's
+   page, and always where nothing can hover. */
+body[data-agent="Codex"] .msg.reply > .reply-acts {
+  opacity: 0;
+}
+body[data-agent="Codex"] .msg.reply:is(:hover, :focus-within) > .reply-acts,
+body[data-agent="Codex"] .msg.reply > .reply-acts:has([aria-haspopup="menu"][aria-expanded="true"]) {
+  opacity: 1;
+}
+@media (hover: none) {
+  body[data-agent="Codex"] .msg.reply > .reply-acts {
+    opacity: 1;
+  }
 }
 .reply-act {
   display: inline-flex;
@@ -2265,7 +2323,7 @@ body.cx-tl #log .permission.settled {
   gap: 8px;
   width: 100%;
   padding: 0 12px;
-  line-height: 24px;
+  line-height: 36px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -2288,8 +2346,11 @@ body.cx-tl #log .permission.settled {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: var(--small);
-  color: var(--muted);
+  color: var(--vscode-descriptionForeground, var(--muted));
+}
+/* The folder runs into the name, with no room between them. */
+.changes-dir + .changes-name {
+  margin-left: -8px;
 }
 .changes-n {
   margin-left: auto;
@@ -2297,7 +2358,10 @@ body.cx-tl #log .permission.settled {
   font-size: var(--small);
 }
 .changes-more {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
   margin: 0 auto 8px;
   padding: 0 8px;
   line-height: 24px;
@@ -2784,11 +2848,16 @@ button.iv-ctl:disabled {
 
 /* ---------- the rail on the right edge and the list of your messages ---------- */
 
-/* In the middle of the log above the bottom bar's contents, so that it never reaches the message box. */
+/* In the middle of the log above the message box (--box-h, chat.js floatH), as Codex Plus centres its own: a plan or
+   goal bar over the box moves it only when it would come within 4px of the bar, and then no higher than 4px under the
+   log's top, so it never reaches the box or goes over the page's header. Its height is that of its four 26px buttons
+   and its 62px handle. */
 #rail {
+  --rail-h: 166px;
   position: absolute;
   right: 0;
-  top: calc((100% - var(--float-h, var(--fade)) + var(--fade)) / 2);
+  top: max(calc(var(--rail-h) / 2 + 4px), min(calc((100% - var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)))) / 2),
+    calc(100% - var(--float-h, var(--fade)) + var(--fade) - 4px - var(--rail-h) / 2)));
   transform: translateY(-50%);
   z-index: 6;
   display: flex;
@@ -2846,6 +2915,10 @@ body.vscode-light .rail-btn {
   border: 1px solid var(--rule);
   border-radius: 6px;
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+}
+/* On Codex's page the list leaves 12px on its left in a narrow panel, as Codex Plus's does, the rail on its right. */
+body[data-agent="Codex"] #outline {
+  width: min(280px, calc(100% - 48px));
 }
 .outline-filter {
   margin: 0 8px 6px;
@@ -5208,6 +5281,11 @@ body.outline-open .user-actions {
   right: auto;
   left: 8px;
 }
+/* On Codex's page, whose message has its time over it at the right, they sit under the message, in the room before
+   the next row, as Codex's page has its own. */
+body[data-agent="Codex"] .msg.user > .user-actions {
+  top: calc(100% - 2px);
+}
 /* Edit message's box in place of the message (chat.js openEdit): its words, then Cancel and Send. */
 .edit-box {
   display: flex;
@@ -5647,6 +5725,41 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 #toBottom:hover {
   background: var(--vscode-list-hoverBackground);
 }
+/* On Codex's page it is Codex's: a 32px round button over the middle of the log, 24px above the bottom bar, coming in
+   over 120ms; while a turn runs a 40px pill of three dots, the arrow back under the pointer. */
+body[data-agent="Codex"] #toBottom {
+  right: auto;
+  left: 50%;
+  bottom: calc(var(--float-h, 0px) - var(--fade, 0px) + 24px);
+  width: 32px;
+  height: 32px;
+  transform: translateX(-50%);
+  animation: to-bottom-in 120ms ease-out;
+}
+@keyframes to-bottom-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+#toBottom .tb-dots {
+  display: none;
+  gap: 3px;
+}
+#toBottom .tb-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom {
+  width: 40px;
+  border-radius: 16px;
+}
+body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom:not(:hover) .tb-dots {
+  display: inline-flex;
+}
+body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom:not(:hover) > .codicon {
+  display: none;
+}
 /* The channel picker, hidden when the agent has only one channel. */
 .mode-pick.channel-pick:has(#channel[hidden]) {
   display: none;
@@ -5772,6 +5885,19 @@ body.vscode-high-contrast-light[data-agent="Codex"] .msg.user .bubble > .wake-ba
   border-color: var(--vscode-contrastBorder);
   background: transparent;
   color: var(--vscode-foreground);
+}
+/* A plan Codex still writes is headed Writing plan in the shimmer of Codex's live line (codex-timeline.css cx-shimmer),
+   its own colour giving way to that light. */
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) .plan-card .plan-title.cx-shimmer {
+    color: transparent;
+  }
+}
+/* Review mode under a message, as Codex's page writes it there: small words in the description colour, no box. */
+.wake-badge.review-badge {
+  padding: 0;
+  border: none;
+  color: var(--vscode-descriptionForeground, var(--muted));
 }
 /* The explanation Codex gives with a plan update, under its list. */
 .todo-note {
@@ -5943,8 +6069,11 @@ body[data-off~="timestamps"] .day-line {
   display: none;
 }
 
-/* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto). */
-body[data-off~="turnFigures"] .figures,
+/* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto).
+   On Codex's page the turn's time over a reply that has no Worked for line (codex-timeline.js cx-own-dur) is
+   replyDuration's alone, as Codex Plus has it, so turnFigures leaves it there. */
+body[data-off~="turnFigures"] .figures:not(.cx-own-dur),
+body.cx-tl[data-off~="turnFigures"] .figures.cx-own-dur > :not(.dur),
 body[data-off~="turnFigures"] .figures-row,
 body[data-off~="turnFigures"] .call-figures,
 body[data-off~="replyDuration"] .figures .dur,
@@ -6988,3 +7117,55 @@ body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
   border-radius: 6px;
   color: var(--vscode-descriptionForeground);
 }
+
+/* Codex's page's notifications (chat.js toast): at the top of the page, in the middle, at most three, 8px apart. */
+.cx-toasts {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 16px));
+  transform: translateX(-50%);
+  pointer-events: none;
+  outline: none;
+}
+.cx-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--page-bg));
+  color: var(--vscode-foreground);
+  box-shadow: 0 4px 12px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+  pointer-events: auto;
+  animation: to-bottom-in 120ms ease-out;
+}
+.cx-toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cx-toast-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
+}
+.cx-toast-close:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+/* The hover of a row of the rail's list on Codex's page (chat.js): its message on as many lines as it takes. */
+.rail-tip .cx-tip-main { white-space: pre-wrap; overflow-wrap: anywhere; }

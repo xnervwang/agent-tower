@@ -121,7 +121,8 @@ test('each figure after the duration is a part of its own, and one whose setting
   const item = { text: '9s · ctx 4% · cost $0.19 · claude-opus-5-5 medium', durationMs: 9000 };
   P.figuresInto(el, item);
   assert.deepEqual(el.children.filter((c) => c.className).map((c) => [c.className, c.textContent]),
-    [['dur', '9s'], ['dur-sep', ' · '], ['fig contextShare', 'ctx 4%'], ['fig cost', 'cost $0.19'], ['fig modelName', 'claude-opus-5-5 medium']]);
+    [['dur', '9s'], ['dur-sep', ' · '], ['fig contextShare', 'ctx 4%'], ['fig-sep', ' · '], ['fig cost', 'cost $0.19'], ['fig-sep', ' · '], ['fig modelName', 'claude-opus-5-5 medium']],
+    'the separators are elements too, so that a page can hide every part but the duration');
   P.figuresInto(el, item, ['cost']);
   assert.equal(el.textContent, '9s · ctx 4% · claude-opus-5-5 medium');
   P.figuresInto(el, item, ['contextShare', 'modelName']);
@@ -135,6 +136,23 @@ test('each figure after the duration is a part of its own, and one whose setting
   assert.match(PAGE, /for \(const e of nodes\.values\(\)\) if \(e\.item && e\.item\.kind === 'figures' && e\.el\) P\.figuresInto\(e\.el, e\.item, partsOff\(\)\);/,
     'and drawn again when the settings change');
   assert.match(PAGE, /if \(partsOff\(\)\.includes\('viewFilter'\) && subView !== 'all'\) \{ setSubView\('all'\);/, 'with the filter off every row shows');
+});
+
+test('a turn whose figures say they begin with its duration has it drawn as the duration, under a second too', () => {
+  const el = fakeEl(doc);
+  P.figuresInto(el, { text: '0s · ctx 4% · gpt-6.1-sol high', durationMs: 400, showsDuration: true });
+  assert.deepEqual(el.children.filter((c) => c.className).map((c) => [c.className, c.textContent]).slice(0, 2), [['dur', '0s'], ['dur-sep', ' · ']]);
+  P.figuresInto(el, { text: 'ctx 4% · gpt-6.1-sol high', durationMs: 2000, showsDuration: false });
+  assert.equal(el.children[0].className, 'fig contextShare', 'figures that say they have none have none');
+  P.figuresInto(el, { text: '3s · ctx 4%', durationMs: 3000 });
+  assert.equal(el.children[0].className, 'dur', 'figures from before the field: a second or more');
+});
+
+test('on Codex\'s page agentTower.chat.turnFigures leaves the turn\'s own time over a reply, and its figures have no hover', () => {
+  assert.ok(CSS.includes('body[data-off~="turnFigures"] .figures:not(.cx-own-dur),'), 'a Codex turn without Worked for keeps its figures\' line');
+  assert.ok(CSS.includes('body.cx-tl[data-off~="turnFigures"] .figures.cx-own-dur > :not(.dur),'), 'with only its time on it');
+  assert.ok(CSS.includes('body[data-off~="replyDuration"] .figures .dur,'), 'which replyDuration still hides');
+  assert.match(PAGE, /entry\.el\.title = AGENT === 'Codex' \? '' : parts\.join\('\\n'\);/);
 });
 
 test('the chimes follow agentTower.chat.chime where it is set, and the note button sets it', () => {

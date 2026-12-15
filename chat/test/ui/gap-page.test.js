@@ -68,7 +68,8 @@ test('the page loads highlight.js before its own script, and colours its classes
   const { panel, chat } = setup();
   try {
     assert.match(panel.webview.html, /cdn-assets\/highlight\.min\.js"><\/script>\n<script src="[^"]*media\/kit\.js/);
-    assert.match(PAGE, /window\.markdownit\(\{ html: false, linkify: true, breaks: true, highlight: codeHtml \}\)/);
+    assert.match(PAGE, /window\.markdownit\(\{ html: false, linkify: true, breaks: document\.body\.dataset\.agent !== 'Codex', highlight: codeHtml \}\)/,
+      'a single line break is a line break, except on Codex\'s page');
     for (const [cls, v] of [['keyword', 'debugTokenExpression-boolean'], ['string', 'debugTokenExpression-string'], ['number', 'debugTokenExpression-number'],
       ['title', 'symbolIcon-functionForeground'], ['type', 'symbolIcon-classForeground'], ['variable', 'symbolIcon-variableForeground'], ['comment', 'charts-green']]) {
       assert.match(CSS, new RegExp(`\\.hljs-${cls}\\b[^{]*\\{[^}]*--vscode-${v}`), cls);
@@ -545,7 +546,7 @@ test('in a light theme the times are lighter; an open request has a paler frame;
   assert.match(CSS, /\n\.permission:not\(\.settled\), \.question:not\(\.settled\) \{\s*border-color: color-mix\(/);
   assert.match(CSS, /#log \{\s*scrollbar-color: auto;/, "VS Code's scrollbar-color would turn the log's own thin bar off");
   assert.match(CSS, /\.tool\.state-running \.tool-state \{\s*color: var\(--vscode-foreground\);/);
-  assert.match(CSS, /#rail \{\s*position: absolute;\s*right: 0;/, 'the rail touches the right edge, as Claude Code Plus draws it');
+  assert.match(CSS, /#rail \{\s*--rail-h: 166px;\s*position: absolute;\s*right: 0;/, 'the rail touches the right edge, as Claude Code Plus draws it');
   assert.match(CSS, /\.rail-btn \{[^}]*border-right: none;\s*border-radius: 3px 0 0 3px;/, 'each button is flat on the edge side');
   assert.match(CSS, /container-type: inline-size;/);
   assert.match(CSS, /@container \(max-width: 600px\) \{\s*\.tl > \.meta, \.msg\.user \.meta \{\s*float: none;\s*display: block;/, 'in a narrow log the time takes a line of its own');
@@ -701,4 +702,74 @@ test("a permission request carries the change its card can show: the whole file'
     'without texts, the call\'s own change and no View diff');
   const shell = ask({ name: 'Bash', input: { command: 'ls' } }, { kind: 'command', tool: 'Bash', command: 'ls' });
   assert.equal('change' in shell.perm, false);
+});
+
+test('a jump keeps its row where it put it for about a second, until the user scrolls, as Codex Plus and Claude Code Plus do', () => {
+  const from = PAGE.indexOf('  const LAND_MS = 80, LAND_TRIES = 14, LAND_SLACK = 6;');
+  const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function holdAt(el) {')) + 4;
+  assert.ok(from > 0 && to > from, 'the page has the hold');
+  assert.match(PAGE, /scrollLogTo\(entry\.el, false\);\n\s+holdAt\(entry\.el\);/, 'jumpTo holds the row it jumped to');
+  const make = () => {
+    let now = 0; const timers = [];
+    const setTimeout = (fn, ms) => { timers.push({ fn, at: now + ms, id: timers.length + 1 }); return timers.length; };
+    const clearTimeout = (id) => { const t = timers.find((x) => x.id === id); if (t) t.fn = null; };
+    const run = (ms) => { const end = now + ms; for (;;) { const t = timers.filter((x) => x.fn && x.at <= end).sort((a, b) => a.at - b.at)[0]; if (!t) break; now = t.at; const f = t.fn; t.fn = null; f(); } now = end; };
+    const on = {};
+    const log = { getBoundingClientRect: () => ({ top: 100 }), addEventListener: (k, f) => { on[k] = f; }, removeEventListener: (k) => { delete on[k]; } };
+    const keys = {};
+    const document = { addEventListener: (k, f) => { keys[k] = f; }, removeEventListener: (k) => { delete keys[k]; } };
+    const el = { top: 108, isConnected: true, getBoundingClientRect() { return { top: this.top }; } };
+    let jumps = 0;
+    const scrollLogTo = (e) => { jumps++; e.top = 108; };
+    const holdAt = new Function('log', 'scrollLogTo', 'document', 'setTimeout', 'clearTimeout', `${PAGE.slice(from, to)}\nreturn holdAt;`)(log, scrollLogTo, document, setTimeout, clearTimeout);
+    return { holdAt, run, el, on, keys, jumps: () => jumps };
+  };
+  const a = make();
+  a.holdAt(a.el);
+  a.run(150);
+  a.el.top = 158;
+  a.run(100);
+  assert.equal(a.el.top, 108, 'pushed 50px away within the hold, it is put back');
+  assert.equal(a.jumps(), 1);
+  a.run(2000);
+  assert.ok(!a.on.wheel && !a.keys.keydown, 'once it has stayed, the hold ends');
+  a.el.top = 300;
+  a.run(500);
+  assert.equal(a.el.top, 300, 'and nothing moves it after');
+  const b = make();
+  b.holdAt(b.el);
+  b.run(10);
+  assert.equal(typeof b.keys.keydown, 'function', 'keys end it from the next tick');
+  b.on.wheel();
+  b.el.top = 158;
+  b.run(500);
+  assert.deepEqual([b.el.top, b.jumps()], [158, 0], 'the user\'s wheel ends it');
+});
+
+test('on Codex\'s page only a reply links the conversations it names, and only once it is written, as Codex Plus links them', () => {
+  assert.match(PAGE, /if \(convLinksHere\) linkConversations\(target\);/, 'renderMarkdown links only where it is told to');
+  assert.match(PAGE, /let convLinksHere = AGENT !== 'Codex';/, 'outside a drawn entry (a plan to approve) not on Codex\'s page; on the others as before');
+  const draw = PAGE.slice(PAGE.indexOf('  function drawEntry(e) {'), PAGE.indexOf('  function scheduleRender(entry) {'));
+  assert.match(draw, /convLinksHere = AGENT !== 'Codex' \|\| \(!!e\.item && e\.item\.kind === 'text' && !writing\);/, 'a reasoning, plan or summary row links nothing there, nor a reply being written');
+  assert.match(draw, /if \(AGENT === 'Codex' && e\.item && e\.item\.kind === 'text' && writing\) unlinked\.add\(e\); else unlinked\.delete\(e\);/);
+  assert.match(draw, /for \(const u of unlinked\) if \(u !== e && !streaming\(u\)\) \{ unlinked\.delete\(u\); scheduleRender\(u\); \}/, 'drawn again once the next entry comes');
+  assert.match(PAGE, /function turnEnded\(\) \{[\s\S]{0,200}for \(const e of unlinked\) scheduleRender\(e\);/, 'or once the turn ends');
+});
+
+test('on Codex\'s page a reply\'s single line break joins its lines in one paragraph, as Codex\'s renderer reads it', () => {
+  let markdownit;
+  try { markdownit = require('markdown-it'); } catch (_) { return; }
+  const html = (agent) => markdownit({ html: false, linkify: true, breaks: agent !== 'Codex' }).render('a\nb');
+  assert.equal(html('Codex'), '<p>a\nb</p>\n', 'no <br> there');
+  assert.equal(html('Claude Code'), '<p>a<br>\nb</p>\n', 'the other pages keep their line breaks');
+});
+
+test('on Codex\'s page a note goes to a region named Notifications alt+T at the top, three at most, which Alt+T focuses', () => {
+  assert.match(PAGE, /function showNote\(text\) \{\n\s+if \(AGENT === 'Codex'\) \{ if \(text\) toast\(text\); return; \}/, 'the other pages keep their line over the box');
+  const fn = PAGE.slice(PAGE.indexOf('  function toast(text) {'), PAGE.indexOf('\n  }\n', PAGE.indexOf('  function toast(text) {')));
+  assert.match(PAGE, /const TOASTS_MAX = 3, TOAST_MS = 4000;/);
+  assert.match(fn, /toasts\.setAttribute\('role', 'region'\);\n\s+toasts\.setAttribute\('aria-label', 'Notifications alt\+T'\);/);
+  assert.match(fn, /if \(!e\.altKey \|\| e\.ctrlKey \|\| e\.metaKey \|\| e\.shiftKey \|\| String\(e\.key\)\.toLowerCase\(\) !== 't' \|\| !toasts\.firstChild\) return;/);
+  assert.match(fn, /while \(toasts\.children\.length > TOASTS_MAX\) \{ clearTimeout\(toasts\.firstChild\._timer\); toasts\.firstChild\.remove\(\); \}/, 'the oldest goes past three');
+  assert.match(CSS, /\.cx-toasts \{[^}]*top: 8px;[^}]*left: 50%;[^}]*gap: 8px;/, 'at the top in the middle, 8px apart');
 });

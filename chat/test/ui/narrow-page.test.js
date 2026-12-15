@@ -31,3 +31,33 @@ test('the button back to the end is in the log\'s right margin, above the bottom
   assert.match(b, /width: 30px;/, 'narrower than the log\'s 35px right margin');
   assert.match(rule('#log'), /padding: 12px 35px /);
 });
+
+test('the rail stays where it is when a bar over the message box is far from it, and never goes over the page\'s top', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const r = css.slice(css.indexOf('#rail {'), css.indexOf('}', css.indexOf('#rail {')));
+  assert.match(r, /--rail-h: 166px;/);
+  const btn = css.slice(css.indexOf('.rail-btn {'), css.indexOf('}', css.indexOf('.rail-btn {')));
+  assert.match(btn, /height: 26px;/);
+  assert.match(css, /#navBtn \{\n\s+height: 62px;/, '--rail-h is four buttons and the handle');
+  /* The rule's top worked out for a #middle of `h` with a message box of `box`, a bottom bar of `float`, its fade 24px. */
+  const top = (h, box, float) => Math.max(166 / 2 + 4, Math.min((h - box) / 2, h - float + 24 - 4 - 166 / 2));
+  assert.match(r, /top: max\(calc\(var\(--rail-h\) \/ 2 \+ 4px\), min\(calc\(\(100% - var\(--box-h, calc\(var\(--float-h, var\(--fade\)\) - var\(--fade\)\)\)\) \/ 2\),\n\s+calc\(100% - var\(--float-h, var\(--fade\)\) \+ var\(--fade\) - 4px - var\(--rail-h\) \/ 2\)\)\);/);
+  assert.equal(top(800, 120, 144), top(800, 120, 144 + 32), 'a plan bar far below it does not move it');
+  const near = top(400, 120, 144 + 32);
+  assert.ok(near + 83 <= 400 - 144 - 32 + 24 - 4, 'one that would come near it moves it up to 4px over the bar');
+  assert.equal(top(200, 120, 176), 87, 'in a panel too short for both, it stays 4px under the log\'s top');
+});
+
+test('on Codex\'s page Scroll to bottom is Codex\'s: 32px over the middle of the log, 24px above the bottom bar, three dots while a turn runs', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const r = (sel) => { const i = css.indexOf(`${sel} {`); return i < 0 ? '' : css.slice(i, css.indexOf('}', i) + 1); };
+  const b = r('body[data-agent="Codex"] #toBottom');
+  for (const want of [/right: auto;/, /left: 50%;/, /bottom: calc\(var\(--float-h, 0px\) - var\(--fade, 0px\) \+ 24px\);/, /width: 32px;/, /height: 32px;/,
+    /transform: translateX\(-50%\);/, /animation: to-bottom-in 120ms ease-out;/]) assert.match(b, want);
+  assert.match(r('body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom'), /width: 40px;/, 'a pill while a turn runs');
+  assert.ok(css.includes('body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom:not(:hover) .tb-dots {'), 'its dots, the arrow under the pointer');
+  assert.match(page, /toBottom\.setAttribute\('aria-label', 'Scroll to bottom'\);/);
+  assert.match(page, /toBottom\.hidden = AGENT === 'Codex' \? log\.scrollHeight - log\.scrollTop - log\.clientHeight <= CX_TO_BOTTOM/, 'shown once the log is more than 112px from its end');
+  assert.match(page, /const CX_TO_BOTTOM = 112;/);
+});

@@ -133,7 +133,7 @@ test('the goal bar\'s Edit opens the page\'s Edit goal box with the objective, w
     assert.equal(ran, 0, 'not the host\'s input box');
     panel.fromPage({ type: 'setGoal', objective: 'Make every test pass, and lint', edit: true });
     await until(() => conv.calls.length);
-    assert.deepEqual(conv.calls, [['setGoal', { objective: 'Make every test pass, and lint', status: 'active' }]]);
+    assert.deepEqual(conv.calls, [['setGoal', { objective: 'Make every test pass, and lint', status: 'active', edit: true }]], 'told it is an edit');
     assert.deepEqual(asked, [], 'Edit goal changes the goal it opened on, with no question');
   } finally { chat.dispose(); }
   assert.match(PAGE, /box\.append\(el\('div', 'goal-edit-title', 'Edit goal'\), area, row\);/);

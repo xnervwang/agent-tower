@@ -23,7 +23,8 @@
  *                     Codex's own queue comes in `queue` events, { items: [{ id, text, attachments?, mine }], paused? },
  *                     which head().agentQueue carries as { items, paused } (paused true after the user interrupted),
  *                     or null while it is empty
- *   { type: 'ui.sending', text }   a message sent while a Claude Code conversation is idle, shown at once as a user row
+ *   { type: 'ui.sending', text }   a message sent while a Claude Code conversation is idle, or a Codex conversation's
+ *                     first, shown at once as a user row
  *                     with `sending` true, which the userMessage that brings it back takes the place of; the row of
  *                     one the turn ends without giving back stays, as it was sent
  *   { type: 'ui.unsent', text }   that message did not go after all (the page puts its words back in the box)
@@ -512,14 +513,23 @@ function contextPct(used, window) {
 }
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
-   without usage are left out; they would show as 0s and ctx 0%. */
+   without usage are left out; they would show as 0s and ctx 0%. A Codex turn that took any time at all says it, 0s
+   under a second, as Codex Plus writes it. */
+function showsDuration(f, engine) {
+  return !!f && (f.durationMs >= 1000 || (engine === 'codex' && f.durationMs > 0));
+}
+/* The model as a reply's figures name it: in a Codex conversation without the openai. in front, as Codex Plus writes
+   it, and shortModel()'s name otherwise. */
+function figureModel(id, engine) {
+  return engine === 'codex' ? String(id || '').replace(/^openai\./, '') : shortModel(id);
+}
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
    replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
    geography after it, then the effort level as the agent gives it and `fast` when the reply came in fast mode,
    "opus-5-5 medium fast". */
 function figuresText(f, engine) {
   const cc = engine === 'claude';
-  const parts = [f.durationMs >= 1000 ? fmtDuration(f.durationMs) : ''];
+  const parts = [showsDuration(f, engine) ? fmtDuration(f.durationMs) : ''];
   if (f.contextUsed > 0 && f.contextPct != null) parts.push(`ctx ${f.contextPct}%`);
   else if (f.contextUsed > 0) parts.push(`ctx ${fmtTokens(f.contextUsed)}`);
   if (f.costUsd != null) parts.push(`cost ${cc && f.costUsd > 0 && f.costUsd < 1 ? `$${f.costUsd.toFixed(3)}` : fmtCost(f.costUsd)}`);
@@ -541,7 +551,7 @@ function callFigures(s) {
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const facts = {
     durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, turn.contextWindow), costUsd: s.costKnown && own ? s.costUsd : null,
-    model: shortModel(turn.replyModel || turn.modelId), effort: turn.effort || '', fast: turn.fast === true,
+    model: figureModel(turn.replyModel || turn.modelId, s.engine), effort: turn.effort || '', fast: turn.fast === true,
   };
   const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
   return { callFigures: figuresText(waits ? { ...facts, contextUsed: 0 } : facts, s.engine), callFacts: waits ? facts : null };
@@ -952,13 +962,16 @@ function endTurn(s, ev, at) {
     turnCostUsd: turn.costKnown ? turn.costUsd : null,
     costUsd: s.costKnown && own ? s.costUsd : null,
     /* The model the reply came from, as Claude Code Plus names it, where the agent says; else the one the turn started with. */
-    model: shortModel(turn.replyModel || turn.modelId),
+    model: figureModel(turn.replyModel || turn.modelId, s.engine),
     modelId: turn.replyModel || turn.modelId,
     /* The effort the reply ran at, where the engine says (Claude Code's turnEnd `effort`); else the one the turn started with. */
     effort: (typeof ev.effort === 'string' && ev.effort.trim() ? oneLine(ev.effort.trim(), 40) : '') || turn.effort || '',
     ...(turn.fast === true ? { fast: true } : {}),
     reason: ev.reason || 'endTurn',
+    /* A failure Codex's page offers to resume (the error's `resumable`, which Codex's engine sets), for its Resume. */
+    ...(ev.reason === 'error' && ev.error && ev.error.resumable === true ? { resumable: true } : {}),
   };
+  figures.showsDuration = showsDuration(figures, s.engine);
   figures.text = figuresText(figures, s.engine);
   if (quietTurn(s, turn.id)) { figures.quiet = true; s = hushTurn(s, turn.id); }
   const hookRuns = hookRunsOf(ev.hookRuns);
@@ -2208,9 +2221,12 @@ function reduce(s, ev, now) {
 
     case 'ui.sending': {
       /* Claude Code gives a message back only once the model answers it, which a provider that fails puts off through
-         its retries: the page shows the message as it sends it, as the Claude Code panel does. */
+         its retries: the page shows the message as it sends it, as the Claude Code panel does. Codex's page shows a new
+         conversation's first message while it creates the chat, with Starting chat; a command (/...) is not shown, as
+         Codex gives it back in other words. */
       const text = String(ev.text || '');
-      if (s.engine !== 'claude' || !text.trim()) return s;
+      const codexFirst = s.engine === 'codex' && !/^\s*\//.test(text) && !s.items.some((i) => i.kind === 'user');
+      if ((s.engine !== 'claude' && !codexFirst) || !text.trim()) return s;
       const r = append({ ...s, lastAt: at }, { kind: 'user', turn: s.turn ? s.turn.id : null, at, text, sending: true });
       const sending = [...(s.sending || []), { id: r.id, text }];
       if (s.turn) return { ...r.s, sending, turnBy: 'user' };
@@ -2461,6 +2477,8 @@ module.exports = {
   fmtTokens,
   shortModel,
   figuresText,
+  showsDuration,
+  figureModel,
   summarizeInput,
   errorText,
   formFields,

@@ -1348,6 +1348,18 @@ function start(context, log, gate, channel, core) {
     }
     return staging;
   };
+  /* Whether conversation `id` of `engine` is to be archived now: a Codex one once the user says so (archiveQuestion),
+     its running turn stopped first; any other at once. */
+  const archiveAsked = async (id, engine) => {
+    const live = id ? manager.get(id) : null;
+    const running = !!live && (live.state === 'working' || live.state === 'waiting');
+    const asked = archiving.archiveQuestion(engine, running);
+    /* Without a conversation or a way to archive it, archiveHere() says why at once. */
+    if (!asked || !id || !archiving.canArchive(core)) return true;
+    if ((await showModal('warning', asked.question, asked.detail, asked.button)) !== asked.button) return false;
+    if (running) { try { if (typeof live.conversation.abort === 'function') await live.conversation.abort(); } catch (_) { /* already stopped */ } }
+    return true;
+  };
   /* A modal message of `kind` ('warning' or 'info'); resolves with the button picked, or undefined. */
   const showModal = (kind, message, detail, ...buttons) => {
     told.push(String(message));
@@ -1525,10 +1537,19 @@ function start(context, log, gate, channel, core) {
     /* As Claude Code's panel's /fork, a conversation with nothing in it yet, and one whose engine says a turn of it is
        still running (code 'busy'), are told so by a line in the conversation; other failures are errors. */
     if (nothingToFork(id)) { lineIn(id, NOTHING_TO_FORK); return null; }
+    /* Codex's panel says Branching chat… while the copy is made, and Failed to branch chat when that fails. */
+    const words = require('./src/host/fork-words').forkWords(backend.engineOf(id));
     let f;
-    try { f = await backend.forkSession(id); } catch (e) {
+    try {
+      const making = backend.forkSession(id);
+      if (words.during && typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
+        const quiet = Promise.resolve(making).catch(() => {});
+        Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: words.during }, () => quiet)).catch(() => {});
+      }
+      f = await making;
+    } catch (e) {
       if (e && e.code === 'busy') { lineIn(id, String(e.message || STILL_WORKING)); return null; }
-      fail('The conversation could not be forked', e);
+      fail(words.failed, e);
       return null;
     }
     copyMade(id, f);
@@ -2300,7 +2321,10 @@ function start(context, log, gate, channel, core) {
       const title = await vscode.window.showInputBox({ prompt, value: plainTitle((s && s.named && s.title) || titleOf(id)),
         validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
       if (title === undefined || !plainTitle(title).trim()) return false;
-      try { await titleRecords.rename(id, cleanTitle(title), { by: 'user' }, renameConversation); } catch (e) { fail("Couldn't rename the conversation", e); return false; }
+      /* Codex refusing says why in Codex Plus's words. */
+      try { await titleRecords.rename(id, cleanTitle(title), { by: 'user' }, renameConversation); } catch (e) {
+        fail(backend.engineOf(id) === 'codex' ? 'Codex could not rename it' : "Couldn't rename the conversation", e); return false;
+      }
       return true;
     }),
     vscode.commands.registerCommand(`${brand.prefix}.forkConversation`, async (arg) => {
@@ -2375,12 +2399,13 @@ function start(context, log, gate, channel, core) {
       return true;
     }),
     /* Archive, as the conversation list's button does (src/host/archive-here.js): the tab stays open, and a turn that
-       runs goes on. */
+       runs goes on, except that a Codex conversation is archived once the user says so, a turn of it stopped first. */
     vscode.commands.registerCommand(`${brand.prefix}.archiveConversation`, async (arg) => {
       const id = conversationOf(arg);
       const engine = id ? backend.engineOf(id) : '';
       const agent = engineAgents.AGENTS.find((a) => a.engine === engine);
-      const r = await archiving.archiveHere(core, agent ? agent.id : ap.ID, id);
+      const r = await archiveAsked(id, engine) ? await archiving.archiveHere(core, agent ? agent.id : ap.ID, id) : null;
+      if (!r) return false;
       if (r.outcome === 'archived') log(`archived ${id}`);
       const words = archiving.archiveWords(r, id ? titleOf(id) : '');
       if (words.error) fail("Couldn't archive the conversation", new Error(r.reason)); else tell(words.text);
@@ -3061,8 +3086,9 @@ function start(context, log, gate, channel, core) {
         hosted: async (engine) => (inHost ? require('./src/host/host-states').hostConversations({ engine,
           instancesDir: require('../src/agent-host/dirs').dirs().instances, readStates: require('../src/agent-host/state').readStates }) : []),
         planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
-        /* Claude Code's plugin keeps a brief while the token mode gives it the plan and the brief. */
-        brief: (engine) => { if (engine !== 'claude') return false; const v = claudePlan.values(); return v.enabled === true && v.brief === true; },
+        /* Claude Code's and Codex's plugins keep a brief while the token mode gives them the plan and the brief. */
+        brief: (engine) => require('./src/host/plan-brief').keepsBrief(engine, { claudePlan, codexPlan,
+          settingsValues: require('../src/engines/codex/plugin').settingsValues }),
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };

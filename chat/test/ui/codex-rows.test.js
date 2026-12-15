@@ -100,8 +100,9 @@ test("a plan Codex proposes is a card of its Markdown, and a review's start a li
   assert.equal(O.otherStyle({ otherKind: 'exitedReviewMode' }), 'review', 'its end replaces the start and keeps its drawing');
   assert.equal(O.otherStyle({ otherKind: 'reasoning' }), 'raw');
   assert.equal(O.otherStyle({ otherKind: 'turn/diff/updated' }), 'row');
-  assert.deepEqual(O.planHead({ state: 'running' }), { title: 'Plan', state: 'Writing…' });
-  assert.deepEqual(O.planHead({ state: 'done' }), { title: 'Plan', state: '' });
+  assert.deepEqual(O.planHead({ state: 'running' }), { title: 'Writing plan', state: '', writing: true }, 'Writing plan while Codex writes it, as Codex\'s page');
+  assert.deepEqual(O.planHead({ state: 'done' }), { title: 'Plan', state: '', writing: false });
+  assert.deepEqual(O.planHead({ state: 'aborted' }), { title: 'Plan', state: 'Stopped', writing: false });
   assert.deepEqual(O.reviewLine({ title: 'Code review: current changes', state: 'running' }), { label: 'Code review: current changes', prompt: '', promptLine: '' });
   assert.deepEqual(O.reviewLine({ title: 'Code review', state: 'done', text: ' Review the changes.\nGive findings. ' }),
     { label: 'Code review', prompt: 'Review the changes.\nGive findings.', promptLine: 'Review prompt: Review the changes.' });
@@ -197,4 +198,15 @@ test("the context box ends with the work plan's line from the information box, a
     await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(panel.posted.filter((m) => m && m.type === 'meterInfo').map((m) => m.plan), ['added 2 times: 900 characters', '']);
   } finally { chat.dispose(); }
+});
+
+test('a Codex plan card shimmers Writing plan while it is written, has no Copy then, and says Copy, Copied and Download plan', () => {
+  assert.match(PAGE, /entry\.label\.classList\.toggle\('cx-shimmer', AGENT === 'Codex' && h\.writing\);/);
+  assert.match(PAGE, /const PLAN_COPY = AGENT === 'Codex' \? 'Copy' : 'Copy the plan';/);
+  assert.match(PAGE, /const PLAN_SAVE = AGENT === 'Codex' \? 'Download plan' : 'Download the plan as PLAN\.md';/);
+  assert.match(PAGE, /entry\.copyBtn\.hidden = AGENT === 'Codex' && !!entry\.item && entry\.item\.state === 'running';/);
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{ entry\.copyBtn\.title = 'Copied'; entry\.copyBtn\.setAttribute\('aria-label', 'Copied'\); \}/);
+  assert.match(PAGE, /entry\.copyBtn\.title = PLAN_COPY; entry\.copyBtn\.setAttribute\('aria-label', PLAN_COPY\);\n\s+\}, AGENT === 'Codex' \? 2000 : 1500\);/, 'back after two seconds');
+  const CSS = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  assert.match(CSS, /body:not\(\.vscode-reduce-motion\) \.plan-card \.plan-title\.cx-shimmer \{\n\s+color: transparent;/);
 });

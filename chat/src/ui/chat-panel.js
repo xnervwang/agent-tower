@@ -219,6 +219,20 @@ const AGENT_MARKS = Object.freeze({
   claude: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="17" rx="3"/><path d="M6.5 9.5 L10 12 L6.5 14.5"/><path d="M12 15 H17"/></g>',
   codex: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 C5.8 3.5 5.5 4.6 5.5 6.5 V9.6 C5.5 11 4.8 11.6 3.5 12 C4.8 12.4 5.5 13 5.5 14.4 V17.5 C5.5 19.4 5.8 20.5 8 20.5"/><path d="M16 3.5 C18.2 3.5 18.5 4.6 18.5 6.5 V9.6 C18.5 11 19.2 11.6 20.5 12 C19.2 12.4 18.5 13 18.5 14.4 V17.5 C18.5 19.4 18.2 20.5 16 20.5"/></g><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
 });
+/* The words of a new Codex conversation's empty page, as Codex's own heads a new chat: What should we build in <folder>?
+   in a folder in a git repository, What should we work on in <folder>? in another folder, What should we build? with
+   none. `exists` tells whether a path exists; the folder and those above it are looked in for a .git. */
+function codexWelcome(cwd, { exists = fs.existsSync } = {}) {
+  const dir = String(cwd || '');
+  if (!dir) return 'What should we build?';
+  const name = path.basename(dir) || dir;
+  for (let d = path.resolve(dir); ;) {
+    if (exists(path.join(d, '.git'))) return `What should we build in ${name}?`;
+    const up = path.dirname(d);
+    if (up === d) return `What should we work on in ${name}?`;
+    d = up;
+  }
+}
 /* A file found is trusted for FILE_OK_MS and a missing one for FILE_MISS_MS, as a reply may name a file about to be written. */
 const FILE_OK_MS = 60000;
 const DETACHED_RECHECK_MS = require('../host/detached').RECHECK_MS;
@@ -829,7 +843,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>Ask ${agent} about this project, or tell it what to change.</p><div id="recent" hidden></div><div id="learn" hidden></div></div>
+<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>${engine === 'codex' ? attr(codexWelcome(cwd)) : `Ask ${agent} about this project, or tell it what to change.`}</p><div id="recent" hidden></div><div id="learn" hidden></div></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -1667,12 +1681,12 @@ ${hl}<script src="${media('kit.js')}"></script>
      { kind: 'said' | 'error', text }), a list to pick one of (`choices` [{ label, description?, code?, picked? }]) and
      `buttons` ([{ label, description?, disabled? }]), numbered, then Cancel ('ask' { id, title, quote, detail, note,
      choices, buttons } out, 'askAnswer' { id, pick } back). With choices, the first button answers with the choice
-     picked. Resolves with the label picked, or undefined for Cancel; null when this page cannot ask (Codex's, one not
-     loaded or not in view), for the caller to ask in a modal. */
+     picked. Resolves with the label picked, or undefined for Cancel; null when this page cannot ask (one not loaded or
+     not in view), for the caller to ask in a modal. */
   ask({ title, quote = '', detail = '', note = null, choices = [], buttons = [] } = {}) {
     const list = (Array.isArray(buttons) ? buttons : []).map((b) => (typeof b === 'string' ? { label: b } : b)).filter((b) => b && typeof b.label === 'string' && b.label);
     const options = (Array.isArray(choices) ? choices : []).filter((c) => c && typeof c.label === 'string' && c.label);
-    if (this.disposed || !this.ready || !list.length || (this.panel && this.panel.visible === false) || (this.conversation && this.conversation.engine === 'codex')) return Promise.resolve(null);
+    if (this.disposed || !this.ready || !list.length || (this.panel && this.panel.visible === false)) return Promise.resolve(null);
     const id = `a${++this.prefillSeq}`;
     const can = new Set(options.length ? options.map((c) => c.label) : list.filter((b) => !b.disabled).map((b) => b.label));
     return new Promise((resolve) => {
@@ -1874,6 +1888,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     return !!this.conversation && DENY_MESSAGE_ENGINES.has(this.conversation.engine);
   }
 
+  /* Writes `text` to the clipboard and tells the page whether it could (fromPage 'copy' and 'copyCwd'). */
+  copyAnswered(text, tag) {
+    Promise.resolve().then(() => this.vscode.env.clipboard.writeText(text))
+      .then(() => this.post({ type: 'copied', tag, ok: true }),
+        (e) => this.post({ type: 'copied', tag, ok: false, error: String((e && e.message) || e).slice(0, 300) }));
+  }
   /* Compacts the conversation now, for a click on the page's context ring. It is no message: nothing leaves the box and
      nothing is queued. While one request is out a second click asks nothing; the agent's refusal, such as Codex's while
      a turn runs, is shown under the box. */
@@ -2255,10 +2275,13 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       }
       /* The back arrow of a sub-agent's tab: its parent conversation, opened as a link to it would be. */
+      /* Back on a sub-agent's page goes to the conversation that started it and closes this page, as Codex's does. */
       case 'openParent': {
         const p = this.parentOf();
         if (!p || !this.links) break;
-        Promise.resolve().then(() => this.links.open(ownId.current(), p.id)).catch((err) => this.showError(err));
+        Promise.resolve().then(() => this.links.open(ownId.current(), p.id))
+          .then((r) => { if ((r === 'here' || r === 'agentTower') && !this.disposed && this.panel && typeof this.panel.dispose === 'function') this.panel.dispose(); })
+          .catch((err) => this.showError(err));
         break;
       }
       case 'retry':
@@ -2645,8 +2668,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (name && this.runPageCommand) Promise.resolve().then(() => (words === undefined ? this.runPageCommand(name) : this.runPageCommand(name, words))).catch((err) => this.showError(err));
         break;
       }
+      /* Each copy is answered with whether the clipboard took it, { type: 'copied', tag, ok, error? }, `tag` being the
+         page's own name for what it copied ('cwd' for Copy working directory), so that the page can say so. */
       case 'copy':
-        Promise.resolve(this.vscode.env.clipboard.writeText(String(msg.text || ''))).catch(() => {});
+        this.copyAnswered(String(msg.text || ''), typeof msg.tag === 'string' ? msg.tag.slice(0, 40) : '');
         break;
       /* Show Logs under a turn that failed: Agent Tower's log, as the command of that name shows it. */
       case 'showLogs':
@@ -2655,7 +2680,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       /* Copy working directory, from the Copy menu under a reply. */
       case 'copyCwd': {
         const cwd = (this.conversation && typeof this.conversation.cwd === 'string' && this.conversation.cwd) || '';
-        if (cwd) Promise.resolve(this.vscode.env.clipboard.writeText(cwd)).catch(() => {});
+        if (cwd) this.copyAnswered(cwd, 'cwd');
+        else this.post({ type: 'copied', tag: 'cwd', ok: false, error: 'the conversation has no folder' });
         break;
       }
       /* A comment on the plan of an open plan request, from the chat page's plan card or from the plan's tab. */
@@ -2739,10 +2765,11 @@ ${hl}<script src="${media('kit.js')}"></script>
     const text = String(objective || '').trim();
     const c = this.conversation;
     if (!text || typeof c.setGoal !== 'function') return;
-    /* Edit goal's Save changes the goal it was opened on; the page's box waits for the answer. */
+    /* Edit goal's Save changes the goal it was opened on, which the engine is told is an edit: Codex's page puts no
+       message of it in the conversation. The page's box waits for the answer. */
     if (edit) {
       let ok = true;
-      try { ok = (await c.setGoal({ objective: text, status: 'active' })) !== false; } catch (_) { ok = false; }
+      try { ok = (await c.setGoal({ objective: text, status: 'active', edit: true })) !== false; } catch (_) { ok = false; }
       this.post({ type: 'goalSaved', ok });
       return;
     }
@@ -3042,4 +3069,4 @@ function readOnlyOf(info) {
   return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}) };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };
+module.exports = { ChatPanel, codexWelcome, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };

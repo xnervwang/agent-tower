@@ -104,3 +104,40 @@ test('the search icon has its size written on it, as every svg of the chat page 
   assert.match(made[1], /setAttribute\('width', '16'\)/);
   assert.match(made[1], /setAttribute\('height', '16'\)/);
 });
+
+test('Codex\'s Recent chats labels a row that waits for the user, Needs approval or Needs input, and no row for running', () => {
+  assert.deepEqual(L.labelOf(list.rows[1], true), { text: 'Needs approval', kind: 'wait' });
+  assert.deepEqual(L.labelOf({ needs: true, wait: 'Needs input', runs: true }, true), { text: 'Needs input', kind: 'wait' });
+  assert.deepEqual(L.labelOf(list.rows[0], true), { text: '', kind: '' }, 'no Running tag there');
+  assert.match(PAGE, /const tag = L\.labelOf\(row, recent\);/);
+  const hidden = CSS.slice(CSS.indexOf('.hl-root.hl-recent .hl-head,'), CSS.indexOf('{ display: none !important; }', CSS.indexOf('.hl-root.hl-recent .hl-head,')));
+  assert.ok(hidden && !hidden.includes('.hl-tag') && !hidden.includes('.sl-actions'), 'its tags and its hover buttons are not hidden');
+});
+
+test('a row of Codex\'s Recent chats archives from its hover button after a second click on Confirm', () => {
+  assert.match(PAGE, /if \(recent && !act\.classList\.contains\('hl-confirm'\)\) \{ confirmArchive\(act, true\); return; \}/, 'the first click asks');
+  assert.match(PAGE, /confirmArchive\(act, false\);\n\s+send\(\{ type: 'historyArchive', key: r\._row\.key \}\);/, 'the second archives');
+  assert.match(PAGE, /b\.replaceChildren\(document\.createTextNode\('Confirm'\)\);/);
+  assert.match(PAGE, /b\.setAttribute\('aria-label', on \? 'Confirm' : 'Archive'\);/);
+  assert.match(PAGE, /listEl\.addEventListener\('mouseout', [\s\S]*?if \(b\) confirmArchive\(b, false\);/, 'a Confirm not taken goes back once the pointer leaves');
+  assert.match(CSS, /\.hl-root\.hl-recent \.sl-act\.hl-confirm \{/);
+});
+
+test('Codex\'s Recent chats matches titles alone, clears its search with a button, and says No chats yet or No chats found', () => {
+  const recent = { self: 'c1', rows: [{ id: 'c1', key: 'a', s: 'codex', title: 'Import data' }, { id: 'c2', key: 'b', s: 'codex', title: 'Fix the tests' }, { id: 'x', key: 'c', s: 'claude-code', title: 'Codex notes' }],
+    sources: [{ id: 'codex', label: 'Codex' }] };
+  assert.deepEqual(L.shown(recent, 'codex', true).map((r) => r.key), [], 'the agent\'s name is not matched there');
+  assert.deepEqual(L.shown(recent, 'tests', true).map((r) => r.key), ['b']);
+  assert.deepEqual(L.shown(recent, 'codex', false).map((r) => r.key), ['a', 'b', 'c'], 'the history button still matches the agent');
+  assert.equal(L.emptyWords(recent, [], true), 'No chats found');
+  assert.equal(L.emptyWords({ self: 'c1', rows: [{ id: 'c1', key: 'a', s: 'codex', title: '' }].slice(1) }, [], true), 'No chats yet');
+  assert.equal(L.emptyWords({ ...recent, rows: [], self: '' }, [], true), 'No chats yet');
+  assert.equal(L.emptyWords(recent, [], false), 'No conversations match');
+  assert.equal(L.emptyWords({ rows: [] }, [], false), 'No conversations yet');
+  assert.equal(L.emptyWords(null, [], true), 'Loading conversations…');
+  assert.equal(L.emptyWords(recent, recent.rows, true), '');
+  assert.match(PAGE, /clear\.setAttribute\('aria-label', 'Clear search'\);/);
+  assert.match(PAGE, /clear\.hidden = !recent \|\| !input\.value;/, 'only in Recent chats, while something is typed');
+  assert.match(PAGE, /clear\.addEventListener\('click', \(\) => \{ input\.value = ''; at = -1; draw\(\); input\.focus\(\); \}\);/);
+  assert.match(CSS, /\.hl-clear\[hidden\] \{ display: none; \}/);
+});

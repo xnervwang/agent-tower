@@ -45,6 +45,28 @@ test('the Claude Code source lists brief while the plugin keeps one, and follows
   assert.deepEqual(sources(() => { throw new Error('x'); }), [false, false], 'nor when it throws');
 });
 
-test('the window gives the Claude Code source its plugin\'s plan and brief switches', () => {
-  assert.match(INDEX, /brief: \(engine\) => \{ if \(engine !== 'claude'\) return false; const v = claudePlan\.values\(\); return v\.enabled === true && v\.brief === true; \},/);
+test('the window gives the Claude Code and Codex sources their plugins\' plan and brief switches', () => {
+  assert.match(INDEX, /brief: \(engine\) => require\('\.\/src\/host\/plan-brief'\)\.keepsBrief\(engine, \{ claudePlan, codexPlan,\s+settingsValues: require\('\.\.\/src\/engines\/codex\/plugin'\)\.settingsValues \}\),/);
+});
+
+test('a Codex conversation keeps a brief while Codex\'s plugin is written the plan and the brief on', () => {
+  const { keepsBrief } = require('../../src/host/plan-brief');
+  const { settingsValues } = require('../../../src/engines/codex/plugin');
+  let s = { mode: 'custom', workPlan: true, conversationBrief: true };
+  let from = [];
+  const codexPlan = { settings: () => s, plansFrom: () => from };
+  const claudePlan = { values: () => ({ enabled: true, brief: false }) };
+  const of = (engine) => keepsBrief(engine, { claudePlan, codexPlan, settingsValues });
+  assert.equal(of('codex'), true, 'both on in Custom');
+  assert.equal(of('claude'), false, 'Claude Code keeps its own switches');
+  assert.equal(of('opencode'), false);
+  s = { mode: 'custom', workPlan: true, conversationBrief: false };
+  assert.equal(of('codex'), false, 'the brief off');
+  s = { mode: 'custom', workPlan: false, conversationBrief: true };
+  assert.equal(of('codex'), false, 'the plan off');
+  s = { mode: 'interface', workPlan: true, conversationBrief: true };
+  assert.equal(of('codex'), false, 'Interface features keeps no plan');
+  s = { mode: 'custom', workPlan: true, conversationBrief: true };
+  from = ['/other/copy'];
+  assert.equal(of('codex'), false, 'none while another copy keeps the plans');
 });

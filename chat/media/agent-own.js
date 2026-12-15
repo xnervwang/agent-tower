@@ -175,7 +175,7 @@
   /* The words of a turn's change card, as Codex's own page writes them: `title` (Edited budget.py, Edited 3 files), the
      counts of lines added and removed in all, and the files a row each in the order Codex gives them, of which the first
      FILES_SHOWN show until Show N more files; `list` is false for one file, which the title names. */
-  const FILES_SHOWN = 5;
+  const FILES_SHOWN = 3;
   function changesCard(item, whole) {
     const files = (item && Array.isArray(item.files) ? item.files : []).filter((f) => f && typeof f.path === 'string' && f.path);
     const base = (p) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
@@ -191,9 +191,11 @@
     return { title, added, removed, list: rows.length > 1, rows: shown, more: rows.length - shown.length };
   }
 
-  /* The words of a plan's card: its title, and a word while Codex still writes it. */
+  /* The words of a plan's card, as Codex's page heads it: Writing plan while Codex still writes it (`writing`, which
+     the page draws with its shimmer), Plan once it is written, with Stopped after one that was stopped. */
   function planHead(item) {
-    return { title: 'Plan', state: item && item.state === 'running' ? 'Writing…' : item && item.state === 'aborted' ? 'Stopped' : '' };
+    const writing = !!item && item.state === 'running';
+    return { title: writing ? 'Writing plan' : 'Plan', state: item && item.state === 'aborted' ? 'Stopped' : '', writing };
   }
 
   /* The words of a review's line: what is reviewed, as the title Codex's start of a review gives it ("Code review:

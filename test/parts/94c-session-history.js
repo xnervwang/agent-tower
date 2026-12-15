@@ -13,7 +13,7 @@ const { boot } = require('../boot');
 module.exports = async ({ eq, tmp, root, wait }) => {
   const now = Date.now();
   const sessions = [
-    { sessionId: 'old', title: 'Old idea', activity: 'stopped', lastActiveAt: now - 3 * 3600e3 },
+    { sessionId: 'old', title: 'Old idea', activity: 'stopped', lastActiveAt: now - 3 * 3600e3, createdAt: now - 5 * 3600e3 },
     { sessionId: 'run', title: 'Runs tests', activity: 'working', running: true, lastActiveAt: now - 120e3 },
     { sessionId: 'ask', title: 'Wants a command', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' }, lastActiveAt: now - 30e3 },
     { sessionId: 'qst', title: 'Has a question', activity: 'waiting', waitingFor: { kind: 'question' }, lastActiveAt: now - 3600e3 },
@@ -48,6 +48,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([by.old.time, by.qst.time, by.ask.time, by.ask.s, by.ask.chatOpen, by.ask.depth, 'ctx' in by.ask, typeof by.ask.key],
       ['3h', '1h', 'now', 'codex', true, 0, false, 'string'],
       'a row has the list\'s relative time, its source, whether the chat pages open it, and only what the history draws');
+    eq([by.old.createdAt, by.run.createdAt], [now - 5 * 3600e3, 0], 'a row says when its conversation was started, 0 when its agent does not');
     eq(Object.keys(h.logos), ['codex'], 'each source has its logo, or null');
     eq(fired > 0, true, 'the history follows the list\'s changes');
 
