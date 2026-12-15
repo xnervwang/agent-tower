@@ -277,7 +277,12 @@ function connectHost(options = {}) {
     const p = params && proxies.get(params.key);
     if (!p || p.client !== c) return;
     if (method === 'event') p.take(params);
-    else if (method === 'snap') { if (params.epoch === p.epoch) p.snap = params.snap || p.snap; }
+    /* A snap that comes while the conversation attaches may be of the next host, whose epoch the attach answer has not
+       given yet: it waits with the events and is taken after that answer, by the epoch the answer gave. */
+    else if (method === 'snap') {
+      if (p.attaching) p.take({ ...params, snapOnly: true });
+      else if (params.epoch === p.epoch) p.snap = params.snap || p.snap;
+    }
     else if (method === 'reset') p.resync(true);
     else if (method === 'closed') { if (params.epoch === p.epoch) p.closedByHost(); }
   }
@@ -365,6 +370,7 @@ function connectHost(options = {}) {
     Object.assign(p, {
       take(params) {
         if (p.attaching) { p.held.push(params); return; }
+        if (params.snapOnly) { if (params.epoch === p.epoch && params.snap) p.snap = params.snap; return; }
         if (params.epoch !== p.epoch || !p.attached) return;
         if (params.snap) p.snap = params.snap;
         if (params.seq <= p.seq) return;
