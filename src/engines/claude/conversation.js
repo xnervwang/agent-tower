@@ -371,7 +371,11 @@ function contentOf(text, extra, { cwd = '' } = {}) {
   }
   const imageBlocks = images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }));
   const documents = (Array.isArray(ex.documents) ? ex.documents : []).map((d) => ({ d, block: documentBlockOf(d) })).filter((x) => x.block);
-  const blocks = [...opened.map(ideBlockOf), ...imageBlocks, ...documents.map((x) => x.block), { type: 'text', text: parts.join('') }];
+  const before = [...opened.map(ideBlockOf), ...imageBlocks, ...documents.map((x) => x.block)];
+  /* The words go last; as Claude Code's panel sends a message, a message of only images or documents has no empty text
+     block after them. */
+  const words = parts.join('');
+  const blocks = words.trim() !== '' || !before.length || before.some((b) => b.type === 'text') ? [...before, { type: 'text', text: words }] : before;
   const nameOf = (f) => f.name || f.path.split(/[\\/]/).pop();
   const attachments = [
     ...opened.map((f) => (typeof f.text === 'string'

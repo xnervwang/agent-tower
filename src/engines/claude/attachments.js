@@ -55,7 +55,8 @@ function textOfBytes(buf) {
     const sequences = (v.match(UTF8_SEQUENCE) || []).length;
     if ((v.replace(UTF8_SEQUENCE, '').match(/[\x80-\xff]/g) || []).length > sequences && !NOT_SINGLE_BYTE.test(v)) encoding = 'windows-1252';
   }
-  return new TextDecoder(encoding).decode(buf);
+  /* A Node built without full ICU has no UTF-16BE or windows-1252 decoder; UTF-8 then, as the other bytes would be. */
+  try { return new TextDecoder(encoding).decode(buf); } catch (_) { return new TextDecoder('utf-8').decode(buf); }
 }
 
 /* The bytes of base64 `data`. */

@@ -125,6 +125,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([decoded(Buffer.from([0x63, 0xe9, 0x20, 0x81])), decoded(Buffer.from([0x63, 0x61, 0x66, 0xe9, 0xe9, 0xe9, 0xe9]))], ['c\ufffd \ufffd', 'caf\ufffd\ufffd\ufffd\ufffd'],
       'but one with a byte windows-1252 leaves unused (81), or with four high bytes in a row, stays UTF-8, as Claude Code\'s panel decides');
     eq(decoded(Buffer.from([0xef, 0xbb, 0xbf, 0x68, 0x69])), 'hi', 'a UTF-8 file\'s byte order mark is not part of its text');
+    const kinds = (r) => r.blocks.map((b) => b.type);
+    const img = { mediaType: 'image/png', data: 'iVBORw0KGgo=', name: 'a.png' };
+    eq([kinds(C.contentOf('', { documents: [pdf()] })), kinds(C.contentOf('  ', { images: [img] })), kinds(C.contentOf('Look.', { documents: [pdf()] }))],
+      [['document'], ['image'], ['document', 'text']],
+      'a message of only documents or images has no empty text block after them, as Claude Code\'s panel sends it; one with words ends with them');
     const skipped = C.contentOf('x', { documents: [{ kind: 'zip', name: 'a.zip', mediaType: 'application/zip', data: 'UEsDBA==' }, pdf('empty.pdf', ''), text('ok.txt', Buffer.from('y')), null] });
     eq([docs(skipped).map((b) => b.title), skipped.attachments.map((a) => a.name)], [['ok.txt'], ['ok.txt']],
       'a document of a kind the engine does not know, or with no data, goes neither to the program nor on the message');
