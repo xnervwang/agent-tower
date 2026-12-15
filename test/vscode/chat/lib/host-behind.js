@@ -35,15 +35,17 @@ async function run(t) {
   check(await ext('return api.test.usesHost();') === true, 'with agentTower.chat.runInBackground on, the chat pages use the conversation host');
 
   // B2. A conversation stops at a permission request; another conversation's tab opens in front of it.
+  const before = (await chatUris()) || [];
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
-  const id = await fresh((await chatUris()) || []);
+  const id = await fresh(before);
   let f = id ? await frameWith(page, '#input', 30000, id) : null;
   if (f) { await f.fill('#input', FIRST); await f.press('#input', 'Enter'); }
   const asked = f ? await until(() => f.$(OPEN), 30000) : null;
   check(!!id && !!asked, 'a conversation in the host stops at a permission request', id);
   if (!asked) { await done(); return; }
+  const known = (await chatUris()) || [];
   await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
-  const other = await fresh((await chatUris()) || []);
+  const other = await fresh(known);
   check(!!other && other !== id && !!await frameWith(page, '#input', 30000, other), 'another conversation opens in a tab in front of it', { id, other });
 
   // B3. After a reload its tab is behind the other's and is not shown: no page, and the host keeps the request open.
