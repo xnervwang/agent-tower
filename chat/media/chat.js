@@ -3915,12 +3915,16 @@
       host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
       host.moreBtn.setAttribute('aria-haspopup', 'menu');
       host.moreBtn.setAttribute('aria-expanded', 'false');
-      host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
-      host.acts.append(host.copyBtn, host.moreBtn, host.markBtn);
+      host.acts.append(host.copyBtn, host.moreBtn);
+      /* A Codex conversation's list has no bookmarks, as Codex Plus's has none, so its replies have no Bookmark. */
+      if (AGENT !== 'Codex') {
+        host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
+        host.acts.append(host.markBtn);
+      }
       addBranchButton(host);
       host.el.appendChild(host.acts);
     }
-    paintMark(host);
+    if (host.markBtn) paintMark(host);
   }
   /* The Copy menu of a reply's … button (P.copyMenuRows), over the page next to the button: Esc, a click elsewhere or a
      pick closes it, and its Esc does not stop the turn. */
@@ -5285,7 +5289,9 @@
   function renderSide() {
     const entries = ordered;
     markDays(entries);
-    const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), marked);
+    /* A Codex conversation lists its compactions as rules, timed to the minute, and has no bookmarks (as Codex Plus). */
+    const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), marked,
+      AGENT === 'Codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : undefined);
     const users = rows.filter((r) => r.kind === 'user').length;
     rail.hidden = !users;
     navBtn.hidden = !rows.length;
@@ -5384,8 +5390,12 @@
         row.append(el('span', 'outline-n', r.at ? stamp(r.at) : `${r.n}`), text);
       } else if (r.kind === 'bookmark') {
         row.append(el('span', 'outline-n', r.at ? stamp(r.at) : ''), icon('bookmark'), el('span', 'outline-text', r.label));
+      } else if (r.kind === 'rule') {
+        /* A line across the list with the words between its two halves; a click goes to the message after it. */
+        row.dataset.target = r.target || '';
+        row.append(el('span', 'outline-line'), el('span', 'outline-text', r.label), el('span', 'outline-line'));
       } else row.append(el('span', 'outline-text', r.label));
-      row.title = `${r.at ? `${stamp(r.at)}  ` : ''}${r.kind === 'bookmark' ? 'Bookmarked reply: ' : ''}${r.kind === 'user' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label}`;
+      row.title = r.kind === 'rule' ? r.label : `${r.at ? `${stamp(r.at)}  ` : ''}${r.kind === 'bookmark' ? 'Bookmarked reply: ' : ''}${r.kind === 'user' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label}`;
       return row;
     }));
     if (!shown.length && rows.length) outlineList.appendChild(el('div', 'outline-none', 'No message matches'));
@@ -5731,7 +5741,14 @@
   window.addEventListener('resize', () => { closeSubMenu(false); if (!ctxBox.hidden) placeCtxBox(); });
   outlineList.addEventListener('click', (e) => {
     const row = e.target.closest('.outline-row');
-    if (row) jumpTo(nodes.get(row.dataset.item));
+    if (!row) return;
+    /* A compaction rule goes to the first of your messages after it, or to the end when none came after it yet. */
+    if (row.classList.contains('outline-rule')) {
+      if (row.dataset.target) jumpTo(nodes.get(row.dataset.target));
+      else { scrollEnd(); stick = true; }
+      return;
+    }
+    jumpTo(nodes.get(row.dataset.item));
   });
 
   /* ---------- head ---------- */

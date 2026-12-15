@@ -652,30 +652,45 @@
   const commandTitle = (cmd) => String(cmd || '').replace(/^[/~]\S*\/([^/\s]+)(?=\s|$)/, '$1');
 
   const COMPACTION_WORDS = { running: 'Compacting…', completed: 'Compacted', failed: 'Compacting failed', cancelled: 'Compacting cancelled' };
-  /* A row of the outline holds this many characters, as Codex Plus's list of your messages does. */
+  /* A row of the outline holds this many characters and then "…", as Codex Plus's list of your messages does. */
   const OUTLINE_CHARS = 44;
+  const cutRow = (s) => (s.length > OUTLINE_CHARS ? `${s.slice(0, OUTLINE_CHARS)}…` : s);
   /* The outline beside the log: the user's messages, numbered, the points where the conversation was compacted, and the
      replies bookmarked (ids in `bookmarks`, a Set or an array), in the order of `items` ({ id, kind, text, at, status,
-     hidden }). A bookmark's label is the first line of its reply that has words. */
-  function outlineRows(items, bookmarks) {
+     hidden }). A bookmark's label is the first line of its reply that has words.
+     With `opts.rules` (a Codex conversation, as Codex Plus lists it) there are no bookmark rows, and a compaction is a
+     'rule' row only once it completed: "Context compacted" and its time (`opts.clock(at)`), with `target` the id of
+     the user's first message after it, or '' when there is none yet. */
+  function outlineRows(items, bookmarks, opts = {}) {
     const marks = bookmarks instanceof Set ? bookmarks : new Set(Array.isArray(bookmarks) ? bookmarks : []);
+    const rules = !!(opts && opts.rules);
+    const clock = opts && typeof opts.clock === 'function' ? opts.clock : null;
     const out = [];
+    let open = [];
     let n = 0;
     for (const it of Array.isArray(items) ? items : []) {
       if (!it || it.hidden === true) continue;
       if (it.kind === 'user') {
         n += 1;
+        for (const r of open) r.target = it.id;
+        open = [];
         const words = String(it.text || '').replace(/\s+/g, ' ').trim();
         /* The page draws a compass before a supervisor's message in the outline, and the sender's title before a
            message another conversation sent. */
         out.push({ id: it.id, kind: 'user', n, at: it.at || 0, ...(it.supervisor ? { supervisor: true } : {}),
           ...(it.sender ? { sender: String(it.sender.title || it.sender.sessionId || '') } : {}),
-          label: words.length > OUTLINE_CHARS ? `${words.slice(0, OUTLINE_CHARS - 1)}…` : words || '(no text)' });
+          label: words ? cutRow(words) : '(no text)' });
+      } else if (it.kind === 'compaction' && rules) {
+        if (it.status !== 'completed') continue;
+        const at = it.at || 0;
+        const row = { id: it.id, kind: 'rule', at, label: `Context compacted${at && clock ? ` ${clock(at)}` : ''}`, target: '' };
+        out.push(row);
+        open.push(row);
       } else if (it.kind === 'compaction') {
         out.push({ id: it.id, kind: 'compaction', at: it.at || 0, label: COMPACTION_WORDS[it.status] || 'Compacted' });
-      } else if (it.kind === 'text' && marks.has(it.id)) {
+      } else if (it.kind === 'text' && !rules && marks.has(it.id)) {
         const line = String(it.text || '').split('\n').map((l) => l.replace(/^[#>*\-\s`]+/, '').replace(/\s+/g, ' ').trim()).find(Boolean) || '';
-        out.push({ id: it.id, kind: 'bookmark', at: it.at || 0, label: line.length > OUTLINE_CHARS ? `${line.slice(0, OUTLINE_CHARS - 1)}…` : line || '(bookmarked reply)' });
+        out.push({ id: it.id, kind: 'bookmark', at: it.at || 0, label: line ? cutRow(line) : '(bookmarked reply)' });
       }
     }
     return out;

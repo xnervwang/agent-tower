@@ -2885,6 +2885,21 @@ body.vscode-light .rail-btn {
   font-style: italic;
   color: var(--muted);
 }
+/* A Codex conversation's compaction: a rule across the list with its words in the middle. */
+.outline-rule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.outline-rule .outline-text {
+  flex: 0 1 auto;
+}
+.outline-rule .outline-line {
+  flex: 1 1 12px;
+  height: 1px;
+  background: var(--vscode-panel-border, var(--vscode-widget-border));
+}
 .outline-none {
   padding: 4px 12px;
   color: var(--muted);

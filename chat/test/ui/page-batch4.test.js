@@ -37,7 +37,7 @@ test('the outline lists the user\'s messages, numbered, and the compaction point
   assert.deepEqual(rows.map((r) => [r.id, r.kind, r.n || 0, r.label]), [
     ['i1', 'user', 1, 'First question with two lines'],
     ['i3', 'compaction', 0, 'Compacted'],
-    ['i4', 'user', 2, `${'x'.repeat(43)}…`],
+    ['i4', 'user', 2, `${'x'.repeat(44)}…`],
     ['i6', 'compaction', 0, 'Compacting…'],
     ['i7', 'user', 3, '(no text)'],
   ]);

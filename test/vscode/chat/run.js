@@ -547,7 +547,7 @@ async function main() {
   const outlineOf = (f) => f.evaluate(() => {
     const o = document.getElementById('outline'), b = document.getElementById('navBtn');
     return { shown: !o.hidden && o.getBoundingClientRect().width > 50, button: !b.hidden, pressed: b.getAttribute('aria-pressed'),
-      rows: [...o.querySelectorAll('.outline-row')].map((r) => ({ kind: r.classList.contains('outline-compaction') ? 'compaction' : 'user', text: r.textContent })),
+      rows: [...o.querySelectorAll('.outline-row')].map((r) => ({ kind: r.classList.contains('outline-compaction') || r.classList.contains('outline-rule') ? 'compaction' : 'user', text: r.textContent })),
       users: document.querySelectorAll('#log .msg.user').length, compactions: document.querySelectorAll('#log .compaction').length };
   });
   /* Scrolls the log to its end, clicks the outline's row `n` (0 first) and says how far the message it names is from the
