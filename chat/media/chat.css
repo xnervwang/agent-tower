@@ -6362,20 +6362,34 @@ body:not([data-agent="Codex"]) #pinned {
   border-bottom-width: 0;
   border-radius: var(--at-radius);
 }
-body:not([data-agent="Codex"]) #pinned:not(.peer) .time {
+/* Your pinned message's time at the start of its first line, the words wrapping under it, as Claude Code Plus writes
+   it; chat.js puts it in the words' data-time. */
+body:not([data-agent="Codex"]) #pinned:not(.peer) > .time {
   display: none;
 }
-/* The date only where the day changes (chat.js markDays), between two straight thin lines; no time over your messages
-   and the rows, a thinking row's included. */
+body:not([data-agent="Codex"]):not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {
+  content: attr(data-time);
+  margin-right: 6px;
+  font-family: var(--mono);
+  font-size: var(--small);
+  color: var(--faint);
+}
+/* The date only where the day changes (chat.js markDays), between two straight thin lines; your messages and the
+   thinking rows have their times, as Claude Code Plus writes them, the other rows none. */
 body:not([data-agent="Codex"]) .day-wave {
   height: 1px;
   mask: none;
   background-color: var(--at-hairline);
 }
-body:not([data-agent="Codex"]) .msg.user:not(.peer) .meta .time,
-body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta,
-body:not([data-agent="Codex"]) details.reasoning.tl > summary > :is(.time, .elapsed) {
+body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta {
   display: none;
+}
+/* A thinking row's time, its delay and its model, then the words: "09:53:35 14s · sonnet-5-5  Thought for 12s". */
+body:not([data-agent="Codex"]) details.reasoning .elapsed:has(+ .call-figures) {
+  margin-right: 0;
+}
+body:not([data-agent="Codex"]) details.reasoning > summary > .call-figures {
+  margin-right: 8px;
 }
 /* Except over a call: Claude Code Plus writes each tool call's times, its delay and the figures there. */
 body:not([data-agent="Codex"]) .tool.tl:not(.msg.reply) > .meta {

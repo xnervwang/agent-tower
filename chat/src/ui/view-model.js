@@ -557,6 +557,14 @@ function callFigures(s) {
   return { callFigures: figuresText(waits ? { ...facts, contextUsed: 0 } : facts, s.engine), callFacts: waits ? facts : null };
 }
 
+/* The model a row of the turn in progress came from, with its effort, as Claude Code Plus writes it after a thinking
+   row's time: "sonnet-5-5 medium"; '' outside a turn. */
+function rowModel(s) {
+  const turn = s.turn;
+  if (!turn) return '';
+  return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
+}
+
 /* The calls of the turn in progress that waited for its window, with their shares of it once it is known. */
 function callShares(s) {
   const turn = s.turn;
@@ -1842,6 +1850,8 @@ function reduce(s, ev, now) {
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
       if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
+      /* The model that thought, which the page writes after the row's time as Claude Code Plus writes it there. */
+      if (last && last.kind === 'reasoning' && last.rowModel == null) s = replace(s, last.id, { rowModel: rowModel(s) });
       return s;
     }
 

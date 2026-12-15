@@ -146,9 +146,9 @@ async function run(t) {
   check(!!s1 && !after1.line && s1.session === lead.id && s1.body === EN_BODY.join('\n')
     && s1.own.length === 1 && s1.own[0] === EN_BODY[1] && s1.ownTint !== s1.tint,
   "the page leaves out the supervisor's first line, keeps its words, and gives the sentence the supervisor added a patch of its own", s1);
-  /* It is the user's message: drawn as the user's own are, in the Claude Code panel's new look with no time. */
-  check(!!s1 && !!mine && !s1.timeShown && !mine.timeShown && s1.bar === mine.bar && s1.tint === mine.tint && s1.words === mine.words,
-    "it is drawn as the user's own message: the same bar, fill and words' colour, and no time", { s1, mine });
+  /* It is the user's message: drawn as the user's own are, with its time in front as Claude Code Plus writes it. */
+  check(!!s1 && !!mine && s1.timeShown && mine.timeShown && s1.bar === mine.bar && s1.tint === mine.tint && s1.words === mine.words,
+    "it is drawn as the user's own message: the same bar, fill and words' colour, and its time", { s1, mine });
   check(!!s1 && s1.byShown && s1.byUnder && s1.byFg === after1.grey,
     "small grey words under it name the supervisor", s1);
   /* The colours Claude Code Plus gives the user's own messages: the bar in the focus colour, the fill 18% of the theme's

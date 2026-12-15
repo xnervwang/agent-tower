@@ -2302,6 +2302,17 @@
       : entry.thoughtLive && entry.thoughtEnd != null && typeof item.at === 'number' ? entry.thoughtEnd - item.at : null;
     put(entry.label, P.thoughtLabel(running, ms));
   }
+  /* The model after a thinking row's time and delay on a Claude Code or OpenCode page, as Claude Code Plus writes it
+     there (view-model rowModel). */
+  function thoughtModelInto(entry, item) {
+    const text = String(item.rowModel || '');
+    if (!entry.rowModel) {
+      if (!text) return;
+      entry.rowModel = el('span', 'call-figures');
+      entry.label.before(entry.rowModel);
+    }
+    put(entry.rowModel, text);
+  }
   function paintThinking(at) {
     for (const e of [...thinking]) {
       if (typeof at === 'number' && e.thoughtEnd == null && !streaming(e)) e.thoughtEnd = at;
@@ -5148,6 +5159,7 @@
         /* A quiet reply (a dash or [[quiet]]) is hidden, as Claude Code Plus hides it. */
         if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
+        if (NEW_LOOK && item.kind === 'reasoning') thoughtModelInto(entry, item);
         if (CT && item.kind === 'reasoning') CT.paintReasoning(entry, item);
         if (item.kind === 'reasoning') paintThought(entry);
         if (item.text !== entry.text) {
@@ -6561,6 +6573,8 @@
     const fill = (e) => {
       pinTime.textContent = stamp(e.item.at);
       if (pinText.textContent !== e.item.text) pinText.textContent = e.item.text;
+      /* A Claude Code or OpenCode page writes the time in the words' first line, which wrap under it (chat.css). */
+      pinText.dataset.time = pinTime.textContent;
       pinEl.classList.toggle('open', pinOpen && e.item.id === pinnedId);
       pinEl.classList.toggle('supervisor', !!e.item.supervisor);
       pinEl.classList.toggle('peer', !!e.item.sender);

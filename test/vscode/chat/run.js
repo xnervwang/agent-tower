@@ -849,17 +849,20 @@ async function main() {
           && spacing.replyDot === 'none' && spacing.timeLine === 0,
           "as in the Claude Code panel's new look, a thinking row's dot is 22.5px below your message's box, the reply's words, without a dot, 10px below the thinking row, and the next call's dot about 22.5px below the words", spacing);
         /* In the new look the date line goes only where the day changes, so the conversation's first message has none;
-           the times over messages and rows are kept in the page and not shown. */
+           your message has its time at the start of its first line and a thinking row its time and delay, as Claude Code
+           Plus writes them. */
         const dayLine = await chat.evaluate(() => {
           const u = document.querySelector('#log .msg.user');
           const d = u && u.querySelector(':scope > .day-line');
           const t = u && u.querySelector('.meta .time');
           const think = document.querySelector('#log details.reasoning.tl summary .time');
+          const words = u && u.querySelector('.bubble');
           const seen = (e) => !!e && e.getClientRects().length > 0;
-          return u ? { day: !!d, dayShown: seen(d), time: t ? t.textContent : '', timeShown: seen(t), thinkTimeShown: seen(think) } : null;
+          return u ? { day: !!d, dayShown: seen(d), time: t ? t.textContent : '', timeShown: seen(t), thinkTimeShown: seen(think),
+            timeFirst: seen(t) && !!words && t.getBoundingClientRect().left <= words.getBoundingClientRect().left + 1 && Math.abs(t.getBoundingClientRect().top - words.getBoundingClientRect().top) < 6 } : null;
         });
-        check(!!dayLine && !dayLine.day && /^\d\d:\d\d:\d\d$/.test(dayLine.time) && !dayLine.timeShown && !dayLine.thinkTimeShown,
-          "as in the Claude Code panel's new look, no date line over the conversation's first message and no time over your messages or a thinking row", dayLine);
+        check(!!dayLine && !dayLine.day && /^\d\d:\d\d:\d\d$/.test(dayLine.time) && dayLine.timeShown && dayLine.timeFirst && dayLine.thinkTimeShown,
+          "as in the Claude Code panel's new look, no date line over the conversation's first message; as Claude Code Plus writes them, your message's time in front of its first line and a thinking row's time", dayLine);
         /* Over each call, as Claude Code Plus writes it: its times, its delay after the message and the figures of the
            reply that made it, here the usage that came after read_file. */
         const callLine = await chat.evaluate(() => {
@@ -2032,18 +2035,19 @@ async function main() {
               const gapAfterSplit = await until(async () => { const g = await logGap(); return g < 40 ? g : null; }, 3000);
               check(gapAfterSplit !== null, 'a log at its end stays there when an editor opened beside the chat narrows it', { gapBeforeSplit, now: await logGap() });
             }
-            /* With the editor beside it the log is narrow; the pinned copy of your message, like the log's own messages in
-               the Claude Code panel's new look, shows no time, so its text starts at its left edge on its first line. */
+            /* With the editor beside it the log is narrow; the pinned copy of your message, like the log's own messages,
+               has its time at the start of its first line as Claude Code Plus writes it, so its words start at its left
+               edge and wrap under the time. */
             const pinNarrow = await chat.evaluate(() => {
               const p = document.getElementById('pinned');
               if (!p || p.hidden) return null;
-              const t = p.querySelector('.time'), x = p.querySelector('.pinned-text').getBoundingClientRect(), box = p.getBoundingClientRect();
+              const t = p.querySelector('.time'), pt = p.querySelector('.pinned-text'), x = pt.getBoundingClientRect(), box = p.getBoundingClientRect();
               return { logWidth: document.getElementById('log').clientWidth, timeShown: !!t && t.getClientRects().length > 0,
-                textLeft: Math.round(x.left - box.left), textTop: Math.round(x.top - box.top) };
+                first: getComputedStyle(pt, '::before').content, textLeft: Math.round(x.left - box.left), textTop: Math.round(x.top - box.top) };
             });
             if (!pinNarrow) console.log('  note  no pinned copy over a narrow log at 11c, so its narrow layout is not checked');
-            else check(!pinNarrow.timeShown && pinNarrow.textLeft <= 20 && pinNarrow.textTop <= 14,
-              "over a narrow log the pinned copy of your message shows no time, its text at the start of its first line, as the log's own messages do", pinNarrow);
+            else check(!pinNarrow.timeShown && /^"\d\d:\d\d:\d\d"$/.test(pinNarrow.first) && pinNarrow.textLeft <= 20 && pinNarrow.textTop <= 14,
+              "over a narrow log the pinned copy of your message has its time at the start of its first line, its words wrapping under it, as the log's own messages do", pinNarrow);
             /* An answered request that wraps puts its answer at the start of a line, where its dot falls in the strip
                the row cuts away left of its text. */
             const permWrap = await chat.evaluate(() => [...document.querySelectorAll('#log .permission.settled')].map((p) => {
