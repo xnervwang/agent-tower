@@ -188,6 +188,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'each message of the page goes to the list, with only strings among the keys');
     eq([view.sent, v.selection], [[{ type: 'startRenameGroup', groupId: 'g1' }, { type: 'startRenameGroup', groupId: 'g2' }], ['k1']],
       'a new group is put up for naming at once, and the selection is kept');
+    /* A refused rename sends the unchanged model again, which the page redraws the row from. */
+    view.sent.length = 0;
+    list.rename = async () => 'refused';
+    await say({ kind: 'rename', key: 'k1', title: 'Held' });
+    list.rename = async () => 'done';
+    await say({ kind: 'rename', key: 'k1', title: 'Fine' });
+    const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+    eq([view.sent.map((m) => m.type), /r\._row = Object\.assign\(\{\}, r\._row, \{ title \}\); r\._sig = '';/.test(page)], [['model'], true],
+      'a refused rename sends the model again at once and a done one does not, and the page drops the row\'s signature as it edits the title');
   }
 
   /* ── In the window ── */

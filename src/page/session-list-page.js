@@ -934,7 +934,8 @@ function dimShare(fg, bg, least) {
     editText(r._p.title, r._row.title, (title) => {
       r._editing = false;
       r.draggable = !r._row.archived;
-      if (title) { r._row = Object.assign({}, r._row, { title }); send({ kind: 'rename', key: k, title }); }
+      /* The row is drawn again from the next model even when that model has it as before, as after a refused rename. */
+      if (title) { r._row = Object.assign({}, r._row, { title }); r._sig = ''; send({ kind: 'rename', key: k, title }); }
       markTitle(r);
     });
   }

@@ -121,7 +121,13 @@ class SessionListView {
         if (r && typeof r === 'object' && r.renameGroup) this.tell({ type: 'startRenameGroup', groupId: r.renameGroup });
         return r;
       }
-      case 'rename': return list.rename(str(msg.key), str(msg.title));
+      case 'rename': {
+        /* The page draws the new title as it is typed; a rename refused or failed sends the model again at once, so that
+           the row goes back to the title it has, rather than at the list's next change. */
+        const out = await list.rename(str(msg.key), str(msg.title));
+        if (out !== 'done' && out !== 'nothing') { this.posted = ''; this.post(); }
+        return out;
+      }
       case 'renameGroup': return list.renameGroup(str(msg.groupId), str(msg.name));
       case 'move': return list.moveTo(keys, str(msg.section));
       case 'create': return list.create(str(msg.sourceId), str(msg.where), '', { temporary: msg.temporary === true });
