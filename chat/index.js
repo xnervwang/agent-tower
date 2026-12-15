@@ -2006,7 +2006,12 @@ function start(context, log, gate, channel, core) {
     const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
     const mine = real(folder());
     const inHere = (cwd) => !!cwd && (real(cwd) === mine || real(cwd).startsWith(mine + path.sep));
-    const rows = await backend.listSessions();
+    /* OpenCode's rows come over ACP while OpenCode runs; otherwise as the conversation links read them
+       (openCodeRows), which starts no OpenCode on OpenCode 2. */
+    const running = !!backend.info();
+    const [listed, own] = await Promise.all([backend.listSessions(running ? {} : { engines: ['claude', 'codex'] }),
+      running ? [] : openCodeRows('the recent conversations').catch(() => [])]);
+    const rows = listed.concat(own.map((r) => ({ ...r, engine: 'opencode' })));
     return rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
       .sort((a, b) => (b.lastActiveAt || 0) - (a.lastActiveAt || 0))
       .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: AGENTS[r.engine] || AGENTS.opencode, at: r.lastActiveAt || 0,
@@ -2826,13 +2831,16 @@ function start(context, log, gate, channel, core) {
      conversations this window has; OpenCode 1 lists them over ACP. Only OpenCode's: they are listed under the OpenCode
      source, and Agent Tower lists the Claude Code and Codex ones under theirs. */
   const openCodeOnly = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r && (r.engine || backend.engineOf(r.id) || 'opencode') === 'opencode');
-  async function linkRows() {
+  async function linkRows() { return (await openCodeRows('the conversation links')).slice(0, LINK_ROWS); }
+  /* OpenCode's root conversations, newest first, as linkRows() gives them; `what` names the reader in the log. */
+  async function openCodeRows(what) {
+    const overAcp = async () => openCodeOnly(await backend.listSessions({ engines: ['opencode'] }));
     const found = await backend.detect().catch(() => null);
-    if (!found || !(found.line >= 2)) return openCodeOnly(await backend.listSessions());
+    if (!found || !(found.line >= 2)) return overAcp();
     let records;
     try { records = await sessionIndex.all(); } catch (e) {
-      log(`reading OpenCode's records for the conversation links failed: ${(e && e.message) || e}`);
-      return openCodeOnly(await backend.listSessions());
+      log(`reading OpenCode's records for ${what} failed: ${(e && e.message) || e}`);
+      return overAcp();
     }
     const rows = records.filter((r) => !r.parentId).map((r) => ({ id: r.id, title: titleOf(r.id) || r.title, cwd: r.cwd, lastActiveAt: r.lastActiveAt }));
     const listed = new Set(rows.map((r) => r.id));
@@ -2840,7 +2848,7 @@ function start(context, log, gate, channel, core) {
       if (listed.has(s.sessionId) || backend.isChild(s.sessionId) || (backend.engineOf(s.sessionId) || 'opencode') !== 'opencode') continue;
       rows.push({ id: s.sessionId, title: s.named ? s.title : '', cwd: s.cwd || '', lastActiveAt: s.lastActiveAt || 0 });
     }
-    return rows.sort((a, b) => b.lastActiveAt - a.lastActiveAt).slice(0, LINK_ROWS);
+    return rows.sort((a, b) => b.lastActiveAt - a.lastActiveAt);
   }
 
   /* Agent Tower's session list (src/host/session-source.js): OpenCode's own records of this window's folders, and where
@@ -3258,7 +3266,7 @@ function start(context, log, gate, channel, core) {
   if (core) {
     subs.push(require('./src/host/claude-keep').createClaudeKeep({ core, engine: () => backend.engine('claude'),
       folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
-      listSessions: async (folders) => ((await backend.listSessions({ folders })) || []).filter((r) => r && r.engine === 'claude'),
+      listSessions: async (folders) => ((await backend.listSessions({ folders, engines: ['claude'] })) || []).filter((r) => r && r.engine === 'claude'),
       marginDays: () => vscode.workspace.getConfiguration('agentTower.sessions').get('claudeCleanupMarginDays'),
       trusted: () => vscode.workspace.isTrusted !== false, log }));
   }

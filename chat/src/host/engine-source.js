@@ -749,8 +749,9 @@ function createEngineSource(agent, deps) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
     const checked = checkProgram();
     /* `hostPid`, this window's extension host, under which the official panels of this window run their processes
-       also when the engine runs in the conversation host (src/engines/contract.js listSessions). */
-    const [rows, hosted] = await Promise.all([deps.backend.listSessions({ folders, hostPid: process.pid }), hostRuns()]);
+       also when the engine runs in the conversation host (src/engines/contract.js listSessions). `engines`: only this
+       agent's rows are used, so an engine that runs a program only for its own rows (OpenCode) starts none for them. */
+    const [rows, hosted] = await Promise.all([deps.backend.listSessions({ folders, hostPid: process.pid, engines: [agent.engine] }), hostRuns()]);
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
     lastHosted = hosted;

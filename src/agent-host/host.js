@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The conversation host: one process per machine user that runs the engines of src/engines/, so that a conversation
- * goes on when the window that showed it reloads or closes. Each engine program runs in a runner of its own
- * (runner.js, runners.js), which the engines start through ctx.spawn. Windows connect on the fixed entry (dirs.js,
+ * goes on when the window that showed it reloads or closes. Each engine program runs in a runner (runner.js,
+ * runners.js), which the engines start through ctx.spawn; one runner process holds several programs, each with a
+ * folder and a connection of its own. Windows connect on the fixed entry (dirs.js,
  * wire.js) and see the backend of src/engines/index.js through src/agent-host/remote.js.
  *
  * One host runs at a time: it holds run/<host>/host.lock, a folder made with mkdir. A host that finds the lock taken

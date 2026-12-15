@@ -1,0 +1,44 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A listing that names the engines whose rows it wants (src/list-wanted.js), through the router of src/engines/index.js
+ * as the conversation host makes it: only the named engines are asked, without the field, and the router learns whose
+ * rows they are; a listing that names none asks every engine with the options as they are.
+ */
+const path = require('path');
+
+module.exports = async ({ eq }) => {
+  const root = path.join(__dirname, '..', '..');
+  const { createBackend } = require(path.join(root, 'src', 'engines'));
+  const { wanted } = require(path.join(root, 'src', 'list-wanted'));
+  const asked = [];
+  const engine = (id) => ({
+    createEngine: () => ({
+      id, label: id, owns: () => false,
+      listSessions: async (opts) => { asked.push([id, opts]); return [{ id: `${id}-1`, title: id, lastActiveAt: 1 }]; },
+    }),
+  });
+  const router = wanted(createBackend({ engines: { opencode: {}, claude: {}, codex: {} }, loadEngine: engine }));
+
+  const rows = await router.listSessions({ folders: ['/w'], hostPid: 7, engines: ['claude'] });
+  eq([rows.map((r) => r.id), asked], [['claude-1'], [['claude', { folders: ['/w'], hostPid: 7 }]]],
+    'a listing that names Claude Code asks it alone, without the field');
+  eq(router.engineOf('claude-1'), 'claude', 'and the router learns whose row it is');
+
+  asked.length = 0;
+  await router.listSessions({ folders: ['/w'] });
+  eq(asked.map((a) => a[0]).sort(), ['claude', 'codex', 'opencode'], 'a listing that names no engines asks every engine');
+  eq(asked.map((a) => a[1]), [{ folders: ['/w'] }, { folders: ['/w'] }, { folders: ['/w'] }], 'with the options as they are');
+
+  asked.length = 0;
+  wanted(router);
+  const two = await router.listSessions({ engines: ['codex', 'opencode'] });
+  eq([two.map((r) => r.id).sort(), asked.map((a) => a[0]).sort(), asked.map((a) => a[1])], [['codex-1', 'opencode-1'], ['codex', 'opencode'], [{}, {}]],
+    'two engines named: both asked, once each, after wanted() ran a second time');
+
+  asked.length = 0;
+  eq([await router.listSessions({ engines: [] }), asked], [[], []], 'none named: no engine asked and no rows');
+};
