@@ -66,10 +66,12 @@ function normalizeTitle(t) {
 const num = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
 
 /* ProviderError from an error message OpenCode or the model API gave. `code` 'stuck' marks a turn the extension ended
-   after OpenCode failed to stop it (index.js watchStop). */
+   after OpenCode failed to stop it (index.js watchStop), 'notStarted' one whose OpenCode did not start (index.js
+   finish). */
 function toProviderError(message, code) {
   const m = String(message || 'OpenCode reported an error');
   if (code === 'stuck') return { kind: 'stuck', message: m };
+  if (code === 'notStarted') return { kind: 'notStarted', message: m };
   const kind =
     /aborted|cancel/i.test(m) ? 'aborted'
       : /authenticat|credential|not authorized|unauthori[sz]ed|security token|expired token|sign in|login/i.test(m) ? 'auth'

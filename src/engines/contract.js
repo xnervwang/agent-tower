@@ -454,9 +454,9 @@
  *     signInApiKey({ ...o, apiKey })    {} once Codex keeps the key (in its CODEX_HOME's auth.json)
  *     onDidChangeSignIn(fn)    { dispose }; fn({ channel, loginId, success, error }) each time Codex says a sign-in ended
  *
- * Each Conversation has an `engine` field with its engine's id. A read-only `takenSignal` true (Claude Code's) says that
- * a message that begins a turn has a userMessageTaken once its program takes it, and none when no program takes it
- * (AgentEvents); the conversation host's view of one in a window says the same. Among its options() are { id:
+ * Each Conversation has an `engine` field with its engine's id. A read-only `takenSignal` true (Claude Code's and
+ * OpenCode's) says that a message that begins a turn has a userMessageTaken once its program takes it, and none when no
+ * program takes it (AgentEvents); the conversation host's view of one in a window says the same. Among its options() are { id:
  * 'channel', name: 'Channel', value, values } when the engine has more than one channel, and { id: 'effort', ... } when
  * the model has levels. Before the first message, setOption('channel', name) only changes where the program will run; after it, the
  * conversation goes on in the new channel's program, and setOption rejects when it cannot, for example while a turn
@@ -722,10 +722,11 @@
  *                    held, with no event: the engine hands it to the next program under the same `messageId`. Its whole
  *                    history() (no `before`) ends with each message still held, as that held userMessage again (same
  *                    `messageId`, `at` and words), unless the transcript has it, then the `queue` as it stands.
- *   userMessageTaken   (Claude Code, with the conversation's `takenSignal`) the program has taken the message
- *                    `messageId` that began the turn in progress, given without `held` as it was written (its
- *                    command_lifecycle 'started', its replay, the model request that names it, or its reply, whichever
- *                    comes first), so that whoever handed the message on can tell it reached the program
+ *   userMessageTaken   (Claude Code and OpenCode, with the conversation's `takenSignal`) the program has taken the
+ *                    message `messageId` that began the turn in progress, given without `held` as it was written
+ *                    (Claude Code: its command_lifecycle 'started', its replay, the model request that names it, or its
+ *                    reply, whichever comes first; OpenCode: the first thing it sends for the prompt, or its answer when
+ *                    that is not an error or a stop), so that whoever handed the message on can tell it reached the program
  *                    (src/delivery-receipt.js): once, after its userMessage, from the process that takes it; none when
  *                    every process the engine wrote it to exited before taking it. A held message has its userMessage
  *                    without `held` instead. The page draws nothing for it. Live only.
