@@ -2291,7 +2291,8 @@
           const d = own && typeof e.el.querySelector === 'function' ? e.el.querySelector('.dur') : null;
           if (d) put(d, replyDuration(e.item.durationMs));
         }
-        else e.el.classList.toggle('cx-unshown', unshown(e.item, kept) || quiet || held.has(id));
+        /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */
+        else e.el.classList.toggle('cx-unshown', unshown(e.item, kept) || quiet || held.has(id) || e.item.quietTurn === true);
         e.el.classList.toggle('cx-work-out', out.work.has(id));
         e.el.classList.toggle('cx-group-out', out.group.has(id));
         e.el.classList.toggle('cx-rep-out', out.rep.has(id));

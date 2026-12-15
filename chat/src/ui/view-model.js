@@ -756,8 +756,9 @@ function takeLoose(s, loose) {
   return s;
 }
 
-/* A reply that is only a dash or [[quiet]]: the answer a supervisor gives a notice that needs nothing from the user. */
-const QUIET = /^\s*(?:[-\u2013\u2014\u00b7\u2022]|\[\[quiet\]\])\s*$/;
+/* A reply that is only a dash or [[quiet]], or empty: the answer a supervisor gives a notice that needs nothing from the
+   user, as Claude Code Plus reads one (its src/quiet-reply.js). */
+const QUIET = /^\s*(?:[-\u2013\u2014\u00b7\u2022]|\[\[quiet\]\])?\s*$/;
 
 /* Text and reasoning deltas extend the last item when it is the same kind in the same turn, and for text the same
    `phase`. A text item that holds a quiet reply carries `quiet: true`, and the page hides it. */
@@ -799,16 +800,26 @@ function rememberDiff(s, requestId, diff) {
   return { ...s, diffs, diffOrder };
 }
 
-/* Whether turn `id` answered with quiet replies only: some text, all of it quiet, and no tool call or other work beside
-   it (thinking, notices and the user's own messages aside). */
+/* Whether turn `id` ended with quiet replies only: what it wrote after its last tool call or other work is some text,
+   all of it quiet (thinking, notices and the user's own messages aside), as Claude Code Plus reads a turn. A supervisor
+   that read a notice with a tool call and then answered with a dash has nothing to show. */
 const LOUD = new Set(['tool', 'subagent', 'other', 'question', 'permission']);
 function quietTurn(s, id) {
-  let quiet = false;
+  let state = '';
   for (const it of s.items) {
     if (!it || it.turn !== id) continue;
-    if (it.kind === 'text') { if (it.quiet !== true) return false; quiet = true; } else if (LOUD.has(it.kind)) return false;
+    if (it.kind === 'text') state = it.quiet === true && state !== 'loud' ? 'quiet' : 'loud';
+    else if (LOUD.has(it.kind)) state = '';
   }
-  return quiet;
+  return state === 'quiet';
+}
+/* The tool calls and other work of quiet turn `id` before its quiet reply carry `quietTurn`, and the page hides them
+   with the reply, as Claude Code Plus hides the fold of calls before a quiet reply. Its text before them shows. */
+function hushTurn(s, id) {
+  for (const it of s.items) {
+    if (it && it.turn === id && LOUD.has(it.kind) && it.quietTurn !== true) s = replace(s, it.id, { quietTurn: true });
+  }
+  return s;
 }
 
 function endTurn(s, ev, at) {
@@ -855,7 +866,7 @@ function endTurn(s, ev, at) {
     reason: ev.reason || 'endTurn',
   };
   figures.text = figuresText(figures, s.engine);
-  if (quietTurn(s, turn.id)) figures.quiet = true;
+  if (quietTurn(s, turn.id)) { figures.quiet = true; s = hushTurn(s, turn.id); }
   const hookRuns = hookRunsOf(ev.hookRuns);
   if (hookRuns.length) figures.hookRuns = hookRuns;
   s = append(s, { kind: 'figures', turn: turn.id, at, ...figures }).s;

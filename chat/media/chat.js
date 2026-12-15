@@ -233,7 +233,7 @@
   function focusLines(items, hidden) {
     const out = new Map();
     for (const it of items || []) {
-      if (!it || it.turn == null || !hidden || !hidden.has(it.id)) continue;
+      if (!it || it.turn == null || !hidden || !hidden.has(it.id) || it.quietTurn === true) continue;
       let line = out.get(it.turn);
       if (!line) { line = { before: it.id, calls: 0, running: 0, failed: 0, latest: null }; out.set(it.turn, line); }
       if (it.kind !== 'tool' || it.hidden === true || it.subagent) continue;
@@ -4065,6 +4065,8 @@
         const ccShell = AGENT === 'Claude Code' && P.isShell(item.name) && prompt == null;
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
+        /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */
+        entry.el.classList.toggle('quiet', item.quietTurn === true);
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
         callFiguresInto(entry, item);
         const own = NEW_LOOK && AGENT === 'Claude Code' ? ownRow(item) : null;
