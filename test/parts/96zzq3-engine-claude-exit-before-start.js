@@ -246,6 +246,55 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     c.dispose();
   }
 
+  /* ---------- the program taking the message that begins a turn is said, once, by the process that takes it ---------- */
+  {
+    const taken = (evs) => evs.filter((e) => e.type === 'userMessageTaken').map((e) => e.messageId);
+    const after = (evs, type) => { const i = evs.findIndex((e) => e.type === 'userMessageTaken'); return i >= 0 && evs.slice(0, i).some((e) => e.type === type); };
+    const runs = {};
+    for (const plan of [[], ['die'], ['startThenDie'], ['replayThenDie'], ['answerThenDie'], ['die', 'die']]) {
+      const fake = standIn();
+      fake.plan = plan;
+      const { c, evs } = open(fake);
+      const end = await withTimeout(c.send('QUICK hello.'), 5000, 'the turn');
+      await wait(80);
+      const id = (evs.find((e) => e.type === 'userMessage') || {}).messageId;
+      runs[plan.join('+') || 'none'] = [end && end.reason, taken(evs).length, taken(evs).every((m) => m === id), after(evs, 'userMessage')];
+      if (plan[0] === 'die' && plan.length === 1) {
+        const second = evs.findIndex((e) => e.type === 'userMessageTaken');
+        eq([fake.kids.length, evs.slice(0, second).some((e) => e.type === 'text')], [2, false], 'after the first process exits without taking it, the next one says it is taken before it replies');
+      }
+      c.dispose();
+    }
+    eq(runs, {
+      none: ['endTurn', 1, true, true],
+      die: ['endTurn', 1, true, true],
+      startThenDie: ['error', 1, true, true],
+      replayThenDie: ['error', 1, true, true],
+      answerThenDie: ['error', 1, true, true],
+      'die+die': ['error', 0, true, false],
+    }, 'a message that begins a turn has one userMessageTaken, of its id and after its userMessage, once a process starts on it, replays it or replies to it, and none when two processes in a row exit without taking it');
+
+    const fake = standIn();
+    fake.plan = ['silent'];
+    const { c, evs } = open(fake);
+    const p1 = c.send('QUICK first.');
+    await wait(80);
+    const p2 = c.send('QUICK second.');
+    await wait(60);
+    fake.kid().exit();
+    await withTimeout(Promise.all([p1, p2]), 5000, 'the turns');
+    const idOf = (text) => (evs.find((e) => e.type === 'userMessage' && e.text === text) || {}).messageId;
+    const seqOf = (mid) => evs.filter((e) => (e.type === 'userMessage' || e.type === 'userMessageTaken') && e.messageId === mid)
+      .map((e) => (e.type === 'userMessageTaken' ? 'taken' : e.held ? 'held' : 'given'));
+    const second = seqOf(idOf('QUICK second.'));
+    eq([seqOf(idOf('QUICK first.')), second.slice(0, 2), second.every((x, i) => x !== 'taken' || second[i - 1] === 'given')], [['given', 'taken'], ['held', 'given'], true],
+      'a message has a userMessageTaken only after it was given without held: none while it is held, whose userMessage without held says it is taken');
+    let wrote = true;
+    try { c.takenSignal = false; } catch (_) { wrote = false; }
+    eq([c.takenSignal, wrote], [true, false], 'the conversation says it gives userMessageTaken, and that cannot be changed');
+    c.dispose();
+  }
+
   /* ---------- stopped while the next process starts ---------- */
   {
     const fake = standIn();

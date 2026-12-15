@@ -550,7 +550,7 @@ function contextOf(u) {
  *   peerOf(pid, procStart)   optional: the session id of a `claude --bg` session by its process, once the process's own
  *                    record is gone, for the messages it sent (mapper.js peerSession())
  *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
- *                    host gives so that a runner of its own holds the program's input and output, else
+ *                    host gives so that one of its runner processes holds the program's input and output, else
  *                    child_process.spawn
  *   now              for checks
  *   exitWaitMs       for checks: how long a process stop() stops has to exit before it is killed, else EXIT_WAIT_MS
@@ -757,6 +757,8 @@ function createConversation(opts) {
   };
 
   const conv = { id, engine: PROVIDER, cwd, title: '', status: 'idle', waitingTool: '', waitingInput: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0 };
+  /* A message that begins a turn has a userMessageTaken as the program takes it (take()). */
+  Object.defineProperty(conv, 'takenSignal', { value: true, enumerable: true });
   /* What the program waits on the user for besides a prompt (conv.waitsOn(), extras.js): a dialog to choose in
      ('choice'), a message from another session held for review ('heldMessage'), by key, the last added last. They
      last while the program that asks runs. */
@@ -1055,10 +1057,12 @@ function createConversation(opts) {
   };
 
   /* A message the program has taken belongs to the turn in progress, or to one begun for it; the one a turn was begun
-     for is in that turn already. */
+     for is in that turn already. That one was given as it was written; the program taking it is said then, for whoever
+     handed it on (src/delivery-receipt.js). */
   const take = (e) => {
     if (e.taken) return;
     e.taken = true;
+    if (e.shown) emit({ type: 'userMessageTaken', messageId: e.uuid });
     if (e.turn && e.turn === current) return;
     if (!current) openTurn(e);
     e.turn = current;

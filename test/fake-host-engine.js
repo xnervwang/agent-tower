@@ -20,7 +20,8 @@
  *   "emit <json>"  each event of the JSON array as it is, in the turn
  *   anything else  one reply naming the text
  *
- * Every event a conversation emits goes into its record, which history() gives back when it opens again.
+ * Every event a conversation emits goes into its record, which history() gives back when it opens again. A
+ * conversation made while the engine's `takenSignal` is true has `takenSignal` true, as Claude Code's has.
  * `duringHistory({ id, emit })`, when given, runs in history() after the record is read and before it answers, as an
  * engine that sends events while it reads (Codex asking for the background terminals of a conversation it opens again).
  * Given `processId(id)`, each conversation also has processId(), as a Claude Code conversation does, where it is the
@@ -39,6 +40,7 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
     const rec = records.get(id);
     const c = {
       id, cwd, engine: 'opencode', title: rec.title || '', status: 'idle', waitingTool: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0, disposed: false,
+      ...(engine.takenSignal === true ? { takenSignal: true } : {}),
       on(fn) { subs.add(fn); return () => subs.delete(fn); },
       history: async () => {
         const read = rec.events.slice();
