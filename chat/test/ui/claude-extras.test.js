@@ -148,18 +148,23 @@ test('its words are Claude Code\'s panel\'s', () => {
   assert.equal(X.resumeNote(X.cacheWindow({ ...r, recacheTokens: 120000 }, 9 * 60000)), 'Idle 9m. Your next message can be slower and cost more (about 120k tokens).');
 });
 
-test('the clock shows once the cache is cold, with the words on hover; while warm the model pill\'s tooltip says how long is left', () => {
+test('the clock says the minutes left while the cache is warm and shows alone once it is cold, with the words on hover; while warm the model pill\'s tooltip says how long is left', () => {
   let now = 60000;
   const p = page({ now: () => now });
   const clock = byClass(p.tools, 'cl-cache');
   assert.equal(p.spacer.parentNode.childNodes.indexOf(clock), 2, 'after the spacer and the changes button');
   p.cl.onMessage({ type: 'claudeCache', record: { anchorAt: 0, ttl: '5m', ttlMs: 300000, recacheTokens: 21724 } });
-  assert.equal(clock.hidden, true);
+  assert.equal(clock.hidden, false);
+  assert.deepEqual(texts(clock, 'cl-cache-left'), ['4m'], 'the minutes left, as the Claude Code panel\'s new look writes them');
+  assert.equal(byClass(clock, 'cl-cache-left').hidden, false);
+  assert.equal(clock.classList.contains('cold'), false);
   assert.equal(p.modelBtn.title, 'Model: opus\nPrompt cache expires in about 4 min.');
   now = 9 * 60000;
   p.cl.onMessage({ type: 'claudeCache', record: { anchorAt: 0, ttl: '5m', ttlMs: 300000, recacheTokens: 21724 } });
   assert.equal(clock.hidden, false);
   assert.equal(clock.dataset.cacheWindow, 'cold');
+  assert.equal(clock.classList.contains('cold'), true);
+  assert.equal(byClass(clock, 'cl-cache-left').hidden, true, 'no minutes once cold');
   assert.equal(clock.getAttribute('aria-label'), 'This session has been idle for 9m. Your next message can be slower and cost more (about 22k tokens).');
   assert.equal(p.modelBtn.title, 'Model: opus', 'the pill\'s line goes');
   const tip = byClass(clock, 'cl-cache-tip');
@@ -170,6 +175,17 @@ test('the clock shows once the cache is cold, with the words on hover; while war
   assert.equal(tip.hidden, true);
   p.cl.onMessage({ type: 'claudeCache', record: null });
   assert.equal(clock.hidden, true);
+});
+
+test('a record that comes with the page, before any reply here, leaves the clock and the pill\'s line out while warm, as the Claude Code panel does not trust it', () => {
+  const p = page({ now: () => 60000 });
+  const clock = byClass(p.tools, 'cl-cache');
+  const record = { anchorAt: 0, ttl: '5m', ttlMs: 300000 };
+  p.cl.onMessage({ type: 'claudeCache', record, opened: true });
+  assert.equal(clock.hidden, true);
+  assert.equal(p.modelBtn.title, 'Model: opus');
+  p.cl.onMessage({ type: 'claudeCache', record });
+  assert.equal(clock.hidden, false, 'after a reply');
 });
 
 test('before chat.js has written the model pill\'s tooltip, the cache\'s line is still added once', () => {

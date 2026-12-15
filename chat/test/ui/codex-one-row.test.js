@@ -22,12 +22,14 @@ test("a Codex page's toolbar is one row, its model cut short and this extension'
   assert.match(css, /body\[data-agent="Codex"\] #tools \.model-pill \{\n\s*flex: 0 1 auto;\n\s*min-width: 26px;\n\s*overflow: hidden;/);
   assert.match(css, /body\[data-agent="Codex"\] #tools \.model-pill #model \{\n\s*max-width: 100%;\n\s*overflow: hidden;\n\s*white-space: nowrap;\n\s*text-overflow: ellipsis;/);
   assert.match(css, /body\[data-agent="Codex"\] #tools \.send-group \{\n\s*flex: none;/);
-  /* The same widths as Claude Code's and OpenCode's pages for the buttons all three pages have. */
-  for (const [w, sel] of [[380, ':is\\(#infoBtn, #focusBtn, #sound\\)'], [240, '#historyBtn'], [200, '#ring']]) {
-    for (const who of ['body:not\\(\\[data-agent="Codex"\\]\\)', 'body\\[data-agent="Codex"\\]']) {
+  /* The widths of Claude Code's and OpenCode's pages for the history and context buttons; there the information, Focus
+     view and sound buttons stay, the model's name going over the row instead. */
+  for (const [w, sel, both] of [[380, ':is\\(#infoBtn, #focusBtn, #sound\\)', false], [240, '#historyBtn', true], [200, '#ring', true]]) {
+    for (const who of [...(both ? ['body:not\\(\\[data-agent="Codex"\\]\\)'] : []), 'body\\[data-agent="Codex"\\]']) {
       assert.match(css, new RegExp(`@container tools \\(max-width: ${w}px\\) \\{\\n\\s*${who} #tools ${sel} \\{\\n\\s*display: none;`), `${who} ${w}`);
     }
   }
+  assert.doesNotMatch(css, /body:not\(\[data-agent="Codex"\]\) #tools :is\(#infoBtn, #focusBtn, #sound\) \{\n\s*display: none;/);
   const own = read('media', 'codex-chrome.css');
   assert.ok(own.includes('@container tools (max-width: 460px) {') && own.includes('@media (max-width: 302px) {'), 'the widths for the icons');
 });

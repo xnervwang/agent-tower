@@ -1,0 +1,116 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for the parts of a reply that a Claude Code or OpenCode page draws as the Claude Code panel's new look does: a
+ * code block's long lines breaking with their broken parts hung under the indent (media/chat.js's codeLines), a table
+ * without lines between its columns, a web link's mark and a thinking row's arrow; a Codex page keeps its own.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const P = require('../../media/chat.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const text = (html) => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+test('each line of a code block is a span of its own that hangs its broken parts under its indent and three columns more', () => {
+  const html = 'def f(x):\n    return x\n';
+  const out = P.codeLines(html);
+  assert.equal((out.match(/class="code-line"/g) || []).length, 2, 'two lines, the closing line break making none');
+  assert.match(out, /^<span class="code-line" style="--hang: 3ch">def f\(x\):\n<\/span>/);
+  assert.match(out, /<span class="code-line" style="--hang: 7ch">    return x\n<\/span>$/);
+  assert.equal(text(out), html, 'the text is unchanged, line breaks included');
+});
+
+test('a highlighted part that runs over a line end is closed at the end of the line and opened again on the next', () => {
+  const html = 'a = <span class="hljs-string">"one\ntwo"</span> + b';
+  const out = P.codeLines(html);
+  const lines = out.split('</span><span class="code-line"');
+  assert.equal(lines.length, 2);
+  assert.match(out, /^<span class="code-line" style="--hang: 3ch">a = <span class="hljs-string">"one\n<\/span><\/span>/);
+  assert.match(out, /<span class="code-line" style="--hang: 3ch"><span class="hljs-string">two"<\/span> \+ b<\/span>$/);
+  assert.equal(text(out), 'a = "one\ntwo" + b');
+});
+
+test('a tab counts to the next multiple of eight columns, an escaped character is one, and a deep indent hangs at most nineteen', () => {
+  assert.match(P.codeLines('\tx'), /--hang: 11ch/);
+  assert.match(P.codeLines('  \tx'), /--hang: 11ch/);
+  assert.match(P.codeLines(`${' '.repeat(40)}x`), /--hang: 19ch/);
+  assert.match(P.codeLines('&lt;b&gt;'), /--hang: 3ch">&lt;b&gt;<\/span>/);
+  assert.match(P.codeLines('a<br>b'), /^<span class="code-line" style="--hang: 3ch">a<br>b<\/span>$/, 'a void tag opens nothing');
+  assert.equal(P.codeLines(''), '<span class="code-line" style="--hang: 3ch"></span>', 'an empty block keeps one line');
+});
+
+test('a page other than Codex\'s splits its code blocks into lines before the paths in them are linked, and Codex\'s keeps its Wrap button', () => {
+  const at = PAGE.indexOf("for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML);");
+  assert.ok(at > 0);
+  assert.match(PAGE.slice(at - 200, at), /if \(AGENT !== 'Codex'\) $/);
+  assert.ok(at < PAGE.indexOf('linkFiles(target);', at), 'before the files are linked');
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, wrappedBlocks\.has\(block\+\+\)\);/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md pre code \.code-line \{\n\s*display: block;\n\s*position: relative;\n\s*padding-left: var\(--hang\);\n\s*text-indent: calc\(-1 \* var\(--hang\)\);\n\s*white-space: pre-wrap;\n\s*overflow-wrap: anywhere;\n\}/);
+  assert.match(CSS, /\.code-line::after \{\n\s*content: "";\n\s*position: absolute;\n\s*top: 1lh;/);
+});
+
+test('a table on a Claude Code or OpenCode page has no lines between its columns, a rounded filled box and a stronger line under its head', () => {
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md table \{\n\s*margin: 0\.85em 0 4px;\n\s*border: 1px solid oklab\(from var\(--at-bg\) 0\.32 a b \/ clamp\(0, \(0\.2 - l\) \* 99, 1\)\);\n\s*border-radius: 8px;\n\s*background: var\(--at-well\);\n\}/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md :is\(th, td\) \{\n\s*padding: 4px 7px;\n\s*border: none;/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md td \{\n\s*min-width: 2em;\n\s*border-top: 1px solid var\(--at-box-border\);\n\}/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md thead \+ tbody > tr:first-child > td \{\n\s*border-top-color: var\(--at-hairline-strong\);\n\}/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md th \{\n\s*color: var\(--at-ink-strong\);\n\s*font-size: calc\(12em \/ 13\);\n\s*font-weight: 600;/);
+});
+
+test('a web link ends in the arrow out of a box, kept with its last word; a link to a file, a conversation or a web image does not', () => {
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md a:is\(\[href\^="http:\/\/" i\], \[href\^="https:\/\/" i\]\):not\(\.image-link, \.conv-link\)::after \{\n\s*content: "\\2060\\eb14";\n\s*margin: 0 1px 0 2px;\n\s*font-family: codicon;/);
+});
+
+test('a thinking row on a Claude Code or OpenCode page shows its arrow without the pointer over it', () => {
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) details\.reasoning > summary \.label::after \{\n\s*opacity: 1;\n\}/);
+});
+
+test('a narrow message box on a Claude Code or OpenCode page puts the model over its buttons and keeps them all, the mode with its words', () => {
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #composer \{\n\s*container: composer \/ inline-size;\n\}/);
+  const narrow = CSS.slice(CSS.indexOf('@container composer (max-width: 400px) {'));
+  assert.match(narrow, /^@container composer \(max-width: 400px\) \{\n\s*body:not\(\[data-agent="Codex"\]\) #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\}/);
+  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) #tools \.mode-pick select \{\n\s*max-width: 0;/);
+});
+
+test("a Claude Code page's send and stop buttons and its focused message box are in Claude's orange; an OpenCode page and high contrast keep the theme's", () => {
+  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \{\n\s*--cc-orange: #d97757;\n\s*--cc-clay: #c6613f;\n\s*--cc-ivory: #faf9f5;/);
+  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.send-btn \{\n\s*background: var\(--cc-clay\);\n\s*color: var\(--cc-ivory\);\n\}/);
+  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) #send\.empty \{\n\s*opacity: 1;\n\s*background: var\(--cc-tint\);/);
+  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) #composer:focus-within \{\n\s*border-color: var\(--cc-edge\);/);
+  assert.doesNotMatch(CSS, /body\[data-agent="OpenCode"\][^{]*\.send-btn \{/, 'an OpenCode page keeps the theme\'s button');
+});
+
+test("an empty Claude Code or OpenCode page lists three of the latest conversations in place of its line, naming only another agent's", () => {
+  const at = PAGE.indexOf('function paintRecent(items) {');
+  const body = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
+  assert.match(PAGE, /const RECENT_SHOWN = 3;/);
+  assert.match(body, /const rows = cc \? items\.slice\(0, RECENT_SHOWN\) : items;/);
+  assert.match(body, /box\.parentElement\.classList\.toggle\('has-recent', rows\.length > 0\)/);
+  assert.match(body, /const agent = cc && it\.agent === AGENT \? '' : it\.agent;/);
+  assert.match(body, /ago === 'now' && !cc \? 'just now' : ago/, 'the Claude Code panel says now');
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #welcome\.has-recent > p \{\n\s*display: none;\n\}/);
+});
+
+test('a message waiting in the queue on a Claude Code or OpenCode page is a shade darker, its fill over the page, and says Queued level with its first line', () => {
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\):not\(\.vscode-high-contrast\):not\(\[data-off~="userMessageEdge"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer, \.supervisor\) \{\n\s*--own-bg: color-mix\(in srgb, var\(--own\) 18%, var\(--page-bg\)\);\n\}/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer\) > \.queued-state \{\n\s*top: 8px;\n\s*right: 12px;\n\s*line-height: 18px;\n\}/);
+});
+
+test("a running call on a Claude Code or OpenCode page has no word, Run in background is link-coloured words at the row's end, and on a Claude Code page the dot is orange", () => {
+  assert.match(PAGE, /else if \(item\.state === 'running' && AGENT !== 'Codex'\) entry\.state\.textContent = '';/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tool-head \.tool-act\.tool-bg \{\n\s*order: 9;\n\s*padding: 0 4px;\n\s*font-size: 12px;\n\s*color: var\(--vscode-textLink-foreground\);\n\s*border: none;\n\}/);
+  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.tool\.tl\.state-running:not\(\.waiting, \.asking\)::before \{\n\s*background: #d97757;\n\s*box-shadow: 0 0 0 2\.5px rgb\(217 119 87 \/ 0\.35\);/);
+});
+
+test("a command's box on every agent's page parts the command from its output with a line, and your next message starts 37px under an open box", () => {
+  assert.match(CSS, /\nbody \.tool\.cc-shell \.tool-row \+ \.tool-row \{\n\s*padding-top: 4px;\n\s*border-top: 1px solid var\(--at-box-border\);\n\}/);
+  assert.match(CSS, /\nbody \.tool\.tl\.open \+ \.msg\.user,\nbody \.tool\.tl\.open \+ \[hidden\] \+ \.msg\.user,\nbody \.tool\.tl\.open \+ \[hidden\] \+ \[hidden\] \+ \.msg\.user \{\n\s*margin-top: 32px;\n\}/, 'with the row\'s own 5px, past an answered request');
+});

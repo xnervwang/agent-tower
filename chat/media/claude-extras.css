@@ -32,17 +32,31 @@
   color: var(--vscode-foreground);
 }
 
-/* The prompt cache's clock, in the error colour once the cache has gone cold, with its words on hover. */
+/* The prompt cache's clock, with its words on hover: while the cache is warm in the buttons' colour with the minutes
+   left after it, once it has gone cold alone in the error colour. */
 .cl-cache {
   position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
+  min-width: 26px;
   height: 26px;
-  color: var(--vscode-errorForeground);
   cursor: default;
+}
+.cl-cache.cold {
+  color: var(--vscode-errorForeground);
+}
+.cl-cache:has(> .cl-cache-left:not([hidden])) {
+  gap: 2px;
+  padding-right: 8px;
+}
+.cl-cache-left {
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+.cl-cache-left[hidden] {
+  display: none;
 }
 /* The words take no pointer, so the box under them stays in reach while they show. */
 .cl-cache-tip {

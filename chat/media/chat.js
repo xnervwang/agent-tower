@@ -127,6 +127,50 @@
     return md.renderer.render(tokens, md.options, env);
   }
 
+  /* A code block's HTML (`html`, as markdown-it and highlight.js wrote it into its <code>) with each of its lines in a
+     span of class code-line, so that a long line breaks at the panel's edge and its broken parts hang under its indent
+     plus HANG_EXTRA columns (--hang, chat.css), as in the Claude Code panel's new look. A tag open across a line end is
+     closed at the end of that line and opened again on the next, so that each line is whole by itself; the line breaks
+     stay in the text, so the block's text is unchanged. A tab counts as TAB_COLUMNS, and an indent counts for at most
+     HANG_MAX columns. */
+  const HANG_EXTRA = 3;
+  const HANG_MAX = 16;
+  const TAB_COLUMNS = 8;
+  const VOID_TAG = /^<(?:br|img|wbr|hr|input)\b/i;
+  function codeLines(html) {
+    const parts = String(html || '').split(/(<[^>]*>)/);
+    const open = [];
+    const lines = [];
+    let line = '';
+    let text = '';
+    const close = () => open.slice().reverse().map((t) => `</${/^<([\w-]+)/.exec(t)[1]}>`).join('');
+    const unescape = (s) => s.replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" })[e]);
+    const end = (brk) => {
+      const indent = /^[ \t]*/.exec(unescape(text))[0];
+      const cols = [...indent].reduce((n, c) => (c === '\t' ? n + TAB_COLUMNS - (n % TAB_COLUMNS) : n + 1), 0);
+      lines.push(`<span class="code-line" style="--hang: ${Math.min(cols, HANG_MAX) + HANG_EXTRA}ch">${line}${brk}${close()}</span>`);
+      line = open.join('');
+      text = '';
+    };
+    for (const part of parts) {
+      if (!part) continue;
+      if (part[0] === '<') {
+        if (/^<\//.test(part)) open.pop();
+        else if (!VOID_TAG.test(part) && !/\/>$/.test(part)) open.push(part);
+        line += part;
+        continue;
+      }
+      const pieces = part.split('\n');
+      pieces.forEach((p, i) => {
+        line += p;
+        text += p;
+        if (i < pieces.length - 1) end('\n');
+      });
+    }
+    if (line.replace(/<[^>]*>/g, '') !== '' || !lines.length) end('');
+    return lines.join('');
+  }
+
   /* Paces the drawing of a reply that is still streaming. A key is drawn again no sooner than max(16 ms, four times
      what its last drawing took), with the text it has by then, so the last change is always drawn; flush() draws
      what waits at once. */
@@ -1710,7 +1754,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
 }));
 
 (function () {
@@ -2306,6 +2350,10 @@
     }
     const wrappedBlocks = wrappedCodeBlocks(target);
     target.innerHTML = P.markdownHtml(md, C.driveSlashes(CM ? CM.takeComments(text) : text), plainOpen);
+    /* On a page other than Codex's a code block's long lines break at the panel's edge, as in the Claude Code panel's
+       new look, rather than scrolling sideways (P.codeLines); Codex's page keeps its Wrap button. Done before the
+       paths in the block are linked. */
+    if (AGENT !== 'Codex') for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML);
     placeImages(target);
     if (convLinksHere) linkConversations(target);
     linkFiles(target);
@@ -5511,6 +5559,9 @@
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
         else if (typeof item.fetched === 'boolean' && item.state === 'done') entry.state.textContent = item.fetched ? 'Fetched' : 'Not fetched';
         else if (own && own.entered && item.state === 'done') entry.state.textContent = 'Entered';
+        /* A call that runs has no word on a Claude Code or OpenCode page, as the Claude Code panel's new look draws one:
+           its dot says it. */
+        else if (item.state === 'running' && AGENT !== 'Codex') entry.state.textContent = '';
         /* A call that ended says what its result is called, where it has a name for it; the new look's rows do not count
            its lines. */
         else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label : '');
@@ -7369,23 +7420,32 @@
     return learnt;
   }
 
+  /* The latest conversations of the folder under an empty page's mark. On a Claude Code or OpenCode page, as the Claude
+     Code panel's new look lists its recent sessions: the first three in place of the line under the mark, each with how
+     long ago, and the agent's name only for a conversation of another agent. */
+  const RECENT_SHOWN = 3;
   function paintRecent(items) {
     const box = $('recent');
     if (!box) return;
+    const cc = AGENT !== 'Codex';
+    const rows = cc ? items.slice(0, RECENT_SHOWN) : items;
     box.replaceChildren();
-    box.hidden = !items.length;
-    if (!items.length) return;
+    box.hidden = !rows.length;
+    if (cc && box.parentElement) box.parentElement.classList.toggle('has-recent', rows.length > 0);
+    if (!rows.length) return;
     box.append(el('div', 'recent-head', 'Recent conversations'));
-    for (const it of items) {
+    for (const it of rows) {
       const b = el('button', 'recent-row');
       b.type = 'button';
       b.title = String(it.title || '');
       /* How long ago, as the Claude Code panel lists its recent sessions; the hover has the time. */
       const ago = it.at && KIT && typeof KIT.age === 'function' ? KIT.age(it.at, hostNow()) : '';
-      const meta = el('span', 'recent-meta', [it.agent, ago ? (ago === 'now' ? 'just now' : ago) : it.at ? stamp(it.at) : ''].filter(Boolean).join(' · '));
+      const agent = cc && it.agent === AGENT ? '' : it.agent;
+      const when = ago ? (ago === 'now' && !cc ? 'just now' : ago) : it.at ? stamp(it.at) : '';
+      const meta = el('span', 'recent-meta', [agent, cc && it.waiting === true ? '' : when].filter(Boolean).join(' · '));
       if (it.at) meta.title = stamp(it.at);
-      /* One that waits for you says so, as the Claude Code panel's list does. */
-      if (it.waiting === true) meta.append(' · ', el('b', 'recent-needs', 'Needs input'));
+      /* One that waits for you says so, as the Claude Code panel's list does, on its page in place of how long ago. */
+      if (it.waiting === true) { if (meta.textContent) meta.append(' · '); meta.append(el('b', 'recent-needs', 'Needs input')); }
       b.append(el('span', 'recent-title', String(it.title || '(untitled)')), meta);
       b.addEventListener('click', () => api.postMessage({ type: 'openRecent', id: String(it.id || '') }));
       box.append(b);
