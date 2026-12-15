@@ -138,6 +138,7 @@ const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
 const sessions = require('./sessions');
 const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./history');
+const { switchedWords } = require('./program-dialogs');
 
 const INIT_TIMEOUT_MS = 60000;
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
@@ -187,7 +188,7 @@ const ON_OFF = Object.freeze([{ value: 'on', name: 'On' }, { value: 'off', name:
 /* How many characters of one line of the program's error output go to the log. */
 const LOGGED_LINE = 2000;
 const MODE_NAMES = Object.freeze({
-  default: 'Ask before edits', acceptEdits: 'Edit automatically', plan: 'Plan mode', auto: 'Auto mode', bypassPermissions: 'Bypass permissions',
+  default: 'Ask before edits', acceptEdits: 'Edit automatically', plan: 'Plan mode', auto: 'Auto mode', dontAsk: 'Don’t ask', bypassPermissions: 'Bypass permissions',
 });
 
 /*
@@ -349,6 +350,26 @@ function settingsMode(cwd, home) {
     if (MODES.includes(m)) return m;
   }
   return '';
+}
+
+/* Where Claude Code keeps the managed settings on `platform`. */
+const managedFolder = (platform = process.platform) => (platform === 'darwin' ? '/Library/Application Support/ClaudeCode' : platform === 'win32' ? 'C:\\Program Files\\ClaudeCode' : '/etc/claude-code');
+
+/*
+ * Whether a settings file turns Bypass permissions off for a conversation in folder `cwd`
+ * (permissions.disableBypassPermissionsMode 'disable'): the managed settings (managed-settings.json and the files of
+ * managed-settings.d), the project's local and shared settings, the user's in Claude Code folder `home`. A file that
+ * cannot be read sets nothing.
+ */
+function bypassDisabled(cwd, home, { managed = managedFolder() } = {}) {
+  let dropIns = [];
+  try { dropIns = fs.readdirSync(path.join(managed, 'managed-settings.d')).filter((n) => n.endsWith('.json')).map((n) => path.join(managed, 'managed-settings.d', n)); } catch (_) { dropIns = []; }
+  const files = [...dropIns, path.join(managed, 'managed-settings.json'), cwd && path.join(cwd, '.claude', 'settings.local.json'), cwd && path.join(cwd, '.claude', 'settings.json'), home && path.join(home, 'settings.json')];
+  return files.filter(Boolean).some((file) => {
+    let d;
+    try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return false; }
+    return !!d && typeof d === 'object' && !!d.permissions && typeof d.permissions === 'object' && d.permissions.disableBypassPermissionsMode === 'disable';
+  });
 }
 
 /* The model Claude Code starts a conversation in folder `cwd` with when none is passed: ANTHROPIC_MODEL in `env`, else
@@ -625,16 +646,32 @@ function createConversation(opts) {
   };
 
   const conv = { id, engine: PROVIDER, cwd, title: '', status: 'idle', waitingTool: '', waitingInput: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0 };
+  /* What the program waits on the user for besides a prompt (conv.waitsOn(), extras.js): a dialog to choose in
+     ('choice'), a message from another session held for review ('heldMessage'), by key, the last added last. They
+     last while the program that asks runs. */
+  const otherWaits = new Map();
   const setStatus = (status, kind = '', tool = '', input = '') => {
+    if (!proto || proto.closed) otherWaits.clear();
+    /* While no prompt waits, the conversation waits for such a choice whether a turn runs or not. */
+    if (status !== 'waiting' && otherWaits.size) { kind = [...otherWaits.values()].pop(); status = 'waiting'; tool = ''; input = ''; }
     const changed = conv.status !== status || conv.waitingKind !== kind || conv.waitingTool !== tool || conv.waitingInput !== input;
     conv.status = status; conv.waitingKind = kind; conv.waitingTool = tool; conv.waitingInput = input;
     if (changed) { try { onChange(); } catch (_) { /* heard */ } }
   };
-  /* After a prompt was answered: the one still waiting, last asked, else the turn at work. */
+  /* After a prompt was answered: the one still waiting, last asked, else another wait (otherWaits), else the turn at
+     work. */
   const stillWaiting = () => {
     const last = [...pendingAsks.values()].pop();
     if (last) setStatus('waiting', last.isQuestion ? 'question' : last.isPlan ? 'plan' : 'permission', String(last.req.tool_name || ''), callSubject(last.req));
-    else if (conv.status === 'waiting') setStatus(current ? 'working' : 'idle');
+    else if (conv.status === 'waiting' || otherWaits.size) setStatus(current ? 'working' : 'idle');
+  };
+  /* The program waits on the user for `kind` ('choice', 'heldMessage') under `key` until a call with no kind: the
+     conversation's status says so while no prompt waits. */
+  conv.waitsOn = (key, kind) => {
+    const k = String(key || '');
+    if (!k) return;
+    if (kind) { otherWaits.delete(k); otherWaits.set(k, String(kind)); } else if (!otherWaits.delete(k)) return;
+    if (!pendingAsks.size) stillWaiting();
   };
   /* Whether the conversation has a title of its own (a rename, one the program gave it), and how many times it asked the
      program for one: only a new conversation asks. */
@@ -713,7 +750,9 @@ function createConversation(opts) {
       setStatus('working');
     }
     if (ev.type === 'turnEnd') {
-      setStatus('idle');
+      /* A prompt that still waits once the turn is over (a background subagent's, which can come before the turn's
+         result) keeps the conversation waiting for the user. */
+      if (pendingAsks.size) stillWaiting(); else setStatus('idle');
       if (current && current.turnId === ev.turnId) {
         const c = current;
         current = null;
@@ -1389,8 +1428,15 @@ function createConversation(opts) {
     let projectOk = true;
     try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
     const shown = mode || initMode || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
-    const offered = MODES.filter((m) => m !== 'bypassPermissions' || shown === m || allowBypass());
-    out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })) });
+    /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
+       mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
+       `unavailable` with the reason its menu gives, and Bypass permissions while the settings allow it. */
+    let auto = null;
+    try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
+    const autoOff = !!auto && (auto.available === 'settings' || auto.available === 'model') && shown !== 'auto';
+    const offered = MODES.filter((m) => (m !== 'bypassPermissions' || shown === m || allowBypass()) && (m !== 'dontAsk' || shown === m) && (m !== 'auto' || !autoOff));
+    out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })),
+      ...(autoOff ? { unavailable: [{ value: 'auto', name: MODE_NAMES.auto, reason: auto.unavailable || (auto.available === 'settings' ? 'Turned off in Claude Code settings' : 'Not available for the selected model') }] } : {}) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
     if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
     if (now_ && now_.supportsThinkingOff === true) out.push(toggle('thinking', !thinkingOff));
@@ -1399,13 +1445,19 @@ function createConversation(opts) {
   };
 
   /*
-   * Whether the program runs tools without asking (contract.js): true in bypassPermissions; null in plan mode, which can
-   * lead into bypassing once the plan is accepted where the program's settings allow that, and null before the mode is
-   * known; false in the other modes.
+   * Whether the program runs tools without asking (contract.js): true in bypassPermissions; in plan mode, which can lead
+   * into bypassing, as Claude Code counts it: true while the window's settings allow Bypass permissions and no settings
+   * file turns it off (permissions.disableBypassPermissionsMode, bypassDisabled()), false otherwise; null before the
+   * mode is known; false in the other modes.
    */
   conv.runsUnasked = () => {
     const m = mode || initMode;
-    if (!m || m === 'plan') return null;
+    if (!m) return null;
+    if (m === 'plan') {
+      let projectOk = true;
+      try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
+      return allowBypass() && !bypassDisabled(projectOk ? cwd : '', sessions.homeOf(here()));
+    }
     return m === 'bypassPermissions';
   };
 
@@ -1462,6 +1514,49 @@ function createConversation(opts) {
       if (value !== pick(channelsOf(), channel).name) { channel = value; conv.stop(`its channel changed to ${value}`); }
     } else throw new Error(`Unknown option: ${optionId}`);
     emit({ type: 'options', options: conv.options() });
+  };
+
+  /* The permission mode the conversation is in, '' before it is known. */
+  conv.permissionMode = () => mode || initMode || '';
+  /* Whether "Switch to bypass permissions?" was answered by switching back (answerBypassSwitch()): it is not asked
+     again in this conversation. */
+  let switchAnswered = false;
+  conv.bypassSwitchAnswered = () => switchAnswered;
+  /*
+   * Answers Claude Code's "Switch to bypass permissions?" (extras.js autoMode().bypassSwitch, asked when Bypass
+   * permissions is chosen while the program started in another mode in place of the one the settings ask for) with one
+   * of its choices' ids: bypass_now and bypass_always switch the program back to Bypass permissions and tell it which
+   * (answers_bypass_switch_back: for the offer's days, or whenever the settings ask for it); auto, plan and manual
+   * switch to that mode; stay keeps the mode. A program started without allowing Bypass permissions is started again
+   * with it, as setOption() does, and is not told which. Resolves to { outcome, line }: 'applied', 'unchanged' or
+   * 'refused', and what Claude Code's panel says then, which shows as a line of the conversation too. Rejects for an
+   * answer that is not one of the choices.
+   */
+  conv.answerBypassSwitch = async (answer) => {
+    let auto = null;
+    try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
+    const sw = auto && auto.bypassSwitch;
+    const choice = sw && Array.isArray(sw.choices) ? sw.choices.find((c) => c.id === answer) : null;
+    if (!choice) throw new Error(`Not an answer to Switch to bypass permissions?: ${answer}`);
+    const from = mode || initMode || 'default';
+    const to = choice.mode || from;
+    const back = answer === 'bypass_now' || answer === 'bypass_always';
+    let outcome = 'unchanged';
+    if (to !== from) {
+      try {
+        if (back && !allowBypass()) throw new Error('Bypass permissions is not allowed.');
+        if (back && proto && !proto.closed && launchedAllowing) {
+          await proto.request('set_permission_mode', { mode: 'bypassPermissions', answers_bypass_switch_back: answer });
+          mode = 'bypassPermissions';
+        } else await conv.setOption('mode', to);
+        if (back) switchAnswered = true;
+        outcome = 'applied';
+      } catch (_) { outcome = 'refused'; }
+    }
+    const line = switchedWords(answer, { pauseDays: sw.pauseDays, from, to, outcome });
+    emit({ type: 'other', kind: 'localCommand', id: `bypass-switch:${crypto.randomUUID()}`, title: line, text: line, status: 'done', at: now() });
+    emit({ type: 'options', options: conv.options() });
+    return { outcome, line };
   };
 
   conv.commands = () => commands.slice();
@@ -1533,7 +1628,9 @@ function createConversation(opts) {
    * `opts`, with a denial, is { message }: what the user tells Claude to do instead (a string is taken as the message
    * too). As with Claude Code's own No and a reason,
    * the model reads it in place of the call's result and the turn goes on. Without one the turn stops there and waits
-   * for what the user says next. allowSession applies what the request's allowSession names (mapper.js grantOf()).
+   * for what the user says next. allowSession applies what the request's allowSession names (mapper.js grantOf()),
+   * kept where `opts.destination` says when it is one of the request's `places` (localSettings, userSettings,
+   * projectSettings, session), as Claude Code's prompt keeps it where the user moved it with the arrow keys.
    * With an allowing decision, `opts.input` changes the call's input before it runs, its fields over the call's own
    * (updatedInput): a part of an edit accepted, its new_string or content the part kept.
    */
@@ -1545,7 +1642,8 @@ function createConversation(opts) {
     const input = { ...(ask.req.input || {}), ...(edited || {}) };
     if (decision === 'allowOnce') return settle(requestId, decision, { behavior: 'allow', updatedInput: input });
     if (decision === 'allowSession') {
-      return settle(requestId, decision, { behavior: 'allow', updatedInput: input, updatedPermissions: grantOf(ask.req.permission_suggestions) });
+      const at = opts && typeof opts === 'object' && typeof opts.destination === 'string' ? opts.destination : '';
+      return settle(requestId, decision, { behavior: 'allow', updatedInput: input, updatedPermissions: grantOf(ask.req.permission_suggestions, at) });
     }
     const message = opts && typeof opts === 'object' ? opts.message : opts;
     const instead = typeof message === 'string' ? message.trim() : '';
@@ -1558,16 +1656,20 @@ function createConversation(opts) {
    * draws none: allowSession as the first choice, allowOnce as acceptManual. An accepting choice switches the program to
    * its mode first, as Claude Code's own card does; auto mode, when the program refuses it, falls back to accepting
    * edits. A denial keeps the model planning: with the user's words it reads them and goes on, without, the turn stops;
-   * with only comments on the plan it goes on planning with them, as after Claude Code's card.
+   * with only comments on the plan it goes on planning with them, as after Claude Code's card. A conversation switched
+   * out of plan mode while the plan waited (the mode menu, Shift+Tab) goes back to it first, as after Claude Code's card,
+   * whose screen reader then says "Back in plan mode": its permissionSettled event says `backToPlan`.
    */
   const answerPlan = (requestId, ask, decision, opts) => {
     const input = ask.req.input || {};
     if (decision === 'deny') {
       const message = opts && typeof opts === 'object' ? opts.message : opts;
       const instead = typeof message === 'string' ? message.trim() : '';
-      if (PLAN_COMMENTS.test(instead)) return settle(requestId, 'deny', { behavior: 'deny', message: `${PLAN_KEEP}\n\n${instead}`, interrupt: false }, 'deny');
-      return settle(requestId, 'deny', instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false }
-        : { behavior: 'deny', message: PLAN_KEEP, interrupt: true }, 'deny');
+      const denial = PLAN_COMMENTS.test(instead) ? { behavior: 'deny', message: `${PLAN_KEEP}\n\n${instead}`, interrupt: false }
+        : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false } : { behavior: 'deny', message: PLAN_KEEP, interrupt: true };
+      const back = (mode || initMode) !== 'plan' && !!proto && !proto.closed;
+      if (back) ask.settled = ((was) => (d, c) => ({ ...was(d, c), backToPlan: true }))(ask.settled);
+      return settle(requestId, 'deny', back ? switchMode('plan').then(() => denial) : denial, 'deny');
     }
     const choice = decision === 'allowSession' ? planRequest(ask.req).choices[0].id : decision === 'allowOnce' ? 'acceptManual' : decision;
     const next = PLAN_MODES[choice];

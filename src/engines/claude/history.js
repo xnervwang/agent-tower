@@ -153,7 +153,7 @@ function imagesOf(rec) {
 
 /* Whether a typed record starts a turn: it shows text or an image. */
 const startsTurn = (rec) => !!shownText(userText(contentOf(rec))).trim() || imagesOf(rec).length > 0;
-const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-report', 'scheduled']);
+const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-report', 'scheduled', 'event']);
 
 /* A model's name as the price table and the context windows know it: without a provider's prefix, the [1m] mark or a
    version suffix (global.anthropic.claude-x-1-v1:0 and claude-x-1[1m] are both claude-x-1). */

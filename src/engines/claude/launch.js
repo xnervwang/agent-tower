@@ -38,7 +38,9 @@ const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 /* The setting sources the program takes (--setting-sources). */
 const SOURCE_LIST = /^(?:user|project|local)(?:,(?:user|project|local))*$/;
 const EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
-const MODES = Object.freeze(['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions']);
+/* The permission modes, in the order Claude Code's Shift+Tab goes through them; Don't ask (dontAsk), which denies what
+   needs approval, comes first. */
+const MODES = Object.freeze(['dontAsk', 'default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions']);
 /* The folders VS Code and its remote servers install extensions in, under the home folder. */
 const EXTENSION_DIRS = Object.freeze(['.vscode/extensions', '.vscode-server/extensions', '.vscode-insiders/extensions', '.vscode-server-insiders/extensions']);
 
