@@ -67,6 +67,8 @@ const MAX_SAID = 200;
 /* How much of the command, file or question a waiting conversation names a notice quotes, as Claude Code Plus quotes it. */
 const MAX_WAIT_WORDS = 200;
 const BUSY = new Set(['working', 'background']);
+/* The states of a plan row that is not closed (src/workplan.js). */
+const OPEN_STATES = ['discussing', 'todo', 'doing', 'waiting', 'parked'];
 const STATE_WORDS = { working: 'working', background: 'its turn ended; background work runs', waiting: 'waiting for the user', stopped: 'idle' };
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
@@ -74,10 +76,11 @@ const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); 
 const kidsOf = (n) => (n && Array.isArray(n.children) ? n.children : []);
 
 /* What a plan says, for the notices: rows in progress (`doing`, titles; `rows`, { num, title }), questions for the user
-   (`asks`, their words; `askRows`, "<num>\n<words>" each), the keys open rows wait on (`awaits`) and its brief. */
+   (`asks`, their words; `askRows`, "<num>\n<words>" each), the keys open rows wait on (`awaits`), the titles and notes
+   of its open rows (`texts`) and its brief. */
 function planOf(file) {
   const d = file ? readJson(file) : null;
-  const out = { doing: [], rows: [], asks: [], askRows: [], awaits: new Set(), brief: null };
+  const out = { doing: [], rows: [], asks: [], askRows: [], awaits: new Set(), texts: [], brief: null };
   if (!d || typeof d !== 'object') return out;
   const walk = (nodes, prefix) => (Array.isArray(nodes) ? nodes : []).forEach((n, i) => {
     if (!n || typeof n !== 'object') return;
@@ -91,6 +94,7 @@ function planOf(file) {
       out.asks.push(words);
       out.askRows.push(num + '\n' + words);
     }
+    if (OPEN_STATES.includes(n.state)) out.texts.push(`${title} ${String(n.note || '')}`);
     if (n.state === 'waiting' && n.waitingOn === 'session' && n.awaits && typeof n.awaits.session === 'string') {
       const k = keys.managedId(n.awaits.session);
       if (k) out.awaits.add(k);
@@ -103,6 +107,23 @@ function planOf(file) {
     const status = {};
     for (const k of ['doing', 'progress', 'next']) if (typeof b.status[k] === 'string' && b.status[k].trim()) status[k] = clip(b.status[k], 200);
     if (Object.keys(status).length) out.brief = { status, at: Date.parse(b.statusAt) || 0 };
+  }
+  return out;
+}
+
+/* The conversations of `ids` that supervisor plan `p` (planOf) waits on, as Claude Code Plus reads its plan (its
+   steward-view.js waitedOn): a row waiting on one, and any open row whose title or note names one by its key, the
+   first eight characters of a Claude Code conversation's id when no other on the list shares them, another agent's
+   session id, or its title of two characters or more (`names`, key -> title). */
+function waitedOn(p, ids, names = {}) {
+  const out = new Set(p.awaits);
+  const all = p.texts.join('\n');
+  if (!all.trim()) return out;
+  const prefix = (id) => keys.isClaude(id) && ids.filter((x) => x.slice(0, 8) === id.slice(0, 8)).length === 1 && all.includes(id.slice(0, 8));
+  const session = (id) => { const q = keys.isOther(id) ? keys.parse(id) : null; return !!q && !!q.sessionId && all.includes(q.sessionId); };
+  for (const id of ids) {
+    const name = String(names[id] || '').trim();
+    if (all.includes(id) || prefix(id) || session(id) || (name.length >= 2 && all.includes(name))) out.add(id);
   }
   return out;
 }
@@ -225,7 +246,7 @@ function create(deps) {
     for (const s of Object.keys(t)) {
       if (!deps.actsFor(s)) { pending.delete(s); continue; }
       const mine = toldOf(s);
-      const waited = plan(s).awaits;
+      const waited = waitedOn(plan(s), t[s].manages, t[s].names || {});
       const out = [];
       for (const k of t[s].manages) {
         const was = ran.has(k) ? 'working' : states.get(k), cur = after.get(k), c = byKey.get(k);
@@ -330,4 +351,4 @@ function create(deps) {
 
 const STATE = new Set(['done', 'typed', 'waiting', 'unwoken']);
 
-module.exports = { create, planOf, replyOf, typedOf, waitingWords, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
+module.exports = { create, planOf, replyOf, typedOf, waitingWords, waitedOn, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
