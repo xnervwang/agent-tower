@@ -1069,6 +1069,115 @@ button.cl-skill-state:hover:not(:disabled) {
   color: var(--at-ink-quiet);
   white-space: nowrap;
 }
+/* /tags: each key's values as a list of rows, the one picked checked; /output-style: the styles as rows, the current
+   one checked, Build a custom style below them, and its form a step at a time. */
+.cl-tag-key {
+  margin: 8px 0;
+}
+.cl-tag-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cl-tag-title {
+  margin: 0 0 2px;
+  font-size: var(--small);
+  font-weight: 600;
+  color: var(--muted);
+}
+.cl-tag-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cl-tag-row, .cl-style-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-read);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.cl-tag-row:hover, .cl-style-row:hover:not(:disabled) {
+  background: var(--at-fill-hover);
+}
+.cl-tag-row:focus-visible, .cl-style-row:focus-visible {
+  border-color: var(--vscode-focusBorder);
+  outline: none;
+}
+.cl-tag-value, .cl-style-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cl-style-head, .cl-style-step {
+  margin: 0 0 4px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.cl-style-build {
+  margin-top: 4px;
+  border-top-color: var(--at-float-border);
+  border-radius: 0 0 6px 6px;
+}
+.cl-style-field, .cl-option-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+.cl-style-label {
+  font-weight: 600;
+}
+.cl-style-input.multi {
+  min-height: 7.5em;
+  resize: vertical;
+}
+.cl-style-problem {
+  margin: 2px 0;
+}
+.cl-style-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cl-check-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 2px;
+}
+.cl-style-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.cl-required {
+  margin-left: 2px;
+  color: var(--vscode-errorForeground);
+}
+.cl-menu-item.after-line {
+  margin-top: 4px;
+  border-top: 1px solid var(--at-float-border);
+  border-radius: 0 0 4px 4px;
+}
+.cl-hidden-status:empty {
+  display: none;
+}
+.cl-hidden-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
 
 /* The Hooks, Permission rules and Memory dialogs (claude-extras.js drawHooks, drawPermissions, drawMemory), as wide as
    Claude Code's panel draws them. */
