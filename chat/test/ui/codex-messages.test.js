@@ -483,3 +483,11 @@ test('a turn Codex starts by itself for its goal has no line of its own; the oth
   assert.deepEqual(own('claude'), ['Claude Code started this turn on its own, for a background task or a scheduled prompt.']);
   assert.deepEqual(own('opencode'), ['OpenCode started this turn on its own, for a background subagent or command.']);
 });
+
+test('on Codex\'s page a path in a reply\'s words and a name taken for an address stay text, as Codex\'s page leaves them', () => {
+  const fn = PAGE.slice(PAGE.indexOf('  function linkFiles(target) {'), PAGE.indexOf('  /* The file of a read, edit or write row;'));
+  assert.ok(fn.length > 0);
+  assert.match(fn, /if \(CM\) \{ if \(!\/\^www\\\.\/i\.test\(text\)\) a\.replaceWith\(document\.createTextNode\(text\)\); continue; \}/,
+    'http://README.md, made of README.md, goes back to its words; www. addresses stay links');
+  assert.ok(fn.indexOf('if (CM) return;') > 0 && fn.indexOf('if (CM) return;') < fn.indexOf('document.createTreeWalker('), 'no path in the words is linked');
+});

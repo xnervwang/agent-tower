@@ -1673,9 +1673,14 @@
     for (const a of [...target.querySelectorAll('a[href]')]) {
       const text = a.textContent;
       if (a.classList.contains('conv-link') || a.getAttribute('href') !== `http://${text}`) continue;
+      /* Codex's page links only the addresses that begin with www. or a scheme, and files only where the reply links
+         them (CM.fileLinks): a name such as README.md that was taken for an address stays text there. */
+      if (CM) { if (!/^www\./i.test(text)) a.replaceWith(document.createTextNode(text)); continue; }
       const ref = P.codePathRef(text);
       if (ref && fileOk(ref.path)) a.replaceWith(fileLink(ref, text));
     }
+    /* Codex's page makes no link of a path in the reply's words. */
+    if (CM) return;
     const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT,
       { acceptNode: (n) => (n.parentElement && n.parentElement.closest('a, pre, code') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
     const texts = [];
