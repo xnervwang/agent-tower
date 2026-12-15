@@ -1963,6 +1963,17 @@ async function main() {
             const colour = await lastReply();
             const imgChips = await lastUserChips();
             check(/blue/i.test(colour) && imgChips.some((c) => c.kind === 'image'), 'the model answers the colour of the pasted image, and the message shows it had one', { colour, imgChips });
+            /* The page draws the picture it sent from its own copy, small, above the message's words, as the Claude Code panel
+               draws it. */
+            const sentPic = await chat.evaluate(() => {
+              const u = [...document.querySelectorAll('#log .msg.user')].pop();
+              const att = u && u.querySelector('.user-att');
+              const img = att && att.querySelector('.att-card.att-image img.att-img');
+              const words = u && u.querySelector('.fold');
+              return { thumb: !!img && /^data:image\/png;base64,/.test(img.getAttribute('src') || '') && img.naturalWidth > 0, chip: att ? att.textContent : '',
+                above: !!(att && words && att.getBoundingClientRect().bottom <= words.getBoundingClientRect().top + 1) };
+            });
+            check(sentPic.thumb && sentPic.chip === 'Image' && sentPic.above, 'the sent message shows the image as a small thumbnail and Image above its words', sentPic);
             await pickModel(chat, MODEL);
             await until(() => chat.evaluate((id) => document.getElementById('model').dataset.current === id, MODEL), 15000);
 
@@ -1981,8 +1992,13 @@ async function main() {
             await waitTurn(beforeFile, '11b');
             const word = await lastReply();
             const fileChips = await lastUserChips();
-            check(withFile === 'What is the code word in @codeword.txt ' && /KIWI-93/.test(word) && fileChips.some((c) => c.kind === 'file' && c.name === 'codeword.txt'),
-              'picking it puts @codeword.txt in the box, and the model answers from that file', { withFile, word, fileChips });
+            const fileWords = await chat.evaluate(() => { const u = [...document.querySelectorAll('#log .msg.user')].pop(); return u ? [...u.querySelectorAll('.bubble .mention-chip')].map((e) => e.textContent) : []; });
+            check(withFile === 'What is the code word in @codeword.txt ' && /KIWI-93/.test(word) && fileWords.includes('@codeword.txt') && !fileChips.some((c) => c.name === 'codeword.txt'),
+              'picking it puts @codeword.txt in the box, the model answers from that file, and the sent message shows the file as a chip in its words, with no card of its own',
+              { withFile, word, fileWords, fileChips });
+            await shot('11b-sent-attachments', { features: ['attachments'],
+              expect: 'Your two latest messages, each followed by its reply. The first, "What colour is this image? …", has above its words a small grey chip: a blue square thumbnail and "Image". The second, "What is the code word in @codeword.txt ? …", has "@codeword.txt" drawn in its words as a chip in the link colour on a faint blue ground, and no card of its own above or under the words.',
+              part: '#workbench\\.parts\\.editor' });
 
             /* The box is as tall as its text, from one line up to 200 pixels, past which it scrolls. */
             const boxSizes = [];

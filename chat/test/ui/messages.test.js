@@ -266,7 +266,7 @@ test("the conversation's latest-reply file leaves a message from another Claude 
 test("another conversation's message shows all its words, as one member's message in a group chat, a long one folded as yours are", () => {
   const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
-  assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.String\(item\.text \|\| ''\)\.split\(\/\(`\[\^`\\n\]\+`\)\/\)/, 'its words as the user\'s are drawn');
+  assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text\)\);/, 'its words as the user\'s are drawn');
   assert.doesNotMatch(PAGE, /peer-toggle|peerOpen|peer-shut/, 'with no fold to its first line');
   assert.doesNotMatch(CSS, /peer-toggle|peer-shut/);
   assert.match(PAGE, /const mark = el\('span', 'peer-mark'\);[\s\S]{0,120}entry\.el\.prepend\(mark\);\n\s*entry\.box\.before\(entry\.meta\);\n\s*entry\.meta\.prepend\(box\);/,

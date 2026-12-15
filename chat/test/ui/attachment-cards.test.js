@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * Tests for the cards of what went with a message, as Codex's own page draws a sent message's attachments: a picture
- * the agent names by its file shows small and opens large, a file or a selection names its type and lines and opens in
- * the editor (media/chat.js attachmentCard and attachmentEl), and the view model keeps the path that needs.
+ * Tests for the cards of what went with a message (media/chat.js attachmentCard and attachmentEl): a picture the agent
+ * names by its file shows small and opens large, a file or a selection names its lines and opens in the editor, and
+ * the view model keeps the path that needs. On a Claude Code or OpenCode page they are the Claude Code panel's chips
+ * above your words, with the files your words name with an @ drawn as chips in them.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -52,7 +53,7 @@ test('a selection with its lines (Claude\'s) is named name#from-to, as Claude Co
 });
 
 test('the page draws a card each, asks for a picture once, and a click opens the file or shows the picture large', () => {
-  assert.match(PAGE, /entry\.att\.replaceChildren\(\.\.\.\(item\.attachments \|\| \[\]\)\.map\(attachmentEl\)\);/);
+  assert.match(PAGE, /entry\.att\.replaceChildren\(\.\.\.atts\.map\(attachmentEl\)\);/);
   assert.match(PAGE, /\} else if \(c\.thumb\) \{[\s\S]{0,200}askImage\(c\.thumb, true\);\n\s*drawAttImage\(img\);/, 'read from its file, whatever agentTower.chat.replyImages says');
   assert.match(PAGE, /for \(const img of \[\.\.\.log\.querySelectorAll\('img\.att-img'\)\]\) if \(img\.dataset\.src === src\) drawAttImage\(img\);/, 'redrawn once the extension answers');
   assert.match(PAGE, /const att = target\.closest\('\.att-card'\);\n\s*if \(att\) \{\n\s*const pic = att\.querySelector\('img\.att-img'\);\n\s*if \(pic && pic\.getAttribute\('src'\)\) \{ e\.preventDefault\(\); openImage\(pic\); return; \}\n\s*if \(att\.dataset\.path\) \{ api\.postMessage\(\{ type: 'openFile', path: att\.dataset\.path, line: Number\(att\.dataset\.line\) \|\| 0, col: 0 \}\); return; \}/);
@@ -105,14 +106,14 @@ test('a picture you sent is read for the page whatever agentTower.chat.replyImag
   for (const call of saves) assert.doesNotMatch(call, /attachments|dataUrl|url|items/, call);
 });
 
-test("on a Claude Code page a sent card names the file and the selection's lines, without the file's type, as Claude Code's panel does", () => {
+test("on a Claude Code or OpenCode page a sent card names the file and the selection's lines, without the file's type, as Claude Code's panel does", () => {
   const typeless = { type: false };
   assert.equal(P.attachmentCard({ kind: 'file', name: 'notes.txt', path: '/w/notes.txt' }, typeless).label, '', 'notes.txt, no TXT');
   const lines = P.attachmentCard({ kind: 'selection', name: 'notes.txt', path: '/w/notes.txt', startLine: 3, endLine: 5 }, typeless);
   assert.deepEqual([lines.name, lines.label], ['notes.txt#3-5', ''], 'notes.txt#3-5, no TXT');
   assert.equal(P.attachmentCard({ kind: 'selection', name: 'notes.txt:10-12', path: '/w/notes.txt' }, typeless).label, '10-12', 'lines only in the label stay');
   assert.equal(P.attachmentCard({ kind: 'selection', name: 'notes.txt:10-12', path: '/w/notes.txt' }).label, 'TXT · 10-12', 'the other pages keep the type');
-  assert.match(PAGE, /const c = P\.attachmentCard\(a, \{ type: AGENT !== 'Claude Code' \}\);/);
+  assert.match(PAGE, /const c = P\.attachmentCard\(a, \{ type: AGENT === 'Codex' \}\);/);
 });
 
 test('images pasted or dropped together count against the limit of eight while they are still being read', () => {
@@ -123,3 +124,91 @@ test('images pasted or dropped together count against the limit of eight while t
   assert.match(add, /reader\.onerror = \(\) => \{ imagesReading--;/);
   assert.match(add, /reader\.onload = \(\) => \{\n\s*imagesReading--;/, 'and stops counting once it ends, read or not');
 });
+
+test('the view model keeps a picture Claude gives as its media type and base64 data as a data: URL, and nothing malformed', () => {
+  const data = PNG.slice(PNG.indexOf(',') + 1);
+  const s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 },
+    { type: 'userMessage', text: 'look', at: 1, attachments: [{ kind: 'image', name: 'image 1', mediaType: 'image/png', data },
+      { kind: 'image', name: 'image 2', mediaType: 'text/html', data }, { kind: 'image', name: 'image 3', mediaType: 'image/png', data: 'not base64!' },
+      { kind: 'image', name: 'image 4' }, { kind: 'file', name: 'a.md', path: '/w/a.md', mediaType: 'image/png', data }] }]);
+  assert.deepEqual(s.items.find((it) => it.kind === 'user').attachments,
+    [{ kind: 'image', name: 'image 1', url: PNG }, { kind: 'image', name: 'image 2' }, { kind: 'image', name: 'image 3' }, { kind: 'image', name: 'image 4' },
+      { kind: 'file', name: 'a.md', path: '/w/a.md' }]);
+  assert.equal(P.attachmentCard(s.items.find((it) => it.kind === 'user').attachments[0]).dataUrl, PNG, 'and its card draws it');
+});
+
+test('the files your words name with an @ are found as the Claude Code panel finds them', () => {
+  const text = '@expenses/report.py In five words @"my notes/a b.md" and @src/app.js#L3-9, not @types/node, user@example.com, @here or (@x.md).\n\n@/w/demo/expenses/report.py';
+  const found = P.userMentions(text);
+  assert.deepEqual(found.map((m) => [text.slice(m.start, m.end), m.path, m.line]), [
+    ['@expenses/report.py', 'expenses/report.py', 0],
+    ['@"my notes/a b.md"', 'my notes/a b.md', 0],
+    ['@src/app.js#L3-9', 'src/app.js', 3],
+    ['@/w/demo/expenses/report.py', '/w/demo/expenses/report.py', 0],
+  ]);
+  assert.deepEqual(P.userMentions('look at @readme.md.'), [{ start: 8, end: 18, path: 'readme.md', line: 0 }], 'a full stop after it is not the path\'s');
+  assert.deepEqual(P.userMentions(''), []);
+});
+
+test('a file your words name with an @ has no card of its own; the editor\'s file, the lines it names otherwise and the pictures keep theirs', () => {
+  const list = [{ kind: 'image', name: 'image 1' }, { kind: 'file', name: 'report.py', path: '/w/demo/expenses/report.py' },
+    { kind: 'file', name: 'app.js', path: '/w/demo/src/app.js', opened: true }, { kind: 'selection', name: 'app.js', path: '/w/demo/src/app.js', startLine: 3, endLine: 9 },
+    { kind: 'selection', name: 'app.js:20-22', path: '/w/demo/src/app.js' }, { kind: 'file', name: 'other.py', path: '/w/demo/other.py' }];
+  assert.deepEqual(P.cardsBesideWords(list, '@expenses/report.py and @src/app.js#L3-9 please').map((a) => a.name), ['image 1', 'app.js', 'app.js:20-22', 'other.py']);
+  assert.deepEqual(P.cardsBesideWords(list, '@src/app.js#L20-22').map((a) => a.name), ['image 1', 'report.py', 'app.js', 'app.js', 'other.py'], "OpenCode's name:from-to");
+  assert.deepEqual(P.cardsBesideWords(list, 'no mentions'), list);
+  assert.deepEqual(P.cardsBesideWords([{ kind: 'file', name: 'a.py', path: 'C:\\w\\a.py' }], '@a.py'), [], 'a Windows path');
+});
+
+test('on a Claude Code or OpenCode page your words draw a file named with an @ as a chip that opens it, and what went with them sits above them', () => {
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) box\.append\(fold, entry\.less, entry\.att\);\n\s*else box\.append\(entry\.att, fold, entry\.less\);/);
+  assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text\)\);/);
+  const words = /function userWords\(text\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(words, /if \(AGENT !== 'Codex'\) \{\n\s*for \(const m of P\.userMentions\(s\)\) if \(!marks\.some\(\(c\) => c\.code && m\.start < c\.end && c\.start < m\.end\)\) marks\.push\(m\);/,
+    'only beside Codex\'s page, and not in `code`');
+  assert.match(PAGE, /const chip = target\.closest\('\.msg\.user \.mention-chip'\);\n\s*if \(chip && chip\.dataset\.path\) \{ api\.postMessage\(\{ type: 'openFile', path: chip\.dataset\.path, line: Number\(chip\.dataset\.line\) \|\| 0, col: 0 \}\); return; \}/);
+  assert.match(PAGE, /if \(e\.target\.matches && e\.target\.matches\('\.msg\.user \.mention-chip'\) && \(e\.key === 'Enter' \|\| e\.key === ' '\)\) \{ e\.preventDefault\(\); e\.target\.click\(\); return; \}/);
+  assert.match(PAGE, /const atts = CM \? item\.attachments \|\| \[\] : P\.cardsBesideWords\(withSentPictures\(entry, item\), item\.supervisor \? '' : item\.text\);/);
+});
+
+test("on a Claude Code or OpenCode page a picture's chip is its thumbnail and Image, or an image's icon as wide when there is nothing to draw", () => {
+  const draw = /function attachmentEl\(a\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(draw, /if \(AGENT !== 'Codex' && c\.kind === 'image'\) \{[\s\S]*?c\.name = 'Image';\n\s*if \(!c\.dataUrl && !c\.thumb\) \{\n\s*const slot = el\('span', 'att-slot'\);\n\s*slot\.append\(icon\('file-media'\)\);/);
+  const rule = (sel) => { const i = CSS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
+  const chip = rule('body:not([data-agent="Codex"]) .msg.user .att-card');
+  assert.match(chip, /height: calc\(var\(--vscode-chat-font-size, 13px\) \+ 11px\);/);
+  assert.match(chip, /padding: 0 7px 0 5px;/);
+  assert.match(chip, /border-radius: 6px;/);
+  const thumb = rule('body:not([data-agent="Codex"]) .msg.user .att-card .att-img,\nbody:not([data-agent="Codex"]) .msg.user .att-card .att-slot');
+  assert.match(thumb, /width: calc\(2 \* var\(--vscode-chat-font-size, 13px\) - 2px\);/, 'the icon takes the thumbnail\'s width, so both chips are as large');
+  assert.match(thumb, /height: calc\(100% - 4px\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .msg.user .mention-chip'), /background: color-mix\(in srgb, var\(--vscode-textLink-foreground, var\(--vscode-focusBorder\)\) 13%, transparent\);/);
+});
+
+test('a picture you sent from the page is drawn from its own copy in the message that comes back with its name alone', () => {
+  const src = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}\\n`).exec(PAGE)[0];
+  assert.match(PAGE, /if \(images\.length && !CM\) keepSentPictures\(msg\.text, images\.map\(\(i\) => i\.url\)\);/);
+  const make = new Function('SENT_PICTURES_KEPT', 'SENT_PICTURES_FOR',
+    `const sentPictures = []; const sentPicturesOf = new Map(); let entriesDrawn = 0;
+     ${src('withSentPictures')}${src('keepSentPictures')}
+     return { withSentPictures, keepSentPictures, sentPictures, sentPicturesOf, draw: () => ++entriesDrawn };`);
+  const page = make(4, 40);
+  const old = { drawnSeq: page.draw() };
+  const before = { id: 'i1', text: 'what colours?', attachments: [{ kind: 'image', name: 'image 1' }] };
+  page.keepSentPictures(' what colours? ', ['data:image/png;base64,AAA']);
+  assert.deepEqual(page.withSentPictures(old, before), before.attachments, 'a message drawn before the send does not take it');
+  const entry = { drawnSeq: page.draw() };
+  const item = { id: 'i7', text: 'what colours?\n\n@/w/a.py', attachments: [{ kind: 'image', name: 'image.png' }, { kind: 'file', name: 'a.py', path: '/w/a.py' }] };
+  assert.deepEqual(page.withSentPictures(entry, item), [{ kind: 'image', name: 'image.png', url: 'data:image/png;base64,AAA' }, item.attachments[1]]);
+  assert.equal(page.sentPictures.length, 0, 'taken once');
+  assert.deepEqual(page.withSentPictures({ drawnSeq: page.draw() }, item)[0].url, 'data:image/png;base64,AAA', 'and kept for that message when it is drawn again');
+  page.keepSentPictures('two', ['data:image/png;base64,B1', 'data:image/png;base64,B2']);
+  const given = { id: 'i9', text: 'two', attachments: [{ kind: 'image', name: 'image 1', url: 'data:image/png;base64,C1' }, { kind: 'image', name: 'image 2', url: 'data:image/png;base64,C2' }] };
+  assert.deepEqual(page.withSentPictures({ drawnSeq: page.draw() }, given), given.attachments, 'pictures the agent gives are drawn from those');
+  assert.equal(page.sentPictures.length, 0, 'and the copy is let go');
+  for (let i = 0; i < 6; i++) page.keepSentPictures(`m${i}`, ['data:image/png;base64,D']);
+  assert.equal(page.sentPictures.length, 4, 'at most four wait');
+  const saves = PAGE.match(/(?:api\.setState|keep)\(\{[^)]*\}\)/g) || [];
+  for (const call of saves) assert.doesNotMatch(call, /sentPictures/, call);
+});
+
