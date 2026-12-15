@@ -98,7 +98,7 @@
  *   official(id)            optional: Promise<boolean>; brings to the front the tab of Claude Code's panel or Codex's
  *                           page in this window that holds the conversation, offering to move it here
  *                           (src/host/official-tabs.js), and resolves whether there was one
- *   officialThreads()       optional: the ids of the Codex conversations that tabs of Codex's page in this window hold
+ *   officialThreads()       optional: the ids of the Codex conversations that tabs of Codex's panel in this window hold
  *   sidebarFront()          optional: the conversation the sidebar shows while the sidebar is on the screen, or '';
  *                           with no tab in front it is the one in front, as for the OpenCode source
  *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() may have changed
@@ -354,7 +354,7 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
   if (official && (!here || othersOnly) && !(out.elsewhere || []).some((e) => e.thisWindow)) {
     const held = (out.elsewhere || []).find((e) => e.kind !== 'vscode');
     if (held) Object.assign(held, { official, thisWindow: true });
-    else out.elsewhere = [...(out.elsewhere || []), { kind: 'other', label: official === 'codex' ? 'Codex\'s page in this window' : 'Claude Code\'s panel in this window',
+    else out.elsewhere = [...(out.elsewhere || []), { kind: 'other', label: official === 'codex' ? 'Codex\'s panel in this window' : 'Claude Code\'s panel in this window',
       detail: [], running: false, official, thisWindow: true }];
   }
   /* More than one process with it open, which the list draws as a warning. */
@@ -747,7 +747,7 @@ function createEngineSource(agent, deps) {
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
     lastHosted = hosted;
-    /* The conversations a tab of Codex's page in this window holds (deps.officialThreads), which Codex's list names only
+    /* The conversations a tab of Codex's panel in this window holds (deps.officialThreads), which Codex's list names only
        as held by a Codex process. Claude Code's engine marks its panel's itself. */
     let heldHere = new Set();
     if (agent.engine === 'codex' && typeof deps.officialThreads === 'function') { try { heldHere = new Set(deps.officialThreads()); } catch (_) { heldHere = new Set(); } }
