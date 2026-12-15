@@ -249,3 +249,21 @@ test('a change of Claude Code\'s process wrapper or of the channels takes away t
   assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: false }, 'and so does a change of the channels');
   t.x.dispose();
 });
+
+test('a page that opens the conversation again after the wrapper or the channels changed does not show the card for a turn that failed before', () => {
+  const failedAt = Date.now() - 60000;
+  let info = { rows: [], links: [] };
+  const t = extras({ accountInfo: () => info });
+  t.x.onMessage({ type: 'claudeReady' });
+  /* The engine says the channels changed after the turn failed (account.js launchChangedAt), as a page opening the
+     conversation again replays that turn. */
+  info = { rows: [], links: [], launchChangedAt: failedAt + 1000 };
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', at: failedAt, error: { kind: 'auth', message: 'Not logged in · Please run /login' } });
+  assert.equal(t.of('claudeSignIn').some((m) => m.needed), false, 'the replayed turn from before the change shows no card');
+  t.x.onEvent({ type: 'turnEnd', reason: 'error', at: failedAt + 5000, error: { kind: 'auth', message: 'still not' } });
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: true, failed: true }, 'a turn that fails after the change does');
+  info = { rows: [], links: [], launchChangedAt: failedAt + 9000 };
+  for (const fn of t.listeners) fn();
+  assert.deepEqual(t.of('claudeSignIn').pop(), { type: 'claudeSignIn', needed: false }, 'and a later change heard from the engine takes it away');
+  t.x.dispose();
+});

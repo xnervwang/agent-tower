@@ -342,7 +342,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     postHeld();
     followAccount();
     signInShown = false;
-    if (signInWanted()) { signInShown = true; say({ type: 'claudeSignIn', needed: true, ...(signInFailed ? { failed: true } : {}) }); }
+    if (signInWanted()) { signInShown = true; say({ type: 'claudeSignIn', needed: true, ...(failedNow() ? { failed: true } : {}) }); }
   }
   /* Answers held message `holdId` with `choice`, as the engine's answerHeldMessage(): an "always" one the page sent
      without `confirmed` is asked here, each of the engine's confirmations in VS Code's modal, and answered again with
@@ -658,25 +658,39 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* ---------- the sign-in card ---------- */
 
   /* Whether the engine finds no sign-in for this conversation: its Account & usage part then links Sign in. */
-  function signInMissing() {
+  const accountNow = () => {
     const e = eng();
     let info = null;
     try { info = e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { info = null; }
-    const links = info && typeof info === 'object' && Array.isArray(info.links) ? info.links : [];
+    return info && typeof info === 'object' ? info : null;
+  };
+  function signInMissing() {
+    const info = accountNow();
+    const links = info && Array.isArray(info.links) ? info.links : [];
     return links.some((l) => l && l.command === SIGN_IN);
+  }
+  /* A turn that ended for want of a sign-in before the process wrapper or the channels last changed (the engine's
+     launchChangedAt, account.js) says nothing of the program started after it, as when a page that opens the
+     conversation again replays its saved events. */
+  function failedNow() {
+    if (!signInFailed) return false;
+    const info = accountNow();
+    const changed = info && Number(info.launchChangedAt) > 0 ? Number(info.launchChangedAt) : 0;
+    return !(signInFailedAt > 0 && changed > signInFailedAt);
   }
   /* The page's card over the message box that signs in to Claude Code: shown while no sign-in is found, or after a turn
      the program ended for want of one, until a turn ends without that error or a sign-in is found. */
   let signInShown = false;
   let signInFailed = false;
+  let signInFailedAt = 0;
   /* Never while claudeCode.disableLoginPrompt is on, as Claude Code's panel then never asks. A change of the process
      wrapper or of the channels clears a failed turn's part (claude-settings.js launchAffected). */
-  function signInWanted() { return !loginPromptOff(vscode) && (signInFailed || signInMissing()); }
+  function signInWanted() { return !loginPromptOff(vscode) && (failedNow() || signInMissing()); }
   function paintSignIn() {
     const want = signInWanted();
     if (want === signInShown) return;
     signInShown = want;
-    say({ type: 'claudeSignIn', needed: want, ...(want && signInFailed ? { failed: true } : {}) });
+    say({ type: 'claudeSignIn', needed: want, ...(want && failedNow() ? { failed: true } : {}) });
   }
   let accountSub = null;
   let promptSub = null;
@@ -828,7 +842,11 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         say({ type: 'claudeAlwaysDeliver', ...always });
       }
       /* A turn the program ended for want of a sign-in shows the sign-in card; one that ends otherwise takes it away. */
-      if (ev.type === 'turnEnd') { signInFailed = ev.reason === 'error' && !!ev.error && ev.error.kind === 'auth'; paintSignIn(); }
+      if (ev.type === 'turnEnd') {
+        signInFailed = ev.reason === 'error' && !!ev.error && ev.error.kind === 'auth';
+        signInFailedAt = signInFailed && Number(ev.at) > 0 ? Number(ev.at) : 0;
+        paintSignIn();
+      }
       if (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage') postAuto(false);
     },
     /* True for a message of this part's, which it takes. */

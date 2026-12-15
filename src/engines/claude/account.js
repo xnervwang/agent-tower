@@ -649,12 +649,13 @@ function createAccount(deps = {}) {
       const top = login.method === 'claudeAi' ? [] : [row(login)];
       const links = linksOf(login, shown);
       if (!shown) return { rows: top.concat([{ label: 'This window', value: 'No conversation running', tooltip: NO_CONVERSATION }]), bars: [], links };
+      const changed = shown.launchAt ? { launchChangedAt: shown.launchAt } : {};
       const details = detailsOf({ sessionId: shown.conv.id, title: String(shown.conv.title || ''), login, info: current(shown), report: shown.report });
       const figures = rows(figuresOf(shown), { withCost: login.method !== 'claudeAi' });
       const extra = typeof deps.extraRows === 'function' ? safe(() => deps.extraRows(sessionId), []) : [];
       const all = figures.concat(Array.isArray(extra) ? extra.filter((r) => r && typeof r.label === 'string') : []);
-      if (!all.length) return { rows: top.concat([{ label: 'This conversation', value: 'No figures yet', tooltip: NOT_YET }]), bars: [], links, details };
-      return { rows: top, bars: [], links, details, conversation: { title: String(shown.conv.title || ''), rows: all } };
+      if (!all.length) return { rows: top.concat([{ label: 'This conversation', value: 'No figures yet', tooltip: NOT_YET }]), bars: [], links, details, ...changed };
+      return { rows: top, bars: [], links, details, conversation: { title: String(shown.conv.title || ''), rows: all }, ...changed };
     } catch (_) {
       return null;
     }
@@ -670,11 +671,17 @@ function createAccount(deps = {}) {
     changed: fire,
     /* Conversation `id`'s process is to be started otherwise (conversation.js launchChanged): its answer to initialize
        no longer says how its next program signs in, which the files say until that one answers. */
-    programChanged(id) { const e = entries.get(id); if (!e || !e.info) return; e.stale = e.info; fire(); },
+    programChanged(id) { const e = entries.get(id); if (!e) return; e.launchAt = now(); if (e.info) e.stale = e.info; fire(); },
     /* The channels or the process wrapper changed: a conversation whose process does not run, whose last process said
-       how a program started before the change signed in, reads that from the settings until its next process answers. */
+       how a program started before the change signed in, reads that from the settings until its next process answers.
+       Each conversation's accountInfo() gives the time as launchChangedAt: a turn that failed to sign in before it says
+       nothing of the program started after it (chat/src/host/claude-extras.js). */
     launchesChanged() {
-      for (const e of entries.values()) if (e.info && !safe(() => e.conv.running(), false)) e.stale = e.info;
+      const at = now();
+      for (const e of entries.values()) {
+        e.launchAt = at;
+        if (e.info && !safe(() => e.conv.running(), false)) e.stale = e.info;
+      }
       fire();
     },
     /* A window signed the program in or out: the conversations' answers to initialize no longer say how it signs in,
