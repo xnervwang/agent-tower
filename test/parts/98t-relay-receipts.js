@@ -156,6 +156,24 @@ module.exports = async ({ eq, root, wait }) => {
       const r = hand(c);
       c.fire(msg('From the lead: go on.', { messageId: 'm1' }));
       await pass();
+      c.fire({ type: 'userMessageWithdrawn', messageId: 'm1', reason: 'unsent' });
+      c.end({ type: 'turnEnd', turnId: 't1', reason: 'error', at: 2, error: { kind: 'notStarted', message: 'OpenCode did not start: no such session' } });
+      eq(await r.result, { taken: false, reason: 'the conversation could not start on it: OpenCode did not start: no such session' },
+        'withdrawn as unsent before its turn ends (the engine gives the message back as no program took it), the end that follows gives the reason');
+    }
+    {
+      const c = signalling();
+      const r = hand(c);
+      c.fire(msg('From the lead: go on.', { messageId: 'm1' }));
+      await pass();
+      c.fire({ type: 'userMessageWithdrawn', messageId: 'm1', reason: 'unsent' });
+      eq(await r.result, { taken: false, reason: 'the conversation was let go before it started on the message' }, 'and with no end after it, the withdrawal says it was not taken');
+    }
+    {
+      const c = signalling();
+      const r = hand(c);
+      c.fire(msg('From the lead: go on.', { messageId: 'm1' }));
+      await pass();
       c.end({ type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 2 });
       eq(await r.result, { taken: false, reason: 'the conversation was stopped before it started on the message' }, 'as is one whose turn was stopped before that');
     }

@@ -53,7 +53,9 @@
  * also in the same pass as the userMessage of the text when the turn's error says the program did not start: the
  * engine shows the message itself then; and for one `written`, any turnEnd of an error or a stop in that pass; for
  * one from a conversation with takenSignal, such a turnEnd before userMessageTaken, the programs having exited
- * without taking it); a userMessageWithdrawn of that message's messageId; a Claude Code
+ * without taking it); a userMessageWithdrawn of that message's messageId (one a conversation with takenSignal wrote
+ * and withdraws as `unsent`, which no program took, ends its turn after, and that end gives the reason; with none by
+ * closeMs, the withdrawal does); a Claude Code
  * conversation let go of before it gave the userMessage, and an OpenCode one let go of with nothing else known (cancel). Neither (`unsure`, the answer 'uncertain'): another conversation let go of
  * with nothing known by closeMs after, or a window's view of a conversation the conversation host runs (`unsure`),
  * unless its send() then ends in an error: one that ends with nothing then ended so as the window closed its connection,
@@ -102,13 +104,16 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
   let grace = null;
   let waitTimer = null;
   let closeTimer = null;
+  /* Set once the message written was withdrawn as `unsent`: send()'s end, which follows, says why. */
+  let unsent = false;
+  let unsentTimer = null;
   let off = () => {};
   let onDone, onResult;
   const done = new Promise((r) => { onDone = r; });
   const result = new Promise((r) => { onResult = r; });
 
   const stop = () => {
-    for (const t of [grace, waitTimer, closeTimer]) if (t) clearTimeout(t);
+    for (const t of [grace, waitTimer, closeTimer, unsentTimer]) if (t) clearTimeout(t);
     if (soon) clearImmediate(soon);
     try { off(); } catch (_) { /* gone */ }
   };
@@ -143,7 +148,14 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
   function onEvent(ev) {
     if (decided || !ev || typeof ev !== 'object') return;
     if (ev.type === 'userMessageWithdrawn') {
-      if (messageId && ev.messageId === messageId) notTaken('the conversation was let go before it started on the message');
+      if (!messageId || ev.messageId !== messageId) return;
+      if (written && ev.reason === 'unsent') {
+        if (over) { notTaken(reasonOf(ended)); return; }
+        unsent = true;
+        if (!unsentTimer) unsentTimer = setTimeout(() => { unsentTimer = null; notTaken('the conversation was let go before it started on the message'); }, closeMs);
+        return;
+      }
+      notTaken('the conversation was let go before it started on the message');
       return;
     }
     if (ev.type === 'userMessageTaken') {
@@ -199,6 +211,7 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     over = true;
     if (decided || soon) return;
     if (ev === undefined) { taken('sent'); return; }
+    if (unsent) { notTaken(letGo !== null ? letGo : reasonOf(ev)); return; }
     if (ev && ev.type === 'turnEnd' && ev.reason !== 'error' && ev.reason !== 'aborted') taken('ran');
     else if (ev === null && letGo !== null && elsewhere) decide({ taken: false, unsure: true, reason: letGo });
     else if (ev === null && written && letGo === null) taken('left');
