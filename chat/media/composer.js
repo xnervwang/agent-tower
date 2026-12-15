@@ -371,9 +371,15 @@
   /* A turn started only by another conversation's message or a scheduled prompt ends without a chime (`byMessage`), as
      Agent Tower sends no notice for its reply, and so does one that answered with quiet replies only (`quietEnd`); a
      request in either still chimes, since it waits for the user. */
-  function chimeKind(was, now) {
+  /* A Codex conversation's (`agent` 'Codex') chimes for the requests that are new since `was` (`waits`, view-model
+     head().waits): the question's when all of them are questions, the permission's otherwise, as Codex Plus does. */
+  function chimeKind(was, now, agent = '') {
     if (!was || !now) return null;
-    if ((now.pending || 0) > (was.pending || 0)) return now.waitingFor === 'question' ? 'question' : 'permission';
+    if (agent === 'Codex' && Array.isArray(now.waits) && Array.isArray(was.waits)) {
+      const before = new Set(was.waits.map((w) => w.id));
+      const fresh = now.waits.filter((w) => !before.has(w.id));
+      if (fresh.length) return fresh.every((w) => w.chime === 'question') ? 'question' : 'permission';
+    } else if ((now.pending || 0) > (was.pending || 0)) return now.waitingFor === 'question' ? 'question' : 'permission';
     return was.status !== 'idle' && now.status === 'idle' && now.byMessage !== true && now.quietEnd !== true ? 'done' : null;
   }
 

@@ -277,3 +277,18 @@ test('the page draws questions left in a reply as a question card, sends a pick 
   assert.doesNotMatch(PAGE, /'primary q-send q-submit'|'q-submit q-send'/, 'not the ordinary question\'s Submit, which answers a request');
   assert.match(CSS, /\.question \.perm-actions button\.q-send\.idle \{/);
 });
+
+test('a Codex conversation chimes for its new requests alone, by the request they came from, as Codex Plus does', () => {
+  const codex = [{ type: 'ui.agent', engine: 'codex' }, ...begin];
+  const form = { type: 'question', requestId: 'f1', message: 'docs: Fill in the form', schema: PICK, server: 'docs', method: 'mcpServer/elicitation/request', at: 50 };
+  const asksApproval = { ...mcpApproval, requestId: 'u1', method: 'item/tool/requestUserInput', at: 60 };
+  const ask = { ...plain, requestId: 'u2', method: 'item/tool/requestUserInput', at: 70 };
+  const cmd = { type: 'permission', requestId: 'p1', request: { tool: 'Bash', title: 'Run ls' }, at: 80 };
+  const before = headAt(codex);
+  assert.equal(C.chimeKind(before, headAt([...codex, form]), 'Codex'), 'permission', 'an MCP server\'s form chimes as an approval');
+  assert.equal(C.chimeKind(before, headAt([...codex, asksApproval]), 'Codex'), 'question', 'requestUserInput asking to approve an MCP tool chimes as a question');
+  const asking = headAt([...codex, ask]);
+  assert.equal(C.chimeKind(before, asking, 'Codex'), 'question');
+  assert.equal(C.chimeKind(asking, headAt([...codex, ask, cmd]), 'Codex'), 'permission', 'a command approval after an open question is the new one');
+  assert.equal(C.chimeKind(before, headAt([...begin, { ...form, schema: PICK }])), 'question', 'the other agents as before');
+});

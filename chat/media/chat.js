@@ -6141,10 +6141,11 @@
   /* ---------- chimes ---------- */
 
   function chimeFor(h) {
-    const now = { status: h.status, pending: h.pending || 0, waitingFor: h.waitingFor, byMessage: h.byMessage === true, quietEnd: h.quietEnd === true };
+    const now = { status: h.status, pending: h.pending || 0, waitingFor: h.waitingFor, byMessage: h.byMessage === true, quietEnd: h.quietEnd === true,
+      waits: Array.isArray(h.waits) ? h.waits : [] };
     const was = heard;
     heard = now;
-    const kind = C.chimeKind(was, now);
+    const kind = C.chimeKind(was, now, AGENT);
     if (!kind || !sound.on || !KIT || typeof KIT.chime !== 'function') return;
     try { KIT.chime(kind); } catch (_) { /* no audio here */ }
   }

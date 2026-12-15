@@ -714,6 +714,9 @@ function questionWait(ev) {
   }
   if (typeof ev.server === 'string' && ev.server.trim()) out.server = ev.server.trim().slice(0, 200);
   if (out.server && typeof ev.serverTitle === 'string' && ev.serverTitle.trim()) out.serverTitle = ev.serverTitle.trim().slice(0, 200);
+  /* `method`: the request of the agent's program the question came from (Codex's item/tool/requestUserInput or
+     mcpServer/elicitation/request), which picks its chime (chimeOf). */
+  if (typeof ev.method === 'string' && ev.method.trim()) out.method = ev.method.trim().slice(0, 100);
   return out;
 }
 
@@ -1401,6 +1404,9 @@ function asideOf(ev) {
 function noticeBegan(s) {
   const last = s.items[s.items.length - 1];
   if (s.turn && last && last.kind === 'notice' && last.own === true && last.turn === s.turn.id && !last.origin) s = replace(s, last.id, { hidden: true, own: false });
+  /* A Codex conversation's turn that a notice began (a detached command ended) ends with its chime, as Codex Plus counts
+     such a turn as the user's. */
+  if (s.engine === 'codex') return s;
   if (s.turn) return s.turnBy === 'user' ? s : { ...s, turnBy: 'message' };
   return { ...s, loose: { ids: s.loose ? s.loose.ids : [], by: s.loose && s.loose.by === 'user' ? 'user' : 'message' } };
 }
@@ -2160,11 +2166,23 @@ function head(s) {
     ...(s.turn && s.inTurn > 0 ? { runningInTurn: s.inTurn } : {}),
     /* A question that asks to approve a tool's call waits as a permission request does. */
     waitingFor: waits.some((id) => { const it = s.items[indexOf(id)] || {}; return it.kind === 'question' && !it.approval; }) || (!waits.length && asked) ? 'question' : 'permission',
+    /* Each request that waits and the chime it plays, for a Codex conversation's, which chimes for the new ones alone. */
+    waits: waits.map((id) => ({ id, chime: chimeOf(s.items[indexOf(id)] || {}, s.engine) })),
     byMessage: s.turnBy === 'message',
     /* The latest turn is over and answered with quiet replies only (its figures' `quiet`). */
-    quietEnd: !s.turn && lastFigures(s) !== null && lastFigures(s).quiet === true,
+    /* Codex Plus chimes for a turn whatever its reply, so a Codex conversation's never ends quiet. */
+    quietEnd: s.engine !== 'codex' && !s.turn && lastFigures(s) !== null && lastFigures(s).quiet === true,
     earlier: !!s.earlier,
   };
+}
+
+/* The chime a waiting request plays: 'question' for one the user answers in words, 'permission' for one that asks to
+   approve. A Codex conversation's, as Codex Plus picks it, by the request it came from: one of requestUserInput, the
+   question that asks to approve an MCP tool's call too, is a question, and an MCP server's form or an approval is not. */
+function chimeOf(it, engine) {
+  if (it.kind !== 'question') return 'permission';
+  if (engine === 'codex' && it.method) return it.method === 'item/tool/requestUserInput' ? 'question' : 'permission';
+  return it.approval ? 'permission' : 'question';
 }
 
 function toView(s) {
