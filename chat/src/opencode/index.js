@@ -459,9 +459,16 @@ function createOpenCode(opts = {}) {
     settleRestart(Promise.resolve());
     if (!disposed) log(`OpenCode stopped: ${info.message}${tail ? ` — ${tail}` : ''}`);
     for (const h of handles.values()) h.processGone();
+    noteEnded(p);
+    restartSoon();
+  }
+
+  /* Counts process `p`'s end toward the wait before the next start, once: back to the first after one that lasted. */
+  function noteEnded(p) {
+    if (p.ended) return;
+    p.ended = true;
     if (p.readyAt && now() - p.readyAt >= stableMs) quickRestarts = 0;
     else if (p.restarted) quickRestarts += 1;
-    restartSoon();
   }
 
   /* Starts OpenCode again, on its own, after it exited (onExit) or failed to start (ensure) while conversations are open
@@ -645,7 +652,7 @@ function createOpenCode(opts = {}) {
     }).catch((e) => {
       if (proc === p) proc = null;
       server.stopAcp(started.child);
-      if (restarted) quickRestarts += 1;
+      noteEnded(p);
       restartSoon();
       const tail = started.stderrTail().trim().split('\n').slice(-3).join(' ');
       if (e instanceof server.OpenCodeError) throw e;
@@ -791,6 +798,9 @@ function createOpenCode(opts = {}) {
       replayAsks: null,
       taken: null,
     };
+    /* A message that begins a turn has a userMessageTaken once an OpenCode takes it (taken()), and none when none
+       does (src/engines/contract.js takenSignal). */
+    Object.defineProperty(h, 'takenSignal', { value: true, enumerable: true });
     let optionsKey = '[]';
 
     function emit(evs) {
@@ -1209,8 +1219,8 @@ function createOpenCode(opts = {}) {
             await Promise.race([p.stuck.done, item.givenUp]);
             p = await Promise.race([up(), item.givenUp]);
           }
-          await Promise.race([ensureLoaded(p, again ? item : undefined), item.givenUp]);
           item.waiting = false;
+          await ensureLoaded(p, again ? item : undefined);
           if (again && item.recorded) { error = stopped(); break; }
           if (h.model && h.modelGen !== p.gen) await applyModel(p);
           if (h.pendingOptions.size) await applyOptions(p);
@@ -1233,6 +1243,8 @@ function createOpenCode(opts = {}) {
             continue;
           }
           if (failed) throw failed;
+          /* Answered, and not stopped: OpenCode took it, though it sent nothing for it. */
+          if (!item.aborted && result && result.stopReason !== 'cancelled') taken(item);
           if (h.choiceSeq === choiceAt) forgetChoice();
           break;
         }
@@ -1241,6 +1253,13 @@ function createOpenCode(opts = {}) {
       }
       item.waiting = false;
       finish(item, p, result, error);
+    }
+
+    /* OpenCode took the message of `item`, the turn's own: its userMessageTaken, once (see takenSignal above). */
+    function taken(item) {
+      if (item.began) return;
+      item.began = true;
+      if (item.shownId) emit([{ type: 'userMessageTaken', messageId: item.shownId }]);
     }
 
     /* The end of the turn of `item`, once its prompt has its answer (`result`) or failed (`error`). */
@@ -1506,7 +1525,7 @@ function createOpenCode(opts = {}) {
       askPermission(params, rpcId, again = '') {
         return new Promise((resolve) => {
           if (!h.running && !h.own) ownBegin();
-          if (h.running && h.running.sent) h.running.began = true;
+          if (h.running && h.running.sent) taken(h.running);
           const seq = again ? permSeq : ++permSeq;
           const requestId = again || `p${seq}`;
           const r = m.permission(requestId, params.toolCall);
@@ -1523,7 +1542,7 @@ function createOpenCode(opts = {}) {
       askQuestion(params, rpcId, again = '') {
         return new Promise((resolve) => {
           if (!h.running && !h.own) ownBegin();
-          if (h.running && h.running.sent) h.running.began = true;
+          if (h.running && h.running.sent) taken(h.running);
           const seq = again ? permSeq : ++permSeq;
           const requestId = again || `q${seq}`;
           questions.set(requestId, { resolve, rpcId, tool: 'question', kind: 'question', seq });
@@ -1635,7 +1654,7 @@ function createOpenCode(opts = {}) {
           return;
         }
         /* OpenCode has begun on the prompt sent: it is not sent again when the process goes (runOne). */
-        if (u && h.running && h.running.sent && u.sessionUpdate !== 'config_option_update') h.running.began = true;
+        if (u && h.running && h.running.sent && u.sessionUpdate !== 'config_option_update') taken(h.running);
         if (u && !h.running && !h.own && startsOwn(u)) ownBegin();
         emit(m.update(u));
         const bg = backgroundOf(u, true);

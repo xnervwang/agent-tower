@@ -71,6 +71,8 @@ function fakeAcp(n, how = {}) {
         if (mode === 'dying') { reply(msg.id, { stopReason: 'cancelled' }); exit(143); } else if (mode === 'began') {
           update(p.sessionId, { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'Thinking.' } });
           setImmediate(() => exit(143));
+        } else if (mode === 'refuses') {
+          send({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: 'Internal error: The provided model identifier is invalid.' } });
         } else if (mode === 'live') {
           update(p.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OK.' } });
           reply(msg.id, { stopReason: 'end_turn' });
@@ -84,6 +86,7 @@ function fakeAcp(n, how = {}) {
     got,
     dying: () => { mode = 'dying'; },
     hang: () => { mode = 'hang'; },
+    refuse: () => { mode = 'refuses'; },
     exit,
     releaseInit: () => { const list = initHeld || []; initHeld = null; for (const a of list) a(); },
     prompts: () => got.filter((m) => m.method === 'session/prompt').map((m) => (m.params.prompt || []).map((b) => b.text).join('')),
@@ -118,7 +121,7 @@ test('a message that comes as OpenCode exits, which it answers as cancelled, goe
   const got = receive(conv, () => conv.send('From the lead: carry on.'), { engine: 'opencode', text: 'From the lead: carry on.', graceMs: 5000 });
   const end = await got.end;
   assert.equal(end && end.reason, 'endTurn');
-  assert.deepEqual(await got.result, { taken: true, how: 'answered' });
+  assert.deepEqual(await got.result, { taken: true, how: 'taken' }, 'taken once the next OpenCode began on it');
   assert.deepEqual(agents.map((a) => a.prompts()), [['From the lead: carry on.'], ['From the lead: carry on.']]);
   assert.deepEqual(events.filter((e) => e.type === 'turnStart' || e.type === 'turnEnd' || e.type === 'userMessage').map((e) => e.type), ['turnStart', 'userMessage', 'turnEnd'], 'one turn, the message shown once');
 });
@@ -144,8 +147,10 @@ test('a message OpenCode began on is not sent again when it exits', async (t) =>
 test('it goes once more only: when the next OpenCode too exits before taking it, the turn ends as OpenCode stopping', async (t) => {
   const { agents, conv } = await conversation(t, [{}, { mode: 'dying' }]);
   agents[0].dying();
-  const end = await conv.send('Once more.');
+  const got = receive(conv, () => conv.send('Once more.'), { engine: 'opencode', text: 'Once more.', graceMs: 5000, waitMs: 10000 });
+  const end = await got.end;
   assert.deepEqual([end && end.reason, end && end.error && end.error.message], ['error', 'OpenCode stopped']);
+  assert.equal((await got.result).taken, false, 'whoever handed it on is told it did not arrive');
   assert.equal(agents.slice(2).reduce((n, a) => n + a.prompts().length, 0), 0);
   assert.deepEqual(agents.slice(0, 2).map((a) => a.prompts().length), [1, 1]);
 });
@@ -182,4 +187,27 @@ test('an earlier answered message of the same words in the replay is not this on
   const end = await conv.send('Again.');
   assert.equal(end && end.reason, 'endTurn');
   assert.equal(agents[1].prompts().length, 1);
+});
+
+test('whoever handed a message on hears it was taken once OpenCode began on it, and not taken when OpenCode refused it at once', async (t) => {
+  const { agents, conv } = await conversation(t);
+  const ok = receive(conv, () => conv.send('First.'), { engine: 'opencode', text: 'First.', graceMs: 5000, waitMs: 10000 });
+  assert.deepEqual(await ok.result, { taken: true, how: 'taken' });
+  await ok.end;
+  agents[0].refuse();
+  const no = receive(conv, () => conv.send('Second.'), { engine: 'opencode', text: 'Second.', graceMs: 5000, waitMs: 10000 });
+  assert.deepEqual(await no.result, { taken: false, reason: 'the conversation could not start on it: Internal error: The provided model identifier is invalid.' });
+});
+
+test('a message whose next OpenCode fails to start after the grace is not taken: arriving late is not arriving', async (t) => {
+  const { agents, conv } = await conversation(t, [{}, { holdInit: true }]);
+  agents[0].dying();
+  const got = receive(conv, () => conv.send('Late.'), { engine: 'opencode', text: 'Late.', graceMs: 1, waitMs: 10000 });
+  await until(() => agents.length === 2 && agents[1].got.some((m) => m.method === 'initialize'), 'the next OpenCode starting');
+  /* A timer set after the grace's expires after it. */
+  await new Promise((r) => setTimeout(r, 5));
+  agents[1].exit(1);
+  const end = await got.end;
+  assert.deepEqual([end.reason, end.error.kind], ['error', 'notStarted']);
+  assert.equal((await got.result).taken, false);
 });

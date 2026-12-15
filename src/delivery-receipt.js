@@ -40,8 +40,9 @@
  *             the turn
  *   answered  a userMessage of the text, then an event of the agent's in that turn (text, a tool call, ...): it got the
  *             prompt
- *   quiet     a userMessage of the text and nothing against it for graceMs, from an OpenCode conversation: the engine
- *             shows the message as it hands it on, and the turn of a program that has gone by then fails soon
+ *   quiet     a userMessage of the text and nothing against it for graceMs, from a conversation that gives no
+ *             takenSignal, other than Codex's: its engine shows the message as it hands it on, and the turn of a program
+ *             that has gone by then fails soon
  *   queued    a `queue` event that lists the text: the program keeps it for its next turn; or a message to an OpenCode
  *             conversation whose turn runs, with nothing against it for graceMs, where the conversation gives no held
  *             userMessage for it
