@@ -8865,7 +8865,21 @@
   const toBottom = $('toBottom');
   /* Named as the Claude Code panel's new look names its button. */
   if (toBottom && NEW_LOOK) { toBottom.title = 'Jump to bottom'; toBottom.setAttribute('aria-label', 'Jump to bottom'); }
-  const paintToBottom = () => { if (toBottom) toBottom.hidden = atBottom() || log.scrollHeight <= log.clientHeight * 1.5; };
+  /* Codex's page names it Scroll to bottom and shows it once the log is more than CX_TO_BOTTOM px from its end; while a
+     turn runs it holds three dots (chat.css). */
+  const CX_TO_BOTTOM = 112;
+  if (toBottom && AGENT === 'Codex') {
+    toBottom.title = 'Scroll to bottom';
+    toBottom.setAttribute('aria-label', 'Scroll to bottom');
+    const dots = el('span', 'tb-dots');
+    for (let i = 0; i < 3; i++) dots.appendChild(el('span', 'tb-dot'));
+    toBottom.appendChild(dots);
+  }
+  const paintToBottom = () => {
+    if (!toBottom) return;
+    toBottom.hidden = AGENT === 'Codex' ? log.scrollHeight - log.scrollTop - log.clientHeight <= CX_TO_BOTTOM
+      : atBottom() || log.scrollHeight <= log.clientHeight * 1.5;
+  };
   if (toBottom) toBottom.addEventListener('click', () => { scrollEnd(); stick = true; paintToBottom(); });
   log.addEventListener('scroll', () => paintToBottom(), { passive: true });
   log.addEventListener('scroll', () => {
