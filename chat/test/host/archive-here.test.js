@@ -66,7 +66,7 @@ test('the extension offers Archive Conversation in the tab menus and the Command
     assert.match(when, /isWorkspaceTrusted/, `${at} only in a trusted workspace`);
     if (at !== 'commandPalette') assert.equal(group, '1_agentTower.chat@3', `${at}: after Rename and Fork`);
   }
-  assert.match(INDEX, /if \(archiving\.canArchive\(core\)\) list\.push\(\{ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' \}\);/);
+  assert.match(INDEX, /if \(!codex && archiving\.canArchive\(core\)\) list\.push\(\{ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' \}\);/, 'not on a Codex conversation, as Codex\'s own page has none');
   assert.match(INDEX, /if \(name === 'archive'\) return vscode\.commands\.executeCommand\(`\$\{brand\.prefix\}\.archiveConversation`, entry\.id\);/);
   const body = INDEX.slice(INDEX.indexOf('registerCommand(`${brand.prefix}.archiveConversation`'), INDEX.indexOf('registerCommand(`${brand.prefix}.archiveConversation`') + 900);
   assert.match(body, /archiving\.archiveHere\(core, agent \? agent\.id : ap\.ID, id\)/, "under the source its rows are listed under: Claude Code's, Codex's or this window's OpenCode one");

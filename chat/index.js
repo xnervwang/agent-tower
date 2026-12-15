@@ -853,17 +853,20 @@ function start(context, log, gate, channel, core) {
       /* Slash commands the host runs for this tab. */
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
-        const list = [{ name: 'new', description: `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
+        const codex = engine === 'codex';
+        /* A Codex conversation's /new and /goal are worded as Codex's own, and it has no /rename, /archive or
+           /extension-settings, which Codex's own page does not have either. */
+        const list = [{ name: 'new', description: codex ? 'Start a blank chat in the same workspace' : `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
           { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
-        if (canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
+        if (!codex && canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
         /* As the Claude Code panel words its /fork; the words typed after it are sent in the copy. */
         if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Continue this session in a copy of it', icon: 'repo-forked', args: true });
-        if (archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
+        if (!codex && archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
         /* `args`: what is typed after /goal is the objective. */
-        if (engine === 'codex') list.push({ name: 'goal', description: 'Set a goal Codex keeps working toward on its own', icon: 'target', args: true });
+        if (codex) list.push({ name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
         if (cxComposer) {
-          list.push(...cxComposer.pageCommands(), { name: 'mcp', description: "List Codex's MCP servers", icon: 'server' },
+          list.push(...cxComposer.pageCommands(), { name: 'mcp', description: 'Show MCP server status', icon: 'server' },
             { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
         }
         /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js); a Claude
@@ -872,8 +875,8 @@ function start(context, log, gate, channel, core) {
           list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
-        list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' },
-          { name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
+        if (!codex) list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' });
+        list.push({ name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
           /* `over`: Claude Code's own are commands of its terminal (src/host/transcript.js). */
           { name: 'copy', description: 'Copy the latest reply, or with a number N the N-th latest', icon: 'copy', args: true, over: true },
           { name: 'export', description: 'Save this conversation as Markdown, to the file named after it or one you pick', icon: 'save', args: true, over: true });
