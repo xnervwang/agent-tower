@@ -264,9 +264,9 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   max-width: min(520px, calc(100% - 40px));
   line-height: 1.6;
 }
-/* On a Claude Code or OpenCode page the latest conversations take the line's place (chat.js paintRecent), as in the
-   Claude Code panel's new look. */
-body:not([data-agent="Codex"]) #welcome.has-recent > p {
+/* The latest conversations take the line's place (chat.js paintRecent), on every agent's page, as in the Claude Code
+   panel's new look; the mark over them stays each agent's own. */
+#welcome.has-recent > p {
   display: none;
 }
 /* Gone once the log has a row: the working line and the queue a Claude Code or OpenCode page keeps at the log's end do
