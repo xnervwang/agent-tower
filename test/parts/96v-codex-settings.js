@@ -411,7 +411,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     }
   });
 
-  /* ── the skill list beside the plans: not before the first turn, and judged from Codex's own list as it ends ── */
+  /* ── the skill list beside the plans: before the first turn judged from config.toml, and from Codex's own list as it ends ── */
   await section('the skill list after the first turn', async () => {
     const leftovers = path.join(root, 'test', 'fake-codex', 'leftovers.js');
     const ath = tmp('codex-settings-skills-ath');
@@ -435,7 +435,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const conv = await engine.createSession('/w');
       id = conv.id;
       await engine._writeSkillList(id);
-      eq(fs.existsSync(fileOf(id)), false, 'before the first turn no list is written, so the first message gets no note of the search');
+      const first = read(id);
+      eq(first && [first.fits, /omit_skill_descriptions/.test(first.why)], [false, true],
+        'before the first turn the list is written, judged from config.toml, so the first message gets its note of the search');
       fs.writeFileSync(rollout, `${catalog}\n`);
       await conv.send('hi');
       for (let i = 0; i < 300 && !(read(id) && /last gave the model/.test(read(id).why)); i++) await wait(10);

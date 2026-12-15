@@ -23,11 +23,20 @@
  *     of four bytes; each skill takes one line "- name: description (file: path)", a description is cut at 1024
  *     characters, and when the lines are over the budget Codex shortens the descriptions or drops skills.
  * Without a context window and without skills.max_context_tokens the budget is not known, and no file is written.
+ * Before the conversation's first turn Codex keeps no rollout, and the list is judged the second way, so that the first
+ * message gets its note of the search too. The rollout is read whole the first time and then from where the last read
+ * ended (less OVERLAP, for a line cut off there), so the last list Codex gave is found however long ago it was.
  *
- * No list is written before the conversation's first turn: Codex has given the model none yet and
- * keeps no rollout for it, and without the file the hooks give the first message no note of the search. A conversation's
- * list is written when it opens, when a turn of it ends (at once while the last list was not judged from Codex's own,
- * else RECHECK_MS or more after the last write), and at once when Codex says its skills changed (skills/changed).
+ * A conversation's list is written when it opens, when a turn of it ends (at once while the last list was not judged
+ * from Codex's own, else RECHECK_MS or more after the last look), at once when Codex says its skills changed
+ * (skills/changed), and by a look every TICK_MS at each open conversation not looked at for RECHECK_MS, so that one
+ * standing idle follows a skill installed or turned off meanwhile. Nothing is written while the work plan's hooks do not
+ * run: the plugin's config.json (written from the token mode, plugin.js settingsValues) turns the plan off, or says the
+ * mode unloaded the plugin, or the window's workspace is not trusted (ctx.codexSettings().trusted false), as nothing of
+ * the work plan is written in Restricted Mode. The hooks then find no list and start no search.
+ *
+ * ctx.skillListTiming, for tests: { tickMs, recheckMs }; a tickMs of 0 starts no timer. ctx.now, for tests, is the
+ * clock.
  */
 const fs = require('fs');
 const path = require('path');
@@ -40,8 +49,9 @@ const WINDOW_PERCENT = 2;
 const MAX_DESCRIPTION_CHARS = 1024;
 const BYTES_PER_TOKEN = 4;
 const RECHECK_MS = 60000;
-/* A rollout is read from its end back this far for the last list Codex gave; the list comes with each turn's start. */
-const TAIL = 4 * 1024 * 1024;
+const TICK_MS = 15000;
+/* A grown rollout is read from this far before the end of the last read. */
+const OVERLAP = 64 * 1024;
 
 /* Codex's budget for the list's lines, in tokens, or null. */
 function budgetOf({ maxContextTokens, contextWindow }) {
@@ -140,25 +150,47 @@ const sameAs = (file, next) => {
   } catch (_) { return false; }
 };
 
-/* The last `max` bytes of `file`, from a line's start. */
-function tailOf(file, max = TAIL) {
-  const size = fs.statSync(file).size;
-  const from = Math.max(0, size - max);
+/* `file` from byte `from` to its `size`. */
+function readFrom(file, from, size) {
   const fd = fs.openSync(file, 'r');
   try {
-    const buf = Buffer.alloc(size - from);
+    const buf = Buffer.alloc(Math.max(0, size - from));
     fs.readSync(fd, buf, 0, buf.length, from);
-    const text = buf.toString('utf8');
-    return from ? text.slice(text.indexOf('\n') + 1) : text;
+    return buf.toString('utf8');
   } finally { fs.closeSync(fd); }
+}
+
+/*
+ * The last list Codex gave the model in rollout `file`, with `was` ({ file, size, catalog } from the last read, or null)
+ * telling how far it was read: { file, size, catalog }, the catalog null when there is none. An unchanged file is not
+ * read again, a grown one only from OVERLAP before where the last read ended, and any other one whole.
+ */
+function catalogIn(file, was) {
+  const size = fs.statSync(file).size;
+  if (was && was.file === file && was.size === size) return was;
+  const grown = !!was && was.file === file && was.size < size;
+  const found = lastCatalog(readFrom(file, grown ? Math.max(0, was.size - OVERLAP) : 0, size));
+  return { file, size, catalog: found || (grown ? was.catalog : null) };
+}
+
+/* Whether the work plan's hooks run for CODEX_HOME `home`: the plugin's config.json (plugin.js settingsValues) neither
+   turns the plan off nor says the token mode unloaded the plugin. A missing or unreadable one is the plugin's default,
+   on. */
+function planRuns(home) {
+  let c = null;
+  try { c = JSON.parse(fs.readFileSync(path.join(names.planDir(home), 'config.json'), 'utf8')); } catch (_) { return true; }
+  return !(c && (c.enabled === false || c.unloaded === true));
 }
 
 function create(api) {
   const { ctx, log } = api;
   const now = () => (typeof ctx.now === 'function' ? ctx.now() : Date.now());
-  const recheckMs = Number.isFinite(ctx.skillListRecheckMs) ? ctx.skillListRecheckMs : RECHECK_MS;
-  /* id -> { at, window, path, busy, fromCatalog }: when its list was last looked at, the context window its usage gave,
-     its rollout, and whether that look found the list Codex gave the model. */
+  const timing = ctx.skillListTiming && typeof ctx.skillListTiming === 'object' ? ctx.skillListTiming : {};
+  const recheckMs = Number.isFinite(timing.recheckMs) ? timing.recheckMs : Number.isFinite(ctx.skillListRecheckMs) ? ctx.skillListRecheckMs : RECHECK_MS;
+  const tickMs = Number.isFinite(timing.tickMs) ? timing.tickMs : TICK_MS;
+  const trusted = () => { try { const v = typeof ctx.codexSettings === 'function' ? ctx.codexSettings() : null; return !(v && v.trusted === false); } catch (_) { return true; } };
+  /* id -> { at, window, path, busy, fromCatalog, read }: when its list was last looked at, the context window its usage
+     gave, its rollout, whether that look found the list Codex gave the model, and how far its rollout was read. */
   const known = new Map();
   let disposed = false;
 
@@ -170,6 +202,8 @@ function create(api) {
     const s = conv._server;
     const cwd = conv.cwd;
     if (!s || !cwd) return null;
+    const home = api.codexHomeOf(s);
+    if (!home || !trusted() || !planRuns(home)) return null;
     const [list, cfg] = await Promise.all([s.request('skills/list', { cwds: [cwd] }), s.request('config/read', { cwd })]);
     const data = (list && list.data) || [];
     const skills = usable(data.find((e) => e && e.cwd === cwd) || data[0]);
@@ -179,14 +213,14 @@ function create(api) {
       if (rollout) known.set(conv.id, { ...known.get(conv.id), path: rollout });
     }
     let catalog = null;
-    if (rollout) { try { catalog = lastCatalog(tailOf(rollout)); } catch (_) { catalog = null; } }
+    if (rollout) {
+      try { const read = catalogIn(rollout, (known.get(conv.id) || {}).read || null); catalog = read.catalog; known.set(conv.id, { ...known.get(conv.id), read }); } catch (_) { catalog = null; }
+    }
     known.set(conv.id, { ...known.get(conv.id), fromCatalog: !!catalog });
-    /* Before its first turn: Codex has written no rollout, so no list is written then. */
-    if (!catalog && !(rollout && fs.existsSync(rollout))) return null;
     const verdict = catalog ? judgeFromCatalog(skills, catalog) : judge(skills, cfg && cfg.config, (known.get(conv.id) || {}).window);
     if (!verdict || disposed) return null;
     const next = content(skills, verdict, now());
-    const file = path.join(names.planDir(api.codexHomeOf(s)), `${conv.id}${SUFFIX}`);
+    const file = path.join(names.planDir(home), `${conv.id}${SUFFIX}`);
     if (sameAs(file, next)) return { file, written: false };
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
@@ -204,10 +238,20 @@ function create(api) {
     return busy;
   };
 
+  /* One look at every open conversation not looked at for RECHECK_MS. */
+  const pass = () => Promise.all([...api.open.values()].filter((c) => now() - ((known.get(c.id) || {}).at || 0) >= recheckMs).map((c) => run(c)));
+  let timer = null;
+  if (tickMs > 0) {
+    timer = setInterval(() => { pass().catch(() => {}); }, tickMs);
+    if (timer.unref) timer.unref();
+  }
+
   return {
     engine: {
       /* Writes the skill list of open conversation `id` now: for the checks. */
       _writeSkillList: (id) => (api.open.get(id) ? run(api.open.get(id)) : Promise.resolve(null)),
+      /* The look the timer takes, taken now: for the checks. */
+      _skillListPass: () => pass(),
     },
     conversation(conv) {
       conv.on((ev) => {
@@ -222,8 +266,9 @@ function create(api) {
       if (method !== 'skills/changed') return;
       for (const conv of api.open.values()) run(conv);
     },
-    dispose() { disposed = true; known.clear(); },
+    dispose() { disposed = true; if (timer) clearInterval(timer); timer = null; known.clear(); },
   };
 }
 
-module.exports = { create, SUFFIX, budgetOf, capped, lineCost, usable, judge, lastCatalog, judgeFromCatalog, content };
+module.exports = { create, SUFFIX, budgetOf, capped, lineCost, usable, judge, lastCatalog, judgeFromCatalog, content, catalogIn, planRuns,
+  RECHECK_MS, TICK_MS, OVERLAP };

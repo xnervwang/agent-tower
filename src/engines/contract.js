@@ -23,6 +23,11 @@
  *   onDidChangeSettings(fn)    optional (Codex's and Claude Code's): { dispose }; fn() after the user changes one of the
  *                              engine's own settings (codexSettings(), claudeSettings()), so that an engine in the
  *                              conversation host is configured again
+ *   codexSettings()            optional (Codex's): chat/src/host/codex-settings.js lists its fields. Among them, beside
+ *                              wakeUps: wakeUpsOff, while wakeUps is false, why: 'restricted' | 'switch' |
+ *                              'mode:<the token mode's label>' (Show Status words its NOT SENT from it); and trusted,
+ *                              false while the window's workspace is not trusted, when no skill list is written for
+ *                              skill search (src/engines/codex/skill-list.js)
  *   claudeSettings()           optional (Claude Code's): the window's settings for its conversations, read anew on each
  *                              call (chat/src/host/claude-settings.js): { detachedEndNotices, initialPermissionMode,
  *                              allowDangerouslySkipPermissions, thinkingLevel, promptSuggestions }. `initialPermissionMode` is the mode a new
@@ -193,8 +198,9 @@
  *   statusRows(opts)           optional (Codex, src/engines/codex/status.js): Promise of the lines for Show Status, each
  *                              starting with what it is about: the program, each channel's app-server, the work plan
  *                              plugin, then the lines of the engine's other parts. It starts nothing unless opts.start
- *                              is true, which starts the default channel's app-server first. Called as a method of the
- *                              engine.
+ *                              is true, which starts the default channel's app-server first; opts.python (findPython's
+ *                              answer, null for none) is the Python the plugin's copy is checked against, found anew when
+ *                              not given. Called as a method of the engine.
  *   protocolCheck()            optional (Codex): { checked, channels: [{ channel, version, checked }] }, `checked` the
  *                              Codex version its protocol was checked against, and for each app-server started the
  *                              version it reported ('' when it said none) and whether that is the checked one
@@ -991,6 +997,9 @@
  *                    the conversation's Goal as last known (null before the first read, or without one), readGoal() is
  *                    a Promise of it read anew, onGoal(fn) calls fn(goal) each time it changes and returns a function
  *                    that stops it; the other four are the engine's calls of the same names for this conversation.
+ *   setShown         optional (Codex): setShown(shown), the conversation host telling the conversation whether a window
+ *                    is attached to it now (src/agent-host/host.js); a Codex conversation sends its wake-ups only while
+ *                    one is, and never told it takes one as attached.
  *   achievedGoal     optional (Codex): the Achievement of the goal achieved last while the conversation was open here,
  *                    null before one; setting a new goal keeps it, since the turn it labels is still there. Through the
  *                    conversation host it is a call, a Promise of the same.
@@ -1136,6 +1145,7 @@
  *   onGoal?(fn: (goal: Goal | null) => void): () => void,
  *   setGoal?(wish: { objective?: string, status?: string, tokenBudget?: number | null, edit?: boolean }): Promise<Goal | null>,
  *   achievedGoal?(): Achievement | null | Promise<Achievement | null>,
+ *   setShown?(shown: boolean): void,
  *   pauseGoal?(): Promise<Goal | null>,
  *   resumeGoal?(): Promise<Goal | null>,
  *   clearGoal?(): Promise<boolean>,

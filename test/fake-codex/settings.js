@@ -9,8 +9,9 @@
  *
  * The configuration is kept in the JSON file FAKE_CODEX_SETTINGS_FILE, so that an app-server started later reads what an
  * earlier one wrote, as Codex reads its config.toml: config/value/write and config/batchWrite change it (a null value
- * takes a key out), and with "overridden": true in it they answer okOverridden and change nothing. config/read gives it
- * with the skills.config list of FAKE_CODEX_SKILLS. hooks/list, plugin/list, mcpServerStatus/list and
+ * takes a key out), and with "overridden": true in it they answer okOverridden and change nothing. skills/config/write
+ * { name, enabled } keeps an entry { name, enabled: false } in skills.config for enabled false and takes it out for
+ * true, as Codex 0.177 does; one given a `path` instead keeps that skill's switch as below. config/read gives it with the skills.config list of FAKE_CODEX_SKILLS when that is set. hooks/list, plugin/list, mcpServerStatus/list and
  * experimentalFeature/list answer from SKILLS, HOOKS, MARKETPLACES and MCP_STATUS below, with what the configuration
  * turns off or trusts; mcpServerStatus/list and experimentalFeature/list answer in two pages.
  * account/logout answers {} and sends account/updated with no auth mode; feedback/upload answers with the thread it was
@@ -91,22 +92,35 @@ module.exports = {
     const p = params || {};
     const cfg = () => load().config;
     switch (method) {
-      case 'config/read':
-        fake.reply({ config: { ...cfg(), skills: { ...(cfg().skills || {}), config: JSON.parse(process.env.FAKE_CODEX_SKILLS || '[]') } }, origins: {} });
+      case 'config/read': {
+        const own = (cfg().skills && Array.isArray(cfg().skills.config)) ? cfg().skills.config : [];
+        fake.reply({ config: { ...cfg(), skills: { ...(cfg().skills || {}), config: process.env.FAKE_CODEX_SKILLS ? JSON.parse(process.env.FAKE_CODEX_SKILLS) : own } }, origins: {} });
         return true;
+      }
       case 'config/value/write': return write([{ keyPath: p.keyPath, value: p.value }], fake);
+      case 'skills/config/write': {
+        const state = load();
+        state.config.skills = state.config.skills && typeof state.config.skills === 'object' ? state.config.skills : {};
+        if (typeof p.path === 'string' && p.path) {
+          /* By path, as the settings page's Skills writes it: the switch in skills.state, which skills/list answers with. */
+          state.config.skills.state = { ...(state.config.skills.state || {}), [p.path]: p.enabled === true };
+          save(state);
+          fake.reply({ effectiveEnabled: p.enabled === true });
+          return true;
+        }
+        /* By name: an entry in skills.config for enabled false, taken out for true. */
+        const list = (Array.isArray(state.config.skills.config) ? state.config.skills.config : []).filter((e) => e && e.name !== p.name);
+        if (p.enabled === false) list.push({ name: p.name, enabled: false });
+        if (list.length) state.config.skills.config = list; else delete state.config.skills.config;
+        save(state);
+        fake.reply({ effectiveEnabled: p.enabled !== false });
+        return true;
+      }
       case 'config/batchWrite': return write(p.edits || [], fake);
       case 'skills/list': {
         const switched = get(cfg(), 'skills', 'state') || {};
         const skills = SKILLS.map((x) => (x.path in switched ? { ...x, enabled: switched[x.path] === true } : x));
         fake.reply({ data: [{ cwd: (p.cwds && p.cwds[0]) || '/w', skills, errors: [{ path: '/home/u/.codex/skills/bad/SKILL.md', message: 'missing description' }] }] });
-        return true;
-      }
-      case 'skills/config/write': {
-        const state = load();
-        state.config.skills = { ...(state.config.skills || {}), state: { ...get(state.config, 'skills', 'state'), [p.path]: p.enabled === true } };
-        save(state);
-        fake.reply({ effectiveEnabled: p.enabled === true });
         return true;
       }
       case 'config/mcpServer/reload': fake.reply({}); return true;

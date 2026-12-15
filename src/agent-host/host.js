@@ -345,6 +345,8 @@ function createHost(deps) {
   }
   function noteState(rec) {
     if (records.get(rec.key) !== rec) return;
+    /* A conversation that does something only while a window shows it (Codex's wake-ups) is told whether one does. */
+    if (typeof rec.conv.setShown === 'function') { try { rec.conv.setShown(rec.clients.size > 0); } catch (e) { log(`${rec.key}: ${(e && e.message) || e}`); } }
     const row = { engine: rec.engine, id: rec.id, state: stateOf(rec), title: String(rec.conv.title || ''), cwd: String(rec.conv.cwd || ''),
       attached: rec.clients.size, lastActiveAt: rec.lastActiveAt };
     /* When its last reply landed, so that a window's list marks a reply that came with no page of it unread at once. */

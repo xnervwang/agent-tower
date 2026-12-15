@@ -15,13 +15,25 @@
  * while the folder is there. A copy whose marketplace config.toml does not name counts as kept: nothing tells it apart.
  *
  *   strays(config, installed)   the ids of the loaded other copies no installed extension keeps, in order
- *   dropStrays({ server, installed })
+ *   dropStrays({ server, home, installed })
  *                    takes each one's registration out of config.toml with Codex's config/batchWrite: its
  *                    [plugins."<id>"] entry, and its marketplace's [marketplaces.<name>] entry when no other plugin
  *                    config.toml lists comes from that marketplace. That is what makes Codex stop loading it. The
  *                    trust given to its hooks and its files in Codex's cache are left: with no registration Codex
- *                    loads neither, and its plans in its data folder are left too. config.toml is read back; resolves
- *                    to { dropped: [id], left: [{ id, said }] }, `left` being the ones still registered.
+ *                    loads neither. config.toml is read back, and the plans of the ones taken out are taken over
+ *                    (takeOverPlans); resolves to { dropped: [id], left: [{ id, said }], moved: [...] }, `left` being
+ *                    the ones still registered.
+ *   offStrays(config, installed)  the ids of the other copies config.toml registers with enabled = false that no
+ *                    installed extension keeps, in order: Codex loads none of them, and their plans are taken over too
+ *                    (plugin.js install)
+ *   takeOverPlans(home, ids)    the plans in the data folder of each copy `ids` names, moved into this copy's: each
+ *                    conversation's files as plugin-plans.js mergePlans moves them, then that folder replaced by a link
+ *                    to this copy's, so that a conversation an app-server still runs with that copy's hooks goes on
+ *                    writing the same plans. Only copies no installed extension keeps are named: another extension's
+ *                    folder also holds what its windows write there. A folder with no plan is left as it is, and so is
+ *                    one with a plan that parses nowhere, with what parses copied. The time of the move is kept beside
+ *                    the plans, and the link goes LINK_MS later unless config.toml registers that copy again
+ *                    (dropOldLinks). Returns [{ id, copied: [thread id], linked }].
  *   installedHere(id, home)     whether an editor on this machine holds a copy of extension `id` it has not marked for
  *                    deletion (chat/src/shared/installed-copies.js)
  */
@@ -29,6 +41,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const copies = require('../../../chat/src/shared/installed-copies');
+const names = require('./plugin-names');
+const plans = require('./plugin-plans');
+
+/* How long the link at another copy's data folder stays after its plans moved. */
+const LINK_MS = 7 * 24 * 3600 * 1000;
+/* Beside the plans, one for each copy whose plans were moved in: { at }, in epoch milliseconds. */
+const movedFile = (market) => `moved-from-${market}.json`;
 
 const marketOf = (id) => String(id).slice(String(id).indexOf('@') + 1);
 const msgOf = (e) => String((e && e.message) || e || '');
@@ -57,11 +76,68 @@ function strays(config, loaded, installed = installedHere) {
   return loaded.filter((id) => !kept(config, id, installed));
 }
 
-/* `readConfig` and `otherCopies` are plugin.js's. */
-async function dropStrays({ server, installed = installedHere, readConfig, otherCopies }) {
+const offStrays = (config, installed = installedHere) => strays(config, Object.keys(config.plugins).filter((id) => names.isOtherCopy(id)
+  && config.plugins[id] && config.plugins[id].enabled === false).sort(), installed);
+
+/* The data folders of the other copies in CODEX_HOME `home`: [{ id, market, dir }], in order. */
+function otherDataDirs(home) {
+  const root = names.dataRoot(home);
+  let list = [];
+  try { list = fs.readdirSync(root); } catch (_) { return []; }
+  const lead = `${names.PLUGIN}-`;
+  return list.filter((n) => n.startsWith(lead) && n !== names.DATA_DIR && n.length > lead.length).sort()
+    .map((n) => { const market = n.slice(lead.length); return { id: `${names.PLUGIN}@${market}`, market, dir: path.join(root, n) }; })
+    .filter((o) => names.isOtherCopy(o.id));
+}
+
+const registered = (config, id) => config.plugins[id] !== undefined && config.plugins[id] !== null;
+
+/* A link at `from` to folder `to`; whether one is there. */
+function linkTo(from, to, platform = process.platform) {
+  try { fs.symlinkSync(to, from, platform === 'win32' ? 'junction' : 'dir'); return true; } catch (_) { return plans.kindAt(from) === 'link'; }
+}
+
+function takeOverPlans(home, ids, { now = Date.now(), platform = process.platform } = {}) {
+  const out = [];
+  const mine = names.planDir(home);
+  const wanted = new Set(ids || []);
+  for (const o of otherDataDirs(home)) {
+    if (!wanted.has(o.id) || plans.kindAt(o.dir) !== 'dir' || !plans.groupsIn(o.dir).size) continue;
+    const r = plans.mergePlans(mine, [o.dir], { now });
+    let linked = false;
+    if (!r.skipped.length) {
+      fs.mkdirSync(mine, { recursive: true });
+      fs.writeFileSync(path.join(mine, movedFile(o.market)), `${JSON.stringify({ at: now })}\n`);
+      fs.rmSync(o.dir, { recursive: true, force: true });
+      linked = linkTo(o.dir, mine, platform);
+    }
+    out.push({ id: o.id, copied: r.copied, linked });
+  }
+  return out;
+}
+
+/* Removes the link at each other copy's data folder once LINK_MS have passed since its plans moved, unless config.toml
+   registers that copy again; returns the ids whose link went. */
+function dropOldLinks(home, config, { now = Date.now() } = {}) {
+  const gone = [];
+  const mine = names.planDir(home);
+  for (const o of otherDataDirs(home)) {
+    if (plans.kindAt(o.dir) !== 'link' || registered(config, o.id)) continue;
+    let at = 0;
+    try { at = Number(JSON.parse(fs.readFileSync(path.join(mine, movedFile(o.market)), 'utf8')).at) || 0; } catch (_) { /* no record */ }
+    if (at && now - at < LINK_MS) continue;
+    try { fs.unlinkSync(o.dir); } catch (_) { continue; }
+    try { fs.unlinkSync(path.join(mine, movedFile(o.market))); } catch (_) { /* gone */ }
+    gone.push(o.id);
+  }
+  return gone;
+}
+
+/* `readConfig` and `otherCopies` are plugin.js's. `home` is the CODEX_HOME the app-server uses, for the plans. */
+async function dropStrays({ server, home = '', installed = installedHere, readConfig, otherCopies }) {
   const before = await readConfig(server);
   const ids = strays(before, otherCopies(before), installed);
-  if (!ids.length) return { dropped: [], left: [] };
+  if (!ids.length) return { dropped: [], left: [], moved: [] };
   const gone = new Set(ids);
   const markets = [...new Set(ids.map(marketOf))].filter((m) => before.marketplaces[m] !== undefined
     && !Object.keys(before.plugins).some((p) => !gone.has(p) && marketOf(p) === m));
@@ -71,7 +147,9 @@ async function dropStrays({ server, installed = installedHere, readConfig, other
   try { await server.request('config/batchWrite', { edits, filePath: null, expectedVersion: null, reloadUserConfig: true }); } catch (e) { said = msgOf(e); }
   const after = await readConfig(server);
   const still = ids.filter((id) => after.plugins[id] !== undefined && after.plugins[id] !== null);
-  return { dropped: ids.filter((id) => !still.includes(id)), left: still.map((id) => ({ id, said: said || 'config.toml still registers it after the write' })) };
+  const dropped = ids.filter((id) => !still.includes(id));
+  return { dropped, left: still.map((id) => ({ id, said: said || 'config.toml still registers it after the write' })),
+    moved: home ? takeOverPlans(home, dropped) : [] };
 }
 
-module.exports = { strays, dropStrays, ownerOf, installedHere };
+module.exports = { strays, offStrays, dropStrays, takeOverPlans, dropOldLinks, otherDataDirs, ownerOf, installedHere, LINK_MS, movedFile };
