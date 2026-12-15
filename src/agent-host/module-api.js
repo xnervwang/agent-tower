@@ -78,8 +78,9 @@ function planOf(engine, id) {
 function waitingWhy(conv) {
   if (!conv || conv.status !== 'waiting') return '';
   if (conv.waitingKind === 'question') return 'it is waiting in its window for the user to answer its question';
-  if (conv.waitingKind === 'plan') return 'it is waiting in its window for the user to review its plan';
-  if (conv.waitingKind === 'choice') return 'it is waiting in its window for the user to choose';
+  if (conv.waitingKind === 'plan') return 'it is waiting in its window for the user to approve its plan';
+  if (conv.waitingKind === 'choice') return 'it is waiting in its window for the user to answer a dialog';
+  if (conv.waitingKind === 'planQuestion') return 'it is waiting in its window for the user';
   const tool = String(conv.waitingTool || '').slice(0, 80);
   return `it is waiting in its window for the user to approve ${tool || 'a tool'}`;
 }
