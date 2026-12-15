@@ -1994,8 +1994,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
 
   {
     const m = contentOf('look', { images: [{ mediaType: 'image/png', data: 'AAA', name: 'shot.png' }], files: [{ path: '/w/a.js' }, { path: '/w/b.js', text: 'x = 1', startLine: 3, endLine: 4 }] });
-    eq([m.blocks.map((b) => b.type), m.blocks[0].text, m.attachments.map((x) => [x.kind, x.name])],
-      [['text', 'image'], 'look\n\n@/w/a.js\n\n/w/b.js:3-4:\n```\nx = 1\n```', [['image', 'shot.png'], ['file', 'a.js'], ['selection', 'b.js']]],
+    eq([m.blocks.map((b) => b.type), m.blocks.find((b) => b.type === 'text').text, m.attachments.map((x) => [x.kind, x.name])],
+      [['image', 'text'], 'look\n\n@/w/a.js\n\n/w/b.js:3-4:\n```\nx = 1\n```', [['image', 'shot.png'], ['file', 'a.js'], ['selection', 'b.js']]],
       'images go as image blocks, a file as its path for the program to read, and a selection with its lines');
   }
 }

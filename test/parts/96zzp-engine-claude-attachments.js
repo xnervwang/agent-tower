@@ -96,7 +96,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const r = C.contentOf('What is this?', { images: [{ mediaType: 'image/png', data: PNG, name: 'shot.png' }, { mediaType: 'image/jpeg', data: 'A'.repeat(A.IMAGE_URL_MAX + 4) }] });
     eq(r.attachments, [{ kind: 'image', name: 'shot.png', url: `data:image/png;base64,${PNG}` }, { kind: 'image', name: 'image 2' }],
       'an image\'s attachment carries the image as a data: URL, unless its base64 is over IMAGE_URL_MAX');
-    eq(r.blocks.map((b) => b.type), ['text', 'image', 'image'], 'the images still go to the program whole');
+    eq(r.blocks.map((b) => b.type), ['image', 'image', 'text'], 'the images still go to the program whole, before the text as in Claude Code\'s panel');
     eq(A.imageAttachmentsOf([{ type: 'image', source: { type: 'url', url: 'https://example.com/a.png' } }, { type: 'image', source: { type: 'base64', media_type: 'text/plain', data: 'x' } }]),
       [{ kind: 'image', name: 'image 1', url: 'https://example.com/a.png' }, { kind: 'image', name: 'image 2' }], 'an image sent by its web address carries that address, and a block that is no image carries nothing');
   }
@@ -114,8 +114,8 @@ module.exports = async ({ eq, tmp, root }) => {
     const file = path.join(cwd, 'expenses', 'report.py');
     await withTimeout(c.send('Why is @expenses/report.py slow?', { images: [{ mediaType: 'image/png', data: PNG, name: 'image.png' }], files: [{ path: file, name: 'report.py' }] }), 5000, 'the message');
     const sent = fake.seen.filter((m) => m.type === 'user').map((m) => m.message.content);
-    eq(sent.map((content) => content.map((b) => (b.type === 'text' ? b.text : b.type))), [['Why is @expenses/report.py slow?', 'image']],
-      'the program gets the words as typed and the image');
+    eq(sent.map((content) => content.map((b) => (b.type === 'text' ? b.text : b.type))), [['image', 'Why is @expenses/report.py slow?']],
+      'the program gets the image and then the words as typed');
     const shown = evs.filter((e) => e.type === 'userMessage');
     eq(shown.map((e) => [e.text, e.attachments]), [['Why is @expenses/report.py slow?', [{ kind: 'image', name: 'image.png', url: `data:image/png;base64,${PNG}` }]]],
       'the message shows as typed, with the image to draw');

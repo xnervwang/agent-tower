@@ -151,7 +151,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(shape(replay), shape(live), 'replayed, they are in that turn where the model read them, as they came while it ran');
     eq(users(replay), users(live), 'each with the fields it had while the conversation ran: its words, the time the program took it up, its own id, and the editor\'s file and image it carried');
     eq(users(replay)[1], { type: 'userMessage', text: 'Also look at the logs.', at: T0 + 32010, messageId: u2,
-      attachments: [{ kind: 'file', name: 'parse.js', path: '/w/src/parse.js', opened: true }, { kind: 'image', name: 'image 1' }] },
+      attachments: [{ kind: 'file', name: 'parse.js', path: '/w/src/parse.js', opened: true }, { kind: 'image', name: 'image 1', url: 'data:image/png;base64,iVBORw0KGgo=' }] },
     'a message with the file open in the editor and an image has them as its attachments, the editor\'s file first');
     eq([u3 && u3 !== u2, users(replay).filter((e) => e.synthetic).length], [true, 0], 'none of them is given as a message nobody typed');
   }
@@ -210,7 +210,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([at('Keep the old API.'), at('This part.'), at('One more thing.')], [
       { type: 'userMessage', text: 'Keep the old API.', at: T0 + 20000, messageId: 'ps-1' },
       { type: 'userMessage', text: 'This part.', at: T0 + 30000, messageId: 'ps-2',
-        attachments: [{ kind: 'selection', name: 'parse.js', path: '/w/src/parse.js', startLine: 3, endLine: 4, opened: true }, { kind: 'image', name: 'image 1' }] },
+        attachments: [{ kind: 'selection', name: 'parse.js', path: '/w/src/parse.js', startLine: 3, endLine: 4, opened: true }, { kind: 'image', name: 'image 1', url: 'data:image/png;base64,iVBORw0KGgo=' }] },
       { type: 'userMessage', text: 'One more thing.', at: T0 + 40000, messageId: 'ps-3' },
     ], 'each is the message\'s own id (source_uuid) at the time the program took it up, with the lines selected in the editor and its image as its attachments');
     eq(replay.filter((e) => e.type === 'turnStart' && e.turnId === 'turn-ps-3').map((e) => [e.at, !!e.unsolicited]), [[T0 + 40000, false]],

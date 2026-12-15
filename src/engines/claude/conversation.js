@@ -291,7 +291,8 @@ function readFromText(text, f, cwd) {
  * can name it; lines of a file go as their text. As in Claude Code's own panel, a file the text names goes with the
  * words alone. A file marked `opened` is the editor's, which went with the message without the user adding it (the file
  * open in the editor, or with `text` the lines selected there): as in Claude Code's own panel it is a block of its own
- * before the text, which says only where it is, and the program does not read it.
+ * before the text, which says only where it is, and the program does not read it. The blocks go in the panel's order:
+ * the editor's, then the images, then the text.
  *
  * `attachments` are what a page draws for the message: an image with the data: URL of it (attachments.js), and a file
  * unless the text mentions it, which then shows in the words. `shown` is the message's words as a page shows them,
@@ -312,7 +313,7 @@ function contentOf(text, extra, { cwd = '' } = {}) {
     } else parts.push(`\n\n${mentionOf(f.path) || f.path}`);
   }
   const imageBlocks = images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }));
-  const blocks = [...opened.map(ideBlockOf), { type: 'text', text: parts.join('') }, ...imageBlocks];
+  const blocks = [...opened.map(ideBlockOf), ...imageBlocks, { type: 'text', text: parts.join('') }];
   const nameOf = (f) => f.name || f.path.split(/[\\/]/).pop();
   const attachments = [
     ...opened.map((f) => (typeof f.text === 'string'
