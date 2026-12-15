@@ -666,8 +666,9 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
 @keyframes pulse {
   50% { opacity: 0.35; }
 }
-/* In a Claude Code conversation, a call that waits for your answer has the blue ringed dot of Claude Code's panel. */
-body[data-agent="Claude Code"] .tl.state-running.waiting::before, body[data-agent="Claude Code"] .tool.asking::before {
+/* In a Claude Code or Codex conversation, a call that waits for your answer has the blue ringed dot of Claude Code's
+   panel. */
+body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tl.state-running.waiting::before, body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool.asking::before {
   background: var(--vscode-focusBorder);
   box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder);
 }

@@ -91,3 +91,7 @@ test("what only Codex has on a call's row stays: Copy output, a stopped command'
   assert.match(tool, /const noOpen = prose\(\) && \(shell \|\| item\.name === 'apply_patch'\);/);
   assert.ok(!/markIcon|callWords|putSummary|paintStats|\btip\(/.test(tool), "nothing of Codex's own row: no icon, no words, no counts, no tips");
 });
+
+test("a call that waits for your answer has the blue ringed dot of the Claude Code panel on a Codex page too", () => {
+  assert.match(CSS, /body:is\(\[data-agent="Claude Code"\], \[data-agent="Codex"\]\) \.tl\.state-running\.waiting::before, body:is\(\[data-agent="Claude Code"\], \[data-agent="Codex"\]\) \.tool\.asking::before \{\n\s*background: var\(--vscode-focusBorder\);/);
+});
