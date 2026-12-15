@@ -100,3 +100,26 @@ test('a failed file search reaches the @ list as its error, and a Codex $ list w
 test('with Codex\'s IDE context switch off nothing of the editor goes with a message and no pill shows', () => {
   assert.match(PAGE, /function ctxNow\(\) \{\n\s*if \(!caps\.selection && !caps\.files\) return null;\n(\s*\/\*[\s\S]*?\*\/\n)?\s*if \(ideState\.shown\) return null;/);
 });
+
+test('a Codex page\'s + says Add files and more with its key, and an image card\'s × names the image', () => {
+  assert.match(PAGE, /if \(CX\) \{ attachBtn\.title = 'Add files and more \(@\)'; attachBtn\.setAttribute\('aria-label', 'Add files and more'\); \}/);
+  assert.match(PAGE, /x\.title = AGENT === 'Codex' \? `Remove \$\{img\.name\}` : 'Remove this image';\n\s*if \(AGENT === 'Codex'\) x\.setAttribute\('aria-label', `Remove \$\{img\.name\}`\);/);
+});
+
+test('a Codex page has ℹ and ♪ in the left group, before the / and the spacer; the other pages after the spacer', () => {
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+  const { createFakeConversation } = require('./fake-conversation');
+  const html = (engine) => {
+    const panel = createFakePanel();
+    const conversation = createFakeConversation({ turns: [] });
+    conversation.engine = engine;
+    const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
+    try { return panel.webview.html; } finally { chat.dispose(); }
+  };
+  const order = (h) => ['id="attach"', 'id="infoBtn"', 'id="sound"', 'id="slashBtn"', 'class="spacer"'].map((k) => h.indexOf(k));
+  const codex = order(html('codex'));
+  assert.ok(codex.every((x, i) => x > 0 && (i === 0 || x > codex[i - 1])), `Codex: ${codex}`);
+  const other = order(html('opencode'));
+  assert.ok(other[1] > other[4] && other[2] > other[4], `OpenCode: ${other}`);
+});

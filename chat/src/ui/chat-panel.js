@@ -764,6 +764,8 @@ class ChatPanel {
        end before the send button, in that order, where Codex's composer has them. */
     const ring = '<button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></button>';
     const modelPill = '<span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>';
+    /* ℹ and ♪: on a Codex page in the left group, after the approval mode's button, as Codex Plus places them. */
+    const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const codex = engine === 'codex';
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
@@ -818,7 +820,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
       <textarea id="input" rows="1" placeholder="Ask ${agent}…"></textarea>
       <div id="tools">
         <button id="attach" class="tool-btn" type="button" title="Add images" hidden>${icon('add')}</button>
-        <input id="attachFile" type="file" accept="image/*" multiple hidden>
+        <input id="attachFile" type="file" accept="image/*" multiple hidden>${codex ? infoSound : ''}
         <button id="slashBtn" class="tool-btn slash" type="button" title="Commands (/)" hidden><span>/</span></button>
         ${codex ? '' : ring}
         <details id="background" class="pill" hidden><summary></summary><div class="bg-list"></div></details>
@@ -826,9 +828,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
         <button id="planToggle" class="pill turn-toggle" type="button" aria-pressed="false" hidden>${icon('checklist')}<span>Plan</span></button>
         <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Do not send this with the message" aria-label="Do not send this with the message" hidden>×</button></span>
         ${codex ? '' : ideCtx}
-        <span class="spacer"></span>
-        <button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button>
-        <button id="sound" class="tool-btn" type="button" hidden></button>
+        <span class="spacer"></span>${codex ? '' : infoSound}
         <button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
         <label class="mode-pick channel-pick" title="Channel: how the agent's program is started">${icon('plug')}<select id="channel" class="option" hidden></select></label>${codex ? ring + modelPill + ideCtx : ''}<span class="send-group"><label class="mode-pick">${icon('robot')}<select id="mode" class="option" hidden></select></label>
         <button id="stop" class="send-btn" type="button" title="Stop (Esc)" aria-label="Stop" hidden><span class="stop-mark" aria-hidden="true"></span></button>

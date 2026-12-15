@@ -1485,7 +1485,8 @@
     adds: () => ({ files: caps.files === true, goal: caps.goal === true, plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions) }),
     pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => setGoalMode(true), togglePlan: () => planBtn.click(),
     pickFile: (f) => { if (!picked.some((p) => p.path === f.path)) picked.push(f); } }) : null;
-  if (CX) attachBtn.title = 'Add images and plugins';
+  /* As Codex's own + button, whose key is @. */
+  if (CX) { attachBtn.title = 'Add files and more (@)'; attachBtn.setAttribute('aria-label', 'Add files and more'); }
   else attachBtn.title = 'Add';
   /* A Codex page's file links, reply images and their larger view, a goal's message and long pastes, as Codex's own
      panel draws them (codex-messages.js). */
@@ -7928,7 +7929,9 @@
       thumb.alt = img.name;
       const x = el('button', 'att-remove', '×');
       x.type = 'button';
-      x.title = 'Remove this image';
+      /* Codex's own card names the image it removes. */
+      x.title = AGENT === 'Codex' ? `Remove ${img.name}` : 'Remove this image';
+      if (AGENT === 'Codex') x.setAttribute('aria-label', `Remove ${img.name}`);
       x.dataset.remove = `img:${img.id}`;
       chip.append(thumb, el('span', 'att-name', img.name), x);
       chips.push(chip);
