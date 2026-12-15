@@ -1863,6 +1863,12 @@ function reduce(s, ev, now) {
           waitMs: typeof ev.waitMs === 'number' ? ev.waitMs : 0,
           error: errorText(ev.error, s.engine),
           at,
+          /* What Codex says of its reconnects, for its page's line in the timeline: of how many attempts, whether its
+             server is busy, the details it gave and its own words. */
+          ...('maxAttempts' in ev ? { maxAttempts: Number.isFinite(ev.maxAttempts) ? ev.maxAttempts : null } : {}),
+          ...(typeof ev.serverBusy === 'boolean' ? { serverBusy: ev.serverBusy } : {}),
+          ...(typeof ev.details === 'string' ? { details: ev.details } : {}),
+          ...(typeof ev.message === 'string' ? { message: ev.message } : {}),
         },
       };
 

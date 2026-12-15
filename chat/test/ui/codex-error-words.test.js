@@ -39,3 +39,20 @@ test('a retry in a Codex conversation carries no label either, and the Codex pag
   assert.equal(vm.head(s).retry.error, 'stream disconnected');
   assert.match(PAGE, /const r = AGENT === 'Codex' \? null : head\.retry;\n\s*statusEl\.hidden = head\.status === 'waiting' && !r;\n\s*if \(r\) \{/);
 });
+
+test('a Codex retry keeps what Codex says of its reconnects for the page', () => {
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }, 900);
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1000 }, 1000);
+  s = vm.reduce(s, { type: 'retry', attempt: 2, maxAttempts: 5, serverBusy: true, details: 'upstream 503', message: 'Reconnecting... 2/5',
+    error: { kind: 'unavailable', message: 'Reconnecting... 2/5' } }, 1100);
+  const r = vm.head(s).retry;
+  assert.equal(r.attempt, 2);
+  assert.equal(r.maxAttempts, 5);
+  assert.equal(r.serverBusy, true);
+  assert.equal(r.details, 'upstream 503');
+  assert.equal(r.message, 'Reconnecting... 2/5');
+  s = vm.reduce(s, { type: 'retry', attempt: 1, maxAttempts: null, serverBusy: false, details: '', message: 'stream disconnected' }, 1200);
+  assert.equal(vm.head(s).retry.maxAttempts, null, 'no count when Codex gave none');
+  s = vm.reduce(s, { type: 'retry', attempt: 3, waitMs: 0, error: { kind: 'throttled', message: 'x' } }, 1300);
+  assert.deepEqual(Object.keys(vm.head(s).retry).sort(), ['at', 'attempt', 'error', 'waitMs'], 'another agent\'s retry has none of them');
+});
