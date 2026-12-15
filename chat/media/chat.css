@@ -3862,9 +3862,6 @@ button.pill:hover, .pill:hover {
   color: var(--vscode-button-foreground);
   background: var(--vscode-button-background);
 }
-body.vscode-high-contrast .effort-step.current {
-  outline: 1px solid var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
-}
 .mode-pick {
   flex: none;
   display: inline-flex;
@@ -3981,36 +3978,31 @@ body.vscode-high-contrast .effort-step.current {
   background: transparent;
 }
 
-/* The model list as the Claude Code panel's new look has it, on a Claude Code or OpenCode page: a narrow box over the
-   model pill (chat.js openModels places it), "Model" over the list, and the effort as a slider whose levels up to the
-   one in use are filled. */
+/* The model list as the Claude Code panel's new look has it, on every agent's page: a narrow box over the model pill
+   (chat.js openModels places it), "Model" over the list, and the effort as a slider whose levels up to the one in use
+   are filled. */
 .model-menu-title {
   padding: 6px 12px 2px;
   font-size: var(--small);
   color: var(--at-ink-quiet);
 }
-body:not([data-agent="Codex"]) #modelMenu {
-  box-sizing: border-box;
-  width: min(100%, 376px);
-  max-width: none;
-  border-radius: 8px;
-}
-/* A Claude Code page's menu has no filter box and takes the keys itself, with no ring around it, as the panel's. */
-body[data-agent="Claude Code"] #modelMenu:focus {
+/* A Claude Code or Codex page's menu has no filter box and takes the keys itself, with no ring around it, as the
+   panel's. */
+body[data-agent="Claude Code"] #modelMenu:focus, body[data-agent="Codex"] #modelMenu:focus {
   outline: none;
 }
-body:not([data-agent="Codex"]) .model-effort-box {
+.model-effort-box {
   justify-content: space-between;
   border-top-color: var(--at-hairline);
 }
-body:not([data-agent="Codex"]) .model-effort-steps {
+.model-effort-steps {
   flex-wrap: nowrap;
   gap: 0;
   padding: 2px;
   border-radius: 999px;
   background: var(--at-fill-control);
 }
-body:not([data-agent="Codex"]) .model-effort-steps .effort-step {
+.model-effort-steps .effort-step {
   position: relative;
   width: 15px;
   height: 14px;
@@ -4019,7 +4011,7 @@ body:not([data-agent="Codex"]) .model-effort-steps .effort-step {
   border-radius: 0;
   background: transparent;
 }
-body:not([data-agent="Codex"]) .model-effort-steps .effort-step::after {
+.model-effort-steps .effort-step::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -4030,31 +4022,28 @@ body:not([data-agent="Codex"]) .model-effort-steps .effort-step::after {
   border-radius: 50%;
   background: var(--at-ink-quiet);
 }
-body:not([data-agent="Codex"]) .model-effort-steps .effort-step.filled {
+.model-effort-steps .effort-step.filled {
   background: var(--at-slider-fill);
 }
-body:not([data-agent="Codex"]) .model-effort-steps .effort-step.filled::after {
+.model-effort-steps .effort-step.filled::after {
   background: var(--vscode-button-foreground, white);
   opacity: 0.6;
 }
-body:not([data-agent="Codex"]) .model-effort-steps .effort-step:first-child {
+.model-effort-steps .effort-step:first-child {
   border-radius: 999px 0 0 999px;
 }
-body:not([data-agent="Codex"]) .model-effort-steps .effort-step.current {
+.model-effort-steps .effort-step.current {
   border-radius: 0 999px 999px 0;
 }
-body:not([data-agent="Codex"]) .model-effort-steps .effort-step.current:first-child {
+.model-effort-steps .effort-step.current:first-child {
   border-radius: 999px;
 }
-body:not([data-agent="Codex"]) .model-effort-steps .effort-step.current::after {
+.model-effort-steps .effort-step.current::after {
   width: 12px;
   height: 12px;
   margin: -6px 0 0 -6px;
   background: var(--vscode-button-foreground, white);
   opacity: 1;
-}
-body.vscode-high-contrast:not([data-agent="Codex"]) .effort-step.current {
-  outline: none;
 }
 .send-btn {
   flex: none;
@@ -4191,11 +4180,12 @@ body[data-agent="Codex"] .ring.low {
 }
 /* As wide as the Claude Code panel's model popup, over the left end of the message box where the model pill is. */
 #modelMenu {
-  max-width: min(100%, 480px);
+  box-sizing: border-box;
+  width: min(100%, 376px);
   margin-bottom: 4px;
   padding: 4px 0;
   border: 1px solid var(--at-float-border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--at-raised);
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
   box-shadow: var(--at-float-shadow);

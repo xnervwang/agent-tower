@@ -45,7 +45,8 @@ test("a Claude Code pill says Ultracode while it is on, and the command menu's M
   assert.match(PAGE, /const SLASH_SWITCHES = Object\.freeze\(\{ ultracode: \{ name: 'ultracode', icon: 'rocket' \}, thinking: \{ name: 'thinking', icon: 'lightbulb' \},\n\s*switchModelsOnFlag: \{ name: 'switch-models', icon: 'arrow-swap' \} \}\);/);
   assert.match(PAGE, /if \(AGENT === 'Claude Code'\) \{\n\s*const model = list\.find\(\(c\) => c\.name === 'model'\);\n\s*if \(model\) model\.section = 'Model';\n\s*for \(const o of switchesNow\(\)\.filter\(\(x\) => SLASH_SWITCHES\[x\.id\]\)\) \{/);
   assert.match(PAGE, /run: \(\) => api\.postMessage\(\{ type: 'setOption', id: o\.id, value: on \? 'off' : 'on' \}\) \}\);/);
-  assert.match(PAGE, /if \(menu\.kind === 'slash' && it\.section && \(i === 0 \|\| menu\.items\[i - 1\]\.section !== it\.section\)\) rows\.push\(el\('div', 'model-group-label', it\.section\)\);/);
+  assert.match(PAGE, /if \(menu\.kind === 'slash' && it\.section && \(i === 0 \|\| menu\.items\[i - 1\]\.section !== it\.section\)\) rows\.push\(el\('div', `model-group-label panel-section\$\{i > 0 \? ' after' : ''\}`, it\.section\)\);/,
+    "a section's name over its first command, drawn as the panel's sections are");
   assert.match(PAGE, /else if \(menu\.kind === 'slash' && typeof it\.toggle === 'boolean'\) \{[\s\S]{0,500}row\.append\(icon\(it\.icon \|\| 'symbol-event'\), matchName\('', it\.label \|\| it\.name, menu\.token\.query\), track\);/);
   assert.match(CSS, /\.menu-item\.menu-switch \.switch-track \{\n\s*flex: none;\n\s*margin-left: auto;/);
   assert.match(PAGE, /return \[\.\.\.list\.filter\(\(c\) => !c\.section\), \.\.\.list\.filter\(\(c\) => c\.section\)\];/, "the section comes after the page's other commands");

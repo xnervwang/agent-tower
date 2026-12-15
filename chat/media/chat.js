@@ -1968,7 +1968,7 @@
     items: () => ordered.map((e) => e.item),
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
     markdown: () => convMarkdown(), addImageFile: (f) => addImageFile(f),
-    repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderEffort(); } }) : null;
+    repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderModelMenu(); } }) : null;
   /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox, Skills and Plugins dialogs and auto
      mode cards (claude-extras.js). */
   const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
@@ -8871,8 +8871,9 @@
   let models = { list: [], free: false, error: '' };
   const modelOpen = new Set();
   let modelIndex = 0;
-  /* A Claude Code page's list has no box to filter it, as the Claude Code panel's has not: the menu takes the keys. */
-  if (AGENT === 'Claude Code') { modelFilter.hidden = true; modelMenu.tabIndex = -1; }
+  /* A Claude Code or Codex page's list has no box to filter it, as the Claude Code panel's has not: the menu takes the
+     keys. */
+  if (AGENT === 'Claude Code' || AGENT === 'Codex') { modelFilter.hidden = true; modelMenu.tabIndex = -1; }
   /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is
      (composer.js claudeCurrent). */
   const menuCurrent = () => {
@@ -8910,16 +8911,17 @@
     if (CL) { modelSel.dataset.tip = loading ? modelSel.title : 'Switch model or effort'; CL.paintModel(); }
     if (window.ResumeFailed) window.ResumeFailed.paintModel(modelSel);
   }
-  /* The efforts under the model list, one button each, the current one lit. */
+  /* The efforts under the model list, one button each, the current one lit. A Codex page's are the stops of Codex's
+     slider by Codex's names, with Codex's Persistent after them (codex-chrome.js effortRow). */
   const effortBox = el('div', 'model-effort-box');
   effortBox.setAttribute('role', 'group');
   effortBox.setAttribute('aria-label', 'Effort');
   modelMenu.appendChild(effortBox);
+  const effortShown = () => { const e = effortNow(); return CH ? CH.effortRow(e) : e; };
   function renderEffort() {
-    const e = effortNow();
+    const e = effortShown();
     effortBox.hidden = !e;
     if (!e) { effortBox.replaceChildren(); return; }
-    if (CH && CH.paintEffort(effortBox, e, (modelSel.querySelector('.model-name') || modelSel).textContent)) return;
     /* A click on the label moves to the next level, as the Claude Code panel's effort row does. */
     const label = el('button', 'model-effort-label');
     label.type = 'button';
@@ -8939,18 +8941,20 @@
       return b;
     }));
     effortBox.title = e.fixed || '';
-    effortBox.replaceChildren(label, steps);
+    effortBox.replaceChildren(label, steps, ...(Array.isArray(e.after) ? e.after : []));
   }
+  /* A Codex page's pick goes as Codex's slider sends it (codex-chrome.js pickEffort). */
+  const pickEffort = (value) => (CH ? CH.pickEffort(value) : api.postMessage({ type: 'setOption', id: 'effort', value }));
   effortBox.addEventListener('click', (e) => {
-    const now = effortNow();
+    const now = effortShown();
     if (e.target.closest('.model-effort-label')) {
       const next = now ? C.nextEffort(now) : '';
-      if (next) api.postMessage({ type: 'setOption', id: 'effort', value: next });
+      if (next) pickEffort(next);
       return;
     }
     const b = e.target.closest('button.effort-step');
     if (!b || !now || b.dataset.effort === now.value) return;
-    api.postMessage({ type: 'setOption', id: 'effort', value: b.dataset.effort });
+    pickEffort(b.dataset.effort);
   });
 
   /* Claude Code's switches: Ultracode, Thinking and Switch models when a message is flagged, each with its words and an
@@ -8970,10 +8974,12 @@
     return (lastOptions || []).filter((o) => o && SWITCH_IDS.includes(o.id) && Array.isArray(o.values)
       && o.values.some((v) => v && v.value === 'on') && o.values.some((v) => v && v.value === 'off'));
   }
+  /* A Codex page has Codex's speed control there in a row of its own (codex-chrome.js speedRow). */
   function renderSwitches() {
     const list = switchesNow().filter((o) => MENU_SWITCH_IDS.includes(o.id));
-    switchBox.hidden = !list.length;
-    switchBox.replaceChildren(...list.map((o) => {
+    const speed = CH ? CH.speedRow() : null;
+    switchBox.hidden = !list.length && !speed;
+    switchBox.replaceChildren(...(speed ? [speed] : []), ...list.map((o) => {
       const on = o.value === 'on';
       const row = el('button', 'model-switch');
       row.type = 'button';
@@ -9043,11 +9049,28 @@
     const actions = [];
     if (caps.connect) actions.push(modelRow('model-action', 'Connect a provider…', '', { action: 'connect' }, false));
     /* A Claude Code page's list is told again whenever Claude Code's program lists other models (modelsChanged), so it
-       has nothing to reload, as Claude Code's own menu has not. */
-    if (AGENT !== 'Claude Code') actions.push(modelRow('model-action', 'Reload the model list', '', { action: 'reload' }, false));
-    if (CX) actions.push(...CX.speedRows(modelRow));
+       has nothing to reload, as Claude Code's own menu has not; nor has a Codex page's, which asks again itself while
+       Codex could not list them (codex-chrome.js modelRetries). */
+    if (AGENT === 'OpenCode') actions.push(modelRow('model-action', 'Reload the model list', '', { action: 'reload' }, false));
     modelActions.replaceChildren(...actions);
     modelActions.hidden = !actions.length;
+    /* A Codex page's list is Codex's (codex-chrome.js listRows): Default, the recommended set, over its models by Codex's
+       names, the experimental ones under Experiments, and Codex's words and Retry where it could not list them; no row
+       for a model Codex does not list, as Codex's list has none. */
+    if (CH) {
+      const own = (r) => {
+        if (r.kind === 'group' || r.kind === 'unavailable') return el('div', r.kind === 'group' ? 'model-group-label' : 'menu-empty', r.name);
+        const row = r.kind === 'retry' ? modelRow('model-action', r.name, '', { action: 'reload' }, false)
+          : modelRow(`model-row${r.line ? ' described' : ''}`, r.name, r.line || '', r.kind === 'default' ? { action: 'default' } : { modelId: r.id }, r.checked);
+        if (r.title) row.title = r.title;
+        return row;
+      };
+      modelList.replaceChildren(...CH.listRows({ list: models.list, current, error: models.error }).map(own));
+      renderEffort();
+      renderSwitches();
+      markModel();
+      return;
+    }
     const groupOf = (x) => (models.free ? "OpenCode's free models" : x.group || x.vendor || 'Other');
     /* Claude Code's models in the order its program lists them, as its own model menu has them. */
     const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf, { ordered: AGENT === 'Claude Code' }), query);
@@ -9068,8 +9091,6 @@
     for (const g of groups) out.push(section(g.label, g.families.map((f) => familyEl(f, current, query))));
     if (query && !groups.length) out.push(el('div', 'menu-empty', 'No model matches'));
     modelList.replaceChildren(...out);
-    /* A Codex page's popup is Codex's two views, its list drawn by codex-chrome.js. */
-    if (CH) CH.paintModels({ list: models.list, error: models.error, current, speed: CX ? CX.speedRows(modelRow) : [] });
     renderEffort();
     renderSwitches();
     markModel();
@@ -9090,9 +9111,9 @@
     else if (bottom > modelList.scrollTop + modelList.clientHeight) modelList.scrollTop = bottom - modelList.clientHeight;
   }
 
-  /* A Claude Code or OpenCode page's list is a narrow box over the pill, under the word "Model", as in the Claude Code
-     panel's new look. */
-  if (!CH) modelMenu.prepend(el('div', 'model-menu-title', 'Model'));
+  /* Every agent's page has its list in a narrow box over the pill, under the word "Model", as in the Claude Code panel's
+     new look. */
+  modelMenu.prepend(el('div', 'model-menu-title', 'Model'));
   function openModels() {
     closeMenu();
     closeModeMenu(false);
@@ -9100,22 +9121,22 @@
     const current = menuCurrent();
     if (current) modelOpen.add(C.modelVariant(current).base);
     modelMenu.hidden = false;
-    if (!CH) {
-      const room = dock.getBoundingClientRect();
-      const pill = (modelSel.closest('.model-pill') || modelSel).getBoundingClientRect();
-      modelMenu.style.marginLeft = `${Math.round(Math.max(0, Math.min(pill.left - room.left - 4, room.width - modelMenu.offsetWidth)))}px`;
-    }
+    const room = dock.getBoundingClientRect();
+    const pill = (modelSel.closest('.model-pill') || modelSel).getBoundingClientRect();
+    modelMenu.style.marginLeft = `${Math.round(Math.max(0, Math.min(pill.left - room.left - 4, room.width - modelMenu.offsetWidth)))}px`;
     modelSel.setAttribute('aria-expanded', 'true');
     renderModelMenu();
-    const i = modelRows().findIndex((r) => r.dataset.modelId === current);
+    /* The row in use lit, on a Codex page Default while it is checked. */
+    const i = modelRows().findIndex((r) => r.dataset.modelId === current || (r.dataset.action === 'default' && r.classList.contains('current')));
     modelIndex = i >= 0 ? i : 0;
     markModel();
-    if (!(CH && CH.modelsOpened())) (modelFilter.hidden ? modelMenu : modelFilter).focus();
+    (modelFilter.hidden ? modelMenu : modelFilter).focus();
   }
 
   function closeModels(refocus) {
     if (modelMenu.hidden) return;
     modelMenu.hidden = true;
+    if (CH) CH.modelsClosed();
     modelSel.setAttribute('aria-expanded', 'false');
     if (refocus) input.focus();
   }
@@ -9137,8 +9158,9 @@
       api.postMessage({ type: 'reloadModels' });
     } else if (row.dataset.action === 'connect') {
       api.postMessage({ type: 'connectProvider' });
-    } else if (row.dataset.action === 'speed') {
-      api.postMessage({ type: 'codexSpeed', tier: row.dataset.tier || '' });
+    } else if (CH) {
+      /* A row of Codex's list, picked as on Codex's page (codex-chrome.js pickRow). */
+      CH.pickRow({ action: row.dataset.action || '', modelId: row.dataset.modelId || '', current: row.classList.contains('current') });
     } else if (row.dataset.modelId && row.dataset.modelId !== menuCurrent()) {
       api.postMessage({ type: 'setModel', id: row.dataset.modelId });
     }
@@ -9233,7 +9255,8 @@
     optionSels.effort.hidden = true;
     paintModelBtn(!lastModels);
     paintRing();
-    if (!modelMenu.hidden) { renderEffort(); renderSwitches(); }
+    /* An open list follows the options too: a Codex page's Default is checked by the effort in use. */
+    if (!modelMenu.hidden) renderModelMenu();
     paintModePill();
     if (!modeMenu.hidden) renderModeMenu();
     paintTurnControls();
@@ -9874,10 +9897,10 @@
     if (!NEW_LOOK || q.length <= 2 || String(name || '').toLowerCase().includes(q)) return el('span', 'menu-desc', description || '');
     return matchName('', description, q, 'menu-desc');
   }
-  /* A row of a Claude Code or OpenCode conversation's command menu as Claude Code's panel's new look lays it out
-     (C.slashItems): its section's name over the first of the section, with a line above it after another section; an
-     action of the panel by its name, with the words beside it, or what it shows at the right (the model in use), or its
-     switch; a slash command by its name and description; no icons. */
+  /* A row of a Claude Code or OpenCode conversation's command menu, and of the panel's sections of a Codex one's, as
+     Claude Code's panel's new look lays it out (C.slashItems): its section's name over the first of the section, with a
+     line above it after another section; an action of the panel by its name, with the words beside it, or what it
+     shows at the right (the model in use), or its switch; a slash command by its name and description; no icons. */
   function panelRow(it, i) {
     const out = [];
     const prev = menu.items[i - 1];
@@ -9913,8 +9936,9 @@
          match Claude Code's Model switches best), which has its own name over it. */
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page) && !(it.page && it.section)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
       else if (menu.kind === 'slash' && it.page && !it.section && i > 0 && menu.items[i - 1].page && menu.items[i - 1].section) rows.push(el('div', 'model-group-label', 'This page'));
-      /* A page command of a section of its own (Claude Code's Model) comes under the section's name. */
-      if (menu.kind === 'slash' && it.section && (i === 0 || menu.items[i - 1].section !== it.section)) rows.push(el('div', 'model-group-label', it.section));
+      /* A command of a section of its own (a Codex page's Codex, C.slashItems) comes under the section's name, drawn as
+         the panel's sections are (panelRow): with a line above it after another section. */
+      if (menu.kind === 'slash' && it.section && (i === 0 || menu.items[i - 1].section !== it.section)) rows.push(el('div', `model-group-label panel-section${i > 0 ? ' after' : ''}`, it.section));
       if (menu.kind === 'review' && it.kind !== 'uncommitted' && !branchHead) { branchHead = true; rows.push(el('div', 'model-group-label', 'Review against a base branch')); }
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
       row.dataset.index = String(i);

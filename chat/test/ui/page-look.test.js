@@ -163,9 +163,10 @@ test('the model pill names the model and the effort, and the effort is picked un
   assert.match(PAGE, /modelSel\.replaceChildren\(el\('span', 'model-name', name\), \.\.\.\(effort \? \[el\('span', 'model-effort', ` \$\{effort\.name\}`\)\] : \[\]\),/,
     'the effort after a space, as the Claude Code panel\'s pill writes "Opus 5.5 Medium"');
   assert.match(PAGE, /optionSels\.effort\.hidden = true;/, 'the drop-down list beside the pill is gone');
-  assert.match(PAGE, /modelList\.replaceChildren\(\.\.\.out\);\n[^\n]*\n\s*if \(CH\) CH\.paintModels\([^\n]*\n\s*renderEffort\(\);/, 'the popup draws the efforts with its models');
-  assert.match(PAGE, /api\.postMessage\(\{ type: 'setOption', id: 'effort', value: b\.dataset\.effort \}\);/);
-  assert.match(CSS, /#modelMenu \{\n\s*max-width: min\(100%, 480px\);/);
+  assert.match(PAGE, /modelList\.replaceChildren\(\.\.\.out\);\n\s*renderEffort\(\);/, 'the popup draws the efforts with its models');
+  assert.match(PAGE, /modelList\.replaceChildren\(\.\.\.CH\.listRows\([^\n]*\n\s*renderEffort\(\);/, 'a Codex page\'s too');
+  assert.match(PAGE, /pickEffort\(b\.dataset\.effort\);/);
+  assert.match(CSS, /#modelMenu \{\n\s*box-sizing: border-box;\n\s*width: min\(100%, 376px\);/);
 });
 
 test('a file picked with @ is marked in the box wherever its token stands as a word of its own', () => {

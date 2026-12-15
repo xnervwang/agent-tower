@@ -302,12 +302,12 @@ test('a popup with no slider opens on its list', () => {
 });
 
 test('the box, the views\' motion and the list drawn at Codex\'s sizes and colours', () => {
-  const box = rule(CSS, '#modelMenu.cx-mp-box, .home-pop.cx-mp-box');
+  const box = rule(CSS, '\n.home-pop.cx-mp-box');
   for (const re of [/position: fixed;/, /width: 254px;/, /padding: 0;/, /border: none;/, /border-radius: 16px;/, /overflow: hidden;/,
     /background: color-mix\(in srgb, var\(--vscode-input-background\) 90%, transparent\);/, /backdrop-filter: blur\(8px\);/,
     /box-shadow: 0 0 0 0\.5px color-mix\(in srgb, var\(--vscode-foreground\) 8%, transparent\), 0 0 0 0\.5px color-mix\(in srgb, var\(--vscode-foreground\) 8%, transparent\),\n\s+0 8px 16px -4px rgb\(0 0 0 \/ 0\.12\);/]) assert.match(box, re);
   assert.match(rule(CSS, '.cx-mp-list'), /scrollbar-width: thin;\s*scrollbar-color: color-mix\(in srgb, var\(--vscode-foreground\) 30%, transparent\) transparent;/, 'the thin scrollbar Codex\'s list has');
-  assert.match(rule(CSS, '#modelMenu.cx-mp-box > :not(.cx-mp)'), /display: none;/, 'no filter, actions or list of the page\'s own');
+  assert.doesNotMatch(CSS, /#modelMenu/, 'a conversation\'s page draws its own list, not this box (codex-shared-menus.test.js)');
   assert.match(rule(CSS, '.cx-mp[data-ready="true"]'), /transition: height 0\.32s cubic-bezier\(0\.19, 1, 0\.22, 1\);/);
   assert.match(rule(CSS, '.cx-mp[data-ready="true"] :is(.cx-mp-top, .cx-mp-slide, .cx-mp-list-motion)'), /transition: opacity 0\.2s cubic-bezier\(0\.23, 1, 0\.32, 1\), translate 0\.32s cubic-bezier\(0\.19, 1, 0\.22, 1\);/);
   assert.match(rule(CSS, '[data-cx-side="top"] .cx-mp-track[data-active="false"] :is(.cx-mp-top, .cx-mp-slide)'), /translate: 0 -10px;/);
@@ -323,7 +323,7 @@ test('the box, the views\' motion and the list drawn at Codex\'s sizes and colou
   assert.match(rule(CSS, '.cx-mp-reset'), /width: 32px;\s*height: 32px;/);
   assert.match(rule(CSS, '.cx-mp-reset-in'), /width: 26px;\s*height: 26px;\s*border-radius: 7px;/);
   assert.match(rule(CSS, '\n.cx-mp-slide'), /padding: 6px 8px;/);
-  assert.match(rule(CSS, '.cx-mp-slide .cx-effort-track[data-keyboard-focused="true"]:focus .cx-effort-stop.current, .cx-mp-slide .home-effort-track[data-keyboard-focused="true"]:focus .home-effort-stop.current'),
+  assert.match(rule(CSS, '.cx-mp-slide .home-effort-track[data-keyboard-focused="true"]:focus .home-effort-stop.current'),
     /outline: 2px solid var\(--vscode-focusBorder\);\s*outline-offset: 0;/, 'the knob\'s ring while the keys gave the slider the focus');
   assert.match(rule(CSS, '\n.cx-mp-list-motion'), /max-height: min\(316px, calc\(var\(--cx-mp-room, 316px\) - 4px\)\);\s*margin: 0 -4px -4px;/);
   assert.match(rule(CSS, '.cx-mp-list'), /padding: 0 4px 4px;\s*overflow-y: auto;/);
@@ -335,18 +335,14 @@ test('the box, the views\' motion and the list drawn at Codex\'s sizes and colou
   assert.match(rule(CSS, '.cx-mp-check'), /width: 16px;\s*height: 16px;/);
 });
 
-test('a Codex page hands its popup to codex-chrome.js; the home page builds the same views and embeds their style', () => {
+test('a Codex conversation\'s page draws its own popup as every agent\'s page; the home page builds Codex\'s views and embeds their style', () => {
   const page = read('media', 'chat.js');
-  assert.match(page, /if \(CH\) CH\.paintModels\(\{ list: models\.list, error: models\.error, current, speed: CX \? CX\.speedRows\(modelRow\) : \[\] \}\);/);
-  assert.match(page, /if \(!\(CH && CH\.modelsOpened\(\)\)\) \(modelFilter\.hidden \? modelMenu : modelFilter\)\.focus\(\);/,
-    'an OpenCode page keeps its filter and its focus, a Claude Code page its menu');
+  assert.match(page, /modelList\.replaceChildren\(\.\.\.CH\.listRows\(\{ list: models\.list, current, error: models\.error \}\)\.map\(own\)\);/, 'its list\'s rows Codex\'s');
+  assert.doesNotMatch(page, /CH\.paintModels|CH\.modelsOpened/);
   assert.match(page, /const CH = AGENT === 'Codex' && window\.CodexChrome \? window\.CodexChrome\.create\(/, 'the Codex module is a Codex page\'s only');
   const own = read('media', 'codex-chrome.js');
-  assert.match(own, /const shell = menuEl \? pickerShell\(menuEl, \{ doc: document, win: window, close: closeModels \}\) : null;/);
-  assert.match(own, /if \(shell && box\.parentNode !== shell\.simple\) shell\.simple\.append\(box\);/, 'the efforts chat.js draws in the slider\'s view');
-  assert.match(own, /toggle\.addEventListener\('click', \(c\) => \{ c\.stopPropagation\(\); hideTip\(\); if \(shell\) shell\.flip\('advanced', \{ keyboard: c\.detail === 0 \}\); \}\);/);
-  assert.match(own, /picked = true;\n\s+if \(r\.id !== modelNow\(\)\) api\.postMessage\(\{ type: 'setModel', id: r\.id \}\);/, 'a model picked makes the choice explicit, its effort the engine\'s');
-  assert.match(own, /if \(shell\) shell\.flip\('simple'\);/, 'and flips back to the slider');
+  assert.doesNotMatch(own, /pickerShell\(menuEl/, 'no shell over the page\'s list');
+  assert.match(own, /picked = true;\n\s+if \(modelId !== modelNow\(\)\) api\.postMessage\(\{ type: 'setModel', id: modelId \}\);/, 'a model picked makes the choice explicit, its effort the engine\'s');
   const home = read('media', 'codex-home.js');
   assert.match(home, /if \(!modelShell\) modelShell = CH\.pickerShell\(pop, \{ doc: document, win: window, close: \(refocus\) => closePop\(refocus\) \}\);/);
   assert.match(home, /modelShell\.slider\(modelShell\.simple, top, slide, \{ track, persistent: persistentBtn, words: said \}\);/);
@@ -355,6 +351,6 @@ test('a Codex page hands its popup to codex-chrome.js; the home page builds the 
   assert.doesNotMatch(home, /listOpen/, 'no list unfolding under the slider');
   const html = homeHtml();
   assert.ok(html.includes('/* ---- Model popup: start ----') && html.includes('/* ---- Model popup: end ---- */'), 'the home page embeds the popup\'s part of the style');
-  assert.ok(html.indexOf('#modelMenu.cx-mp-box, .home-pop.cx-mp-box {') > html.indexOf('.home-pop {'), 'after its own popups\' rules, which it takes over');
+  assert.ok(html.indexOf('\n.home-pop.cx-mp-box {') > html.indexOf('.home-pop {'), 'after its own popups\' rules, which it takes over');
   assert.doesNotMatch(html, /\.home-model-list \{|\.home-effort-model \{/, 'none of the unfolding list\'s rules left');
 });
