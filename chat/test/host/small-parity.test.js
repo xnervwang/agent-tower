@@ -43,10 +43,10 @@ test('Toggle Focus View works from a chat in the sidebar, and the sidebar\'s his
 
 test('the walkthrough of the chat pages, and Open Walkthrough, which opens it', () => {
   const [walk] = PKG.contributes.walkthroughs;
-  assert.equal(walk.id, 'agent-tower-chat');
-  assert.deepEqual(walk.steps.map((s) => s.id), ['start', 'chat', 'conversations']);
+  assert.equal(walk.id, 'agentTower.chatWalkthrough');
+  assert.deepEqual(walk.steps.map((s) => s.id), ['agentTower.chatWalkthrough.start', 'agentTower.chatWalkthrough.chat', 'agentTower.chatWalkthrough.conversations']);
   for (const s of walk.steps) assert.ok(s.media && fs.existsSync(path.join(ROOT, '..', s.media.image)), `${s.id}: its picture is in the package`);
   assert.match(walk.steps[0].description, /\(command:agentTower\.chat\.newConversation\)/);
   assert.ok(PKG.contributes.commands.some((c) => c.command === 'agentTower.chat.openWalkthrough' && c.title === 'Open Walkthrough'));
-  assert.match(INDEX, /executeCommand\('workbench\.action\.openWalkthrough',\n\s*`\$\{context\.extension \? context\.extension\.id : 'xnervwang\.agent-tower'\}#agent-tower-chat`, false\)/);
+  assert.match(INDEX, /executeCommand\('workbench\.action\.openWalkthrough',\n\s*`\$\{context\.extension \? context\.extension\.id : 'xnervwang\.agent-tower'\}#agentTower\.chatWalkthrough`, false\)/);
 });

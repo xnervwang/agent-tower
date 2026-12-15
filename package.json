@@ -2102,25 +2102,25 @@
     ],
     "walkthroughs": [
       {
-        "id": "agent-tower-chat",
+        "id": "agentTower.chatWalkthrough",
         "title": "Get started with Agent Tower",
         "description": "Talk to Claude Code, Codex and OpenCode in chat tabs, and keep track of every conversation.",
         "steps": [
           {
-            "id": "start",
+            "id": "agentTower.chatWalkthrough.start",
             "title": "Start a conversation",
             "description": "Run New Conversation from the Command Palette, or press Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in an editor.\n[Start a conversation](command:agentTower.chat.newConversation)",
             "media": { "image": "images/icon.png", "altText": "Agent Tower" },
             "completionEvents": ["onCommand:agentTower.chat.newConversation", "onCommand:agentTower.chat.newClaudeConversation", "onCommand:agentTower.chat.newCodexConversation", "onCommand:agentTower.chat.newOpenCodeConversation", "onCommand:agentTower.chat.newConversationInEditor", "onCommand:agentTower.chat.focusInput"]
           },
           {
-            "id": "chat",
+            "id": "agentTower.chatWalkthrough.chat",
             "title": "Chat with the agent",
             "description": "Type a message and press Enter. Type @ to mention files or folders, / for commands, or select code in the editor first to ask about it.",
             "media": { "image": "images/icon.png", "altText": "Agent Tower" }
           },
           {
-            "id": "conversations",
+            "id": "agentTower.chatWalkthrough.conversations",
             "title": "Find your conversations",
             "description": "The Conversations sidebar lists the conversations of every agent and marks the ones waiting for you. The history button under the message box, or /history, lists this folder's.\n[Show the Conversations sidebar](command:agentTower.sessions.focus)",
             "media": { "image": "images/icon.png", "altText": "Agent Tower" },

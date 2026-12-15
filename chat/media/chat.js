@@ -3657,7 +3657,7 @@
           api.postMessage({ type: 'runInBackground', toolId: entry.item.toolId });
         });
         /* Open diff on an edit's or a write's row, as Claude Code's panel has it: that change in VS Code's diff. */
-        entry.diffAct = el('button', 'tool-act tool-diff');
+        entry.diffAct = el('button', 'tool-act tool-open-diff');
         entry.diffAct.type = 'button';
         entry.diffAct.title = 'Open diff';
         entry.diffAct.setAttribute('aria-label', 'Open diff');
