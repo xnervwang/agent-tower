@@ -1808,7 +1808,7 @@
             "English."
           ],
           "default": "auto",
-          "markdownDescription": "The language of the badge on a supervisor's message. The supervisor's title is never translated."
+          "markdownDescription": "The language of the words that say who a message came from: `Relayed by` under a message a supervisor passed on for you, and what a sender is beside its name. The supervisor's title is never translated."
         },
         "agentTower.chat.foldedMessageLines": {
           "type": "integer",
