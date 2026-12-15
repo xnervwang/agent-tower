@@ -7,7 +7,7 @@
  * A Codex conversation's log (media/codex-timeline.js and the page around it): that its calls, a turn's work and a
  * reasoning summary are drawn as the Claude Code panel's new look draws them, each call a row of its own with no line
  * gathering them and no Worked for line folding a turn; what only Codex has over those rows (the galleries of images,
- * a stopped command's unknown end, the everyday detail mode, the time under a reply); and that the page loads the file
+ * a stopped command's Stopped end, the everyday detail mode, the time under a reply); and that the page loads the file
  * and calls it on a Codex page only.
  */
 const test = require('node:test');
@@ -304,7 +304,7 @@ test("an MCP server's form is laid out as the Claude Code panel lays one out: MC
   assert.match(SRC, /if \(form\) \{ paintForm\(entry, item, form, open\); return; \}/, 'and it has no Skip');
 });
 
-test("a command still running once its turn was stopped ends its card as Codex's page ends it: No output, then Background terminal status unknown; once it ends, as chat.js ends it", () => {
+test("a command still running once its turn was stopped ends its card with Stopped, as Codex's page ends a command it interrupted, without saying it printed nothing; once it ends, as chat.js ends it", () => {
   const mk = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   let evs = [{ type: 'userMessage', text: 'Sleep.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 },
     shell('c1', "/bin/bash -lc 'sleep 120; echo late'", [{ type: 'unknown', command: 'sleep 120; echo late' }], 2),
@@ -326,15 +326,18 @@ test("a command still running once its turn was stopped ends its card as Codex's
   f.paint();
   assert.equal(row.item.state, 'running', 'Codex has not said it ended');
   assert.deepEqual([row.name.textContent, row.summary.textContent], ['', ''], "its row stays as chat.js drew it");
-  assert.deepEqual([row.outBox.hidden, row.outBox.classList.contains('no-output'), row.outPre.textContent], [false, true, 'No output'], 'its card: No output');
-  assert.deepEqual([row.endLine.hidden, row.endWords.textContent, row.endLine.classList.contains('cx-unknown')], [false, 'Background terminal status unknown', true],
-    'and under it, Background terminal status unknown');
+  /* The page has none of its output before Codex says it ended (the command may well have printed): the output box
+     stays as chat.js left it, with no No output in it. */
+  assert.deepEqual([row.outBox.hidden, row.outBox.classList.contains('no-output'), row.outPre.textContent], [true, false, ''], 'its card claims no output it does not know');
+  assert.deepEqual([row.endLine.hidden, row.endWords.textContent, row.endLine.classList.contains('cx-stopped')], [false, 'Stopped', true],
+    'and under it, Stopped, as Codex\'s page ends the card of a command it interrupted');
+  assert.ok(!/status unknown/.test(row.endWords.textContent), 'not the words Codex\'s page leaves unused here');
   /* Codex says it ended: the card ends as chat.js ends it, nothing under it. */
   evs = [...evs, done('c1', 130, 'late')];
   f.paint();
-  assert.deepEqual([row.endLine.classList.contains('cx-unknown'), row.endLine.hidden], [false, true]);
-  assert.equal(CT.UNKNOWN_END, 'Background terminal status unknown');
-  assert.match(CSS, /body\.cx-tl #log \.tool-end\.cx-unknown \{\n  justify-content: flex-start;\n  padding: 2px 10px 4px;\n  border-top: 0;/, 'on the left, as Codex\'s page writes it');
+  assert.deepEqual([row.endLine.classList.contains('cx-stopped'), row.endLine.hidden], [false, true]);
+  assert.equal(CT.STOPPED_END, 'Stopped');
+  assert.match(CSS, /body\.cx-tl #log \.tool-end\.cx-stopped \{\n  justify-content: flex-start;\n  padding: 2px 10px 4px;\n  border-top: 0;/, 'on the left, as Codex\'s page writes it');
   assert.match(CSS, /body\.cx-tl #log \.tool-out\.no-output pre \{\n  font-family: var\(--vscode-editor-font-family, monospace\);\n  font-weight: 500;/, "No output in the card's own type");
 });
 
