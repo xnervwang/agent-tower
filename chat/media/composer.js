@@ -854,7 +854,7 @@
   /* The outline beside the log: the user's messages, numbered, the points where the conversation was compacted, and the
      replies bookmarked (ids in `bookmarks`, a Set or an array), in the order of `items` ({ id, kind, text, at, status,
      hidden }). A bookmark's label is the first line of its reply that has words.
-     With `opts.rules` (a Codex conversation, as Codex Plus lists it) a compaction is a 'rule' row only once it
+     With `opts.rules` (a Codex conversation, as the official Codex panel lists it) a compaction is a 'rule' row only once it
      completed: "Context compacted" and its time (`opts.clock(at)`), with `target` the id of the user's first message
      after it, or '' when there is none yet. */
   function outlineRows(items, bookmarks, opts = {}) {
