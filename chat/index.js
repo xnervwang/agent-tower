@@ -1568,6 +1568,10 @@ function start(context, log, gate, channel, core) {
     const panels = e ? [...e.panels] : [];
     quietClose.add(id);
     setTimeout(() => quietClose.delete(id), 3000);
+    /* The conversation's engine notes that its program ends because another window took it over, so that the window
+       taking it over hears of the background work that ends with it (Claude Code's handOver()). */
+    const conv = e && e.conversation;
+    if (conv && typeof conv.handOver === 'function') { try { conv.handOver(); } catch (err) { log(`handing ${id} over: ${(err && err.message) || err}`); } }
     manager.close(id);
     for (const p of panels) { try { p.dispose(); } catch (_) { /* gone */ } }
     tell('This conversation was taken over by another VS Code window.');
