@@ -10,6 +10,11 @@
  * OpenCode when none is: Agent Tower can download it.
  *
  *   pick(engines)   Promise of 'claude', 'codex' or 'opencode'; `engines` as backend.engines() gives them
+ *   chosen({ model, engineOfModel, setting, auto })
+ *                   the agent New Conversation starts: a Claude Code or Codex `model` (the model setting) picks its
+ *                   agent; otherwise `setting` (agentTower.chat.engine) does, and at auto an OpenCode model
+ *                   (provider/model, as Choose Model writes it and OpenCode Agent Plus's model setting carries over)
+ *                   picks OpenCode, else `auto`, the agent pick() found
  */
 const ORDER = Object.freeze(['claude', 'codex', 'opencode']);
 
@@ -27,4 +32,12 @@ async function pick(engines) {
   return 'opencode';
 }
 
-module.exports = { ORDER, pick };
+function chosen({ model = '', engineOfModel, setting = 'auto', auto }) {
+  const ofModel = model ? engineOfModel(model) : '';
+  if (ofModel === 'claude' || ofModel === 'codex') return ofModel;
+  const set = String(setting || 'auto');
+  if (set === 'auto' && ofModel === 'opencode' && model.includes('/')) return 'opencode';
+  return set === 'auto' ? auto : set;
+}
+
+module.exports = { ORDER, pick, chosen };

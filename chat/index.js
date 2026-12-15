@@ -1720,18 +1720,16 @@ function start(context, log, gate, channel, core) {
   /* Starts a conversation and opens its tab, or with `where` 'sidebar' shows it in the sidebar; resolves with its id, or
      '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Tower registers it and
      later deletes it like any closed temporary conversation. */
-  /* The agent New Conversation starts: a Claude Code or Codex model in the model setting picks its agent; otherwise the
-     engine setting does, and at auto the agent src/host/new-engine.js picks from the programs found, looked for before
-     each new conversation (not at activation, which loads no backend: until the first, auto names the first agent of
-     that order). The context key NEW_ENGINE has it, so that the editor title bar leaves out its New Codex Conversation
-     button while the New Conversation button beside it starts Codex as well. */
+  /* The agent New Conversation starts (src/host/new-engine.js chosen): a Claude Code or Codex model in the model
+     setting picks its agent; otherwise the engine setting does, and at auto an OpenCode model picks OpenCode, else the
+     agent new-engine.js picks from the programs found, looked for before each new conversation (not at activation,
+     which loads no backend: until the first, auto names the first agent of that order). The context key NEW_ENGINE
+     has it, so that the editor title bar leaves out its New Codex Conversation button while the New Conversation button
+     beside it starts Codex as well. */
   let autoEngine = newEnginePick.ORDER[0];
   function newEngine() {
     const model = named();
-    const ofModel = model ? engineOfModel(model) : '';
-    if (ofModel === 'claude' || ofModel === 'codex') return ofModel;
-    const set = String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'auto');
-    return set === 'auto' ? autoEngine : set;
+    return newEnginePick.chosen({ model, engineOfModel, setting: vscode.workspace.getConfiguration(brand.prefix).get('engine'), auto: autoEngine });
   }
   const noteNewEngine = () => { Promise.resolve(vscode.commands.executeCommand('setContext', NEW_ENGINE, newEngine())).catch(() => {}); };
   const lookAuto = () => newEnginePick.pick(backend ? backend.engines() : [])
