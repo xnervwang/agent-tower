@@ -86,13 +86,23 @@
      a key drawn as Codex's keyboard badge): "+" with its @, IDE context's three lines with /ide, the pills' and Reset to
      default's words. */
   const ADD_HOVER = Object.freeze([Object.freeze(['Add files and more', Object.freeze({ kbd: '@', variant: 'tooltip' })])]);
-  const IDE_TIP = Object.freeze([Object.freeze(['Include context from IDE such as', Object.freeze({ br: true }), 'selection state and open files']),
-    Object.freeze([Object.freeze({ kbd: '/ide', variant: 'button' }), 'to toggle'])]);
+  /* IDE context's words, as a conversation's page keeps them (codex-chrome.js IDE_TIP, read where it has them), drawn
+     as Codex's: the two lines one broken after "such as", then the key and its words. */
+  const IDE_WORDS = Object.freeze({ lines: Object.freeze(['Include context from IDE such as', 'selection state and open files']), key: '/ide', after: 'to toggle' });
+  const ideTip = () => {
+    const w = chromeOf().IDE_TIP || IDE_WORDS;
+    return [[w.lines[0], { br: true }, w.lines[1]], [{ kbd: w.key, variant: 'button' }, w.after]];
+  };
   const GOAL_WORDS = Object.freeze({ title: 'Goal', clear: 'Clear goal' });
   const PLAN_WORDS = Object.freeze({ title: 'Plan', off: 'Turn plan mode off' });
-  /* How far a centred hover is from its button, and one drawn at its button's left. */
+  /* How far a centred hover is from its button, and one drawn at its button's left; how near the page's edges a hover
+     comes. Codex's composer puts its hovers under their buttons, over them where the page has no room under them
+     (its tooltips' DefaultsProvider side "bottom", which Radix flips), Reset to default's over it. */
   const TIP_GAP = 4;
   const TIP_GAP_LEFT = 6;
+  const TIP_EDGE = 8;
+  /* The × a pill and IDE context show under the pointer or the keys' focus, as Codex's: a round mark with a cross. */
+  const CLEAR_MARK = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="currentColor"/><path d="M5.9 5.9l4.2 4.2M10.1 5.9l-4.2 4.2" fill="none" stroke-width="1.4" stroke-linecap="round" style="stroke: var(--vscode-input-background)"/></svg>';
   /* Codex's confirmation before Full access, its words for Codex's own models and for a Cyber one (cyberModel). */
   const FULL_ACCESS_WORDS = Object.freeze({
     title: 'Turn on Full Access?', cyberTitle: 'Enable Full Access for Cyber model?',
@@ -197,6 +207,8 @@
   function homeStatusRows(st, now) {
     return composerOf().statusRows(st, now).filter((r) => !(r.kind === 'text' && /^Session/.test(r.label) && !r.value));
   }
+  /* What Codex's slash menu says when nothing answers the words typed, MCP's list too. */
+  const MCP_NONE = 'No commands';
   /* How long a note stays at the top of the page, as Codex's notes stay; the time is held while the pointer is on it. */
   const TOAST_MS = 5000;
   /* The Share feedback dialog's words, the same on a conversation's page (codex-composer.js). */
@@ -258,8 +270,12 @@
     const svg = (name) => { const s = node('span', 'home-glyph'); s.innerHTML = ICONS[name] || ''; return s; };
     let seq = 0;
     const keysOn = (el) => { try { return el.matches(':focus-visible'); } catch (_) { return false; } };
-    /* Goal and plan mode as Codex's footer has them: a pill of its icon and its words, the icon an × while the pointer
-       or the keys' focus is on it, a click turning it off. Plan's pill is made here, before Goal's. */
+    /* The round × of a pill or IDE context, shown in its icon's place by the page's style while the pointer or the keys'
+       focus is on the button, as Codex's group-hover; the icon stays in the page, so that the pointer over it keeps the
+       button's mouseleave. */
+    const clearMark = () => { const s = node('span', 'home-glyph home-x-mark'); s.innerHTML = CLEAR_MARK; return s; };
+    /* Goal and plan mode as Codex's footer has them, after a 1px rule: a pill of its icon and its words, a click turning
+       it off. Plan's pill and the rule are made here, before Goal's. */
     const planBtn = $('homePlan') || (() => {
       const b = node('button', 'home-tool');
       b.id = 'homePlan';
@@ -268,18 +284,17 @@
       goalBtn.before(b);
       return b;
     })();
+    const pillRule = node('span', 'home-pill-rule');
+    pillRule.setAttribute('aria-hidden', 'true');
+    pillRule.hidden = true;
+    planBtn.before(pillRule);
     function pill(btn, iconName, words, label) {
       btn.classList.add('home-pill');
       btn.removeAttribute('title');
       btn.setAttribute('aria-label', label);
       const ico = svg(iconName);
       ico.classList.add('home-pill-ico');
-      btn.replaceChildren(ico, node('span', 'home-words home-pill-words', words));
-      const face = (x) => { const h = ICONS[x ? 'close' : iconName] || ''; if (ico.innerHTML !== h) ico.innerHTML = h; };
-      btn.addEventListener('mouseenter', () => face(true));
-      btn.addEventListener('mouseleave', () => face(keysOn(btn)));
-      btn.addEventListener('focus', () => face(keysOn(btn)));
-      btn.addEventListener('blur', () => face(false));
+      btn.replaceChildren(ico, clearMark(), node('span', 'home-words home-pill-words', words));
     }
     pill(goalBtn, 'target', GOAL_WORDS.title, GOAL_WORDS.clear);
     pill(planBtn, 'bulb', PLAN_WORDS.title, PLAN_WORDS.title);
@@ -311,6 +326,7 @@
       modeBtn.setAttribute('aria-label', 'Approval mode: ' + mode);
       goalBtn.hidden = !H.goal;
       planBtn.hidden = !H.plan;
+      pillRule.hidden = !H.goal && !H.plan;
       const label = H.model ? modelLabel(modelInfo(), H.model, H.effort) : '';
       /* While Codex has not listed its models the button says so, as Codex's composer (codex-chrome.js modelPillState). */
       const state = modelState();
@@ -333,7 +349,8 @@
       }
       /* IDE context only while it is on, as on Codex's home page. */
       ideBtn.hidden = H.ide !== true;
-      if (!ideBtn.querySelector('.home-words')) iconWords(ideBtn, 'code', 'IDE context');
+      /* Its icon the round × under the pointer, as Codex's. */
+      if (!ideBtn.querySelector('.home-words')) { iconWords(ideBtn, 'code', 'IDE context'); ideBtn.querySelector('.home-ico').after(clearMark()); }
       sizeTo(ideBtn, 'IDE context');
       ideBtn.removeAttribute('aria-pressed');
       ideBtn.setAttribute('aria-label', CH.IDE_OFF);
@@ -503,8 +520,9 @@
     function openMcp(m, query = '') {
       closePop(false);
       mcpOpen = { m, query };
-      const rows = mcpRows(m, query);
-      if (!rows.length) return;
+      /* None of its servers answering the words, Codex's menu says so. */
+      const found = mcpRows(m, query);
+      const rows = found.length ? found : [{ id: 'none', label: MCP_NONE }];
       for (const r of rows) {
         const row = node('div', `home-mcp-row${r.description || r.secondary ? '' : ' home-mcp-note'}`);
         row.setAttribute('role', 'menuitem');
@@ -557,18 +575,21 @@
         kinds: m.kinds,
         send: (o) => api.postMessage({ type: 'homeFeedback', ...o }),
         learn: () => api.postMessage({ type: 'homeLearn', what: 'feedback' }),
+        /* The box it turns into once sent: its ID copied and its links opened by the host, as on a conversation's page. */
+        copy: (text) => api.postMessage({ type: 'homeCopy', text: String(text) }),
+        open: (url) => api.postMessage({ type: 'homeSignIn', how: 'open', url: String(url) }),
         closed: () => { if (dialog === d) dialog = null; box.focus(); },
       });
       dialog = d;
       document.body.append(d.cover);
       d.focus();
     }
-    function feedbackDone(m) { if (dialog) dialog.done(m); if (m.ok && m.said) toast(m.said); }
+    function feedbackDone(m) { if (dialog) dialog.done(m); }
     /*
      * Codex's dialog before Full access, drawn in the Share feedback dialog's box: its title (a Cyber model's when the
      * model the new conversation runs is one, with its red line), what Codex will be able to do and its three kinds,
-     * the risk with Learn more, then Cancel and Confirm. Confirm runs `confirm`; Cancel, Esc and a click beside it
-     * leave the mode as it was, the focus back on the approval mode.
+     * the risk with Learn more, then Cancel and Confirm, over the page dimmed. Confirm runs `confirm`; Cancel, Esc and a
+     * click beside it leave the mode as it was, the focus back on the approval mode.
      */
     let fullAccess = null;
     function askFullAccess(confirm) {
@@ -625,7 +646,8 @@
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) handle.close(false); });
       d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); handle.close(false); } });
       document.body.append(cover);
-      cancel.focus();
+      /* The first of its controls has the focus, as in Codex's: Learn more. */
+      learn.focus();
     }
     /* A note at the top of the page, as Codex's home page gives one, gone after TOAST_MS or with its ×; the time is held
        while the pointer is on it and goes on from there once it leaves, as Codex's notes keep theirs. */
@@ -843,7 +865,7 @@
         reset = node('button', 'home-reset');
         reset.type = 'button';
         /* Its words in the page's hover over it, as Codex's (tooltipSide "top"), not a native one. */
-        hover(reset, () => [CH.RESET_WORDS], { center: true });
+        hover(reset, () => [CH.RESET_WORDS], { center: true, side: 'top' });
         reset.setAttribute('aria-label', CH.RESET_WORDS);
         const face = node('span', 'cx-mp-reset-in');
         face.append(svg('reset'));
@@ -1073,13 +1095,15 @@
       if (p && typeof p === 'object' && p.kbd) return node('kbd', `home-kbd home-kbd-${p.variant === 'button' ? 'button' : 'tooltip'}`, String(p.kbd));
       return document.createTextNode(String(p));
     };
-    /* The box over `btn`, which it describes while it shows, as Codex's tooltips do: at its left 6px over it, or with
-       `center` centred 4px over it with its words centred, as Codex's composer draws the ones of its footer. Each line
-       is a string or its parts (tipPart); one with a key lays them in a row. */
-    const showTip = (btn, lines, { center = false } = {}) => {
+    /* The box by `btn`, which it describes while it shows, as Codex's tooltips do: at its left 6px over it, or with
+       `center` centred 4px from it with its words centred, as Codex's composer draws the ones of its footer: under it
+       (`side` 'bottom', the composer's) where the page has room for it there, else over it, and the other way round for
+       `side` 'top'; `tight` for the lines Codex sets closer (IDE context's, Goal's). Each line is a string or its parts
+       (tipPart); one with a key lays them in a row. */
+    const showTip = (btn, lines, { center = false, side = 'bottom', tight = false } = {}) => {
       hideTip();
       if (!btn.isConnected || btn.hidden) return;
-      tipBox = node('div', `home-tip${center ? ' home-tip-center' : ''}`);
+      tipBox = node('div', `home-tip${center ? ' home-tip-center' : ''}${tight ? ' home-tip-tight' : ''}`);
       tipBox.setAttribute('role', 'tooltip');
       tipBox.id = `home-tip-${++tipSeq}`;
       lines().forEach((w, i) => {
@@ -1092,9 +1116,18 @@
       document.body.append(tipBox);
       const a = btn.getBoundingClientRect();
       const w = tipBox.offsetWidth;
+      const h = tipBox.offsetHeight;
       const left = center ? a.left + a.width / 2 - w / 2 : a.left;
-      tipBox.style.left = Math.max(8, Math.min(left, innerWidth - w - 8)) + 'px';
-      tipBox.style.top = Math.max(8, a.top - tipBox.offsetHeight - (center ? TIP_GAP : TIP_GAP_LEFT)) + 'px';
+      tipBox.style.left = Math.max(TIP_EDGE, Math.min(left, innerWidth - w - TIP_EDGE)) + 'px';
+      if (!center) tipBox.style.top = Math.max(TIP_EDGE, a.top - h - TIP_GAP_LEFT) + 'px';
+      else {
+        const over = a.top - TIP_GAP - h;
+        const under = a.top + a.height + TIP_GAP;
+        const fitsUnder = under + h <= innerHeight - TIP_EDGE;
+        const fitsOver = over >= TIP_EDGE;
+        tipBox.dataset.side = side === 'top' ? (fitsOver || !fitsUnder ? 'top' : 'bottom') : (fitsUnder || !fitsOver ? 'bottom' : 'top');
+        tipBox.style.top = (tipBox.dataset.side === 'top' ? Math.max(TIP_EDGE, over) : under) + 'px';
+      }
       if (!btn.hasAttribute('aria-describedby')) { btn.dataset.homeTipId = tipBox.id; btn.setAttribute('aria-describedby', tipBox.id); }
       tipFor = btn;
     };
@@ -1110,7 +1143,7 @@
       btn.addEventListener('blur', () => { if (tipFor === btn) hideTip(); });
     };
     hover(addBtn, () => ADD_HOVER, { center: true });
-    hover(goalBtn, () => [GOAL_WORDS.clear], { center: true });
+    hover(goalBtn, () => [GOAL_WORDS.clear], { center: true, tight: true });
     hover(planBtn, () => [PLAN_WORDS.off], { center: true });
     hover(modeBtn, () => MODE_HOVER);
     hover(modelBtn, () => {
@@ -1119,7 +1152,7 @@
       const set = info ? CH.defaultSet((info.models || []).map((m) => ({ id: m.id, efforts: m.efforts }))) : [];
       return modelHover(CH.sliderOf({ set, model: H.model, effort: H.effort, picked: H.picked || H.explicit === true }).kind !== 'default');
     });
-    hover(ideBtn, () => IDE_TIP, { center: true });
+    hover(ideBtn, ideTip, { center: true, tight: true });
     /* Ctrl+Shift+M opens the model's box, as on Codex's page. */
     document.addEventListener('keydown', (e) => {
       if (!H.codex || modelBtn.hidden || !e.key || e.key.toLowerCase() !== 'm' || !e.shiftKey || !(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -1240,7 +1273,7 @@
     };
   }
 
-  return { SETTINGS_ROWS, PLACEHOLDER, MODE_ICONS, MODE_HOVER, MODEL_KEY, modelHover, ADD_HOVER, IDE_TIP, GOAL_WORDS, PLAN_WORDS, TIP_GAP, FULL_ACCESS_WORDS, cyberModel,
-    plusRows, atToken, namedIn, pickModel, slashMatcher, slashScore, goalQuery, beyondCommand, slashRows, slashToken, mcpRows, homeStatusRows, TOAST_MS, FEEDBACK_WORDS, TOOLS_GAP,
+  return { SETTINGS_ROWS, PLACEHOLDER, MODE_ICONS, MODE_HOVER, MODEL_KEY, modelHover, ADD_HOVER, IDE_WORDS, ideTip, GOAL_WORDS, PLAN_WORDS, TIP_GAP, TIP_EDGE, CLEAR_MARK, FULL_ACCESS_WORDS, cyberModel,
+    plusRows, atToken, namedIn, pickModel, slashMatcher, slashScore, goalQuery, beyondCommand, slashRows, slashToken, mcpRows, MCP_NONE, homeStatusRows, TOAST_MS, FEEDBACK_WORDS, TOOLS_GAP,
     INFO_ROWS, INFO_TITLE, chimeTitle, ROW_KEEP, ROW_AGAIN, modelLabel, picksOf, create };
 }));

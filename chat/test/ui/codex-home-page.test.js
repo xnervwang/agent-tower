@@ -51,6 +51,8 @@ test('Full access picked on the home page asks first, in Codex\'s dialog; Cancel
   assert.equal(words(d.querySelector('.cx-fa-risk')), 'This comes with risks like loss or exposure of sensitive data and prompt injection. You can turn this off. Learn more');
   assert.equal(!!d.querySelector('.cx-fa-danger'), false, 'no cyber line for another model');
   assert.deepEqual(d.querySelectorAll('.cx-fa-foot button').map(words), ['Cancel', 'Confirm']);
+  assert.equal(p.doc.activeElement.className, 'cx-fa-learn', 'its first control has the focus, as in Codex\'s');
+  assert.ok(p.doc.querySelector('.cx-fa-cover').classList.contains('cx-fb-cover'), 'over the page, in the Share feedback dialog\'s layer');
   d.querySelector('.cx-fa-cancel').click();
   assert.equal(!!dialog(p), false);
   assert.equal(mode(), 'ask', 'Cancel keeps the mode');
@@ -115,25 +117,31 @@ test('plan mode gives the box Codex\'s plan placeholder, and Goal turns plan mod
   assert.deepEqual([again.plan, again.goal], [false, true], 'so does the "+" Goal');
 });
 
-test('Goal and plan mode are pills in the toolbar, not chips over the box', (t) => {
+test('Goal and plan mode are pills in the toolbar after a rule, not chips over the box, their hovers under them', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const p = homePage();
   p.codex();
   const { icons } = p;
+  const rule = p.$('homeTools').querySelector('.home-pill-rule');
+  assert.ok(rule && rule.hidden, 'the rule, while there is no pill');
   p.type('/');
   pick(p, '.home-item', 'Plan mode').click();
   const plan = p.$('homePlan');
   assert.ok(plan && !plan.hidden, 'the Plan pill');
   assert.equal(plan.parentElement.id, 'homeTools');
   assert.equal(plan.nextElementSibling.id, 'homeGoal', 'before Goal, as in Codex\'s footer');
+  assert.ok(plan.previousElementSibling === rule && !rule.hidden, 'after the rule');
   assert.deepEqual([words(plan), plan.getAttribute('aria-label'), plan.hasAttribute('title')], ['Plan', 'Plan', false]);
+  assert.deepEqual([plan.querySelector('.home-pill-ico').innerHTML, plan.querySelector('.home-x-mark').innerHTML], [icons.bulb, HOME.CLEAR_MARK], 'its icon, and the round × the style shows in its place');
   assert.equal(p.$('homeChips').querySelectorAll('.home-chip').length, 0, 'no Plan mode chip');
+  plan.rect = { left: 150, top: 700, width: 63.5, height: 28 };
+  p.doc.sizer = (el) => (el.classList.contains('home-tip') ? { width: 136, height: 30 } : null);
   p.hover(plan);
   t.mock.timers.tick(300);
   assert.equal(words(tip(p)), 'Turn plan mode off');
-  assert.equal(plan.querySelector('.home-pill-ico').innerHTML, icons.close, 'its icon an × under the pointer');
+  assert.deepEqual([tip(p).style.left, tip(p).style.top, tip(p).dataset.side], [`${150 + 63.5 / 2 - 68}px`, `${700 + 28 + 4}px`, 'bottom'], 'under it, where the page has room, as Codex\'s composer puts it');
   p.leave(plan);
-  assert.equal(plan.querySelector('.home-pill-ico').innerHTML, icons.bulb);
+  assert.equal(!!tip(p), false, 'gone as the pointer leaves');
   plan.click();
   assert.equal(p.home.picks('x').plan, false, 'a click turns plan mode off');
   assert.ok(p.$('homePlan').hidden);
@@ -145,24 +153,30 @@ test('Goal and plan mode are pills in the toolbar, not chips over the box', (t) 
   assert.deepEqual([words(goal), goal.getAttribute('aria-label'), goal.hasAttribute('title')], ['Goal', 'Clear goal', false]);
   assert.ok(goal.classList.contains('home-pill'));
   assert.equal(p.$('homeChips').querySelectorAll('.home-chip').length, 0, 'no Goal chip');
+  assert.ok(!rule.hidden, 'the rule before Goal too');
+  assert.deepEqual([goal.querySelector('.home-pill-ico').innerHTML, goal.querySelector('.home-x-mark').innerHTML], [icons.target, HOME.CLEAR_MARK]);
   p.hover(goal);
   t.mock.timers.tick(300);
   assert.equal(words(tip(p)), 'Clear goal');
-  assert.equal(goal.querySelector('.home-pill-ico').innerHTML, icons.close);
   p.leave(goal);
-  assert.equal(goal.querySelector('.home-pill-ico').innerHTML, icons.target);
   goal.click();
   assert.equal(p.home.picks('x').goal, undefined, 'Clear goal');
+  assert.ok(rule.hidden);
+  const css = read('media', 'codex-composer.css');
+  assert.match(css, /\.home-pill:hover \.home-pill-ico,\n\.home-pill:focus-visible \.home-pill-ico,\n#homeIde:hover \.home-ico,\n#homeIde:focus-visible \.home-ico \{\n\s+display: none;/, 'the icon gives way under the pointer or the keys\' focus');
+  assert.match(css, /\.home-pill:hover \.home-x-mark,\n\.home-pill:focus-visible \.home-x-mark \{\n\s+display: inline-flex;/, 'to the round ×');
+  assert.match(css, /\.home-pill-rule \{\n\s+flex: none;\n\s+width: 1px;\n\s+height: 16px;/, 'Codex\'s 1px rule, 16px high');
+  assert.ok(p.$('homeIde').querySelector('.home-x-mark'), 'IDE context has the round × too');
 });
 
-test('"+" has Codex\'s hover drawn by the page: "Add files and more" with an @ key, centred 4px over it', (t) => {
+test('"+" has Codex\'s hover drawn by the page: "Add files and more" with an @ key, centred 4px over it where the page has no room under it', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const p = homePage();
   p.codex();
   const add = p.$('homeAdd');
   assert.equal(add.hasAttribute('title'), false, 'no native tooltip');
   assert.equal(add.getAttribute('aria-label'), 'Add files and more');
-  add.rect = { left: 200, top: 700, width: 28, height: 28 };
+  add.rect = { left: 200, top: 760, width: 28, height: 28 };
   p.doc.sizer = (el) => (el.classList.contains('home-tip') ? { width: 120, height: 30 } : null);
   p.hover(add);
   t.mock.timers.tick(300);
@@ -172,7 +186,7 @@ test('"+" has Codex\'s hover drawn by the page: "Add files and more" with an @ k
   const key = b.querySelector('kbd');
   assert.ok(key && key.classList.contains('home-kbd') && key.classList.contains('home-kbd-tooltip'), 'the @ a key');
   assert.equal(key.textContent, '@');
-  assert.deepEqual([b.style.left, b.style.top], [`${200 + 14 - 60}px`, `${700 - 30 - 4}px`], 'centred over the button, 4px from it');
+  assert.deepEqual([b.style.left, b.style.top, b.dataset.side], [`${200 + 14 - 60}px`, `${760 - 30 - 4}px`, 'top'], 'centred over the button, 4px from it, the page having no room under it');
   assert.ok(b.classList.contains('home-tip-center'));
 });
 
@@ -181,13 +195,13 @@ test('IDE context\'s hover: centred 4px over it, a break after "such as", /ide a
   const p = homePage();
   p.codex();
   const ide = p.$('homeIde');
-  ide.rect = { left: 300, top: 700, width: 107, height: 28 };
+  ide.rect = { left: 300, top: 760, width: 107, height: 28 };
   p.doc.sizer = (el) => (el.classList.contains('home-tip') ? { width: 200, height: 52 } : null);
   p.hover(ide);
   t.mock.timers.tick(300);
   const b = tip(p);
-  assert.deepEqual([b.style.left, b.style.top], [`${300 + 53.5 - 100}px`, `${700 - 52 - 4}px`]);
-  assert.ok(b.classList.contains('home-tip-center'), 'its words centred, as Codex\'s');
+  assert.deepEqual([b.style.left, b.style.top], [`${300 + 53.5 - 100}px`, `${760 - 52 - 4}px`]);
+  assert.ok(b.classList.contains('home-tip-center') && b.classList.contains('home-tip-tight'), 'its words centred and set close, as Codex\'s');
   const [first, second] = b.children;
   assert.deepEqual(first.childNodes.map((n) => (n.nodeType === 1 ? `<${n.tagName.toLowerCase()}>` : n.textContent)), ['Include context from IDE such as', '<br>', 'selection state and open files']);
   const key = second.querySelector('kbd');
@@ -195,6 +209,7 @@ test('IDE context\'s hover: centred 4px over it, a break after "such as", /ide a
   assert.equal(key.textContent, '/ide');
   assert.equal(second.textContent, '/ideto toggle');
   assert.equal(`${first.textContent.replace('such as', 'such as ')}`, CH.IDE_HOVER[0], 'the words a conversation\'s page has');
+  assert.deepEqual(HOME.IDE_WORDS, { lines: ['Include context from IDE such as', 'selection state and open files'], key: '/ide', after: 'to toggle' }, 'in the shape of a conversation\'s page\'s IDE_TIP, read from it where it has one');
 });
 
 test('the model box\'s Reset to default has its hover drawn by the page, over it, and no native one', (t) => {
@@ -214,7 +229,7 @@ test('the model box\'s Reset to default has its hover drawn by the page, over it
   t.mock.timers.tick(300);
   const b = tip(p);
   assert.equal(words(b), 'Reset to default');
-  assert.deepEqual([b.style.left, b.style.top], [`${300 + 12 - 55}px`, `${400 - 26 - 4}px`], 'over it');
+  assert.deepEqual([b.style.left, b.style.top, b.dataset.side], [`${300 + 12 - 55}px`, `${400 - 26 - 4}px`, 'top'], 'over it, though the page has room under it');
   p.key('Escape');
   assert.equal(!!tip(p), false, 'and gone with the box');
 });
@@ -260,6 +275,10 @@ test('MCP\'s list stays open while words are typed after the "/", and keeps the 
   assert.deepEqual(rows(), ['search']);
   p.type('/');
   assert.deepEqual(rows(), ['notes', 'search']);
+  p.type('/qqq');
+  assert.deepEqual(p.$('homePop').querySelectorAll('.home-mcp-row').map((r) => r.textContent), ['No commands'], 'none answering, Codex\'s words for it');
+  p.type('/');
+  assert.deepEqual(rows(), ['notes', 'search'], 'and back as the words go');
   p.type('hello');
   assert.ok(p.$('homePop').hidden, 'no "/" left, no list');
 });
@@ -318,8 +337,14 @@ test('the styles the home page embeds have the dialog, the pills, the centred ho
   const html = sidebar.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   assert.match(html, /\.cx-fa-caps \{/, 'the Full Access dialog\'s capabilities');
   assert.match(html, /#homeGoal\.home-pill,\s*#homePlan\.home-pill \{[^}]*width: auto;[^}]*padding: 0 8px;/, 'the pills take their words');
-  assert.match(html, /\.home-tip\.home-tip-center \{[^}]*text-align: center;/);
+  assert.match(html, /\.home-tip\.home-tip-center \{[^}]*text-align: center;[^}]*padding: 5px 12px;[^}]*border-radius: 16px;[^}]*font-size: 12px;\n\s+line-height: 18px;[^}]*pointer-events: none;/, 'Codex\'s hover box, which takes no pointer');
   assert.match(html, /\.home-kbd-tooltip \{/);
   assert.match(html, /\.home-kbd-button \{/);
   assert.match(read('media', 'codex-home.js'), /const TOAST_MS = 5000;/);
+});
+
+test('the Share feedback dialog\'s sent box copies its ID and opens its links through the host, as on a conversation\'s page', () => {
+  const own = read('media', 'codex-home.js');
+  assert.match(own, /copy: \(text\) => api\.postMessage\(\{ type: 'homeCopy', text: String\(text\) \}\),\n\s+open: \(url\) => api\.postMessage\(\{ type: 'homeSignIn', how: 'open', url: String\(url\) \}\),/);
+  assert.doesNotMatch(own, /m\.said/, 'the host says nothing of its own once it is sent');
 });

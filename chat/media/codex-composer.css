@@ -393,10 +393,15 @@
 /* The home page's parts that come with this style (chat/src/host/chat-sidebar.js embeds it there), named by the home
    page alone: Codex's Turn on Full Access? dialog in this dialog's box (codex-home.js askFullAccess) — the warning before
    its title, its words in the description colour, a Cyber model's line in red, the three capabilities in a faint
-   rounded panel, each a 24px icon with its title at 14px over its line at 12px, and Cancel and Confirm, Confirm red with
-   the warning; the toolbar's Goal and Plan pills; and the hovers Codex centres over its footer's buttons, with its keys. */
+   rounded panel, each a 24px icon with its title at 14px over its line at 12px, and Cancel and Confirm, 36px round
+   buttons, Confirm red with the warning, over the page dimmed; the toolbar's Goal and Plan pills after a 1px rule, their
+   icon and IDE context's a round × under the pointer; and the hovers Codex centres by its footer's buttons, with its
+   keys. */
+.cx-fa-cover {
+  background: color-mix(in srgb, black 50%, transparent);
+}
 .cx-fa {
-  width: min(480px, 92vw);
+  width: min(512px, calc(100vw - 44px));
 }
 .cx-fa-title {
   display: flex;
@@ -481,26 +486,28 @@
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  height: 32px;
+  height: 36px;
   margin: 0;
-  padding: 0 12px;
-  border-radius: 10px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9999px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 .cx-fa-cancel {
-  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
-  background: var(--vscode-button-secondaryBackground, transparent);
-  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  color: var(--vscode-foreground);
+}
+.cx-fa-cancel:hover {
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
 }
 .cx-fa-confirm {
-  border: 1px solid transparent;
-  background: var(--vscode-errorForeground);
-  color: var(--vscode-button-foreground);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 16%, transparent);
+  color: var(--vscode-errorForeground);
 }
 .cx-fa-confirm:hover {
-  filter: brightness(1.1);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 24%, transparent);
 }
 /* Goal and plan mode as pills of the home toolbar: the icon and the words, 8px each side, the words cut at Codex's
    widths (Goal's 112px, Plan's 64px); the icon alone, 28px, where the approval mode shows only its icon too. */
@@ -510,8 +517,40 @@
   padding: 0 8px;
   gap: 4px;
 }
-#homePlan[hidden] {
+#homePlan[hidden],
+.home-pill-rule[hidden] {
   display: none;
+}
+.home-pill-rule {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}
+.home-pill .home-x-mark,
+#homeIde .home-x-mark {
+  display: none;
+}
+.home-pill:hover .home-pill-ico,
+.home-pill:focus-visible .home-pill-ico,
+#homeIde:hover .home-ico,
+#homeIde:focus-visible .home-ico {
+  display: none;
+}
+.home-pill:hover .home-x-mark,
+.home-pill:focus-visible .home-x-mark {
+  display: inline-flex;
+}
+#homeIde:hover .home-x-mark,
+#homeIde:focus-visible .home-x-mark {
+  display: inline-flex;
+  margin-right: 4px;
+}
+@container home-fit (width < 1px) {
+  #homeIde:hover .home-x-mark,
+  #homeIde:focus-visible .home-x-mark {
+    margin-right: 0;
+  }
 }
 .home-pill .home-pill-words {
   overflow: hidden;
@@ -531,12 +570,27 @@
     display: none;
   }
 }
-/* The hovers Codex centres over its footer's buttons: their lines centred, one with a key laid out in a row. */
+/* The hovers Codex centres by its footer's buttons, in its tooltip's box: 16px round, 5px by 12px inside, its words at
+   12px on 18px lines (IDE context's and Goal's set closer) and centred, one line with a key laid out in a row; up to
+   320px wide; they take no pointer, as a conversation's page's hovers. */
 .home-tip.home-tip-center {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
+  box-sizing: border-box;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  border-radius: 16px;
+  background: var(--vscode-dropdown-background, var(--vscode-editorHoverWidget-background));
+  box-shadow: 0 8px 18px color-mix(in srgb, black 20%, transparent);
+  font-size: 12px;
+  line-height: 18px;
+  pointer-events: none;
+}
+.home-tip-center.home-tip-tight .home-tip-main,
+.home-tip-center.home-tip-tight .home-tip-sub {
   line-height: 1.25;
 }
 .home-tip-center .home-tip-sub {
@@ -567,15 +621,15 @@
   height: 18px;
   margin-inline-end: -7px;
   padding: 0 6px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vscode-foreground) 25%, transparent);
   font-size: 12px;
   line-height: 18px;
 }
 .home-kbd-button {
   height: 16px;
   padding: 0 6px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: color-mix(in srgb, currentColor 10%, transparent);
   font-size: 11px;
   line-height: 16px;
