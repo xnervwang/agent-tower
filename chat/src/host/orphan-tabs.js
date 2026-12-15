@@ -16,6 +16,9 @@
  * one second after a tab came to the front, by which time VS Code has resolved a tab it restored) is closed and opened
  * again where it was, which has the new extension host resolve it.
  * One tab is opened again at most once a minute, so a tab that cannot resolve is not opened again and again.
+ * A look that comes more than half a second late, the extension host too busy to run it on time (as it is while a
+ * loaded machine starts it), is taken again a second later, up to three times: what VS Code asked it meanwhile, the
+ * resolving of a tab it restores among it, waits behind the look and is answered first.
  *
  * deps:
  *   vscode          the API: window.tabGroups (all, onDidChangeTabs, onDidChangeTabGroups, close)
@@ -27,6 +30,8 @@
 const GRACE_MS = 3000;
 const SWITCH_MS = 1000;
 const AGAIN_MS = 60 * 1000;
+const LATE_MS = 500;
+const LATE_TIMES = 3;
 
 function createOrphanTabs(deps, { graceMs = GRACE_MS, switchMs = SWITCH_MS, againMs = AGAIN_MS, setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now } = {}) {
   const { vscode } = deps;
@@ -66,12 +71,14 @@ function createOrphanTabs(deps, { graceMs = GRACE_MS, switchMs = SWITCH_MS, agai
       return false;
     }
   }
-  /* Looks at the tabs in front `ms` from now. */
-  function soon(ms = switchMs) {
+  /* Looks at the tabs in front `ms` from now; `late` is how many times this look came late already. */
+  function soon(ms = switchMs, late = 0) {
     if (disposed) return;
+    const due = now() + ms;
     const t = setTimer(() => {
       timers.delete(t);
       if (disposed) return;
+      if (now() - due > LATE_MS && late < LATE_TIMES) { soon(switchMs, late + 1); return; }
       for (const { tab, group } of fronts()) fix(tab, group);
     }, ms);
     if (t && typeof t.unref === 'function') t.unref();
