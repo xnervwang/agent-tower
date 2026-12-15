@@ -128,7 +128,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, givenExtension, PANEL_SESSION_VAR } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
 const { createProtocol } = require('./protocol');
 const { versionOf, startFailure } = require('./program');
 const { userSetting } = require('./choices');
@@ -1066,6 +1066,7 @@ function createConversation(opts) {
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     /* A program that is not there is said before a start (a spawn given in opts, for checks, starts what it is given). */
     const missing = opts.spawn ? '' : unusable(l.command);
+    if (missing && ch.wrapper) throw Object.assign(new Error(wrapperMissing(l.command)), { code: 'notFound' });
     if (missing) {
       throw Object.assign(new Error(ch.program ? `Claude Code could not be started: ${l.command} ${missing}. Set "program" in the ${ch.name} channel of the agentTower.chat.claude.channels setting to the path of the claude program, or remove it to use the one Agent Tower finds.`
         : `Claude Code could not be started: ${l.command} ${missing}. ${NOT_FOUND}`), { code: 'notFound' });
@@ -1206,7 +1207,8 @@ function createConversation(opts) {
           done = true;
           const said = stderrTail() || e.message;
           /* A program older than the one the engine was checked with is often one that does not know its arguments. */
-          versionOf(l.command).then((v) => startFailure(l.command, said, v), () => said)
+          /* Through a process wrapper, the version is that of the program it was given, not the wrapper's. */
+          versionOf(ch.wrapper && ch.args[0] ? ch.args[0] : l.command).then((v) => startFailure(l.command, said, v), () => said)
             .then((m) => reject(Object.assign(new Error(m), { code: 'initialize' })));
           conv.stop('it did not answer initialize');
         };
@@ -1884,7 +1886,9 @@ function createConversation(opts) {
    * read from its record at once, so that its `background` event follows.
    */
   conv.stopBackground = async (itemId) => {
-    let own = pick(channelsOf(), channel).program || '';
+    /* A process wrapper is not asked to stop a session: it takes its first argument for the program to run. */
+    const ch = pick(channelsOf(), channel);
+    let own = ch.wrapper ? '' : ch.program || '';
     if (!own) { try { own = await program(); } catch (_) { own = ''; } }
     const r = await stopWork(String(itemId || ''), {
       find: (k) => mapper.stoppable(k),

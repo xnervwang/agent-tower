@@ -139,3 +139,21 @@ test('the two settings are Claude Code\'s own, machine-wide, and a change of eit
   assert.match(INDEX, /if \(\(inner\.engine \|\| 'opencode'\) === 'claude'\) \{\n\s*const set = conv\.setOption\.bind\(conv\);\n\s*conv\.setOption = \(optionId, value, o\) => Promise\.resolve\(set\(optionId, value\)\)\.then\(\(r\) => \{\n\s*if \(o && o\.keep === false\) return r;\n\s*Promise\.resolve\(noteClaudeChoice\(context\.globalState, optionId, value\)\)/,
     'a Claude Code conversation\'s choices are noted once its program took them, unless the change was not the user\'s');
 });
+
+test('Claude Code\'s own claudeProcessWrapper and disableLoginPrompt reach the engine: the wrapper from the user\'s or the machine\'s settings only', () => {
+  const { processWrapper, loginPromptOff, OFFICIAL } = require('../../src/host/claude-settings');
+  const vs = ({ global, workspace, prompt, installed = true } = {}) => ({ extensions: { getExtension: (id) => (installed && id === 'anthropic.claude-code' ? { extensionPath: '/x/anthropic.claude-code-2' } : undefined) },
+    workspace: { isTrusted: true, getConfiguration: (section) => ({
+    get: (k, d) => (section === OFFICIAL.section && k === OFFICIAL.noLoginPrompt && prompt !== undefined ? prompt : d),
+    inspect: (k) => (section === OFFICIAL.section && k === OFFICIAL.wrapper ? { globalValue: global, workspaceValue: workspace } : undefined) }) } });
+  assert.deepEqual([processWrapper(vs({ global: ' /opt/wrap ' })), processWrapper(vs({ workspace: '/repo/wrap' })), processWrapper(vs({ global: 3 })), processWrapper(vs())],
+    ['/opt/wrap', '', '', ''], 'a folder\'s settings do not choose a program to run, as in Claude Code\'s extension');
+  assert.equal(processWrapper(vs({ global: '/Users/me/wrap', installed: false })), '', 'without Claude Code\'s extension the setting is not its machine setting, and is not read');
+  assert.deepEqual([loginPromptOff(vs({ prompt: true })), loginPromptOff(vs({ prompt: 'yes' })), loginPromptOff(vs())], [true, false, false]);
+  const s = claudeSettings(vs({ global: '/opt/wrap', prompt: true }));
+  assert.deepEqual([s.processWrapper, s.disableLoginPrompt], ['/opt/wrap', true]);
+  const throws = { workspace: { getConfiguration: () => { throw new Error('gone'); } } };
+  assert.deepEqual([processWrapper(throws), loginPromptOff(throws)], ['', false]);
+  const e = (k) => ({ affectsConfiguration: (x) => x === k });
+  assert.deepEqual([affects(e('claudeCode.claudeProcessWrapper')), affects(e('claudeCode.disableLoginPrompt')), affects(e('claudeCode.selectedModel'))], [true, true, false]);
+});

@@ -27,6 +27,13 @@
  *                        engine starts the program inside it first (src/engines/claude/launch.js givenExtension), which
  *                        is in none of the home folder's extension folders when VS Code was started with
  *                        --extensions-dir or is a portable one
+ *   processWrapper       Claude Code's own claudeCode.claudeProcessWrapper, '' for none: the engine starts a channel
+ *                        that names no program through it, with the program inside the extension as its first argument,
+ *                        as Claude Code's panel does (launch.js withProcessWrapper). Only the user's and the remote
+ *                        machine's value count, as for the machine setting it is in Claude Code's extension: a
+ *                        workspace's settings do not choose a program to run. None without that extension
+ *   disableLoginPrompt   Claude Code's own claudeCode.disableLoginPrompt: true has no card ask to sign in, for those
+ *                        signed in another way, such as through a cloud provider
  *
  * The choices are kept in `memo` (the extension's globalState), as Claude Code keeps them in its own; without one they
  * are left out. onDidChangeSettings(vscode, fn) calls fn when any of these may have changed: a setting, the token mode,
@@ -43,6 +50,8 @@ const KEYS = Object.freeze({
   allowDangerouslySkipPermissions: `${brand.prefix}.claude.allowDangerouslySkipPermissions`,
   promptSuggestions: `${brand.prefix}.promptSuggestions`,
 });
+/* Claude Code's own settings that change how its program is started and signed in, read as its extension reads them. */
+const OFFICIAL = Object.freeze({ section: 'claudeCode', wrapper: 'claudeProcessWrapper', noLoginPrompt: 'disableLoginPrompt' });
 /* Where the choices are kept in the memo. */
 const MEMO = Object.freeze({ thinkingLevel: 'claude.thinkingLevel', lastMode: 'claude.lastPermissionMode' });
 /* The values of the initial permission mode setting, '' being the mode used last. */
@@ -56,6 +65,25 @@ function extensionPath(vscode) {
     const ext = vscode.extensions && typeof vscode.extensions.getExtension === 'function' ? vscode.extensions.getExtension(EXTENSION_ID) : null;
     return ext && typeof ext.extensionPath === 'string' ? ext.extensionPath : '';
   } catch (_) { return ''; }
+}
+
+/*
+ * claudeCode.claudeProcessWrapper from the user's or the remote machine's settings, '' for none, and none while Claude
+ * Code's extension is not in this window: the setting is that extension's, and only while it declares the setting is
+ * the setting machine-scoped, so that a remote window leaves out a value from the local machine's user settings.
+ */
+function processWrapper(vscode) {
+  if (!extensionPath(vscode)) return '';
+  try {
+    const i = vscode.workspace.getConfiguration(OFFICIAL.section).inspect(OFFICIAL.wrapper);
+    const v = i ? i.globalValue : undefined;
+    return typeof v === 'string' ? v.trim() : '';
+  } catch (_) { return ''; }
+}
+
+/* Whether claudeCode.disableLoginPrompt is on. */
+function loginPromptOff(vscode) {
+  try { return vscode.workspace.getConfiguration(OFFICIAL.section).get(OFFICIAL.noLoginPrompt, false) === true; } catch (_) { return false; }
 }
 
 function claudeSettings(vscode, memo) {
@@ -73,13 +101,16 @@ function claudeSettings(vscode, memo) {
     windowName: String(vscode.workspace.name || ''),
     promptSuggestions: config.get('promptSuggestions', true) !== false,
     extensionPath: extensionPath(vscode),
+    processWrapper: processWrapper(vscode),
+    disableLoginPrompt: loginPromptOff(vscode),
   };
 }
 
 /* Whether a configuration change `e` may change what claudeSettings() gives. */
 function affects(e) {
   if (!e || typeof e.affectsConfiguration !== 'function') return false;
-  return Object.values(KEYS).some((k) => e.affectsConfiguration(k)) || e.affectsConfiguration(tokenMode.SETTING);
+  return Object.values(KEYS).some((k) => e.affectsConfiguration(k)) || e.affectsConfiguration(tokenMode.SETTING)
+    || e.affectsConfiguration(`${OFFICIAL.section}.${OFFICIAL.wrapper}`) || e.affectsConfiguration(`${OFFICIAL.section}.${OFFICIAL.noLoginPrompt}`);
 }
 
 /* Those told when a choice is noted. */
@@ -109,4 +140,4 @@ async function noteChoice(memo, id, value) {
   return true;
 }
 
-module.exports = { claudeSettings, onDidChangeSettings, noteChoice, affects, extensionPath, KEYS, MEMO, INITIAL_MODES, KEPT_MODES };
+module.exports = { claudeSettings, onDidChangeSettings, noteChoice, affects, extensionPath, processWrapper, loginPromptOff, KEYS, OFFICIAL, MEMO, INITIAL_MODES, KEPT_MODES };

@@ -107,7 +107,8 @@ const { writeAtomic } = require('../../files');
 const { pick } = require('../channels');
 const { EngineError } = require('../contract');
 const { createConversation, modelName } = require('./conversation');
-const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, NOT_FOUND } = require('./launch');
+const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, NOT_FOUND,
+  processWrapperOf, withProcessWrapper } = require('./launch');
 const { createPythonEnvironments } = require('./python-env');
 const { withVersion, versionOf, statusLines } = require('./program');
 const { createEditorTools } = require('./ide-tools');
@@ -166,7 +167,23 @@ function createEngine(ctx = {}) {
   const env = ctx.env || process.env;
   /* The window and the conversation host both name the engine at the start of each line it logs. */
   const log = (line) => { try { if (ctx.log) ctx.log(line); } catch (_) { /* not logged */ } };
-  const channels = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
+  const ownChannels = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
+  /* The process wrapper's first argument: the program the engine starts itself, that inside Claude Code's extension
+     first (findProgram), looked for again when the window reports another folder of the extension or the one found is
+     gone. */
+  let bundled = null;
+  const bundledNow = () => {
+    const given = givenExtension(ctx);
+    const key = given[0] || '';
+    if (!bundled || bundled.key !== key || !bundled.file || !fs.existsSync(bundled.file)) bundled = { key, file: findProgram({ env, given }) };
+    return bundled.file;
+  };
+  /* The channels, those that name no program started through Claude Code's process wrapper when one is set, as its
+     panel starts them (launch.js withProcessWrapper). */
+  const channels = () => {
+    const wrapper = processWrapperOf(ctx);
+    return wrapper ? withProcessWrapper(ownChannels(), wrapper, bundledNow()) : ownChannels();
+  };
   const open = new Map();
   const listeners = new Set();
   const summaries = new Map();
@@ -462,6 +479,8 @@ function createEngine(ctx = {}) {
     try {
       settingsSub = ctx.onDidChangeSettings(() => {
         for (const c of open.values()) { try { if (typeof c.settingsChanged === 'function') c.settingsChanged(); } catch (_) { /* the next options change says it */ } }
+        /* The process wrapper decides how a channel signs in, so Account & usage is read again. */
+        account.changed();
       });
     } catch (_) { settingsSub = null; }
   }
@@ -807,7 +826,9 @@ function createEngine(ctx = {}) {
        each Claude Code folder of the channels, the work plan plugin and what it adds (chat/src/claude-workplan/status.js). */
     statusRows: async () => {
       const f = programAndPlace({ env, given: givenExtension(ctx) });
-      const own = statusLines(f, f.file ? await versionOf(f.file) : '');
+      const wrapper = processWrapperOf(ctx);
+      const own = [...statusLines(f, f.file ? await versionOf(f.file) : ''),
+        ...(wrapper ? [`Claude Code: a channel that names no program starts ${wrapper}, the process wrapper of claudeCode.claudeProcessWrapper, with the program inside Claude Code's extension as its first argument`] : [])];
       let settings = {};
       try { settings = (typeof ctx.claudeSettings === 'function' && ctx.claudeSettings()) || {}; } catch (_) { settings = {}; }
       const notices = typeof settings.detachedEndNotices === 'boolean' ? { detachedEndNotices: settings.detachedEndNotices } : {};
