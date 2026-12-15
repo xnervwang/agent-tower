@@ -778,7 +778,9 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
 /*
  * Builds the AgentEvents that replay a stored thread (thread/read or thread/resume with its turns). Codex records times
  * for an item only in newer builds; an item without one gets `at: 0`, which the page shows without a time or a
- * duration. A user message without a time of its own takes the turn's start.
+ * duration. A user message without a time of its own takes the turn's start. The model's messages of a turn without
+ * times of their own take the times the rollout wrote them at, in order, when the rollout has as many of them for the
+ * turn: otherwise none could be told from another.
  *
  * The thread's rollout (`path`) gives each turn's model and effort, named on its turnStart, and the token count of its
  * last model call, given as a usage event before its turnEnd: the line under a replayed reply then shows the context
@@ -818,8 +820,17 @@ function historyEvents(thread) {
     inner.set(key, [...(inner.get(key) || []), t]);
   }
 
+  /* The times the rollout gives the model's messages of the turn being replayed, by item. */
+  let replyAt = new Map();
+  const replyTimesOf = (own, fig) => {
+    const said = own.filter((i) => i && i.type === 'agentMessage');
+    const times = fig && Array.isArray(fig.replies) ? fig.replies : [];
+    if (!said.length || said.some((i) => ms(i.startedAtMs)) || times.length !== said.length || times.some((t) => !ms(t))) return new Map();
+    return new Map(said.map((i, k) => [i, times[k]]));
+  };
+
   function itemEvents(item, start, more) {
-    const at = ms(item.startedAtMs);
+    const at = ms(item.startedAtMs) || replyAt.get(item) || 0;
     switch (item.type) {
       case 'userMessage': {
         const u = userInputOf(item.content);
@@ -891,6 +902,7 @@ function historyEvents(thread) {
     const start = ms(turn.startedAt) ? secondsToMs(turn.startedAt) : 0;
     const fig = figures.get(String(turn.id || ''));
     const own = Array.isArray(turn.items) ? turn.items : [];
+    replyAt = replyTimesOf(own, fig);
     const nested = inner.get(String(turn.id || '')) || [];
     const nestedItems = [].concat(...nested.map((t) => (Array.isArray(t.items) ? t.items : [])));
     const unasked = own.length > 0 && !own.some((i) => i && (i.type === 'userMessage' || i.type === 'enteredReviewMode'))

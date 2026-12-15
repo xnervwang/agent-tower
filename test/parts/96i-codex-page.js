@@ -95,6 +95,31 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       'a replayed Stop hook prompt is marked as one');
     const plain = mapper.historyEvents({ id: 'th-none', path: path.join(tmp('codex-page-gone'), 'gone.jsonl'), turns: [{ id: 'ta', status: 'completed', items: [] }] });
     eq(plain.map((e) => [e.type, e.modelId || '']), [['turnStart', ''], ['turnEnd', '']], 'a thread whose rollout is gone replays as before');
+
+    /* An older Codex kept no time on an item. Its replies then take the times the rollout wrote them at, in order, when
+       the turn has as many of them there as it has replies without a time. */
+    const timed = path.join(tmp('codex-page-reply-times'), 'rollout.jsonl');
+    const at = (when, type, payload) => JSON.stringify({ timestamp: when, type, payload });
+    const said = (when, text) => at(when, 'response_item', { type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] });
+    fs.writeFileSync(timed, [
+      at('2026-12-01T10:00:00.000Z', 'event_msg', { type: 'task_started', turn_id: 'ra' }),
+      at('2026-12-01T10:00:00.500Z', 'response_item', { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Hi' }] }),
+      said('2026-12-01T10:00:03.000Z', 'Looking.'),
+      said('2026-12-01T10:00:09.000Z', 'Done.'),
+      at('2026-12-01T10:01:00.000Z', 'event_msg', { type: 'task_started', turn_id: 'rb' }),
+      said('2026-12-01T10:01:02.000Z', 'One.'),
+      said('2026-12-01T10:01:04.000Z', 'Two.'),
+      at('2026-12-01T10:02:00.000Z', 'event_msg', { type: 'task_started', turn_id: 'rc' }),
+      said('2026-12-01T10:02:05.000Z', 'Own.'),
+    ].join('\n') + '\n');
+    const replies = mapper.historyEvents({ id: 'th-times', path: timed, turns: [
+      { id: 'ra', status: 'completed', startedAt: 1796032800, items: [{ type: 'userMessage', id: 'u', content: [{ type: 'text', text: 'Hi' }] },
+        { type: 'agentMessage', id: 'r1', text: 'Looking.' }, { type: 'agentMessage', id: 'r2', text: 'Done.' }] },
+      { id: 'rb', status: 'completed', items: [{ type: 'agentMessage', id: 'r3', text: 'Two.' }] },
+      { id: 'rc', status: 'completed', items: [{ type: 'agentMessage', id: 'r4', text: 'Own.', startedAtMs: 1796032925123 }] }] }).filter((e) => e.type === 'text');
+    eq(replies.map((e) => [e.delta, e.at]), [['Looking.', Date.parse('2026-12-01T10:00:03.000Z')], ['Done.', Date.parse('2026-12-01T10:00:09.000Z')],
+      ['Two.', 0], ['Own.', 1796032925123]],
+      'a replayed reply of an older Codex has the time its rollout wrote it at; a turn whose counts differ has none; one with a time of its own keeps it');
   });
 
   await section('the information box keeps to its own engine', async () => {
