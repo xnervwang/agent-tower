@@ -7362,23 +7362,32 @@
     return learnt;
   }
 
+  /* The latest conversations of the folder under an empty page's mark. On a Claude Code or OpenCode page, as the Claude
+     Code panel's new look lists its recent sessions: the first three in place of the line under the mark, each with how
+     long ago, and the agent's name only for a conversation of another agent. */
+  const RECENT_SHOWN = 3;
   function paintRecent(items) {
     const box = $('recent');
     if (!box) return;
+    const cc = AGENT !== 'Codex';
+    const rows = cc ? items.slice(0, RECENT_SHOWN) : items;
     box.replaceChildren();
-    box.hidden = !items.length;
-    if (!items.length) return;
+    box.hidden = !rows.length;
+    if (cc && box.parentElement) box.parentElement.classList.toggle('has-recent', rows.length > 0);
+    if (!rows.length) return;
     box.append(el('div', 'recent-head', 'Recent conversations'));
-    for (const it of items) {
+    for (const it of rows) {
       const b = el('button', 'recent-row');
       b.type = 'button';
       b.title = String(it.title || '');
       /* How long ago, as the Claude Code panel lists its recent sessions; the hover has the time. */
       const ago = it.at && KIT && typeof KIT.age === 'function' ? KIT.age(it.at, hostNow()) : '';
-      const meta = el('span', 'recent-meta', [it.agent, ago ? (ago === 'now' ? 'just now' : ago) : it.at ? stamp(it.at) : ''].filter(Boolean).join(' · '));
+      const agent = cc && it.agent === AGENT ? '' : it.agent;
+      const when = ago ? (ago === 'now' && !cc ? 'just now' : ago) : it.at ? stamp(it.at) : '';
+      const meta = el('span', 'recent-meta', [agent, cc && it.waiting === true ? '' : when].filter(Boolean).join(' · '));
       if (it.at) meta.title = stamp(it.at);
-      /* One that waits for you says so, as the Claude Code panel's list does. */
-      if (it.waiting === true) meta.append(' · ', el('b', 'recent-needs', 'Needs input'));
+      /* One that waits for you says so, as the Claude Code panel's list does, on its page in place of how long ago. */
+      if (it.waiting === true) { if (meta.textContent) meta.append(' · '); meta.append(el('b', 'recent-needs', 'Needs input')); }
       b.append(el('span', 'recent-title', String(it.title || '(untitled)')), meta);
       b.addEventListener('click', () => api.postMessage({ type: 'openRecent', id: String(it.id || '') }));
       box.append(b);

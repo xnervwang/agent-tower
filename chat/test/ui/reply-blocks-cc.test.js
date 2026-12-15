@@ -87,3 +87,14 @@ test("a Claude Code page's send and stop buttons and its focused message box are
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) #composer:focus-within \{\n\s*border-color: var\(--cc-edge\);/);
   assert.doesNotMatch(CSS, /body\[data-agent="OpenCode"\][^{]*\.send-btn \{/, 'an OpenCode page keeps the theme\'s button');
 });
+
+test("an empty Claude Code or OpenCode page lists three of the latest conversations in place of its line, naming only another agent's", () => {
+  const at = PAGE.indexOf('function paintRecent(items) {');
+  const body = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
+  assert.match(PAGE, /const RECENT_SHOWN = 3;/);
+  assert.match(body, /const rows = cc \? items\.slice\(0, RECENT_SHOWN\) : items;/);
+  assert.match(body, /box\.parentElement\.classList\.toggle\('has-recent', rows\.length > 0\)/);
+  assert.match(body, /const agent = cc && it\.agent === AGENT \? '' : it\.agent;/);
+  assert.match(body, /ago === 'now' && !cc \? 'just now' : ago/, 'the Claude Code panel says now');
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #welcome\.has-recent > p \{\n\s*display: none;\n\}/);
+});
