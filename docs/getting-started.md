@@ -19,13 +19,14 @@ If you install from `.vsix` files, start with Agent Tower, then the extension th
 
 ## What you see after installing
 
-Agent Tower adds two activity bar icons, a tab in the bottom panel and two status bar entries.
+Agent Tower adds two activity bar icons, two tabs in the bottom panel and two status bar entries.
 
 | Where | What | Chapter |
 | --- | --- | --- |
 | Activity bar | **Agent Tower - Conversations**: the conversations of every agent in one list | [Conversations sidebar](conversations.md) |
 | Activity bar | **Agent Tower**: the Work plan view, with the plan of the conversation in front, the one you last brought to the front in a tab or an agent's sidebar | [Work plan](work-plan.md) |
 | Bottom panel | The **Conversations** tab, with the Conversations and Answer views | [Conversations panel](conversations-panel.md) |
+| Bottom panel | The **Supervisor** tab, where you choose the conversations a supervisor manages | [Supervisor panel](supervisor.md) |
 | Status bar | `Conversations 2` (running conversations), or `1 conversation needs you` | [Notifications and the status bar](notifications.md) |
 | Status bar | The token mode, for example `All` | [Token costs](token-costs.md) |
 | Above the message box of each chat page | The plan bar | [Plan bar](plan-bar.md) |

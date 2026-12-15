@@ -63,7 +63,7 @@ If the session ID or source ID is invalid, the link does nothing.
 
 ## Open a conversation in the sidebar
 
-The Agent Tower Chat view shows one OpenCode, Claude Code or Codex conversation at a time, using the same chat page as a chat tab. In VS Code 1.106 and later, you'll find the view in the secondary side bar; in earlier versions, it has its own activity bar container named Agent Tower Chat. The view's title bar shows the conversation's title after the view's name.
+The Agent Tower Chat view shows one OpenCode, Claude Code or Codex conversation at a time, using the same chat page as a chat tab. In VS Code 1.106 and later, you'll find the view in the secondary side bar; in earlier versions, and in Cursor, it has its own activity bar container named Agent Tower Chat. The view's title bar shows the conversation's title after the view's name.
 
 - To start a conversation from the [Conversations sidebar](conversations.md), click `New in sidebar` on the New bar.
 - To open an existing conversation, right-click its row in the Conversations sidebar and select `Open in Sidebar`.
@@ -223,7 +223,7 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 | A permission request with more answers than three | Codex's own answers, in its order. `Yes, and don't ask again for commands that start with …` adds a rule to Codex's settings. Keys 1 to 9 pick an answer |
 | A todo list with a line under it | Codex's plan update; the line is its explanation |
 | A command still `Running…` after the turn | A command Codex left running; its row gets the output when the command ends |
-| The context ring | The share of the window in use is written beside it. Hover over it for the window and where its size comes from (the `agentTower.chat.codex.contextWindow` setting, `model_context_window` in a config.toml, or Codex's default), where Codex compacts, and this conversation's tokens; click it to compact the conversation, as Codex's own meter does. It is dimmed while a turn runs. Its outline shows from 15% of the window before the compaction point |
+| The context ring | The share of the window in use is written beside it. Hover over it for the window and where its size comes from (the `agentTower.chat.codex.contextWindow` setting, `model_context_window` in a config.toml, or Codex's default), where Codex compacts, this conversation's tokens, and how many times the work plan was added since the last compaction and how much of the context that takes; click it to compact the conversation, as Codex's own meter does. It is dimmed while a turn runs. Its outline shows from 15% of the window before the compaction point |
 | The Agent map | Also lists the conversation's wake-up and goal, with Remove, Pause, Resume and Clear, and the `codex exec` runs it started. Under **Background processes** are the commands Codex still runs after their turn: on a card, **Stop all background terminals** stops every one of them, and **Stop** stops that one |
 | No stop button with only background commands left | The stop button and Esc stop a turn. Commands Codex left running go on until you stop them in the Agent map |
 | `Worked for …` | The rows of automatic review in a turn, folded once the turn is over. It says how many actions were denied. Click it to show the rows |
@@ -377,8 +377,8 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.claude.usePythonEnvironment` | `true` | Starts Claude Code conversations in the virtual or Conda environment the Python extension has selected for their folder, as Claude Code's own panel does. Applies to conversations that start or open again afterwards |
 | `agentTower.chat.codex.channels` | `[{"name": "Codex"}]` | The ways to start Codex: [Choose how each program starts](#choose-how-each-program-starts) |
 | `agentTower.chat.codex.contextWindow` | `{}` | A context window for each model listed, as `1.05M`, `512K` or a number, which Codex uses instead of its default. For OpenAI's GPT-5.5 to GPT-6.2 models the value is the published window, up to 1.05M, less up to 128K of output |
-| `agentTower.chat.codex.skillsListBudget` | `0` | The tokens Codex may spend on its list of skills each turn, up to 10,000. 0 leaves Codex's own setting |
-| `agentTower.chat.codex.disabledSkills` | `[]` | Skills Codex leaves out of its list and does not run, named as `Plugin-name:skill-name` for a plugin's skill |
+| `agentTower.chat.codex.skillsListBudget` | `0` | The tokens Codex may spend on its list of skills each turn, up to 10,000, written into Codex's `config.toml` as `skills.max_context_tokens`. 0 leaves Codex's own setting |
+| `agentTower.chat.codex.disabledSkills` | `[]` | Skills Codex leaves out of its list and does not run, each written into Codex's `config.toml` as a `[[skills.config]]` entry, named as `Plugin-name:skill-name` for a plugin's skill |
 | `agentTower.chat.codex.followUpQueueMode` | `queue` | Follow-up behavior: a message sent while a Codex turn runs waits in Codex's queue (`queue`) or joins the turn (`steer`, and `interrupt`, which Codex's own page reads as `steer`); Ctrl+Enter, or Ctrl+Shift+Enter while Ctrl+Enter sends, does the other one |
 | `agentTower.chat.codex.composerEnterBehavior` | `enter` | What Enter does in a Codex conversation's message box: `enter`, Enter sends; `cmdIfMultiline`, Enter sends one line and Ctrl+Enter (Cmd+Enter on macOS) a message of several; `cmdAlways`, Ctrl+Enter sends. Until set, Codex conversations follow `agentTower.chat.useCtrlEnterToSend` |
 | `agentTower.chat.codex.commentCodeLens` | `true` | Shows **Implement with Codex** above each TODO comment in a file while Codex's program is found; it starts a Codex conversation in the sidebar that implements the comment |

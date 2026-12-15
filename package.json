@@ -1805,7 +1805,7 @@
           "minimum": 0,
           "maximum": 10000,
           "scope": "application",
-          "markdownDescription": "Tokens Codex may spend on its list of skills each turn, given to Codex as `skills.max_context_tokens` for each conversation started or opened here. 0 leaves Codex's own setting, by default 2% of the model's context window, which with a hundred or more skills installed cuts each description to about 50 characters; 10,000, the most Codex takes, gives each about 195. Codex's `config.toml` is not changed."
+          "markdownDescription": "How many tokens Codex may spend on its list of skills each turn. Agent Tower writes a nonzero value to Codex's `config.toml` as `skills.max_context_tokens`. It applies to every Codex session that uses that `CODEX_HOME` folder, including sessions in the terminal and in Codex's own panel. At 0, Codex uses its own setting, which defaults to 2% of the model's context window. With 100 or more skills installed, that default cuts each description to about 50 characters. At 10,000 tokens, the most Codex accepts, each description gets about 195 characters. Setting the budget back to 0 removes only the value Agent Tower wrote. A value you wrote in `config.toml` stays."
         },
         "agentTower.chat.codex.disabledSkills": {
           "type": "array",
@@ -1814,7 +1814,7 @@
           },
           "default": [],
           "scope": "application",
-          "markdownDescription": "Skills Codex is to leave out of its list, and not run even when named with `$name`, in conversations started or opened here. Name a plugin's skill with its plugin in front, as `Plugin-name:skill-name`; the skill's own name alone does not match it. Codex's `config.toml` is not changed."
+          "markdownDescription": "Codex leaves these skills out of its list and does not run them even if you name them with `$name`. Agent Tower writes each skill to Codex's `config.toml` as a `[[skills.config]]` entry with `enabled = false`. Each entry applies to every Codex session that uses that `CODEX_HOME` folder. For a plugin skill, use `Plugin-name:skill-name`. The skill name alone does not match it. Removing a name from this setting removes only the entry Agent Tower wrote. An entry you wrote in `config.toml` stays."
         },
         "agentTower.chat.codex.followUpQueueMode": {
           "type": "string",
@@ -1844,13 +1844,13 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Send each Codex conversation open in this window the wake-ups it set with the work plan's `set_wakeup` tool, each when it is due and the conversation is idle. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "In a Codex conversation, the model can use the work plan's `set_wakeup` tool to set a prompt and an interval in minutes. When this setting is on, Agent Tower sends the prompt as a message each time it is due, once the conversation is idle and a VS Code window shows it in a tab or the chat sidebar. If you close all tabs and windows showing the conversation, wake-ups pause until a window shows it again, even if `#agentTower.chat.runInBackground#` keeps it running in the background process. If you stop a turn, the wake-up pauses until another turn starts in that conversation. Each wake-up expires seven days after it was set. **Agent Tower: Show Status** lists each wake-up and shows whether a window displays its conversation. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.codex.detachedEndNotices": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Tell a Codex conversation open in this window, in a turn of its own, when a command it left running detached (with `nohup` or `setsid`, or a `codex exec`) is no longer running. Linux only. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "When a command a Codex conversation left running detached with `nohup` or `setsid` is no longer running, Agent Tower notifies the conversation in a turn of its own. It also notifies the conversation when a `claude --bg` session it started finishes, fails, stops, dies or waits for an answer. The conversation gets no notice for a session it stopped itself. Changes within a minute of each other share one notice. Agent Tower sends the notice once the conversation is idle and open in a VS Code window or, while `#agentTower.chat.runInBackground#` is on, in its background process. If the conversation is closed, the notice waits up to a day for it to reopen. Agent Tower detects detached commands and `claude --bg` sessions only on Linux. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.claude.detachedEndNotices": {
           "type": "boolean",

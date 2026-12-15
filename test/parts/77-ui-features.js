@@ -120,6 +120,11 @@ module.exports = async ({ eq, root }) => {
     settings: settings.filter((s) => !ours(s)), commands: commands.filter((c) => !ours(c)), views: views.filter((v) => !ours(v)),
     settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'|'${key}'\\s*:`),
     commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'|\\bexecuteCommand\\(\\s*["']${c}["']`) });
+
+  /* The Codex Settings tab's entry names the sections and controls its page has, as Codex's own settings page has them. */
+  const own = JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'ui-features.json'), 'utf8')).find((f) => f.id === 'codex-own-settings') || {};
+  eq(['AGENTS.md', 'Reload hooks', 'Marketplace', 'Browse directory', 'Restart extension'].filter((w) => !String(own.what || '').includes(w)), [],
+    'the Codex Settings tab\'s feature names its sections and controls as its page draws them');
 };
 
 module.exports.stepsOf = stepsOf;

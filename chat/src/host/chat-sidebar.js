@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The chat page in the side bar: a webview view that shows one conversation at a time, of any of the three agents.
- * VS Code 1.106 and later have a secondary side bar to contribute to, and the view is there (VIEW_SECONDARY); earlier
- * ones get it in an activity bar container of its own (VIEW), shown by the context key NO_SECONDARY.
+ * VS Code 1.106 and later, Cursor aside, have a secondary side bar to contribute to, and the view is there
+ * (VIEW_SECONDARY); earlier ones get it in an activity bar container of its own (VIEW), shown by the context key
+ * NO_SECONDARY.
  *
  * A conversation goes into the view through the chat editor (src/host/chat-editor.js), as into a tab: the view is
  * wrapped in an object shaped like a webview panel (viewPanel), so the lock that keeps a conversation to one window, the
@@ -437,8 +438,10 @@ window.addEventListener('message', (ev) => {
 box.focus();</script>${extra && extra.tail ? extra.tail : ''}</body></html>`;
 }
 
-/* Whether this VS Code can show the view in its secondary side bar (1.106 and later). */
-function hasSecondary(version) {
+/* Whether this VS Code can show the view in its secondary side bar (1.106 and later). Cursor, whose secondary side bar
+   holds its own chat, never does, as Codex's extension has it; `appName` is vscode.env.appName. */
+function hasSecondary(version, appName = '') {
+  if (String(appName || '').toLowerCase().includes('cursor')) return false;
   const [major, minor] = String(version || '').split('.').map(Number);
   return major > 1 || (major === 1 && minor >= 106);
 }
@@ -497,7 +500,7 @@ function viewPanel(vscode, view, show) {
  *   log(line)       optional
  */
 function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, log = () => {} }) {
-  const secondary = hasSecondary(vscode.version);
+  const secondary = hasSecondary(vscode.version, vscode.env && vscode.env.appName);
   const viewId = secondary ? VIEW_SECONDARY : VIEW;
   let view = null;
   let viewSubs = [];

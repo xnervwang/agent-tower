@@ -60,4 +60,18 @@ module.exports = async ({ eq, tmp, root }) => {
     const c = await a, d = await b, e = await get();
     return [calls, c, d, e];`),
   [2, 'done', 'done', 'done'], 'a window runs one download at a time: a call while one runs gets that one, a later call starts another');
+  const into = tmp('python-into');
+  eq(run(`
+    let fetches = 0, release;
+    const gate = new Promise((r) => { release = r; });
+    const sha = rt.build().sha256;
+    const fetch = async (url, zip) => { fetches++; await gate; fs.writeFileSync(zip, 'z'); return sha; };
+    const extract = async (zip, dir) => { fs.writeFileSync(path.join(dir, 'python.exe'), ''); return true; };
+    const base = ${JSON.stringify(into)};
+    const a = rt.download(base, { fetch, extract }), b = rt.download(base, { fetch, extract });
+    release();
+    const ra = await a, rb = await b;
+    const rc = await rt.download(base, { fetch, extract });
+    return [fetches, ra.ok, ra === rb, rc.ok, fs.existsSync(rt.executable(base))];`),
+  [2, true, true, true, true], 'two callers in one window, such as the two work plans\' download offers, share one download into its temporary folder; a later call fetches again');
 };

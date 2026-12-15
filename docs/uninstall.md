@@ -34,11 +34,12 @@ The uninstall script only removes the work plan plugins from Claude Code and Cod
 | `~/.agent-tower-chat/opencode/2.4.1/` | The OpenCode you downloaded with **Download OpenCode 2.4.1** |
 | `~/.agent-tower/` | The background conversation process: copies of its scripts and of Node, its log, and while it runs its socket and state. Stop the process first with **Stop Background Conversations** |
 | `scratch/<project>/<session id>/` in Claude Code's folder, and `$CODEX_HOME/scratch/<folder>/<session id>/` (`~/.codex` when `CODEX_HOME` is unset) | Images and other files the model saved for each Claude Code and Codex conversation |
-| `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/` | The plans of Agent Tower's work plan plugin for Codex. When removing the plugin from Codex fails, its entries in `config.toml` and Codex's copy of the plugin stay as well |
+| `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/` | The plans of Agent Tower's work plan plugin for Codex. When removing the plugin from Codex fails, its entries in `config.toml` and Codex's copy of the plugin stay as well; see [Remove what is left](#remove-what-is-left) |
+| `$CODEX_HOME/config.toml` | `skills.max_context_tokens` and the `[[skills.config]]` entries that `agentTower.chat.codex.skillsListBudget` and `agentTower.chat.codex.disabledSkills` wrote. Put both settings back to their defaults before you uninstall, and Agent Tower takes them out |
 | `~/.agent-tower/marketplace/` | Agent Tower's work plan plugins for Claude Code and Codex. The script normally deletes `~/.agent-tower/marketplace/claude/` when you uninstall Agent Tower and no other editor on the machine still has it; see [The work plan plugin in Claude Code](#the-work-plan-plugin-in-claude-code). |
 | `~/.agent-work-plan/supervisors/` | Once Agent Tower keeps the [supervisors](supervisor.md): who manages whom, their requests in flight and what each supervisor was told |
 | `~/.agent-tower/migrate/supervisors/` | The copy of Claude Code Plus's supervisors that Agent Tower keeps until it takes them over |
-| `~/.agent-tower/backup/plans-<time>/codex/` | The plans of Agent Tower's work plan plugin for Codex, copied there when the plugin is removed from Codex as the last copy of Agent Tower on the machine is uninstalled |
+| `$CODEX_HOME/agent-work-plan-plans-<time>/` | The plans of Agent Tower's work plan plugin for Codex, each conversation's files named by its thread id, with `WHAT-THIS-IS.txt` beside them, copied there when the plugin is removed from Codex as the last copy of Agent Tower on the machine is uninstalled |
 | `~/.agent-tower/backup/plans-<time>/claude/` | The plans of Agent Tower's work plan plugin for Claude Code, copied there when the plugin is removed from Claude Code as the last copy of Agent Tower on the machine is uninstalled |
 | Claude Code's folder (the one the `CLAUDE_CONFIG_DIR` environment variable names, or `~/.claude` if it is unset) | This folder can retain the registration for Agent Tower's work plan plugin and the conversation plans; see [The work plan plugin in Claude Code](#the-work-plan-plugin-in-claude-code). |
 | VS Code's `service-worker.js` | The raised request limit, until the next VS Code update or until you put it back |
@@ -103,6 +104,8 @@ To remove a registration that stayed, run the commands below. They delete the pl
 claude plugin uninstall agent-work-plan@agent-tower
 claude plugin marketplace remove agent-tower
 ```
+
+If the uninstall script could not remove the work plan plugin from Codex, open your `CODEX_HOME` folder (`~/.codex` if `CODEX_HOME` is unset). Delete Codex's copy of the plugin in `plugins/cache/agent-tower/agent-work-plan/`. In `config.toml`, remove the `[marketplaces.agent-tower]` and `[plugins."agent-work-plan@agent-tower"]` tables and the `hooks.state` entries whose keys start with `agent-work-plan@agent-tower:`. If you no longer want the plans, also delete `plugins/data/agent-work-plan-agent-tower/` from your Codex folder.
 
 You can also remove the `agentTower.*` entries from your settings.
 

@@ -218,7 +218,7 @@ function activate(context, { core = null } = {}) {
   const gate = createTrustGate({ vscode, viewType: ap.VIEW_TYPE, views: chatSidebar.VIEWS, commands: COMMANDS, log });
   context.subscriptions.push(gate);
   /* Where VS Code has no secondary side bar, the sidebar's view is in an activity bar container of its own. */
-  if (!chatSidebar.hasSecondary(vscode.version)) Promise.resolve(vscode.commands.executeCommand('setContext', chatSidebar.NO_SECONDARY, true)).catch(() => {});
+  if (!chatSidebar.hasSecondary(vscode.version, vscode.env && vscode.env.appName)) Promise.resolve(vscode.commands.executeCommand('setContext', chatSidebar.NO_SECONDARY, true)).catch(() => {});
   /* The window tests' handle; its other members come with start(). */
   const api = process.env.AGENT_TOWER_CHAT_TEST_CONTROL ? { test: { restricted: () => !gate.started, waitingTabs: () => gate.waiting() } } : undefined;
   gate.whenTrusted(() => {
@@ -304,9 +304,9 @@ function start(context, log, gate, channel, core) {
   let codexPlanOn = () => true;
   const codexPlanOnChanged = new vscode.EventEmitter();
   subs.push(codexUsedChanged);
-  /* Before a Codex conversation starts or opens here: Codex counts as used, and the trust its work plan hooks wait for
-     is asked and answered first, since Codex settles a conversation's hooks as it starts it (codexPlan, below, sets
-     `wait`). */
+  /* Before a Codex conversation starts or opens here: Codex counts as used, and the work plan hooks waiting for trust
+     are offered, a dialog asking about them answered first; a notification, which may be left unanswered, is not
+     waited for (codexPlan, below, sets `wait`). */
   const codexReady = { wait: async () => {} };
   const beforeCodex = async () => { usedEngine('codex'); await codexReady.wait(); };
   const usedEngine = (engine, e) => {
@@ -1919,7 +1919,8 @@ function start(context, log, gate, channel, core) {
     if (e.affectsConfiguration(`${brand.prefix}.engine`) || e.affectsConfiguration(`${brand.prefix}.model`)) noteNewEngine();
   }));
 
-  async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '' } = {}) {
+  async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
+    threadSource = '' } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar. */
     const model = pickedModel || named();
@@ -1933,6 +1934,9 @@ function start(context, log, gate, channel, core) {
     /* Codex records which conversations it started as temporary (src/engines/codex/temporary.js); the other engines
        ignore it. */
     if (temp) opts.temporary = true;
+    /* What started it, which Codex records with the thread (thread/start threadSource), such as implement_todo for
+       Implement with Codex; the other engines ignore it. */
+    if (threadSource) opts.threadSource = String(threadSource);
     if (engine === 'codex') await beforeCodex();
     /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
        program to start; the status bar says so meanwhile. */

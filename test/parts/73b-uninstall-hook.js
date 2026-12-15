@@ -95,6 +95,27 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq(await leftAlone('uninstall-gone', {}, []), [{ codex: 'not installed', claude: 'not installed' }, false],
       'a plugin Codex no longer holds is left alone without starting Codex');
 
+    /* deactivate starts the hook at once when its editor is taking this copy away, rather than leaving it until the folder
+       is deleted, which in remote development is the remote server's next start. */
+    {
+      const { startIfUninstalling } = require(path.join(root, 'src', 'uninstall.js'));
+      const started = (name, setup, more = () => {}) => {
+        const u = setUp(name, setup);
+        more(u);
+        const spawned = [];
+        const said = startIfUninstalling(u.ext, { spawn: (bin, args, opts) => { spawned.push([bin, args, opts.detached]); return { unref() {} }; } });
+        return { said, spawned, ext: u.ext };
+      };
+      const gone = started('detach-uninstalling');
+      eq([gone.said, gone.spawned], [true, [[process.execPath, [path.join(gone.ext, 'src', 'uninstall.js')], true]]],
+        'a copy its editor marked for deletion, with no other copy beside it, starts src/uninstall.js in a process of its own');
+      const kept = started('detach-unmarked', { marked: false });
+      eq([kept.said, kept.spawned], [false, []], 'a copy nobody marked, as at a reload or a closing window, starts nothing');
+      const updated = started('detach-update', {}, (v) => fs.mkdirSync(path.join(path.dirname(v.ext), `${ID}-1.28.0`)));
+      eq([updated.said, updated.spawned], [false, []], 'a copy marked because a newer one was installed beside it starts nothing');
+      eq(startIfUninstalling(''), false, 'no folder, nothing started');
+    }
+
     /* Claude Code, through stand-ins for src/claude-workplan and for finding its program. */
     const STAMP = '2026-01-02T03-04-05-678Z';
     const claudeStand = (answer) => {
