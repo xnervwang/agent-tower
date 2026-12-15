@@ -26,6 +26,7 @@ const confirmRequest = require('./confirm-request');
 const setModel = require('./set-model');
 const updateNotice = require('./update-notice');
 const oldExtensions = require('./old-extensions');
+const switchover = require('./switchover');
 const sessionHistory = require('./session-history');
 
 const FAMILY = 'agent-tower';
@@ -79,6 +80,7 @@ async function offerReload(text) {
  * mode's notice and status bar entry (src/request-limit.js, src/token-choice.js). `opts.fetch` replaces fetch() for the
  * gallery lookups, `opts.noticeDelayMs` the wait before the one-off notices and `opts.statusWaitMs` how long Show Status
  * waits for each engine of the chat pages (src/engine-status.js), in tests; `opts.viewOptions` is passed on to the views.
+ * `opts.switchover` replaces the switchover's options (src/switchover/), in tests: its `run` and `home`.
  */
 function start(context, log, opts = {}) {
   const say = (m) => { try { if (log) log.appendLine(`${new Date().toISOString()} ${m}`); } catch (_) { /* no log */ } };
@@ -336,6 +338,16 @@ function start(context, log, opts = {}) {
     };
   })();
   const hostAlive = (sourceId, sessionId) => inHost.has(local(sourceId), sessionId) === true;
+  /* Whether another VS Code window on this machine shows a conversation, read afresh from their window entries: for a
+     link, a model change or a rename to a conversation whose agent goes on in the host, where shownAnywhere()'s reading
+     can be up to OPEN_MS old and lists this window's own tab too, closed a moment before. This window's own tabs are
+     the caller's to look at. */
+  const shownElsewhereNow = (sourceId, sessionId) => {
+    try {
+      const dirs = registry.list().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) }));
+      return sessionWindows.elsewhere(dirs).has(JSON.stringify([String(local(sourceId)), String(sessionId)]));
+    } catch (_) { return false; }
+  };
   /* Whether a conversation is open: a VS Code window on this machine shows it, or its agent runs on in the conversation
      host with no page of it. A link to it, a message, a supervisor's word, a model change and a rename go to it as to
      one a tab shows; the Supervisor panel lists it. */
@@ -379,6 +391,7 @@ function start(context, log, opts = {}) {
   host.shownAnywhere = shownAnywhere;
   host.openAnywhere = openAnywhere;
   host.hostAlive = hostAlive;
+  host.shownElsewhereNow = shownElsewhereNow;
   host.hostAliveList = () => inHost.list();
   host.onStewards = (fn) => stewardChanges.event(fn);
   /* For src/supervisors/window.js: its table changed. */
@@ -502,13 +515,15 @@ function start(context, log, opts = {}) {
   later(() => checkDeclared(), noticeWait);
   /* The extensions Agent Tower replaces, installed beside it (src/old-extensions.js). Looked for as the notices above
      are, after the same wait and again after each change, so that a remote installing them one at a time gets one
-     warning for all of them. */
+     warning for all of them. The first look also brings their data over and asks once whether to uninstall them
+     (src/switchover/), which stands in for that warning. */
   const olds = oldExtensions.create({ vscode, memento, say });
+  const switching = switchover.create(Object.assign({ vscode, context, memento, olds, say }, opts.switchover || {}));
   let oldTimer = 0;
   const armOld = () => {
     if (closing) return;
     if (oldTimer) { clearTimeout(oldTimer); timers.delete(oldTimer); }
-    oldTimer = later(() => { oldTimer = 0; if (!closing) olds.check().catch((e) => say(`old extensions notice: ${(e && e.message) || e}`)); }, noticeWait);
+    oldTimer = later(() => { oldTimer = 0; if (!closing) switching.check().catch((e) => say(`old extensions notice: ${(e && e.message) || e}`)); }, noticeWait);
   };
   armOld();
   context.subscriptions.push(vscode.extensions.onDidChange(() => { rescan(); checkDeclared(); armNotice(); armOld(); if (choice) choice.paint(); }));

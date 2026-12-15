@@ -25,6 +25,7 @@ const PAGE = read('chat.js');
 const CSS = read('chat.css');
 const TL = read('codex-timeline.js');
 const TL_CSS = read('codex-timeline.css');
+const COMPOSER = read('codex-composer.js');
 const CM = read('codex-messages.js');
 const CM_CSS = read('codex-messages.css');
 const CT = require('../../media/codex-timeline.js');
@@ -51,6 +52,14 @@ test("the steps of a Codex turn are joined by the new look's line, each a row of
   const marks = /function markLines\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(marks, /if \(row && !n\.classList\.contains\('reply'\)\) steps\.push\(n\);/);
   assert.ok(!marks.includes('NEW_LOOK'), 'on every page');
+  assert.match(marks, /!\(b\.contains\('cx-tl'\) && n\.classList\.contains\('cx-unshown'\)\) && !n\.classList\.contains\('cx-in-banner'\)/,
+    "a row Codex's page puts away, as in a stopped turn, does not cut the line");
+  assert.match(PAGE, /menuOpen: \(\) => !!menu, lines: \(\) => markLines\(\) \}\)/, 'the timeline part redraws the line after a repaint of its own');
+  assert.match(PAGE, /picked\.push\(f\); \}, lines: \(\) => markLines\(\) \}\)/, 'and so does the composer part');
+  for (const [name, src] of [['timeline', TL], ['composer', COMPOSER]]) {
+    assert.match(src, /function repaint\(\) \{\n {6}paintTimeline\(\);\n {6}if \(typeof deps\.lines === 'function'\) deps\.lines\(\);\n {4}\}/, `${name}: repaint redraws the line`);
+    assert.equal((src.match(/[^\w.]paintTimeline\(\);/g) || []).length, 1, `${name}: its own repaints go through repaint`);
+  }
   assert.ok(!/body\.cx-tl #log [^{]*\.tl::before[^{]*\{\s*display: none;/.test(TL_CSS), "a Codex row keeps the dot and the line down the left");
   assert.ok(!/body\.cx-tl #log \.tool\.cx-call > \.meta/.test(TL_CSS), 'and its time line');
   assert.equal(CT.activityGroups, undefined, 'no group of calls');

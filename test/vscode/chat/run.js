@@ -2436,8 +2436,9 @@ async function main() {
             const rewoundFigures = await chat.evaluate(() => [...document.querySelectorAll('#log .figures')].map((x) => x.textContent));
             check(rewoundFigures.some((x) => /ctx \d+%/.test(x)) && rewoundFigures.some((x) => /\$\d/.test(x)), 'after Rewind the turns drawn again show their context use and cost', rewoundFigures.slice(-4));
             const keptCtx = /ctx (\d+)%/.exec(rewoundFigures[rewoundFigures.length - 1] || '');
-            const ringAfter = await chat.evaluate(() => { const r = document.getElementById('ring'); return { empty: r.classList.contains('empty'), label: r.querySelector('.ring-label').textContent }; });
-            check(!!keptCtx && !ringAfter.empty && ringAfter.label === `${keptCtx[1]}%`, 'after Rewind the context ring shows the ctx percentage of the last turn kept', { ringAfter, last: rewoundFigures.slice(-1) });
+            /* The ring writes no share beside it; its share is in the name it is read out by. */
+            const ringAfter = await chat.evaluate(() => { const r = document.getElementById('ring'); const said = r.getAttribute('aria-label') || ''; const m = /^(\d+)% of the context window used/.exec(said); return { empty: r.classList.contains('empty'), label: m ? `${m[1]}%` : null, said }; });
+            check(!!keptCtx && !ringAfter.empty && ringAfter.label === `${keptCtx[1]}%`, 'after Rewind the context ring stands for the ctx percentage of the last turn kept', { ringAfter, last: rewoundFigures.slice(-1) });
             const keptAnswers = await chat.evaluate(() => [...document.querySelectorAll('#log .question.settled.decision-answered')]
               .map((q) => ({ result: q.querySelector('.perm-result').textContent, picked: [...q.querySelectorAll('input:checked')].map((i) => i.value) })));
             if (keptAnswers.length) {

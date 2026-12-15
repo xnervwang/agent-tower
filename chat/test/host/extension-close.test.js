@@ -54,7 +54,9 @@ const context = {
   workspaceState: memento(new Map()),
   extension: { packageJSON: { version: '0.0.1' } },
 };
-const until = async (fn, ms = 10000) => {
+/* Polls fn until it gives a truthy value, or gives its last value after `ms`: the bound is only there to end a run that
+   hangs, as each condition is one the conversation reaches on its own. */
+const until = async (fn, ms = 60000) => {
   const end = Date.now() + ms;
   for (;;) {
     const v = await fn();
@@ -83,15 +85,15 @@ test('the close action closes the chat tab of a conversation shown here', async 
     const panel = control.panel();
     await provider.resolveCustomEditor(provider.openCustomDocument(uri), panel);
     panel.fromPage({ type: 'ready' });
-    control.setTabs([control.chatTab(id)]);
+    control.setTabs([control.chatTab(id, uri)]);
     panelOf.set(control.groups[0].tabs[0], panel);
-    return { id, panel };
+    return { id, panel, uri };
   };
   const close = async (id) => (await source.runSessionAction('close', [id], {})).results;
 
   const idle = await start();
   await api.test.send(idle.id, 'Reply with only the word alpha.');
-  await until(() => { const s = api.test.snapshot(idle.id); return s && s.activity === 'stopped' && s.lastReplyAt; });
+  assert.ok(await until(() => { const s = api.test.snapshot(idle.id); return s && s.activity === 'stopped' && s.lastReplyAt; }), 'the first reply ended');
   const folder = api.test.snapshot(idle.id).cwd;
   assert.deepStrictEqual(await close(idle.id), [{ sessionId: idle.id, outcome: 'done' }]);
   assert.strictEqual(control.groups[0].tabs.length, 0, 'its tab is gone');
@@ -110,17 +112,18 @@ test('the close action closes the chat tab of a conversation shown here', async 
   assert.strictEqual(api.test.snapshot(busy.id), null);
   assert.deepStrictEqual((await source.runSessionAction('open', [busy.id], { where: 'tab' })).results, [{ sessionId: busy.id, outcome: 'done' }], 'opened again from the list');
   const again = control.panel();
-  await provider.resolveCustomEditor(provider.openCustomDocument(opened[opened.length - 1]), again);
+  const againUri = opened[opened.length - 1];
+  await provider.resolveCustomEditor(provider.openCustomDocument(againUri), again);
   const back = await until(() => api.test.snapshot(busy.id));
   assert.ok(back, 'open here again');
   assert.notStrictEqual(back.activity, 'working', 'the turn stopped with its tab');
-  control.setTabs([control.chatTab(busy.id)]);
+  control.setTabs([control.chatTab(busy.id, againUri)]);
   panelOf.set(control.groups[0].tabs[0], again);
   assert.deepStrictEqual(await close(busy.id), [{ sessionId: busy.id, outcome: 'done' }]);
   await until(() => !api.test.snapshot(busy.id));
 
   /* A tab VS Code restored after a reload has no page until it is shown, and closes the same way. */
-  control.setTabs([control.fileTab('/w/notes.txt'), control.chatTab(idle.id)]);
+  control.setTabs([control.fileTab('/w/notes.txt'), control.chatTab(idle.id, idle.uri)]);
   assert.deepStrictEqual(await close(idle.id), [{ sessionId: idle.id, outcome: 'done' }]);
   assert.deepStrictEqual(control.groups[0].tabs.map((t) => t.label), ['notes.txt'], 'the other tab stays');
   extension.deactivate();

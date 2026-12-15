@@ -17,9 +17,10 @@ const CLAUDE = (over = {}) => ({ id: 'xnervwang.claude-code-plus', packageJSON: 
 const SELF = () => ({ id: 'xnervwang.agent-tower', packageJSON: { name: 'agent-tower', version: require('../package.json').version } });
 
 /* `extensionPath` is where this extension is installed, by default the repository; the list of installed extensions
-   the host watches is the extensions.json beside it (src/update-notice.js). */
+   the host watches is the extensions.json beside it (src/update-notice.js). `switchover` is passed on to the switchover
+   (src/switchover/): by default it has a home folder of its own and starts no gather. */
 function boot(root, tmp, { extensions = [CODEX()], trusted = true, config = {}, fetch, noticeDelayMs = 0, version, views, memento, home,
-  viewOptions, limit, extensionPath = root, chat } = {}) {
+  viewOptions, limit, extensionPath = root, chat, switchover } = {}) {
   const { vscode, control } = fake.create({ trusted, version });
   const undo = fake.install(vscode);
   fake.fresh(root);
@@ -31,7 +32,8 @@ function boot(root, tmp, { extensions = [CODEX()], trusted = true, config = {}, 
     globalStorageUri: vscode.Uri.file(storage), extensionPath, extensionUri: vscode.Uri.file(extensionPath) };
   const host = require(path.join(root, 'src', 'host.js'));
   const log = { appendLine: (l) => control.state.log.push(l), dispose() {} };
-  const opts = { fetch, noticeDelayMs, home: home || tmp('shared'), viewOptions, limit, ...(chat ? { chat: true } : {}) };
+  const opts = { fetch, noticeDelayMs, home: home || tmp('shared'), viewOptions, limit, ...(chat ? { chat: true } : {}),
+    switchover: switchover || { home: tmp('switchover-home'), run: async () => ({ outcome: 'none' }) } };
   if (views !== false) {
     try { opts.views = views || require(path.join(root, 'src', 'views.js')).create; } catch (_) { /* before the views exist */ }
   }

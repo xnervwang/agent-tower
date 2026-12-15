@@ -136,6 +136,9 @@ function sessionOf(raw) {
     parentId: sources.usableId(parent) && parent !== c.sessionId ? parent : '',
     branch: str(g('branch'), 200), worktree: str(g('worktree'), 100), detail: g('detail') !== false,
     elsewhere, processes: Number.isInteger(processes) && processes > 1 ? Math.min(processes, 99) : 0, procs, badges, agentUnseen: g('unseen') === true,
+    /* Its agent still runs it, though maybe nothing shows it, as the conversation host does after its tab closed; kept
+       only when true. */
+    ...(g('live') === true ? { live: true } : {}),
     actions: (Array.isArray(g('actions')) ? g('actions') : []).filter((a) => typeof a === 'string').slice(0, 20),
     hover: lines(g('hover'), 6, 200),
   });
@@ -391,9 +394,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         /* Where each of its processes runs, for the hover and the Supervisor panel. */
         const windowOf = (pid) => (elsewhereByKey.names && elsewhereByKey.names.has(pid) ? windowLabel({ pid, name: elsewhereByKey.names.get(pid) }) : '');
         const procs = (own.procs || []).map((p) => Object.assign({}, p, { where: processLines.placeOf(p, { shownHere: look.here.has(k), others: others.map(windowLabel), windowOf }) }));
+        /* One whose agent still runs it is not closed, whenever its tab closed: it is not in Recently closed, and its
+           row has the stripe of one running with no tab open (stripeOf). */
         next.set(k, Object.assign({}, own, { key: k, sourceId: e.id, asks: questions > 0, questions, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere, procs,
           group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, pinned: rec.pinned, color: rec.color,
-          seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) ? 0 : closedAt.get(k) || 0,
+          seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) || own.live ? 0 : closedAt.get(k) || 0,
           temp: rec.temp, hidden: !!rec.temp || (s.hideBackground && x.kind !== 'user') }));
       }
     }
@@ -1214,6 +1219,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const where = [];
     if (r.here) where.push(`Open in this window${look.where.get(r.key) === 'sidebar' ? ', in the sidebar' : ''}`);
     for (const x of r.elsewhere) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of x.detail) where.push(`  ${d}`); }
+    if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
       deletion ? deletion.hover : '', dotWords(r, dot), supervisorsLine(r), ...where, r.worktree ? `Worktree: ${r.worktree}` : '', ...processesSaid(r, src.label),

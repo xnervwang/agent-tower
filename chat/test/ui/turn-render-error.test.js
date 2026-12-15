@@ -4,17 +4,14 @@
 
 'use strict';
 /*
- * Tests for a row that throws while the page draws it. On a Codex page, as Codex's own page handles one: the turn shows
- * "This turn couldn't render" with Try again in its place, the other turns and the rest of the update are drawn, and
- * Try again draws the rows that threw anew where they were. On a Claude Code or OpenCode page, as the Claude Code
- * panel's new look handles a part it could not show: only that row is replaced, by Something went wrong, Couldn't show
- * this part. and the error, and it is drawn anew when it changes.
+ * Tests for a row that throws while the page draws it, on every page as the Claude Code panel's new look handles a part
+ * it could not show: only that row is replaced, by Something went wrong, Couldn't show this part. and the error, the
+ * other rows of its turn and the rest of the update are drawn, and the row is drawn anew, where it was, when it changes.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const P = require('../../media/chat.js');
 
 const PAGE = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(__dirname, '../../media/chat.css'), 'utf8');
@@ -23,13 +20,6 @@ const body = (name) => {
   assert.ok(m, name);
   return m[2];
 };
-
-test('the rows of one turn go together, and a row in no turn on its own', () => {
-  assert.equal(P.turnKey({ id: 'a', turn: 't1' }), P.turnKey({ id: 'b', turn: 't1' }));
-  assert.notEqual(P.turnKey({ id: 'a', turn: 't1' }), P.turnKey({ id: 'a', turn: 't2' }));
-  assert.notEqual(P.turnKey({ id: 'a', turn: null }), P.turnKey({ id: 'b', turn: null }));
-  assert.equal(P.turnKey({ id: 'a', turn: 0 }), P.turnKey({ id: 'b', turn: 0 }), 'a turn numbered 0 is a turn');
-});
 
 test('a row that throws while drawn breaks only its turn, and the update goes on', () => {
   const up = body('upsert');
@@ -41,11 +31,8 @@ test('a row that throws while drawn breaks only its turn, and the update goes on
     'drawing a reply, which leaves the links it was gathering');
 });
 
-test('the card says This turn couldn\'t render, and Try again draws the rows that threw where they were', () => {
+test('the broken row is hidden with its card in its place, and drawn anew where it was', () => {
   const broke = body('turnBroke');
-  assert.match(broke, /el\('button', 'error-act turn-broken-again', 'Try again'\)/);
-  assert.match(broke, /again\.addEventListener\('click', \(\) => retryTurn\(key\)\);/);
-  assert.match(broke, /card\.append\(el\('span', 'turn-broken-words', "This turn couldn't render"\), again\);/);
   assert.match(broke, /card\.setAttribute\('role', 'alert'\);/);
   assert.match(broke, /if \(item\) broken\.failed\.set\(item\.id, item\);\n\s*hideTurn\(key\);/);
   const hide = body('hideTurn');
@@ -61,21 +48,20 @@ test('the card says This turn couldn\'t render, and Try again draws the rows tha
   assert.match(redraw, /ordered\.splice\(index, 0, now\);/, 'at its place among the rows');
   assert.match(redraw, /place\.parent\.insertBefore\(now\.el, place\.next\);/, 'and on the page');
   assert.match(CSS, /\.turn-hidden \{\n\s*display: none !important;\n\}/);
-  assert.match(CSS, /\.turn-broken \{\n\s*display: flex;/);
 });
 
-test('on a Claude Code or OpenCode page only the row that threw is replaced, as the Claude Code panel replaces a part, until it changes', () => {
-  assert.match(PAGE, /const brokenKey = \(item\) => \(AGENT === 'Codex' \? P\.turnKey\(item\) : `row:\$\{item \? item\.id : ''\}`\);/,
-    'a Codex page keeps the whole turn, the others the row');
+test('on every page, a Codex page as well, only the row that threw is replaced, as the Claude Code panel replaces a part, until it changes', () => {
+  assert.match(PAGE, /const brokenKey = \(item\) => `row:\$\{item \? item\.id : ''\}`;/, 'the row, on a Codex page too');
   const broke = body('turnBroke');
   assert.match(broke, /const key = brokenKey\(item\);/);
-  assert.match(broke, /if \(AGENT === 'Codex'\) \{\n\s*const again = el\('button', 'error-act turn-broken-again', 'Try again'\);/, 'Try again on a Codex page only');
-  assert.match(broke, /card\.classList\.add\('part-broken'\);\n\s*card\.append\(icon\('error'\), el\('div', 'part-broken-head', 'Something went wrong'\), el\('div', 'part-broken-what', "Couldn't show this part\."\),\n\s*el\('div', 'part-broken-rule'\), el\('code', 'part-broken-why', `Error rendering content: \$\{\(err && err\.message\) \|\| 'Unknown'\}`\)\);/,
+  assert.match(broke, /const card = el\('div', 'turn-broken part-broken'\);[\s\S]*card\.append\(icon\('error'\), el\('div', 'part-broken-head', 'Something went wrong'\), el\('div', 'part-broken-what', "Couldn't show this part\."\),\n\s*el\('div', 'part-broken-rule'\), el\('code', 'part-broken-why', `Error rendering content: \$\{\(err && err\.message\) \|\| 'Unknown'\}`\)\);/,
     "the Claude Code panel's words, with the error");
+  assert.doesNotMatch(PAGE, /This turn couldn't render|turn-broken-again|turn-broken-words/, 'no card that takes a whole turn');
+  assert.doesNotMatch(broke, /AGENT/, 'the same card on every page');
   assert.match(body('hideTurn'), /const rows = ordered\.filter\(\(e\) => e\.item && brokenKey\(e\.item\) === key\);/);
   const up = body('upsert');
-  assert.match(up, /^\s*\/\*[\s\S]*?\*\/\n\s*if \(AGENT !== 'Codex' && brokenTurns\.has\(brokenKey\(item\)\)\) \{\n\s*brokenTurns\.get\(brokenKey\(item\)\)\.failed\.set\(item\.id, item\);\n\s*retryTurn\(brokenKey\(item\)\);\n\s*return;\n\s*\}/,
-    'a change to the row draws it anew, from what it is now');
+  assert.match(up, /^\s*\/\*[\s\S]*?\*\/\n\s*if \(brokenTurns\.has\(brokenKey\(item\)\)\) \{\n\s*brokenTurns\.get\(brokenKey\(item\)\)\.failed\.set\(item\.id, item\);\n\s*retryTurn\(brokenKey\(item\)\);\n\s*return;\n\s*\}/,
+    'a change to the row draws it anew, from what it is now, on every page');
   assert.match(CSS, /\.turn-broken\.part-broken \{\n\s*display: block;\n\s*margin: 1em;\n\s*padding: 0;\n\s*border: none;/);
   assert.match(CSS, /\.part-broken > \.codicon \{\n\s*font-size: 3em;\n\s*color: var\(--vscode-errorForeground\);/);
 });

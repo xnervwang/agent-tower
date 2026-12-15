@@ -6,8 +6,8 @@
 /*
  * What a Codex conversation's page shares with the other agents' pages, drawn as the Claude Code panel draws it
  * (src/ui/chat-panel.js, media/codex-chrome.js and .css), with what is Codex's own kept in it:
- *   the header       in a tab the header every page has there, Codex's More and Settings first among its buttons, its
- *                    Bookmarks hidden as a Codex conversation has none; a sub-agent's back button and name in it
+ *   the header       in a tab the header every page has there, Codex's More and Settings first among its buttons;
+ *                    a sub-agent's back button and name in it
  *   the toolbar      the same buttons in the same order as the other pages; the approval mode's button where their
  *                    mode is, drawn as it is: its icon and name, no fill, only its icon in a narrow row
  *   the empty page   the agent's mark, a line under it and the folder's latest conversations
@@ -171,14 +171,14 @@ const ids = (box) => box.children.filter((c) => c.nodeType === 1).map((c) => c.i
 
 /* ---- the header ---- */
 
-test("a Codex page in a tab has the header the other agents' pages have there, its Bookmarks hidden; in the sidebar it has none", () => {
+test("a Codex page in a tab has the header the other agents' pages have there, Bookmarks in it; in the sidebar it has none", () => {
   const head = (engine, opts) => (/<header id="pageHead">[\s\S]*?<\/header>/.exec(htmlOf(engine, opts)) || [''])[0];
   const codex = head('codex');
   assert.ok(codex, 'a header in a tab');
-  assert.equal(codex.replace(' hidden>', '>'), head('claude'), 'the same header, but for one button');
-  assert.match(codex, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks and your messages" aria-label="Bookmarks and your messages" hidden>/,
-    'Bookmarks hidden: a Codex conversation has no bookmarks');
-  assert.doesNotMatch(head('claude'), / hidden>/, 'the other pages show it');
+  assert.equal(codex, head('claude'), 'the same header');
+  assert.match(codex, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks and your messages" aria-label="Bookmarks and your messages">/,
+    'Bookmarks, as the Claude Code panel has it');
+  assert.doesNotMatch(codex, / hidden>/, 'every button shown');
   assert.equal(head('codex', { inSidebar: true }), '', 'in the sidebar the page draws Codex\'s own (codex-chrome.js)');
   assert.match(rule('body.cx-chrome #pageHead .head-btn[hidden]'), /display: none;/, 'a hidden button of the header stays hidden');
 });
@@ -254,14 +254,13 @@ test("the approval mode's button stands where the mode is, before its pill in th
   assert.equal(menu.style.left, `${220 - 160}px`, 'its right edge at the button\'s, as the mode\'s menu is at the row\'s right end');
 }));
 
-test("the approval mode's button is drawn as the mode's pill: its icon and name, no fill, only the icon in a narrow row", () => {
+test("the approval mode's button is drawn as the mode's pill: its icon and name, no fill, its name at any width as the other pages' mode keeps it", () => {
   const box = rule('.cx-mode');
   for (const decl of ['display: inline-flex;', 'gap: 4px;', 'height: 26px;', 'padding: 0 8px 0 4px;', 'background: transparent;', 'color: inherit;']) assert.ok(box.includes(decl), decl);
   assert.match(rule('.cx-mode .codicon'), /flex: none;\n\s*width: 16px;\n\s*height: 16px;/);
   assert.doesNotMatch(CSS, /\.cx-mode \.codicon[^{]*\{\n\s*display: none;/, 'the icon shows at any width');
-  const narrow = CSS.slice(CSS.indexOf('@container tools (max-width: 460px) {'));
-  assert.match(narrow, /^@container tools \(max-width: 460px\) \{\n\s*body\.cx-chrome #tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'where the mode\'s pill keeps only its icon');
-  assert.doesNotMatch(read('media', 'chat.css'), /body:not\(\[data-agent="Codex"\]\) #tools \.mode-pick select \{\n\s*max-width: 0;/, 'the other pages keep the mode\'s words');
+  assert.doesNotMatch(CSS, /\.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'its name at any width');
+  assert.doesNotMatch(read('media', 'chat.css'), /#tools \.mode-pick select \{\n\s*max-width: 0;/, 'as the other pages keep the mode\'s words');
   assert.doesNotMatch(CSS, /#tools #ring\.empty \{/, 'the ring shows before there is a context use, as on the other pages');
 });
 

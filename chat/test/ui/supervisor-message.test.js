@@ -213,7 +213,7 @@ test("a click on the badge opens the supervisor's conversation, and an error say
   } finally { lost.chat.dispose(); }
 });
 
-test("a message a supervisor passed on is drawn as the user's own, with small grey words under it whose name opens the supervisor", () => {
+test("a message a supervisor passed on is drawn in the user's own box, with small grey words under it whose name opens the supervisor", () => {
   const CSS = require('fs').readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   const PAGE = require('fs').readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   assert.doesNotMatch(CSS, /\.msg\.user\.supervisor \.user-box/, 'no box of its own: the user\'s');

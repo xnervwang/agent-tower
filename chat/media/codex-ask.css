@@ -66,6 +66,41 @@ body.cx-tl .question.q-async:has(> .cx-ask-text) > .q-self {
 #dock.cx-ask-open > .cx-where {
   display: none;
 }
+/* While the card is open the message box is one row, as Codex's composer folds then: "+", the box, Composer options
+   and the stop or send button; Composer options gives the box its other controls back (cx-ask-full) until the card
+   goes. What goes with the message keeps its own row above. */
+.cx-ask-more {
+  display: none;
+}
+body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #composer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+}
+body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #composer > #attachments {
+  flex: 0 0 100%;
+}
+body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #composer > .input-wrap,
+body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #composer > #input {
+  order: 1;
+  flex: 1 1 0;
+  min-width: 0;
+}
+body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #tools {
+  display: contents;
+}
+body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #tools > :not(#attach):not(.cx-ask-more):not(.send-group),
+body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #tools > .send-group > :not(#stop):not(#send) {
+  display: none !important;
+}
+body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #tools > .cx-ask-more {
+  display: inline-flex;
+  order: 2;
+}
+body[data-agent="Codex"] #dock.cx-ask-open:not(.cx-ask-full) #tools > .send-group {
+  order: 3;
+}
 .cx-ask-head {
   display: flex;
   align-items: center;

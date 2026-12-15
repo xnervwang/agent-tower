@@ -388,20 +388,19 @@ async function run(ctx) {
   await shot('host-05-alt-k', { features: ['alt+k'], part: '#workbench\\.parts\\.editor',
     expect: 'The chat tab is in front on the left with the message box holding "@notes.txt#1" (the caret may be in its blink-off phase); notes.txt is open on the right. Under the box a lit pill names the selection notes.txt:1, cut short with an ellipsis in a chat this narrow.' });
 
-  // 11g. Add to Conversation from the editor's and the Explorer's context menus.
+  // 11g. Add to Conversation from the Explorer's context menu; the editor's has none, as the Claude Code panel's Add to
+  // Chat is not there, and no Add to Codex Chat while the chat used last is not a Codex conversation's.
   await clearBox(f);
   await openFile(notes, { beside: false, keep: false });
   const editorArea = page.locator('.editor-group-container.active .monaco-editor .view-lines').first();
   await editorArea.click({ button: 'right' }).catch(() => {});
-  const item = page.locator('.monaco-menu .action-label', { hasText: 'Add to Conversation' }).first();
-  const inMenu = await item.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
-  if (inMenu) await shot('host-06-editor-menu', { features: ['add to conversation'], settle: 200,
-    expect: 'The context menu of the notes.txt editor is open; among its entries is "Add to Conversation".' });
-  if (inMenu) await item.click(); else await page.keyboard.press('Escape');
-  f = await chatPage();
-  const fromEditor = inMenu && f ? await until(() => f.evaluate(() => (/@notes\.txt\b/.test(document.getElementById('input').value) ? document.getElementById('input').value : null)), 15000) : null;
-  check(!!fromEditor, 'the editor\'s Add to Conversation puts @notes.txt in the box of the chat tab in front', { inMenu, box: f && await inputOf(f) });
-  await clearBox(f);
+  const editorMenu = page.locator('.monaco-menu .action-label');
+  const menuShown = await editorMenu.first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+  const editorItems = menuShown ? await editorMenu.allTextContents() : [];
+  if (menuShown) await shot('host-06-editor-menu', { features: ['add to conversation'], settle: 200,
+    expect: 'The context menu of the notes.txt editor is open; it has neither "Add to Conversation" nor "Add to Codex Chat": the chat used last is an OpenCode conversation.' });
+  await page.keyboard.press('Escape');
+  check(menuShown && !editorItems.some((t) => /Add to (Conversation|Codex Chat)/.test(t)), 'the editor\'s context menu has no Add to Conversation, as the Claude Code panel has no Add to Chat there, nor Add to Codex Chat for a conversation not Codex\'s', { menuShown, editorItems });
   await call('await vscode.commands.executeCommand("workbench.view.explorer"); return true;');
   const row = page.locator('.explorer-folders-view .monaco-list-row', { hasText: 'codeword.txt' }).first();
   const rowShown = await row.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
@@ -424,19 +423,29 @@ async function run(ctx) {
   await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeSidebar"); return true;').catch(() => {});
   await clearBox(f);
 
-  // 11g2. Add File to Conversation from a file tab's context menu: the whole file, as Codex's Add File to Codex Chat.
+  // 11g2. A file tab's context menu has Add File to Codex Chat only while the chat used last is a Codex conversation's;
+  // the command, and the editor's Add to Codex Chat with nothing selected, still add to the chat in front.
   await openFile(notes, { beside: false, keep: false });
   const fileTab = page.locator('.tabs-container .tab', { hasText: 'notes.txt' }).first();
   const tabShown = await fileTab.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
   if (tabShown) await fileTab.click({ button: 'right' });
-  const item3 = page.locator('.monaco-menu .action-label', { hasText: 'Add File to Conversation' }).first();
-  const inMenu3 = tabShown && await item3.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
-  if (inMenu3) await shot('host-07b-tab-menu', { features: ['add file to conversation'], settle: 200,
-    expect: 'The notes.txt editor tab is right-clicked; its context menu lists "Add File to Conversation".' });
-  if (inMenu3) await viaUi('agentTower.chat.addFileToConversation', () => item3.click()); else await page.keyboard.press('Escape');
+  const tabMenu = page.locator('.monaco-menu .action-label');
+  const tabMenuShown = tabShown && await tabMenu.first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+  const tabItems = tabMenuShown ? await tabMenu.allTextContents() : [];
+  if (tabMenuShown) await shot('host-07b-tab-menu', { features: ['add file to conversation'], settle: 200,
+    expect: 'The notes.txt editor tab is right-clicked; its context menu has no "Add File to Codex Chat": the chat used last is an OpenCode conversation.' });
+  await page.keyboard.press('Escape');
+  check(tabMenuShown && !tabItems.some((t) => /Add File to (Codex Chat|Conversation)/.test(t)), 'a file tab\'s context menu has no Add File to Codex Chat while the chat used last is not a Codex conversation\'s', { tabShown, tabItems });
+  await call('await vscode.commands.executeCommand("agentTower.chat.addFileToConversation", vscode.Uri.file(arg)); return true;', notes);
   f = await chatPage();
-  const fromTab = inMenu3 && f ? await until(() => f.evaluate(() => (/@notes\.txt\b/.test(document.getElementById('input').value) ? true : null)), 15000) : null;
-  check(!!fromTab, 'a file tab\'s Add File to Conversation puts @notes.txt in the box of the chat tab in front', { tabShown, inMenu3, box: f && await inputOf(f) });
+  const fromTab = f ? await until(() => f.evaluate(() => (/@notes\.txt\b/.test(document.getElementById('input').value) ? true : null)), 15000) : null;
+  check(!!fromTab, 'Add File to Codex Chat puts @notes.txt in the box of the chat tab in front', { box: f && await inputOf(f) });
+  await clearBox(f);
+  await openFile(notes, { beside: false, keep: false, sel: [0, 2, 0, 2] });
+  await call('await vscode.commands.executeCommand("agentTower.chat.addToCodexChat"); return true;');
+  f = await chatPage();
+  const cursorLine = f ? await until(() => f.evaluate(() => (/@notes\.txt#1\b/.test(document.getElementById('input').value) ? true : null)), 15000) : null;
+  check(!!cursorLine, 'Add to Codex Chat with nothing selected puts the cursor\'s line, @notes.txt#1, in the box', { box: f && await inputOf(f) });
   await clearBox(f);
 
   // 11h. Fix with Agent Tower among the quick fixes of a JSON error: a draft after the text already in the box.

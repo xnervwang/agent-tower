@@ -225,7 +225,13 @@ function create() {
       if (!groups[0].tabs.includes(groups[0].activeTab)) groups[0].activeTab = groups[0].tabs[0];
       tabsChanged.fire({ opened: [], closed: gone, changed: [] });
     },
-    chatTab(sessionId) { return { label: 'chat', input: new TabInputCustom(Uri.from({ scheme: 'agenttowerchat-session', path: `/${sessionId}` }), 'agentTower.chat.chat') }; },
+    /* A chat tab of conversation `sessionId`. Its resource is `uri` when given: the one its page was opened and
+       resolved with, as VS Code keeps it on the tab. A tab in front whose resource no page of this extension host was
+       resolved with is taken for one left behind by an extension host that stopped, and is closed and opened again a
+       moment later (src/host/orphan-tabs.js). */
+    chatTab(sessionId, uri = null) {
+      return { label: 'chat', input: new TabInputCustom(uri || Uri.from({ scheme: 'agenttowerchat-session', path: `/${sessionId}` }), 'agentTower.chat.chat') };
+    },
     fileTab(p) { return { label: path.basename(p), input: new TabInputText(Uri.file(p)) }; },
     /* The user trusts the workspace. */
     grantTrust() {

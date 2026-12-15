@@ -73,11 +73,11 @@ test("a code block's Wrap button says what a click does, pressed or not", () => 
   assert.notEqual(X.codeWrapTitle(false), X.codeWrapTitle(true));
 });
 
-test("each of a Codex page's code blocks gets a Wrap button left of its copy button, and keeps it pressed when the reply is drawn again", () => {
+test("each of a Codex page's code blocks gets a Wrap button left of its copy button, pressed, and keeps it let go when the reply is drawn again", () => {
   const draw = fn('renderMarkdown');
-  assert.match(draw, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, wrappedBlocks\.has\(block\+\+\)\);/, 'the other pages have the copy button alone');
-  assert.ok(draw.indexOf('wrappedCodeBlocks(target)') < draw.indexOf('target.innerHTML ='), 'the pressed blocks are read before the reply is drawn again');
-  assert.ok(draw.indexOf('addWrapButton(wrap, wrappedBlocks.has(block++))') < draw.indexOf("el('button', 'copy')"), 'ahead of the copy button, so the focus reaches it first');
+  assert.match(draw, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/, 'the other pages have the copy button alone');
+  assert.ok(draw.indexOf('unwrappedCodeBlocks(target)') < draw.indexOf('target.innerHTML ='), 'the blocks let go are read before the reply is drawn again');
+  assert.ok(draw.indexOf('addWrapButton(wrap, !unwrappedBlocks.has(block++))') < draw.indexOf("el('button', 'copy')"), 'ahead of the copy button, so the focus reaches it first');
   const add = fn('addWrapButton');
   assert.match(add, /el\('button', 'wrap-code'\)/);
   assert.match(add, /icon\('word-wrap'\)/, "the codicon VS Code's own Word Wrap uses");
@@ -131,9 +131,9 @@ test('a reply gets no Fork from here while a turn runs, or where its agent canno
   assert.equal(X.replyForks(null, { idle: true, before: true, whole: true }).size, 0);
 });
 
-test("a Codex reply's button sits after Copy and …, and a click forks the whole conversation or before the next message", () => {
+test("a Codex reply's button sits after Copy, Bookmark and …, and a click forks the whole conversation or before the next message", () => {
   const acts = fn('replyActions');
-  assert.match(acts, /host\.acts\.append\(host\.moreBtn\);\n {8}addBranchButton\(host\);\n {6}\} else \{/, 'on a Codex page only');
+  assert.match(acts, /if \(AGENT === 'Codex'\) \{\n {8}host\.moreBtn = [^\n]*\n(?: {8}[^\n]*\n)*? {8}host\.acts\.append\(host\.moreBtn\);\n {8}addBranchButton\(host\);\n {6}\}\n/, 'on a Codex page only');
   assert.equal((acts.match(/addBranchButton\(host\)/g) || []).length, 1, "a Claude Code or OpenCode reply has no fork button: those pages fork from your messages, as the Claude Code panel does");
   const add = fn('addBranchButton');
   assert.match(add, /actButton\('reply-branch', 'repo-forked', X\.BRANCH_TITLE\)/, 'the icon of Fork from here on your messages');
@@ -252,7 +252,7 @@ test('on Codex\'s page a code block keeps its Wrap button, Codex\'s own, which s
   assert.equal(X.codeWrapTitle(true, true), 'Disable word wrap');
   assert.equal(X.codeLangName.length, 1, 'no name of Codex\'s own for a language');
   const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, wrappedBlocks\.has\(block\+\+\)\);/, 'the Wrap button on a Codex page only');
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/, 'the Wrap button on a Codex page only');
   assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', code \? code\.textContent : ''\);\n\s+if \(langName\) wrap\.appendChild\(el\('span', 'code-lang', langName\)\);/,
     'the head named as the Claude Code panel\'s new look names it, a Codex page\'s too');
 });

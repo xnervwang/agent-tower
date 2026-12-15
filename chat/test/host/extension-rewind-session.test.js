@@ -48,7 +48,9 @@ const context = {
   globalState: { get: (k, d) => (memo.has(k) ? memo.get(k) : d), update: async (k, v) => { memo.set(k, v); } },
   extension: { packageJSON: { version: '0.0.1' } },
 };
-const until = async (f, ms = 5000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 20)); } };
+/* Polls f until it gives a truthy value, or gives its last value after `ms`: each condition is one the conversation
+   reaches on its own, and the bound only ends a run that hangs. */
+const until = async (f, ms = 60000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 20)); } };
 const DB = path.join(HOME, 'fake-backend.json');
 const readDb = () => JSON.parse(fs.readFileSync(DB, 'utf8'));
 
@@ -74,9 +76,11 @@ test('Rewind session to here asks nothing, goes on in a copy from before the mes
   };
   for (const text of ['Say: first', 'Say: second']) {
     const before = users().length;
+    const replied = api.test.snapshot(id).lastReplyAt || 0;
     panel.fromPage({ type: 'send', text });
-    await until(() => users().length > before && api.test.snapshot(id).status === 'idle');
-    await until(() => readDb().sessions[id].events.some((e) => e.type === 'userMessage' && e.text === text));
+    assert.ok(await until(() => { const s = api.test.snapshot(id); return users().length > before && s.activity === 'stopped' && (s.lastReplyAt || 0) > replied; }),
+      `the page has "${text}" and its turn ended with a reply`);
+    assert.ok(await until(() => readDb().sessions[id].events.some((e) => e.type === 'userMessage' && e.text === text)), `OpenCode keeps "${text}"`);
   }
   const file = path.join(api.test.snapshot(id).cwd, 'kept.txt');
   const db = readDb();
@@ -87,20 +91,20 @@ test('Rewind session to here asks nothing, goes on in a copy from before the mes
   const asked = control.state.said.length;
 
   panel.fromPage({ type: 'rewind', itemId: second.id, mode: 'conversation' });
-  await until(() => opened.length > 1);
+  assert.ok(await until(() => opened.length > 1), 'the copy opens in a tab');
   assert.strictEqual(control.state.said.length, asked, 'no box asks first');
   const copy = idOf(opened[1]);
   assert.notStrictEqual(copy, id);
   assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), readDb().sessions[copy].events.filter((e) => e.type === 'userMessage').map((e) => e.text),
     readDb().sessions[id].events.filter((e) => e.type === 'userMessage').map((e) => e.text)], ['new\n', ['Say: first'], ['Say: first', 'Say: second']],
   'the files stay, the copy has the messages before the one rewound to, and the conversation it left keeps all of its own');
-  await until(() => core.archived.length > 0);
+  assert.ok(await until(() => core.archived.length > 0), 'Agent Tower is asked to archive the one it left');
   assert.deepStrictEqual(core.archived.map(([, ids]) => ids), [[id]], 'the conversation it left is archived');
 
   const next = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${copy}` })), next);
   next.fromPage({ type: 'ready' });
-  await until(() => next.webview.posted.some((m) => m.type === 'compose' || m.type === 'draft'));
+  assert.ok(await until(() => next.webview.posted.some((m) => m.type === 'compose' || m.type === 'draft')), "the copy's page is given its box");
   const box = next.webview.posted.find((m) => m.type === 'compose' || m.type === 'draft');
   assert.strictEqual((box.draft !== undefined ? box.draft : box.text), 'Say: second', 'the message is back in the copy\'s box');
   extension.deactivate();

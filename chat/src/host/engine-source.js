@@ -334,6 +334,9 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
   if (row.worktree) out.worktree = String(row.worktree).slice(0, 100);
   /* The agent's own unread mark, which only the agent clears (noteSeen). */
   if (row.unseen === true) out.unseen = true;
+  /* Its engine still runs it, as the conversation host does after its tab closed (src/engines/contract.js listSessions):
+     the list does not count it closed. */
+  if (row.live === true) out.live = true;
   /* The engine's lines for the hover, such as what still runs after the turn, as the list takes them. */
   const hover = (Array.isArray(row.hover) ? row.hover : []).filter((l) => typeof l === 'string' && l.trim()).slice(0, 6).map((l) => l.slice(0, 200));
   if (hover.length) out.hover = hover;

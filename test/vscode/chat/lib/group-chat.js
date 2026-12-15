@@ -98,7 +98,9 @@ function readPage() {
     if (r.matches('.msg.user')) {
       const box = r.querySelector('.user-box'), by = r.querySelector('.relay-by');
       return { kind: r.classList.contains('supervisor') ? 'relayed' : 'user', words: text(r.querySelector('.bubble')), by: text(by),
-        likeOwn: !!own && style(box).backgroundColor === style(own).backgroundColor && style(box).borderLeftColor === style(own).borderLeftColor,
+        likeOwn: !!own && style(box).backgroundColor === style(own).backgroundColor,
+        /* Claude Code Plus's purple for a supervisor's message: the light one in a light theme, the other in any other. */
+        purpleBar: style(box).borderLeftColor === (document.body.classList.contains('vscode-light') ? 'rgb(124, 58, 237)' : 'rgb(192, 132, 252)'),
         purple: r.querySelectorAll('.sup-own').length };
     }
     if (r.matches('.sys-line')) {
@@ -139,8 +141,8 @@ async function run(t) {
   check(kinds(r) === 'user agent relayed agent member agent member agent program agent',
     'the user\'s message, the relayed one, two members\' messages and a line of the program\'s, each answered', r.rows.map((x) => `${x.kind}: ${x.words}`));
   const [, , rel, , docs, , night, , notice] = r.rows;
-  check(rel.likeOwn && rel.by === 'Relayed by Fleet lead' && rel.purple === 1 && !/Sent by the supervisor/.test(rel.words),
-    "the relayed message is drawn as the user's own, the supervisor's sentence on its purple patch, and Relayed by Fleet lead under it", rel);
+  check(rel.likeOwn && rel.purpleBar && rel.by === 'Relayed by Fleet lead' && rel.purple === 1 && !/Sent by the supervisor/.test(rel.words),
+    "the relayed message is drawn in the user's own box with the supervisor's purple bar, the supervisor's sentence on its purple patch, and Relayed by Fleet lead under it", rel);
   check(docs.name === 'Docs pass' && docs.mark === 'D' && docs.tag === '' && docs.link && docs.time && docs.above && docs.round && docs.narrow
     && docs.words === 'The docs build passes with the new flag.', "Docs pass's message: a round D, its name and time over a grey bubble as wide as its words", docs);
   check(night.name === 'Night desk' && night.mark === 'N' && night.tag === 'handoff' && night.words === 'The release branch needs your sign-off before 6 pm.',
@@ -149,7 +151,7 @@ async function run(t) {
     "the supervisor's notice is a small line in the middle of the log, with no dot, folded", notice);
   await top();
   await picture('gc1-group-opencode', { features: ['group chat', 'message from another conversation', 'supervisor message'],
-    expect: 'A chat tab drawn like a group chat. From the top: the user\'s "Fix the flaky test in the parser." in the user\'s blue box, its reply "On it." as plain text; a second blue box just like it holding "Hold the merge until the nightly run is green." and, on a purple patch, "Then post the count of passing tests. (the supervisor\'s arrangement)", with small grey "Relayed by Fleet lead" right under it, the name in the link colour, and the reply "Holding the merge."; then a message from Docs pass: a small round grey mark with "D" at the left, beside it "Docs pass" in bold link colour and a small grey time, and under them "The docs build passes with the new flag." in a faint grey bubble with rounded corners that ends after its words; its reply; then the same for Night desk, an "N" mark, "Night desk" with "handoff" in grey after it and "The release branch needs your sign-off before 6 pm."; its reply; then, centred across the log in small grey words with no dot at its left, "Supervisor notice from Agent Tower: "Fix the parser" (ses_1) finished its turn. …", and the last reply. No line starting "Sent by the supervisor", "Message from \\"" or "Handoff from".' });
+    expect: 'A chat tab drawn like a group chat. From the top: the user\'s "Fix the flaky test in the parser." in the user\'s blue box, its reply "On it." as plain text; a second box with the same blue fill but a purple bar down its left edge, holding "Hold the merge until the nightly run is green." and, on a purple patch, "Then post the count of passing tests. (the supervisor\'s arrangement)", with small grey "Relayed by Fleet lead" right under it, the name in the link colour, and the reply "Holding the merge."; then a message from Docs pass: a small round grey mark with "D" at the left, beside it "Docs pass" in bold link colour and a small grey time, and under them "The docs build passes with the new flag." in a faint grey bubble with rounded corners that ends after its words; its reply; then the same for Night desk, an "N" mark, "Night desk" with "handoff" in grey after it and "The release branch needs your sign-off before 6 pm."; its reply; then, centred across the log in small grey words with no dot at its left, "Supervisor notice from Agent Tower: "Fix the parser" (ses_1) finished its turn. …", and the last reply. No line starting "Sent by the supervisor", "Message from \\"" or "Handoff from".' });
   await chat.evaluate(() => { const l = [...document.querySelectorAll('#log .sys-line')].pop(); if (l) l.querySelector('summary').click(); });
   const opened = await until(async () => { const x = await chat.evaluate(readPage); const n = x.rows.find((y) => y.kind === 'program'); return n && n.open && n.raw ? n : null; }, 5000);
   check(!!opened && opened.raw === SUP_NOTICE, 'a click on the line opens the notice as it came, under it', opened);

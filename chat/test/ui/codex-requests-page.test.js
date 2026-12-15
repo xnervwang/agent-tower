@@ -130,3 +130,24 @@ test('a Claude Code or OpenCode turn that ends in error is told in the log alone
     } finally { chat.dispose(); }
   }
 });
+
+test('a Codex turn that ends in error is told in the log alone, as the Claude Code panel tells it, with no notification', async () => {
+  const conv = createFakeConversation({ turns: [] });
+  conv.engine = 'codex';
+  const end = { type: 'turnEnd', turnId: 'turn-1', reason: 'error', at: 2, error: { message: 'stream disconnected before completion: error sending request' } };
+  let sent = null;
+  const gone = new Promise((r) => { sent = r; });
+  conv.send = async () => { conv.emit({ type: 'turnStart', turnId: 'turn-1', at: 1 }); conv.emit(end); sent(); return end; };
+  const { vscode, panel, chat } = panelFor(conv);
+  /* Every promise the panel chains on the send has run once the next turn of the event loop comes. */
+  const drained = () => new Promise((r) => setImmediate(r));
+  try {
+    panel.fromPage({ type: 'ready' });
+    await drained();
+    panel.fromPage({ type: 'send', text: 'hello' });
+    await gone;
+    await drained();
+    assert.ok(chat.state.items.some((it) => it.kind === 'notice' && it.turnError && /stream disconnected/.test(it.text)), 'the log has the error');
+    assert.deepEqual(vscode.rec.errors, [], 'and no notification says it again');
+  } finally { chat.dispose(); }
+});

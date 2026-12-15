@@ -1300,7 +1300,7 @@
         x.title = 'Dismiss';
         x.setAttribute('aria-label', 'Dismiss safety banner');
         x.append(icon('close'));
-        x.addEventListener('click', () => { stopsDismissed.add(b.item.id); paintTimeline(); deps.input.focus(); });
+        x.addEventListener('click', () => { stopsDismissed.add(b.item.id); repaint(); deps.input.focus(); });
         acts.append(x);
       }
       box.append(icon(how.icon), text, acts);
@@ -1332,7 +1332,7 @@
       r.deniedWords = el('span', '');
       r.denied.append(icon('circle-slash'), r.deniedWords);
       r.el.append(r.label, r.chev, r.denied);
-      const toggle = () => { opened.set(turn, !r.open); paintTimeline(); };
+      const toggle = () => { opened.set(turn, !r.open); repaint(); };
       r.el.addEventListener('click', toggle);
       r.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
       return r;
@@ -1379,12 +1379,18 @@
     }
     /* Each second while a turn runs: the time on its fold, and the folds again once the conversation is idle. */
     function tickTimeline() {
-      if (busyWas !== null && busyNow() !== busyWas) { paintTimeline(); return; }
+      if (busyWas !== null && busyNow() !== busyWas) { repaint(); return; }
       for (const r of foldOf.values()) if (r.running) paintFold(r);
     }
 
     /* What the log's rows say beyond each row: the stop banner, with its row folded away meanwhile, and the folds of
        automatic review, unless the page folds each turn's whole work (deps.ownFolds), automatic review's rows with it. */
+    /* A repaint of its own (a click, the turn starting or ending), after which the page draws its line again over the
+       row the stop banner puts away. */
+    function repaint() {
+      paintTimeline();
+      if (typeof deps.lines === 'function') deps.lines();
+    }
     function paintTimeline() {
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
       const b = stopBanner(entries.map((e) => e && e.item), stopsDismissed);

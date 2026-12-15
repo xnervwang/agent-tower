@@ -565,7 +565,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (running) return running;
     running = queued(pass)
       .catch((err) => { say(msgOf(err)); return null; })
-      .finally(() => { running = null; note(); offer({ modal: takeFresh() }); if (started) watchConfig(); });
+      .finally(() => { running = null; passEnd = configStat(); note(); offer({ modal: takeFresh() }); if (started) watchConfig(); });
     return running;
   }
 
@@ -758,15 +758,23 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     soon = setTimeout(async () => { soon = null; if (running) await running.catch(() => null); if (!disposed) sync(); }, soonMs);
     if (soon.unref) soon.unref();
   };
-  /* Codex's config.toml, where it records the copies it loads; watched once Codex has said where it keeps it. */
+  /* Codex's config.toml, where it records the copies it loads; watched once Codex has said where it keeps it. The
+     watch reports changes against the file as it is at its own first look, which is made a moment after the call and
+     later still on a busy machine, so a change between the end of the pass and that look would wait for the ten-minute
+     pass. One look a watch interval later compares the file with the end of the pass (passEnd) itself. */
   let watched = '';
+  let passEnd = null;
   const onConfig = (cur, prev) => { if (cur.mtimeMs !== prev.mtimeMs || cur.size !== prev.size) passSoon(); };
   const watchConfig = () => {
     const f = codexHome ? path.join(codexHome, 'config.toml') : '';
     if (f === watched || disposed) return;
     if (watched) fs.unwatchFile(watched, onConfig);
     watched = f;
-    if (f) fs.watchFile(f, { interval: watchMs, persistent: false }, onConfig);
+    if (!f) return;
+    fs.watchFile(f, { interval: watchMs, persistent: false }, onConfig);
+    const seen = passEnd;
+    const check = setTimeout(() => { if (!disposed && seen !== null && configStat() !== seen) passSoon(); }, watchMs);
+    if (check.unref) check.unref();
   };
 
   async function start() {
