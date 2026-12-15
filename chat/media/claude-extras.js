@@ -1008,7 +1008,10 @@
 
   /*
    * deps: api (postMessage), el(tag, cls, text), icon(name), tools (the row of the message box's buttons), spacer (its
-   * spacer), dock, form, modelBtn, now() (the host's time), mode() (the permission mode chosen now), openLink(url).
+   * spacer), dock, form, modelBtn, now() (the host's time), mode() (the permission mode chosen now), openLink(url), and
+   * what the page opens for the commands that stand in for Claude Code's own without a dialog of this part's:
+   * openTasks() the map of the session's background work (/tasks), openModels(page) the model menu, at its efforts with
+   * page 'effort' (/model, /effort), and openContext() the box of what fills the context window (/context).
    */
   function create(deps) {
     const { el, icon, api } = deps;
@@ -2838,6 +2841,8 @@
       paintDialog();
     }
 
+    /* The kinds the host opens that are the page's own boxes, not a dialog of this part's, by the hook that opens each. */
+    const OPENERS = Object.freeze({ tasks: 'openTasks', model: 'openModels', context: 'openContext' });
     const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone']);
     post({ type: 'claudeReady' });
     return {
@@ -2857,7 +2862,12 @@
           auto = m.auto && typeof m.auto === 'object' ? m.auto : null;
           if (m.answered === true) answering = false;
           paintOffer();
-        } else if (m.type === 'claudeOpenDialog') openDialog(String(m.kind || ''), typeof m.page === 'string' ? m.page : '');
+        } else if (m.type === 'claudeOpenDialog') {
+          const kind = String(m.kind || '');
+          const page = typeof m.page === 'string' ? m.page : '';
+          const opener = OPENERS[kind];
+          if (opener) { if (typeof deps[opener] === 'function') deps[opener](page); } else openDialog(kind, page);
+        }
         else if (m.type === 'claudeDialog') onDialogData(m);
         else if (m.type === 'claudeOpDone') changed(m);
       },

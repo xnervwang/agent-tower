@@ -1495,7 +1495,16 @@
     dock, form, input, modelBtn: modelSel, now: () => hostNow(), mode: () => (optionSels.mode ? optionSels.mode.value : ''),
     openLink: (href) => api.postMessage({ type: 'openLink', href }), notice: (text) => showNote(text),
     userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at })),
-    rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }) }) : null;
+    rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }),
+    /* /tasks, /model and /effort, and /context, as the Claude Code panel opens them. */
+    openTasks: () => { if (bgEl.hidden) showNote(NO_TASKS); else bgEl.open = true; },
+    openModels: (page) => {
+      if (modelSel.hidden || modelSel.disabled) return;
+      if (modelMenu.hidden) openModels();
+      const step = page === 'effort' && !effortBox.hidden ? effortBox.querySelector('.effort-step.current') || effortBox.querySelector('button') : null;
+      if (step) step.focus();
+    },
+    openContext: () => { if (head) openCtxBox(true); } }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -5958,6 +5967,8 @@
   const MAP_TICK_MS = 1000;
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
+  /* What /tasks says while the map has nothing to show. */
+  const NO_TASKS = 'Nothing is running in the background in this session.';
   const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec' };
   /* The kinds of a Claude Code conversation's background tasks (the map's `taskKind`, a shell when it gives none). */
   const TASK_WORDS = { shell: 'shell', monitor: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' };
