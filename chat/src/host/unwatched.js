@@ -103,9 +103,12 @@ function noticeLine(c, { seesDetached = true, platform = process.platform } = {}
 const HEAD = `Supervisor notice from ${brand.displayName}, not a message from the user. Conversations you manage changed:\n`;
 const ASK = '\nFor each of these: if a command can tell when the wait is over, ask the conversation to start one background command'
   + ' that exits then. If none can, ask it to check once now. If the row waits for a person to act, leave it.';
+/* As the core's notices end (src/supervisors/table.js noticeText): a Claude Code supervisor peeks with steward-peek.py
+   and may answer [[quiet]]; a Codex or OpenCode one has its supervise_peek tool. */
 const TAIL = ASK + '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the'
   + ' user, reply with exactly [[quiet]] or a single dash.';
-const noticeText = (lines) => HEAD + lines.join('\n') + TAIL;
+const TOOLS_TAIL = ASK + '\nRead one with supervise_peek only if you need its latest reply. If none of it needs the user, reply with a single dash.';
+const noticeText = (lines, tools = false) => HEAD + lines.join('\n') + (tools ? TOOLS_TAIL : TAIL);
 
 /* When the conversation last had a message or a reply, from its snapshot `s`. The window's own lastActiveAt starts when the
    conversation opens here, so it stands in only when neither is known. */
@@ -220,12 +223,13 @@ function createUnwatched(deps) {
     for (const [leadKey, { lead, items }] of byLead) {
       const lines = [];
       const taken = [];
+      const tools = lead.sourceId !== 'claude-code';
       for (const it of items) {
-        if (lines.length && noticeText(lines.concat(it.line)).length > MAX_TEXT) break;
+        if (lines.length && noticeText(lines.concat(it.line), tools).length > MAX_TEXT) break;
         lines.push(it.line);
         taken.push(it);
       }
-      const text = noticeText(lines);
+      const text = noticeText(lines, tools);
       let outcome = 'notReceived';
       let reason = '';
       if (!core || typeof core.deliver !== 'function') reason = 'Agent Tower cannot send messages in this window';
