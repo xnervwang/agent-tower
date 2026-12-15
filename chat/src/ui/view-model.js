@@ -877,13 +877,18 @@ function askCall(s, ev, at, settled) {
   return { s: { ...r.s, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [toolId]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id] } }, id: r.id };
 }
 /* Question `itemId` settled at `at`: the call askCall made for it ends there, done when it was answered (`accepted`),
-   else failed, as a Claude Code question's call ends with its result, and the question's row runs to that time. */
+   else failed, as a Claude Code question's call ends with its result, and the question's row runs to that time. Codex
+   gives the question and its settling no time of their own, so a page drawn again from the events kept (the window's
+   history, src/host/history.js historyFor) gives both the time of the event before them: a settling no later than the
+   question says nothing of when it was answered, and the row is left without an end. */
 function endAskCall(s, itemId, accepted, at) {
   const q = s.items[indexOf(itemId)];
   const callId = s.engine === 'codex' && q && q.toolId ? toolItemOf(s, q.toolId) : null;
   const call = callId ? s.items[indexOf(callId)] : null;
   if (!call || call.name !== ASK_CALL || call.questionItem !== itemId || call.state !== 'running') return s;
-  return replace(replace(s, callId, { state: accepted ? 'done' : 'error', doneAt: at }), itemId, { doneAt: at });
+  const end = Number(at) > Number(q.at) ? at : null;
+  s = replace(s, callId, { state: accepted ? 'done' : 'error', doneAt: end });
+  return end ? replace(s, itemId, { doneAt: end }) : s;
 }
 
 function settle(s) {

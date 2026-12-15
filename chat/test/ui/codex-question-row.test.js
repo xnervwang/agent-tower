@@ -9,8 +9,9 @@
  * ringed dot (media/chat.js P.questionAsking); once it is answered, dismissed or its turn stopped, that call ends and the
  * question's own row takes its place, with the call's start and end and its figures. Codex gives such a question as a
  * request only, with no call of its own, so the page's model (src/ui/view-model.js) makes the call; a replayed question
- * comes settled and gets its call settled too. The question card itself is unchanged, and so are the other pages and
- * Codex's other requests.
+ * comes settled and gets its call settled too, and a page drawn again from the events the window kept, which time Codex's
+ * untimed request and its settling alike, leaves the row without an end. The question card itself is unchanged, and so
+ * are the other pages and Codex's other requests.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const P = require('../../media/chat.js');
+const { historyFor } = require('../../src/host/history.js');
 
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 const SCHEMA = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: 'Which date format should the report use?',
@@ -105,6 +107,23 @@ test('a replayed question, which comes settled with its answer, has its call set
   assert.match(call.callFigures, /gpt-5\.5 high/, "the answered row's figures");
   assert.equal(q.doneAt, undefined, 'a replay does not say when it was answered');
   assert.equal(call.doneAt, null, 'nor when its call ended');
+});
+
+test("Codex's request and its settling come untimed: timed as they reach the page, the row runs to the answer; drawn again from the events kept, it has no end", () => {
+  const untimed = { ...codexAsk };
+  delete untimed.at;
+  const settledUntimed = { type: 'questionSettled', requestId: 'r1', action: 'accept', answer: { date_format: 'ISO 8601' } };
+  let live = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  for (const ev of codexStart) live = vm.reduce(live, ev);
+  live = vm.reduce(live, untimed, 2000);
+  live = vm.reduce(live, settledUntimed, 9000);
+  assert.deepEqual([questionOf(live).at, questionOf(live).doneAt, callOf(live).doneAt], [2000, 9000, 9000], 'each at the time the page got it');
+  const kept = historyFor([...codexStart, untimed, settledUntimed]).events;
+  const again = run('codex', kept);
+  assert.equal(questionOf(again).at, 1000, 'the time of the event before it');
+  assert.equal(questionOf(again).doneAt, undefined, 'no end at its own start');
+  assert.equal(callOf(again).state, 'done');
+  assert.equal(callOf(again).doneAt, null);
 });
 
 test("Codex's other requests and the other pages are left as they are", () => {
