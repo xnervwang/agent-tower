@@ -172,3 +172,10 @@ test('a Codex conversation\'s page asks its rewind question itself, with its lis
     assert.equal(await asked, 'Conversation only');
   } finally { chat.dispose(); }
 });
+
+test('once the code alone went back, its line takes the log to its end, as the Claude Code panel\'s new look does; a fork does not', () => {
+  const answer = /function answerPageAsk\(pick\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(answer, /if \(\(title === 'Rewind code' && pick === 'Rewind'\) \|\| \(title === 'Rewind' && pick === 'Code only'\)\) codeRewindAt = Date\.now\(\);/,
+    'Rewind code to here and Code only, not Fork and rewind nor Code and conversation');
+  assert.match(PAGE, /if \(rewound\) \{\n\s*if \(codeRewindAt && Date\.now\(\) - codeRewindAt < 60000\) \{ codeRewindAt = 0; stick = true; scheduleEnd\(\); \}/, 'the line it brings, once');
+});

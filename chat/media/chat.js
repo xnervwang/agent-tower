@@ -3447,6 +3447,7 @@
         entry.lineWords = said;
         const skipped = /^Code rewind completed/.exec(said);
         if (rewound) {
+          if (codeRewindAt && Date.now() - codeRewindAt < 60000) { codeRewindAt = 0; stick = true; scheduleEnd(); }
           const words = entry.lineBody;
           words.classList.add('cr-words');
           if (skipped) words.replaceChildren(el('b', null, skipped[0]), ...spans(said.slice(skipped[0].length)));
@@ -5903,10 +5904,15 @@
      added in green, the files listed, the warning in a block of its own) and its answers numbered, then Cancel. Keys 1
      to 9 pick one, Enter the first, Esc cancels. A second question takes the place of the first, which is cancelled. */
   let pageAsk = null;
+  /* When the user last confirmed a rewind of the code alone (Rewind code to here, or Code only), whose line, once the
+     code went back, takes the log to its end, as the Claude Code panel's new look does; 0 for none. */
+  let codeRewindAt = 0;
   function answerPageAsk(pick) {
     if (!pageAsk) return;
     const { id, box } = pageAsk;
     pageAsk = null;
+    const title = box.getAttribute('aria-label') || '';
+    if ((title === 'Rewind code' && pick === 'Rewind') || (title === 'Rewind' && pick === 'Code only')) codeRewindAt = Date.now();
     box.remove();
     api.postMessage({ type: 'askAnswer', id, pick });
     input.focus();
