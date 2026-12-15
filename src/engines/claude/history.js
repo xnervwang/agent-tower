@@ -93,7 +93,7 @@ const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, synthet
 const { patchOf } = require('./edit-patch');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
-const { imageAttachmentsOf, withoutNamedFiles } = require('./attachments');
+const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles } = require('./attachments');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -171,8 +171,14 @@ function imagesOf(rec) {
   return imageAttachmentsOf(contentOf(rec));
 }
 
-/* Whether a typed record starts a turn: it shows text or an image. */
-const startsTurn = (rec) => !!shownText(userText(contentOf(rec))).trim() || imagesOf(rec).length > 0;
+/* The PDFs and text files of a user record, as the message showed them while it ran (attachments.js
+   documentAttachmentsOf()): named by their titles, with their media types and sizes. */
+function documentsOf(rec) {
+  return documentAttachmentsOf(contentOf(rec));
+}
+
+/* Whether a typed record starts a turn: it shows text, an image or a document. */
+const startsTurn = (rec) => !!shownText(userText(contentOf(rec))).trim() || imagesOf(rec).length > 0 || documentsOf(rec).length > 0;
 const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-message', 'subagent-report', 'scheduled', 'event']);
 /* What a message the program took up while a turn ran is replayed for: another conversation's or a subagent's words. */
 const SPOKEN = new Set(['peer', 'subagent-message', 'subagent-report']);
@@ -192,16 +198,15 @@ function sentWhileRunning(rec, q) {
 /*
  * The userMessage of typed record `rec` at `at`, as the running conversation gives the message (conversation.js
  * shownMessage()): what it shows (shownText()), with the file open in the editor or the lines selected in it that it
- * carried (mapper.js ideContextOf) and then its images as its attachments, as they came while it ran; a notice the
- * engine sent (mapper.js NOTICE_HEAD) is one nobody typed.
+ * carried (mapper.js ideContextOf), then its images and then its documents as its attachments, as they came while it
+ * ran; a notice the engine sent (mapper.js NOTICE_HEAD) is one nobody typed.
  */
 function typedMessage(rec, at) {
   const shown = shownText(userText(contentOf(rec)));
   const ev = { type: 'userMessage', text: shown, at, messageId: rec.uuid || undefined };
   if (shown.startsWith(NOTICE_HEAD)) ev.synthetic = true;
-  const ide = ideContextOf(contentOf(rec));
-  const images = imagesOf(rec);
-  if (ide.length || images.length) ev.attachments = [...ide, ...images];
+  const attached = [...ideContextOf(contentOf(rec)), ...imagesOf(rec), ...documentsOf(rec)];
+  if (attached.length) ev.attachments = attached;
   return ev;
 }
 
@@ -816,8 +821,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     if (o === 'typed') {
       const said = userText(contentOf(r));
       const shown = shownText(said);
-      const images = imagesOf(r);
-      if (!shown.trim() && !images.length) {
+      if (!shown.trim() && !imagesOf(r).length && !documentsOf(r).length) {
         /* A local command's output; /compact's own word is the compaction's line. */
         if (/^\s*<local-command-(?:stdout|stderr)>/.test(said) && !/^\s*<local-command-stdout>\s*Compacted\b/.test(said)) {
           flushCompaction();
@@ -1192,5 +1196,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, costSoFar, originOf, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };

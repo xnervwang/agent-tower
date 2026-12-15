@@ -103,7 +103,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createWork, durableJobs } = require('./background');
-const { imageAttachmentsOf, withoutNamedFiles } = require('./attachments');
+const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles } = require('./attachments');
 const { patchOf } = require('./edit-patch');
 const { createSubagentData, decorate } = require('./subagent-data');
 
@@ -142,7 +142,8 @@ const timeOf = (msg, now) => { const t = msg && Date.parse(msg.timestamp || msg.
 /* A tool's result as text; the program's <tool_use_error> wrapper around an error is left out. */
 function resultText(content) {
   const text = typeof content === 'string' ? content : !Array.isArray(content) ? ''
-    : content.map((p) => (p && p.type === 'text' ? String(p.text || '') : p && p.type === 'image' ? '[image]' : '')).filter(Boolean).join('\n');
+    : content.map((p) => (p && p.type === 'text' ? String(p.text || '') : p && p.type === 'image' ? '[image]' : p && p.type === 'document' ? '[document]' : ''))
+      .filter(Boolean).join('\n');
   const m = /^\s*<tool_use_error>([\s\S]*)<\/tool_use_error>\s*$/.exec(text);
   return m ? m[1] : text;
 }
@@ -1091,8 +1092,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       }
       const ev = { type: 'userMessage', text: withoutNamedFiles(text), at, messageId: msg.uuid || undefined };
       if (msg.isSynthetic || text.startsWith(NOTICE_HEAD)) ev.synthetic = true;
-      /* The editor's file and the images that went with the message, as a replay of the transcript gives them. */
-      const attached = [...ideContextOf(content), ...imageAttachmentsOf(content)];
+      /* The editor's file, the images and the documents that went with the message, as a replay of the transcript
+         gives them. */
+      const attached = [...ideContextOf(content), ...imageAttachmentsOf(content), ...documentAttachmentsOf(content)];
       if (attached.length) ev.attachments = attached;
       out.push(ev);
       return;
