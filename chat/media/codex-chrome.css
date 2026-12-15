@@ -3,9 +3,9 @@
    All rights reserved. */
 
 /* What a Codex conversation's page has around its log and message box (codex-chrome.js), drawn as Codex's own page
-   draws it: the header over the log, the find bar, the popup menus with their submenus, the hover boxes, Work locally
-   over the message box, the approval mode's button, the meter's box and the effort slider. The page's body carries
-   cx-chrome while these are on. */
+   draws it: the header over the log, the popup menus with their submenus, the hover boxes, Work locally over the
+   message box, the approval mode's button, the meter's box and the effort slider. The page's body carries cx-chrome
+   while these are on. */
 
 /* The header: the title at the left, its four buttons at the right; a sub-agent's page has a back button before the
    title. The title is Codex's 12px, its first letter 13px from the page's edge, as on Codex's page. */
@@ -146,7 +146,7 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   background: transparent;
 }
 /* What only a screen reader has: the header's count of the conversations in progress, the heading before the message
-   box, the find field's label. */
+   box. */
 .cx-sr-only {
   position: absolute;
   width: 1px;
@@ -157,135 +157,6 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
-}
-
-/* The find bar, Codex's over its page at the top right: the field with its search icon, a rule and the close button on
-   one row; while there is a query, the buttons to the previous and next match at the left of a second row and the count
-   at its right. A match is marked yellow, the one in front orange, as on Codex's page. */
-.cx-find {
-  position: fixed;
-  top: 8px;
-  right: 16px;
-  z-index: 55;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  width: 340px;
-  max-width: 70vw;
-  box-sizing: border-box;
-  overflow: hidden;
-  border: 0.5px solid var(--vscode-widget-border, var(--rule));
-  border-radius: 20px;
-  background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
-  color: var(--vscode-foreground);
-  box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.12);
-  font-size: var(--vscode-font-size, 13px);
-}
-.cx-find[hidden] {
-  display: none;
-}
-.cx-find-field {
-  grid-column: 1 / 2;
-  grid-row: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  height: 44px;
-  padding-left: 16px;
-}
-.cx-find-field > .codicon {
-  flex: none;
-  font-size: 16px;
-}
-.cx-find-input {
-  flex: 1;
-  min-width: 0;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--vscode-foreground);
-  font: inherit;
-  line-height: 24px;
-}
-.cx-find-input::placeholder {
-  color: var(--vscode-input-placeholderForeground, var(--vscode-descriptionForeground));
-}
-.cx-find-end {
-  grid-column: 3 / 4;
-  grid-row: 1;
-  display: flex;
-  align-items: center;
-  height: 44px;
-  padding-right: 16px;
-}
-.cx-find-rule {
-  width: 1px;
-  height: 16px;
-  margin: 0 8px;
-  background: var(--vscode-widget-border, var(--rule));
-}
-.cx-find-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.cx-find-close {
-  width: 24px;
-  height: 24px;
-  margin: -2px;
-}
-.cx-find-btn:hover:not(:disabled), .cx-find-btn:focus-visible {
-  background: var(--vscode-toolbar-hoverBackground, var(--pill));
-  outline: none;
-}
-.cx-find-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.cx-find-nav, .cx-find-count {
-  grid-column: 1 / 4;
-  grid-row: 2;
-  display: none;
-  min-width: 0;
-  padding: 8px 16px;
-  line-height: 24px;
-}
-.cx-find-nav {
-  align-items: center;
-  gap: 12px;
-  border-top: 1px solid var(--vscode-widget-border, var(--rule));
-}
-.cx-find-nav .cx-find-btn {
-  width: 16px;
-  height: 16px;
-  color: var(--vscode-descriptionForeground);
-}
-.cx-find-count {
-  color: var(--vscode-descriptionForeground);
-  text-align: end;
-  pointer-events: none;
-}
-.cx-find.cx-find-has .cx-find-nav {
-  display: flex;
-}
-.cx-find.cx-find-has .cx-find-count {
-  display: block;
-}
-mark.cx-find-mark {
-  border-radius: 2px;
-  background: var(--vscode-charts-yellow, #cca700);
-  color: var(--vscode-foreground);
-}
-mark.cx-find-mark[data-active] {
-  background: var(--vscode-charts-orange, #d18616);
 }
 
 /* A popup menu, and the submenu that opens beside one of its rows. */

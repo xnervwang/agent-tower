@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * A Codex page's header, its Settings and Chat actions menus, a reply's … menu, the hidden heading before the message
- * box and the page's own find bar, as Codex's own page has them (media/codex-chrome.js and its host side,
- * src/host/codex-chrome.js).
+ * A Codex page's header, its Settings and Chat actions menus, a reply's … menu and the hidden heading before the
+ * message box, as Codex's own page has them (media/codex-chrome.js and its host side, src/host/codex-chrome.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -156,46 +155,6 @@ test('a hidden heading "Latest response" before the message box takes the focus 
   assert.match(OWN, /reply\.focus\(\{ preventScroll: true \}\)/);
   assert.match(OWN, /LATEST_WORDS\.none/);
   assert.match(CSS, /\.cx-sr-only \{[^}]*clip: rect\(0, 0, 0, 0\);/, 'seen by a screen reader only');
-});
-
-test('the find bar matches as Codex does: any case, at most 250 marks, and says "N / M results"', () => {
-  assert.deepEqual(CH.FIND_WORDS, { placeholder: 'Search chat…', label: 'Find in chat', previous: 'Previous result', next: 'Next result', close: 'Close find' });
-  const m = CH.findMatches('Apple pie, apple tart, APPLE.', 'apple');
-  assert.deepEqual(m.offsets, [{ start: 0, end: 5 }, { start: 11, end: 16 }, { start: 23, end: 28 }]);
-  assert.equal(m.total, 3);
-  assert.equal(m.capped, false);
-  const many = CH.findMatches('a '.repeat(300), 'a', 250);
-  assert.equal(many.offsets.length, 250);
-  assert.equal(many.capped, true);
-  assert.deepEqual(CH.findMatches('aaaa', 'aa').offsets.length, 2, 'matches do not overlap');
-  assert.deepEqual(CH.findMatches('text', '  ').offsets, [], 'a query of spaces finds nothing');
-  assert.equal(CH.findLabel({ query: '', active: 0, total: 0 }), '');
-  assert.equal(CH.findLabel({ query: 'x', active: 0, total: 0 }), '0 results');
-  assert.equal(CH.findLabel({ query: 'x', active: 1, total: 3 }), '1 / 3 results');
-  assert.equal(CH.findLabel({ query: 'x', active: 2, total: 250, capped: true }), '2 / 250+ results');
-});
-
-test('the find bar finds across the pieces of one paragraph, not across two', () => {
-  const r = CH.findRanges([{ text: 'Run the fail', block: 1 }, { text: 'ing test', block: 1 }, { text: 'failing', block: 2 }], 'failing');
-  assert.deepEqual(r, [[{ seg: 0, start: 8, end: 12 }, { seg: 1, start: 0, end: 3 }], [{ seg: 2, start: 0, end: 7 }]]);
-  assert.deepEqual(CH.findRanges([{ text: 'end', block: 1 }, { text: 'start', block: 2 }], 'ends'), [], 'two paragraphs are apart');
-  assert.deepEqual(CH.findRanges([{ text: 'end', block: 1 }, { text: 'start', block: 2 }], 'end start').length, 1, 'with a space between them');
-});
-
-test('Ctrl+F (Cmd+F on macOS) opens it with the line selected, Ctrl+G steps, on the page itself', () => {
-  const key = (o) => CH.findKey({ key: 'f', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...o }, o.mac === true);
-  assert.equal(key({ ctrlKey: true }), 'open');
-  assert.equal(key({ metaKey: true, mac: true }), 'open');
-  assert.equal(key({ ctrlKey: true, mac: true }), null, 'on macOS it is Cmd+F');
-  assert.equal(key({ key: 'F', ctrlKey: true, shiftKey: true }), null);
-  assert.equal(key({ key: 'g', ctrlKey: true }), 'next');
-  assert.equal(key({ key: 'G', ctrlKey: true, shiftKey: true }), 'previous');
-  assert.equal(key({ ctrlKey: true, altKey: true }), null);
-  assert.equal(CH.findPrefill(''), undefined, 'no selection keeps the query');
-  assert.equal(CH.findPrefill('  failing  '), 'failing');
-  assert.equal(CH.findPrefill('two\nlines'), '', 'a selection of several lines empties it');
-  assert.match(OWN, /window\.addEventListener\('keydown', \(e\) => \{\n\s*const k = findKey\(e, MAC\);/, 'the page takes the keys before VS Code does');
-  assert.match(OWN, /e\.stopImmediatePropagation\(\);/);
 });
 
 test("a sub-agent's back button hovers Back, as Codex's", () => {

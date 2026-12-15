@@ -17,7 +17,6 @@
  *   a reply's …    Branch in new chat, Auto-review stats, Hook stats and the turn's memory citations; the copies are the
  *                  header's
  *   the foot       first, a heading only a screen reader sees, "Latest response", whose focus goes to the latest reply
- *   find           Codex's own find bar, "Search chat…", which Ctrl+F (Cmd+F) opens in place of VS Code's
  *   the meter      a click compacts the conversation; the box it opens on hover is Codex's: the model and the share in
  *                  use, a bar across the window with a mark where Codex compacts, a row per figure with where the window
  *                  comes from, this conversation's tokens, what the work plan has added, and "Click to compact now."
@@ -367,86 +366,6 @@
   /* The heading only a screen reader sees before the message box, which takes the focus to the latest reply. */
   const LATEST_WORDS = Object.freeze({ heading: 'Latest response', none: 'No response available' });
 
-  /*
-   * The find bar, Codex's own over its page in place of VS Code's: its words, and the matching. A query matches, trimmed,
-   * in any case, and matches do not overlap; at most FIND_MAX are marked, and the count then says there are more.
-   */
-  const FIND_WORDS = Object.freeze({ placeholder: 'Search chat…', label: 'Find in chat', previous: 'Previous result', next: 'Next result', close: 'Close find' });
-  const FIND_MAX = 250;
-  /* `text` in lower case letter by letter, so that its places stay the text's own. */
-  const folded = (text) => String(text || '').split('').map((c) => { const l = c.toLowerCase(); return l.length === 1 ? l : c; }).join('').replace(/ς/g, 'σ');
-  /* Where `query` is in `text`: { offsets: [{ start, end }] (the first `max`), total, capped }. */
-  function findMatches(text, query, max = FIND_MAX) {
-    const q = folded(String(query || '').trim());
-    const offsets = [];
-    let total = 0;
-    if (!q) return { offsets, total, capped: false };
-    const t = folded(text);
-    for (let at = t.indexOf(q); at >= 0; at = t.indexOf(q, at + q.length)) {
-      total++;
-      if (offsets.length < max) offsets.push({ start: at, end: at + q.length });
-    }
-    return { offsets, total, capped: total > offsets.length };
-  }
-  /*
-   * The matches of `query` in the page's text, which comes in pieces ([{ text, block }], each piece a text node and
-   * `block` the paragraph, list item or the like holding it): the pieces of one block read as one text, and two blocks
-   * with a space between them, as Codex's find reads its page. Each match is the parts of the pieces it covers, in
-   * order: [[{ seg, start, end }]].
-   */
-  function findRanges(segments, query, max = FIND_MAX) {
-    const { text, starts } = findText(segments);
-    return findParts(segments, starts, findMatches(text, query, max).offsets);
-  }
-  /* The text the pieces read as, and where each piece starts in it. */
-  function findText(segments) {
-    const segs = Array.isArray(segments) ? segments : [];
-    let text = '';
-    const starts = [];
-    segs.forEach((s, i) => {
-      const t = String((s && s.text) || '');
-      const prev = i > 0 ? segs[i - 1] : null;
-      if (prev && prev.block !== s.block && text && !/\s$/.test(text) && !/^\s/.test(t)) text += ' ';
-      starts.push(text.length);
-      text += t;
-    });
-    return { text, starts };
-  }
-  /* The parts of the pieces each match of `offsets` covers. */
-  function findParts(segments, starts, offsets) {
-    const segs = Array.isArray(segments) ? segments : [];
-    return (Array.isArray(offsets) ? offsets : []).map(({ start, end }) => {
-      const parts = [];
-      segs.forEach((s, i) => {
-        const from = starts[i], to = from + String((s && s.text) || '').length;
-        if (to > start && from < end) parts.push({ seg: i, start: Math.max(0, start - from), end: Math.min(to, end) - from });
-      });
-      return parts;
-    });
-  }
-  /* What the bar says under its field: nothing without a query, then "0 results" or "2 / 5 results" ("250+" capped). */
-  function findLabel({ query = '', active = 0, total = 0, capped = false } = {}) {
-    if (!String(query || '').trim()) return '';
-    if (!total) return '0 results';
-    return `${active} / ${total}${capped ? '+' : ''} results`;
-  }
-  /* What a key does to the find bar: Ctrl+F (Cmd+F on macOS) 'open', Ctrl+G 'next' and Shift+Ctrl+G 'previous'. */
-  function findKey(e, mac) {
-    if (!e || e.altKey || e.isComposing) return null;
-    if (!(mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return null;
-    const k = String(e.key || '').toLowerCase();
-    if (k === 'f') return e.shiftKey ? null : 'open';
-    if (k === 'g') return e.shiftKey ? 'previous' : 'next';
-    return null;
-  }
-  /* The query the bar opens with from what is selected: undefined keeps the last one, a selection of several lines
-     empties it, as Codex's find does. */
-  function findPrefill(selected) {
-    const t = String(selected || '').trim();
-    if (!t) return undefined;
-    return /[\r\n]/.test(t) ? '' : t;
-  }
-
   /* A reply's … menu with the rows Codex's adds for its turn, after replyRows: Auto-review stats after Branch in new chat
      while the turn's auto-review rejected nothing, and its memory citations last. Codex's page draws no Skills row. */
   const memoryWords = (n) => (countOf(n) === 1 ? '1 memory citation' : `${countOf(n)} memory citations`);
@@ -461,7 +380,7 @@
     return out;
   }
   const HEADER_PARTS = { HEAD_WORDS, recentLabel, recentLive, titleWords, runningCount, AUTH_WORDS, settingsRows, authOf, COPIED_WORDS, copiedNote, LATEST_WORDS,
-    FIND_WORDS, FIND_MAX, findMatches, findRanges, findText, findParts, findLabel, findKey, findPrefill, memoryWords, reviewWords, replyMenuRows };
+    memoryWords, reviewWords, replyMenuRows };
 
   /*
    * The lights that orbit Persistent's band while it is the effort, drawn as Codex's slider draws them: 29 lights, each
@@ -1864,176 +1783,6 @@
         if (e.target !== latest && e.target instanceof Node && (latest.compareDocumentPosition(e.target) & Node.DOCUMENT_POSITION_FOLLOWING)) latest.tabIndex = 0;
       });
     }
-
-    /* ---- the find bar: Codex's "Search chat…" at the page's top right, which Ctrl+F (Cmd+F) opens ---- */
-    const MAC = /Mac/.test((typeof navigator === 'object' && navigator && navigator.platform) || '');
-    const find = { bar: null, input: null, count: null, nav: null, prev: null, next: null, marks: [], at: -1, total: 0, capped: false, before: null,
-      timer: 0, watch: null };
-    /* Where the page's text is looked for, and what of it is not: what is not drawn, and the bar's own. */
-    const FIND_SKIP = 'script, style, textarea, [hidden], [inert], [contenteditable="true"], .cx-find';
-    const FIND_BLOCK = 'p, li, td, th, pre, h1, h2, h3, h4, h5, h6, blockquote, div, fieldset, summary';
-    function findButton(cls, name, label) {
-      const b = el('button', `cx-find-btn ${cls}`);
-      b.type = 'button';
-      b.setAttribute('aria-label', label);
-      b.append(icon(name));
-      return b;
-    }
-    function findBar() {
-      if (find.bar) return find.bar;
-      const bar = el('div', 'cx-find');
-      bar.setAttribute('role', 'search');
-      bar.hidden = true;
-      const field = el('div', 'cx-find-field');
-      const input = el('input', 'cx-find-input');
-      input.type = 'text';
-      input.id = 'cxFindInput';
-      input.placeholder = FIND_WORDS.placeholder;
-      input.setAttribute('aria-label', FIND_WORDS.label);
-      input.spellcheck = false;
-      input.autocomplete = 'off';
-      const label = el('label', 'cx-sr-only', FIND_WORDS.label);
-      label.htmlFor = input.id;
-      field.append(icon('search'), label, input);
-      const end = el('div', 'cx-find-end');
-      const close = findButton('cx-find-close', 'close', FIND_WORDS.close);
-      end.append(el('div', 'cx-find-rule'), close);
-      const nav = el('div', 'cx-find-nav');
-      const prev = findButton('cx-find-prev', 'chevron-up', FIND_WORDS.previous);
-      const next = findButton('cx-find-next', 'chevron-down', FIND_WORDS.next);
-      nav.append(prev, next);
-      const count = el('span', 'cx-find-count');
-      bar.append(field, end, nav, count);
-      document.body.append(bar);
-      input.addEventListener('input', () => { clearTimeout(find.timer); find.timer = setTimeout(() => runFind(0), 60); });
-      input.addEventListener('keydown', (e) => {
-        if ((e.key === 'Enter' || e.key === 'Escape') && (e.isComposing || e.keyCode === 229)) { e.stopPropagation(); return; }
-        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); stepFind(e.shiftKey ? -1 : 1); }
-      });
-      bar.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closeFind(); } });
-      close.addEventListener('click', () => closeFind());
-      prev.addEventListener('click', () => stepFind(-1));
-      next.addEventListener('click', () => stepFind(1));
-      Object.assign(find, { bar, input, count, nav, prev, next });
-      return bar;
-    }
-    /* Takes the marks out of the page, putting their text back as it was. */
-    function unmark() {
-      const parents = new Set();
-      for (const group of find.marks) {
-        for (const m of group) {
-          const p = m.parentNode;
-          if (!p) continue;
-          while (m.firstChild) p.insertBefore(m.firstChild, m);
-          p.removeChild(m);
-          parents.add(p);
-        }
-      }
-      for (const p of parents) if (p.isConnected) p.normalize();
-      find.marks = [];
-    }
-    function paintFind() {
-      const query = find.input ? find.input.value : '';
-      const has = !!query.trim();
-      find.bar.classList.toggle('cx-find-has', has);
-      find.count.textContent = findLabel({ query, active: find.at + 1, total: find.total, capped: find.capped });
-      find.prev.disabled = !find.total;
-      find.next.disabled = !find.total;
-      find.marks.forEach((g, i) => g.forEach((m) => m.toggleAttribute('data-active', i === find.at)));
-    }
-    /* Looks for the query in the page's log again, marking each match; `keep` the match to be the active one, scrolled
-       to unless the log changed under the bar (`scroll` false). */
-    function runFind(keep, scroll = true) {
-      if (!find.bar || find.bar.hidden) return;
-      if (find.watch) find.watch.disconnect();
-      unmark();
-      find.total = 0;
-      find.capped = false;
-      const query = find.input.value;
-      const root = $('log');
-      if (root && query.trim()) {
-        const segments = [];
-        const drawn = new Map();
-        const shown = (p) => { if (!drawn.has(p)) drawn.set(p, !p.closest(FIND_SKIP) && p.getClientRects().length > 0); return drawn.get(p); };
-        const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.data && n.parentElement && shown(n.parentElement) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
-        for (let n = walk.nextNode(); n; n = walk.nextNode()) segments.push({ node: n, text: n.data, block: n.parentElement.closest(FIND_BLOCK) || root });
-        const { text, starts } = findText(segments);
-        const found = findMatches(text, query);
-        const ranges = findParts(segments, starts, found.offsets);
-        find.capped = found.capped;
-        /* Each piece is wrapped from the last backwards, so that the pieces still to wrap keep their places. */
-        const groups = ranges.map(() => []);
-        const pieces = [];
-        ranges.forEach((parts, i) => parts.forEach((part) => pieces.push({ ...part, group: i })));
-        pieces.sort((a, b) => b.seg - a.seg || b.start - a.start);
-        for (const piece of pieces) {
-          const node = segments[piece.seg].node;
-          if (!node.isConnected || piece.end > node.length) continue;
-          const r = document.createRange();
-          r.setStart(node, piece.start);
-          r.setEnd(node, piece.end);
-          const mark = document.createElement('mark');
-          mark.className = 'cx-find-mark';
-          try { r.surroundContents(mark); } catch (_) { continue; }
-          groups[piece.group].unshift(mark);
-        }
-        find.marks = groups.filter((g) => g.length);
-        find.total = find.marks.length;
-      }
-      find.at = find.total ? Math.max(0, Math.min(find.total - 1, Number.isInteger(keep) ? keep : 0)) : -1;
-      paintFind();
-      if (find.at >= 0 && scroll) find.marks[find.at][0].scrollIntoView({ block: 'center' });
-      if (root) {
-        find.watch = find.watch || new MutationObserver(() => { clearTimeout(find.timer); find.timer = setTimeout(() => runFind(find.at >= 0 ? find.at : 0, false), 150); });
-        find.watch.observe(root, { childList: true, subtree: true, characterData: true });
-      }
-    }
-    function stepFind(by) {
-      if (!find.total) return;
-      find.at = (find.at + by + find.total) % find.total;
-      paintFind();
-      find.marks[find.at][0].scrollIntoView({ block: 'center' });
-    }
-    function openFind(prefill) {
-      const bar = findBar();
-      if (bar.hidden) {
-        find.before = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
-        bar.hidden = false;
-      }
-      if (prefill !== undefined && prefill !== find.input.value) { find.input.value = prefill; runFind(0); }
-      else if (!find.marks.length) runFind(0);
-      find.input.focus({ preventScroll: true });
-      find.input.select();
-    }
-    function closeFind() {
-      if (!find.bar || find.bar.hidden) return;
-      clearTimeout(find.timer);
-      if (find.watch) find.watch.disconnect();
-      unmark();
-      find.total = 0;
-      find.at = -1;
-      find.bar.hidden = true;
-      const back = find.before && find.before.isConnected ? find.before : $('input');
-      find.before = null;
-      if (back && typeof back.focus === 'function') back.focus({ preventScroll: true });
-    }
-    /* What is selected, for the query the bar opens with: in a text field, its selection; else the page's. */
-    function selectedText() {
-      const a = document.activeElement;
-      if (a && a !== find.input && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && typeof a.selectionStart === 'number') return a.value.slice(a.selectionStart, a.selectionEnd);
-      if (a === find.input) return '';
-      const s = window.getSelection && window.getSelection();
-      return s ? s.toString() : '';
-    }
-    /* The page takes its keys before VS Code does, so that a tab's Ctrl+F opens this bar and not the editor's. */
-    window.addEventListener('keydown', (e) => {
-      const k = findKey(e, MAC);
-      if (!k || (k !== 'open' && (!find.bar || find.bar.hidden))) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (k === 'open') openFind(findPrefill(selectedText()));
-      else stepFind(k === 'next' ? 1 : -1);
-    }, true);
 
     /* ---- Work locally, over the message box ---- */
     const where = el('div', 'cx-where');
