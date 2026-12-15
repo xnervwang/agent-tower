@@ -163,9 +163,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const t0 = Date.now();
       for (let i = 0; i < 800 && !evs.some((e) => e.type === 'questionSettled'); i++) await wait(10);
       await end;
-      eq([replyOf(evs), evs.find((e) => e.type === 'questionSettled'), Date.now() - t0 >= 4000],
-        ['The form was {"action":"decline","content":null,"_meta":null}.', { type: 'questionSettled', requestId: q.requestId, action: 'decline', timedOut: true }, true],
-        'when its countdown ends unanswered, the conversation declines it, as Codex\'s panel does, and says it timed out');
+      const settled = evs.find((e) => e.type === 'questionSettled');
+      eq([replyOf(evs), settled && { ...settled, at: typeof settled.at }, Date.now() - t0 >= 4000],
+        ['The form was {"action":"decline","content":null,"_meta":null}.', { type: 'questionSettled', requestId: q.requestId, action: 'decline', timedOut: true, at: 'number' }, true],
+        'when its countdown ends unanswered, the conversation declines it, as Codex\'s panel does, and says it timed out, when');
       conv.dispose();
     });
 
