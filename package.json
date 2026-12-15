@@ -857,7 +857,7 @@
         },
         {
           "command": "agentTower.chat.renameConversation",
-          "when": "false"
+          "when": "activeCustomEditorId == agentTower.chat.chat && agentTower.chat.canRename && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.forkConversation",
@@ -865,7 +865,7 @@
         },
         {
           "command": "agentTower.chat.markUnread",
-          "when": "false"
+          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.pauseGoal",
