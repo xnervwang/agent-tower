@@ -711,3 +711,16 @@ test('a Codex reply\'s figures name its model with only the openai. taken off, a
   assert.deepEqual([other.model, other.text, other.showsDuration], ['gpt-oss-120b', 'gpt-oss-120b high', false], 'the others keep their names, and no 0s');
   assert.equal(figs('codex', 'gpt-6.1-sol', 0).showsDuration, false, 'no time at all says none');
 });
+
+test('a turn that failed with an error Codex offers to resume has resumable on its figures, for the page\'s Resume', () => {
+  const end = (error, reason = 'error') => {
+    let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+    s = vm.reduce(s, { type: 'turnStart', turnId: 't', at: 1000 }, 1000);
+    s = vm.reduce(s, { type: 'turnEnd', turnId: 't', reason, at: 2000, ...(error ? { error } : {}) }, 2000);
+    return s.items.find((i) => i.kind === 'figures');
+  };
+  assert.equal(end({ kind: 'provider', message: 'stream disconnected', resumable: true }).resumable, true);
+  assert.equal('resumable' in end({ kind: 'provider', message: 'bad request' }), false, 'not for an error that cannot be resumed');
+  assert.equal('resumable' in end({ kind: 'provider', message: 'x', resumable: 'yes' }), false, 'only for true');
+  assert.equal('resumable' in end(null, 'aborted'), false, 'nor for a stopped turn, which the page tells by its reason');
+});

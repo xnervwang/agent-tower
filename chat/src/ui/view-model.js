@@ -894,6 +894,8 @@ function endTurn(s, ev, at) {
     modelId: turn.replyModel || turn.modelId,
     effort: turn.effort || '',
     reason: ev.reason || 'endTurn',
+    /* A failure Codex's page offers to resume (the error's `resumable`, which Codex's engine sets), for its Resume. */
+    ...(ev.reason === 'error' && ev.error && ev.error.resumable === true ? { resumable: true } : {}),
   };
   figures.showsDuration = showsDuration(figures, s.engine);
   figures.text = figuresText(figures, s.engine);
