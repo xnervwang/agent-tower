@@ -1013,10 +1013,17 @@
 /**
  * A per-conversation setting the agent offers, such as OpenCode's mode (build / plan) or effort.
  * @typedef {{ id: string, name: string, value: string, values: Array<{ value: string, name: string, description?: string,
- *   disabledBy?: 'requirements' | 'config', kind?: 'profile' | 'managed', autoReview?: true }> }} ConfigOption
- * Codex's mode option lists its permission profiles (kind 'profile', value 'profile:<id>') and Managed (kind 'managed'),
- * marks a choice its requirements or config.toml rule out with `disabledBy`, and Custom settings whose approvals Codex's
- * reviewer gives with `autoReview` (src/engines/codex/permission-picks.js).
+ *   disabledBy?: 'requirements' | 'sandbox' | 'required', kind?: 'profile', listed?: false }> }} ConfigOption
+ * Codex's mode option is the menu of Codex's composer (src/engines/codex/permission-picks.js menuOf): its permission
+ * profiles are values 'profile:<id>' of kind 'profile', and a choice it rules out has `disabledBy`: 'requirements'
+ * (requirements.toml leaves it out), 'sandbox' (automatic review where the workspace's settings leave it out, which
+ * Codex words as wanting the default sandboxed permissions) or 'required' (requirements.toml makes the conversation
+ * run with automatic review). The conversation's own mode where the menu has
+ * no row for it (Custom where config.toml sets no approval settings, a profile the requirements leave out) is a value
+ * `listed: false`: the button names it and the menu draws no row for it. The option's value is the mode picked last on
+ * this machine, in any Codex conversation, where Codex's composer shows that one in place of the conversation's own
+ * (src/engines/codex/conversation.js keptOver, given opts.keptMode() by index.js); each open conversation sends an
+ * `options` event when it changes (its _keptModeChanged()).
  */
 
 /**
