@@ -1082,19 +1082,13 @@ details.reasoning > summary .label::after, .tool-head .chev::before, .q-title .c
   font-size: 12px;
   vertical-align: -1px;
 }
+/* The arrow is always there, on every agent's page, as after the Claude Code panel's new look's "Thought for"; it turns
+   down once the row is open. */
 details.reasoning > summary .label::after {
   content: ' \eab6';
-  opacity: 0;
-}
-details.reasoning:hover > summary .label::after, details.reasoning[open] > summary .label::after {
-  opacity: 1;
 }
 details.reasoning[open] > summary .label::after {
   content: ' \eab4';
-}
-/* On a Claude Code or OpenCode page the arrow is always there, as after the Claude Code panel's new look's "Thought for". */
-body:not([data-agent="Codex"]) details.reasoning > summary .label::after {
-  opacity: 1;
 }
 details.reasoning .time, details.reasoning .elapsed {
   margin-right: 6px;

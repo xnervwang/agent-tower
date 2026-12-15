@@ -75,8 +75,10 @@ test("a web link on every agent's page ends in the arrow out of a box, kept with
   assert.doesNotMatch(read('media', 'codex-messages.css'), /\.md a[^{]*::after/, 'nothing of Codex\'s own takes it off');
 });
 
-test('a thinking row on a Claude Code or OpenCode page shows its arrow without the pointer over it', () => {
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) details\.reasoning > summary \.label::after \{\n\s*opacity: 1;\n\}/);
+test("a thinking row on every agent's page shows its arrow without the pointer over it, turned down once open", () => {
+  assert.match(CSS, /\ndetails\.reasoning > summary \.label::after \{\n\s*content: ' \\eab6';\n\}/);
+  assert.match(CSS, /\ndetails\.reasoning\[open\] > summary \.label::after \{\n\s*content: ' \\eab4';\n\}/);
+  assert.doesNotMatch(CSS, /details\.reasoning[^{]*\.label::after[^{]*\{[^}]*opacity/, 'shown alike with the pointer on it or off it');
 });
 
 test('a narrow message box on a Claude Code or OpenCode page puts the model over its buttons and keeps them all, the mode with its words', () => {
