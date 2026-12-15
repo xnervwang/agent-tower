@@ -19,7 +19,7 @@ test('the link is the one address an Artifact call says it published or opened',
   assert.equal(P.artifactLink(call('Published version 2 at https://claude.ai/artifact/abc')), 'https://claude.ai/artifact/abc');
   assert.equal(P.artifactLink(call('Created a new Artifact at https://claude.ai/artifact/x1')), 'https://claude.ai/artifact/x1');
   assert.equal(P.artifactLink(call('Created a new Artifact at https://claude.ai/a/x1 at https://claude.ai/a/x1')), '', 'two addresses: none');
-  assert.equal(P.artifactLink(call('[Version 3 of this artifact, seen just now]\n\nOpened the Artifact at https://claude.ai/a/z')), 'https://claude.ai/a/z');
+  assert.equal(P.artifactLink(call('[Version 3 of this artifact as you last saw it]\n\nOpened the Artifact at https://claude.ai/a/z')), 'https://claude.ai/a/z');
   assert.equal(P.artifactLink(call('Something else at https://claude.ai/a/z')), '', 'a result that does not say so');
   assert.equal(P.artifactLink(call('Published at https://claude.ai/a/z', { state: 'error' })), '');
   assert.equal(P.artifactLink(call('Published at https://claude.ai/a/z', { name: 'Bash' })), '');
