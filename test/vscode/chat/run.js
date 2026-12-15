@@ -2210,6 +2210,8 @@ async function main() {
             // 3l. Rename from the chat tab's menu: the tab, the page, the Conversations list, Agent Tower and OpenCode all show the
             // new title.
             const NEW_TITLE = 'Renamed by the window test';
+            /* The title as the tab shows it, shortened as Claude Code's panel shortens one (chat/src/host/agenttower-source.js tabTitle). */
+            const NEW_TAB = NEW_TITLE.length > 25 ? `${NEW_TITLE.slice(0, 24)}\u2026` : NEW_TITLE;
             const r = await viaUi('agentTower.chat.renameConversation', async () => renameFromTab((await tabOf(sessionId) || {}).label || '', NEW_TITLE, () => shot('13-tab-menu', { features: ['rename from the tab'], expect: 'The context menu of the chat tab is open; among its entries is "Rename Conversation".' })));
             const renamed = await until(async () => {
               const t = await tabOf(sessionId);
@@ -2219,7 +2221,7 @@ async function main() {
               const inOc = recorded();
               const out = { tab: t && t.label, pageTitle, list: (rows.find((x) => x.id === sessionId) || {}).title,
                 agentTower: (apRows.find((x) => x.sessionId === sessionId) || {}).title, opencode: inOc && inOc.title };
-              return Object.values(out).every((v) => v === NEW_TITLE) ? out : null;
+              return Object.entries(out).every(([k, v]) => v === (k === 'tab' ? NEW_TAB : NEW_TITLE)) ? out : null;
             }, 20000);
             check(r.renamed && !!renamed, "Rename in the chat tab's menu renames the conversation: the tab, the page, the Conversations list, Agent Tower's list and OpenCode's own record follow", { r, renamed });
             let titleRecord = null;
@@ -2235,7 +2237,7 @@ async function main() {
               check(gapAfterPanel !== null, 'a log at its end stays there when the bottom panel opens under the chat', { gapBeforePanel, now: await logGap() });
             }
             await shot('13b-renamed', { features: ['renamed conversation'],
-              expect: `The chat tab reads "${NEW_TITLE}"; the panel below shows Agent Tower's Conversations view with a row of that title.` });
+              expect: `The chat tab reads "${NEW_TAB}"; the panel below shows Agent Tower's Conversations view with a row "${NEW_TITLE}".` });
             await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
 
             // 3m. While it waits for an approval, a delivery through the source is refused with the reason; when the turn
@@ -2288,7 +2290,7 @@ async function main() {
             check(!!secondId && !!delivered && delivered.outcome === 'submitted' && !!unread && !unread.active && !!apUnseen && apUnseen.unseen === true,
               'a reply in a tab not in front puts an envelope after its title, and Agent Tower hears it is unseen', { secondId, delivered, unread, apUnseen });
             await shot('15-unread-envelope', { features: ['unread envelope', 'tab state dot'],
-              expect: `Two chat tabs, each with the OpenCode mark as its icon and no dot (neither conversation is working or waiting): the one in front is a new, empty conversation; the other reads "${NEW_TITLE} 📩", the envelope after its title. The mark is an upright rectangular frame, fainter in the lower half inside.`,
+              expect: `Two chat tabs, each with the OpenCode mark as its icon and no dot (neither conversation is working or waiting): the one in front is a new, empty conversation; the other reads "${NEW_TAB} 📩", the envelope after its title. The mark is an upright rectangular frame, fainter in the lower half inside.`,
               part: '#workbench\\.parts\\.editor' });
             const all = (await ext('return api.test.source.listAllConversations();')) || [];
             let windowFile = null;
@@ -2297,14 +2299,14 @@ async function main() {
               "listAllConversations gives both conversations, and this window's file holds them for the other windows",
               { all: all.map((c) => c.sessionId), file: windowFile && windowFile.conversations.map((c) => c.sessionId) });
             await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId);
-            const seen = await until(async () => { const t = await tabOf(sessionId); return t && t.active && t.label === NEW_TITLE ? t : null; }, 15000);
+            const seen = await until(async () => { const t = await tabOf(sessionId); return t && t.active && t.label === NEW_TAB ? t : null; }, 15000);
             check(!!seen, 'once that tab comes to the front, the envelope is gone', seen || await tabOf(sessionId));
             await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg);
               await vscode.window.tabGroups.close(tabs); return true;`, secondId).catch(() => {});
             await sleep(1000);
             chat = await frameWith(page, '#input', 30000);
             await shot('15b-envelope-gone', { features: ['unread envelope'],
-              expect: `One chat tab, "${NEW_TITLE}", in front with no envelope; its page ends with the reply "five".`,
+              expect: `One chat tab, "${NEW_TAB}", in front with no envelope; its page ends with the reply "five".`,
               part: '#workbench\\.parts\\.editor' });
           }
 
