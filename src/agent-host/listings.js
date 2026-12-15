@@ -16,10 +16,11 @@
  *     sooner than min(T, gapMaxMs) after the one before it ended, T being how long that one took: the thread is free for
  *     the rest of the host at least as long as listings take it.
  *   - While holding() is true, none starts: the host holds them while a message it handed to a conversation lately has
- *     not been taken by its program yet, so that the message gets there first.
+ *     not reached the conversation's program yet, so that the message gets there first.
  *
  * createListings({ holding, now, setTimer, clearTimer, defer, gapMaxMs, holdStepMs }) gives
  *   run(key, job)   Promise of what job() resolves to; '' as the key shares the run with no other ask
+ *   nudge()         holding() may have turned false: a queue waiting only for that looks again now
  *   stop(error)     the asks still waiting are refused with `error`; the one running ends as it does
  *   size()          the asks waiting and running
  */
@@ -77,6 +78,12 @@ function createListings({ holding = () => false, now = Date.now, setTimer = setT
         else queue.push({ key: String(key || ''), job, waiters: [{ resolve, reject }] });
         pump();
       });
+    },
+    nudge() {
+      if (!timer || nextAt > now()) return;
+      clearTimer(timer);
+      timer = null;
+      pump();
     },
     stop(error) {
       stopped = error || new Error('the listings stopped');

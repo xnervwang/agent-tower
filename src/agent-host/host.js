@@ -266,10 +266,18 @@ function createHost(deps) {
   const owing = new Set();
   /* When the newest window of this host's build loaded. */
   let buildAt = 0;
-  /* When each message handed to a conversation was handed (hand()), until its program took it or the host let go of
-     it: the listings wait for such a message for at most LISTING_HOLD_MS. */
+  /* Each message handed to a conversation (hand()), { at, rec }, until the conversation gives it back (a userMessage
+     of its, which an engine gives as it writes the message to its program), says what became of it, or the host lets go
+     of it: the listings wait for such a message for at most LISTING_HOLD_MS. */
   const handedAt = new Map();
-  const listings = createListings({ now, holding: () => { const t = now(); for (const at of handedAt.values()) if (t - at < LISTING_HOLD_MS) return true; return false; } });
+  const listings = createListings({ now, holding: () => { const t = now(); for (const h of handedAt.values()) if (t - h.at < LISTING_HOLD_MS) return true; return false; } });
+  const HANDED_OVER = new Set(['userMessage', 'userMessageTaken', 'userMessageWithdrawn', 'queue', 'turnEnd']);
+  /* The messages handed to `rec` have reached its program, or will not: the listings go on. */
+  const handedOver = (rec) => {
+    let any = false;
+    for (const [got, h] of handedAt) if (h.rec === rec) { handedAt.delete(got); any = true; }
+    if (any) listings.nudge();
+  };
   let listingKeys = 0;
   /* A listing shared by the asks of one connection with the same options (listings.js). */
   const listingKey = (c, opts) => { if (c && !c.listingKey) c.listingKey = String(++listingKeys); return `${c ? c.listingKey : 'host'}\0${JSON.stringify(opts || {})}`; };
@@ -479,6 +487,7 @@ function createHost(deps) {
     const seq = rec.ring.push(ev);
     rec.journal.append(seq, ev);
     if (ev.type === 'turnEnd') for (const fn of rec.endWaiters.splice(0)) fn(ev);
+    if (handedAt.size && HANDED_OVER.has(ev.type) && ev.synthetic !== true) handedOver(rec);
     rec.owner.event(ev);
     if (ev.type === 'turnEnd') rec.lastTurnByUser = rec.owner.byUser();
     rec.lastActiveAt = now();
@@ -539,15 +548,17 @@ function createHost(deps) {
      (src/delivery-receipt.js) that says whether the conversation took it; the record keeps the receipt until that is
      known, and is not closed for being idle meanwhile. */
   function hand(rec, text, extra) {
+    /* Noted before the send, which may give the message back at once. */
+    const handing = {};
+    handedAt.set(handing, { at: now(), rec });
     const got = receive(rec.conv, () => (extra ? rec.conv.send(text, extra) : rec.conv.send(text)), { engine: rec.engine, text, log: (l) => log(`${rec.key}: ${l}`) });
     rec.receipts.add(got);
-    handedAt.set(got, now());
     /* The latest ones, for deliver() to find what a window handed on through this host (module-api.js). */
     rec.handed.push({ seq: ++rec.handedSeq, text, got });
     while (rec.handed.length > HANDED_KEPT) rec.handed.shift();
     got.done.then((r) => {
       rec.receipts.delete(got);
-      handedAt.delete(got);
+      if (handedAt.delete(handing)) listings.nudge();
       if (r && r.taken === false) log(`${rec.key} did not take a message: ${r.reason}`);
       if (records.get(rec.key) === rec) review(rec);
     });

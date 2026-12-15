@@ -114,6 +114,38 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq([order.indexOf('handed') > firstList, order.indexOf('taken') >= 0 && (nextList < 0 || order.indexOf('taken') < nextList)], [true, true],
       `a message that comes while a listing runs is taken by its conversation before the next listing starts (${order.join(', ')})`);
     eq(order.filter((x) => x === 'list b').length, 1, 'two asks of one connection with the same options waiting together are answered by one listing');
+
+    /* A conversation that gives the message back at once and decides its receipt only later (OpenCode's is decided after
+       a grace with nothing against it): the listings go on once the message is given back, not after the grace. */
+    {
+      const conv2 = await w.createSession(tmp('host-listings-cwd2'), {});
+      await conv2.history();
+      const key2 = `opencode:${conv2.id}`;
+      const inner2 = fake.live.get(conv2.id);
+      let finishTurn = null;
+      inner2.send = (text) => {
+        fake.emitTo(conv2.id, { type: 'turnStart', turnId: 't2', at: Date.now() });
+        fake.emitTo(conv2.id, { type: 'userMessage', text, at: Date.now() });
+        order.push('given back');
+        return new Promise((r) => { finishTurn = () => { fake.emitTo(conv2.id, { type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: Date.now() }); r({ type: 'turnEnd', turnId: 't2', reason: 'endTurn' }); }; });
+      };
+      let pendingAtList = -1;
+      fake.engine.listSessions = async (opts) => {
+        order.push(`list ${(opts && opts.tag) || ''}`);
+        if (opts && opts.tag === 'd') { const r = host.records.get(key2); pendingAtList = r ? r.receipts.size : -1; }
+        if (duringFirst) { const f = duringFirst; duringFirst = null; f(); }
+        return [];
+      };
+      const sent2 = line('send', { key: key2, text: 'hi there', op: 'op-listings-2' });
+      duringFirst = () => raw.sock.write(sent2.text);
+      const two = [line('listSessions', { opts: { tag: 'c' } }), line('listSessions', { opts: { tag: 'd' } })];
+      raw.sock.write(two.map((x) => x.text).join(''));
+      await Promise.all(two.map((x) => x.answer));
+      eq([order.indexOf('given back') < order.indexOf('list d'), pendingAtList], [true, 1],
+        `the next listing starts once the conversation gave the message back, while its receipt still waits (${order.slice(-3).join(', ')})`);
+      if (finishTurn) finishTurn();
+      await sent2.answer;
+    }
   } finally {
     if (raw) { try { raw.sock.destroy(); } catch (_) { /* gone */ } }
     try { w.dispose(); } catch (_) { /* gone */ }
