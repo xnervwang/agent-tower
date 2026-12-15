@@ -1029,6 +1029,8 @@ function createEngineSource(agent, deps) {
   return {
     source,
     refocus,
+    /* Account & usage reads this source's part again, as after a log out. */
+    accountChanged: () => { if (accountChanged) accountChanged(); },
     dispose() {
       for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
       focused.dispose(); conversationsChanged.dispose(); sessionsChanged.dispose();
@@ -1059,6 +1061,8 @@ function registerAll(deps) {
     }
   }
   return {
+    /* Account & usage reads every source's part again. */
+    accountChanged() { for (const m of made) { try { m.s.accountChanged(); } catch (_) { /* read again with the next change */ } } },
     dispose() {
       for (const m of made.splice(0)) {
         try { m.registration.dispose(); } catch (_) { /* gone */ }

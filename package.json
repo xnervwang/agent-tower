@@ -445,6 +445,16 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.logOutOfClaude",
+        "title": "Log Out of Claude Code",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.openClaudeAccountUsage",
+        "title": "Claude Code Account and Usage",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.cycleCodexSpeed",
         "title": "Cycle Codex Speed",
         "category": "Agent Tower"
@@ -1048,6 +1058,14 @@
         },
         {
           "command": "agentTower.chat.logOutOfCodex",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.logOutOfClaude",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.openClaudeAccountUsage",
           "when": "isWorkspaceTrusted"
         },
         {
