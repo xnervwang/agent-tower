@@ -1042,10 +1042,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (ev && (ev.type === 'permissionSettled' || ev.type === 'turnEnd')) forgetDiffs(this, ev.type === 'turnEnd' ? undefined : ev.requestId);
     if (ev && ev.type === 'permission') this.previewPlan(ev);
     if (ev && ev.type === 'permissionSettled') this.planSettled(String(ev.requestId || ''), ev.decision);
-    /* A Claude Code request to edit a file opens its diff beside the conversation by itself, without the focus, as Claude
-       Code's panel opens one; View diff opens it with the focus, which shows its title bar's answers. */
+    /* A Claude Code request to edit a file opens its diff beside the conversation by itself, in front and with the focus,
+       as Claude Code's panel opens one, so that its title bar's answers show at once; View diff opens it the same way. */
     if (ev && ev.type === 'permission' && this.state.engine === 'claude' && this.panel.visible && this.state.diffs[ev.requestId]) {
-      this.openDiff(String(ev.requestId), { focus: false }).catch(() => {});
+      this.openDiff(String(ev.requestId)).catch(() => {});
     }
     if (ev && (ev.type === 'turnStart' || ev.type === 'turnEnd')) this.lookForDetached(ev.type === 'turnStart' ? 3000 : 500);
     const key = `${this.state.status}\n${this.state.title}`;

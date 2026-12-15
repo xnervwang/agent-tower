@@ -203,10 +203,9 @@ function helpers(call) {
   return { setting, exec, viaUi };
 }
 
-/* A request's diff opens beside the conversation, which keeps the focus (openDiff in chat/src/ui/chat-panel.js), and
-   VS Code draws an editor's title bar buttons only in the active group while workbench.editor.alwaysShowEditorActions
-   is off, as it is by default. This makes the diff's group the active one, as a click into the diff would; false when
-   no diff is open. */
+/* A request's diff opens beside the conversation (openDiff in chat/src/ui/chat-panel.js), and VS Code draws an
+   editor's title bar buttons only in the active group while workbench.editor.alwaysShowEditorActions is off, as it is
+   by default. This makes the diff's group the active one, as a click into the diff would; false when no diff is open. */
 const GROUP_FOCUS = ['First', 'Second', 'Third', 'Fourth'].map((n) => `workbench.action.focus${n}EditorGroup`);
 async function focusDiffGroup(call) {
   const column = await until(() => call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => /proposed change/.test(x.label)); return t ? t.group.viewColumn : null;'), 15000);
