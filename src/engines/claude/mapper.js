@@ -979,6 +979,12 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const out = [];
       if (!msg || typeof msg !== 'object') return out;
       const at = timeOf(msg, now);
+      /* The next message the program expects the user to type (prompt suggestions, conversation.js): no turn's, and not
+         the message a compaction that ended waits for. '' takes back the one given before. */
+      if (msg.type === 'prompt_suggestion') {
+        out.push({ type: 'promptSuggestion', suggestion: typeof msg.suggestion === 'string' ? msg.suggestion : '', at });
+        return out;
+      }
       /* A compaction that ended goes with the message after it: its summary, which shows nowhere else, or anything
          else, which it goes before without one. */
       if (compacted) {
