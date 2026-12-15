@@ -23,6 +23,10 @@
  *                     Codex's own queue comes in `queue` events, { items: [{ id, text, attachments?, mine }], paused? },
  *                     which head().agentQueue carries as { items, paused } (paused true after the user interrupted),
  *                     or null while it is empty
+ *   { type: 'ui.sending', text }   a message sent while a Claude Code conversation is idle, shown at once as a user row
+ *                     with `sending` true, which the userMessage that brings it back takes the place of; the row of
+ *                     one the turn ends without giving back stays, as it was sent
+ *   { type: 'ui.unsent', text }   that message did not go after all (the page puts its words back in the box)
  *   { type: 'ui.reviewed', requestId, after }   request `requestId` was allowed with some of its diff's changes
  *                     rejected (chat-panel.js): the request and its call's row show the change `after` makes
  *   { type: 'ui.claudeQueue', items, sendNow? }   the messages Claude Code's program keeps queued, [{ id, text,
@@ -207,6 +211,8 @@ function initialState() {
     diffOrder: [],
     queued: [],
     qseq: 0,
+    /* The rows of messages sent from the page that the agent has not given back yet (ui.sending): [{ id, text }]. */
+    sending: [],
     agentQueue: null,
     claudeQueue: null,
     retry: null,
@@ -851,6 +857,9 @@ function endTurn(s, ev, at) {
     s = replace(unwait(s, itemId), itemId, { decision: 'cancelled' });
   }
   s = { ...s, pending: kept };
+  /* A message the turn ended without giving back stays as it was sent. */
+  for (const m of s.sending || []) s = replace(s, m.id, { sending: false });
+  if (s.sending && s.sending.length) s = { ...s, sending: [] };
   if (ev.reason === 'error') {
     s = append(s, { kind: 'notice', turn: turn.id, at, level: 'error', text: errorText(ev.error) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
@@ -1596,9 +1605,20 @@ function reduce(s, ev, now) {
       if (!woke && !peer && (from || !isNotice(text))) s = answerAsks(s, text, at);
       /* A notice or a hand-off an extension sent is not the user's: the page folds it to a line, as an aside. */
       const notice = !woke && !from && !peer ? noticeParts(text) : null;
-      const r = append({ ...s, queued, lastAt: at }, notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text),
+      const row = notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text),
         /* Codex's own page folds a notice to all of its lines. */
-        ...(s.engine === 'codex' ? { line: clip(notice.line) } : {}) } : item);
+        ...(s.engine === 'codex' ? { line: clip(notice.line) } : {}) } : item;
+      /* The message the page showed as it sent it (ui.sending) comes back in that row's place, in its turn. */
+      const si = queuedIndex(s.sending || [], text);
+      if (si >= 0) {
+        const kept = s.sending[si];
+        const held = s.items[indexOf(kept.id)];
+        s = replace({ ...s, queued, lastAt: at, sending: [...s.sending.slice(0, si), ...s.sending.slice(si + 1)] }, kept.id,
+          { ...row, turn: held ? held.turn : row.turn, at: held ? held.at : at, sending: false });
+        if (s.turn) return { ...s, turnBy: by };
+        return s.loose ? { ...s, loose: { ...s.loose, by } } : s;
+      }
+      const r = append({ ...s, queued, lastAt: at }, row);
       if (s.turn) return { ...r.s, turnBy: by };
       return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
     }
@@ -1963,6 +1983,25 @@ function reduce(s, ev, now) {
           ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) };
       });
       return { ...s, queued, claudeQueue: items.length ? { items, sendNow: ev.sendNow === true } : null };
+    }
+
+    case 'ui.sending': {
+      /* Claude Code gives a message back only once the model answers it, which a provider that fails puts off through
+         its retries: the page shows the message as it sends it, as the Claude Code panel does. */
+      const text = String(ev.text || '');
+      if (s.engine !== 'claude' || !text.trim()) return s;
+      const r = append({ ...s, lastAt: at }, { kind: 'user', turn: s.turn ? s.turn.id : null, at, text, sending: true });
+      const sending = [...(s.sending || []), { id: r.id, text }];
+      if (s.turn) return { ...r.s, sending, turnBy: 'user' };
+      return { ...r.s, sending, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: 'user' } };
+    }
+
+    case 'ui.unsent': {
+      /* A message the page could not send goes back to the box: its row goes. */
+      const si = queuedIndex(s.sending || [], String(ev.text || ''));
+      if (si < 0) return s;
+      const id = s.sending[si].id;
+      return replace({ ...s, sending: [...s.sending.slice(0, si), ...s.sending.slice(si + 1)] }, id, { sending: false, hidden: true });
     }
 
     case 'ui.queued': {

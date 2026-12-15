@@ -1686,11 +1686,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'sound', shown: !!this.sound, on });
   }
 
-  /* Finds the user message `itemId` and its 0-based position among the user's messages, or returns null. */
+  /* Finds the user message `itemId` and its 0-based position among the user's messages, or returns null. A hidden row
+     (a message that did not go, view-model ui.unsent) is not one of them. */
   userItem(itemId) {
     let ordinal = -1;
     for (const it of this.state.items) {
-      if (it.kind !== 'user') continue;
+      if (it.kind !== 'user' || it.hidden === true) continue;
       ordinal += 1;
       if (it.id === itemId) return { item: it, ordinal };
     }
@@ -2038,6 +2039,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (!text.trim() && !attached) break;
         if (this.state.status !== 'idle') {
           this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
+        } else {
+          /* In the conversation at once (view-model ui.sending), until the agent gives it back. */
+          this.dispatch({ type: 'ui.sending', text });
         }
         /* A send the agent refuses comes back as a turn that ended in error (as a Codex sub-agent's does), which is shown. */
         Promise.resolve().then(() => (this.beforeSend ? this.beforeSend() : undefined)).catch(() => {})
@@ -2045,7 +2049,7 @@ ${hl}<script src="${media('kit.js')}"></script>
           .then((r) => {
             /* Refused for want of a folder: the page's dialog, with the words back in the box (src/host/send-blocked.js). */
             const blocked = sendBlocked.refusedOf(r);
-            if (blocked) { this.post({ type: 'sendBlocked', ...blocked }); this.post({ type: 'draft', text }); return; }
+            if (blocked) { this.dispatch({ type: 'ui.unsent', text }); this.post({ type: 'sendBlocked', ...blocked }); this.post({ type: 'draft', text }); return; }
             if (r && r.type === 'turnEnd' && r.error && r.error.message) this.showError(new Error(String(r.error.message)));
           })
           .catch((err) => this.showError(err));
