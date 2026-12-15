@@ -83,3 +83,29 @@ test("a subagent's view keeps each change of its state as an event of its own, f
   for (let i = 0; i < 30; i++) many = vm.reduce(many, { type: 'subagent', childId: 'th_2', title: 'Loop', status: i % 2 ? 'done' : 'running', at: i + 1 }, 100);
   assert.equal(vm.toView(many).items.find((i) => i.kind === 'subagent').events.length, 20, 'the latest 20');
 });
+
+test("what Codex Plus's audit asked of these messages the group chat already does on a Codex page too", () => {
+  const vm = require('../../src/ui/view-model');
+  const P = require('../../media/chat.js');
+  const codex = (events) => vm.toView(vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), 10)).items;
+  /* Another conversation's message, a supervisor's too, shows all its lines, a long one folded at foldedMessageLines as
+     yours are; no › on its first line. */
+  assert.doesNotMatch(PAGE, /peer-toggle|peerOpen/);
+  /* A hand-off is what its conversation wrote, a message of that conversation, not a folded line. */
+  const handoff = 'Handoff from "Night desk" (opencode:ses_2), passed on by Agent Tower. It is not a message from the user. What it wrote:\nLook at the build.';
+  const [h] = codex([{ type: 'userMessage', text: handoff, at: 1 }]);
+  assert.deepEqual([h.kind, h.text, h.sender && h.sender.title, h.system], ['user', 'Look at the build.', 'Night desk', undefined]);
+  /* The supervisor's badge and its link are gone: a relayed message is the user's, with Relayed by <name> under it. */
+  assert.doesNotMatch(PAGE, /打开主管对话|Open the supervisor ↗|Instruction from supervisor/);
+  /* The supervisor goes by its title in the list now, the line's only while the list has none, drawn again as the list changes. */
+  assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, AGENT\);/);
+  assert.match(PAGE, /for \(const entry of nodes\.values\(\)\) if \(entry\.sup\) paintSupervisor\(entry\);/);
+  assert.equal(P.senderName({ sourceId: 'codex', sessionId: 'S1', title: 'Old name' }, new Map([['codex:s1', 'New name']])), 'New name');
+});
+
+test("userMessageColor takes a theme colour, var(--vscode-…), as Agent Tower's setting says, where Codex Plus takes none: kept on purpose", () => {
+  const { ownColor } = require('../../src/ui/chat-panel');
+  assert.equal(ownColor('var(--vscode-charts-green)'), 'var(--vscode-charts-green)');
+  const P = require('../../media/chat.js');
+  assert.equal(P.ownColor('var(--vscode-charts-green)'), 'var(--vscode-charts-green)');
+});
