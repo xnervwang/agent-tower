@@ -15,11 +15,12 @@ body.cx-tl #log .tl::after {
 body.cx-tl #log .tl {
   padding-left: 0;
 }
-/* A thinking row has the new look's dot at its left and its words after it, as on the other agents' pages. */
-body.cx-tl #log details.reasoning.tl {
+/* A thinking row and the row that ends a turn you stopped have the new look's dot at their left and their words after
+   it, as on the other agents' pages. */
+body.cx-tl #log :is(details.reasoning, .interrupted-row).tl {
   padding-left: 20px;
 }
-body.cx-tl #log details.reasoning.tl::before {
+body.cx-tl #log :is(details.reasoning, .interrupted-row).tl::before {
   display: block;
 }
 body.cx-tl #log .tool.tl,

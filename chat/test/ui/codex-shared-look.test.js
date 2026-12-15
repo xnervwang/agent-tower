@@ -42,7 +42,7 @@ test('a reasoning summary is a thinking row that says Thought for Ns, as on the 
   assert.match(PAGE, /function paintThought\(entry\) \{\n\s*if \(!entry\.label \|\| !entry\.item\) return;/);
   assert.match(PAGE, /if \(item\.kind === 'reasoning'\) thoughtModelInto\(entry, item\);/);
   assert.ok(!PAGE.includes('CT.paintReasoning'), 'no Codex heading in its place');
-  assert.match(TL_CSS, /body\.cx-tl #log details\.reasoning\.tl::before \{\n  display: block;/, 'with the new look\'s dot');
+  assert.match(TL_CSS, /body\.cx-tl #log :is\(details\.reasoning, \.interrupted-row\)\.tl::before \{\n  display: block;/, 'with the new look\'s dot, as the Interrupted row has its hollow one');
 });
 
 test('the working line has the new look\'s dots and word at the log\'s end, and no Thinking line of Codex\'s stands for it', () => {

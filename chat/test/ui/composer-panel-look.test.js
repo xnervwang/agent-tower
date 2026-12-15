@@ -74,16 +74,17 @@ test('a file in the @ list is followed by the folder it is in, nothing for one a
   assert.match(PAGE, /el\('span', 'menu-desc', dir\)/);
 });
 
-test('an image in the box is a small chip: a thumbnail 24px by 18px, its name in small type and × at the end', () => {
-  const r = rule('body:not([data-agent="Codex"]) .att-chip.att-image');
+test('an image in the box is a small chip on every agent\'s page: a thumbnail 24px by 18px, its name in small type and × at the end', () => {
+  const r = rule('.att-chip.att-image');
   assert.match(r, /height: 24px;/);
   assert.match(r, /background: var\(--at-fill-control\);/);
-  const img = rule('body:not([data-agent="Codex"]) .att-chip.att-image img');
+  const img = rule('.att-chip.att-image img');
   assert.match(img, /width: 24px;/);
   assert.match(img, /height: 18px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .att-chip.att-image .att-name'), /font-size: 11px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .att-chip.att-image .att-remove'), /width: 24px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) #attachments'), /padding: 11px 14px 5px;/, 'in line with the text under it');
+  assert.match(rule('.att-chip.att-image .att-name'), /font-size: 11px;/);
+  assert.match(rule('.att-chip.att-image .att-remove'), /width: 24px;/);
+  assert.match(CSS, /on a light fill\. \*\/\n#attachments \{\n  gap: 4px;\n  padding: 11px 14px 5px;\n\}/, 'in line with the text under it');
+  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .att-chip'), 'a Codex page is not left out');
 });
 
 test('a pasted image is named Image, or Image N among several; another by its file; its file name is the tooltip', () => {

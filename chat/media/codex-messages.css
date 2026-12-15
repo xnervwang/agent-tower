@@ -78,18 +78,6 @@ body[data-agent="Codex"] #imageView .iv-pct {
   color: #fff;
 }
 
-/* agentTower.chat.userMessageEdge off: your messages have no edge at all and only a faint fill, as on Codex's panel
-   without it. A supervisor's and another conversation's keep their bar and fill, which the setting is not about. */
-body[data-agent="Codex"][data-off~="userMessageEdge"] .msg.user:not(.supervisor):not(.peer):not(.queued-msg) .user-box {
-  border: 0;
-  padding: 10px 16px;
-  background: color-mix(in oklab, var(--vscode-foreground) 5%, transparent);
-}
-body[data-agent="Codex"][data-off~="userMessageEdge"] #pinned {
-  border: 0;
-  background: color-mix(in oklab, var(--vscode-foreground) 5%, transparent);
-}
-
 /* Parent chat among what went with a sub-agent's first message: a pill with its icon and its words. */
 body[data-agent="Codex"] .msg.user .att-card.cx-pill {
   gap: 4px;

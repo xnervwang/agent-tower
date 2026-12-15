@@ -261,8 +261,8 @@ test('the larger view of a Codex image has Close image preview, no Previous on t
   assert.match(CSS, /body\[data-agent="Codex"\] #imageView button\.iv-ctl \{[^}]*border-radius: 50%;/, 'round buttons');
 });
 
-test('with its edge turned off, a Codex message has no edge and a faint fill', () => {
-  assert.match(CSS, /body\[data-agent="Codex"\]\[data-off~="userMessageEdge"\] \.msg\.user:not\(\.supervisor\):not\(\.peer\):not\(\.queued-msg\) \.user-box \{\n\s*border: 0;[^}]*background: color-mix\(in oklab, var\(--vscode-foreground\) 5%, transparent\);/);
+test('with its edge turned off, a Codex message takes the shared fill alone, as on the other pages, with no look of its own', () => {
+  assert.ok(!CSS.includes('[data-off~="userMessageEdge"]'), 'codex-messages.css has no rule for it');
 });
 
 test('a message that set a goal shows its objective, marked as a goal; any other stays as it is', () => {
@@ -569,9 +569,8 @@ test('a Codex reply that is only a dash shows as a dim dash, drawn as Markdown, 
   assert.match(PAGE, /if \(e\.item && e\.item\.quiet === true && !CM\) \{ e\.body\.textContent = e\.text;/, 'a Claude Code page still hides it');
 });
 
-test('with userMessageEdge off, a Codex supervisor\'s and another conversation\'s message keep their bar and fill', () => {
-  assert.ok(!/body\[data-agent="Codex"\]\[data-off~="userMessageEdge"\] \.msg\.user \.user-box \{/.test(CSS), 'no rule that takes every message\'s edge');
-  assert.ok(CSS.includes('body[data-agent="Codex"][data-off~="userMessageEdge"] .msg.user:not(.supervisor):not(.peer):not(.queued-msg) .user-box {'));
+test('with userMessageEdge off, a Codex supervisor\'s and another conversation\'s message keep their bar and fill, as on the other pages', () => {
+  assert.ok(!/body\[data-agent="Codex"\]\[data-off~="userMessageEdge"\]/.test(CSS), 'no rule of a Codex page\'s own for the setting');
 });
 
 test('on a Codex page the sender\'s name takes the label\'s colour, underlined', () => {

@@ -7381,8 +7381,8 @@
     }
     queuedEl.replaceChildren(...rows);
   }
-  /* The … of a queued message: Edit message, and Turn off queueing, so that later messages join the turn in progress,
-     or Turn on queueing while they do. */
+  /* The … of a queued message: Turn off queueing, so that later messages join the turn in progress, or Turn on queueing
+     while they do. Edit message is a button of the message's own. */
   let queueMenu = null;
   let queueMenuFor = '';
   function openQueueMenu(btn, id) {
@@ -7390,17 +7390,12 @@
     if (!queueMenu) {
       queueMenu = el('div', 'copy-menu queue-menu');
       queueMenu.setAttribute('role', 'menu');
-      const edit = el('button', 'menu-item queue-menu-edit', '');
-      edit.type = 'button';
-      edit.setAttribute('role', 'menuitem');
-      edit.append(icon('edit'), el('span', 'menu-name', T.QUEUE_WORDS.edit));
-      edit.addEventListener('click', (e) => { e.stopPropagation(); queueMenu.hidden = true; queueEditing = queueMenuFor; if (agentQueueNow) paintAgentQueue(agentQueueNow); });
       const off = el('button', 'menu-item queue-menu-mode', '');
       off.type = 'button';
       off.setAttribute('role', 'menuitem');
       off.append(icon('debug-step-over'), el('span', 'menu-name', T.QUEUE_WORDS.turnOff));
       off.addEventListener('click', (e) => { e.stopPropagation(); queueMenu.hidden = true; api.postMessage({ type: 'queueAction', action: composerSet.followUp === 'steer' ? 'turnOn' : 'turnOff' }); });
-      queueMenu.append(edit, off);
+      queueMenu.append(off);
       document.body.append(queueMenu);
       document.addEventListener('mousedown', (e) => { if (!queueMenu.hidden && !queueMenu.contains(e.target)) queueMenu.hidden = true; }, true);
       window.addEventListener('keydown', (e) => { if (!queueMenu.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); queueMenu.hidden = true; } }, true);

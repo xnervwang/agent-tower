@@ -143,12 +143,12 @@ test('a message sent while the queue waits after a stop asks first: Clear queue,
   } finally { chat.dispose(); }
 });
 
-test('a queued Codex message has Delete, Edit message and Steer among the box\'s buttons, Turn off or on queueing under its …, and the send button says Queue or Steer while a turn runs', () => {
+test('a queued Codex message has Delete, Edit message and Steer among the box\'s buttons, only Turn off or on queueing under its …, and the send button says Queue or Steer while a turn runs', () => {
   const paint = /function paintAgentQueue\(q\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(paint, /acts\.append\(act\('remove', 'trash', W\.remove, [^\n]*\n\s*act\('edit', 'edit', W\.edit, [^\n]*\n\s*act\('steer', 'arrow-up', W\.steer, [^\n]*\n\s*act\('more', 'ellipsis', W\.more, /,
     'the buttons that show on hover, as on a queued message of the Claude Code panel');
   assert.ok(!PAGE.includes('queueButton('), 'no row of chips of its own');
-  assert.match(PAGE, /edit\.append\(icon\('edit'\), el\('span', 'menu-name', T\.QUEUE_WORDS\.edit\)\);/);
+  assert.ok(!PAGE.includes('queue-menu-edit'), 'Edit message is the box\'s own button, not a row of the … as well');
   assert.match(PAGE, /mode\.querySelector\('\.menu-name'\)\.textContent = steering \? T\.QUEUE_WORDS\.turnOn \|\| 'Turn on queueing' : T\.QUEUE_WORDS\.turnOff;/);
   assert.match(PAGE, /if \(AGENT === 'Codex' && caps\.queue\) sendBtn\.setAttribute\('aria-label', busy && typed \? \(composerSet\.followUp === 'steer' \? 'Steer' : 'Queue'\) : 'Send'\);/, 'its name, not its hover');
   assert.match(PAGE, /followUp: m\.followUp === 'steer' \? 'steer' : 'queue' \};/);

@@ -358,7 +358,7 @@ test('a Codex page draws no plan update and no sleep, and a reasoning summary as
   assert.match(CSS, /body\.cx-tl #log \.cx-unshown \{\n  display: none !important;/);
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.match(SRC, /mark\(e\.el, 'cx-unshown', unshown\(e\.item\)\);/, 'the page hides what it does not draw');
-  assert.match(CSS, /body\.cx-tl #log details\.reasoning\.tl::before \{\n  display: block;/, 'a thinking row keeps the new look\'s dot');
+  assert.match(CSS, /body\.cx-tl #log :is\(details\.reasoning, \.interrupted-row\)\.tl::before \{\n  display: block;/, 'a thinking row keeps the new look\'s dot');
 });
 
 test("a call still running alone is a group of one headed by its own words, folded, and once done it stands by itself, as on Codex's page", () => {
