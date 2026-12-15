@@ -24,6 +24,8 @@
  *
  * No editor API here.
  */
+const { withEnd } = require('../../chat/src/notices');
+
 let offered = null, can = null;
 
 function offer(fn, opts = {}) {
@@ -72,9 +74,10 @@ async function tellAbout(how, ctx = {}) {
     const what = [w.description ? clip(w.description) : '', w.command ? '`' + clip(w.command) + '`' : ''].filter(Boolean).join(': ');
     lines.push(`- ${w.type || 'task'} ${w.id || ''}${what ? ' - ' + what : ''}`.replace(/ +-/, ' -'));
   }
-  await Promise.resolve(ctx.send(ctx.key, 'Agent Tower notice, not a message from the user: another process was also running this '
+  /* Its last line says where it ends (withEnd), as a notice the program may join with words the user typed meanwhile. */
+  await Promise.resolve(ctx.send(ctx.key, withEnd('Agent Tower notice, not a message from the user: another process was also running this '
     + 'conversation and has been stopped. The background work below was running in it and stopped with it; this process '
-    + `does not have it. Start again whatever is still needed.\n${lines.join('\n')}`)).catch(() => {});
+    + `does not have it. Start again whatever is still needed.\n${lines.join('\n')}`))).catch(() => {});
 }
 
 const windowless = (p, windows = []) => !!p && (p.kind === 'here' || p.kind === 'vscode') && Number(p.host) > 0

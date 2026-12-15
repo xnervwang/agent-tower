@@ -44,7 +44,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       leadOf: () => 'codex:S1', tell: (l, t) => told.push([l, t]), send: (k, t) => sent.push([k, t]) });
     eq(told, [['codex:S1', `- "Port the parser" (codex:A1): Agent Tower stopped its process pid ${OLD}, started 2026-12-01 11:00 UTC, in an extension host whose window is gone, as it was idle and its window was gone.`]],
       'its lead is told which process was stopped and that it was idle with its window gone');
-    eq([sent.length && sent[0][0], /^Agent Tower notice, not a message from the user: another process was also running this conversation and has been stopped\. The background work below was running in it and stopped with it; this process does not have it\. Start again whatever is still needed\.\nProcess \d+ whose window was gone, stopped [^\n]+:\n- shell b1 - `npm test`$/.test(sent.length ? sent[0][1] : '')],
+    eq([sent.length && sent[0][0], /^Agent Tower notice, not a message from the user: another process was also running this conversation and has been stopped\. The background work below was running in it and stopped with it; this process does not have it\. Start again whatever is still needed\.\nProcess \d+ whose window was gone, stopped [^\n]+:\n- shell b1 - `npm test`\n\[End of this Agent Tower notice\. [^\n]+\]$/.test(sent.length ? sent[0][1] : '')],
     ['codex:A1', true], 'and the conversation which of its background work stopped with the old process');
     const told2 = [], sent2 = [];
     await ps.tellAbout('button', { key: 'codex:A1', title: 'Port the parser', proc: procs[0], windows, work: [], leadOf: () => 'codex:S1',
