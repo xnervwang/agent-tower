@@ -49,8 +49,10 @@
  *                                         event of each background command, subagent and the like still running, and
  *                                         the latest pending event
  *   detach { key }
- *   send { key, text, extra, op }         { end }: the turnEnd once the turn is over. A second send with the same `op`
- *                                         gets the first one's answer instead of sending again
+ *   send { key, text, extra, op, again }  { end }: the turnEnd once the turn is over. A second send with the same `op`
+ *                                         gets the first one's answer instead of sending again; one with `again` (an
+ *                                         earlier host said `taken`) that this host does not know is answered
+ *                                         { end: null } and not sent
  *   abort, setModel, preferEffort, setOption, respondPermission, respondQuestion, checkBackground { key, ... }
  *   reload { key }                        { epoch, seq, events }: the conversation read again; other windows get reset
  *   history { key, before }               { events }: the turns before an earlierHistory event's place (contract.js)
@@ -96,7 +98,8 @@
  * Notifications: event { key, epoch, seq, ev, snap? }, snap { key, epoch, snap }, reset { key, epoch },
  * engineEvent { engine, name, args } when one of an engine's remoteEvents fires,
  * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser, handoff },
- * accountChanged { engine } when that engine's onDidChangeAccountInfo fires, windowAction { id, name, args }.
+ * accountChanged { engine } when that engine's onDidChangeAccountInfo fires, windowAction { id, name, args },
+ * taken { key, op } to the window whose send this host took, before its answer.
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
  * waitingInput, lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
@@ -743,13 +746,20 @@ function createHost(deps) {
       if (rec) { rec.clients.delete(c); c.records.delete(rec); noteState(rec); }
       return true;
     },
-    send(p) {
+    send(p, c) {
       const rec = recordOrThrow(p && p.key);
       const op = typeof p.op === 'string' && p.op ? p.op : '';
       if (op && rec.ops.has(op)) return rec.ops.get(op);
       /* A message an earlier host took: answered with the end of the turn that runs, if one does, not sent again. */
       if (op && rec.journal.hasOp(op)) return turnOver(rec.conv) ? { end: null } : new Promise((resolve) => rec.endWaiters.push((end) => resolve({ end: end || null })));
-      if (op) rec.journal.noteOp(op);
+      /* One an earlier host said it took, whose conversation this host opened anew (its engine cannot suspend, so the
+         turn stopped with that host): over, not sent again. */
+      if (op && p.again === true) return { end: null };
+      if (op) {
+        rec.journal.noteOp(op);
+        /* Before any answer, so that a window this host leaves before the turn ends does not send it again. */
+        if (c) send(c, { method: 'taken', params: { key: rec.key, op } });
+      }
       const extra = p.extra && typeof p.extra === 'object' && Object.keys(p.extra).length ? p.extra : undefined;
       rec.lastActiveAt = now();
       const r = Promise.resolve(extra ? rec.conv.send(String(p.text || ''), extra) : rec.conv.send(String(p.text || ''))).then((end) => ({ end: end || null }), () => ({ end: null }));
