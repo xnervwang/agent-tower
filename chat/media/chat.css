@@ -837,6 +837,16 @@ body:not([data-agent="Codex"]) .md thead + tbody > tr:first-child > td {
 body:not([data-agent="Codex"]) .md tbody:first-child > tr:first-child > td {
   border-top: none;
 }
+/* A link to a web page ends in a small arrow out of a box, as in the Claude Code panel's new look, kept on the line of
+   the link's last word. */
+body:not([data-agent="Codex"]) .md a:is([href^="http://" i], [href^="https://" i]):not(.image-link, .conv-link)::after {
+  content: "\2060\eb14";
+  margin: 0 1px 0 2px;
+  font-family: codicon;
+  font-size: 12px;
+  line-height: 1;
+  vertical-align: -1px;
+}
 /* A reply's table on Codex's page (chat.js wrapTables): Copy table at its top right, the table scrolling sideways under
    it, faded at a side that has more. */
 .md-table {
