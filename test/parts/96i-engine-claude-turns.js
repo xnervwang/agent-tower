@@ -90,7 +90,7 @@ module.exports = async ({ eq, tmp, root }) => {
       'the subagent ends with its report, not with the note that the report came as a message');
     const ends = evs.map((e, i) => (e.type === 'turnEnd' ? i : -1)).filter((i) => i >= 0);
     eq([page(evs.slice(ends[0] + 1, ends[1] + 1)), page(evs.slice(ends[1] + 1))],
-      [['Report from “Count to three”: three', 'took 2s'], ['Agent "Count to three" finished', 'Background command "Sleep twenty" completed (exit code 0)', 'took 2s']],
+      [['message from Count to three: three', 'took 2s'], ['Agent "Count to three" finished', 'Background command "Sleep twenty" completed (exit code 0)', 'took 2s']],
       'the page draws what began each turn in place of the line saying the agent began it, two notices of one turn as two lines, and the length of each reply');
   }
 
@@ -209,7 +209,7 @@ module.exports = async ({ eq, tmp, root }) => {
     'a replay names the report by the subagent\'s title, puts a notice the model answered with nothing in the turn after it, begins each turn at the message that began it, and leaves one never answered in no turn');
     const drawn = page(h);
     const inOrder = (want) => want.every((w, i) => drawn.indexOf(w) >= 0 && (i === 0 || drawn.indexOf(w) > drawn.indexOf(want[i - 1])));
-    eq(inOrder(['Report from “Count to three”: three', 'Agent "Count to three" finished', 'Background command "Sleep twenty" completed (exit code 0)',
+    eq(inOrder(['message from Count to three: three', 'Agent "Count to three" finished', 'Background command "Sleep twenty" completed (exit code 0)',
       'Scheduled task started: Reply with the single word WOKE.', 'Background command "Never answered" completed (exit code 0)']), true,
     'the page draws the replay\'s lines as it draws those of the running conversation');
     eq(page(h).filter((l) => /^took/.test(l)), ['took 2s', 'took 2s', 'took 2s', 'took 2s'], 'and each reply\'s length from the message that began its turn');
