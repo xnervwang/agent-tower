@@ -25,6 +25,7 @@ const NEEDS = {
   subagent: ['opencode'],
   plan: ['opencode'],
   input: ['opencode'],
+  documents: ['opencode'],
   rename: ['opencode'],
   rewind: ['fake-chat', 'opencode'],
   replies: ['opencode'],

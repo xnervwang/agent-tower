@@ -49,6 +49,8 @@
     "steps": ["plan"], "looks": ["08-interface-mode"], "settings": ["agentTower.chat.workPlan", "agentTower.chat.conversationBrief", "agentTower.chat.tellOpenCodeYourTimeZone"], "commands": [], "views": [] },
   { "id": "attachments", "what": "What goes with a message: an image pasted or dropped on the box, a file picked from the @ list, and the editor's selection, which goes by itself while agentTower.chat.attachSelection is on",
     "steps": ["input"], "looks": ["10a-drop-cover", "10-pasted-image", "11-at-menu", "11b-sent-attachments", "11c-selection"], "settings": ["agentTower.chat.attachSelection"], "commands": [], "views": [] },
+  { "id": "attached-documents", "what": "PDF and text files dropped on the page are chips of their names in the box and cards on the sent message, also after a reload; empty and binary files, and on a page whose agent takes images only every PDF and text file, are refused with Claude Code's words under the box",
+    "steps": ["documents", "reload"], "looks": ["10d-documents", "10e-sent-documents", "10f-documents-refused"], "settings": [], "commands": [], "views": [] },
   { "id": "question-form", "what": "The question tool's form, answered in the page, shown once in place of its tool row and then with only the choices picked",
     "steps": ["input"], "looks": ["12-question", "12b-answered"], "settings": [], "commands": [], "views": [] },
   { "id": "unread-envelope", "what": "A reply in a chat tab not in front puts an envelope after the tab's title, gone once the tab is shown",

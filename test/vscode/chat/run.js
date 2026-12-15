@@ -112,6 +112,20 @@ const ID = 'xnervwang.agent-tower';
 const HAIKU = 'amazon-bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0';
 
 /* A PNG of one colour, for the paste step. */
+/* A one-page PDF whose page shows `text`, as the documents step drops one. */
+function onePagePdf(text) {
+  const stream = `BT /F1 24 Tf 72 720 Td (${text.replace(/[\\()]/g, (c) => `\\${c}`)}) Tj ET`;
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let pdf = '%PDF-1.4\n';
+  const at = [];
+  objs.forEach((o, i) => { at.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  return Buffer.from(`${pdf}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`, 'latin1');
+}
+
 function solidPng(r, g, b, size = 32) {
   const zlib = require('zlib');
   const table = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
@@ -720,6 +734,8 @@ async function main() {
 
   /* When the real model's first message was sent, to compare with the time the page shows for it after the reload. */
   let firstSentAt = 0;
+  /* The words of the message the documents step sent with its PDF and text files, which the reload step looks for. */
+  let documentsSent = '';
   try {
     await w.hostUp();
     await until(() => ext('return !!(api && api.test);'), 60000);
@@ -1247,7 +1263,7 @@ async function main() {
       /* The cards of what went with your last message (chat.js attachmentEl): each one's kind, name and type. */
       const lastUserChips = () => chat.evaluate(() => {
         const u = [...document.querySelectorAll('#log .msg.user')].pop();
-        return u ? [...u.querySelectorAll('.att-card')].map((e) => ({ kind: ([...e.classList].find((c) => /^att-(image|file|selection)$/.test(c)) || '').slice(4),
+        return u ? [...u.querySelectorAll('.att-card')].map((e) => ({ kind: ([...e.classList].find((c) => /^att-(image|file|selection|document)$/.test(c)) || '').slice(4),
           name: (e.querySelector('.att-name') || {}).textContent || '', type: (e.querySelector('.att-type') || {}).textContent || '' })) : [];
       });
       /* What OpenCode itself recorded for the session: its /api session.list, with a private server; what the fake
@@ -2230,6 +2246,88 @@ async function main() {
               part: '#workbench\\.parts\\.editor' });
           }
 
+          if (step('documents')) {
+            // 3h2. PDF and text files dropped on the page go with the message as chips of their names, where the agent
+            // takes them: a file of no listed type when its start reads as text, and an empty or a binary file is named
+            // under the box in Claude Code's words. The fake backend answers with what each file holds, a real model
+            // (Claude Haiku 4.5, which reads PDF files) with the code words in them. A page whose agent takes no PDF or
+            // text files, as a Claude Code or Codex conversation's until its engine says so, refuses both and says that
+            // only images work.
+            const docs = [
+              { name: 'report.pdf', type: 'application/pdf', data: onePagePdf('The PDF code word is MANGO-42.').toString('base64') },
+              { name: 'notes.md', type: 'text/markdown', data: Buffer.from('The text code word is KIWI-17.\n').toString('base64') },
+              { name: 'NOTES', type: '', data: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Plain notes, no extension.\n', 'utf16le')]).toString('base64') },
+              { name: 'blob.bin', type: 'application/octet-stream', data: Buffer.from([0, 1, 2, 0xff, 0]).toString('base64') },
+              { name: 'empty.txt', type: 'text/plain', data: '' },
+            ];
+            const dropDocs = (frame, list) => frame.evaluate((files) => {
+              const dt = new DataTransfer();
+              for (const f of files) dt.items.add(new File([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], f.name, { type: f.type }));
+              const log = document.getElementById('log').getBoundingClientRect();
+              const x = Math.round(log.left + log.width / 2), y = Math.round(log.top + log.height / 3);
+              const at = document.elementFromPoint(x, y) || document.body;
+              const stop = (e) => e.stopPropagation();
+              let taken = false;
+              for (const type of ['dragover', 'drop']) {
+                const ev = new DragEvent(type, { dataTransfer: dt, clientX: x, clientY: y, shiftKey: true, bubbles: true, cancelable: true });
+                document.addEventListener(type, stop);
+                at.dispatchEvent(ev);
+                document.removeEventListener(type, stop);
+                taken = taken || ev.defaultPrevented;
+              }
+              return taken;
+            }, list);
+            const boxNote = (frame) => frame.evaluate(() => { const n = document.getElementById('note'); return n && !n.hidden ? n.textContent : ''; });
+            const SEEING = real ? { id: HAIKU, name: 'Claude Haiku 4.5' } : { id: 'fake/fake-large', name: 'Fake Large' };
+            await pickModel(chat, SEEING.id);
+            await until(() => chat.evaluate((id) => document.getElementById('model').dataset.current === id, SEEING.id), 15000);
+            await chat.fill('#input', '');
+            const took = await dropDocs(chat, docs);
+            const chips = await until(() => chat.evaluate(() => { const c = [...document.querySelectorAll('#attachments .att-document .att-name')].map((e) => e.textContent); return c.length >= 3 ? c : null; }), 10000);
+            const said = await until(() => boxNote(chat), 5000);
+            check(took && JSON.stringify(chips) === JSON.stringify(['report.pdf', 'notes.md', 'NOTES'])
+              && said === 'Couldn’t attach empty.txt because it’s empty. Add content and try again. Couldn’t attach blob.bin. Only PNG, JPG, GIF, WebP, PDF, and common text files work. You can use @ for a file in this project, or type its full path.',
+            'a PDF, a Markdown file and a text file of no extension dropped on the page are chips in the box, and the note under it names the empty and the binary file in Claude Code\'s words',
+            { took, chips, said });
+            await shot('10d-documents', { features: ['attached documents'],
+              expect: 'Inside the message box, above the empty text area, three small chips on a light fill, each a grey file icon, a name in small type and a × button: report.pdf, notes.md and NOTES. Under the box a note: "Couldn’t attach empty.txt because it’s empty. Add content and try again. Couldn’t attach blob.bin. Only PNG, JPG, GIF, WebP, PDF, and common text files work. You can use @ for a file in this project, or type its full path."',
+              part: '#workbench\\.parts\\.editor' });
+            documentsSent = real ? 'Reply with the code word in report.pdf and the one in notes.md, separated by a space, and nothing else. Do not use any tool.'
+              : 'What do the attached files say?';
+            await turn(documentsSent, '10e');
+            const read = await lastReply();
+            const docCards = await lastUserChips();
+            const left = await chat.evaluate(() => document.querySelectorAll('#attachments .att-document').length);
+            check((real ? /MANGO-42/.test(read) && /KIWI-17/.test(read)
+              : /report\.pdf is a PDF of \d+ bytes/.test(read) && /notes\.md reads: The text code word is KIWI-17\./.test(read) && /NOTES reads: Plain notes, no extension\./.test(read))
+              && JSON.stringify(docCards.map((c) => [c.kind, c.name])) === JSON.stringify([['document', 'report.pdf'], ['document', 'notes.md'], ['document', 'NOTES']]) && left === 0,
+            'the files go with the message: the answer reads them, the sent message has a card of each name, and the box is empty again', { read, docCards, left });
+            await shot('10e-sent-documents', { features: ['attached documents'],
+              expect: 'The last message has three small cards above its words, each a file icon and a name: report.pdf, notes.md and NOTES; under it the reply, which names what the files hold (on a real model the two code words MANGO-42 and KIWI-17). The message box has no chip; the note about empty.txt and blob.bin may still show over it, for 8 seconds after the drop.',
+              part: '#workbench\\.parts\\.editor' });
+            await pickModel(chat, MODEL);
+            await until(() => chat.evaluate((id) => document.getElementById('model').dataset.current === id, MODEL), 15000);
+            /* A page whose agent takes images only: the caps of a Claude Code conversation's until its engine takes PDF and
+               text files, posted to a conversation of its own, as the extension posts them. */
+            await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+            await sleep(1500);
+            const bare = await frameWith(page, '#input', 20000);
+            if (check(!!bare, 'a new conversation opens for a page that takes images only')) {
+              await bare.evaluate(() => window.postMessage({ type: 'caps', images: true, files: true, selection: true, now: Date.now() }, '*'));
+              await sleep(300);
+              const tookBare = await dropDocs(bare, docs.slice(0, 2));
+              const refused = await until(() => boxNote(bare), 5000);
+              const none = await bare.evaluate(() => document.querySelectorAll('#attachments .att-document').length);
+              check(tookBare && none === 0 && refused === 'Couldn’t attach report.pdf, notes.md. Only PNG, JPG, GIF, and WebP files work. You can use @ for a file in this project, or type its full path.',
+                'where the agent takes no PDF or text files, both are refused, and the note lists only the images that work', { tookBare, none, refused });
+              await shot('10f-documents-refused', { features: ['attached documents'],
+                expect: 'A new conversation\'s empty page; the message box has no chip, and under it the note "Couldn’t attach report.pdf, notes.md. Only PNG, JPG, GIF, and WebP files work. You can use @ for a file in this project, or type its full path."',
+                part: '#workbench\\.parts\\.editor' });
+              await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+              await sleep(800);
+            }
+          }
+
           if (step('rename')) {
             // 3l. Rename from the chat tab's menu: the tab, the page, the Conversations list, Agent Tower and OpenCode all show the
             // new title.
@@ -2821,6 +2919,14 @@ async function main() {
       const again = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
       const history = again && await until(() => again.evaluate((re) => new RegExp(re).test(document.getElementById('log').textContent), firstText), 30000);
       check(!!history, 'the restored tab shows the conversation so far');
+      if (again && documentsSent) {
+        const cards = await until(() => again.evaluate((words) => {
+          const u = [...document.querySelectorAll('#log .msg.user')].find((m) => m.textContent.includes(words));
+          const c = u ? [...u.querySelectorAll('.att-card.att-document .att-name')].map((e) => e.textContent) : [];
+          return c.length ? c : null;
+        }, documentsSent), 15000);
+        check(JSON.stringify(cards) === JSON.stringify(['report.pdf', 'notes.md', 'NOTES']), 'after the reload the message sent with PDF and text files has a card of each name again', cards);
+      }
       /* OpenCode's record of a session holds no requests and no stop reasons, so answered permission requests, a question
          left open when its turn stopped, notices and the Interrupted row of a turn stopped are not replayed. Nor is a /compact the user typed:
          OpenCode records only the compaction. An answered or dismissed question comes back from its call; every other

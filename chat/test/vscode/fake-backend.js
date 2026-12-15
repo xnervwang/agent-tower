@@ -12,9 +12,9 @@
  * <AGENT_TOWER_CHAT_HOME>/fake-backend.json, so a reloaded window finds them again.
  *
  * With AGENT_TOWER_CHAT_FAKE_DEMO=1 each session also offers what a real OpenCode 2 does: a mode and an effort to
- * pick, three slash commands, images, workspace files and selections in a message, and rewinding to before a message.
- * A message with images, files or selections gets a reply that describes them (an image by the colour of its first
- * pixel, a file by its text). Prompts that a window test would send to a real model get scripted answers like
+ * pick, three slash commands, images, PDF and text files, workspace files and selections in a message, and rewinding to
+ * before a message. A message with images, files or selections gets a reply that describes them (an image by the colour
+ * of its first pixel, a PDF by its size, a file by its text). Prompts that a window test would send to a real model get scripted answers like
  * a model's (PROMPTS below): a turn may write files in the folder, start a subagent, move a
  * command to the background, ask a question, or start a turn of its own when its background work ends.
  * A message a supervisor sent for the user, or one another conversation sent through Agent Tower, names its sender on
@@ -199,6 +199,15 @@ function received(extra) {
     attachments.push({ kind: 'image', name });
     const colour = pngColour(Buffer.from(String(img.data || ''), 'base64'));
     lines.push(`${name} (${img.mediaType}) is ${colour ? `a ${colour} image` : 'an image'}.`);
+  }
+  /* A PDF is named with its size; a text file is read as its byte order mark says, UTF-8 without one. */
+  for (const d of (extra && Array.isArray(extra.documents) ? extra.documents : [])) {
+    const name = String(d.name || 'Document');
+    const bytes = Buffer.from(String(d.data || ''), 'base64');
+    attachments.push({ kind: 'document', name, mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', size: bytes.length });
+    if (d.kind === 'pdf') { lines.push(`${name} is a PDF of ${bytes.length} bytes.`); continue; }
+    const code = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
+    lines.push(`${name} reads: ${new TextDecoder(code).decode(bytes).trim().slice(0, 500)}`);
   }
   for (const f of (extra && Array.isArray(extra.files) ? extra.files : [])) {
     const name = String(f.name || path.basename(String(f.path)));
@@ -719,7 +728,7 @@ function createOpenCode() {
     if (DEMO) {
       Object.assign(c, {
         commands: () => COMMANDS,
-        attachments: () => ({ images: true, files: true, selection: true }),
+        attachments: () => ({ images: true, files: true, selection: true, pdf: true, text: true }),
         options: () => Object.entries(OPTION_VALUES).map(([id, o]) => ({ id, name: o.name, value: picked[id], values: o.values })),
         /* OpenCode answers a change with the options as they are now. */
         setOption: (id, value) => { if (OPTION_VALUES[id]) { picked[id] = value; c.emit({ type: 'options', options: c.options() }); } },
