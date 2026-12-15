@@ -573,7 +573,10 @@ const innerTurn = (turn) => !!(turn && turn.rootTurnId && turn.id && String(turn
  * changes Codex sent no turn/diff/updated for ends with the row a replay gives it, its paths relative to `cwd()`, the
  * conversation's folder (turn-changes.js).
  */
-function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '', solicited = null, userMessage = null, shownMessage = null, cwd = () => '' } = {}) {
+/* `compactionAsked`, when given, answers once for each compaction the conversation asked Codex for, as it comes: such a
+   compaction is the user's ('manual'), and one Codex begins itself is 'auto', as Codex's panel tells the two apart. */
+function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '', solicited = null, userMessage = null, shownMessage = null, cwd = () => '',
+  compactionAsked = null } = {}) {
   const tracker = native.createTracker();
   const turnChanges = createTurnChanges();
   /* The reports the sub-agents give back, and the names they go by. */
@@ -605,6 +608,9 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   /* Whether this turn's compaction came as a contextCompaction item, which makes thread/compacted, the older notice of
      the same compaction, a repeat. */
   let compactedItem = false;
+  /* What started each compaction item, decided as it starts. */
+  const compactions = new Map();
+  const triggerOf = () => { try { return typeof compactionAsked === 'function' && compactionAsked() === true ? 'manual' : 'auto'; } catch (_) { return 'auto'; } };
 
   const startTool = (item, at) => {
     const call = toolCallOf(item);
@@ -643,10 +649,14 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         emit({ type: 'userMessage', text, at, synthetic: true, hook: true });
         return;
       }
-      case 'contextCompaction':
+      case 'contextCompaction': {
         if (phase === 'completed') compactedItem = true;
-        emit({ type: 'compaction', status: phase === 'started' ? 'running' : 'completed', id });
+        if (!compactions.has(id)) compactions.set(id, triggerOf());
+        const trigger = compactions.get(id);
+        if (phase === 'completed') compactions.delete(id);
+        emit({ type: 'compaction', status: phase === 'started' ? 'running' : 'completed', id, trigger });
         return;
+      }
       case 'subAgentActivity':
         for (const ev of subagentEventsOf(item)) subagent(ev, at);
         return;
@@ -757,7 +767,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         if (p.willRetry) emit(retryOf(p.error, at));
         return true;
       case 'thread/compacted':
-        if (!compactedItem) emit({ type: 'compaction', status: 'completed' });
+        if (!compactedItem) emit({ type: 'compaction', status: 'completed', trigger: triggerOf() });
         return true;
       default: {
         const evs = tracker.notice(method, p || {}, at);

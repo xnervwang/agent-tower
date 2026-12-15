@@ -55,6 +55,21 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     m.handle('turn/started', { threadId: 'th', turn: { id: 't2' } });
     m.handle('thread/compacted', { threadId: 'th', turnId: 't2' });
     eq(got.filter((e) => e.type === 'compaction').map((e) => e.status), ['completed'], 'a build that only sends the older notice still shows the compaction');
+
+    /* A compaction the conversation asked for is the user's, which the page names as such; one Codex began is automatic. */
+    let asked = 1;
+    const told = [];
+    const own = mapper.createLiveMapper((ev) => told.push(ev), { now: () => 5, compactionAsked: () => (asked > 0 ? (asked--, true) : false) });
+    own.handle('item/started', { threadId: 'th', item: { type: 'contextCompaction', id: 'm1' } });
+    own.handle('item/completed', { threadId: 'th', item: { type: 'contextCompaction', id: 'm1' } });
+    own.handle('item/started', { threadId: 'th', item: { type: 'contextCompaction', id: 'a1' } });
+    own.handle('item/completed', { threadId: 'th', item: { type: 'contextCompaction', id: 'a1' } });
+    asked = 1;
+    own.handle('turn/started', { threadId: 'th', turn: { id: 't9' } });
+    own.handle('thread/compacted', { threadId: 'th', turnId: 't9' });
+    eq(told.filter((e) => e.type === 'compaction').map((e) => [e.id || '', e.status, e.trigger]),
+      [['m1', 'running', 'manual'], ['m1', 'completed', 'manual'], ['a1', 'running', 'auto'], ['a1', 'completed', 'auto'], ['', 'completed', 'manual']],
+      'a compaction the conversation asked for says manual on its start and end, one Codex began says auto, and so does the older notice');
   });
 
   await section('the replay', async () => {
@@ -168,6 +183,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
          are not part of the compaction. */
       eq(events.filter((e) => e.type !== 'pending' && e.type !== 'commands').map((e) => (e.type === 'compaction' ? `compaction:${e.status}` : e.type === 'usage' ? `usage:${e.contextUsed}` : e.type)),
         ['turnStart', 'compaction:running', 'usage:60', 'compaction:completed', 'turnEnd'], 'its progress comes as Codex\'s compaction turn, which leaves the compacted context in use');
+      eq(events.filter((e) => e.type === 'compaction').map((e) => e.trigger), ['manual', 'manual'], 'and it is one the user asked for, which the page says as Context compacted');
 
       const running = conv.send('wait');
       await until(() => conv.status === 'working');
