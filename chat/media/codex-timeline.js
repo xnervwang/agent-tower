@@ -142,12 +142,12 @@
    * The rows Codex's page draws for one call: a command Codex read as doing several things (several commandActions) is
    * a row for each, as Codex's page makes each of them an item of its own (`<id>:<n>`), each with its own words and
    * icon; any other call is itself. A part is the call with that one action: `cxOf` the call's id, `cxPart` its place.
-   * A declined command is one row, named by its line. In the everyday detail mode (`prose`) a file change that touches
-   * several files is a row for each file too, as Codex's page draws each file of a change as a line of its own once its
-   * diff does not show: the part has the file (`cxFile`, { path, kind }).
+   * A declined command is one row, named by its line. A file change that touches several files is a row for each file
+   * too, in either detail mode, as Codex's page draws each file of a change as a line of its own, with that file's diff
+   * under it where its diff shows: the part has the file (`cxFile`, { path, kind }).
    */
-  function callParts(it, { prose = false } = {}) {
-    if (prose && it && it.kind === 'tool' && it.name === 'apply_patch') {
+  function callParts(it) {
+    if (it && it.kind === 'tool' && it.name === 'apply_patch') {
       const files = patchChanges(it);
       if (files.length < 2) return null;
       return files.map((f, n) => ({ ...it, id: `${it.id}:${n}`, cxOf: it.id, cxPart: n, cxFile: f }));
@@ -178,20 +178,34 @@
     if (!out.length && it && it.file) out.push({ path: String(it.file), kind: 'update' });
     return out;
   }
-  /* A file change's row in the everyday detail mode, as Codex's page writes a file of it with its diff not shown: what
-     was done to the file, then its name: Created notes.txt, Edited report.py, Deleted old.txt; Creating … while it
-     applies, Rejected … once refused, Stopped creating … once stopped part way. */
+  /* A file change's row, as Codex's page writes a file of it: what was done to the file, then its name as a link to it
+     (fileLink): Created notes.txt, Edited report.py, Deleted old.txt; Creating … while it applies, Rejected … once
+     refused, Stopped creating … once stopped part way. Once the change went through and its diff shows under the row
+     (`open`, in the default detail mode), the row says Created file, Edited file or Deleted file, without the name, which
+     heads the diff. */
   const FILE_WORDS = Object.freeze({
-    add: { running: 'Creating', done: 'Created', error: 'Rejected', aborted: 'Stopped creating' },
-    update: { running: 'Editing', done: 'Edited', error: 'Rejected', aborted: 'Stopped editing' },
-    delete: { running: 'Deleting', done: 'Deleted', error: 'Rejected', aborted: 'Stopped deleting' },
+    add: { running: 'Creating', done: 'Created', error: 'Rejected', aborted: 'Stopped creating', open: 'Created file' },
+    update: { running: 'Editing', done: 'Edited', error: 'Rejected', aborted: 'Stopped editing', open: 'Edited file' },
+    delete: { running: 'Deleting', done: 'Deleted', error: 'Rejected', aborted: 'Stopped deleting', open: 'Deleted file' },
   });
-  function fileWords(it) {
+  const baseName = (p) => String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || String(p);
+  /* A path as one to open: a relative one read against the folder `cwd` the call ran in. */
+  const isAbsolute = (p) => /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(String(p || ''));
+  function pathIn(p, cwd) {
+    const s = String(p || '').trim();
+    if (!s || isAbsolute(s) || !cwd) return s;
+    return `${String(cwd).replace(/[\\/]+$/, '')}/${s.replace(/^\.\/+/, '')}`;
+  }
+  /* The link a row puts on a file's name, as Codex's page does: { text, path, tip, line? }, `text` the name the row
+     shows, `path` the file to open, `tip` the path as the call names it, which its tip shows. */
+  const fileLink = (text, p, cwd, line) => ({ text: String(text), path: pathIn(p, cwd), tip: String(p).trim(), ...(line > 0 ? { line } : {}) });
+  function fileWords(it, { open = false } = {}) {
     const f = (it && it.cxFile) || patchChanges(it)[0];
     if (!f) return null;
     const words = FILE_WORDS[f.kind] || FILE_WORDS.update;
-    const name = String(f.path).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || f.path;
-    return { name: words[it.state] || words.done, summary: name, icon: ICONS.edit };
+    if (open && it.state === 'done') return { name: words.open, summary: '', icon: ICONS.edit };
+    const name = baseName(f.path);
+    return { name: words[it.state] || words.done, summary: name, icon: ICONS.edit, link: fileLink(name, f.path, cwdOf(it), firstLine(it.change, f, it.cxPart)) };
   }
 
   /* What Codex read a command as reading, searching or listing ({ name, summary } in Codex's words), or null for one it
@@ -259,8 +273,11 @@
   const skillDefinition = (p, cwd) => { const s = skillInfo(p, cwd); return s && s.definition ? s : null; };
   /* How a read of a skill's definition is named: "<skill> skill". */
   const skillOf = (p, cwd) => { const s = skillDefinition(p, cwd); return s ? `${skillName(s)} skill` : ''; };
-  /* Codex's own system skill that reads the workspace's internal knowledge, which Codex's page marks apart. */
+  /* Codex's own system skill that reads the workspace's internal knowledge, which Codex's page marks apart: while the
+     read of its definition runs, the line it heads says Reading Internal Knowledge, not "… skill" (runningLabel); once
+     done, its row says Read Internal Knowledge skill, as any skill's. */
   const knowledgeRead = (p, cwd) => { const s = skillDefinition(p, cwd); return !!s && s.isSystem && s.pluginId == null && s.skillId === 'internal-knowledge'; };
+  const KNOWLEDGE = 'Internal Knowledge';
   function exploreWords(actions, cwd) {
     const acts = Array.isArray(actions) ? actions.filter((a) => a && VERBS[a.type]) : [];
     if (!acts.length || acts.length !== actions.length) return null;
@@ -304,6 +321,14 @@
   }
   /* The folder a call ran in, which a relative path in it is read against. */
   const cwdOf = (it) => { const c = inputOf(it && it.input).cwd; return typeof c === 'string' ? c : ''; };
+  /* The link on the name of the file a read is of (fileLink), as Codex's page draws the file a Read row names: a read of
+     one file Codex gave the path of, not of a skill's definition, which the row names as the skill. */
+  function readLink(it) {
+    const acts = actionsOf(it);
+    const a = acts && acts.length === 1 && acts[0] && acts[0].type === 'read' ? acts[0] : null;
+    if (!a || typeof a.path !== 'string' || !a.path.trim() || skillDefinition(a.path, cwdOf(it))) return null;
+    return fileLink(a.name || a.path, a.path, cwdOf(it));
+  }
   /* Whether a command fetches a page from the web, which Codex's page counts as searching the web: curl of an http(s)
      address that is not this machine's, without sending anything (no POST, PUT, PATCH or DELETE, no data, form or
      upload). */
@@ -375,9 +400,11 @@
    * group while its turn runs, which Codex's page writes as the command it runs (exploringWords). With `prose` (the
    * everyday detail mode, DETAIL_MODES) a command is named only as one, whatever its line and however it ended: Ran
    * command, Running command, Started background terminal, Stopped command; and such a read, search or listing says
-   * what it does, as its group's line does (runningLabel).
+   * what it does, as its group's line does (runningLabel). `open` is whether the row is open, which a file change's row
+   * is once it went through, as on Codex's page (fileWords). A row that names a file it read or changed has `link`, the
+   * file's name as a link to it (fileLink), the name being the rest of its words.
    */
-  function callWords(item, { background = false, stopped = false, now = Date.now(), exploring = false, prose = false } = {}) {
+  function callWords(item, { background = false, stopped = false, now = Date.now(), exploring = false, prose = false, open = true } = {}) {
     const it = item && typeof item === 'object' ? item : {};
     const name = String(it.name || '');
     if (it.mcp && typeof it.mcp === 'object' && it.mcp.serverTitle) return null;
@@ -387,20 +414,19 @@
       return { name: verb, summary: query ? `for ${query}` : '', icon: ICONS.web };
     }
     if (name === 'apply_patch') {
-      /* The patch Codex applied names each file it adds, updates or deletes (src/engines/codex/mapper.js patchTextOf).
-         While it applies, Codex's page says Editing files, whatever the patch does. In the everyday detail mode each
-         file is named as its diff does not show (fileWords). */
-      if (prose) { const fw = fileWords(it); if (fw) return fw; }
+      /* The patch Codex applied names each file it adds, updates or deletes (src/engines/codex/mapper.js patchTextOf);
+         each file is a row (callParts), in the words of fileWords. Its diff shows under it only in the default detail
+         mode, so in the everyday one the row always names the file. */
+      const fw = fileWords(it, { open: open && !prose });
+      if (fw) return fw;
       if (it.state === 'running') return { name: 'Editing files', summary: '', icon: ICONS.edit };
-      const patch = String(inputOf(it.input).patchText || '');
-      const created = /^\*\*\* Add File:/m.test(patch) && !/^\*\*\* (?:Update|Delete) File:/m.test(patch);
-      return { name: created ? 'Created file' : 'Edited file', summary: '', icon: ICONS.edit };
+      return { name: 'Edited file', summary: '', icon: ICONS.edit };
     }
     if (!isShell(name)) return toolWords(it);
     const declined = declinedCommand(it);
     const explored = exploreWords(actionsOf(it), cwdOf(it));
     if (explored && exploring && it.state === 'running') return { name: prose ? runningLabel(it, { prose }) : exploringWords(it), summary: '', icon: exploreIcon(it.actions, cwdOf(it)) };
-    if (explored) return { ...explored, icon: exploreIcon(it.actions, cwdOf(it)) };
+    if (explored) { const link = readLink(it); return { ...explored, icon: exploreIcon(it.actions, cwdOf(it)), ...(link ? { link } : {}) }; }
     const command = declined ? rawCommand(inputOf(it.input)) : shellCommand(it.input);
     const left = Math.max(0, now - (Number(it.at) || now));
     /* A command stopped part way is drawn with a stop; one that fetches from the web, with a globe. A command still
@@ -698,15 +724,17 @@
   /* What a call still running says on the line of its group, as Codex's page heads a running group with the call
      running last: Searching the web for <query>, Editing files, the MCP tool's words (what it says it is doing, else
      its title or name, as the call's row says them), a command that reads, searches or lists files in the present
-     tense (Reading report.py, Searching for total, Listing files in src folder), named by the last thing it does, any
-     other command Running <command>, and any other tool its name (toolName). A command alone heads its group with its
+     tense (Reading report.py, Searching for total, Listing files in src folder, Reading Internal Knowledge for Codex's
+     own skill of that name, knowledgeRead), named by the last thing it does, any other command Running <command>, and
+     any other tool its name (toolName). A command alone heads its group with its
      own row (activityGroups). With `prose` (the everyday detail mode) any other command is Running command, and a
      search names what it looks for in quotes (quotedTerms). */
   function runningLabel(item, { prose = false } = {}) {
     const it = item && typeof item === 'object' ? item : {};
     const role = groupRole(it);
     if (role === 'mcp') return String(it.mcp.invoking || it.mcp.toolTitle || it.mcp.tool || it.summary || it.name || 'tool');
-    if (role === 'web' || role === 'edit') {
+    if (role === 'edit') return 'Editing files';
+    if (role === 'web') {
       const w = callWords({ ...it, state: 'running' });
       return w ? [w.name, w.summary].filter(Boolean).join(' ') : '';
     }
@@ -714,7 +742,7 @@
     if (role === 'tool') return toolName(it.name) || 'Tool';
     if (role !== 'explore') return '';
     const a = it.actions.filter((x) => x && VERBS[x.type]).pop();
-    if (a.type === 'read') return `Reading ${skillOf(a.path || a.name, cwdOf(it)) || a.name || a.path || 'a file'}`;
+    if (a.type === 'read') return `Reading ${knowledgeRead(a.path || a.name, cwdOf(it)) ? KNOWLEDGE : skillOf(a.path || a.name, cwdOf(it)) || a.name || a.path || 'a file'}`;
     if (a.type === 'search') return a.query ? `Searching for ${prose ? quotedTerms(a.query) : a.query}` : a.path ? `Searching files in ${a.path} folder` : 'Searching files';
     return a.path ? `Listing files in ${a.path} folder` : 'Listing files';
   }
@@ -849,10 +877,15 @@
   /* A compaction's line in Codex's words: Compacting context while it runs, Context automatically compacted or Context
      compacted once done, Compaction interrupted when it did not finish. In the everyday detail mode (`prose`) Codex's
      page speaks of optimizing the conversation: Optimizing the conversation, Optimized the conversation, Optimization
-     interrupted; one asked for is Context compacted in both. */
-  function compactionWords(item, { prose = false } = {}) {
+     interrupted; one asked for is Context compacted in both. One that has run LONG_COMPACTION ms (from the item's time,
+     when it started, to `now`) says so after its words, " · This can take a few minutes", as Codex's page reassures
+     the user then. */
+  const LONG_COMPACTION = 10000;
+  const LONG_WORDS = ' \u00b7 This can take a few minutes';
+  const longCompaction = (it, now) => it.status === 'running' && Number(it.at) > 0 && Number(now) - Number(it.at) >= LONG_COMPACTION;
+  function compactionWords(item, { prose = false, now = Date.now() } = {}) {
     const it = item && typeof item === 'object' ? item : {};
-    if (it.status === 'running') return prose ? 'Optimizing the conversation' : 'Compacting context';
+    if (it.status === 'running') return `${prose ? 'Optimizing the conversation' : 'Compacting context'}${longCompaction(it, now) ? LONG_WORDS : ''}`;
     if (it.status === 'completed') return it.trigger === 'manual' ? 'Context compacted' : prose ? 'Optimized the conversation' : 'Context automatically compacted';
     return prose ? 'Optimization interrupted' : 'Compaction interrupted';
   }
@@ -911,6 +944,25 @@
     const command = !!prose && heading === 'Terminal';
     return { command, reason: command && !!title && !OWN_QUESTION.test(title), edit: !!prose && heading === 'Edit files' };
   }
+  /*
+   * The icon before the words that head a request while it waits, as Codex's page heads its own: a terminal for a
+   * command's (Terminal), a hand for one in the everyday detail mode (Ask permission), a pencil for a file change's
+   * (Edit files); '' for any other. HAND is drawn by this page (no codicon is a hand): an open hand, its four fingers up
+   * and its thumb out, in lines, on a 16px grid that its cell scales (codex-timeline.css).
+   */
+  const HAND = 'cx-hand';
+  const HAND_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M5.4 8.4V4.3a.85.85 0 0 1 1.7 0v3.3M7.1 7.3V3.1a.85.85 0 0 1 1.7 0v4.2M8.8 7.3V3.7a.85.85 0 0 1 1.7 0v3.9"/>'
+    + '<path d="M10.5 7.6V5.3a.85.85 0 0 1 1.7 0v4.6a4.2 4.2 0 0 1-4.2 4.2h-.4c-1.4 0-2.4-.6-3.2-1.8L2.9 9.8a.9.9 0 0 1 1.45-1.05L5.4 10"/></g></svg>';
+  function requestIcon(req, prose) {
+    const heading = String((req && req.heading) || '').trim();
+    if (heading === 'Terminal') return prose ? HAND : 'terminal';
+    if (heading === 'Edit files') return 'edit';
+    return '';
+  }
+  /* Whether a notice is the line Codex's page draws across the log when the account's usage limit stops a turn (the view
+     model gives it errorKind usageLimit): centred words after an ⓘ, a rule on either side. */
+  const usageLimitNotice = (item) => !!item && item.kind === 'notice' && item.errorKind === 'usageLimit';
   /* Whether a request is headed in Codex's words (its heading and its question), which then says all a summary would. */
   const headedRequest = (req) => !!(req && String(req.heading || '').trim() && String(req.title || '').trim() && !String(req.command || '').trim());
 
@@ -1024,6 +1076,36 @@
     for (const f of out) while (f.rows.length && f.rows[0].k === '@') f.rows.shift();
     return out;
   }
+  /*
+   * The part of a change (the view model's, with its rows) that is of one file, `file` ({ path }, a part's cxFile) the
+   * `n`-th the change names: its rows from the row that names it to the next file's, as Codex's page draws each file of a
+   * change under its own row. The whole change when it names no file so.
+   */
+  function fileChange(change, file, n) {
+    const rows = change && Array.isArray(change.rows) ? change.rows : [];
+    const heads = [];
+    rows.forEach((r, i) => { if (r && r.k === 'f' && !/^Move to /.test(String(r.t || ''))) heads.push(i); });
+    if (!heads.length) return change;
+    const named = heads.findIndex((i) => { const m = /^(?:Add|Update|Delete) (.+)$/.exec(String(rows[i].t || '')); return !!m && !!file && m[1].trim() === String(file.path).trim(); });
+    const at = named >= 0 ? named : Number.isInteger(n) && n >= 0 && n < heads.length ? n : -1;
+    if (at < 0) return change;
+    const last = at === heads.length - 1;
+    return { ...change, rows: rows.slice(heads[at], last ? rows.length : heads[at + 1]), more: last ? change.more : 0 };
+  }
+  /* The line a link to a file a change touched opens it at, as Codex's page opens it: the first line it added, else the
+     first it removed, else the first. */
+  function firstLine(change, file, n) {
+    if (!change) return 0;
+    const rows = diffFiles(fileChange(change, file, n)).flatMap((f) => f.rows);
+    const added = rows.find((r) => r.k === '+');
+    const removed = rows.find((r) => r.k === '-');
+    return Number((added || removed || { n: 1 }).n) || 1;
+  }
+  /* The lines a change added to and removed from one of its files (fileChange), as the file's row counts them. */
+  function fileCounts(change, file, n) {
+    const files = diffFiles(fileChange(change, file, n));
+    return files.reduce((t, f) => ({ added: t.added + f.added, removed: t.removed + f.removed }), { added: 0, removed: 0 });
+  }
   /* The language highlight.js knows a file by, from its name; '' for one it is not told. */
   const LANGS = Object.freeze({ py: 'python', js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript',
     json: 'json', md: 'markdown', sh: 'bash', bash: 'bash', zsh: 'bash', css: 'css', scss: 'scss', html: 'xml', xml: 'xml', svg: 'xml', go: 'go', rs: 'rust',
@@ -1050,10 +1132,10 @@
     const { el } = deps;
     /* A codicon by its name (deps.icon), and PHOTOS as this page draws it. */
     const icon = (name) => {
-      if (name !== PHOTOS) return deps.icon(name);
-      const s = el('span', 'cx-photos');
+      if (name !== PHOTOS && name !== HAND) return deps.icon(name);
+      const s = el('span', name);
       s.setAttribute('aria-hidden', 'true');
-      s.innerHTML = PHOTOS_SVG;
+      s.innerHTML = name === HAND ? HAND_SVG : PHOTOS_SVG;
       return s;
     };
     const now = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
@@ -1125,10 +1207,83 @@
        first that runs a command, whose card the row keeps, else the first; the others are rows of this page's
        (partRow). { parts, host }, or null for a call drawn as one row. */
     function partsOf(item) {
-      const parts = callParts(item, { prose: prose() });
+      const parts = callParts(item);
       if (!parts) return null;
       const n = parts.findIndex((p) => !p.actions);
       return { parts, host: n >= 0 ? n : 0 };
+    }
+    /* A class the drawing of the log gives a row (in a group, folded away, not drawn), kept on the row as well: chat.js
+       writes a row's classes anew whenever it draws the row, as on a click that opens or folds it, and paintTool puts
+       these back then, before the log is drawn again. */
+    function mark(node, cls, on) {
+      node.classList.toggle(cls, !!on);
+      (node.cxMarks || (node.cxMarks = {}))[cls] = !!on;
+    }
+    const marksBack = (node) => { for (const [cls, on] of Object.entries(node.cxMarks || {})) node.classList.toggle(cls, on); };
+
+    /* ---- a file's name as a link ---- */
+
+    /* Whether an event is on a file's link in a row, which opens the file and nothing else. */
+    const onLink = (e) => !!(e && e.target && typeof e.target.closest === 'function' && e.target.closest('.cx-file-link'));
+    /* A file's name as Codex's page links it in a row (callWords' `link`): grey words with a dotted line under them,
+       which turn the text's colour under the pointer or with the focus, a tip with the path in the editor's font, and a
+       click, Enter or Space that opens the file (at its line, for a change), as a link in a reply opens one, and does
+       not open or fold the row. */
+    function linkEl(link) {
+      const a = el('span', 'cx-file-link', link.text);
+      a.setAttribute('role', 'link');
+      a.tabIndex = 0;
+      a.dataset.path = link.path;
+      if (link.line) a.dataset.line = String(link.line);
+      a.dataset.tipMono = 'true';
+      tip(a, link.tip);
+      const open = (e) => {
+        e.stopPropagation();
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (deps.api) deps.api.postMessage({ type: 'openFile', path: link.path, line: link.line || 0, col: 0 });
+      };
+      a.addEventListener('click', open);
+      a.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); });
+      return a;
+    }
+    /* A row's words after its name (`node`): the link to a file when `w` has one (the words being its name), else the
+       words; a link already there for the same file stays. */
+    function putSummary(node, w) {
+      const text = typeof deps.inFolder === 'function' ? deps.inFolder(w.summary) : w.summary;
+      if (!w.link) {
+        if (node.cxLink) { node.cxLink = null; node.cxLinkKey = ''; node.textContent = text; } else put(node, text);
+        return;
+      }
+      const key = `${w.link.text}\n${w.link.path}\n${w.link.line || ''}\n${w.link.tip}`;
+      if (node.cxLink && node.cxLink.parentNode === node && node.cxLinkKey === key && node.textContent === w.link.text) return;
+      node.cxLinkKey = key;
+      node.cxLink = linkEl(w.link);
+      node.textContent = '';
+      node.append(node.cxLink);
+    }
+    /* What a folded row of a file Codex changed says at its end, as Codex's page has it while the file's diff does not
+       show: the lines added and removed, then a blue dot for a file it created, a red one for a file it deleted. Only
+       once the change went through, in the default detail mode (`on`), and for a file with lines added or removed, or
+       one deleted. */
+    function paintStats(r, part, on) {
+      const anchor = r.cxAfter || r.after || r.summary;
+      const f = part && part.name === 'apply_patch' ? (part.cxFile || patchChanges(part)[0]) : null;
+      const counts = on && f && part.state === 'done' && part.change ? fileCounts(part.change, f, part.cxPart) : null;
+      const show = !!counts && (f.kind === 'delete' || counts.added > 0 || counts.removed > 0);
+      if (!show) { if (r.cxStats) r.cxStats.hidden = true; return; }
+      if (!r.cxStats) {
+        r.cxStats = el('span', 'cx-file-stats');
+        r.cxStatsAdd = el('span', 'n-add');
+        r.cxStatsDel = el('span', 'n-del');
+        r.cxStatsDot = el('span', 'cx-file-dot');
+        r.cxStats.append(r.cxStatsAdd, r.cxStatsDel, r.cxStatsDot);
+        if (anchor && typeof anchor.after === 'function') anchor.after(r.cxStats);
+      }
+      r.cxStats.hidden = false;
+      put(r.cxStatsAdd, `+${counts.added}`);
+      put(r.cxStatsDel, `-${counts.removed}`);
+      r.cxStatsDot.className = `cx-file-dot${f.kind === 'add' ? ' cx-file-added' : f.kind === 'delete' ? ' cx-file-deleted' : ''}`;
+      r.cxStatsDot.hidden = f.kind !== 'add' && f.kind !== 'delete';
     }
     /* Draws `entry`, a call's row chat.js has just filled from `item`, in Codex's words: for a call drawn as several
        rows, the words of the part it is. */
@@ -1137,8 +1292,8 @@
       const split = partsOf(item);
       const one = split ? split.parts[split.host] : item;
       const mcp = item.mcp && typeof item.mcp === 'object' && item.mcp.serverTitle;
-      const w = callWords(one, { background: bgRows.has(item.id), stopped: stoppedNow.has(item.turn), now: now(), exploring: exploringNow.has(one.id), prose: prose() });
       entry.el.classList.add('cx-call');
+      marksBack(entry.el);
       entry.el.classList.toggle('cx-mcp', !!mcp);
       const shell = isShell(item.name);
       const explored = shell && !!exploreWords(actionsOf(one), cwdOf(one));
@@ -1151,30 +1306,53 @@
          would open it. */
       const noOpen = prose() && ((shell && !explored) || item.name === 'apply_patch');
       entry.el.classList.toggle('cx-noopen', noOpen);
-      if (noOpen && entry.open) shut();
+      /* A row it closed opens again once the default mode is back, as Codex's page keeps each row's fold across the
+         modes. */
+      if (noOpen && entry.open) { entry.cxProseShut = true; shut(); }
+      if (!noOpen && entry.cxProseShut) {
+        entry.cxProseShut = false;
+        entry.open = true;
+        entry.el.classList.add('open');
+        entry.head.setAttribute('aria-expanded', 'true');
+      }
       if (noOpen && !entry.cxNoOpen) {
         entry.cxNoOpen = true;
-        const keep = (e) => { if (entry.el.classList.contains('cx-noopen') && (e.type === 'click' || e.key === 'Enter' || e.key === ' ')) { e.stopPropagation(); if (e.type === 'keydown') e.preventDefault(); } };
+        const keep = (e) => {
+          if (onLink(e)) return;
+          if (entry.el.classList.contains('cx-noopen') && (e.type === 'click' || e.key === 'Enter' || e.key === ' ')) { e.stopPropagation(); if (e.type === 'keydown') e.preventDefault(); }
+        };
         entry.head.addEventListener('click', keep, true);
         entry.head.addEventListener('keydown', keep, true);
       }
       entry.cxState = item.state;
+      const w = callWords(one, { background: bgRows.has(item.id), stopped: stoppedNow.has(item.turn), now: now(), exploring: exploringNow.has(one.id), prose: prose(), open: !!entry.open });
       markIcon(entry, rowIcon(one, w));
       if (!entry.cxAfter) { entry.cxAfter = el('span', 'cx-after'); entry.summary.after(entry.cxAfter); }
       put(entry.cxAfter, (w && w.after) || '');
       entry.cxAfter.hidden = !(w && w.after);
       if (w) {
         put(entry.name, w.name);
-        put(entry.summary, typeof deps.inFolder === 'function' ? deps.inFolder(w.summary) : w.summary);
+        putSummary(entry.summary, w);
         if (entry.dir) entry.dir.hidden = true;
-        if (entry.summary.title !== w.summary) entry.summary.title = w.summary;
+        /* chat.js links a row's words to the file it knows the row is of; here the file's name alone is the link. */
+        entry.summary.classList.remove('file-link');
+        delete entry.summary.dataset.path;
+        delete entry.summary.dataset.line;
+        const said = w.link ? '' : w.summary;
+        if (entry.summary.title !== said) entry.summary.title = said;
       }
       if (item.name === 'read' && entry.madeBox && !entry.madeBox.hidden) { paintCount(entry, galleryCounts.get(item.id) || 1); put(entry.summary, ''); }
-      /* A file change's card is drawn as Codex's page draws it, once for each change chat.js draws. */
-      if (item.name === 'apply_patch' && item.change && entry.diffBox && entry.cxDiffFor !== item.change) {
-        entry.cxDiffFor = item.change;
-        drawDiff(entry.diffBox, item.change);
+      /* A file change's card is drawn as Codex's page draws it, once for each change chat.js draws: for a change to
+         several files, the file of the row's own part (callParts), the others' under their own rows (paintPart). */
+      if (item.name === 'apply_patch' && item.change && entry.diffBox) {
+        const part = one.cxFile ? String(one.cxPart) : '';
+        if (entry.cxDiffFor !== item.change || entry.cxDiffPart !== part) {
+          entry.cxDiffFor = item.change;
+          entry.cxDiffPart = part;
+          drawDiff(entry.diffBox, one.cxFile ? fileChange(item.change, one.cxFile, one.cxPart) : item.change);
+        }
       }
+      paintStats(entry, one, item.name === 'apply_patch' && !prose() && !entry.open);
       /* A command still running once the user stopped its turn ends its card as Codex's page ends the card of a command
          whose turn was stopped before its end was known: its output, else No output, and under it Background terminal
          status unknown in place of how it ended. Once Codex says it ended, the card ends as chat.js ends it. */
@@ -1199,6 +1377,7 @@
       /* The row's tips are drawn over the page, as Codex's page draws its own. */
       tip(entry.head, entry.head.getAttribute('title') || entry.head.dataset.tip || '');
       tip(entry.summary, entry.summary.getAttribute('title') || entry.summary.dataset.tip || '');
+      if (w && w.link) tip(entry.summary, '');
       /* A command's card opens on the line it ran, as Codex's Shell card: `$ <command>`. chat.js keeps the text it
          shows for the call's input by the input it came from, so the line goes there, and an open card shows it now. */
       if (shell && !explored && entry.inPre) {
@@ -1300,7 +1479,9 @@
     }
 
     /* A row of this page's for a part of a call that is not chat.js's row's (partsOf): an icon and the part's words,
-       a line with nothing to open, as Codex's page draws a read, a search or a listing. */
+       a line with nothing to open, as Codex's page draws a read, a search or a listing; for a file of a change to
+       several files, a row that opens on that file's diff in the default detail mode, as chat.js's row of the change
+       does, its own fold apart from the others' (paintPart). */
     const partRows = new Map();
     function partRow() {
       const r = { el: el('div', 'tool tl cx-call cx-part') };
@@ -1310,22 +1491,56 @@
       r.name = el('span', 'tool-name');
       r.summary = el('span', 'tool-summary');
       r.after = el('span', 'cx-after');
-      r.head.append(r.icon, r.name, r.summary, r.after);
+      r.chev = el('span', 'chev');
+      r.chev.hidden = true;
+      r.head.append(r.icon, r.name, r.summary, r.after, r.chev);
       r.el.append(r.head);
+      const toggle = (e) => {
+        if (!r.canOpen || onLink(e)) return;
+        e.stopPropagation();
+        r.open = !r.open;
+        if (r.part) paintPart(r, r.part);
+      };
+      r.head.addEventListener('click', toggle);
+      r.head.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { if (typeof e.preventDefault === 'function') e.preventDefault(); toggle(e); } });
       return r;
     }
     function paintPart(r, part) {
-      const w = callWords(part, { background: bgRows.has(part.cxOf), stopped: stoppedNow.has(part.turn), now: now(), exploring: exploringNow.has(part.id), prose: prose() });
+      /* A file of a change opens on its diff once the change went through, as chat.js opens a change's row. */
+      const file = part.name === 'apply_patch' && !!part.cxFile;
+      r.canOpen = file && !prose() && !!part.change;
+      if (r.canOpen && r.open === undefined && part.state !== 'running') r.open = true;
+      const open = !!r.canOpen && !!r.open;
+      const w = callWords(part, { background: bgRows.has(part.cxOf), stopped: stoppedNow.has(part.turn), now: now(), exploring: exploringNow.has(part.id), prose: prose(), open });
       for (const c of String(r.el.className).split(/\s+/)) if (/^state-/.test(c) && c !== `state-${part.state}`) r.el.classList.remove(c);
       r.el.classList.add(`state-${part.state}`);
       const name = rowIcon(part, w);
       if (r.iconName !== name) { r.iconName = name; r.icon.replaceChildren(...(name ? [icon(name)] : [])); }
       r.icon.hidden = !name;
       put(r.name, w ? w.name : '');
-      put(r.summary, w ? (typeof deps.inFolder === 'function' ? deps.inFolder(w.summary) : w.summary) : '');
-      tip(r.summary, w ? w.summary : '');
+      if (w) putSummary(r.summary, w); else put(r.summary, '');
+      tip(r.summary, w && !w.link ? w.summary : '');
       put(r.after, (w && w.after) || '');
       r.after.hidden = !(w && w.after);
+      r.chev.hidden = !r.canOpen;
+      r.el.classList.toggle('open', open);
+      if (r.canOpen) {
+        r.head.setAttribute('role', 'button');
+        r.head.tabIndex = 0;
+        r.head.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (!r.body) {
+          r.body = el('div', 'tool-body');
+          r.diffBox = el('div', 'tool-diff');
+          r.body.append(r.diffBox);
+          r.el.append(r.body);
+        }
+        if (r.diffFor !== part.change || r.diffPart !== part.cxPart) {
+          r.diffFor = part.change;
+          r.diffPart = part.cxPart;
+          drawDiff(r.diffBox, fileChange(part.change, part.cxFile, part.cxPart));
+        }
+      }
+      paintStats(r, part, !!r.canOpen && !open);
     }
     /*
      * The log's entries with each call as the rows Codex's page draws for it: chat.js's row stands for one part of a
@@ -1390,8 +1605,23 @@
           copy.replaceChildren(icon('check'));
           setTimeout(() => copy.replaceChildren(icon('copy')), 1500);
         });
+        /* The file's name heads its diff as a link to it, as on Codex's page: its path in the tip, a click opening it at the
+           first line the change added or removed. */
         const name = el('span', 'cx-diff-name', f.movedTo ? `${f.name} \u2192 ${f.movedTo}` : f.name);
+        name.dataset.tipMono = 'true';
         tip(name, f.path);
+        const at = f.rows.find((r) => r.k === '+') || f.rows.find((r) => r.k === '-');
+        if (f.path && f.rows.length) {
+          name.setAttribute('role', 'link');
+          name.tabIndex = 0;
+          const open = (e) => {
+            e.stopPropagation();
+            if (typeof e.preventDefault === 'function') e.preventDefault();
+            if (deps.api) deps.api.postMessage({ type: 'openFile', path: f.movedTo || f.path, line: (at && at.n) || 1, col: 0 });
+          };
+          name.addEventListener('click', open);
+          name.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); });
+        }
         head.append(name, counts, copy);
         const lang = langOf(f.movedTo || f.path);
         const list = el('div', 'cx-diff-rows');
@@ -1457,7 +1687,18 @@
       const kind = entry.heading && typeof entry.heading.querySelector === 'function' ? entry.heading.querySelector('.perm-label') : null;
       if (kind) {
         if (kind.cxWord === undefined) kind.cxWord = kind.textContent;
-        put(kind, asks.command ? ASK_PERMISSION : kind.cxWord);
+        /* Its words after the icon Codex's page heads it with while it waits (requestIcon). */
+        const word = asks.command ? ASK_PERMISSION : kind.cxWord;
+        const mark = open ? requestIcon(req, prose()) : '';
+        if (kind.cxShown !== word || kind.cxMark !== mark || kind.textContent !== word) {
+          kind.cxShown = word;
+          kind.cxMark = mark;
+          const kids = [];
+          if (mark) { const m = el('span', 'cx-req-icon'); m.append(icon(mark)); kids.push(m); }
+          kids.push(el('span', 'cx-req-kind', word));
+          kind.textContent = '';
+          kind.append(...kids);
+        }
       }
       /* Shows again only what this put away and still has something to show: chat.js hides what it has nothing for. */
       const hide = (node, on, flag) => {
@@ -1697,11 +1938,39 @@
       if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) paintPermission(entry, item);
       else if (item.kind === 'question') paintQuestion(entry, item);
     }
-    /* A compaction is a row of the turn in Codex's words, not a line across the log. */
+    /* A compaction is a row of the turn in Codex's words, not a line across the log. One still running says it can take
+       a few minutes once it has run LONG_COMPACTION ms (by the host's time), drawn again then (and each second while
+       the turn runs, tick). */
     function paintCompaction(entry, item) {
       entry.el.classList.add('cx-compaction');
-      if (entry.label) put(entry.label, compactionWords(item, { prose: prose() }));
+      if (entry.label) put(entry.label, compactionWords(item, { prose: prose(), now: now() }));
       if (!entry.cxIcon) { entry.cxIcon = el('span', 'cx-row-icon'); entry.cxIcon.append(icon('fold')); if (entry.label) entry.label.before(entry.cxIcon); }
+      clearTimeout(entry.cxLongTimer);
+      const left = item.status === 'running' && Number(item.at) > 0 ? Number(item.at) + LONG_COMPACTION - now() : 0;
+      if (left > 0) entry.cxLongTimer = later(() => { const it = entry.item || item; if (it.kind === 'compaction') paintCompaction(entry, it); }, left + 20);
+    }
+    /* The line Codex's page draws across the log when the account's usage limit stopped a turn (usageLimitNotice): its
+       words in the middle after an ⓘ, a rule on either side, which go, with the ⓘ, where the log is narrow
+       (codex-timeline.css). chat.js writes the notice's words again as it draws it; they stay the line's words. */
+    function paintNotice(entry, item) {
+      const limit = usageLimitNotice(item);
+      entry.el.classList.toggle('cx-limit', limit);
+      const words = String(item.text || '');
+      if (!limit) {
+        if (entry.cxLimit) { entry.cxLimit = null; entry.el.textContent = words; }
+        return;
+      }
+      if (entry.cxLimit && entry.cxLimit.text.parentNode && entry.cxLimit.words === words && entry.el.textContent === words) return;
+      const rule = () => { const r = el('span', 'cx-limit-rule'); r.setAttribute('aria-hidden', 'true'); return r; };
+      const mark = el('span', 'cx-limit-icon');
+      mark.append(icon('info'));
+      const text = el('span', 'cx-limit-text', words);
+      const label = el('span', 'cx-limit-label');
+      label.append(mark, text);
+      entry.el.textContent = '';
+      entry.el.append(rule(), label, rule());
+      entry.el.setAttribute('role', 'note');
+      entry.cxLimit = { text, words };
     }
     /* A sub-agent is one line of what it did, its name first, as Codex's page writes it. */
     function paintChild(entry, child) {
@@ -1723,6 +1992,7 @@
       if (!entry || !entry.el || !item) return;
       if (item.kind === 'permission' || item.kind === 'question') paintRequest(entry, item);
       else if (item.kind === 'compaction') paintCompaction(entry, item);
+      else if (item.kind === 'notice') paintNotice(entry, item);
       else if (item.kind === 'subagent') paintChild(entry, item);
       else if (item.kind === 'tool' && item.child && entry.childC) paintChild(entry, item.child);
     }
@@ -1904,15 +2174,23 @@
       node.removeAttribute('title');
       if (text) node.dataset.tip = text; else delete node.dataset.tip;
     }
+    /* A file's path (data-tip-mono, linkEl) is written in the editor's font, centred over the link as Codex's page
+       puts the tip of a file's link, under it where there is no room above. */
     function showTip(node) {
       if (!tipBox) { tipBox = el('div', 'cx-tip'); tipBox.setAttribute('role', 'tooltip'); document.body.append(tipBox); }
+      const mono = node.dataset.tipMono === 'true';
+      tipBox.classList.toggle('cx-tip-mono', mono);
       tipBox.textContent = node.dataset.tip;
       tipBox.hidden = false;
       const at = node.getBoundingClientRect();
       const w = tipBox.offsetWidth;
       const h = tipBox.offsetHeight;
-      tipBox.style.left = `${Math.max(6, Math.min(at.left, window.innerWidth - w - 6))}px`;
-      tipBox.style.top = `${at.bottom + 6 + h > window.innerHeight - 6 ? Math.max(6, at.top - h - 6) : at.bottom + 6}px`;
+      const left = mono ? at.left + at.width / 2 - w / 2 : at.left;
+      tipBox.style.left = `${Math.max(6, Math.min(left, window.innerWidth - w - 6))}px`;
+      const gap = mono ? 4 : 6;
+      const above = Math.max(6, at.top - h - gap);
+      const below = at.bottom + gap;
+      tipBox.style.top = `${mono ? (at.top - h - gap >= 6 ? above : below) : below + h > window.innerHeight - 6 ? above : below}px`;
     }
     const hideTip = () => { if (tipBox) tipBox.hidden = true; };
     if (typeof document !== 'undefined') {
@@ -2369,10 +2647,10 @@
         r.el.dataset.tip = r.open ? 'Fold these calls' : 'Show these calls';
         if (closedWork(inWork.get(g.before))) out.work.add(`line:${g.key}`);
         addLead(g.before, r.el);
-        for (const id of g.ids) { const e = byId.get(id); if (e) e.el.classList.add('cx-in-group'); }
+        for (const id of g.ids) { const e = byId.get(id); if (e) mark(e.el, 'cx-in-group', true); }
         if (!r.open) for (const id of g.ids) out.group.add(id);
       }
-      for (const e of entries) if (!groups.some((g) => g.ids.includes(e.item.id))) e.el.classList.remove('cx-in-group');
+      for (const e of entries) if (!groups.some((g) => g.ids.includes(e.item.id))) mark(e.el, 'cx-in-group', false);
       /* A command running by itself is its own row here; on Codex's page it heads a group of its own, whose line
          shimmers the same while its turn runs. */
       for (const e of entries) {
@@ -2450,17 +2728,17 @@
         const quiet = stopNote(e.item, stopped);
         if (e.item.kind === 'figures') {
           if (e.row) e.row.classList.toggle('cx-unshown', quiet);
-          e.el.classList.toggle('cx-unshown', unshown(e.item, kept));
+          mark(e.el, 'cx-unshown', unshown(e.item, kept));
           /* The turn's time stands over its reply when no Worked for line says it, in the words of Codex's page. */
           const own = !folds.has(e.item.turn);
           e.el.classList.toggle('cx-own-dur', own);
           const d = own && typeof e.el.querySelector === 'function' ? e.el.querySelector('.dur') : null;
           if (d) put(d, replyDuration(e.item.durationMs));
         }
-        else e.el.classList.toggle('cx-unshown', unshown(e.item, kept) || quiet || held.has(id));
-        e.el.classList.toggle('cx-work-out', out.work.has(id));
-        e.el.classList.toggle('cx-group-out', out.group.has(id));
-        e.el.classList.toggle('cx-rep-out', out.rep.has(id));
+        else mark(e.el, 'cx-unshown', unshown(e.item, kept) || quiet || held.has(id));
+        mark(e.el, 'cx-work-out', out.work.has(id));
+        mark(e.el, 'cx-group-out', out.group.has(id));
+        mark(e.el, 'cx-rep-out', out.rep.has(id));
       }
       for (const [k, r] of groupRows) { r.el.classList.toggle('cx-work-out', out.work.has(`line:${k}`)); }
       for (const [k, r] of repRows) {
@@ -2515,10 +2793,11 @@
       for (const n of [...shining]) if (!n.isConnected) shine(n, false);
     }
 
-    /* Each second: the time on the rows of commands that run. */
+    /* Each second: the time on the rows of commands that run, and the words of a compaction that runs. */
     function tick() {
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
       for (const e of entries) if (e && e.item && e.item.kind === 'tool' && e.item.state === 'running' && e.head) paintTool(e, e.item);
+      for (const e of entries) if (e && e.item && e.item.kind === 'compaction' && e.item.status === 'running' && e.el) paintCompaction(e, e.item);
       for (const rows of partRows.values()) for (const r of rows.values()) if (r.part && r.part.state === 'running') paintPart(r, r.part);
     }
 
@@ -2528,5 +2807,6 @@
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, skillInfo, callWords, toolName, webCommand, rowIcon, PHOTOS, UNKNOWN_END, clockName, reasoningTitle,
     DETAIL_MODES, detailLevel, quotedTerms, everydayRequest, ASK_PERMISSION,
     liveReasoning, liveHeading, unshown, workFolds, stoppedTurns, stopNote, replyDuration, workedWords, groupRole, patchFiles, groupLabel, groupIcon, runningLabel, activityGroups, imageGalleries, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
-    requestButtons, headedRequest, mcpForm, formWords, heldCalls, askedAnswers, askedWords, NO_ANSWER, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
+    requestButtons, headedRequest, mcpForm, formWords, heldCalls, askedAnswers, askedWords, NO_ANSWER, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles, fileChange, fileCounts, langOf,
+    requestIcon, HAND, usageLimitNotice, create };
 }));

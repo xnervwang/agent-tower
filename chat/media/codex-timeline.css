@@ -1078,14 +1078,15 @@ body.cx-tl #log details.aside.cx-hook .aside-text {
   color: var(--muted);
 }
 
-/* A compaction is a row of the turn with its icon, and a sub-agent one line of what it did, as on Codex's page; the
-   sub-agent's own box of steps and its call's row give way to that line. */
+/* A compaction is a row of the turn with its icon, in the size of the other rows' words, and a sub-agent one line of
+   what it did, as on Codex's page; the sub-agent's own box of steps and its call's row give way to that line. */
 body.cx-tl #log .compaction.cx-compaction {
   padding: 5px 0;
 }
 body.cx-tl #log .compaction.cx-compaction .compaction-line {
   justify-content: flex-start;
   gap: 6px;
+  font-size: 1em;
 }
 body.cx-tl #log .compaction.cx-compaction .compaction-line::before,
 body.cx-tl #log .compaction.cx-compaction .compaction-line::after {
@@ -1198,4 +1199,179 @@ body.cx-tl.cx-prose .cx-where {
 /* A proposed plan's code blocks are not drawn there, its inline code is, as Codex's page draws a plan there. */
 body.cx-tl.cx-prose #log .plan-card .code {
   display: none;
+}
+
+/* A file's name in a row as Codex's page links it (codex-timeline.js linkEl): grey, a fine dotted line under it, the
+   text's colour under the pointer or with the focus; the row's own words keep their colour meanwhile. Its tip is the
+   file's path in the editor's font, centred over it. */
+body.cx-tl #log .cx-file-link {
+  color: var(--muted);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 0.5px;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+body.cx-tl #log .cx-file-link:hover,
+body.cx-tl #log .cx-file-link:focus-visible {
+  color: var(--vscode-foreground);
+}
+body.cx-tl #log .cx-file-link:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+body.cx-tl #log .tool.cx-call:has(.cx-file-link:hover) .tool-name {
+  color: var(--muted);
+}
+.cx-tip.cx-tip-mono {
+  box-sizing: border-box;
+  max-width: 320px;
+  padding: 5px 12px;
+  border-radius: 16px;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+/* A folded row of a file Codex changed ends with the lines added and removed, in the text's colour at 60%, then a
+   blue dot for a file it created or a red one for a file it deleted (codex-timeline.js paintStats). */
+.cx-file-stats {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: color-mix(in oklab, var(--vscode-foreground) 60%, transparent);
+}
+.cx-file-stats > .n-add,
+.cx-file-stats > .n-del {
+  color: inherit;
+}
+.cx-file-stats[hidden],
+.cx-file-dot[hidden] {
+  display: none;
+}
+.cx-file-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-radius: 50%;
+}
+.cx-file-dot.cx-file-added {
+  background: color-mix(in srgb, var(--vscode-charts-blue, #3794ff) 70%, transparent);
+}
+.cx-file-dot.cx-file-deleted {
+  background: color-mix(in srgb, var(--vscode-charts-red, #f14c4c) 70%, transparent);
+}
+/* A file of a change to several files is a row of this page's that opens on its diff, as chat.js's row of the change
+   (codex-timeline.js partRow): its chevron shows under the pointer and while it is open. */
+.cx-part-head[role="button"] {
+  cursor: pointer;
+}
+.cx-part-head .chev::before {
+  font-family: codicon;
+  content: '\eab6';
+  color: var(--muted);
+  opacity: 0;
+}
+.cx-part-head:hover .chev::before,
+.tool.cx-part.open > .cx-part-head .chev::before {
+  opacity: 1;
+}
+.tool.cx-part.open > .cx-part-head .chev::before {
+  content: '\eab4';
+}
+.cx-part-head .chev[hidden] {
+  display: none;
+}
+
+/* The line across the log where the account's usage limit stopped a turn, as Codex's page draws it
+   (codex-timeline.js paintNotice): its words in the middle, 16px above and below, after an ⓘ, a rule on either side
+   at least 8px long, 32px from the words, in the text's colour at 65% and the rules at 8%. Where the log is narrower
+   than 32rem the rules and the ⓘ go and the words keep 32px from either side. */
+body.cx-tl #log .notice.cx-limit {
+  container: cx-limit / inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  column-gap: 32px;
+  margin: 0;
+  padding: 0;
+  font-style: normal;
+  font-size: 13px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--vscode-foreground) 65%, transparent);
+}
+.cx-limit-rule {
+  display: none;
+  flex: 1;
+  min-width: 8px;
+  border-top: 1px solid color-mix(in oklab, var(--vscode-foreground) 8%, transparent);
+}
+.cx-limit-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 16px 32px;
+  text-align: center;
+}
+.cx-limit-icon {
+  display: none;
+  flex: none;
+}
+.cx-limit-icon .codicon {
+  font-size: 16px;
+}
+@container cx-limit (width >= 32rem) {
+  .cx-limit-rule {
+    display: block;
+  }
+  .cx-limit-icon {
+    display: inline-flex;
+  }
+  .cx-limit-label {
+    margin-inline: 0;
+  }
+}
+
+/* A waiting request's heading has the icon Codex's page heads it with before its words (codex-timeline.js
+   requestIcon): a terminal, a hand in the everyday detail mode, a pencil for a file change, in an 18px cell 8px before
+   the words, in their colour. */
+body.cx-tl .permission.cx-asking .perm-title .perm-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.cx-req-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
+.cx-req-icon .codicon {
+  font-size: 16px;
+}
+.cx-hand {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+}
+.cx-hand > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* A file's name over its diff is a link to it too (codex-timeline.js drawDiff), underlined under the pointer. */
+.cx-diff-name[role="link"] {
+  cursor: pointer;
+}
+.cx-diff-name[role="link"]:hover,
+.cx-diff-name[role="link"]:focus-visible {
+  text-decoration: underline;
 }
