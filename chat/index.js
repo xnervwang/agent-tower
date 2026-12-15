@@ -1500,7 +1500,7 @@ function start(context, log, gate, channel, core) {
       const credsBefore = await (credsAtStart || Promise.resolve(null));
       credsAtStart = null;
       if (!idleHere()) {
-        tell('OpenCode will restart for the new provider when the turns running in this window have ended.');
+        tell('OpenCode will restart for the new provider when the OpenCode turns running in this window have ended.');
         await whenIdle();
       }
       await backend.restart(plan.launch(settings.options()));
