@@ -854,9 +854,9 @@
   /* The outline beside the log: the user's messages, numbered, the points where the conversation was compacted, and the
      replies bookmarked (ids in `bookmarks`, a Set or an array), in the order of `items` ({ id, kind, text, at, status,
      hidden }). A bookmark's label is the first line of its reply that has words.
-     With `opts.rules` (a Codex conversation, as Codex Plus lists it) there are no bookmark rows, and a compaction is a
-     'rule' row only once it completed: "Context compacted" and its time (`opts.clock(at)`), with `target` the id of
-     the user's first message after it, or '' when there is none yet. */
+     With `opts.rules` (a Codex conversation, as Codex Plus lists it) a compaction is a 'rule' row only once it
+     completed: "Context compacted" and its time (`opts.clock(at)`), with `target` the id of the user's first message
+     after it, or '' when there is none yet. */
   function outlineRows(items, bookmarks, opts = {}) {
     const marks = bookmarks instanceof Set ? bookmarks : new Set(Array.isArray(bookmarks) ? bookmarks : []);
     const rules = !!(opts && opts.rules);
@@ -884,7 +884,7 @@
         open.push(row);
       } else if (it.kind === 'compaction') {
         out.push({ id: it.id, kind: 'compaction', at: it.at || 0, label: COMPACTION_WORDS[it.status] || 'Compacted' });
-      } else if (it.kind === 'text' && !rules && marks.has(it.id)) {
+      } else if (it.kind === 'text' && marks.has(it.id)) {
         const line = String(it.text || '').split('\n').map((l) => l.replace(/^[#>*\-\s`]+/, '').replace(/\s+/g, ' ').trim()).find(Boolean) || '';
         out.push({ id: it.id, kind: 'bookmark', at: it.at || 0, label: line ? cutRow(line) : '(bookmarked reply)' });
       }
