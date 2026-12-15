@@ -34,4 +34,10 @@ module.exports = async ({ eq, root }) => {
     eq([/open in this window/.test(said), /Used only while `#agentTower\.tokenMode#` is Custom\.$/.test(said)], [false, true],
       'and sends them to the conversations Agent Tower has open, which in the background process outlive their tab');
   }
+
+  {
+    const costs = doc('token-costs.md');
+    const zone = rowOf(costs, '| Time-zone note | Your time zone');
+    eq(/Codex/.test(zone) && /page/.test(zone), true, 'the time-zone row says that in Codex the note waits for no page to have sent the zone');
+  }
 };
