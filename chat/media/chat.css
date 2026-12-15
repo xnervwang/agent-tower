@@ -6360,6 +6360,14 @@ body[data-agent="Codex"] #tools {
   flex-wrap: nowrap;
   container: tools / inline-size;
 }
+/* Retry loading models is written in full, the row going on to a second line where it has no room, as Codex's
+   composer footer does. */
+body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) {
+  flex-wrap: wrap;
+}
+body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model-pill {
+  min-width: max-content;
+}
 body[data-agent="Codex"] #tools .model-pill {
   flex: 0 1 auto;
   min-width: 26px;
