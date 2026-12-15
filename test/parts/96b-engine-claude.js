@@ -1377,8 +1377,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const second = await withTimeout(mid || Promise.resolve(null), 20000, 'the message sent during it');
       const evs = since(n);
       eq([first.reason, !!second && second.turnId === first.turnId, shape(evs), replyOf(evs), starts().length - before],
-        ['endTurn', true, ['turnStart', 'user:step', 'toolCall', 'user:mid one', 'toolResult', 'user:mid one', 'turnEnd'], 'stepped, and read: mid one', 0],
-        'a message sent while the turn waits for a tool goes to the program at once, given held, and joins that turn after the tool\'s result, given again; both sends end with the turn');
+        ['endTurn', true, ['turnStart', 'user:step', 'userMessageTaken', 'toolCall', 'user:mid one', 'toolResult', 'user:mid one', 'turnEnd'], 'stepped, and read: mid one', 0],
+        'a message sent while the turn waits for a tool goes to the program at once, given held, and joins that turn after the tool\'s result, given again; both sends end with the turn; the one that began the turn is said to be taken as the program replies to it');
       eq(evs.filter((e) => e.type === 'userMessage' && e.text === 'mid one').map((e) => !!e.held), [true, false], 'held as it was written, then taken');
     }
 
@@ -1396,7 +1396,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const named = evs.filter((e) => e.type === 'turnStart').map((e) => e.turnId).join(' ') === evs.filter((e) => e.type === 'userMessage' && !e.held).map((e) => `turn-${e.messageId}`).join(' ');
       eq([end1.reason, end2.reason, end1.turnId !== end2.turnId, !!got && got.at < ended1, gotAll.length, shape(evs), evs.filter((e) => e.type === 'turnStart').map((e) => !!e.unsolicited), named,
         evs.filter((e) => e.type === 'userMessage').map((e) => !!e.held)],
-      ['endTurn', 'endTurn', true, true, 1, ['turnStart', 'user:pause long', 'user:later', 'turnEnd', 'turnStart', 'user:later', 'turnEnd'], [false, false], true, [false, true, false]],
+      ['endTurn', 'endTurn', true, true, 1, ['turnStart', 'user:pause long', 'user:later', 'userMessageTaken', 'turnEnd', 'turnStart', 'user:later', 'turnEnd'], [false, false], true, [false, true, false]],
       'a message sent while the model writes reaches the program before the turn ends, given held; the program begins the next turn with it, where it is given again, and send() ends with that turn; each turn is named after the uuid of the message that began it');
     }
 
