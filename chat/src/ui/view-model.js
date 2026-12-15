@@ -1850,6 +1850,11 @@ function reduce(s, ev, now) {
     case 'text':
       return { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev)), retry: null };
 
+    /* Claude Code's estimate of the tokens a thinking block has used while it shows no thinking text yet, as its
+       panel's new look writes it in the working row; null when that block ends or its text starts. */
+    case 'thinkingTokens':
+      return { ...s, thinkingTokens: Number.isInteger(ev.estimate) && ev.estimate >= 0 ? ev.estimate : null };
+
     case 'reasoning': {
       s = { ...addDelta(s, 'reasoning', ev.delta, at), retry: null };
       /* How long the model thought, where the engine says (Claude Code's thinking_duration_ms): the page writes
@@ -2177,6 +2182,7 @@ function reduce(s, ev, now) {
       };
 
     case 'turnEnd':
+      if (s.thinkingTokens != null) s = { ...s, thinkingTokens: null };
       if ((ev.reason === 'aborted' || stuckEnd(ev)) && s.queued.length && DROPS_QUEUE_ON_STOP.has(s.engine)) s = { ...s, queued: [] };
       if (!s.turn) {
         /* The messages waiting for a turn that ended before it began went with it. */
@@ -2451,6 +2457,7 @@ function head(s) {
     claudeQueue: s.claudeQueue || null,
     retry: s.retry,
     turnStartedAt: s.turn ? s.turn.startedAt : null,
+    thinkingTokens: s.turn && s.thinkingTokens != null ? s.thinkingTokens : null,
     pending: waits.length + asked,
     /* How many of the questions an agent left in its reply still wait for the user's next message. */
     asking,

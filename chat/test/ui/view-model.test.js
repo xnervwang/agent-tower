@@ -759,3 +759,18 @@ test('a new Codex conversation\'s first message shows as it is sent, and Codex\'
   o = vm.reduce(o, { type: 'ui.sending', text: 'Hi' }, 1000);
   assert.deepEqual(rows(o), [], 'OpenCode as before');
 });
+
+test('the head carries the thinking token estimate while the turn thinks without showing it, and drops it at null and at the turn\'s end', () => {
+  const on = [{ type: 'turnStart', turnId: 't1', at: T0 }, { type: 'thinkingTokens', estimate: 0 }];
+  assert.equal(vm.head(run(on)).thinkingTokens, 0);
+  assert.equal(vm.head(run([...on, { type: 'thinkingTokens', estimate: 1234 }])).thinkingTokens, 1234);
+  assert.equal(vm.head(run([...on, { type: 'thinkingTokens', estimate: 1234 }, { type: 'thinkingTokens', estimate: null }])).thinkingTokens, null);
+  assert.equal(vm.head(run([...on, { type: 'thinkingTokens', estimate: 900 }, { type: 'turnEnd', turnId: 't1', reason: 'done' }])).thinkingTokens, null);
+  assert.equal(vm.head(run([{ type: 'thinkingTokens', estimate: 5 }])).thinkingTokens, null, 'none outside a turn');
+});
+
+test('the working row writes the estimate as Claude Code\'s panel does', () => {
+  const P = require('../../media/chat.js');
+  assert.deepEqual([0, 5, 999, 1000, 1234, 12500].map(P.thinkingWords),
+    ['thinking', 'thinking · 5 tokens', 'thinking · 999 tokens', 'thinking · 1k tokens', 'thinking · 1.2k tokens', 'thinking · 12.5k tokens']);
+});
