@@ -4703,12 +4703,15 @@
     if (!host.acts) {
       host.acts = el('div', 'reply-acts');
       host.copyBtn = actButton('reply-copy', 'copy', REPLY_COPY);
-      host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
-      host.moreBtn.setAttribute('aria-haspopup', 'menu');
-      host.moreBtn.setAttribute('aria-expanded', 'false');
-      host.acts.append(host.copyBtn, host.moreBtn);
-      /* A Codex conversation's list has no bookmarks, as Codex Plus's has none, so its replies have no Bookmark. */
-      if (AGENT !== 'Codex') {
+      host.acts.append(host.copyBtn);
+      /* A Codex conversation's replies have Codex's … menu. Its list has no bookmarks, as Codex Plus's has none, so they
+         have no Bookmark; the others have Copy and Bookmark, as the Claude Code panel's. */
+      if (AGENT === 'Codex') {
+        host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
+        host.moreBtn.setAttribute('aria-haspopup', 'menu');
+        host.moreBtn.setAttribute('aria-expanded', 'false');
+        host.acts.append(host.moreBtn);
+      } else {
         host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
         host.acts.append(host.markBtn);
       }

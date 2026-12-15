@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * Tests for the Copy menu under a reply, as Codex's own page has Copy as Markdown and Copy working directory: the
- * reply as Markdown or as plain text, the whole conversation as Markdown (media/chat.js conversationMarkdown), and the
- * conversation's folder, which the extension copies (copyCwd).
+ * Tests for the Copy menu under a Codex conversation's reply, as Codex's own page has Copy as Markdown and Copy
+ * working directory: the reply as Markdown or as plain text, the whole conversation as Markdown (media/chat.js
+ * conversationMarkdown), and the conversation's folder, which the extension copies (copyCwd). The other pages' replies
+ * have Copy and Bookmark only, as the Claude Code panel's.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -43,8 +44,8 @@ test('the conversation as Markdown: your messages and the replies under who wrot
 test('the menu offers the reply as Markdown or plain text, the conversation, and the folder only when there is one', () => {
   assert.deepEqual(P.copyMenuRows(true).map((r) => r.id), ['reply-md', 'reply-text', 'conv-md', 'cwd']);
   assert.deepEqual(P.copyMenuRows(false).map((r) => r.label), ['Copy as Markdown', 'Copy as plain text', 'Copy conversation as Markdown']);
-  assert.match(PAGE, /host\.moreBtn = actButton\('reply-more', 'ellipsis', 'More actions'\);/);
-  assert.match(PAGE, /host\.acts\.append\(host\.copyBtn, host\.moreBtn\);/);
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s*host\.moreBtn = actButton\('reply-more', 'ellipsis', 'More actions'\);[\s\S]{0,200}?host\.acts\.append\(host\.moreBtn\);\n\s*\} else \{/,
+    'only a Codex conversation\'s reply has the … button');
   assert.match(PAGE, /if \(act\.classList\.contains\('reply-more'\)\) \{\n\s*if \(copyMenu && !copyMenu\.hidden && copyMenu\.btn === act\) closeCopyMenu\(\);\n\s*else openCopyMenu\(entry, act\);/);
   assert.match(PAGE, /copyMenu\.replaceChildren\(\.\.\.P\.copyMenuRows\(caps\.cwd === true, hooked\)/);
   assert.match(PAGE, /if \(what === 'cwd'\) \{ api\.postMessage\(\{ type: 'copyCwd' \}\); return; \}/);
@@ -53,6 +54,18 @@ test('the menu offers the reply as Markdown or plain text, the conversation, and
   assert.match(PAGE, /return AGENT === 'Codex' \? P\.codexMarkdown\(items, head \? head\.title : ''\) : P\.conversationMarkdown\(items, AGENT\);/);
   assert.match(PAGE, /if \(e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); closeCopyMenu\(\); return; \}/, 'its Esc does not stop the turn');
   assert.match(CSS, /\.copy-menu \{[^}]*position: fixed;[^}]*border-radius: 6px;/);
+});
+
+test("a Claude Code or OpenCode reply has Copy and Bookmark only; the conversation is copied with Export session", () => {
+  const start = PAGE.indexOf('function replyActions(host) {');
+  const body = PAGE.slice(start, PAGE.indexOf('\n  }\n', start));
+  assert.match(body, /host\.acts\.append\(host\.copyBtn\);/, 'Copy first on every page');
+  assert.match(body, /\} else \{\n\s*host\.markBtn = actButton\('reply-mark', 'bookmark', 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);/,
+    'then Bookmark, with no … button');
+  assert.equal((body.match(/reply-more/g) || []).length, 1, 'the … button is made in the Codex branch alone');
+  const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  assert.match(index, /\{ label: 'Copy to clipboard', id: 'copy' \}, \{ label: 'Save to file', id: 'file' \}/,
+    "/export without a file copies the conversation or saves it, as Claude Code's Export session does");
 });
 
 test('the extension says whether it knows the folder, and copies it for Copy working directory', async () => {
