@@ -1,0 +1,137 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for the parts of a Codex conversation's page that the shared page draws as Codex Plus or Codex's own page
+ * does: keys on an approval card, a form's fields and the sentences that say what is wrong with them.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('../../src/ui/view-model');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+
+test('no number key answers a Codex approval card; Enter and Esc still do', () => {
+  assert.match(PAGE, /const entry = openPermission\(\);\n\s*\/\*[^*]*\*\/\n\s*if \(entry && AGENT === 'Codex'\) return;\n\s*\/\* The button the key is written on/);
+});
+
+test('a Codex form says what is wrong in Codex\'s words, checks a format and a least length, and needs Yes or No picked', () => {
+  const fields = vm.formFields({
+    properties: {
+      name: { type: 'string', title: 'Name', minLength: 3 },
+      mail: { type: 'string', title: 'Mail', format: 'email' },
+      sure: { type: 'boolean', title: 'Sure' },
+      n: { type: 'integer', title: 'Count', minimum: 1, maximum: 9 },
+      tags: { type: 'array', title: 'Tags', items: { enum: ['x', 'y', 'z'] }, minItems: 2 },
+      note: { type: 'string', title: 'Note', maxLength: 1 },
+    },
+    required: ['name', 'sure', 'n'],
+  });
+  assert.equal(fields.find((f) => f.key === 'mail').format, 'email');
+  const values = { name: 'ab', mail: 'x', sure: '', n: '12', tags: ['x'], note: 'ab' };
+  assert.deepEqual(vm.formContent(fields, values, { codex: true }).errors, ['Name: Use at least 3 characters', 'Mail: Use a valid email address',
+    'Sure: Check this answer and try again', 'Count: Enter a whole number from 1 to 9', 'Tags: Choose at least 2 items', 'Note: Use up to 1 character']);
+  assert.deepEqual(vm.formContent(fields, values).errors, ['Name: at least 3 characters.', 'Mail: not a valid email address.',
+    'Count: at most 9.', 'Tags: pick at least 2.', 'Note: at most 1 characters.'], 'the other agents\' forms keep their words, a yes-or-no counts as No');
+  const fine = vm.formContent(fields, { name: 'abc', mail: 'a@b.co', sure: 'false', n: '3', tags: ['x', 'y'] }, { codex: true });
+  assert.deepEqual(fine, { content: { name: 'abc', mail: 'a@b.co', sure: false, n: 3, tags: ['x', 'y'] }, errors: [] });
+  assert.match(PANEL, /vm\.formContent\(item\.fields, msg\.values, \{ codex: !!this\.conversation && this\.conversation\.engine === 'codex' \}\)/);
+});
+
+test('on a Codex form a yes-or-no that must be answered is Yes and No, and an email, URL or date box is of its own kind', () => {
+  assert.match(PAGE, /f\.type === 'boolean' && f\.required && AGENT === 'Codex'\) \{[\s\S]{0,200}for \(const \[word, value\] of \[\['Yes', 'true'\], \['No', 'false'\]\]\)/);
+  assert.match(PAGE, /i\.type = 'radio';\n\s*i\.name = name\(f\.key\);\n\s*i\.value = value;/);
+  assert.match(PAGE, /const kind = AGENT === 'Codex' && \{ email: 'email', uri: 'url', date: 'date' \}\[f\.format\];/);
+});
+
+const R = require('../../media/context-ring.js');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+
+test('a Codex conversation takes no /compact while a turn runs: the note says so, nothing is sent', () => {
+  assert.match(PAGE, /if \(AGENT === 'Codex' && head && head\.status !== 'idle' && \/\^\\\/compact\(\\s\|\$\)\/\.test\(text\.trim\(\)\)\) \{\n\s*closeMenu\(\);\n\s*showNote\('Compact is disabled while a chat is in progress'\);\n\s*return;/);
+});
+
+test('a Codex conversation\'s ring: Codex Plus\'s label, no warning colour, an outline from 80% of the window, 1px out with corners of 4px', () => {
+  assert.match(PAGE, /`Context: \$\{pct\}% of the window in use\.\$\{caps\.compact === true \? ' Click to compact this conversation now\.' : ''\}`/);
+  assert.match(PAGE, /ring\.classList\.toggle\('high', AGENT !== 'Codex' && pct != null && pct >= 85\);/);
+  assert.match(PAGE, /const early = AGENT === 'Codex' \? R\.lowAt\(pct\) : R\.lowBeforeCompact\(h\);/);
+  assert.equal(R.lowAt(79), false);
+  assert.equal(R.lowAt(80), true);
+  assert.equal(R.lowAt(null), false);
+  /* Where Codex compacts at 60% of the window the old rule outlined from 45%. */
+  assert.equal(R.lowBeforeCompact({ compactAt: 60000, contextWindow: 100000, contextUsed: 46000 }), true, 'the others\' rule as before');
+  assert.match(CSS, /body\[data-agent="Codex"\] \.ring\.low \{\n\s*outline-offset: 1px;\n\s*border-radius: 4px;\n\}/);
+});
+
+test('a window Codex cut to what the model allows says Codex\'s maximum', () => {
+  assert.equal(R.windowNote({ kind: 'setting', value: 272000, asked: 1000000 }, 'gpt-5.5'), "95% of 272.0k, Codex's maximum · agentTower.chat.codex.contextWindow for gpt-5.5, 1.0M");
+  assert.equal(R.windowNote({ kind: 'config', value: 272000, most: true }, ''), "95% of 272.0k, Codex's maximum · model_context_window in config.toml");
+  assert.equal(R.windowNote({ kind: 'setting', value: 400000, asked: 400000 }, ''), '95% of 400.0k · agentTower.chat.codex.contextWindow, 400.0k');
+});
+
+test('a Codex conversation\'s meter box opens after the pointer rests 300 ms, ends at the meter\'s right 6px above it, and asks for the work plan every 15 s', () => {
+  assert.match(PAGE, /const CTX_OPEN_MS = 300;/);
+  assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{ openCtxBox\(false\); return; \}[\s\S]{0,200}ctxOpenTimer = setTimeout\(\(\) => \{ ctxOpenTimer = 0; if \(ring\.matches\(':hover'\)\) openCtxBox\(false\); \}, CTX_OPEN_MS\);/);
+  assert.match(PAGE, /ring\.addEventListener\('mouseleave', \(\) => \{ clearTimeout\(ctxOpenTimer\); ctxOpenTimer = 0; leaveCtxBox\(\); \}\);/);
+  assert.match(PAGE, /ctxBox\.style\.bottom = `\$\{Math\.round\(d\.bottom - r\.top \+ \(codex \? 6 : 4\)\)\}px`;\n\s*const left = codex \? r\.right - d\.left - ctxBox\.offsetWidth : r\.left - d\.left;/);
+  assert.match(PAGE, /const METER_INFO_MS = AGENT === 'Codex' \? 15000 : 30000;/);
+});
+
+test('a Codex conversation\'s / list has of the page\'s buttons only Plan mode and IDE context, with no group headings, and no / button', () => {
+  assert.match(PAGE, /const button = \(name, description, iconName, btn, over\) => \{\n\s*if \(AGENT === 'Codex' && name !== 'plan' && name !== 'ide'\) return;/);
+  assert.match(PAGE, /const grouped = menu\.kind === 'slash' && AGENT !== 'Codex' && menu\.items\.some/);
+  assert.match(PAGE, /slashBtn\.hidden = !anyCommand \|\| AGENT === 'Codex';/);
+});
+
+test('a failed file search reaches the @ list as its error, and a Codex $ list with no match stays open and says so', () => {
+  assert.match(PAGE, /\.\.\.\(typeof m\.error === 'string' && m\.error \? \{ error: m\.error \} : \{\}\) \};/);
+  assert.match(PAGE, /menu\.loading \? 'Looking for files…' : menu\.error \? 'Unable to search files' : 'No file matches'/);
+  assert.match(PAGE, /if \(!got\.items\.length && !got\.loading && !got\.error && AGENT !== 'Codex'\) \{ closeMenu\(\); return; \}/);
+  assert.match(PAGE, /if \(!rows\.length && menu\.kind === 'skill'\) rows\.push\(el\('div', 'menu-empty', 'No skills or apps found'\)\);/);
+  assert.match(PANEL, /this\.post\(\{ type: 'files', seq, query, items: \[\], error: \(err && err\.message\) \|\| String\(err\) \}\)/, 'the panel sends the error');
+});
+
+test('with Codex\'s IDE context switch off nothing of the editor goes with a message and no pill shows', () => {
+  assert.match(PAGE, /function ctxNow\(\) \{\n\s*if \(!caps\.selection && !caps\.files\) return null;\n(\s*\/\*[\s\S]*?\*\/\n)?\s*if \(ideState\.shown\) return null;/);
+});
+
+test('a Codex page\'s + says Add files and more with its key, and an image card\'s × names the image', () => {
+  assert.match(PAGE, /if \(CX\) \{ attachBtn\.title = 'Add files and more \(@\)'; attachBtn\.setAttribute\('aria-label', 'Add files and more'\); \}/);
+  assert.match(PAGE, /x\.title = AGENT === 'Codex' \? `Remove \$\{img\.name\}` : 'Remove this image';\n\s*if \(AGENT === 'Codex'\) x\.setAttribute\('aria-label', `Remove \$\{img\.name\}`\);/);
+});
+
+test('a Codex page has ℹ and ♪ in the left group, before the / and the spacer; the other pages after the spacer', () => {
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+  const { createFakeConversation } = require('./fake-conversation');
+  const html = (engine) => {
+    const panel = createFakePanel();
+    const conversation = createFakeConversation({ turns: [] });
+    conversation.engine = engine;
+    const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
+    try { return panel.webview.html; } finally { chat.dispose(); }
+  };
+  const order = (h) => ['id="attach"', 'id="infoBtn"', 'id="sound"', 'id="slashBtn"', 'class="spacer"'].map((k) => h.indexOf(k));
+  const codex = order(html('codex'));
+  assert.ok(codex.every((x, i) => x > 0 && (i === 0 || x > codex[i - 1])), `Codex: ${codex}`);
+  const other = order(html('opencode'));
+  assert.ok(other[1] > other[4] && other[2] > other[4], `OpenCode: ${other}`);
+});
+
+test('a Codex conversation\'s plan switch is read out as Plan and, while on, is plain grey words', () => {
+  assert.match(PAGE, /planBtn\.title = p\.title;\n\s*\/\*[^*]*\*\/\n\s*if \(AGENT === 'Codex'\) planBtn\.setAttribute\('aria-label', 'Plan'\);/);
+  assert.match(CSS, /body\[data-agent="Codex"\] #tools #planToggle\.turn-toggle\.on \{\n\s*background: transparent;\n\s*color: var\(--vscode-descriptionForeground\);\n\s*box-shadow: none;\n\}/);
+});
+
+test('the handbook says which features work only on Linux, and that a Codex conversation is not told when a detached command ends elsewhere', () => {
+  const doc = (f) => fs.readFileSync(path.join(ROOT, '..', 'docs', f), 'utf8');
+  assert.match(doc('getting-started.md'), /A few features work only on Linux, such as finding the commands a conversation left running detached: see \[Known limits\]\(known-limits\.md#only-on-linux\)\./);
+  assert.match(doc('known-limits.md'), /## Only on Linux\n\n[^\n]*`\/proc`[^\n]*\n\n- The Agent map does not list[^\n]*\n- A Codex conversation is not told when one of its detached commands ends\./);
+  assert.match(doc('chat.md'), /and a Codex conversation is not told when one of them ends\./);
+});

@@ -233,7 +233,7 @@ test('a stop that is neither Ultra nor Persistent: Codex\'s white knob on its 24
   assert.match(html, /\.home-effort-stop\.filled \{ background: rgb\(255 255 255 \/ 0\.3\); \}/);
   assert.match(html, /\.home-effort-persistent \{[^}]*border: 1px solid color-mix\(in srgb, var\(--vscode-foreground\) 12%, transparent\);/);
   assert.match(html, /body\.vscode-light \.home-effort-persistent:not\(\.current\), body\.vscode-high-contrast-light \.home-effort-persistent:not\(\.current\) \{ color: color-mix\(in srgb, var\(--vscode-foreground\) 60%, transparent\); \}/);
-  assert.match(html, /\.home-effort-stop\.current \{ width: 28px; height: 28px; background: #fff; border: 1px solid color-mix\(in srgb, var\(--vscode-foreground\) 12%, transparent\); box-shadow: 0 0 2px rgb\(0 0 0 \/ 0\.1\);/);
+  assert.match(html, /\.home-effort-stop\.current \{ width: 28px; height: 28px; background: #fff; border: 0\.5px solid color-mix\(in oklab, var\(--vscode-foreground\) 12%, transparent\); box-shadow: 0 0 2px rgb\(0 0 0 \/ 0\.1\);/);
 });
 
 test('the effort\'s name at 14px in the chart blue\'s tint, the model under it at 11px in the text colour at 65%, on both pages', () => {

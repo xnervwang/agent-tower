@@ -97,7 +97,7 @@ test('the home toolbar\'s buttons are Codex\'s: 28px high and round, with no roo
   const html = sidebarMod.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   assert.match(html, /#homeTools \{ position: absolute; left: 8px; bottom: 8px; display: flex; gap: 0; align-items: center; \}/);
   assert.match(html, /\.home-tool \{ height: 28px; min-width: 28px; border: 1px solid transparent; border-radius: 9999px; padding: 0 6px;[^}]*font-size: 12px; line-height: 18px;/);
-  assert.match(html, /#homeAdd, #homeGoal \{ width: 28px; padding: 0; \}/);
+  assert.match(html, /#homeAdd \{ width: 28px; padding: 0; \}/);
   assert.match(html, /#homeModel, #homeIde \{ padding: 0 8px; \}/);
   assert.match(html, /#homeInfo, #homeSound \{ flex: 0 0 auto; width: 28px;/);
   assert.match(html, /#homeToolsLine \{ display: flex; gap: 5px;/);

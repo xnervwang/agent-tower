@@ -34,7 +34,7 @@ test('the setting goes from package.json through the panel to the page\'s Esc an
   const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));
   assert.equal(props['agentTower.chat.escapeStops'].default, true);
   assert.match(HOST, /escapeStops: cfg\(\)\.get\('escapeStops'\) !== false/);
-  assert.match(HOST, /\['useCtrlEnterToSend', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding'\]/, 'a change reaches the open pages');
+  assert.match(HOST, /\['useCtrlEnterToSend', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding', 'codex\.followUpQueueMode'\]/, 'a change reaches the open pages');
   const panel = createFakePanel();
   const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: createFakeConversation({ turns: [] }),
     listModels: async () => [], respond() {}, composer: () => ({ escapeStops: false }) });

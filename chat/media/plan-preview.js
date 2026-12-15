@@ -66,10 +66,10 @@
     PN.lightAll(window, PN.paintMarks([content], notes));
   }
 
-  /* A link opens when clicked with Ctrl (Cmd on a Mac, P.linkOpens): one to a file in the editor, at its line, through
-     the host as the chat page's links do (openFile); one to a web page in the browser; any other goes nowhere. A plain
-     click is the words', to be selected as any other words of the plan, and a selection that takes the link in is for
-     a comment. */
+  /* A link opens when clicked, with Ctrl (Cmd on a Mac) or without (P.linkOpens): one to a file in the editor, at its
+     line, through the host as the chat page's links do (openFile); one to a web page in the browser; any other goes
+     nowhere. Its words take no selection (plan-preview.css), as on the Claude Code panel's preview; a click that ends a
+     selection taking the link in leaves it for a comment. */
   function follow(link) {
     const href = link.dataset.href || '';
     const file = P.linkFile(href);

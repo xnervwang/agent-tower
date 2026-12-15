@@ -56,11 +56,18 @@
 .hl-tag.hl-run { background: color-mix(in srgb, #22c55e 22%, transparent); }
 .vscode-high-contrast .hl-tag, .vscode-high-contrast-light .hl-tag { border: 1px solid var(--vscode-contrastBorder); }
 
-/* A Codex page's Recent chats (history-list.js `recent`): across the page under its header, each row only its title
-   and its time, as Codex's own list. */
+/* A Codex page's Recent chats (history-list.js `recent`): across the page under its header, each row its title and
+   its time, what it waits for, and under the pointer its Archive button, as Codex's own list. */
 .hl-root.hl-recent { left: 8px; right: 8px; width: auto; }
 .hl-root.hl-recent .hl-head,
 .hl-root.hl-recent .sl-stripe, .hl-root.hl-recent .sl-logo, .hl-root.hl-recent .sl-dot, .hl-root.hl-recent .sl-marks,
-.hl-root.hl-recent .sl-procs, .hl-root.hl-recent .sl-pinned, .hl-root.hl-recent .sl-away, .hl-root.hl-recent .sl-mail,
-.hl-root.hl-recent .sl-actions, .hl-root.hl-recent .hl-tag { display: none !important; }
+.hl-root.hl-recent .sl-procs, .hl-root.hl-recent .sl-pinned, .hl-root.hl-recent .sl-away, .hl-root.hl-recent .sl-mail { display: none !important; }
+.hl-root.hl-recent .sl-act.hl-confirm { padding: 0 8px; font: inherit; font-size: .9em; line-height: 16px; color: var(--vscode-errorForeground, var(--vscode-foreground)); }
+/* Clear search, at the end of the field. */
+.hl-clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+  padding: 0; border: none; border-radius: 6px; background: none; color: var(--vscode-icon-foreground, var(--vscode-foreground)); cursor: pointer; }
+.hl-clear:hover { background: var(--vscode-toolbar-hoverBackground); }
+.hl-clear[hidden] { display: none; }
+.hl-search .hl-clear svg.sl-icon { position: static; transform: none; opacity: .8; }
+.hl-root.hl-recent .hl-input { padding-right: 28px; }
 .hl-root.hl-recent .hl-list { padding-top: 4px; }

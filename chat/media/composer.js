@@ -57,7 +57,9 @@
       const id = (c) => (Object.prototype.hasOwnProperty.call(M.CODEX_IDS, c.name) ? M.CODEX_IDS[c.name] : '');
       const byTitle = (a, b) => (title(a) < title(b) ? -1 : title(a) > title(b) ? 1 : 0);
       const names = (c) => [title(c), c.name, id(c), ...(Array.isArray(c.searchAliases) ? c.searchAliases : [])];
-      return groups.map((g) => ({ ...g, list: g.list.map((c) => ({ c, s: M.codexScore(words, names(c)) })).filter((x) => x.s > 0)
+      /* Codex searches its Goal by the words with "goo…" taken as "go", so that "/gooal" still finds it. */
+      const asked = (c) => (c.name === 'goal' ? words.replace(/^go+(?=a?l?$)/i, 'go') : words);
+      return groups.map((g) => ({ ...g, list: g.list.map((c) => ({ c, s: M.codexScore(asked(c), names(c)) })).filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s || byTitle(a.c, b.c)).map((x) => x.c) }));
     }
     const sections = [];
@@ -125,6 +127,7 @@
   const SLASH_SECTION = 'Slash Commands';
   const CLAUDE_ACTIONS = Object.freeze({
     attach: { id: 'attach-file', label: 'Attach file', description: 'Upload a file to include in your message', section: 'Context', place: 0 },
+    mention: { id: 'mention-file', label: 'Mention file from this project', description: 'Add a file from this project to your message', section: 'Context', place: 1 },
     rewind: { id: 'rewind', label: 'Rewind', description: 'Restore code and conversation to an earlier point', note: 'Code and conversation', section: 'Session', place: 0 },
     export: { id: 'export-conversation', label: 'Export session', description: 'Copy the session as plain text or save it to a file', note: 'Copy or save as text', section: 'Session', place: 2 },
     new: { id: 'new-conversation', label: 'New session', description: 'Open a new session in a new tab or the sidebar', section: 'Session', place: 4, filterOnly: true },
@@ -401,7 +404,7 @@
     const file = c.file && c.file.key ? { kind: 'file', ...c.file } : null;
     if (sel && s.selection) return { item: sel, goes: !has(dropped, sel.key) };
     if (file && s.file) return { item: file, goes: !has(dropped, file.key) };
-    if (sel) return { item: sel, goes: false };
+    /* With both settings off nothing is offered, as on Claude Code's panel. */
     return null;
   }
 
@@ -447,10 +450,18 @@
   /* A turn started only by another conversation's message or a scheduled prompt ends without a chime (`byMessage`), as
      Agent Tower sends no notice for its reply, and so does one that answered with quiet replies only (`quietEnd`); a
      request in either still chimes, since it waits for the user. */
-  function chimeKind(was, now) {
+  /* A Codex conversation's (`agent` 'Codex') chimes for the requests that are new since `was` (`waits`, view-model
+     head().waits): the question's when all of them are questions, the permission's otherwise, as Codex Plus does, and
+     ends a turn that only a notice began (`byNotice`) with the chime too. */
+  function chimeKind(was, now, agent = '') {
     if (!was || !now) return null;
-    if ((now.pending || 0) > (was.pending || 0)) return now.waitingFor === 'question' ? 'question' : 'permission';
-    return was.status !== 'idle' && now.status === 'idle' && now.byMessage !== true && now.quietEnd !== true ? 'done' : null;
+    if (agent === 'Codex' && Array.isArray(now.waits) && Array.isArray(was.waits)) {
+      const before = new Set(was.waits.map((w) => w.id));
+      const fresh = now.waits.filter((w) => !before.has(w.id));
+      if (fresh.length) return fresh.every((w) => w.chime === 'question') ? 'question' : 'permission';
+    } else if ((now.pending || 0) > (was.pending || 0)) return now.waitingFor === 'question' ? 'question' : 'permission';
+    const quietStart = now.byMessage === true && !(agent === 'Codex' && now.byNotice === true);
+    return was.status !== 'idle' && now.status === 'idle' && !quietStart && now.quietEnd !== true ? 'done' : null;
   }
 
   /* The effort after the current one of `e` ({ values, value } of the 'effort' option), round to the lowest; the
@@ -530,8 +541,11 @@
       if (parts.length) return parts.join(' · ');
       return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
     }
+    /* A Codex conversation's claude -p workers and claude --bg sessions come after its codex exec runs, as Codex Plus
+       counts them. */
     return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
       agent === 'Codex' ? part(commands, 'terminal', 'terminals') : part(commands, 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
+      part(n('claudeWorkers'), 'claude -p', 'claude -p'), part(n('claudeBg'), 'claude --bg', 'claude --bg'),
       part(n('wakeups'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
   }
 
@@ -567,11 +581,13 @@
   }
 
   /* `failures` (mapFailures, a Claude Code conversation's) makes the dot red, as on the Claude Code panel. */
-  function mapDot(map, inTurn = 0, failures = 0) {
+  /* A Codex conversation's (`agent` 'Codex') is red while one of its sub-agents' cards waits, as Codex Plus has it, not
+     while the conversation itself does. */
+  function mapDot(map, inTurn = 0, failures = 0, agent = '') {
     if (!map || map.shown !== true) return '';
     if (failures > 0) return 'failed';
-    if (map.me && map.me.dot === 'waiting') return 'waiting';
-    if (inTurn > 0 || ['subagents', 'detached', 'background', 'runs', 'codexExec', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
+    if (agent === 'Codex' ? listOf(map, 'subagents').some((x) => x.dot === 'waiting') : map.me && map.me.dot === 'waiting') return 'waiting';
+    if (inTurn > 0 || ['subagents', 'detached', 'background', 'runs', 'codexExec', 'claudeWorkers', 'claudeBg', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
     if (listOf(map, 'wakeups').some((w) => w.paused !== true) || listOf(map, 'scheduled').some((x) => x.armed === true)) return 'timer';
     return 'idle';
   }
@@ -603,7 +619,7 @@
   function wakeupMeta(w, stamp = (ms) => String(ms)) {
     const x = w && typeof w === 'object' ? w : {};
     const at = (ms) => (ms > 0 ? stamp(ms) : '');
-    return [`every ${Number(x.everyMinutes) || 0} min`, x.paused === true ? 'paused until the next turn starts' : at(x.nextMs) && `next ${at(x.nextMs)}`,
+    return [`every ${Number(x.everyMinutes) || 0} min`, x.paused === true ? 'paused until a turn starts' : at(x.nextMs) && `next ${at(x.nextMs)}`,
       at(x.expiresMs) && `until ${at(x.expiresMs)}`].filter(Boolean);
   }
 
@@ -733,30 +749,56 @@
   const commandTitle = (cmd) => String(cmd || '').replace(/^[/~]\S*\/([^/\s]+)(?=\s|$)/, '$1');
 
   const COMPACTION_WORDS = { running: 'Compacting…', completed: 'Compacted', failed: 'Compacting failed', cancelled: 'Compacting cancelled' };
-  /* A row of the outline holds this many characters, as Codex Plus's list of your messages does. */
+  /* A row of the outline holds this many characters and then "…", as Codex Plus's list of your messages does. */
   const OUTLINE_CHARS = 44;
+  const cutRow = (s) => (s.length > OUTLINE_CHARS ? `${s.slice(0, OUTLINE_CHARS)}…` : s);
+  /* The words of the rail's buttons on Codex's page, as Codex Plus has them, by the buttons' ids (chat.js). */
+  const CODEX_RAIL_WORDS = Object.freeze({ railTop: 'Top of the conversation', railPrev: 'Previous message',
+    navBtn: 'Your messages in this conversation - click one to jump to it', railNext: 'Next message', railBottom: 'Bottom of the conversation' });
+  /* How much of a message the hover of its row in the rail's list shows on Codex's page, as Codex Plus. */
+  const RAIL_TIP_CHARS = 220;
+  /* That hover's lines, [class, text] each: the message's time, then its first RAIL_TIP_CHARS characters. */
+  function railRowTip(time, text) {
+    const t = String(text || '');
+    return [['cx-tip-sub', String(time || '')], ['cx-tip-main', t.length > RAIL_TIP_CHARS ? `${t.slice(0, RAIL_TIP_CHARS)}\u2026` : t]];
+  }
+
   /* The outline beside the log: the user's messages, numbered, the points where the conversation was compacted, and the
      replies bookmarked (ids in `bookmarks`, a Set or an array), in the order of `items` ({ id, kind, text, at, status,
-     hidden }). A bookmark's label is the first line of its reply that has words. */
-  function outlineRows(items, bookmarks) {
+     hidden }). A bookmark's label is the first line of its reply that has words.
+     With `opts.rules` (a Codex conversation, as Codex Plus lists it) there are no bookmark rows, and a compaction is a
+     'rule' row only once it completed: "Context compacted" and its time (`opts.clock(at)`), with `target` the id of
+     the user's first message after it, or '' when there is none yet. */
+  function outlineRows(items, bookmarks, opts = {}) {
     const marks = bookmarks instanceof Set ? bookmarks : new Set(Array.isArray(bookmarks) ? bookmarks : []);
+    const rules = !!(opts && opts.rules);
+    const clock = opts && typeof opts.clock === 'function' ? opts.clock : null;
     const out = [];
+    let open = [];
     let n = 0;
     for (const it of Array.isArray(items) ? items : []) {
       if (!it || it.hidden === true) continue;
       if (it.kind === 'user') {
         n += 1;
+        for (const r of open) r.target = it.id;
+        open = [];
         const words = String(it.text || '').replace(/\s+/g, ' ').trim();
         /* The page draws a compass before a supervisor's message in the outline, and the sender's title before a
            message another conversation sent. */
         out.push({ id: it.id, kind: 'user', n, at: it.at || 0, ...(it.supervisor ? { supervisor: true } : {}),
           ...(it.sender ? { sender: String(it.sender.title || it.sender.sessionId || '') } : {}),
-          label: words.length > OUTLINE_CHARS ? `${words.slice(0, OUTLINE_CHARS - 1)}…` : words || '(no text)' });
+          label: words ? cutRow(words) : '(no text)' });
+      } else if (it.kind === 'compaction' && rules) {
+        if (it.status !== 'completed') continue;
+        const at = it.at || 0;
+        const row = { id: it.id, kind: 'rule', at, label: `Context compacted${at && clock ? ` ${clock(at)}` : ''}`, target: '' };
+        out.push(row);
+        open.push(row);
       } else if (it.kind === 'compaction') {
         out.push({ id: it.id, kind: 'compaction', at: it.at || 0, label: COMPACTION_WORDS[it.status] || 'Compacted' });
-      } else if (it.kind === 'text' && marks.has(it.id)) {
+      } else if (it.kind === 'text' && !rules && marks.has(it.id)) {
         const line = String(it.text || '').split('\n').map((l) => l.replace(/^[#>*\-\s`]+/, '').replace(/\s+/g, ' ').trim()).find(Boolean) || '';
-        out.push({ id: it.id, kind: 'bookmark', at: it.at || 0, label: line.length > OUTLINE_CHARS ? `${line.slice(0, OUTLINE_CHARS - 1)}…` : line || '(bookmarked reply)' });
+        out.push({ id: it.id, kind: 'bookmark', at: it.at || 0, label: line ? cutRow(line) : '(bookmarked reply)' });
       }
     }
     return out;
@@ -993,5 +1035,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { addMenu, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit };
+  return { addMenu, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
 }));

@@ -44,12 +44,13 @@ test('the menu offers the reply as Markdown or plain text, the conversation, and
   assert.deepEqual(P.copyMenuRows(true).map((r) => r.id), ['reply-md', 'reply-text', 'conv-md', 'cwd']);
   assert.deepEqual(P.copyMenuRows(false).map((r) => r.label), ['Copy as Markdown', 'Copy as plain text', 'Copy conversation as Markdown']);
   assert.match(PAGE, /host\.moreBtn = actButton\('reply-more', 'ellipsis', 'More actions'\);/);
-  assert.match(PAGE, /host\.acts\.append\(host\.copyBtn, host\.moreBtn, host\.markBtn\);/);
+  assert.match(PAGE, /host\.acts\.append\(host\.copyBtn, host\.moreBtn\);/);
   assert.match(PAGE, /if \(act\.classList\.contains\('reply-more'\)\) \{\n\s*if \(copyMenu && !copyMenu\.hidden && copyMenu\.btn === act\) closeCopyMenu\(\);\n\s*else openCopyMenu\(entry, act\);/);
   assert.match(PAGE, /copyMenu\.replaceChildren\(\.\.\.P\.copyMenuRows\(caps\.cwd === true, hooked\)/);
   assert.match(PAGE, /if \(what === 'cwd'\) \{ api\.postMessage\(\{ type: 'copyCwd' \}\); return; \}/);
   assert.match(PAGE, /what === 'reply-text' \? \(\(host\.body && host\.body\.innerText\) \|\| item\.text \|\| ''\)\.trim\(\)/);
-  assert.match(PAGE, /: what === 'conv-md' \? P\.conversationMarkdown\(ordered\.map\(\(e\) => e\.item\), AGENT\) : item\.text \|\| '';/);
+  assert.match(PAGE, /: what === 'conv-md' \? convMarkdown\(\) : item\.text \|\| '';/);
+  assert.match(PAGE, /return AGENT === 'Codex' \? P\.codexMarkdown\(items, head \? head\.title : ''\) : P\.conversationMarkdown\(items, AGENT\);/);
   assert.match(PAGE, /if \(e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); closeCopyMenu\(\); return; \}/, 'its Esc does not stop the turn');
   assert.match(CSS, /\.copy-menu \{[^}]*position: fixed;[^}]*border-radius: 6px;/);
 });
@@ -69,5 +70,39 @@ test('the extension says whether it knows the folder, and copies it for Copy wor
     panel.fromPage({ type: 'copyCwd' });
     await settle();
     assert.deepEqual(copied, ['/w/app']);
+    const answers = () => panel.posted.filter((m) => m.type === 'copied').map(({ now, ...m }) => m);
+    assert.deepEqual(answers().pop(), { type: 'copied', tag: 'cwd', ok: true }, 'the page is told it went');
+    vscode.env.clipboard = { writeText: async () => { throw new Error('no clipboard'); } };
+    panel.fromPage({ type: 'copyCwd' });
+    await settle();
+    assert.deepEqual(answers().pop(), { type: 'copied', tag: 'cwd', ok: false, error: 'no clipboard' }, 'and that it did not');
+    panel.fromPage({ type: 'copy', text: '# T', tag: 'markdown' });
+    await settle();
+    assert.deepEqual(answers().pop(), { type: 'copied', tag: 'markdown', ok: false, error: 'no clipboard' }, 'a copy of the page\'s text is answered under its tag');
+    conversation.cwd = '';
+    panel.fromPage({ type: 'copyCwd' });
+    await settle();
+    assert.deepEqual(answers().pop(), { type: 'copied', tag: 'cwd', ok: false, error: 'the conversation has no folder' });
   } finally { chat.dispose(); }
+});
+
+test('a Codex conversation\'s Copy as Markdown is in the form Codex\'s page copies it: the title, each message, its work folded, its answer', () => {
+  const items = [
+    { kind: 'user', text: 'Fix the tests' },
+    { kind: 'text', phase: 'commentary', text: 'Looking at them.' },
+    { kind: 'tool', name: 'bash', input: JSON.stringify({ command: 'npm test' }), result: 'ok', state: 'completed' },
+    { kind: 'reasoning', text: 'hidden' },
+    { kind: 'text', text: 'They pass now.' },
+    { kind: 'user', text: 'Thanks' },
+    { kind: 'text', text: 'Glad to help.' },
+  ];
+  assert.equal(P.codexMarkdown(items, 'Tests'), [
+    '# Tests', 'Fix the tests',
+    '<details><summary>2 previous messages</summary>\n\nLooking at them.\n\n```bash\n$ npm test\n```\n\nSuccess\n</details>',
+    'They pass now.', 'Thanks', 'Glad to help.',
+  ].join('\n\n'));
+  assert.ok(!P.codexMarkdown(items, 'Tests').includes('## You'), 'no headings for who wrote what');
+  assert.equal(P.codexMarkdown([], ''), '# Conversation', 'a conversation without a title');
+  const one = P.codexMarkdown([{ kind: 'user', text: 'Go' }, { kind: 'text', phase: 'commentary', text: 'On it.' }, { kind: 'text', text: 'Done.' }], 'T');
+  assert.match(one, /<summary>1 previous message<\/summary>/);
 });

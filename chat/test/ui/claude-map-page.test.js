@@ -89,7 +89,7 @@ test('the page draws Claude Code\'s sections in Claude Code Plus\'s order, and C
   assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), `in order: ${order.join(', ')}`);
   assert.match(PAGE, /workers\.map\(workerItem\), 'claude -p'\)\);/);
   assert.match(PAGE, /bgs\.slice\(\)\.reverse\(\)\.map\(sessionItem\), 'claude --bg'\)\);/, 'the sessions newest first');
-  assert.match(PAGE, /\} else \{\n[\s\S]{0,600}?const work = \[\.\.\.listOf\(m\.detached\), \.\.\.listOf\(m\.background\)(?:\.filter\(\(e\) => !terminals\.includes\(e\)\))?, \.\.\.listOf\(m\.runs\), \.\.\.listOf\(m\.codexExec\)\];/,
+  assert.match(PAGE, /\} else \{\n[\s\S]{0,600}?const work = \[\.\.\.listOf\(m\.detached\), \.\.\.listOf\(m\.background\)(?:\.filter\(\(e\) => !terminals\.includes\(e\)\))?, \.\.\.listOf\(m\.runs\), \.\.\.listOf\(m\.codexExec\),\n\s*\.\.\.listOf\(m\.claudeWorkers\), \.\.\.listOf\(m\.claudeBg\)\];/,
     'the other agents keep Work left running, a Codex page with its Background processes apart');
   assert.match(PAGE, /bgSum\.textContent = C\.mapSummary\(m, AGENT, inTurn, failures\);/);
   assert.match(PAGE, /copyButton\(`claude attach \$\{s\.id\}`\), copyButton\(`claude logs \$\{s\.id\}`\)/, 'a session\'s card gives the commands that reach it');
@@ -175,7 +175,7 @@ test("a Claude Code or OpenCode conversation's subagent card opens its details, 
   assert.match(PAGE, /if \(!e\.ended\) acts\.append\(stopButton\(e, 'Stop agent'\)\);/, 'Stop agent while it runs');
   assert.match(PAGE, /if \(label !== 'Stop'\) b\.dataset\.busy = 'Stopping…';/);
   assert.match(PAGE, /if \(stop\.dataset\.busy\) stop\.textContent = stop\.dataset\.busy;\n\s+api\.postMessage\(\{ type: 'stopWork', key \}\);/, 'it says Stopping… and stops only that one, as Stop did');
-  assert.match(PAGE, /const state = \(\) => \[e\.ended \? SUB_STATE\[e\.status\] \|\| 'Finished' : 'Working',/);
+  assert.match(PAGE, /const state = \(\) => \[e\.ended \? SUB_STATE\[e\.status\] \|\| 'Finished' : subWaiting\(e\) \? 'Needs input' : 'Working',/);
   assert.match(PAGE, /subFold\(`\$\{e\.key\}:prompt`, 'Prompt', \[el\('pre', 'map-full', prompt\)\], true\)/, 'the prompt shows open, as on the Claude Code panel');
   assert.match(PAGE, /subFold\(`\$\{e\.key\}:tools`, `Tool calls \(\$\{tools\.length\}\)`, \[list\], true\)/);
   assert.match(PAGE, /const show = el\('button', 'map-act map-show', 'Show in conversation'\);/, 'the one way from the map to its call');

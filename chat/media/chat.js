@@ -728,8 +728,10 @@
   }
   /* Whether a click on a link in the plan's tab opens it, as the Claude Code panel's plan preview has it: with Ctrl held
      (Cmd on a Mac, `mac`); a plain click is the words', to select and comment on as any other words of the plan. */
-  function linkOpens(e, mac) {
-    return !!e && (mac ? !!e.metaKey : !!e.ctrlKey);
+  /* Whether a click on a link of the plan's tab opens it: a plain click and one with Ctrl (Cmd on a Mac) do, as on the
+     Claude Code panel's preview; one with Shift or Alt does not. */
+  function linkOpens(e) {
+    return !!e && !e.shiftKey && !e.altKey;
   }
   /* The words and the comments that keep planning sent (planFeedback), as the Claude Code panel's new look reads them
      back on the plan call's row: { said, comments: [{ quote, comment }] }, `comments` empty when it sent none. */
@@ -1128,6 +1130,40 @@
     }
     return out.join('\n\n');
   }
+  /* A Codex conversation as Codex's own page copies it with Copy as Markdown: its title as the heading, Conversation
+     without one; then each turn, your message as you wrote it, the turn's work before its answer folded under
+     "N previous messages" (its narration, and each command it ran with how that ended), and its answer. */
+  function codexMarkdown(items, title) {
+    const out = [`# ${String(title || '').trim() || 'Conversation'}`];
+    let turn = null;
+    const end = () => {
+      if (!turn) return;
+      if (turn.user) out.push(turn.user);
+      if (turn.work.length) out.push(`<details><summary>${turn.work.length} previous ${turn.work.length === 1 ? 'message' : 'messages'}</summary>\n\n${turn.work.join('\n\n')}\n</details>`);
+      if (turn.answer) out.push(turn.answer);
+      turn = null;
+    };
+    for (const it of items || []) {
+      if (!it) continue;
+      const text = String(it.text || '').trim();
+      if (it.kind === 'user' && !it.sender) { end(); turn = { user: text, work: [], answer: '' }; continue; }
+      if (it.kind !== 'text' && !(it.kind === 'tool' && isShell(it.name))) continue;
+      if (!turn) turn = { user: '', work: [], answer: '' };
+      if (it.kind === 'text') {
+        if (!text) continue;
+        if (it.phase === 'commentary') turn.work.push(text);
+        else { if (turn.answer) turn.work.push(turn.answer); turn.answer = text; }
+        continue;
+      }
+      const cmd = commandOf(it.input);
+      if (!cmd) continue;
+      const code = exitCode(it.name, it.result);
+      const how = it.state === 'running' || it.state === 'pending' ? 'Running' : code !== null ? `Failed with exit code ${code}` : 'Success';
+      turn.work.push(`\`\`\`bash\n$ ${cmd}\n\`\`\`\n\n${how}`);
+    }
+    end();
+    return out.join('\n\n');
+  }
   /* The rows of the Copy menu under a reply, as Codex's own page has Copy as Markdown and Copy working directory, with
      the reply's own text as Markdown or as it reads first; Copy working directory only for a conversation the extension
      knows the folder of. */
@@ -1451,7 +1487,9 @@
     const text = String((item && item.text) || '');
     el.textContent = '';
     el.classList.remove('only-dur');
-    const m = item && item.durationMs >= 1000 ? /^([^\u00b7]+?)( \u00b7 |$)/.exec(text) : null;
+    /* Whether the text begins with the turn's duration: the figures say (view-model.js showsDuration), else a second or more. */
+    const lead = item && (typeof item.showsDuration === 'boolean' ? item.showsDuration : item.durationMs >= 1000);
+    const m = lead ? /^([^\u00b7]+?)( \u00b7 |$)/.exec(text) : null;
     const doc = el.ownerDocument;
     const rest = m ? text.slice(m[0].length) : text;
     const parts = rest ? rest.split(' \u00b7 ').filter((p) => !off.includes(figurePart(p))) : [];
@@ -1467,7 +1505,7 @@
       el.appendChild(sep);
     }
     parts.forEach((p, i) => {
-      if (i) el.appendChild(doc.createTextNode(' \u00b7 '));
+      if (i) { const sep = doc.createElement('span'); sep.className = 'fig-sep'; sep.textContent = ' \u00b7 '; el.appendChild(sep); }
       const s = doc.createElement('span');
       s.className = `fig ${figurePart(p)}`;
       s.textContent = p;
@@ -1566,7 +1604,7 @@
     return { head, text: text === undefined ? null : text };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown };
 }));
 
 (function () {
@@ -1599,8 +1637,9 @@
     }
     return html;
   }
+  /* A single line break in a reply is a line break, except on Codex's page, whose renderer reads it as a space. */
   const md = typeof window.markdownit === 'function'
-    ? window.markdownit({ html: false, linkify: true, breaks: true, highlight: codeHtml })
+    ? window.markdownit({ html: false, linkify: true, breaks: document.body.dataset.agent !== 'Codex', highlight: codeHtml })
     : null;
   /* markdown-it drops file: addresses; an image link may name a local file by one. Scripts stay out; an SVG drawn as an
      image runs none. */
@@ -1772,7 +1811,8 @@
     adds: () => ({ files: caps.files === true, goal: caps.goal === true, plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions) }),
     pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => setGoalMode(true), togglePlan: () => planBtn.click(),
     pickFile: (f) => { if (!picked.some((p) => p.path === f.path)) picked.push(f); } }) : null;
-  if (CX) attachBtn.title = 'Add images and plugins';
+  /* As Codex's own + button, whose key is @. */
+  if (CX) { attachBtn.title = 'Add files and more (@)'; attachBtn.setAttribute('aria-label', 'Add files and more'); }
   else attachBtn.title = 'Add';
   /* A Codex page's file links, reply images and their larger view, a goal's message and long pastes, as Codex's own
      panel draws them (codex-messages.js). */
@@ -1783,11 +1823,16 @@
   const CC = AGENT === 'Codex' && window.CodexCmds ? window.CodexCmds.create({ api, form, input, busy: () => !!head && head.status !== 'idle',
     effort: () => { const o = (lastOptions || []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; },
     entries: () => ordered, now: () => hostNow(), repaint: () => placeholder(), goal: () => goalMode || (agentMap && agentMap.goal) || null }) : null;
+  /* The conversation as Copy as Markdown copies it: on Codex's page in Codex's own page's form (P.codexMarkdown). */
+  function convMarkdown() {
+    const items = ordered.map((e) => e.item);
+    return AGENT === 'Codex' ? P.codexMarkdown(items, head ? head.title : '') : P.conversationMarkdown(items, AGENT);
+  }
   /* A Codex page's header, menus, meter box and toolbar words (codex-chrome.js). */
   const CH = AGENT === 'Codex' && window.CodexChrome ? window.CodexChrome.create({ api, el, icon, form, showNote, head: () => (window.ResumeFailed ? window.ResumeFailed.head(head) : head), caps: () => caps,
     items: () => ordered.map((e) => e.item),
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
-    markdown: () => P.conversationMarkdown(ordered.map((e) => e.item), AGENT), addImageFile: (f) => addImageFile(f),
+    markdown: () => convMarkdown(), addImageFile: (f) => addImageFile(f),
     repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderEffort(); } }) : null;
   /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox, Skills and Plugins dialogs and auto
      mode cards (claude-extras.js). */
@@ -2033,9 +2078,14 @@
     for (const a of [...target.querySelectorAll('a[href]')]) {
       const text = a.textContent;
       if (a.classList.contains('conv-link') || a.getAttribute('href') !== `http://${text}`) continue;
+      /* Codex's page links only the addresses that begin with www. or a scheme, and files only where the reply links
+         them (CM.fileLinks): a name such as README.md that was taken for an address stays text there. */
+      if (CM) { if (!/^www\./i.test(text)) a.replaceWith(document.createTextNode(text)); continue; }
       const ref = P.codePathRef(text);
       if (ref && fileOk(ref.path)) a.replaceWith(fileLink(ref, text));
     }
+    /* Codex's page makes no link of a path in the reply's words. */
+    if (CM) return;
     const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT,
       { acceptNode: (n) => (n.parentElement && n.parentElement.closest('a, pre, code') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
     const texts = [];
@@ -2112,7 +2162,7 @@
     const wrappedBlocks = wrappedCodeBlocks(target);
     target.innerHTML = P.markdownHtml(md, C.driveSlashes(CM ? CM.takeComments(text) : text), plainOpen);
     placeImages(target);
-    linkConversations(target);
+    if (convLinksHere) linkConversations(target);
     linkFiles(target);
     if (CM) CM.fileLinks(target);
     let block = 0;
@@ -2129,9 +2179,55 @@
       wrap.appendChild(btn);
       const code = pre.querySelector('code');
       const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
-      if (lang) wrap.appendChild(el('span', 'code-lang', lang[1]));
+      /* Codex's page heads a block with its language's name, Plain text without one (X.codeLangName). */
+      const langName = X.codeLangName(lang ? lang[1] : '', AGENT === 'Codex');
+      if (langName) wrap.appendChild(el('span', 'code-lang', langName));
     }
+    if (AGENT === 'Codex') wrapTables(target, C.driveSlashes(text));
   }
+
+  /* On Codex's page a reply's table scrolls sideways in a box of its own, which the arrow keys scroll too once it has
+     the focus, faded at a side that has more to show; Copy table over it copies the table as the reply wrote it (`src`,
+     the Markdown it was drawn from). */
+  function wrapTables(target, src) {
+    const tables = [...target.querySelectorAll('table')];
+    if (!tables.length) return;
+    let written = [];
+    try {
+      const lines = String(src).split('\n');
+      written = md.parse(String(src), {}).filter((t) => t.type === 'table_open' && t.map).map((t) => lines.slice(t.map[0], t.map[1]).join('\n'));
+    } catch (_) { written = []; }
+    tables.forEach((table, i) => {
+      const box = el('div', 'md-table');
+      const scroll = el('div', 'table-scroll');
+      scroll.tabIndex = 0;
+      scroll.setAttribute('role', 'region');
+      scroll.setAttribute('aria-label', 'Scrollable table');
+      const copy = el('button', 'table-copy');
+      copy.type = 'button';
+      copy.title = 'Copy table';
+      copy.setAttribute('aria-label', 'Copy table');
+      copy.appendChild(icon('copy'));
+      box._md = written[i] || table.textContent;
+      table.replaceWith(box);
+      scroll.appendChild(table);
+      box.append(copy, scroll);
+      const fade = () => {
+        scroll.classList.toggle('more-left', scroll.scrollLeft > 0);
+        scroll.classList.toggle('more-right', scroll.scrollLeft + scroll.clientWidth < scroll.scrollWidth - 1);
+      };
+      scroll.addEventListener('scroll', fade, { passive: true });
+      requestAnimationFrame(fade);
+      scroll.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        e.stopPropagation();
+        scroll.scrollLeft += e.key === 'ArrowLeft' ? -TABLE_STEP : TABLE_STEP;
+      });
+    });
+  }
+  /* How far a press of Left or Right scrolls a table. */
+  const TABLE_STEP = 40;
 
   /* A code block's Wrap button, left of its copy button as on the Codex page: pressed, the block's long lines break at
      the edge of the panel instead of scrolling sideways; pressed again, they scroll. The blocks of `target` that have it
@@ -2150,7 +2246,7 @@
   }
   function setCodeWrap(wrap, btn, on) {
     wrap.classList.toggle('wrapped', on);
-    const words = X.codeWrapTitle(on);
+    const words = X.codeWrapTitle(on, AGENT === 'Codex');
     btn.title = words;
     btn.setAttribute('aria-label', words);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -2182,10 +2278,18 @@
   }
   /* Entries whose last, still open code block was drawn plain; they are drawn again once the turn ends. */
   const plainOpen = new Set();
+  /* Whether what renderMarkdown() draws now links the conversations it names. On Codex's page only a reply does, once
+     it is written, as Codex Plus links them; the replies drawn while they were still being written wait in
+     `unlinked` to be drawn again once they are not, when the next entry is drawn or the turn ends. */
+  let convLinksHere = AGENT !== 'Codex';
+  const unlinked = new Set();
   function drawEntry(e) {
     const open = streaming(e) && P.openFence(e.text);
     filesSeen = e.paths = new Set();
     linksSeen = e.links = new Set();
+    const writing = streaming(e);
+    convLinksHere = AGENT !== 'Codex' || (!!e.item && e.item.kind === 'text' && !writing);
+    if (AGENT === 'Codex' && e.item && e.item.kind === 'text' && writing) unlinked.add(e); else unlinked.delete(e);
     try {
       /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. A Codex
          page draws it as Markdown, as Codex's panel does (codex-messages.css draws that empty list as a dim dash). */
@@ -2195,9 +2299,11 @@
       turnBroke(e.item, err);
       return;
     } finally {
+      convLinksHere = AGENT !== 'Codex';
       filesSeen = null;
       linksSeen = null;
     }
+    for (const u of unlinked) if (u !== e && !streaming(u)) { unlinked.delete(u); scheduleRender(u); }
     e.rendered = e.text;
     if (open) plainOpen.add(e); else plainOpen.delete(e);
     if (e.plan) repaintPlanMarks(e);
@@ -2306,6 +2412,7 @@
     pace.flush();
     for (const e of plainOpen) scheduleRender(e);
     plainOpen.clear();
+    for (const e of unlinked) scheduleRender(e);
   }
 
   /* ---------- earlier messages ---------- */
@@ -2550,6 +2657,20 @@
           box.append(other);
           inputs.push(other);
         }
+      } else if (f.type === 'boolean' && f.required && AGENT === 'Codex') {
+        /* A yes-or-no that must be answered is two choices on Codex's form, Yes and No, neither picked at first. */
+        for (const [word, value] of [['Yes', 'true'], ['No', 'false']]) {
+          const label = el('label', 'q-option');
+          const i = el('input');
+          i.type = 'radio';
+          i.name = name(f.key);
+          i.value = value;
+          i.checked = f.default === (value === 'true');
+          i.dataset.yesNo = '1';
+          label.append(i, el('span', null, word));
+          box.append(label);
+          inputs.push(i);
+        }
       } else if (f.type === 'boolean') {
         const label = el('label', 'q-option');
         const i = el('input');
@@ -2562,7 +2683,9 @@
         inputs.push(i);
       } else {
         const i = el('input', 'q-text');
-        i.type = f.type === 'number' || f.type === 'integer' ? 'number' : 'text';
+        /* Codex's form gives an email address, a URL and a date boxes of their own kind. */
+        const kind = AGENT === 'Codex' && { email: 'email', uri: 'url', date: 'date' }[f.format];
+        i.type = f.type === 'number' || f.type === 'integer' ? 'number' : kind || 'text';
         if (f.type === 'integer') i.step = '1';
         if (f.type === 'number') i.step = 'any';
         if (typeof f.minimum === 'number') i.min = String(f.minimum);
@@ -2590,6 +2713,7 @@
         const own = inputs.filter((i) => i.name === name(f.key));
         if (f.type === 'choice') out[f.key] = (own.find((i) => i.checked) || {}).value || '';
         else if (f.type === 'multi') out[f.key] = own.filter((i) => i.checked && i.value).map((i) => i.value);
+        else if (f.type === 'boolean' && own[0] && own[0].dataset.yesNo) out[f.key] = (own.find((i) => i.checked) || {}).value || '';
         else if (f.type === 'boolean') out[f.key] = !!(own[0] && own[0].checked);
         else out[f.key] = own[0] ? own[0].value : '';
         if (f.otherKey) {
@@ -2758,7 +2882,7 @@
       /* Claude Code's Other row is picked when the answer has words of the user's own. */
       const own = i.dataset.other ? item.answer[i.dataset.other] : undefined;
       if (i.dataset.other) i.checked = typeof own === 'string' && !!own.trim();
-      else if (i.type === 'radio' || i.type === 'checkbox') i.checked = i.dataset.bool ? v === true : Array.isArray(v) ? v.includes(i.value) : v === i.value;
+      else if (i.type === 'radio' || i.type === 'checkbox') i.checked = i.dataset.bool ? v === true : i.dataset.yesNo ? String(v) === i.value && typeof v === 'boolean' : Array.isArray(v) ? v.includes(i.value) : v === i.value;
       else i.value = v == null ? '' : String(v);
     }
   }
@@ -3268,9 +3392,13 @@
   }
   function fillForked(entry, item) {
     const f = O.forkedLine(item);
-    put(entry.label, f.label);
-    put(entry.link, f.title);
-    entry.link.hidden = !f.title;
+    /* Codex's page makes Continued from chat itself the link, without the other conversation's title, so it opens
+       that conversation whether or not its title is known. */
+    const own = AGENT === 'Codex' && !!f.sessionId;
+    put(entry.label, own ? '' : f.label);
+    entry.label.hidden = own;
+    put(entry.link, own ? f.label : f.title);
+    entry.link.hidden = own ? false : !f.title;
     entry.link.dataset.session = f.sessionId;
     entry.link.title = f.sessionId ? `Open ${f.title || 'the conversation this one was forked from'}` : '';
   }
@@ -3327,12 +3455,15 @@
       row.type = 'button';
       row.title = `Open ${r.path}`;
       row.dataset.path = r.path;
-      row.append(el('span', 'changes-name', r.name), ...(r.dir ? [el('span', 'changes-dir', r.dir)] : []), el('span', 'changes-n', ''));
+      row.dataset.item = item.id || '';
+      /* Its folder first, lighter, then its name, as Codex's page lists a turn's files. */
+      row.append(...(r.dir ? [el('span', 'changes-dir', `${r.dir}/`)] : []), el('span', 'changes-name', r.name), el('span', 'changes-n', ''));
       row.lastChild.replaceChildren(...countsOf(r.added, r.removed));
       return row;
     }) : []));
     entry.moreBtn.hidden = !c.list || (!c.more && !entry.filesWhole);
-    put(entry.moreBtn, entry.filesWhole ? 'Show fewer files' : `Show ${c.more} more file${c.more === 1 ? '' : 's'}`);
+    entry.moreBtn.replaceChildren(document.createTextNode(entry.filesWhole ? 'Collapse files' : `Show ${c.more} more file${c.more === 1 ? '' : 's'}`),
+      icon(entry.filesWhole ? 'chevron-up' : 'chevron-down'));
     const change = item.change || null;
     entry.viewBtn.hidden = !change;
     put(entry.viewBtn, entry.diffShown ? 'Hide changes' : 'View changes');
@@ -3342,6 +3473,9 @@
     entry.diffBox.hidden = !(change && entry.diffShown);
     placeChanges();
   }
+  /* The words of a plan card's Copy and Download: on Codex's page its own. */
+  const PLAN_COPY = AGENT === 'Codex' ? 'Copy' : 'Copy the plan';
+  const PLAN_SAVE = AGENT === 'Codex' ? 'Download plan' : 'Download the plan as PLAN.md';
   /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it stays
      where Codex first sent it. */
   const endedTurns = new Set();
@@ -3368,16 +3502,16 @@
     entry.state = el('span', 'plan-state');
     entry.copyBtn = el('button', 'plan-act plan-copy');
     entry.copyBtn.type = 'button';
-    entry.copyBtn.title = 'Copy the plan';
-    entry.copyBtn.setAttribute('aria-label', 'Copy the plan');
+    entry.copyBtn.title = PLAN_COPY;
+    entry.copyBtn.setAttribute('aria-label', PLAN_COPY);
     entry.copyBtn.append(icon('copy'));
     entry.foldBtn = el('button', 'plan-act plan-fold');
     entry.foldBtn.type = 'button';
     entry.foldBtn.append(icon('chevron-up'));
     entry.saveBtn = el('button', 'plan-act plan-save');
     entry.saveBtn.type = 'button';
-    entry.saveBtn.title = 'Download the plan as PLAN.md';
-    entry.saveBtn.setAttribute('aria-label', 'Download the plan as PLAN.md');
+    entry.saveBtn.title = PLAN_SAVE;
+    entry.saveBtn.setAttribute('aria-label', PLAN_SAVE);
     entry.saveBtn.append(icon('desktop-download'));
     top.append(entry.label, entry.state, entry.saveBtn, entry.copyBtn, entry.foldBtn);
     entry.body = el('div', 'md plan-md');
@@ -3392,7 +3526,11 @@
       api.postMessage({ type: 'copy', text: (entry.item && entry.item.text) || '' });
       entry.copyBtn.classList.add('copied');
       entry.copyBtn.replaceChildren(icon('check'));
-      setTimeout(() => { entry.copyBtn.classList.remove('copied'); entry.copyBtn.replaceChildren(icon('copy')); }, 1500);
+      if (AGENT === 'Codex') { entry.copyBtn.title = 'Copied'; entry.copyBtn.setAttribute('aria-label', 'Copied'); }
+      setTimeout(() => {
+        entry.copyBtn.classList.remove('copied'); entry.copyBtn.replaceChildren(icon('copy'));
+        entry.copyBtn.title = PLAN_COPY; entry.copyBtn.setAttribute('aria-label', PLAN_COPY);
+      }, AGENT === 'Codex' ? 2000 : 1500);
     });
     entry.saveBtn.addEventListener('click', (e) => { e.stopPropagation(); api.postMessage({ type: 'savePlan', text: (entry.item && entry.item.text) || '' }); });
     entry.foldBtn.addEventListener('click', (e) => { e.stopPropagation(); entry.planFolded = !entry.planFolded; paintPlan(entry); });
@@ -3408,6 +3546,7 @@
        title, its first heading without a leading "Plan:". */
     const heading = AGENT === 'Claude Code' && NEW_LOOK ? (/^\s*#{1,6}\s+(.+)$/m.exec(item.text || '') || [])[1] : '';
     put(entry.label, AGENT === 'Claude Code' && NEW_LOOK ? `Claude’s plan${heading ? ` ${heading.replace(/^Plan:\s*/i, '').trim()}` : ''}` : h.title);
+    entry.label.classList.toggle('cx-shimmer', AGENT === 'Codex' && h.writing);
     put(entry.state, h.state);
     if ((item.text || '') !== entry.text) {
       entry.text = item.text || '';
@@ -3423,6 +3562,8 @@
     entry.el.classList.toggle('plan-whole', !!entry.planWhole);
     entry.body.hidden = folded;
     entry.saveBtn.hidden = !caps.savePlan || !(entry.item && entry.item.text) || (entry.item && entry.item.state === 'running');
+    /* Codex's page has no Copy on a plan still being written. */
+    entry.copyBtn.hidden = AGENT === 'Codex' && !!entry.item && entry.item.state === 'running';
     entry.foldBtn.replaceChildren(icon(folded ? 'chevron-down' : 'chevron-up'));
     entry.foldBtn.title = folded ? 'Show the plan' : 'Fold the plan to its title';
     entry.foldBtn.setAttribute('aria-expanded', folded ? 'false' : 'true');
@@ -3706,22 +3847,25 @@
     return row;
   }
   /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */
-  /* Goal mode of a Codex conversation's box (T.GOAL_PLACEHOLDER): a chip above the box says so, with × to leave it, as
-     does Esc in the empty box. */
+  /* Goal mode of a Codex conversation's box (T.GOAL_PLACEHOLDER): a Goal mark in the box's toolbar after a divider, where
+     Codex's own has it, with × (Clear goal) to leave it, as does Esc in the empty box. Going into goal mode turns plan
+     mode off, as Codex's own does. */
   let goalMode = false;
   let goalChip = null;
   function setGoalMode(on) {
+    const was = goalMode;
     goalMode = !!on && caps.goal;
+    if (goalMode && !was && !planBtn.hidden && T.planOn(lastOptions)) planBtn.click();
     if (goalMode && !goalChip) {
-      goalChip = el('div', 'goal-chip');
+      goalChip = el('span', 'goal-chip');
       const off = el('button', 'chip-act goal-off');
       off.type = 'button';
-      off.title = 'Leave goal mode';
-      off.setAttribute('aria-label', 'Leave goal mode');
+      off.title = 'Clear goal';
+      off.setAttribute('aria-label', 'Clear goal');
       off.append(icon('close'));
       off.addEventListener('click', () => { setGoalMode(false); input.focus(); });
       goalChip.append(icon('target'), el('span', 'goal-chip-text', 'Goal'), off);
-      inputWrap.before(goalChip);
+      planBtn.after(goalChip);
     }
     if (goalChip) goalChip.hidden = !goalMode;
     placeholder();
@@ -3868,9 +4012,16 @@
     hookBox.close.focus();
   }
 
-  /* Edit goal, as Codex's own page has it: a box over the page with the objective in a text box, Cancel and Save, which
-     sets it as the goal and makes it active. Esc or a click outside the box cancels. */
+  /* Edit goal, as Codex's own page has it: a box over the page with the objective in a text box of 12 rows named Goal,
+     Cancel and Save, which sets it as the goal and makes it active. Save waits for words that differ from those the box
+     opened with; once pressed, the box waits for the extension's answer (goalSaved) and says when the save failed. Esc
+     or a click outside the box cancels. */
   let goalEdit = null;
+  function goalEditPaint() {
+    const v = goalEdit.area.value.trim();
+    goalEdit.save.disabled = goalEdit.saving || !v || v === goalEdit.opened;
+    goalEdit.area.disabled = goalEdit.saving;
+  }
   function openGoalEdit(objective) {
     if (!goalEdit) {
       const cover = el('div', 'goal-edit-cover');
@@ -3880,8 +4031,8 @@
       box.setAttribute('aria-modal', 'true');
       box.setAttribute('aria-label', 'Edit goal');
       const area = el('textarea', 'goal-edit-text');
-      area.placeholder = T.GOAL_PLACEHOLDER;
-      area.rows = 4;
+      area.setAttribute('aria-label', 'Goal');
+      area.rows = 12;
       const cancel = el('button', 'secondary goal-edit-cancel', 'Cancel');
       cancel.type = 'button';
       const save = el('button', 'primary goal-edit-save', 'Save');
@@ -3891,11 +4042,12 @@
       box.append(el('div', 'goal-edit-title', 'Edit goal'), area, row);
       cover.append(box);
       document.body.append(cover);
-      const close = () => { cover.hidden = true; input.focus(); };
+      const close = () => { cover.hidden = true; goalEdit.saving = false; input.focus(); };
       const go = () => {
-        if (!area.value.trim()) return;
+        if (save.disabled) return;
+        goalEdit.saving = true;
+        goalEditPaint();
         api.postMessage({ type: 'setGoal', objective: area.value.trim(), edit: true });
-        close();
       };
       cancel.addEventListener('click', close);
       save.addEventListener('click', go);
@@ -3905,11 +4057,13 @@
         if (e.key === 'Escape') { e.preventDefault(); close(); }
         else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); go(); }
       });
-      area.addEventListener('input', () => { save.disabled = !area.value.trim(); });
-      goalEdit = { cover, area, save };
+      area.addEventListener('input', goalEditPaint);
+      goalEdit = { cover, area, save, close, opened: '', saving: false };
     }
     goalEdit.area.value = String(objective || '');
-    goalEdit.save.disabled = !goalEdit.area.value.trim();
+    goalEdit.opened = goalEdit.area.value.trim();
+    goalEdit.saving = false;
+    goalEditPaint();
     goalEdit.cover.hidden = false;
     goalEdit.area.focus();
     goalEdit.area.setSelectionRange(goalEdit.area.value.length, goalEdit.area.value.length);
@@ -3930,7 +4084,6 @@
   function paintReview(entry, item) {
     if (!item.review) { if (entry.reviewMark) { entry.reviewMark.remove(); entry.reviewMark = null; } return; }
     if (!entry.reviewMark) { entry.reviewMark = el('span', 'wake-badge review-badge', 'Review mode'); entry.meta.appendChild(entry.reviewMark); }
-    entry.reviewMark.title = 'This message asked Codex for a code review';
   }
   function paintWakeup(entry, item) {
     paintFired(entry, item.wakeup && typeof item.fired === 'string' ? item.fired : '');
@@ -4517,19 +4670,25 @@
     b.append(icon(name));
     return b;
   }
+  /* The Copy button's words under a reply: Codex's page's own there. */
+  const REPLY_COPY = AGENT === 'Codex' ? 'Copy' : 'Copy the reply';
   function replyActions(host) {
     if (!host.acts) {
       host.acts = el('div', 'reply-acts');
-      host.copyBtn = actButton('reply-copy', 'copy', 'Copy the reply');
+      host.copyBtn = actButton('reply-copy', 'copy', REPLY_COPY);
       host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
       host.moreBtn.setAttribute('aria-haspopup', 'menu');
       host.moreBtn.setAttribute('aria-expanded', 'false');
-      host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
-      host.acts.append(host.copyBtn, host.moreBtn, host.markBtn);
+      host.acts.append(host.copyBtn, host.moreBtn);
+      /* A Codex conversation's list has no bookmarks, as Codex Plus's has none, so its replies have no Bookmark. */
+      if (AGENT !== 'Codex') {
+        host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
+        host.acts.append(host.markBtn);
+      }
       addBranchButton(host);
       host.el.appendChild(host.acts);
     }
-    paintMark(host);
+    if (host.markBtn) paintMark(host);
   }
   /* The Copy menu of a reply's … button (P.copyMenuRows), over the page next to the button: Esc, a click elsewhere or a
      pick closes it, and its Esc does not stop the turn. */
@@ -4584,7 +4743,7 @@
     if (what === 'branch') { if (host.branchBtn && !host.branchBtn.hidden) host.branchBtn.click(); return; }
     if (what === 'hooks') { openHookStats(turnHookRuns(item.turn)); return; }
     const text = what === 'reply-text' ? ((host.body && host.body.innerText) || item.text || '').trim()
-      : what === 'conv-md' ? P.conversationMarkdown(ordered.map((e) => e.item), AGENT) : item.text || '';
+      : what === 'conv-md' ? convMarkdown() : item.text || '';
     api.postMessage({ type: 'copy', text });
   }
   window.addEventListener('keydown', (e) => {
@@ -5262,7 +5421,8 @@
           (item.contextWindow ? ` of ${item.contextWindow.toLocaleString('en-US')}` : ''));
         if (item.modelId) parts.push(`Model: ${item.modelId}`);
         if (item.effort) parts.push(`Effort: ${item.effort}`);
-        entry.el.title = parts.join('\n');
+        /* Codex Plus's figures have no hover. */
+        entry.el.title = AGENT === 'Codex' ? '' : parts.join('\n');
         placeFigures(entry, item);
         endedTurns.add(item.turn);
         placeChanges();
@@ -6074,12 +6234,14 @@
   function renderSide() {
     const entries = ordered;
     markDays(entries);
-    const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), marked);
+    /* A Codex conversation lists its compactions as rules, timed to the minute, and has no bookmarks (as Codex Plus). */
+    const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), marked,
+      AGENT === 'Codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : undefined);
     const users = rows.filter((r) => r.kind === 'user').length;
     rail.hidden = !users;
     navBtn.hidden = !rows.length;
     navBtn.setAttribute('aria-pressed', outlineOpen ? 'true' : 'false');
-    navBtn.title = outlineOpen ? 'Hide the list of your messages' : 'Show a list of your messages';
+    if (AGENT !== 'Codex') navBtn.title = outlineOpen ? 'Hide the list of your messages' : 'Show a list of your messages';
     outlineEl.hidden = !(outlineOpen && rows.length);
     /* While the list is open, the buttons on your messages move to their left end, out from under it. */
     document.body.classList.toggle('outline-open', !outlineEl.hidden);
@@ -6173,8 +6335,16 @@
         row.append(el('span', 'outline-n', r.at ? stamp(r.at) : `${r.n}`), text);
       } else if (r.kind === 'bookmark') {
         row.append(el('span', 'outline-n', r.at ? stamp(r.at) : ''), icon('bookmark'), el('span', 'outline-text', r.label));
+      } else if (r.kind === 'rule') {
+        /* A line across the list with the words between its two halves; a click goes to the message after it. */
+        row.dataset.target = r.target || '';
+        row.append(el('span', 'outline-line'), el('span', 'outline-text', r.label), el('span', 'outline-line'));
       } else row.append(el('span', 'outline-text', r.label));
-      row.title = `${r.at ? `${stamp(r.at)}  ` : ''}${r.kind === 'bookmark' ? 'Bookmarked reply: ' : ''}${r.kind === 'user' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label}`;
+      const said = `${r.kind === 'bookmark' ? 'Bookmarked reply: ' : ''}${r.kind === 'user' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label}`;
+      /* A rule's words already carry its time. */
+      if (AGENT === 'Codex' && r.kind === 'rule') row._tip = C.railRowTip('', r.label);
+      else if (AGENT === 'Codex') row._tip = C.railRowTip(r.at ? stamp(r.at) : '', said);
+      else row.title = r.kind === 'rule' ? r.label : `${r.at ? `${stamp(r.at)}  ` : ''}${said}`;
       return row;
     }));
     if (!shown.length && rows.length) outlineList.appendChild(el('div', 'outline-none', 'No message matches'));
@@ -6363,8 +6533,39 @@
       showStaged(undefined, row);
     }
     scrollLogTo(entry.el, false);
+    holdAt(entry.el);
     entry.el.classList.add('flash');
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
+  }
+  /* A jump keeps its row where it put it for about a second, as Codex Plus and Claude Code Plus keep theirs: rows put
+     back from the staging, drawn again or grown while the view moves can push it away. Every LAND_MS the row's place in
+     the log is compared with where the jump left it, and the jump is made again while it is more than LAND_SLACK off,
+     until it has stayed twice in a row or LAND_TRIES have passed. A wheel, a touch or a key of the user's ends the hold;
+     the keys from the next tick on, since a jump made with a key starts while that key's event is still going. */
+  const LAND_MS = 80, LAND_TRIES = 14, LAND_SLACK = 6;
+  let landing = null;
+  function holdAt(el) {
+    if (landing) landing();
+    const placeOf = () => el.getBoundingClientRect().top - log.getBoundingClientRect().top;
+    const want = placeOf();
+    let tries = 0, still = 0, timer = 0, arm = 0;
+    const stop = () => {
+      clearTimeout(timer); clearTimeout(arm);
+      log.removeEventListener('wheel', stop); log.removeEventListener('touchstart', stop);
+      document.removeEventListener('keydown', stop, true);
+      if (landing === stop) landing = null;
+    };
+    const tick = () => {
+      if (landing !== stop) return;
+      if (!el.isConnected || ++tries > LAND_TRIES) { stop(); return; }
+      if (Math.abs(placeOf() - want) <= LAND_SLACK) { if (++still >= 2) { stop(); return; } } else { still = 0; scrollLogTo(el, false); }
+      timer = setTimeout(tick, LAND_MS);
+    };
+    landing = stop;
+    log.addEventListener('wheel', stop, { passive: true });
+    log.addEventListener('touchstart', stop, { passive: true });
+    arm = setTimeout(() => { if (landing === stop) document.addEventListener('keydown', stop, true); }, 0);
+    timer = setTimeout(tick, LAND_MS);
   }
   /* The user's message before (`dir` -1) or after (1) the one at the top of the log; before the first is the first,
      and after the last is the last, as both Plus extensions' , and . and rail arrows stop there, or the end when
@@ -6400,6 +6601,46 @@
   $('railBottom').addEventListener('click', () => { scrollEnd(); stick = true; });
   $('railPrev').addEventListener('click', () => stepTo(-1));
   $('railNext').addEventListener('click', () => stepTo(1));
+  /* On Codex's page the rail's buttons and the rows of its list are described in a box the page draws, as Codex Plus
+     does: each button in its words, after a moment; a row at once, with its message's time and first RAIL_TIP_CHARS
+     characters, left of the list at the row's height, or over the list under the row where the page has no room on
+     the list's left. */
+  if (AGENT === 'Codex') {
+    let tipBox = null, tipTimer = 0;
+    const hideTip = () => { clearTimeout(tipTimer); if (tipBox) { tipBox.remove(); tipBox = null; } };
+    const showTip = (target, lines, placeAt) => {
+      hideTip();
+      if (!target.isConnected) return;
+      tipBox = el('div', 'cx-tip rail-tip');
+      tipBox.setAttribute('role', 'tooltip');
+      for (const [cls, text] of lines) if (text) tipBox.appendChild(el('div', cls, text));
+      document.body.appendChild(tipBox);
+      const b = tipBox.getBoundingClientRect();
+      const at = placeAt(target.getBoundingClientRect(), b);
+      tipBox.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - b.width - 8))}px`;
+      tipBox.style.top = `${Math.max(8, Math.min(at.top, window.innerHeight - b.height - 8))}px`;
+    };
+    const besideRail = (r, b) => ({ left: r.left - b.width - 6, top: r.top + (r.height - b.height) / 2 });
+    for (const id of ['railTop', 'railPrev', 'navBtn', 'railNext', 'railBottom']) {
+      const b = $(id);
+      b.removeAttribute('title');
+      b.setAttribute('aria-label', C.CODEX_RAIL_WORDS[id]);
+      b.addEventListener('mouseenter', () => { clearTimeout(tipTimer); tipTimer = setTimeout(() => showTip(b, [['cx-tip-main', C.CODEX_RAIL_WORDS[id]]], besideRail), 300); });
+      b.addEventListener('mouseleave', hideTip);
+      b.addEventListener('mousedown', hideTip);
+    }
+    outlineList.addEventListener('mouseover', (e) => {
+      const row = e.target.closest && e.target.closest('.outline-row');
+      if (!row || !row._tip || (tipBox && tipBox._for === row)) return;
+      showTip(row, row._tip, (r, b) => {
+        const list = outlineEl.getBoundingClientRect();
+        return list.left - b.width - 4 >= 8 ? { left: list.left - b.width - 4, top: r.top } : { left: list.left + 4, top: r.bottom + 2 };
+      });
+      if (tipBox) tipBox._for = row;
+    });
+    outlineList.addEventListener('mouseleave', hideTip);
+    outlineList.addEventListener('scroll', hideTip);
+  }
   outlineFilter.addEventListener('input', () => renderSide());
   /* The subagent filter. Its pill shows once the log has a subagent and names what it shows; its menu has All, Main
      and one entry per subagent with the dot of its card. The rows a subagent's entry leaves out carry sub-out, set as
@@ -6533,7 +6774,14 @@
   window.addEventListener('resize', () => { closeSubMenu(false); if (!ctxBox.hidden) placeCtxBox(); });
   outlineList.addEventListener('click', (e) => {
     const row = e.target.closest('.outline-row');
-    if (row) jumpTo(nodes.get(row.dataset.item));
+    if (!row) return;
+    /* A compaction rule goes to the first of your messages after it, or to the end when none came after it yet. */
+    if (row.classList.contains('outline-rule')) {
+      if (row.dataset.target) jumpTo(nodes.get(row.dataset.target));
+      else { scrollEnd(); stick = true; }
+      return;
+    }
+    jumpTo(nodes.get(row.dataset.item));
   });
 
   /* ---------- head ---------- */
@@ -6546,6 +6794,9 @@
     stopBtn.hidden = !busy;
     sendBtn.hidden = busy && !typed;
     sendBtn.classList.toggle('empty', !typed);
+    /* While a Codex turn runs, the send button is named for what a message does then, as Codex's own names it: Queue,
+       or Steer when messages join the turn in progress; its hover stays. */
+    if (AGENT === 'Codex' && caps.queue) sendBtn.setAttribute('aria-label', busy && typed ? (composerSet.followUp === 'steer' ? 'Steer' : 'Queue') : 'Send');
   }
 
   /* A WebSearch call's pages in its row's body (P.searchHits): a link by its title and the site beside it, the first
@@ -6613,8 +6864,9 @@
   }
 
   let queuedNow = [];
-  /* Codex's own queue (head.agentQueue), as Codex's page draws it: a row per message with Steer, Edit message, Delete and
-     a … with Turn off queueing, and after a stop the line saying the queue waits, with Resume. */
+  /* Codex's own queue (head.agentQueue), as Codex's page draws it: a row per message with Steer in words, Delete and a
+     … with Edit message and Turn off queueing (Turn on queueing while messages join the turn in progress, so that only
+     the other key queued this one), and after a stop the line saying the queue waits, with Resume. */
   let agentQueueNow = null;
   let queueEditing = '';
   function queueButton(cls, name, title, run) {
@@ -6658,32 +6910,45 @@
         text.title = words;
         row.append(text);
       }
-      row.append(
-        queueButton('queue-steer', 'arrow-up', `Steer: ${W.steer}`, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
-        queueButton('queue-edit', 'edit', W.edit, () => { queueEditing = it.id; paintAgentQueue(agentQueueNow || q); }),
+      const steer = queueButton('queue-steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id }));
+      steer.append(el('span', 'queue-steer-text', 'Steer'));
+      steer.setAttribute('aria-label', 'Steer');
+      row.append(steer,
         queueButton('queue-remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
-        queueButton('queue-more', 'ellipsis', W.more, (b) => openQueueMenu(b)));
+        queueButton('queue-more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
       rows.push(row);
     }
     queuedEl.replaceChildren(...rows);
   }
-  /* The … of a queued message: Turn off queueing, so that later messages join the turn in progress. */
+  /* The … of a queued message: Edit message, and Turn off queueing, so that later messages join the turn in progress,
+     or Turn on queueing while they do. */
   let queueMenu = null;
-  function openQueueMenu(btn) {
+  let queueMenuFor = '';
+  function openQueueMenu(btn, id) {
+    queueMenuFor = id || '';
     if (!queueMenu) {
       queueMenu = el('div', 'copy-menu queue-menu');
       queueMenu.setAttribute('role', 'menu');
-      const off = el('button', 'menu-item', '');
+      const edit = el('button', 'menu-item queue-menu-edit', '');
+      edit.type = 'button';
+      edit.setAttribute('role', 'menuitem');
+      edit.append(icon('edit'), el('span', 'menu-name', T.QUEUE_WORDS.edit));
+      edit.addEventListener('click', (e) => { e.stopPropagation(); queueMenu.hidden = true; queueEditing = queueMenuFor; if (agentQueueNow) paintAgentQueue(agentQueueNow); });
+      const off = el('button', 'menu-item queue-menu-mode', '');
       off.type = 'button';
       off.setAttribute('role', 'menuitem');
       off.append(icon('debug-step-over'), el('span', 'menu-name', T.QUEUE_WORDS.turnOff));
-      off.title = 'Messages sent while Codex works join the turn in progress (agentTower.chat.codex.followUpQueueMode: steer)';
-      off.addEventListener('click', (e) => { e.stopPropagation(); queueMenu.hidden = true; api.postMessage({ type: 'queueAction', action: 'turnOff' }); });
-      queueMenu.append(off);
+      off.addEventListener('click', (e) => { e.stopPropagation(); queueMenu.hidden = true; api.postMessage({ type: 'queueAction', action: composerSet.followUp === 'steer' ? 'turnOn' : 'turnOff' }); });
+      queueMenu.append(edit, off);
       document.body.append(queueMenu);
       document.addEventListener('mousedown', (e) => { if (!queueMenu.hidden && !queueMenu.contains(e.target)) queueMenu.hidden = true; }, true);
       window.addEventListener('keydown', (e) => { if (!queueMenu.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); queueMenu.hidden = true; } }, true);
     }
+    const steering = composerSet.followUp === 'steer';
+    const mode = queueMenu.querySelector('.queue-menu-mode');
+    mode.querySelector('.menu-name').textContent = steering ? T.QUEUE_WORDS.turnOn || 'Turn on queueing' : T.QUEUE_WORDS.turnOff;
+    mode.title = steering ? 'Messages sent while Codex works wait for the turn to end (agentTower.chat.codex.followUpQueueMode: queue)'
+      : 'Messages sent while Codex works join the turn in progress (agentTower.chat.codex.followUpQueueMode: steer)';
     queueMenu.hidden = false;
     const at = btn.getBoundingClientRect();
     queueMenu.style.left = `${Math.max(8, Math.min(at.right - queueMenu.offsetWidth, window.innerWidth - queueMenu.offsetWidth - 8))}px`;
@@ -6823,17 +7088,21 @@
        draws its caps as a dot, hence the hidden fill while nothing is used. */
     ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
     ringFill.style.visibility = pct ? '' : 'hidden';
-    ring.classList.toggle('high', pct != null && pct >= 85);
+    /* Codex Plus keeps a Codex conversation's ring in the text's colour however full it is. */
+    ring.classList.toggle('high', AGENT !== 'Codex' && pct != null && pct >= 85);
     /* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter; for an agent that says
-       where it compacts, from 15% of the window before that point, as Codex Plus draws its own. */
-    const early = R.lowBeforeCompact(h);
+       where it compacts, from 15% of the window before that point; for Codex from 80% of the window in use, as Codex
+       Plus draws its own. */
+    const early = AGENT === 'Codex' ? R.lowAt(pct) : R.lowBeforeCompact(h);
     ring.classList.toggle('low', early != null ? early : C.ringLow(pct));
     ring.classList.toggle('empty', pct == null);
     ringPct = pct;
     paintThreshold();
     ringLabel.textContent = pct == null ? '' : `${pct}%`;
     /* What the box over the ring says, read out for the ring itself; the box has the rest. */
-    ring.setAttribute('aria-label', pct != null ? `${pct}% of the context window used. Context usage` : 'Context usage');
+    ring.setAttribute('aria-label', pct == null ? 'Context usage' : AGENT === 'Codex'
+      ? `Context: ${pct}% of the window in use.${caps.compact === true ? ' Click to compact this conversation now.' : ''}`
+      : `${pct}% of the context window used. Context usage`);
     if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
     paintRing();
 
@@ -6866,10 +7135,11 @@
   /* ---------- chimes ---------- */
 
   function chimeFor(h) {
-    const now = { status: h.status, pending: h.pending || 0, waitingFor: h.waitingFor, byMessage: h.byMessage === true, quietEnd: h.quietEnd === true };
+    const now = { status: h.status, pending: h.pending || 0, waitingFor: h.waitingFor, byMessage: h.byMessage === true, quietEnd: h.quietEnd === true,
+      waits: Array.isArray(h.waits) ? h.waits : [], byNotice: h.byNotice === true };
     const was = heard;
     heard = now;
-    const kind = C.chimeKind(was, now);
+    const kind = C.chimeKind(was, now, AGENT);
     if (!kind || !sound.on || !KIT || typeof KIT.chime !== 'function') return;
     try { KIT.chime(kind); } catch (_) { /* no audio here */ }
   }
@@ -6920,13 +7190,18 @@
   const CMD_HOVER = 500;
   /* What /tasks says while the map has nothing to show. */
   const NO_TASKS = 'Nothing is running in the background in this session.';
-  const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec' };
+  const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec',
+    claudeWorker: 'claude -p', claudeBg: 'claude --bg' };
   /* The kinds of a Claude Code conversation's background tasks (the map's `taskKind`, a shell when it gives none). */
   const TASK_WORDS = { shell: 'shell', monitor: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
-  const PILL_TITLE = { waiting: 'This conversation is waiting for you · Click to open the agent map',
-    working: 'Background work is running · Click to open the agent map',
-    timer: 'A scheduled prompt is waiting for its time · Click to open the agent map', idle: 'Click to open the agent map' };
+  /* A Codex conversation's pill is worded as Codex Plus words it. */
+  const PILL_TITLE = AGENT === 'Codex' ? { waiting: 'An agent is waiting for you · Click to open the agent map',
+    working: 'Work this conversation started is still running · Click to open the agent map',
+    timer: 'A wake-up is set · Click to open the agent map', idle: 'Click to open the agent map' }
+    : { waiting: 'This conversation is waiting for you · Click to open the agent map',
+      working: 'Background work is running · Click to open the agent map',
+      timer: 'A scheduled prompt is waiting for its time · Click to open the agent map', idle: 'Click to open the agent map' };
   /* A Codex conversation's subagents section is worded as Codex Plus words it; a Claude Code or OpenCode conversation's
      as the Claude Code panel's, whose subagent cards open to their details. */
   const SUBS_LABEL = AGENT === 'Codex' ? 'Sub-agents' : 'Subagents';
@@ -6934,12 +7209,13 @@
     : 'The subagents this conversation runs. Click one for its details.';
   const UNSEEN_NOTE = 'Has a reply you have not read.';
   const SUB_STATE = { done: 'Finished', failed: 'Failed', stopped: 'Stopped' };
-  const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation started that is still running after its turn: commands Codex still runs '
-    + 'after their turn, commands that left Codex, and codex exec runs. A card\'s hover text is its command line, up to its first 300 characters.'
+  /* A Codex conversation's as Codex Plus words it, but for the background terminals, which have their own section. */
+  const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation or a sub-agent started that is still running after its turn: commands it detached, '
+    + 'codex exec runs, claude -p workers and claude --bg sessions. They keep the conversation\'s dot green. A card\'s hover text is its whole command line.'
     : AGENT === 'Claude Code' ? 'Work this conversation started that is still running after its turn: its background commands, Monitors, '
-    + 'background subagents and claude --bg sessions, and commands that left Claude Code. A card\'s hover text is its command line, up to its first 300 characters.'
+    + 'background subagents and claude --bg sessions, and commands that left Claude Code. A card\'s hover text is its command line, up to its first 500 characters.'
     : 'Work this conversation started that is still running after its turn: commands OpenCode moved to the '
-    + 'background, commands that left OpenCode, and opencode runs. A card\'s hover text is its command line, up to its first 300 characters.';
+    + 'background, commands that left OpenCode, and opencode runs. A card\'s hover text is its command line, up to its first 500 characters.';
   const STOP_TIP = 'Sends SIGTERM to it and to what it started, then SIGKILL to any still running 3 seconds later.';
   const ENGINE_STOP_TIP = AGENT === 'Claude Code' ? 'Asks Claude Code to stop it.' : AGENT === 'OpenCode' ? 'Asks OpenCode to stop it.' : 'Asks Codex to stop it.';
   const NO_STOP = {
@@ -6995,7 +7271,10 @@
   const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
   const cutTo = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
   const entriesOf = (m) => (m ? [...listOf(m.subagents), ...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs), ...listOf(m.codexExec),
-    ...listOf(m.workers), ...listOf(m.sessions)] : []);
+    ...listOf(m.claudeWorkers), ...listOf(m.claudeBg), ...listOf(m.workers), ...listOf(m.sessions)] : []);
+  /* A Codex page's hover texts on the map are drawn over the page as Codex Plus draws them (CT's tips); the others are
+     the browser's own. */
+  const hoverOn = (node, text) => { if (CT) CT.pillTip(node, text || ''); else node.title = text || ''; };
 
   /* The line under a card's title. Each part after the first starts with its own " · " (chat.css .map-sep). */
   function metaParts(meta, parts) {
@@ -7017,7 +7296,7 @@
     const start = Number(meta.dataset.start) || 0;
     metaParts(meta, [...(meta.lead || []), ...(meta.tail ? [...startedFor(start), ...meta.tail] : [startedText(start)])]);
     const c = meta.closest('.map-card');
-    if (c) c.title = cardTitle(c, meta);
+    if (c) hoverOn(c, cardTitle(c, meta));
   }
   /* "started 14:05" and how long since, as Claude Code Plus writes them on its cards. */
   function startedFor(ms) {
@@ -7046,7 +7325,7 @@
     c.dataset.note = note || '';
     c.append(line, meta);
     if (meta.dataset.lead !== undefined) fillMeta(meta);
-    else c.title = cardTitle(c, meta);
+    else hoverOn(c, cardTitle(c, meta));
     return c;
   }
   /* `tail`, when given, comes after the start in Claude Code Plus's words (startedFor), for a detached command and a
@@ -7089,8 +7368,9 @@
       b.disabled = true;
       b.title = 'Stopping…';
       if (b.dataset.busy) b.textContent = b.dataset.busy;
-    } else b.title = e.stop !== 'engine' ? STOP_TIP : e.kind === 'session' ? 'Runs claude stop on it.' : e.kind === 'worker'
+    } else if (AGENT !== 'Codex') b.title = e.stop !== 'engine' ? STOP_TIP : e.kind === 'session' ? 'Runs claude stop on it.' : e.kind === 'worker'
       ? 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.' : e.kind === 'detached' ? STOP_TIP : ENGINE_STOP_TIP;
+    /* Codex Plus's Stop has no hover text. */
     return b;
   }
   function withStop(c, e) {
@@ -7104,7 +7384,11 @@
   function workItem(e) {
     const cmd = String(e.command || '');
     const named = e.kind === 'run' && !!e.title;
-    const title = cutTo(named ? e.title : C.commandTitle(cmd), CMD_SHOWN) || '(command line not read)';
+    /* A claude -p worker and a claude --bg session by the name Claude Code gives them, a session without one by its job,
+       as Codex Plus titles them. */
+    const claude = e.kind === 'claudeWorker' || e.kind === 'claudeBg';
+    const title = cutTo(claude ? e.title || (e.kind === 'claudeBg' ? e.job : C.commandTitle(cmd)) || MAP_WORDS[e.kind] : named ? e.title : C.commandTitle(cmd), CMD_SHOWN)
+      || '(command line not read)';
     const row = e.kind === 'command' ? rowOf(e) : '';
     /* A background command the engine names by its description (Claude Code's) has its command line on its hover. */
     const notes = [cutTo(e.kind === 'command' && e.commandLine ? String(e.commandLine) : cmd, CMD_HOVER)];
@@ -7112,7 +7396,7 @@
     if (row) notes.push('Click to show it in the conversation.');
     /* A Claude Code conversation's background task is named by its kind, as the Claude Code panel names it. */
     const kind = AGENT === 'Claude Code' && e.kind === 'command' ? TASK_WORDS[e.taskKind] || String(e.taskKind || 'shell').replace(/_/g, ' ') : MAP_WORDS[e.kind] || e.kind;
-    const lead = [kind, e.pid ? `pid ${e.pid}` : ''].filter(Boolean);
+    const lead = [kind, e.kind === 'claudeBg' && e.job ? `job ${e.job}` : '', e.pid ? `pid ${e.pid}` : ''].filter(Boolean);
     /* A Claude Code conversation's background command says how long it has run, as Claude Code Plus writes it; the rest
        say when they started. */
     const ran = AGENT === 'Claude Code' && e.kind === 'command' && e.startMs > 0;
@@ -7129,7 +7413,7 @@
      Code or OpenCode conversation's are drawn as the Claude Code panel draws them: a click opens its details, which
      hold its Stop agent; one that ended with a report (Claude Code's background subagents) shows the report there. */
   function subItem(e) {
-    const title = cutTo(e.title || 'Subagent', CMD_SHOWN);
+    const title = cutTo(e.title || (AGENT === 'Codex' ? '(untitled)' : 'Subagent'), CMD_SHOWN);
     const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
     if (AGENT !== 'Codex') {
       /* As the Claude Code panel writes them: a running one says its latest step, how long it has run and its tokens; an
@@ -7144,8 +7428,10 @@
     }
     const row = e.source ? '' : rowOf(e);
     const meta = e.lastActiveMs > 0 ? tickedMeta(() => [C.activeText(e.lastActiveMs, ago)]) : timedMeta([], e.startMs);
-    const note = [e.source ? 'Click to open it in a tab.' : row ? 'Click to show it in the conversation.' : '', e.unseen ? UNSEEN_NOTE : ''];
-    const c = mapCard('subagent', e.dot || 'working', title, meta, note.filter(Boolean).join('\n'));
+    /* As Codex Plus: the thread's own title first where it is not the name, and the card a button that opens it. */
+    const note = [e.threadTitle && e.threadTitle !== e.title ? e.threadTitle : '', !e.source && row ? 'Click to show it in the conversation.' : '', e.unseen ? UNSEEN_NOTE : ''];
+    const c = mapCard('subagent', e.dot || 'working', title, meta, note.filter(Boolean).join('\n'), e.source ? 'button' : undefined);
+    if (e.source) c.type = 'button';
     if (e.unseen) c.querySelector('.map-line').append(el('span', 'map-env', (agentMap && agentMap.envelope) || '\u{1F4E9}'));
     if (e.source) {
       c.dataset.source = e.source;
@@ -7192,7 +7478,8 @@
   function subDetail(e) {
     const { row, item, child } = subRow(e);
     const out = [];
-    const state = () => [e.ended ? SUB_STATE[e.status] || 'Finished' : 'Working',
+    /* Needs input while a request of its own waits, as on its card and the Claude Code panel's details. */
+    const state = () => [e.ended ? SUB_STATE[e.status] || 'Finished' : subWaiting(e) ? 'Needs input' : 'Working',
       e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : '', C.tokenText(e)].filter(Boolean);
     out.push(tickedMeta(state));
     const type = inputField(item, 'subagent_type');
@@ -7279,6 +7566,11 @@
       const box = el('div', 'map-body-of');
       box.append(...body);
       d.append(c, box);
+    } else if (AGENT === 'Codex') {
+      /* Codex Plus sets a card's whole text a step in, in a box of its own. */
+      const wrap = el('div', 'map-full-wrap');
+      wrap.append(el('pre', 'map-full', body));
+      d.append(c, wrap);
     } else d.append(c, el('pre', 'map-full', body));
     return d;
   }
@@ -7346,7 +7638,8 @@
       b.type = 'button';
       b.dataset.key = key;
       b.dataset.act = a;
-      b.title = ACT_TIPS[a];
+      /* Codex Plus's buttons on the map have no hover text. */
+      if (AGENT !== 'Codex') b.title = ACT_TIPS[a];
       if (acting.has(key)) b.disabled = true;
       acts.append(b);
     }
@@ -7390,7 +7683,7 @@
     if (cmd) hd.append(el('code', 'map-cmd', cmd));
     hd.append(el('span', 'map-label', label));
     if (count != null) hd.append(el('span', 'map-badge', String(count)));
-    if (note) hd.title = note;
+    if (note) hoverOn(hd, note);
     s.append(hd, ...items);
     return s;
   }
@@ -7402,7 +7695,8 @@
     dlg.tabIndex = -1;
     const shut = el('button', 'map-close');
     shut.type = 'button';
-    shut.title = 'Close';
+    /* Codex Plus's has no hover text. */
+    if (AGENT !== 'Codex') shut.title = 'Close';
     shut.setAttribute('aria-label', 'Close');
     shut.append(icon('close'));
     const top = el('div', 'map-top');
@@ -7444,7 +7738,8 @@
       /* On a Codex page the commands Codex still runs after their turn are its Background processes, as on Codex's
          overview panel, each card with Stop all background terminals (codex-composer.js). */
       const terminals = CX ? listOf(m.background).filter((e) => e.kind === 'command') : [];
-      const work = [...listOf(m.detached), ...listOf(m.background).filter((e) => !terminals.includes(e)), ...listOf(m.runs), ...listOf(m.codexExec)];
+      const work = [...listOf(m.detached), ...listOf(m.background).filter((e) => !terminals.includes(e)), ...listOf(m.runs), ...listOf(m.codexExec),
+        ...listOf(m.claudeWorkers), ...listOf(m.claudeBg)];
       if (terminals.length) body.append(mapSection('map-terminals', 'Background processes', terminals.length, CX.TERMINALS_NOTE, terminals.map((e) => CX.withStopAll(workItem(e), e.key))));
       if (work.length) body.append(mapSection('map-work', 'Work left running', work.length, WORK_NOTE, work.map(workItem)));
     }
@@ -7464,7 +7759,7 @@
     if (!drop.length) return m;
     const v = { ...m };
     for (const k of drop) v[k] = [];
-    const rest = ['background', 'detached', 'runs', 'subagents', 'codexExec', 'workers', 'sessions', 'scheduled', 'wakeups'].some((k) => listOf(v[k]).length);
+    const rest = ['background', 'detached', 'runs', 'subagents', 'codexExec', 'claudeWorkers', 'claudeBg', 'workers', 'sessions', 'scheduled', 'wakeups'].some((k) => listOf(v[k]).length);
     return rest || v.goal ? v : null;
   }
   /* When you last sent a message of your own, 0 before the first. */
@@ -7484,7 +7779,7 @@
     }
     /* A Claude Code page tells of subagents that failed since your last message, as the Claude Code panel's pill does. */
     const failures = AGENT === 'Claude Code' ? C.mapFailures(m, lastAskedAt()) : 0;
-    const dot = C.mapDot(m, inTurn, failures) || 'working';
+    const dot = C.mapDot(m, inTurn, failures, AGENT) || 'working';
     bgEl.dataset.dot = dot;
     bgSum.textContent = C.mapSummary(m, AGENT, inTurn, failures);
     /* The whole line too, which a narrow pill cuts short; on a Claude Code page, worded as the Claude Code panel words it
@@ -7508,7 +7803,22 @@
     const body = bgList.querySelector('.map-body');
     if (body) body.scrollTop = scrolled;
     if (focused) bgList.querySelector('.map-dialog').focus();
+    snapMap();
   }
+  /* The dialog, centred by flex, can sit a fraction of a pixel off, which blurs its edges and its words: a Codex page
+     moves it onto whole device pixels, as Codex Plus does, after each drawing and when the window changes size. */
+  function snapMap() {
+    if (AGENT !== 'Codex' || !bgEl.open) return;
+    const dlg = bgList.querySelector('.map-dialog');
+    if (!dlg) return;
+    dlg.style.left = '';
+    dlg.style.top = '';
+    const r = dlg.getBoundingClientRect(), px = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+    const dx = Math.round(r.left * px) / px - r.left, dy = Math.round(r.top * px) / px - r.top;
+    if (dx) dlg.style.left = `${dx}px`;
+    if (dy) dlg.style.top = `${dy}px`;
+  }
+  window.addEventListener('resize', snapMap);
   function renderBackground(list) {
     bgItems = listOf(list);
     const key = bgItems.map((b) => `${b.kind}:${b.id}:${b.itemId || ''}`).join('\n');
@@ -7539,6 +7849,7 @@
     api.postMessage({ type: 'background' });
     tickMap();
     setMapTicker();
+    snapMap();
     const dlg = bgList.querySelector('.map-dialog');
     if (dlg) dlg.focus();
   });
@@ -7690,14 +8001,18 @@
   function placeCtxBox() {
     const d = dock.getBoundingClientRect();
     const r = (ring.getClientRects().length ? ring : (modelSel.closest('.model-pill') || modelSel)).getBoundingClientRect();
-    ctxBox.style.bottom = `${Math.round(d.bottom - r.top + 4)}px`;
-    ctxBox.style.left = `${Math.round(Math.max(0, Math.min(r.left - d.left, d.width - ctxBox.offsetWidth)))}px`;
+    /* A Codex conversation's box ends where the meter ends, 6px above it, as Codex Plus places its own. */
+    const codex = AGENT === 'Codex';
+    ctxBox.style.bottom = `${Math.round(d.bottom - r.top + (codex ? 6 : 4))}px`;
+    const left = codex ? r.right - d.left - ctxBox.offsetWidth : r.left - d.left;
+    ctxBox.style.left = `${Math.round(Math.max(0, Math.min(left, d.width - ctxBox.offsetWidth)))}px`;
   }
   /* What the work plan has added to the context, as the agent's information box says it (the panel's meterInfo), for a
      conversation whose box has the agent's own rows; asked for when the box opens, at most once in METER_INFO_MS. */
   let meterPlan = '';
   let meterAsked = 0;
-  const METER_INFO_MS = 30000;
+  /* Codex Plus asks every 15 seconds at most. */
+  const METER_INFO_MS = AGENT === 'Codex' ? 15000 : 30000;
   function askMeterInfo() {
     if (!caps.info || !head || !R.meterLines(head, '').length || Date.now() - meterAsked < METER_INFO_MS) return;
     meterAsked = Date.now();
@@ -7732,8 +8047,17 @@
       closeCtxBox();
     }, 200);
   }
-  ring.addEventListener('mouseenter', () => openCtxBox(false));
-  ring.addEventListener('mouseleave', leaveCtxBox);
+  /* A Codex conversation's box opens once the pointer has rested on the meter for CTX_OPEN_MS, as Codex Plus opens its
+     own, so a pointer passing over opens nothing. */
+  const CTX_OPEN_MS = 300;
+  let ctxOpenTimer = 0;
+  ring.addEventListener('mouseenter', () => {
+    if (AGENT !== 'Codex') { openCtxBox(false); return; }
+    clearTimeout(ctxOpenTimer);
+    clearTimeout(ctxTimer);
+    ctxOpenTimer = setTimeout(() => { ctxOpenTimer = 0; if (ring.matches(':hover')) openCtxBox(false); }, CTX_OPEN_MS);
+  });
+  ring.addEventListener('mouseleave', () => { clearTimeout(ctxOpenTimer); ctxOpenTimer = 0; leaveCtxBox(); });
   ring.addEventListener('focus', () => { if (!ctxRefocus && ring.matches(':focus-visible')) openCtxBox(false); });
   ring.addEventListener('blur', leaveCtxBox);
   ctxBox.addEventListener('mouseenter', () => clearTimeout(ctxTimer));
@@ -7928,6 +8252,8 @@
     }
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
+      /* Codex's approval card takes only Enter and Esc, as Codex's own does: no number answers it. */
+      if (entry && AGENT === 'Codex') return;
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
       if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); return; }
@@ -8062,8 +8388,8 @@
     const at = values.find((v) => v.value === value);
     return { values, value, name: (at && (at.name || at.value)) || value, fixed: O.effortFixedNote(o.fixedBy) };
   }
-  /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does, then "· Ultracode" while
-     Ultracode is on; the effort is picked in the model list's popup, under the models. */
+  /* The pill names the model and, after a space, the effort, as the Claude Code panel's pill does, then "· Ultracode"
+     while Ultracode is on; the effort is picked in the model list's popup, under the models. */
   /* A listed model's name as its row in the list names it: a Claude model the program calls Sonnet with "Sonnet 5.5 ·
      …" for its line is Sonnet 5.5 (C.modelWords). */
   const listedName = (m) => (m.description ? C.modelWords(m.name, m.description).name : m.name);
@@ -8073,7 +8399,7 @@
     const name = loading ? 'Loading models…' : current ? (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
-    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []),
+    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` ${effort.name}`)] : []),
       ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
@@ -8125,10 +8451,12 @@
     api.postMessage({ type: 'setOption', id: 'effort', value: b.dataset.effort });
   });
 
-  /* Claude Code's switches under the efforts, as its own model menu has them: Ultracode, Thinking and Switch models when
-     a message is flagged, each with its words and an on/off switch, flipped without closing the menu. Only those the
-     conversation offers, as on/off options. */
+  /* Claude Code's switches: Ultracode, Thinking and Switch models when a message is flagged, each with its words and an
+     on/off switch, flipped without closing the menu. Only those the conversation offers, as on/off options. The model
+     menu has those of MENU_SWITCH_IDS under the efforts, as the Claude Code panel's new look has them; Switch models
+     when a message is flagged is in the command menu only, as there. */
   const SWITCH_IDS = Object.freeze(['ultracode', 'thinking', 'switchModelsOnFlag']);
+  const MENU_SWITCH_IDS = Object.freeze(['ultracode', 'thinking']);
   /* The switches the command menu lists too, by the name it filters them by. */
   const SLASH_SWITCHES = Object.freeze({ ultracode: { name: 'ultracode', icon: 'rocket' }, thinking: { name: 'thinking', icon: 'lightbulb' },
     switchModelsOnFlag: { name: 'switch-models', icon: 'arrow-swap' } });
@@ -8141,7 +8469,7 @@
       && o.values.some((v) => v && v.value === 'on') && o.values.some((v) => v && v.value === 'off'));
   }
   function renderSwitches() {
-    const list = switchesNow();
+    const list = switchesNow().filter((o) => MENU_SWITCH_IDS.includes(o.id));
     switchBox.hidden = !list.length;
     switchBox.replaceChildren(...list.map((o) => {
       const on = o.value === 'on';
@@ -8571,6 +8899,8 @@
     planBtn.classList.toggle('on', p.on);
     planBtn.setAttribute('aria-pressed', p.on ? 'true' : 'false');
     planBtn.title = p.title;
+    /* Codex's own switch is read out as Plan. */
+    if (AGENT === 'Codex') planBtn.setAttribute('aria-label', 'Plan');
     planBtn.lastChild.textContent = p.label;
     const i = T.ideToggle(ideState);
     ideBtn.hidden = !i.shown;
@@ -8639,8 +8969,8 @@
     attachBtn.hidden = CX ? !caps.images : !C.addMenu({ images: caps.images, files: caps.files }).length;
     /* Whether what "+" attaches includes images, which shows only in its menu. */
     attachBtn.dataset.images = caps.images ? 'true' : 'false';
-    /* An OpenCode page has / and its hint only while OpenCode offers commands, as OpenCode Agent Plus has them; the
-       page's own commands still come with a typed /. */
+    /* An OpenCode page has / and its hint only while OpenCode offers commands of its own; the page's own commands
+       still come with a typed /. */
     const anyCommand = AGENT === 'OpenCode' ? commands.length > 0 : slashCommands('').length > 0;
     if (anyCommand) hints.push('/ for commands');
     if (caps.files) hints.push('@ for files');
@@ -8665,22 +8995,58 @@
     input.title = [sendKey, ...more].join('; ');
     sendBtn.title = `Send (${composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter` : 'Enter'})`;
     if (CC) CC.placeholder(input, sendBtn, mac);
-    slashBtn.hidden = !anyCommand;
+    /* Codex's own message box has no / button: / in the box opens the list. */
+    slashBtn.hidden = !anyCommand || AGENT === 'Codex';
     if (CH) CH.paint();
   }
 
   function showNote(text) {
+    if (AGENT === 'Codex') { if (text) toast(text); return; }
     noteEl.textContent = text;
     noteEl.hidden = !text;
     clearTimeout(noteTimer);
     if (text) noteTimer = setTimeout(() => { noteEl.hidden = true; }, 8000);
+  }
+  /* Codex's page says these in its notifications: a region at the top of the page, named Notifications alt+T, which
+     Alt+T puts the focus in, holding at most TOASTS_MAX notes one under the other, each gone after TOAST_MS or on its
+     close button. */
+  const TOASTS_MAX = 3, TOAST_MS = 4000;
+  let toasts = null;
+  function toast(text) {
+    if (!toasts) {
+      toasts = el('section', 'cx-toasts');
+      toasts.setAttribute('role', 'region');
+      toasts.setAttribute('aria-label', 'Notifications alt+T');
+      toasts.tabIndex = -1;
+      document.body.appendChild(toasts);
+      document.addEventListener('keydown', (e) => {
+        if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || String(e.key).toLowerCase() !== 't' || !toasts.firstChild) return;
+        e.preventDefault();
+        (toasts.querySelector('button') || toasts).focus();
+      });
+    }
+    const note = el('div', 'cx-toast');
+    note.setAttribute('role', 'status');
+    const words = el('span', 'cx-toast-text', text);
+    const close = el('button', 'cx-toast-close');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close');
+    close.appendChild(icon('close'));
+    const drop = () => { clearTimeout(note._timer); note.remove(); };
+    close.addEventListener('click', drop);
+    note.append(words, close);
+    note._timer = setTimeout(drop, TOAST_MS);
+    toasts.appendChild(note);
+    while (toasts.children.length > TOASTS_MAX) { clearTimeout(toasts.firstChild._timer); toasts.firstChild.remove(); }
   }
 
   /* The pill under the message box for what the editor offers (composer.js contextPill), or null. None while the IDE
      context goes with each message: it already names the active file and its selection, as Codex's own panel has it. */
   function ctxNow() {
     if (!caps.selection && !caps.files) return null;
-    if (ideState.shown && ideState.on) return null;
+    /* A page with Codex's IDE context switch tells the agent about the editor through it alone: with the switch off,
+       as in Codex's own page, nothing of the editor goes with a message and no pill shows. */
+    if (ideState.shown) return null;
     const pinned = new Set(selections.map((x) => `${x.path}:${x.startLine}-${x.endLine}`));
     return C.contextPill(editorCtx, { selection: composerSet.attachSelection, file: composerSet.attachFile }, dropped, pinned);
   }
@@ -8718,7 +9084,9 @@
       thumb.alt = img.name;
       const x = el('button', 'att-remove', '×');
       x.type = 'button';
-      x.title = 'Remove this image';
+      /* Codex's own card names the image it removes. */
+      x.title = AGENT === 'Codex' ? `Remove ${img.name}` : 'Remove this image';
+      if (AGENT === 'Codex') x.setAttribute('aria-label', `Remove ${img.name}`);
       x.dataset.remove = `img:${img.id}`;
       chip.append(thumb, el('span', 'att-name', img.name), x);
       if (CM) CM.imageChip(chip, img);
@@ -8740,12 +9108,18 @@
     paintSend();
   }
 
+  /* Images being read: several pasted or dropped at once are all asked for before the first is read, so the limit
+     counts these too. */
+  let imagesReading = 0;
   function addImageFile(file) {
     if (!caps.images) { showNote('This agent does not accept images.'); return; }
-    if (images.length >= MAX_IMAGES) { showNote(`A message can have at most ${MAX_IMAGES} images.`); return; }
+    if (images.length + imagesReading >= MAX_IMAGES) { showNote(`A message can have at most ${MAX_IMAGES} images.`); return; }
     if (file.size > MAX_IMAGE_BYTES) { showNote(`${file.name || 'The image'} is larger than 5 MB and was not added.`); return; }
     const reader = new FileReader();
+    imagesReading++;
+    reader.onerror = () => { imagesReading--; showNote(`${file.name || 'That file'} could not be read as an image.`); };
     reader.onload = () => {
+      imagesReading--;
       const img = C.imageOfDataUrl(reader.result);
       if (!img) { showNote(`${file.name || 'That file'} could not be read as an image.`); return; }
       images.push({ id: ++attSeq, mediaType: img.mediaType, data: img.data, name: file.name || 'image', url: reader.result });
@@ -8756,6 +9130,9 @@
 
   attachEl.addEventListener('click', (e) => {
     const x = e.target.closest('button[data-remove]');
+    /* On Codex's page an image going with the message opens in the page's viewer, as Codex's composer opens it. */
+    const pic = !x && AGENT === 'Codex' && e.target.closest('.att-image') ? e.target.closest('.att-image').querySelector('img') : null;
+    if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
     if (!x) return;
     const [kind, id] = x.dataset.remove.split(':');
     const list = kind === 'img' ? images : selections;
@@ -8905,7 +9282,9 @@
       ...(c.over === true ? { over: true } : {}), ...(c.args === true ? { args: true } : {}),
       run: () => api.postMessage({ type: 'pageCommand', name: c.name }) }));
     const own = (c) => { const i = list.findIndex((x) => x.name === c.name); if (i >= 0) list.splice(i, 1); list.push(c); };
+    /* Codex's own / list has none of the page's buttons but Plan mode and IDE context. */
     const button = (name, description, iconName, btn, over) => {
+      if (AGENT === 'Codex' && name !== 'plan' && name !== 'ide') return;
       if (btn && !btn.hidden && !btn.disabled) own({ name, description, icon: iconName, ...(over ? { over: true } : {}), run: () => btn.click() });
     };
     const cc = AGENT === 'Claude Code';
@@ -8933,10 +9312,15 @@
         run: () => api.postMessage({ type: 'send', text: '/workflows' }) });
     }
     button('attach', 'Attach files or images', 'attach', attachBtn);
+    /* Claude Code's Mention file from this project: an @ at the start of the box, which opens the project's files. */
+    if (AGENT === 'Claude Code' && caps.files) {
+      list.push({ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',
+        run: () => { input.value = `@${input.value}`; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+    }
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     /* /focus, and /focus on or off typed, as on the Claude Code panel: Focus view as the button under the box sets it,
-       whether or not agentTower.chat.focusViewButton shows that button. */
-    own({ name: 'focus', description: view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', icon: 'eye', over: true,
+       whether or not agentTower.chat.focusViewButton shows that button. Codex's own / list has none of it. */
+    if (AGENT !== 'Codex') own({ name: 'focus', description: view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', icon: 'eye', over: true,
       run: () => setFocusView(!view.focus) });
     /* The host's /plan, where it gives one, is Claude Code's own: it turns plan mode on and sends or shows the plan. */
     if (!hostCommands.some((c) => c.name === 'plan')) button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
@@ -9005,9 +9389,10 @@
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
     const rows = [];
-    /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name. */
-    const grouped = menu.kind === 'slash' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
-    if (menu.kind === 'review') rows.push(el('div', 'model-group-label', menu.branches ? 'Review against a base branch' : '/review'));
+    /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name; Codex's own list
+       has no such headings. */
+    const grouped = menu.kind === 'slash' && AGENT !== 'Codex' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
+    let branchHead = false;
     if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
       if (it.panel) { rows.push(...panelRow(it, i)); return; }
@@ -9017,10 +9402,11 @@
       else if (menu.kind === 'slash' && it.page && !it.section && i > 0 && menu.items[i - 1].page && menu.items[i - 1].section) rows.push(el('div', 'model-group-label', 'This page'));
       /* A page command of a section of its own (Claude Code's Model) comes under the section's name. */
       if (menu.kind === 'slash' && it.section && (i === 0 || menu.items[i - 1].section !== it.section)) rows.push(el('div', 'model-group-label', it.section));
+      if (menu.kind === 'review' && it.kind !== 'uncommitted' && !branchHead) { branchHead = true; rows.push(el('div', 'model-group-label', 'Review against a base branch')); }
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
       row.dataset.index = String(i);
       row.setAttribute('role', 'option');
-      if (menu.kind === 'review') row.append(icon(menu.branches ? 'git-branch' : it.next ? 'git-compare' : 'diff'), el('span', 'menu-name', it.label), ...(it.next ? [icon('chevron-right')] : []));
+      if (menu.kind === 'review') row.append(icon(it.kind === 'branch' ? 'git-branch' : it.kind === 'retry' ? 'refresh' : 'diff'), el('span', 'menu-name', it.label));
       else if (menu.kind === 'add') { row.append(icon(it.icon), el('span', 'menu-name', it.name), el('span', 'menu-desc', it.hint)); row.title = it.title; }
       else if (menu.kind === 'slash' && typeof it.toggle === 'boolean') {
         /* A switch: its name, and its switch at the right, as in Claude Code's command menu; its line is its tooltip. */
@@ -9039,10 +9425,21 @@
       } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
     });
-    if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : 'No file matches'));
+    if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : menu.error ? 'Unable to search files' : 'No file matches'));
     /* Claude Code's panel says when nothing answers the words typed after the slash. */
     if (!rows.length && menu.kind === 'slash' && NEW_LOOK) rows.push(el('div', 'menu-empty', menu.token.query ? 'No matching commands' : 'No slash commands available'));
-    if (menu.kind === 'review' && menu.branches && !menu.items.length) rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for branches…' : 'No branch to compare with'));
+    if (!rows.length && menu.kind === 'skill') rows.push(el('div', 'menu-empty', 'No skills or apps found'));
+    if (menu.kind === 'review') {
+      if (!branchHead) {
+        const at = rows.findIndex((r) => r.classList && r.classList.contains('menu-item')) + 1;
+        rows.splice(at, 0, el('div', 'model-group-label', 'Review against a base branch'));
+      }
+      if (reviewState.loading) rows.push(el('div', 'menu-empty', 'Loading branches…'));
+      else if (reviewState.error) {
+        const retry = rows.find((r) => r.classList && r.classList.contains('menu-item') && r.textContent === 'Retry');
+        if (retry) retry.before(el('div', 'menu-empty', 'Unable to load branches'));
+      }
+    }
     if (!rows.length) { closeMenu(); return; }
     menuEl.hidden = false;
     menuEl.replaceChildren(...rows);
@@ -9059,6 +9456,17 @@
   function updateMenu() {
     const caret = input.selectionStart;
     const text = input.value;
+    /* The words after "/review " filter its menu while it is open. */
+    if (menu && menu.kind === 'review') {
+      const typed = /^\/review(?:\s+([\s\S]*))?$/.exec(text);
+      if (typed && caret === text.length) {
+        const query = typed[1] || '';
+        menu = { ...menu, items: reviewItems(query), index: 0, query };
+        renderMenu();
+        return;
+      }
+      closeMenu();
+    }
     const slash = C.slashToken(text, caret);
     if (slash) {
       const items = slashCommands(slash.query);
@@ -9078,7 +9486,8 @@
     const dollar = CX ? CX.dollarToken(text, caret) : null;
     if (dollar) {
       const got = CX.skillMenu(dollar);
-      if (!got.items.length && !got.loading && !got.error) { closeMenu(); return; }
+      /* Codex's own list stays open with no match and says so. */
+      if (!got.items.length && !got.loading && !got.error && AGENT !== 'Codex') { closeMenu(); return; }
       const keep = menu && menu.kind === 'skill' && menu.items[menu.index];
       const index = keep ? Math.max(0, got.items.findIndex((x) => x.name === keep.name)) : 0;
       menu = { kind: 'skill', items: got.items, index, token: dollar, loading: got.loading, error: got.error };
@@ -9098,12 +9507,31 @@
     closeMenu();
   }
 
-  /* /review in a Codex conversation opens its two ways, as Codex's own page does: the uncommitted changes, or a base
-     branch, whose list the extension reads from git ('reviewBranches'). Picking one sends /review [branch] at once. */
+  /* /review in a Codex conversation, as Codex's own page lists it in one menu: Review uncommitted changes, then under
+     Review against a base branch the branches the extension reads from git ('reviewBranches'), Loading branches… until
+     they come and Unable to load branches with Retry when they could not be read. The words typed after "/review "
+     keep the rows that answer them. Picking one sends /review or /review <branch> at once. */
   let branchSeq = 0;
+  let reviewState = { branches: [], loading: false, error: false };
+  function reviewItems(query) {
+    const q = String(query || '').trim();
+    const score = q && window.SlashMatch ? window.SlashMatch.codexMatcher(q) : null;
+    const keep = (label) => !score || score(label) > 0;
+    const items = [];
+    if (keep(T.REVIEW_ROWS[0].label)) items.push({ kind: 'uncommitted', label: T.REVIEW_ROWS[0].label, text: T.REVIEW_ROWS[0].text });
+    if (reviewState.error) items.push({ kind: 'retry', label: 'Retry' });
+    else for (const b of reviewState.branches) if (keep(b)) items.push({ kind: 'branch', label: b });
+    return items;
+  }
+  function askBranches() {
+    reviewState = { branches: [], loading: true, error: false };
+    api.postMessage({ type: 'reviewBranches', seq: ++branchSeq });
+  }
   function openReviewMenu() {
-    input.value = '';
-    menu = { kind: 'review', items: T.REVIEW_ROWS.slice(), index: 0, branches: false };
+    input.value = '/review ';
+    input.setSelectionRange(input.value.length, input.value.length);
+    askBranches();
+    menu = { kind: 'review', items: reviewItems(''), index: 0, query: '' };
     renderMenu();
   }
   function sendReview(text) {
@@ -9112,11 +9540,13 @@
     submit();
   }
   function acceptReview(it) {
-    if (menu.branches) { sendReview(`/review ${it.label}`); return; }
-    if (!it.next) { sendReview(it.text); return; }
-    menu = { kind: 'review', items: [], index: 0, branches: true, loading: true };
-    api.postMessage({ type: 'reviewBranches', seq: ++branchSeq });
-    renderMenu();
+    if (it.kind === 'retry') {
+      askBranches();
+      menu = { ...menu, items: reviewItems(menu.query), index: 0 };
+      renderMenu();
+      return;
+    }
+    sendReview(it.kind === 'branch' ? `/review ${it.label}` : it.text);
   }
 
   function accept(i) {
@@ -9299,6 +9729,12 @@
        (send-blocked.js). */
     if (window.SendBlocked && window.SendBlocked.refuse()) return;
     if (window.ResumeFailed && window.ResumeFailed.refuse()) return;
+    /* Codex's own page takes no /compact while a turn runs: the note says so and the box keeps the words. */
+    if (AGENT === 'Codex' && head && head.status !== 'idle' && /^\/compact(\s|$)/.test(text.trim())) {
+      closeMenu();
+      showNote('Compact is disabled while a chat is in progress');
+      return;
+    }
     /* In goal mode, or as /goal <objective> in a Codex conversation, the words are the conversation's goal. */
     const typedGoal = X.typedPageCommand(text, hostCommands, commands);
     if ((goalMode || (typedGoal && typedGoal.name === 'goal')) && caps.goal) {
@@ -9554,9 +9990,11 @@
       if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
       if (att.dataset.path) { api.postMessage({ type: 'openFile', path: att.dataset.path, line: Number(att.dataset.line) || 0, col: 0 }); return; }
     }
+    /* A file of a turn's changes opens the turn's diff, as on Codex's page; with Ctrl or Cmd, the file itself. */
     const changed = target.closest('button.changes-file');
     if (changed && changed.dataset.path) {
-      api.postMessage({ type: 'openFile', path: changed.dataset.path, line: 0, col: 0 });
+      if (AGENT === 'Codex' && changed.dataset.item && !e.ctrlKey && !e.metaKey) api.postMessage({ type: 'openChanges', itemId: changed.dataset.item });
+      else api.postMessage({ type: 'openFile', path: changed.dataset.path, line: 0, col: 0 });
       return;
     }
     /* A plan's title opens its tab again, or brings it to the front (ChatPanel.showPlan). */
@@ -9584,6 +10022,16 @@
     const wrapCode = target.closest('button.wrap-code');
     if (wrapCode) {
       setCodeWrap(wrapCode.parentElement, wrapCode, !wrapCode.parentElement.classList.contains('wrapped'));
+      return;
+    }
+    const tableCopy = target.closest('button.table-copy');
+    if (tableCopy) {
+      api.postMessage({ type: 'copy', text: tableCopy.parentElement._md || '', tag: 'table' });
+      tableCopy.classList.add('copied');
+      tableCopy.replaceChildren(icon('check'));
+      tableCopy.title = 'Copied';
+      tableCopy.setAttribute('aria-label', 'Copied');
+      setTimeout(() => { tableCopy.classList.remove('copied'); tableCopy.replaceChildren(icon('copy')); tableCopy.title = 'Copy table'; tableCopy.setAttribute('aria-label', 'Copy table'); }, 2000);
       return;
     }
     const copy = target.closest('button.copy');
@@ -9677,7 +10125,8 @@
         act.classList.add('copied');
         act.replaceChildren(icon('check'));
         act.title = 'Copied';
-        setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = 'Copy the reply'; }, 1500);
+        act.setAttribute('aria-label', 'Copied');
+        setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = REPLY_COPY; act.setAttribute('aria-label', REPLY_COPY); }, AGENT === 'Codex' ? 2000 : 1500);
       } else {
         if (marked.has(entry.item.id)) marked.delete(entry.item.id); else marked.add(entry.item.id);
         keep({ bookmarks: [...marked].slice(-200) });
@@ -9750,7 +10199,21 @@
   const toBottom = $('toBottom');
   /* Named as the Claude Code panel's new look names its button. */
   if (toBottom && NEW_LOOK) { toBottom.title = 'Jump to bottom'; toBottom.setAttribute('aria-label', 'Jump to bottom'); }
-  const paintToBottom = () => { if (toBottom) toBottom.hidden = atBottom() || log.scrollHeight <= log.clientHeight * 1.5; };
+  /* Codex's page names it Scroll to bottom and shows it once the log is more than CX_TO_BOTTOM px from its end; while a
+     turn runs it holds three dots (chat.css). */
+  const CX_TO_BOTTOM = 112;
+  if (toBottom && AGENT === 'Codex') {
+    toBottom.title = 'Scroll to bottom';
+    toBottom.setAttribute('aria-label', 'Scroll to bottom');
+    const dots = el('span', 'tb-dots');
+    for (let i = 0; i < 3; i++) dots.appendChild(el('span', 'tb-dot'));
+    toBottom.appendChild(dots);
+  }
+  const paintToBottom = () => {
+    if (!toBottom) return;
+    toBottom.hidden = AGENT === 'Codex' ? log.scrollHeight - log.scrollTop - log.clientHeight <= CX_TO_BOTTOM
+      : atBottom() || log.scrollHeight <= log.clientHeight * 1.5;
+  };
   if (toBottom) toBottom.addEventListener('click', () => { scrollEnd(); stick = true; paintToBottom(); });
   log.addEventListener('scroll', () => paintToBottom(), { passive: true });
   log.addEventListener('scroll', () => {
@@ -10003,7 +10466,9 @@
       applyOptions(lastOptions);
     } else if (m.type === 'composer') {
       composerSet = { ctrlEnter: m.ctrlEnter === true, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false,
-        hideOnboarding: m.hideOnboarding === true };
+        hideOnboarding: m.hideOnboarding === true, followUp: m.followUp === 'steer' ? 'steer' : 'queue' };
+      paintSend();
+      if (agentQueueNow) paintAgentQueue(agentQueueNow);
       if (learn()) learn().paint();
       paintThreshold();
       placeholder();
@@ -10201,15 +10666,18 @@
     } else if (m.type === 'attachPicked') {
       for (const img of Array.isArray(m.images) ? m.images.slice(0, MAX_IMAGES) : []) addPickedImage(img);
     } else if (m.type === 'reviewBranches') {
-      if (!menu || menu.kind !== 'review' || !menu.branches || m.seq !== branchSeq) return;
-      menu = { kind: 'review', items: (Array.isArray(m.branches) ? m.branches : []).filter((b) => typeof b === 'string' && b).slice(0, 101).map((b) => ({ label: b })), index: 0, branches: true, loading: false };
+      if (!menu || menu.kind !== 'review' || m.seq !== branchSeq) return;
+      reviewState = { branches: (Array.isArray(m.branches) ? m.branches : []).filter((b) => typeof b === 'string' && b).slice(0, 101), loading: false, error: m.error === true };
+      menu = { ...menu, items: reviewItems(menu.query), index: Math.min(menu.index, Math.max(0, reviewItems(menu.query).length - 1)) };
       renderMenu();
     } else if (m.type === 'files') {
       if (!menu || menu.kind !== 'at' || m.seq !== fileSeq) return;
       const at = C.atToken(input.value, input.selectionStart);
       if (!at) { closeMenu(); return; }
       const files = Array.isArray(m.items) ? m.items : [];
-      menu = { kind: 'at', items: CX ? CX.atItems(at.query, files) : files, index: 0, token: at, loading: false, files };
+      /* `error`: the search failed, which the Files part of the list says (Unable to search files). */
+      menu = { kind: 'at', items: CX ? CX.atItems(at.query, files) : files, index: 0, token: at, loading: false, files,
+        ...(typeof m.error === 'string' && m.error ? { error: m.error } : {}) };
       renderMenu();
     } else if (m.type === 'fold') {
       setFold(m.lines);
@@ -10249,6 +10717,12 @@
       else document.body.style.removeProperty('--own-text');
     } else if (m.type === 'paths') {
       filesAnswered(m.results);
+    } else if (m.type === 'goalSaved') {
+      /* The answer to Edit goal's Save: the box closes, or stays open saying the goal was not saved. */
+      if (goalEdit && !goalEdit.cover.hidden && goalEdit.saving) {
+        if (m.ok === true) goalEdit.close();
+        else { goalEdit.saving = false; goalEditPaint(); showNote('Failed to save goal objective'); }
+      }
     } else if (m.type === 'questionErrors') {
       for (const entry of nodes.values()) {
         if (!entry.item || entry.item.kind !== 'question' || entry.item.requestId !== m.requestId) continue;

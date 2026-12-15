@@ -66,9 +66,23 @@ test('the extension offers Archive Conversation in the tab menus and the Command
     assert.match(when, /isWorkspaceTrusted/, `${at} only in a trusted workspace`);
     if (at !== 'commandPalette') assert.equal(group, '1_agentTower.chat@3', `${at}: after Rename and Fork`);
   }
-  assert.match(INDEX, /if \(archiving\.canArchive\(core\)\) list\.push\(\{ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' \}\);/);
+  assert.match(INDEX, /if \(!codex && archiving\.canArchive\(core\)\) list\.push\(\{ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' \}\);/, 'not on a Codex conversation, as Codex\'s own page has none');
   assert.match(INDEX, /if \(name === 'archive'\) return vscode\.commands\.executeCommand\(`\$\{brand\.prefix\}\.archiveConversation`, entry\.id\);/);
   const body = INDEX.slice(INDEX.indexOf('registerCommand(`${brand.prefix}.archiveConversation`'), INDEX.indexOf('registerCommand(`${brand.prefix}.archiveConversation`') + 900);
   assert.match(body, /archiving\.archiveHere\(core, agent \? agent\.id : ap\.ID, id\)/, "under the source its rows are listed under: Claude Code's, Codex's or this window's OpenCode one");
   assert.doesNotMatch(body, /closeShown|close\(/, 'the tab stays open, as an archived conversation can still run and be opened');
+});
+
+test('a Codex conversation is archived once the user says so, in Codex\'s words, and a running turn of it is stopped first', () => {
+  const { archiveQuestion } = require('../../src/host/archive-here');
+  assert.deepEqual(archiveQuestion('codex', false), { question: 'Archive chat?', detail: 'You can find it later in your archived chats.', button: 'Archive' });
+  assert.deepEqual(archiveQuestion('codex', true), { question: 'Stop and archive this chat?',
+    detail: 'Archiving will stop any ongoing work. You can find it later in your archived chats.', button: 'Stop and archive' });
+  assert.equal(archiveQuestion('claude', true), null, 'another agent\'s is archived at once, as before');
+  assert.equal(archiveQuestion('opencode', false), null);
+  const body = INDEX.slice(INDEX.indexOf('registerCommand(`${brand.prefix}.archiveConversation`'), INDEX.indexOf('registerCommand(`${brand.prefix}.archiveConversation`') + 900);
+  assert.match(body, /const r = await archiveAsked\(id, engine\) \? await archiving\.archiveHere\(core, agent \? agent\.id : ap\.ID, id\) : null;\n\s+if \(!r\) return false;/, 'nothing is archived when the user cancels');
+  const asked = INDEX.slice(INDEX.indexOf('const archiveAsked = '), INDEX.indexOf('const archiveAsked = ') + 800);
+  assert.match(asked, /if \(\(await showModal\('warning', asked\.question, asked\.detail, asked\.button\)\) !== asked\.button\) return false;/);
+  assert.match(asked, /if \(running\) \{ try \{ if \(typeof live\.conversation\.abort === 'function'\) await live\.conversation\.abort\(\);/, 'the turn is stopped before the archive');
 });

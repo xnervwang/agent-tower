@@ -128,7 +128,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, PANEL_SESSION_VAR } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, givenExtension, PANEL_SESSION_VAR } = require('./launch');
 const { createProtocol } = require('./protocol');
 const { versionOf, startFailure } = require('./program');
 const { userSetting } = require('./choices');
@@ -1892,7 +1892,7 @@ function createConversation(opts) {
         : Promise.reject(Object.assign(new Error('Claude Code is not running.'), { code: 'closed' }))),
       home: sessions.homeOf(here()),
       env: here(),
-      programs: [own, ...extensionPrograms()],
+      programs: [own, ...extensionPrograms({ given: givenExtension(ctx) })],
       log: (line) => { try { if (ctx.log) ctx.log(`Claude Code: stopping ${itemId}: ${line}`); } catch (_) { /* not logged */ } },
     });
     checkJobs();

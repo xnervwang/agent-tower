@@ -167,6 +167,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ...(over.chat === false ? {} : { chat: true }), tokenMode: make });
     return { vscode, control, memento, api, close() { for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } } undo(); } };
   };
+  /* A start is waited for by what it leaves behind, at most `ms`, so that a loaded machine does not make a check read
+     too early: the line src/token-choice.js logs once the first-install notice was answered or closed (after the mode
+     it picked is written), or the one of a window that leaves the notice to another, and the 'migrated' an earlier
+     install's start records once its settings were looked at. */
+  const until = async (test, ms = 10000) => { for (const end = Date.now() + ms; !test() && Date.now() < end;) await wait(5); };
+  const logged = (w, text) => () => w.control.state.log.some((l) => String(l).includes(text));
+  const ANSWERED = 'token mode: the first-install notice was ';
+  const LEFT = 'token mode: another window of this client is asking for the mode';
+  const migrated = (w) => () => w.memento.get(choice.START_KEY) === 'migrated';
 
   /* Another extension marks the same shared folder for its own setting under the same machine id; Agent Tower still asks. */
   {
@@ -185,7 +194,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const a = host({ home, answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     a.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'essential'));
     eq(a.memento.get(choice.START_KEY), 'new', 'a first install is recorded as one at once, before anything else writes to globalState');
-    await wait(20);
+    await until(logged(a, ANSWERED));
     const asked = a.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD));
     eq(asked.map((s) => s.message), ['Some features add text to the agent\'s context and use tokens. Choose which Agent Tower features run. '
       + 'You can change this later from the token mode entry in the status bar.'], 'the notice names Agent Tower, whose chat pages use the mode');
@@ -203,24 +212,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
   {
     const a = host({ answers: [[choice.ASK_HEAD, 'Learn More']] });
-    await wait(20);
+    await until(logged(a, ANSWERED));
     eq([a.control.state.external, a.control.state.configWrites], [[choice.TOKEN_COSTS], []], 'Learn More opens the handbook\'s token chapter and changes nothing');
     a.close();
     const custom = host({ answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     custom.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'custom'));
-    await wait(20);
+    await until(logged(custom, ANSWERED));
     eq([custom.control.state.configWrites, custom.control.state.commands.filter((c) => c[0] === 'workbench.action.openSettings')],
       [[['agentTower.tokenMode', 'custom']], [['workbench.action.openSettings', `@id:${CHAT_KEYS.join(',')}`]]],
       'Custom from the notice opens the Settings editor on the eight feature settings of the chat pages');
     custom.close();
     const b = host({});
-    await wait(20);
+    await until(logged(b, ANSWERED));
     eq([b.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), b.control.state.configWrites, b.memento.get(choice.START_KEY)],
       [true, [], 'asked'], 'closing the notice leaves the mode at its default, and it is not asked again');
     b.close();
     const listed = host({ answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     listed.control.state.onQuickPick = (qp) => qp.hide();
-    await wait(20);
+    await until(logged(listed, ANSWERED));
     eq([listed.control.state.quickPicks.length, listed.control.state.configWrites], [1, []], 'closing the list it opens changes nothing either');
     eq(listed.control.state.quickPicks[0].placeholder, 'What Agent Tower may add to the agent\'s context', 'the list says Agent Tower adds to the context');
     listed.close();
@@ -228,7 +237,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   {
     const home = tmp('shared-two');
     const a = host({ home }), b = host({ home });
-    await wait(20);
+    await until(() => logged(a, ANSWERED)() && logged(b, LEFT)());
     eq([a, b].map((w) => w.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length), [1, 0],
       'of two windows of one client that start together, one asks');
     a.close(); b.close();
@@ -240,14 +249,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'with nothing that uses this extension, nothing is asked yet');
     alone.control.state.extensions.push(CLAUDE());
     alone.control.fireExtensions();
-    await wait(20);
+    await until(logged(alone, ANSWERED));
     eq(alone.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), true, 'and it asks once an extension that uses it is installed');
     alone.close();
     const untrusted = host({ trusted: false });
     await wait(20);
     eq(untrusted.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), false, 'an untrusted window does not ask');
     untrusted.control.grantTrust();
-    await wait(20);
+    await until(logged(untrusted, ANSWERED));
     eq(untrusted.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), true, 'until the workspace is trusted');
     untrusted.close();
   }
@@ -256,7 +265,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const earlier = (extra = {}) => { const m = fake.memento(); m.update('agentTower.hadDependents', true); for (const [k, v] of Object.entries(extra)) m.update(k, v); return m; };
   {
     const a = host({ memento: earlier(), config: { 'agentTower.chat.conversationBrief': false, 'agentTower.chat.workPlan': true } });
-    await wait(20);
+    await until(migrated(a));
     eq([a.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), a.control.state.configWrites, a.memento.get(choice.START_KEY)],
       [false, [['agentTower.tokenMode', 'custom']], 'migrated'],
       'an earlier install is not asked; a feature setting changed from its default makes the mode Custom, once');
@@ -269,18 +278,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
   {
     const a = host({ memento: earlier(), config: { 'agentTower.chat.conversationBrief': true } });
-    await wait(20);
+    await until(migrated(a));
     eq([a.control.state.configWrites, a.memento.get(choice.START_KEY), a.control.state.said.length], [[], 'migrated', 0],
       'with every feature setting at its default, or set to it, nothing is written');
     a.close();
     const chosen = host({ memento: earlier(), config: { 'agentTower.chat.codex.wakeUps': false, 'agentTower.tokenMode': 'essential' } });
-    await wait(20);
+    await until(migrated(chosen));
     eq(chosen.control.state.configWrites, [], 'a mode already chosen is left as it is');
     chosen.close();
     const m = fake.memento();
     m.update('agentTower.timeZone', 'Europe/Paris');
     const anyKey = host({ memento: m, config: { 'agentTower.chat.tellClaudeYourTimeZone': false } });
-    await wait(20);
+    await until(migrated(anyKey));
     eq([anyKey.control.state.configWrites, anyKey.control.state.said.length], [[['agentTower.tokenMode', 'custom']], 0],
       'any key an earlier version left counts as an earlier install');
     anyKey.close();
@@ -288,7 +297,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await wait(20);
     eq(untrusted.control.state.configWrites, [], 'an untrusted window writes nothing');
     untrusted.control.grantTrust();
-    await wait(20);
+    await until(migrated(untrusted));
     eq(untrusted.control.state.configWrites, [['agentTower.tokenMode', 'custom']], 'until the workspace is trusted');
     untrusted.close();
   }
@@ -297,7 +306,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     noKeys.update('agentTower.hadDependents', true);
     delete noKeys.keys;
     const a = host({ memento: noKeys, config: { 'agentTower.chat.workPlan': false } });
-    await wait(20);
+    await until(migrated(a));
     eq(a.control.state.configWrites, [['agentTower.tokenMode', 'custom']], 'a memento that cannot list its keys is asked for the keys earlier versions wrote');
     a.close();
   }

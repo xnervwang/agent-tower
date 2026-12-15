@@ -133,7 +133,7 @@ test('the goal bar\'s Edit opens the page\'s Edit goal box with the objective, w
     assert.equal(ran, 0, 'not the host\'s input box');
     panel.fromPage({ type: 'setGoal', objective: 'Make every test pass, and lint', edit: true });
     await until(() => conv.calls.length);
-    assert.deepEqual(conv.calls, [['setGoal', { objective: 'Make every test pass, and lint', status: 'active' }]]);
+    assert.deepEqual(conv.calls, [['setGoal', { objective: 'Make every test pass, and lint', status: 'active', edit: true }]], 'told it is an edit');
     assert.deepEqual(asked, [], 'Edit goal changes the goal it opened on, with no question');
   } finally { chat.dispose(); }
   assert.match(PAGE, /box\.append\(el\('div', 'goal-edit-title', 'Edit goal'\), area, row\);/);
@@ -141,4 +141,48 @@ test('the goal bar\'s Edit opens the page\'s Edit goal box with the objective, w
   assert.match(PAGE, /const save = el\('button', 'primary goal-edit-save', 'Save'\);/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'setGoal', objective: area\.value\.trim\(\), edit: true \}\);/);
   assert.match(PAGE, /\} else if \(m\.type === 'editGoal'\) \{\n\s*openGoalEdit\(m\.objective\);/);
+});
+
+test('Edit goal as Codex\'s own: 12 rows named Goal, Save only for other words, and the box waits for the save, saying when it failed', async () => {
+  assert.match(PAGE, /area\.setAttribute\('aria-label', 'Goal'\);\n\s*area\.rows = 12;/);
+  assert.doesNotMatch(PAGE, /area\.placeholder = T\.GOAL_PLACEHOLDER;/, 'no placeholder');
+  assert.match(PAGE, /goalEdit\.save\.disabled = goalEdit\.saving \|\| !v \|\| v === goalEdit\.opened;/);
+  assert.match(PAGE, /if \(m\.ok === true\) goalEdit\.close\(\);\n\s*else \{ goalEdit\.saving = false; goalEditPaint\(\); showNote\('Failed to save goal objective'\); \}/);
+  const ok = setup(goal('active', 'Make every test pass'));
+  try {
+    ok.panel.fromPage({ type: 'ready' });
+    await settle();
+    ok.panel.fromPage({ type: 'setGoal', objective: 'Make every test pass, twice', edit: true });
+    await until(() => ok.panel.posted.some((m) => m.type === 'goalSaved'));
+    assert.equal(ok.panel.posted.find((m) => m.type === 'goalSaved').ok, true);
+  } finally { ok.chat.dispose(); }
+  const bad = setup(goal('active', 'Make every test pass'));
+  bad.conv.setGoal = async () => { throw new Error('thread/goal/set failed'); };
+  try {
+    bad.panel.fromPage({ type: 'ready' });
+    await settle();
+    bad.panel.fromPage({ type: 'setGoal', objective: 'Other words', edit: true });
+    await until(() => bad.panel.posted.some((m) => m.type === 'goalSaved'));
+    assert.equal(bad.panel.posted.find((m) => m.type === 'goalSaved').ok, false);
+  } finally { bad.chat.dispose(); }
+});
+
+test('Replace current goal? says what Codex\'s own does and shows the new goal', async () => {
+  const s = setup(goal('active', 'Make every test pass'), { warn: undefined });
+  const details = [];
+  s.vscode.window.showWarningMessage = async (title, opts) => { details.push([title, opts.detail]); return undefined; };
+  try {
+    s.panel.fromPage({ type: 'ready' });
+    await settle();
+    s.panel.fromPage({ type: 'setGoal', objective: 'Ship the parser' });
+    await until(() => details.length);
+    assert.deepEqual(details[0], ['Replace current goal?', 'This will keep the chat but replace the saved goal with your current composer text\n\nShip the parser']);
+  } finally { s.chat.dispose(); }
+});
+
+test('the goal mark is in the toolbar after the plan switch, its × is Clear goal, and going into goal mode turns plan mode off', () => {
+  assert.match(PAGE, /off\.title = 'Clear goal';\n\s*off\.setAttribute\('aria-label', 'Clear goal'\);/);
+  assert.match(PAGE, /planBtn\.after\(goalChip\);/);
+  assert.match(PAGE, /if \(goalMode && !was && !planBtn\.hidden && T\.planOn\(lastOptions\)\) planBtn\.click\(\);/);
+  assert.doesNotMatch(PAGE, /Leave goal mode|inputWrap\.before\(goalChip\)/);
 });

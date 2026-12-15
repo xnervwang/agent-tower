@@ -127,3 +127,12 @@ test('a forked conversation starts with Continued from chat, linking the convers
     assert.deepEqual(opened, [[ownId.current(), 'thr_src']]);
   } finally { chat.dispose(); }
 });
+
+test('on Codex\'s page Continued from chat is itself the link, with no title after it, and opens the conversation without one', () => {
+  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const fn = PAGE.slice(PAGE.indexOf('  function fillForked(entry, item) {'), PAGE.indexOf('\n  }\n', PAGE.indexOf('  function fillForked(entry, item) {')));
+  assert.match(fn, /const own = AGENT === 'Codex' && !!f\.sessionId;/);
+  assert.match(fn, /put\(entry\.link, own \? f\.label : f\.title\);\n\s+entry\.link\.hidden = own \? false : !f\.title;/, 'shown whether or not the title is known');
+  assert.match(fn, /entry\.label\.hidden = own;/);
+  assert.match(fn, /entry\.link\.dataset\.session = f\.sessionId;/, 'the link carries the conversation');
+});

@@ -176,8 +176,8 @@ test('Implement this plan?, PLAN.md and Branch in new chat reach the conversatio
   bare.chat.dispose();
 });
 
-test('while the IDE context goes with each message, the pill for the editor\'s file or selection is not offered as well', () => {
-  assert.match(PAGE, /function ctxNow\(\) \{\n\s+if \(!caps\.selection && !caps\.files\) return null;\n\s+if \(ideState\.shown && ideState\.on\) return null;/);
+test('a page with the IDE context switch never offers the pill for the editor\'s file or selection, the switch on or off', () => {
+  assert.match(PAGE, /function ctxNow\(\) \{\n\s+if \(!caps\.selection && !caps\.files\) return null;\n(\s*\/\*[\s\S]*?\*\/\n)?\s+if \(ideState\.shown\) return null;/);
   assert.match(PAGE, /m\.type === 'ideContext'\) \{\n\s+ideState = \{ shown: m\.shown === true, on: m\.on !== false \};\n\s+paintTurnControls\(\);\n\s+renderCtx\(\);/,
     'the pill is drawn again when the toggle changes');
 });

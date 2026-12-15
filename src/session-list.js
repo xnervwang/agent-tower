@@ -1002,11 +1002,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     } catch (_) { pick = undefined; }
     if (pick !== 'Delete') return 'cancelled';
     const failed = [];
+    /* A row that came to be held, pinned or running while the confirmation was up is left alone, and said so. */
+    for (const r of go) { const why = rules.deleteBlocker(rows.get(r.key) || r); if (why) failed.push(`"${r.title || r.sessionId}": ${why}`); }
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id && !rules.deleteBlocker(rows.get(r.key) || r));
       if (!mine.length) continue;
       const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), {});
-      for (const res of results) if (res.outcome !== 'done') failed.push(`"${(rows.get(keyOf(e.id, res.sessionId)) || {}).title || res.sessionId}": ${res.reason || res.outcome}`);
+      /* An agent's own refusal may already begin with the words the message begins with. */
+      for (const res of results) if (res.outcome !== 'done') failed.push(`"${(rows.get(keyOf(e.id, res.sessionId)) || {}).title || res.sessionId}": ${String(res.reason || res.outcome).replace(/^Not deleted:\s*/, '')}`);
       dropDeleted(e, results);
     }
     if (failed.length) warn(`Not deleted: ${failed.join('; ')}`);

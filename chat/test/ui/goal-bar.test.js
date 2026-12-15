@@ -97,7 +97,7 @@ function fakeDoc() {
 }
 const buttonsOf = (bar) => bar.el.children[3].children.filter((c) => typeof c === 'object');
 
-test('the bar in the page: hidden without a goal, its buttons ask the extension or open Edit, and a second click waits for the answer', () => {
+test('the bar in the page: hidden without a goal, its buttons and its words ask the extension or open Edit, and all wait for the answer', () => {
   const doc = fakeDoc();
   const asked = [];
   let edits = 0;
@@ -121,9 +121,17 @@ test('the bar in the page: hidden without a goal, its buttons ask the extension 
   assert.strictEqual(buttonsOf(bar)[0].disabled, true, 'waiting for the extension');
   click(buttonsOf(bar)[0]);
   assert.deepStrictEqual(asked, ['resume'], 'not asked twice');
+  assert.strictEqual(buttonsOf(bar)[1].className, 'codicon codicon-loading codicon-modifier-spin', 'the one pressed turns');
   click(buttonsOf(bar)[2]);
-  assert.strictEqual(edits, 1, 'Edit is not held');
+  const words = bar.el.children[1];
+  words.listeners.click({ target: words });
+  assert.strictEqual(edits, 0, 'Edit waits too, and so does a click on the goal\'s words');
   bar.done();
+  assert.strictEqual(buttonsOf(bar)[1].className, 'codicon codicon-play');
+  words.listeners.click({ target: words });
+  assert.strictEqual(edits, 1, 'a click on the goal\'s words opens Edit goal, as on Codex\'s own bar');
+  click(buttonsOf(bar)[2]);
+  assert.strictEqual(edits, 2);
   click(buttonsOf(bar)[0]);
   assert.deepStrictEqual(asked, ['resume', 'clear']);
   bar.update(null);
@@ -149,4 +157,12 @@ test('the page loads goal-bar.js before chat.js, draws the map\'s goal above the
   assert.match(PAGE, /onAction: \(action\) => api\.postMessage\(\{ type: 'mapAction', key: 'goal', action \}\)/);
   assert.match(PAGE, /onEdit: \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'goal', text: '' \}\)/);
   assert.match(PAGE, /if \(goalBar && m\.key === 'goal'\) goalBar\.done\(\);/);
+});
+
+test('Goal achieved in stands 6px after the reply\'s buttons, its rule, icon and words 6px apart, and the bar\'s state word is not bold', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'goal-bar.js'), 'utf8');
+  const rule = (sel) => { const i = src.indexOf(`${sel} {`); return i < 0 ? '' : src.slice(i, src.indexOf('}', i) + 1); };
+  assert.match(rule('.goal-achieved'), /gap: 6px; margin-left: 6px;/);
+  assert.ok(!/margin-right/.test(rule('.goal-achieved-rule')), 'no room of its own after the rule');
+  assert.equal(rule('.goal-bar .goal-label'), '.goal-bar .goal-label { color: var(--vscode-foreground); }', 'a shade brighter than the objective, not bold');
 });

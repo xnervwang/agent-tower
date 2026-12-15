@@ -107,7 +107,7 @@ const { writeAtomic } = require('../../files');
 const { pick } = require('../channels');
 const { EngineError } = require('../contract');
 const { createConversation, modelName } = require('./conversation');
-const { findProgram, programAndPlace, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, NOT_FOUND } = require('./launch');
+const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, NOT_FOUND } = require('./launch');
 const { createPythonEnvironments } = require('./python-env');
 const { withVersion, versionOf, statusLines } = require('./program');
 const { createEditorTools } = require('./ide-tools');
@@ -297,9 +297,16 @@ function createEngine(ctx = {}) {
     if (changed) windowsLearned();
   };
 
+  /* The extension folder the window reported when program() last looked for the program. */
+  let foundWith = '';
   const program = async () => {
-    /* Looked for again once it is gone: VS Code removes an extension's older version, program and all. */
-    if (found === null || (found && !fs.existsSync(found))) found = findProgram({ env });
+    /* Looked for again once it is gone, as VS Code removes an extension's older version, program and all, and when the
+       window reports another folder of the extension. */
+    const given = givenExtension(ctx);
+    if (found === null || (given[0] || '') !== foundWith || (found && !fs.existsSync(found))) {
+      foundWith = given[0] || '';
+      found = findProgram({ env, given });
+    }
     return found;
   };
   /* The program a conversation starts when its channel names none; it says where to set one when there is none. */
@@ -799,7 +806,7 @@ function createEngine(ctx = {}) {
     /* Show Status's lines: the program a channel that names none starts, where it was found, and its version; then, for
        each Claude Code folder of the channels, the work plan plugin and what it adds (chat/src/claude-workplan/status.js). */
     statusRows: async () => {
-      const f = programAndPlace({ env });
+      const f = programAndPlace({ env, given: givenExtension(ctx) });
       const own = statusLines(f, f.file ? await versionOf(f.file) : '');
       let settings = {};
       try { settings = (typeof ctx.claudeSettings === 'function' && ctx.claudeSettings()) || {}; } catch (_) { settings = {}; }

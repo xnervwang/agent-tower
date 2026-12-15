@@ -268,7 +268,7 @@ test('the ring opens the box on hover and keyboard focus, keeps it open on a cli
     assert.match(panel.webview.html, /<button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox">/);
     assert.match(panel.webview.html, /<div id="ctxBox" role="dialog" aria-label="Context usage" hidden><\/div>/);
   } finally { chat.dispose(); }
-  assert.match(PAGE, /ring\.addEventListener\('mouseenter', \(\) => openCtxBox\(false\)\);\n\s*ring\.addEventListener\('mouseleave', leaveCtxBox\);/);
+  assert.match(PAGE, /ring\.addEventListener\('mouseenter', \(\) => \{\n\s*if \(AGENT !== 'Codex'\) \{ openCtxBox\(false\); return; \}/);
   assert.match(PAGE, /ring\.addEventListener\('focus', \(\) => \{ if \(!ctxRefocus && ring\.matches\(':focus-visible'\)\) openCtxBox\(false\); \}\);/);
   assert.match(PAGE, /ctxBox\.addEventListener\('mouseleave', leaveCtxBox\);\n\s*ctxBox\.addEventListener\('focusout', leaveCtxBox\);/);
   assert.match(PAGE, /if \(ctxPinned \|\| ring\.matches\(':hover'\) \|\| ctxBox\.matches\(':hover'\) \|\| ctxBox\.contains\(a\)/);
@@ -280,7 +280,7 @@ test('the ring opens the box on hover and keyboard focus, keeps it open on a cli
   assert.match(PAGE, /box: !infoBox\.hidden \|\| bgEl\.open \|\| !subMenu\.hidden \|\| !ctxBox\.hidden/, 'Esc closes it before it stops a turn');
   assert.match(PAGE, /if \(!ctxBox\.hidden && performance\.now\(\) > ctxKeepUntil && !ctxBox\.contains\(e\.target\) && !ring\.contains\(e\.target\)\) closeCtxBox\(\);/);
   assert.doesNotMatch(PAGE, /ring\.title =/, 'no native tooltip under the box');
-  assert.match(PAGE, /ring\.setAttribute\('aria-label', pct != null \? `\$\{pct\}% of the context window used\. Context usage` : 'Context usage'\);/);
+  assert.match(PAGE, /ring\.setAttribute\('aria-label', pct == null \? 'Context usage' : AGENT === 'Codex'\n[^\n]*\n\s*: `\$\{pct\}% of the context window used\. Context usage`\);/);
   assert.match(PAGE, /if \(!ctxBox\.hidden\) \{ fillCtxBox\(\); placeCtxBox\(\); \}/, 'an open box follows each new head');
 });
 
@@ -309,4 +309,18 @@ test("a context event from the conversation reaches the page's head", async () =
     const heads = panel.posted.filter((m) => (m.type === 'update' || m.type === 'reset') && m.head).map((m) => m.head);
     assert.equal(heads.pop().contextDetail.autoCompactAt, 367000);
   } finally { chat.dispose(); }
+});
+
+test("an empty Claude Code or OpenCode page says the Claude Code panel's words under its mark; a Codex one keeps its own", () => {
+  const words = (engine) => {
+    const vscode = createFakeVscode();
+    const panel = createFakePanel();
+    const conversation = createFakeConversation({ turns: [] });
+    conversation.engine = engine;
+    const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
+    try { return (/<div id="welcome">.*?<p>(.*?)<\/p>/.exec(panel.webview.html) || [])[1]; } finally { chat.dispose(); }
+  };
+  assert.equal(words('claude'), 'What to do first? Ask about this codebase or we can start writing code.');
+  assert.equal(words('opencode'), 'What to do first? Ask about this codebase or we can start writing code.');
+  assert.equal(words('codex'), 'What should we build?');
 });

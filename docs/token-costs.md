@@ -91,6 +91,8 @@ Besides the features above, these go to the model too. Sizes are in characters, 
 | Supervisor notice | Sent by Agent Tower to a supervisor when a conversation it manages changes, such as when it starts waiting for you or finishes a turn. An idle supervisor starts a turn. The token mode does not change it | About 260, plus about 100 for each conversation it names, more for one that waits for you or asks a question | Untick the conversations it manages in the [Supervisor panel](supervisor.md) |
 | Handoff | Sent by Agent Tower to the lead supervisor when a conversation passes on a message that belongs elsewhere. The token mode does not change it | About 390 with a 40-character title, plus the text it passes on | Untick that conversation in the [Supervisor panel](supervisor.md) |
 
+If the machine where you run OpenCode has no Python, the work plan scripts add nothing to an OpenCode conversation's requests: no plan and no notes at the end of a turn. The plugin still adds the tool descriptions and, when they apply, the note about the conversation's lead supervisor and the supervisor guide.
+
 ## Turn additions off
 
 | What | How |

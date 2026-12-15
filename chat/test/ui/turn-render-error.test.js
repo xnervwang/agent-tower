@@ -35,7 +35,7 @@ test('a row that throws while drawn breaks only its turn, and the update goes on
     'creating or filling the row');
   assert.match(up, /if \(brokenTurns\.has\(P\.turnKey\(item\)\)\) hideTurn\(P\.turnKey\(item\)\);/, 'a later row of a broken turn is hidden too');
   const draw = body('drawEntry');
-  assert.match(draw, /try \{[\s\S]*renderMarkdown\(e\.body, e\.text, open\);[\s\S]*\} catch \(err\) \{\n\s*turnBroke\(e\.item, err\);\n\s*return;\n\s*\} finally \{\n\s*filesSeen = null;\n\s*linksSeen = null;\n\s*\}/,
+  assert.match(draw, /try \{[\s\S]*renderMarkdown\(e\.body, e\.text, open\);[\s\S]*\} catch \(err\) \{\n\s*turnBroke\(e\.item, err\);\n\s*return;\n\s*\} finally \{\n\s*convLinksHere = AGENT !== 'Codex';\n\s*filesSeen = null;\n\s*linksSeen = null;\n\s*\}/,
     'drawing a reply, which leaves the links it was gathering');
 });
 

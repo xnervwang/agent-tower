@@ -94,8 +94,8 @@
   background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background)); color: var(--vscode-foreground); font-size: 12px; min-width: 0; }
 .goal-bar[hidden] { display: none; }
 .goal-bar .goal-icon { color: var(--vscode-descriptionForeground); flex: none; }
-.goal-bar .goal-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.goal-bar .goal-label { font-weight: 600; }
+.goal-bar .goal-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.goal-bar .goal-label { color: var(--vscode-foreground); }
 .goal-bar .goal-objective, .goal-bar .goal-figure { color: var(--vscode-descriptionForeground); }
 .goal-bar .goal-figure { font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
 .goal-bar .goal-buttons { display: flex; gap: 4px; margin-left: auto; flex: none; }
@@ -104,9 +104,9 @@
 .goal-bar button:hover { background: var(--vscode-toolbar-hoverBackground); }
 .goal-bar button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 .goal-bar button:disabled { opacity: 0.5; cursor: default; }
-.goal-achieved { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: var(--small, 12px);
+.goal-achieved { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; font-size: var(--small, 12px);
   color: var(--faint, var(--vscode-descriptionForeground)); white-space: nowrap; }
-.goal-achieved-rule { width: 0; height: 12px; margin-right: 4px; border-left: 1px solid var(--rule, var(--vscode-widget-border, currentColor)); }
+.goal-achieved-rule { width: 0; height: 12px; border-left: 1px solid var(--rule, var(--vscode-widget-border, currentColor)); }
 .goal-achieved .codicon, .sent-goal .codicon { font-size: 12px; }
 .sent-goal { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
 `;
@@ -145,7 +145,7 @@
     const buttons = doc.createElement('span');
     buttons.className = 'goal-buttons';
     el.append(icon, text, figure, buttons);
-    let goal = null, shown = null, timer = 0, busy = false;
+    let goal = null, shown = null, timer = 0, busy = false, pressed = '';
     const stopTimer = () => { if (timer) { clearInterval(timer); timer = 0; } };
     const tick = () => {
       const b = barOf(goal, now());
@@ -173,7 +173,12 @@
           buttons.appendChild(btn);
         }
       }
-      for (const btn of buttons.children) btn.disabled = busy && btn.dataset.goal !== 'edit';
+      /* While the extension answers, every button waits, and the one pressed turns, as Codex's own bar has them. */
+      for (const btn of buttons.children) {
+        btn.disabled = busy;
+        const turning = busy && btn.dataset.goal === pressed;
+        btn.className = turning ? 'codicon codicon-loading codicon-modifier-spin' : `codicon codicon-${BUTTONS[btn.dataset.goal].icon}`;
+      }
       if (b.ticking && !timer) timer = setInterval(tick, 1000);
       else if (!b.ticking) stopTimer();
     }
@@ -184,18 +189,25 @@
       if (name === 'edit') { if (typeof calls.onEdit === 'function') calls.onEdit(); return; }
       if (typeof calls.onAction !== 'function') return;
       busy = true;
+      pressed = name;
       draw();
       calls.onAction(name);
+    });
+    /* A click on the goal's words opens Edit goal, as a click on Codex's own bar does; not while a button waits. */
+    text.addEventListener('click', () => {
+      if (busy || !goal || typeof calls.onEdit !== 'function' || !barOf(goal, now()) || !barOf(goal, now()).buttons.includes('edit')) return;
+      calls.onEdit();
     });
     return {
       el,
       update(next) {
         goal = next && typeof next === 'object' ? next : null;
         busy = false;
+        pressed = '';
         draw();
       },
       /* The extension's answer to an action came: the buttons may be used again. */
-      done() { busy = false; draw(); },
+      done() { busy = false; pressed = ''; draw(); },
       dispose() { stopTimer(); el.remove(); },
     };
   }

@@ -310,16 +310,17 @@ test("a plan kept with comments lists them on its call's row, as the new look re
   assert.match(CSS, /\.tool-out \.plan-reason, \.tool-out \.plan-feedback \{\n\s*font-family: var\(--vscode-font-family\);/);
 });
 
-test("a link in the plan's tab opens with Ctrl held, Cmd on a Mac; a plain click or a drag on its words is for a comment", () => {
+test("a link in the plan's tab opens on a plain click and with Ctrl (Cmd on a Mac), and its words take no selection, as on the Claude Code panel's preview", () => {
   const P = require('../../media/chat.js');
   const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.js'), 'utf8');
   const CSS = fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.css'), 'utf8');
-  assert.equal(P.linkOpens({ detail: 1 }, false), false, 'a plain click opens nothing');
-  assert.equal(P.linkOpens({ detail: 1, ctrlKey: true }, false), true, 'Ctrl+click opens it');
-  assert.equal(P.linkOpens({ detail: 1, metaKey: true }, false), false, 'Cmd is not the key off a Mac');
-  assert.equal(P.linkOpens({ detail: 1, metaKey: true }, true), true, 'Cmd+click on a Mac');
-  assert.equal(P.linkOpens({ detail: 1, ctrlKey: true }, true), false, 'Ctrl+click on a Mac does not');
-  assert.match(PAGE, /const link = e\.target\.closest\('a\[data-href\]'\);\n\s*if \(!link \|\| !P\.linkOpens\(e, mac\)\) return;/, 'a plain click leaves the words to be selected');
+  assert.equal(P.linkOpens({ detail: 1 }, false), true, 'a plain click opens it');
+  assert.equal(P.linkOpens({ detail: 1, ctrlKey: true }, false), true, 'Ctrl+click too');
+  assert.equal(P.linkOpens({ detail: 1, metaKey: true }, true), true, 'and Cmd+click on a Mac');
+  assert.equal(P.linkOpens({ detail: 1, shiftKey: true }, false), false, 'a click with Shift does not');
+  assert.equal(P.linkOpens({ detail: 1, altKey: true }, true), false, 'nor one with Alt');
+  assert.match(PAGE, /const link = e\.target\.closest\('a\[data-href\]'\);\n\s*if \(!link \|\| !P\.linkOpens\(e, mac\)\) return;/);
+  assert.match(CSS, /#content a\[data-href\] \{\n\s*color: var\(--vscode-textLink-foreground\);\n\s*cursor: pointer;\n\s*user-select: none;/, 'a drag over its words selects none');
   assert.match(PAGE, /a\.dataset\.href = a\.getAttribute\('href'\) \|\| '';\n\s*a\.removeAttribute\('href'\);\n\s*a\.setAttribute\('role', 'link'\);\n\s*\}/,
     'the address kept out of href, and the link taking no focus: Chromium starts no selection on the words of either');
   assert.doesNotMatch(PAGE, /a\.tabIndex =/);

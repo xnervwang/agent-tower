@@ -563,7 +563,7 @@ async function main() {
   const outlineOf = (f) => f.evaluate(() => {
     const o = document.getElementById('outline'), b = document.getElementById('navBtn');
     return { shown: !o.hidden && o.getBoundingClientRect().width > 50, button: !b.hidden, pressed: b.getAttribute('aria-pressed'),
-      rows: [...o.querySelectorAll('.outline-row')].map((r) => ({ kind: r.classList.contains('outline-compaction') ? 'compaction' : 'user', text: r.textContent })),
+      rows: [...o.querySelectorAll('.outline-row')].map((r) => ({ kind: r.classList.contains('outline-compaction') || r.classList.contains('outline-rule') ? 'compaction' : 'user', text: r.textContent })),
       users: document.querySelectorAll('#log .msg.user').length, compactions: document.querySelectorAll('#log .compaction').length };
   });
   /* Scrolls the log to its end, clicks the outline's row `n` (0 first) and says how far the message it names is from the
@@ -1331,7 +1331,7 @@ async function main() {
             await modelsOpen(true);
             const shownPickers = await until(async () => { const o = await pickers(); return o.every((x) => !x.hidden && x.values.length > 1) ? o : null; }, 20000);
             await modelsOpen(false);
-            check(!!shownPickers && shownPickers[0].values.includes('plan') && shownPickers[1].values.includes('low') && / · default$/i.test(shownPickers[1].named),
+            check(!!shownPickers && shownPickers[0].values.includes('plan') && shownPickers[1].values.includes('low') && /^ default$/i.test(shownPickers[1].named),
               'the mode picker shows beside the model, and the model popup offers the efforts, the pill naming the one in use', shownPickers || await pickers());
             await chat.selectOption('#mode', 'plan');
             const planShown = await until(async () => (await pickers())[0].value === 'plan', 10000);
@@ -1347,7 +1347,7 @@ async function main() {
             await until(async () => (await pickers())[0].value === 'build', 10000);
             await modelsOpen(true);
             await chat.click('#modelMenu .effort-step[data-effort="low"]');
-            const lowShown = await until(async () => { const e = (await pickers())[1]; return e.value === 'low' && / · low$/i.test(e.named) ? e : null; }, 10000);
+            const lowShown = await until(async () => { const e = (await pickers())[1]; return e.value === 'low' && /^ low$/i.test(e.named) ? e : null; }, 10000);
             await modelsOpen(false);
             await turn('Reply with only the word four.', '04e');
             const fig = await chat.evaluate(() => { const f = [...document.querySelectorAll('#log .figures')].pop(); return f ? f.textContent : ''; });

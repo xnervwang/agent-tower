@@ -47,6 +47,15 @@ If VS Code disables the agent's extension in an untrusted window, Agent Tower sh
 
 You can view conversations in Agent Tower only in editor chat tabs or in the **Agent Tower Chat** view in the sidebar. Claude Code's own VS Code extension lets you run Claude Code in VS Code's integrated terminal with `claudeCode.useTerminal`; Agent Tower has no terminal mode or setting for it. To use Claude Code in a terminal, run `claude` yourself; those conversations appear in Agent Tower's **Conversations** sidebar.
 
+## Only on Linux
+
+Agent Tower finds the processes a conversation left running by reading `/proc`, which only Linux has. On macOS and Windows:
+
+- The Agent map does not list commands a conversation left running detached, or the `claude -p` workers a Claude Code conversation started, and the background pill does not count them. Stop them from a terminal.
+- A Codex conversation is not told when one of its detached commands ends.
+
+Work the agent itself keeps running in the background is listed on every system: [Chat pages](chat.md#macos-and-windows).
+
 ## VS Code versions
 
 You need VS Code 1.96 or later to use Agent Tower. The [request limit](request-limit.md) is in VS Code's files in version 1.130 and later.
@@ -67,6 +76,5 @@ If `agentTower.chat.opencode.path` is empty, Agent Tower skips copies older than
 - Agent Tower shows no plan for a plan file over 8 MB: [Work plan](work-plan.md#limits).
 - Notifications appear only in a focused VS Code window, and there are no system notifications: [Notifications and the status bar](notifications.md#which-window-shows-a-notification).
 - OpenCode 1 lacks several features, and a conversation that Agent Tower reads back from OpenCode shows fewer details: [Chat pages](chat.md#limits).
-- The Agent map shows detached commands and `claude -p` workers only on Linux: [Chat pages](chat.md#limits).
 - With every VS Code window closed, supervisors cannot tell what Codex and OpenCode conversations are doing: [Supervisor panel](supervisor.md#limits).
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).

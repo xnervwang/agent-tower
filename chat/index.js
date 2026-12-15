@@ -74,7 +74,7 @@ const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createModels, visibleModels } = require('./src/host/models');
-const { withModelChoice } = require('./src/host/model-choice');
+const { withModelChoice, hadTurn } = require('./src/host/model-choice');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor, keepEarlier } = require('./src/host/history');
 const { ChatEditorProvider } = require('./src/host/chat-editor');
@@ -165,6 +165,12 @@ const CONTEXT_AGENT_TOWER = `${brand.prefix}.agentTower`;
 const CONTEXT_RENAME = `${brand.prefix}.canRename`;
 const ZONE_KEY = `${brand.prefix}.timeZone`;
 const CONTEXT_FORK = `${brand.prefix}.canFork`;
+/* The paths of the chat tabs' URIs whose conversation can be renamed, and of those of Codex conversations, for a tab's
+   right-click menu (`resourcePath in …`); and whether the chat tab in front is a Codex conversation's, for the page's.
+   A Codex conversation has Mark as Unread and then Rename at the foot of those menus, as Codex Plus has them. */
+const CONTEXT_RENAME_TABS = `${brand.prefix}.renamableTabs`;
+const CONTEXT_CODEX_TABS = `${brand.prefix}.codexTabs`;
+const CONTEXT_CODEX_FRONT = `${brand.prefix}.codexInFront`;
 /* True while the Claude Code panel was in front after this extension's chat tab, so that Cmd+Esc and Alt+K in an
    editor go to that panel and not here (package.json keybindings). */
 const CONTEXT_OTHER_CHAT = `${brand.prefix}.otherChatLast`;
@@ -396,11 +402,27 @@ function start(context, log, gate, channel, core) {
     let id = '';
     try { const tab = activeTab(); id = ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) || '' : ''; } catch (_) { id = ''; }
     const rename = canRenameHere(id), fork = backend.canFork(id || undefined) === true;
-    const key = `${rename}:${fork}`;
+    let codexFront = false;
+    try { codexFront = !!id && backend.engineOf(id) === 'codex'; } catch (_) { codexFront = false; }
+    /* Each chat tab is judged by its own conversation, so a tab behind the one in front gets the right entries. */
+    const renamable = [], codexTabs = [];
+    try {
+      for (const g of vscode.window.tabGroups.all) for (const tab of g.tabs) {
+        if (!ap.isChatTab(tab)) continue;
+        const sid = ap.sessionOfUri(tab.input.uri) || '';
+        if (!sid) continue;
+        if (canRenameHere(sid)) renamable.push(tab.input.uri.path);
+        if (backend.engineOf(sid) === 'codex') codexTabs.push(tab.input.uri.path);
+      }
+    } catch (_) { /* no tab groups yet */ }
+    const key = JSON.stringify([rename, fork, codexFront, renamable, codexTabs]);
     if (key === capsShown) return;
     capsShown = key;
     Promise.resolve().then(() => Promise.all([vscode.commands.executeCommand('setContext', CONTEXT_RENAME, rename),
-      vscode.commands.executeCommand('setContext', CONTEXT_FORK, fork)])).catch(() => { capsShown = ''; });
+      vscode.commands.executeCommand('setContext', CONTEXT_FORK, fork),
+      vscode.commands.executeCommand('setContext', CONTEXT_CODEX_FRONT, codexFront),
+      vscode.commands.executeCommand('setContext', CONTEXT_RENAME_TABS, renamable),
+      vscode.commands.executeCommand('setContext', CONTEXT_CODEX_TABS, codexTabs)])).catch(() => { capsShown = ''; });
   };
   const noteFork = noteRename;
   /* The version is known once a conversation has started OpenCode in this window. OpenCode 1 keeps no work plan, and
@@ -545,8 +567,8 @@ function start(context, log, gate, channel, core) {
       if ((inner.engine || 'opencode') !== 'codex') await listing;
       const conv = withModelChoice(inner, {
         /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
-           wants. */
-        needsChoice: (inner.engine || 'opencode') === 'opencode' && !named() && !(Array.isArray(events) && events.length),
+           wants. A conversation that has had no turn yet asks, whatever else its history holds (its options, its model). */
+        needsChoice: (inner.engine || 'opencode') === 'opencode' && !named() && !hadTurn(events),
         choose: () => models.pick(),
         tell,
       });
@@ -920,17 +942,20 @@ function start(context, log, gate, channel, core) {
       /* Slash commands the host runs for this tab. */
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
-        const list = [{ name: 'new', description: `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
+        const codex = engine === 'codex';
+        /* A Codex conversation's /new and /goal are worded as Codex's own, and it has no /rename, /archive or
+           /extension-settings, which Codex's own page does not have either. */
+        const list = [{ name: 'new', description: codex ? 'Start a blank chat in the same workspace' : `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
           { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
-        if (canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
+        if (!codex && canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
         /* As the Claude Code panel words its /fork; the words typed after it are sent in the copy. */
         if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Continue this session in a copy of it', icon: 'repo-forked', args: true });
-        if (archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
+        if (!codex && archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
         /* `args`: what is typed after /goal is the objective. */
-        if (engine === 'codex') list.push({ name: 'goal', description: 'Set a goal Codex keeps working toward on its own', icon: 'target', args: true });
+        if (codex) list.push({ name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
         if (cxComposer) {
-          list.push(...cxComposer.pageCommands(), { name: 'mcp', description: "List Codex's MCP servers", icon: 'server' },
+          list.push(...cxComposer.pageCommands(), { name: 'mcp', description: 'Show MCP server status', icon: 'server' },
             { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
         }
         /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js); a Claude
@@ -939,8 +964,8 @@ function start(context, log, gate, channel, core) {
           list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
-        list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' },
-          { name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
+        if (!codex) list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' });
+        list.push({ name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
           /* `over`: Claude Code's own are commands of its terminal (src/host/transcript.js). */
           { name: 'copy', description: 'Copy the latest reply, or with a number N the N-th latest', icon: 'copy', args: true, over: true },
           { name: 'export', description: 'Save this conversation as Markdown, to the file named after it or one you pick', icon: 'save', args: true, over: true });
@@ -1132,7 +1157,7 @@ function start(context, log, gate, channel, core) {
     contextThreshold: Math.max(0, Math.min(100, Number(cfg().get('contextUsageThreshold')) || 0)), attachFile: cfg().get('attachOpenFile') !== false,
     attachSelection: cfg().get('attachSelection') !== false, hideOnboarding: cfg().get('hideOnboarding') === true });
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (['useCtrlEnterToSend', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
+    if (['useCtrlEnterToSend', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding', 'codex.followUpQueueMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
   }));
 
   /* The chat tab that was active last, and whether the Claude Code panel became active after it. */
@@ -1325,6 +1350,18 @@ function start(context, log, gate, channel, core) {
     }
     return staging;
   };
+  /* Whether conversation `id` of `engine` is to be archived now: a Codex one once the user says so (archiveQuestion),
+     its running turn stopped first; any other at once. */
+  const archiveAsked = async (id, engine) => {
+    const live = id ? manager.get(id) : null;
+    const running = !!live && (live.state === 'working' || live.state === 'waiting');
+    const asked = archiving.archiveQuestion(engine, running);
+    /* Without a conversation or a way to archive it, archiveHere() says why at once. */
+    if (!asked || !id || !archiving.canArchive(core)) return true;
+    if ((await showModal('warning', asked.question, asked.detail, asked.button)) !== asked.button) return false;
+    if (running) { try { if (typeof live.conversation.abort === 'function') await live.conversation.abort(); } catch (_) { /* already stopped */ } }
+    return true;
+  };
   /* A modal message of `kind` ('warning' or 'info'); resolves with the button picked, or undefined. */
   const showModal = (kind, message, detail, ...buttons) => {
     told.push(String(message));
@@ -1502,10 +1539,19 @@ function start(context, log, gate, channel, core) {
     /* As Claude Code's panel's /fork, a conversation with nothing in it yet, and one whose engine says a turn of it is
        still running (code 'busy'), are told so by a line in the conversation; other failures are errors. */
     if (nothingToFork(id)) { lineIn(id, NOTHING_TO_FORK); return null; }
+    /* Codex's panel says Branching chat… while the copy is made, and Failed to branch chat when that fails. */
+    const words = require('./src/host/fork-words').forkWords(backend.engineOf(id));
     let f;
-    try { f = await backend.forkSession(id); } catch (e) {
+    try {
+      const making = backend.forkSession(id);
+      if (words.during && typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
+        const quiet = Promise.resolve(making).catch(() => {});
+        Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: words.during }, () => quiet)).catch(() => {});
+      }
+      f = await making;
+    } catch (e) {
       if (e && e.code === 'busy') { lineIn(id, String(e.message || STILL_WORKING)); return null; }
-      fail('The conversation could not be forked', e);
+      fail(words.failed, e);
       return null;
     }
     copyMade(id, f);
@@ -1834,18 +1880,16 @@ function start(context, log, gate, channel, core) {
   /* Starts a conversation and opens its tab, or with `where` 'sidebar' shows it in the sidebar; resolves with its id, or
      '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Tower registers it and
      later deletes it like any closed temporary conversation. */
-  /* The agent New Conversation starts: a Claude Code or Codex model in the model setting picks its agent; otherwise the
-     engine setting does, and at auto the agent src/host/new-engine.js picks from the programs found, looked for before
-     each new conversation (not at activation, which loads no backend: until the first, auto names the first agent of
-     that order). The context key NEW_ENGINE has it, so that the editor title bar leaves out its New Codex Conversation
-     button while the New Conversation button beside it starts Codex as well. */
+  /* The agent New Conversation starts (src/host/new-engine.js chosen): a Claude Code or Codex model in the model
+     setting picks its agent; otherwise the engine setting does, and at auto an OpenCode model picks OpenCode, else the
+     agent new-engine.js picks from the programs found, looked for before each new conversation (not at activation,
+     which loads no backend: until the first, auto names the first agent of that order). The context key NEW_ENGINE
+     has it, so that the editor title bar leaves out its New Codex Conversation button while the New Conversation button
+     beside it starts Codex as well. */
   let autoEngine = newEnginePick.ORDER[0];
   function newEngine() {
     const model = named();
-    const ofModel = model ? engineOfModel(model) : '';
-    if (ofModel === 'claude' || ofModel === 'codex') return ofModel;
-    const set = String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'auto');
-    return set === 'auto' ? autoEngine : set;
+    return newEnginePick.chosen({ model, engineOfModel, setting: vscode.workspace.getConfiguration(brand.prefix).get('engine'), auto: autoEngine });
   }
   const noteNewEngine = () => { Promise.resolve(vscode.commands.executeCommand('setContext', NEW_ENGINE, newEngine())).catch(() => {}); };
   const lookAuto = () => newEnginePick.pick(backend ? backend.engines() : [])
@@ -2277,7 +2321,10 @@ function start(context, log, gate, channel, core) {
       const title = await vscode.window.showInputBox({ prompt, value: plainTitle((s && s.named && s.title) || titleOf(id)),
         validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
       if (title === undefined || !plainTitle(title).trim()) return false;
-      try { await titleRecords.rename(id, cleanTitle(title), { by: 'user' }, renameConversation); } catch (e) { fail("Couldn't rename the conversation", e); return false; }
+      /* Codex refusing says why in Codex Plus's words. */
+      try { await titleRecords.rename(id, cleanTitle(title), { by: 'user' }, renameConversation); } catch (e) {
+        fail(backend.engineOf(id) === 'codex' ? 'Codex could not rename it' : "Couldn't rename the conversation", e); return false;
+      }
       return true;
     }),
     vscode.commands.registerCommand(`${brand.prefix}.forkConversation`, async (arg) => {
@@ -2352,12 +2399,13 @@ function start(context, log, gate, channel, core) {
       return true;
     }),
     /* Archive, as the conversation list's button does (src/host/archive-here.js): the tab stays open, and a turn that
-       runs goes on. */
+       runs goes on, except that a Codex conversation is archived once the user says so, a turn of it stopped first. */
     vscode.commands.registerCommand(`${brand.prefix}.archiveConversation`, async (arg) => {
       const id = conversationOf(arg);
       const engine = id ? backend.engineOf(id) : '';
       const agent = engineAgents.AGENTS.find((a) => a.engine === engine);
-      const r = await archiving.archiveHere(core, agent ? agent.id : ap.ID, id);
+      const r = await archiveAsked(id, engine) ? await archiving.archiveHere(core, agent ? agent.id : ap.ID, id) : null;
+      if (!r) return false;
       if (r.outcome === 'archived') log(`archived ${id}`);
       const words = archiving.archiveWords(r, id ? titleOf(id) : '');
       if (words.error) fail("Couldn't archive the conversation", new Error(r.reason)); else tell(words.text);
@@ -3038,8 +3086,9 @@ function start(context, log, gate, channel, core) {
         hosted: async (engine) => (inHost ? require('./src/host/host-states').hostConversations({ engine,
           instancesDir: require('../src/agent-host/dirs').dirs().instances, readStates: require('../src/agent-host/state').readStates }) : []),
         planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
-        /* Claude Code's plugin keeps a brief while the token mode gives it the plan and the brief. */
-        brief: (engine) => { if (engine !== 'claude') return false; const v = claudePlan.values(); return v.enabled === true && v.brief === true; },
+        /* Claude Code's and Codex's plugins keep a brief while the token mode gives them the plan and the brief. */
+        brief: (engine) => require('./src/host/plan-brief').keepsBrief(engine, { claudePlan, codexPlan,
+          settingsValues: require('../src/engines/codex/plugin').settingsValues }),
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };

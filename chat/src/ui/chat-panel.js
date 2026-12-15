@@ -219,6 +219,20 @@ const AGENT_MARKS = Object.freeze({
   claude: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="17" rx="3"/><path d="M6.5 9.5 L10 12 L6.5 14.5"/><path d="M12 15 H17"/></g>',
   codex: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 C5.8 3.5 5.5 4.6 5.5 6.5 V9.6 C5.5 11 4.8 11.6 3.5 12 C4.8 12.4 5.5 13 5.5 14.4 V17.5 C5.5 19.4 5.8 20.5 8 20.5"/><path d="M16 3.5 C18.2 3.5 18.5 4.6 18.5 6.5 V9.6 C18.5 11 19.2 11.6 20.5 12 C19.2 12.4 18.5 13 18.5 14.4 V17.5 C18.5 19.4 18.2 20.5 16 20.5"/></g><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
 });
+/* The words of a new Codex conversation's empty page, as Codex's own heads a new chat: What should we build in <folder>?
+   in a folder in a git repository, What should we work on in <folder>? in another folder, What should we build? with
+   none. `exists` tells whether a path exists; the folder and those above it are looked in for a .git. */
+function codexWelcome(cwd, { exists = fs.existsSync } = {}) {
+  const dir = String(cwd || '');
+  if (!dir) return 'What should we build?';
+  const name = path.basename(dir) || dir;
+  for (let d = path.resolve(dir); ;) {
+    if (exists(path.join(d, '.git'))) return `What should we build in ${name}?`;
+    const up = path.dirname(d);
+    if (up === d) return `What should we work on in ${name}?`;
+    d = up;
+  }
+}
 /* A file found is trusted for FILE_OK_MS and a missing one for FILE_MISS_MS, as a reply may name a file about to be written. */
 const FILE_OK_MS = 60000;
 const DETACHED_RECHECK_MS = require('../host/detached').RECHECK_MS;
@@ -238,19 +252,20 @@ const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
 const { execFile } = require('child_process');
 /* The branches /review compares with, as Codex's own page lists them: the remote's default branch first (origin/main),
-   or main when there is no remote, then the local branches by their latest commit, at most REVIEW_BRANCHES, each once,
+   or main when there is none, then the local branches by their latest commit, at most REVIEW_BRANCHES, each once,
    without the one checked out. `remoteHead` is origin/HEAD's branch, `locals` the local branches newest first. */
 const REVIEW_BRANCHES = 100;
 function reviewBranches({ remoteHead = '', locals = [], current = '' } = {}) {
   const local = (Array.isArray(locals) ? locals : []).filter((b) => typeof b === 'string' && b.trim()).map((b) => b.trim());
-  const first = remoteHead || (local.includes('main') ? 'main' : '');
+  const first = remoteHead || 'main';
   const out = [];
   for (const b of [first, ...local]) if (b && b !== current && !out.includes(b) && out.length < REVIEW_BRANCHES + 1) out.push(b);
   return out;
 }
 const git = (cwd, args) => new Promise((resolve) => {
-  execFile('git', args, { cwd, timeout: 5000, maxBuffer: 1 << 20, windowsHide: true }, (err, out) => resolve(err ? '' : String(out || '')));
+  execFile('git', args, { cwd, timeout: 5000, maxBuffer: 1 << 20, windowsHide: true }, (err, out) => resolve(err ? null : String(out || '')));
 });
+/* The branches of the repository at `cwd`; it rejects when git cannot list them, for the page's Unable to load branches. */
 async function branchesIn(cwd) {
   if (typeof cwd !== 'string' || !cwd || !path.isAbsolute(cwd)) return [];
   const [head, refs, current] = await Promise.all([
@@ -258,11 +273,13 @@ async function branchesIn(cwd) {
     git(cwd, ['for-each-ref', '--sort=-committerdate', `--count=${REVIEW_BRANCHES}`, '--format=%(refname:short)', 'refs/heads']),
     git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']),
   ]);
-  return reviewBranches({ remoteHead: head.trim(), locals: refs.split('\n'), current: current.trim() });
+  if (refs == null) throw new Error('Unable to load branches');
+  return reviewBranches({ remoteHead: String(head || '').trim(), locals: refs.split('\n'), current: String(current || '').trim() });
 }
 
 /* Codex's page's question before a goal takes the place of another. */
-const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal' });
+const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal',
+  replaceSays: 'This will keep the chat but replace the saved goal with your current composer text' });
 /* Codex's page's words when a message is sent while its queue waits after the user stopped a turn. */
 const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is paused because you interrupted. Clear the queued messages first, or send this message and keep them queued.',
   clear: 'Clear queue', send: 'Send message' });
@@ -282,8 +299,17 @@ const { openContent } = require('../host/open-content');
 const brand = require('../brand');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
-const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
-  detail: 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission.' });
+/* As Codex's own confirmation words it: what Full access allows, item by item, and for a Cyber model (one whose name has
+   "cyber" or "daybreak" in it, as Codex tells them) its own title and warning first. */
+const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', cyberTitle: 'Enable Full Access for Cyber model?', confirm: 'Confirm',
+  detail: 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission. This includes but is not limited to:\n\n'
+    + 'Files and folders: Read, create, modify, upload, or delete files anywhere on this computer\n'
+    + 'Terminal commands: Run commands, install software, and change system settings\n'
+    + 'Internet and connected apps: Access websites, send data, and use enabled plugins',
+  cyber: 'Cyber models carry a higher risk of dangerous actions. Ensure proper safeguards are in place before granting full access.' });
+const cyberModel = (id) => /cyber|daybreak/.test(String(id || '').toLowerCase());
+/* What a Codex conversation says when its approval mode could not be changed, as Codex's own does. */
+const PERMISSIONS_FAILED = 'Could not update permissions';
 /* What the page is told when Claude Code's program did not do what a queued message's button asked. */
 const CLAUDE_QUEUE_NOTES = Object.freeze({
   remove: 'Claude Code has already started on that message.',
@@ -461,6 +487,11 @@ async function focusGroupOf(vscode, right) {
   const group = groups.find((g) => g.tabs.some((t) => t.input && t.input.modified && t.input.modified.toString() === key));
   const command = group && group.viewColumn ? GROUP_FOCUS[group.viewColumn - 1] : '';
   if (command) await Promise.resolve(vscode.commands.executeCommand(command)).catch(() => {});
+}
+
+/* The line under the mark of an empty page: a Claude Code or OpenCode page has the Claude Code panel's words. */
+function welcomeWords(engine, agent) {
+  return engine === 'codex' ? `Ask ${agent} about this project, or tell it what to change.` : 'What to do first? Ask about this codebase or we can start writing code.';
 }
 
 function putDiffDoc(uri, text) {
@@ -786,6 +817,8 @@ class ChatPanel {
        end before the send button, in that order, where Codex's composer has them. */
     const ring = '<button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></button>';
     const modelPill = '<span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>';
+    /* ℹ and ♪: on a Codex page in the left group, after the approval mode's button, as Codex Plus places them. */
+    const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const codex = engine === 'codex';
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
@@ -815,7 +848,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>Ask ${agent} about this project, or tell it what to change.</p><div id="recent" hidden></div><div id="learn" hidden></div></div>
+<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>${engine === 'codex' ? attr(codexWelcome(cwd)) : welcomeWords(engine, agent)}</p><div id="recent" hidden></div><div id="learn" hidden></div></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -842,7 +875,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
       <textarea id="input" rows="1" placeholder="Ask ${agent}…"></textarea>
       <div id="tools">
         <button id="attach" class="tool-btn" type="button" title="Add images" hidden>${icon('add')}</button>
-        <input id="attachFile" type="file" accept="image/*" multiple hidden>
+        <input id="attachFile" type="file" accept="image/*" multiple hidden>${codex ? infoSound : ''}
         <button id="slashBtn" class="tool-btn slash" type="button" title="Commands (/)" hidden><span>/</span></button>
         ${codex ? '' : ring}
         <details id="background" class="pill" hidden><summary></summary><div class="bg-list"></div></details>
@@ -850,9 +883,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
         <button id="planToggle" class="pill turn-toggle" type="button" aria-pressed="false" hidden>${icon('checklist')}<span>Plan</span></button>
         <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Do not send this with the message" aria-label="Do not send this with the message" hidden>×</button></span>
         ${codex ? '' : ideCtx}
-        <span class="spacer"></span>
-        <button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button>
-        <button id="sound" class="tool-btn" type="button" hidden></button>
+        <span class="spacer"></span>${codex ? '' : infoSound}
         <button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
         <label class="mode-pick channel-pick" title="Channel: how the agent's program is started">${icon('plug')}<select id="channel" class="option" hidden></select></label>${codex ? ring + modelPill + ideCtx : ''}<span class="send-group"><label class="mode-pick">${icon('robot')}<select id="mode" class="option" hidden></select></label>
         <button id="stop" class="send-btn" type="button" title="Stop (Esc)" aria-label="Stop" hidden><span class="stop-mark" aria-hidden="true"></span></button>
@@ -1076,10 +1107,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (ev && (ev.type === 'permissionSettled' || ev.type === 'turnEnd')) forgetDiffs(this, ev.type === 'turnEnd' ? undefined : ev.requestId);
     if (ev && ev.type === 'permission') this.previewPlan(ev);
     if (ev && ev.type === 'permissionSettled') this.planSettled(String(ev.requestId || ''), ev.decision);
-    /* A Claude Code request to edit a file opens its diff beside the conversation by itself, without the focus, as Claude
-       Code's panel opens one; View diff opens it with the focus, which shows its title bar's answers. */
+    /* A Claude Code request to edit a file opens its diff beside the conversation by itself, in front and with the focus,
+       as Claude Code's panel opens one, so that its title bar's answers show at once; View diff opens it the same way. */
     if (ev && ev.type === 'permission' && this.state.engine === 'claude' && this.panel.visible && this.state.diffs[ev.requestId]) {
-      this.openDiff(String(ev.requestId), { focus: false }).catch(() => {});
+      this.openDiff(String(ev.requestId)).catch(() => {});
     }
     if (ev && (ev.type === 'turnStart' || ev.type === 'turnEnd')) this.lookForDetached(ev.type === 'turnStart' ? 3000 : 500);
     const key = `${this.state.status}\n${this.state.title}`;
@@ -1533,7 +1564,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     try { c = this.composer ? this.composer() || {} : {}; } catch (_) { c = {}; }
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
     this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
-      hideOnboarding: c.hideOnboarding === true });
+      hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
   }
 
   /* Called when a message box setting changes: sends the page the new settings and selection. */
@@ -1623,10 +1654,18 @@ ${hl}<script src="${media('kit.js')}"></script>
      page says which (mentionRules.misreadByClaude), as Claude Code's panel does. */
   compose(payload) {
     if (this.disposed || !payload) return;
+    /* Lines of a file are @<path>#<from>-<to> on a Claude Code or OpenCode page, as the Claude Code panel writes them; a
+       Codex page keeps the #L form src/host/mentions.js gives, as Codex reads it. */
+    const codex = !!this.conversation && this.conversation.engine === 'codex';
+    const formOf = (token) => (codex ? token : token.replace(/#L(\d+)(-\d+)?$/, '#$1$2'));
+    let draft = typeof payload.draft === 'string' ? payload.draft : '';
     let refs = (Array.isArray(payload.refs) ? payload.refs : []).filter((r) => r && typeof r.token === 'string' && typeof r.path === 'string' && path.isAbsolute(r.path))
-      .slice(0, MAX_FILES).map((r) => ({ token: r.token, path: r.path, name: String(r.name || path.basename(r.path)), rel: String(r.rel || r.path),
-        ...(Number(r.startLine) > 0 ? { startLine: Number(r.startLine), endLine: Number(r.endLine) || Number(r.startLine) } : {}) }));
-    const draft = typeof payload.draft === 'string' ? payload.draft : '';
+      .slice(0, MAX_FILES).map((r) => {
+        const token = formOf(r.token);
+        if (token !== r.token) draft = draft.split(r.token).join(token);
+        return { token, path: r.path, name: String(r.name || path.basename(r.path)), rel: String(r.rel || r.path),
+          ...(Number(r.startLine) > 0 ? { startLine: Number(r.startLine), endLine: Number(r.endLine) || Number(r.startLine) } : {}) };
+      });
     if (this.conversation && this.conversation.engine === 'claude') {
       const refused = refs.filter((r) => mentionRules.misreadByClaude(r.rel)).map((r) => r.rel);
       if (refused.length) {
@@ -1657,12 +1696,12 @@ ${hl}<script src="${media('kit.js')}"></script>
      { kind: 'said' | 'error', text }), a list to pick one of (`choices` [{ label, description?, code?, picked? }]) and
      `buttons` ([{ label, description?, disabled? }]), numbered, then Cancel ('ask' { id, title, quote, detail, note,
      choices, buttons } out, 'askAnswer' { id, pick } back). With choices, the first button answers with the choice
-     picked. Resolves with the label picked, or undefined for Cancel; null when this page cannot ask (Codex's, one not
-     loaded or not in view), for the caller to ask in a modal. */
+     picked. Resolves with the label picked, or undefined for Cancel; null when this page cannot ask (one not loaded or
+     not in view), for the caller to ask in a modal. */
   ask({ title, quote = '', detail = '', note = null, choices = [], buttons = [] } = {}) {
     const list = (Array.isArray(buttons) ? buttons : []).map((b) => (typeof b === 'string' ? { label: b } : b)).filter((b) => b && typeof b.label === 'string' && b.label);
     const options = (Array.isArray(choices) ? choices : []).filter((c) => c && typeof c.label === 'string' && c.label);
-    if (this.disposed || !this.ready || !list.length || (this.panel && this.panel.visible === false) || (this.conversation && this.conversation.engine === 'codex')) return Promise.resolve(null);
+    if (this.disposed || !this.ready || !list.length || (this.panel && this.panel.visible === false)) return Promise.resolve(null);
     const id = `a${++this.prefillSeq}`;
     const can = new Set(options.length ? options.map((c) => c.label) : list.filter((b) => !b.disabled).map((b) => b.label));
     return new Promise((resolve) => {
@@ -1727,9 +1766,14 @@ ${hl}<script src="${media('kit.js')}"></script>
           .map((r) => ({ pid: Number(r.pid), command: String(r.command || ''), startedAt: Number(r.startedAt) || 0, sessionId: String(r.sessionId || ''), title: String(r.title || '') }));
         const codexExec = (found && Array.isArray(found.codexExec) ? found.codexExec : []).filter(valid)
           .map((d) => ({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0 }));
-        this.found = { detached: list, runs, codexExec };
+        /* A Codex conversation's claude -p workers and claude --bg sessions (its engine's `workers` and `sessions`),
+           with their names and a session's job id; the map keeps them apart from a Claude Code conversation's own. */
+        const claudeOf = (k) => (found && Array.isArray(found[k]) ? found[k] : []).filter(valid)
+          .map((d) => ({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0, name: String(d.name || ''), job: String(d.job || '') }));
+        const claudeWorkers = claudeOf('workers'), claudeBg = claudeOf('sessions');
+        this.found = { detached: list, runs, codexExec, claudeWorkers, claudeBg };
         this.postMap();
-        const count = list.length + runs.length + codexExec.length;
+        const count = list.length + runs.length + codexExec.length + claudeWorkers.length + claudeBg.length;
         try { if (this.onDetached) this.onDetached(count); } catch (_) { /* nobody listening */ }
         if (count && this.recheck && !this.detachedTimer) this.lookForDetached(DETACHED_RECHECK_MS);
       }, () => {});
@@ -1859,6 +1903,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     return !!this.conversation && DENY_MESSAGE_ENGINES.has(this.conversation.engine);
   }
 
+  /* Writes `text` to the clipboard and tells the page whether it could (fromPage 'copy' and 'copyCwd'). */
+  copyAnswered(text, tag) {
+    Promise.resolve().then(() => this.vscode.env.clipboard.writeText(text))
+      .then(() => this.post({ type: 'copied', tag, ok: true }),
+        (e) => this.post({ type: 'copied', tag, ok: false, error: String((e && e.message) || e).slice(0, 300) }));
+  }
   /* Compacts the conversation now, for a click on the page's context ring. It is no message: nothing leaves the box and
      nothing is queued. While one request is out a second click asks nothing; the agent's refusal, such as Codex's while
      a turn runs, is shown under the box. */
@@ -2112,7 +2162,8 @@ ${hl}<script src="${media('kit.js')}"></script>
        the question go unanswered. */
     let answer = { action: msg.action === 'decline' ? 'decline' : 'cancel' };
     if (msg.action === 'accept') {
-      const { content, errors } = vm.formContent(item.fields, msg.values);
+      /* A Codex form says what is wrong in the words of Codex's own. */
+      const { content, errors } = vm.formContent(item.fields, msg.values, { codex: !!this.conversation && this.conversation.engine === 'codex' });
       if (errors.length) { this.post({ type: 'questionErrors', requestId, errors }); return; }
       answer = { action: 'accept', content };
     }
@@ -2239,10 +2290,13 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       }
       /* The back arrow of a sub-agent's tab: its parent conversation, opened as a link to it would be. */
+      /* Back on a sub-agent's page goes to the conversation that started it and closes this page, as Codex's does. */
       case 'openParent': {
         const p = this.parentOf();
         if (!p || !this.links) break;
-        Promise.resolve().then(() => this.links.open(ownId.current(), p.id)).catch((err) => this.showError(err));
+        Promise.resolve().then(() => this.links.open(ownId.current(), p.id))
+          .then((r) => { if ((r === 'here' || r === 'agentTower') && !this.disposed && this.panel && typeof this.panel.dispose === 'function') this.panel.dispose(); })
+          .catch((err) => this.showError(err));
         break;
       }
       case 'retry':
@@ -2492,7 +2546,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       /* The branches /review can compare with, for its list under Review against a base branch. */
       case 'reviewBranches': {
         const seq = Number(msg.seq) || 0;
-        branchesIn(this.conversation && this.conversation.cwd).then((branches) => this.post({ type: 'reviewBranches', seq, branches }), () => this.post({ type: 'reviewBranches', seq, branches: [] }));
+        branchesIn(this.conversation && this.conversation.cwd).then((branches) => this.post({ type: 'reviewBranches', seq, branches }), () => this.post({ type: 'reviewBranches', seq, branches: [], error: true }));
         break;
       }
       case 'findFiles': {
@@ -2600,7 +2654,11 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) break;
         Promise.resolve().then(() => this.confirmOption(opt, value)).then((go) => (go ? this.conversation.setOption(id, value) : undefined)).then(
           () => { this.options = this.readOptions(); this.postOptions(); },
-          (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
+          (err) => {
+            this.showError(this.conversation.engine === 'codex' && id === 'mode' ? new Error(PERMISSIONS_FAILED) : err);
+            this.options = this.readOptions();
+            this.postOptions();
+          });
         break;
       }
       case 'reloadModels':
@@ -2625,8 +2683,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (name && this.runPageCommand) Promise.resolve().then(() => (words === undefined ? this.runPageCommand(name) : this.runPageCommand(name, words))).catch((err) => this.showError(err));
         break;
       }
+      /* Each copy is answered with whether the clipboard took it, { type: 'copied', tag, ok, error? }, `tag` being the
+         page's own name for what it copied ('cwd' for Copy working directory), so that the page can say so. */
       case 'copy':
-        Promise.resolve(this.vscode.env.clipboard.writeText(String(msg.text || ''))).catch(() => {});
+        this.copyAnswered(String(msg.text || ''), typeof msg.tag === 'string' ? msg.tag.slice(0, 40) : '');
         break;
       /* Show Logs under a turn that failed: Agent Tower's log, as the command of that name shows it. */
       case 'showLogs':
@@ -2635,7 +2695,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       /* Copy working directory, from the Copy menu under a reply. */
       case 'copyCwd': {
         const cwd = (this.conversation && typeof this.conversation.cwd === 'string' && this.conversation.cwd) || '';
-        if (cwd) Promise.resolve(this.vscode.env.clipboard.writeText(cwd)).catch(() => {});
+        if (cwd) this.copyAnswered(cwd, 'cwd');
+        else this.post({ type: 'copied', tag: 'cwd', ok: false, error: 'the conversation has no folder' });
         break;
       }
       /* A comment on the plan of an open plan request, from the chat page's plan card or from the plan's tab. */
@@ -2719,14 +2780,20 @@ ${hl}<script src="${media('kit.js')}"></script>
     const text = String(objective || '').trim();
     const c = this.conversation;
     if (!text || typeof c.setGoal !== 'function') return;
-    /* Edit goal's Save changes the goal it was opened on. */
-    if (edit) { await c.setGoal({ objective: text, status: 'active' }); return; }
+    /* Edit goal's Save changes the goal it was opened on, which the engine is told is an edit: Codex's page puts no
+       message of it in the conversation. The page's box waits for the answer. */
+    if (edit) {
+      let ok = true;
+      try { ok = (await c.setGoal({ objective: text, status: 'active', edit: true })) !== false; } catch (_) { ok = false; }
+      this.post({ type: 'goalSaved', ok });
+      return;
+    }
     let now = null;
     try { now = await Promise.resolve(typeof c.goal === 'function' ? c.goal() : null); } catch (_) { now = null; }
     if (now && typeof now.objective === 'string' && now.objective.trim() && now.objective.trim() !== text && now.status !== 'complete') {
       const w = this.vscode.window;
       const pick = w && typeof w.showWarningMessage === 'function'
-        ? await Promise.resolve(w.showWarningMessage(GOAL_ASKS.replace, { modal: true, detail: `Codex is working toward: ${now.objective.trim()}` }, GOAL_ASKS.replaceGo)).catch(() => undefined)
+        ? await Promise.resolve(w.showWarningMessage(GOAL_ASKS.replace, { modal: true, detail: `${GOAL_ASKS.replaceSays}\n\n${text}` }, GOAL_ASKS.replaceGo)).catch(() => undefined)
         : GOAL_ASKS.replaceGo;
       if (pick !== GOAL_ASKS.replaceGo) { this.post({ type: 'draft', text }); return; }
     }
@@ -2806,8 +2873,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       await c.editQueued(id, text);
     } else if (action === 'resume' && typeof c.resumeQueue === 'function') {
       await c.resumeQueue();
-    } else if (action === 'turnOff') {
-      await this.vscode.workspace.getConfiguration('agentTower.chat').update('codex.followUpQueueMode', 'steer', this.vscode.ConfigurationTarget ? this.vscode.ConfigurationTarget.Global : true);
+    } else if (action === 'turnOff' || action === 'turnOn') {
+      await this.vscode.workspace.getConfiguration('agentTower.chat').update('codex.followUpQueueMode', action === 'turnOn' ? 'queue' : 'steer', this.vscode.ConfigurationTarget ? this.vscode.ConfigurationTarget.Global : true);
     }
   }
 
@@ -2842,7 +2909,11 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (!this.conversation || this.conversation.engine !== 'codex' || opt.id !== 'mode' || value !== FULL_ACCESS || opt.value === FULL_ACCESS) return true;
     const w = this.vscode && this.vscode.window;
     if (!w || typeof w.showWarningMessage !== 'function') return true;
-    return Promise.resolve(w.showWarningMessage(FULL_ACCESS_ASK.title, { modal: true, detail: FULL_ACCESS_ASK.detail }, FULL_ACCESS_ASK.confirm))
+    let model = '';
+    try { model = (this.state.model && this.state.model.id) || (typeof this.conversation.getModel === 'function' && (this.conversation.getModel() || {}).id) || ''; } catch (_) { model = ''; }
+    const cyber = cyberModel(model);
+    return Promise.resolve(w.showWarningMessage(cyber ? FULL_ACCESS_ASK.cyberTitle : FULL_ACCESS_ASK.title,
+      { modal: true, detail: cyber ? `${FULL_ACCESS_ASK.cyber}\n\n${FULL_ACCESS_ASK.detail}` : FULL_ACCESS_ASK.detail }, FULL_ACCESS_ASK.confirm))
       .then((pick) => pick === FULL_ACCESS_ASK.confirm, () => false);
   }
 
@@ -3013,4 +3084,4 @@ function readOnlyOf(info) {
   return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}) };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };
+module.exports = { ChatPanel, codexWelcome, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };

@@ -99,12 +99,12 @@ test('what goes along from the editor: the selection, else the open file, unless
   assert.equal(C.autoContext(ctx, all, new Set(['/w/a.js:2-3'])), null, 'removed for this message');
   assert.equal(C.autoContext(ctx, all, new Set(), new Set(['/w/a.js:2-3'])), null, 'the same lines were added with the button');
   assert.equal(C.autoContext({}, all), null);
-  /* The pill shows the item either way: lit while it goes with the message, plain once removed or added, or when it is
-     only offered. */
+  /* The pill shows the item either way: lit while it goes with the message, plain once removed or added. */
   assert.deepEqual(C.contextPill(ctx, all), { item: { kind: 'selection', ...ctx.selection }, goes: true });
   assert.deepEqual(C.contextPill(ctx, all, new Set(['/w/a.js:2-3'])), { item: { kind: 'selection', ...ctx.selection }, goes: false });
   assert.deepEqual(C.contextPill(ctx, all, new Set(), new Set(['/w/a.js:2-3'])), { item: { kind: 'selection', ...ctx.selection }, goes: false, pinned: true });
-  assert.deepEqual(C.contextPill(ctx, { selection: false, file: false }), { item: { kind: 'selection', ...ctx.selection }, goes: false }, 'a selection is still offered to add');
+  assert.equal(C.contextPill(ctx, { selection: false, file: false }), null, 'with both settings off, no pill, as on Claude Code\'s panel');
+  assert.equal(C.contextPill(ctx, { selection: false, file: true }).item.kind, 'file', 'with attachSelection off, the open file\'s pill');
   assert.equal(C.contextPill({ file: ctx.file }, { selection: true, file: false }), null);
 });
 
@@ -181,10 +181,30 @@ test('compose() and focusInput() wait for the page, then go in order after the w
   const types = panel.posted.map((m) => m.type);
   assert.ok(types.indexOf('compose') > types.indexOf('reset'));
   assert.ok(types.indexOf('focus') > types.indexOf('compose'));
-  assert.deepEqual(posted(panel, 'compose')[0].refs, [{ token: '@a.js#L1-2', path: '/w/a.js', name: 'a.js', rel: 'a.js', startLine: 1, endLine: 2 }], 'a reference to a relative path is dropped');
+  assert.deepEqual(posted(panel, 'compose')[0].refs, [{ token: '@a.js#1-2', path: '/w/a.js', name: 'a.js', rel: 'a.js', startLine: 1, endLine: 2 }], 'a reference to a relative path is dropped');
   chat.compose({ draft: 'Fix this' });
   assert.equal(posted(panel, 'compose').pop().draft, 'Fix this');
   chat.dispose();
+});
+
+test('lines of a file are @<path>#<from>-<to> on an OpenCode or Claude Code page, as the Claude Code panel writes them, and keep #L on a Codex page', async () => {
+  const sent = async (engine) => {
+    const conv = conversation();
+    conv.engine = engine;
+    const { panel, chat } = panelFor(conv);
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    chat.compose({ refs: [{ token: '@b.json#L4', path: '/w/b.json', name: 'b.json', rel: 'b.json', startLine: 4, endLine: 4 },
+      { token: '@a.js#L5-6', path: '/w/a.js', name: 'a.js', rel: 'a.js', startLine: 5, endLine: 6 }, { token: '@c.md', path: '/w/c.md', name: 'c.md', rel: 'c.md' }],
+    draft: 'Fix this problem in @b.json#L4:\n- Error' });
+    const m = posted(panel, 'compose').pop();
+    chat.dispose();
+    return [m.refs.map((r) => r.token), m.draft];
+  };
+  for (const engine of ['opencode', 'claude']) {
+    assert.deepEqual(await sent(engine), [['@b.json#4', '@a.js#5-6', '@c.md'], 'Fix this problem in @b.json#4:\n- Error'], engine);
+  }
+  assert.deepEqual(await sent('codex'), [['@b.json#L4', '@a.js#L5-6', '@c.md'], 'Fix this problem in @b.json#L4:\n- Error']);
 });
 
 test('the permission mode: Edit automatically and Ask before edits switch to build, and Plan switches to plan mode, where edits ask first', async () => {

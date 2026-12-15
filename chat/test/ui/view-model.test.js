@@ -695,3 +695,51 @@ test('the ring takes the latest window the usage events report while the model l
   const after = vm.reduce(listed, { type: 'usage', input: 1, output: 1, contextUsed: 1000, contextWindow: 258400 }, T0 + 5000);
   assert.equal(vm.head(after).contextWindow, 448400, 'and a usage event does not replace it');
 });
+
+test('a Codex reply\'s figures name its model with only the openai. taken off, and a turn under a second says 0s, as Codex Plus writes them', () => {
+  const figs = (engine, id, ms) => {
+    let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
+    s = vm.reduce(s, { type: 'turnStart', turnId: 't', at: 1000, modelId: id, effort: 'high' }, 1000);
+    s = vm.reduce(s, { type: 'turnEnd', turnId: 't', reason: 'endTurn', at: 1000 + ms, durationMs: ms }, 1000 + ms);
+    return s.items.find((i) => i.kind === 'figures');
+  };
+  const codex = figs('codex', 'openai.gpt-oss-120b-1:0', 400);
+  assert.deepEqual([codex.model, codex.text, codex.showsDuration], ['gpt-oss-120b-1:0', '0s · gpt-oss-120b-1:0 high', true]);
+  assert.equal(figs('codex', 'us.openai.gpt-6.1-sol', 3000).model, 'us.openai.gpt-6.1-sol', 'a geography in front is kept');
+  assert.equal(figs('codex', 'gpt-6.1-sol', 3000).text, '3s · gpt-6.1-sol high');
+  const other = figs('opencode', 'openai.gpt-oss-120b-1:0', 400);
+  assert.deepEqual([other.model, other.text, other.showsDuration], ['gpt-oss-120b', 'gpt-oss-120b high', false], 'the others keep their names, and no 0s');
+  assert.equal(figs('codex', 'gpt-6.1-sol', 0).showsDuration, false, 'no time at all says none');
+});
+
+test('a turn that failed with an error Codex offers to resume has resumable on its figures, for the page\'s Resume', () => {
+  const end = (error, reason = 'error') => {
+    let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+    s = vm.reduce(s, { type: 'turnStart', turnId: 't', at: 1000 }, 1000);
+    s = vm.reduce(s, { type: 'turnEnd', turnId: 't', reason, at: 2000, ...(error ? { error } : {}) }, 2000);
+    return s.items.find((i) => i.kind === 'figures');
+  };
+  assert.equal(end({ kind: 'provider', message: 'stream disconnected', resumable: true }).resumable, true);
+  assert.equal('resumable' in end({ kind: 'provider', message: 'bad request' }), false, 'not for an error that cannot be resumed');
+  assert.equal('resumable' in end({ kind: 'provider', message: 'x', resumable: 'yes' }), false, 'only for true');
+  assert.equal('resumable' in end(null, 'aborted'), false, 'nor for a stopped turn, which the page tells by its reason');
+});
+
+test('a new Codex conversation\'s first message shows as it is sent, and Codex\'s message takes its place', () => {
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  s = vm.reduce(s, { type: 'ui.sending', text: 'Add a test' }, 1000);
+  const rows = (x) => x.items.filter((i) => i.kind === 'user').map((i) => [i.text, !!i.sending]);
+  assert.deepEqual(rows(s), [['Add a test', true]], 'at once, before Codex gives it back');
+  s = vm.reduce(s, { type: 'userMessage', text: 'Add a test', at: 1300 }, 1300);
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1400 }, 1400);
+  assert.deepEqual(rows(s), [['Add a test', false]], 'one row, Codex\'s');
+  s = vm.reduce(s, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 2000 }, 2000);
+  s = vm.reduce(s, { type: 'ui.sending', text: 'And another' }, 2100);
+  assert.deepEqual(rows(s), [['Add a test', false]], 'a later message waits for Codex, as before');
+  let c = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  c = vm.reduce(c, { type: 'ui.sending', text: '/review' }, 1000);
+  assert.deepEqual(rows(c), [], 'nor a command, which Codex gives back in other words');
+  let o = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'opencode' });
+  o = vm.reduce(o, { type: 'ui.sending', text: 'Hi' }, 1000);
+  assert.deepEqual(rows(o), [], 'OpenCode as before');
+});

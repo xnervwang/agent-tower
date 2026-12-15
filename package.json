@@ -1165,8 +1165,18 @@
       "editor/title/context": [
         {
           "command": "agentTower.chat.renameConversation",
-          "when": "resourceScheme == agenttowerchat-session && agentTower.chat.canRename",
+          "when": "resourceScheme == agenttowerchat-session && resourcePath in agentTower.chat.renamableTabs && resourcePath not in agentTower.chat.codexTabs",
           "group": "1_agentTower.chat@1"
+        },
+        {
+          "command": "agentTower.chat.markUnread",
+          "when": "resourceScheme == agenttowerchat-session && resourcePath in agentTower.chat.codexTabs",
+          "group": "agentTower.codex@1"
+        },
+        {
+          "command": "agentTower.chat.renameConversation",
+          "when": "resourceScheme == agenttowerchat-session && resourcePath in agentTower.chat.renamableTabs && resourcePath in agentTower.chat.codexTabs",
+          "group": "agentTower.codex@2"
         },
         {
           "command": "agentTower.chat.forkConversation",
@@ -1175,7 +1185,7 @@
         },
         {
           "command": "agentTower.chat.markUnread",
-          "when": "resourceScheme == agenttowerchat-session",
+          "when": "resourceScheme == agenttowerchat-session && resourcePath not in agentTower.chat.codexTabs",
           "group": "1_agentTower.chat@3"
         },
         {
@@ -1289,17 +1299,27 @@
         },
         {
           "command": "agentTower.chat.renameConversation",
-          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename && !agentTowerChatLink",
+          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename && !agentTowerChatLink && !agentTower.chat.codexInFront",
           "group": "1_agentTower.chat@0"
         },
         {
           "command": "agentTower.chat.markUnread",
-          "when": "webviewId == 'agentTower.chat.chat' && !agentTowerChatLink",
+          "when": "webviewId == 'agentTower.chat.chat' && !agentTowerChatLink && !agentTower.chat.codexInFront",
           "group": "1_agentTower.chat@3"
         },
         {
           "command": "agentTower.chat.newCodexConversationInSidebar",
           "when": "(webviewId == 'agentTower.chat.sidebar' || webviewId == 'agentTower.chat.sidebarSecondary') && agentTowerCodexNewChatMenu"
+        },
+        {
+          "command": "agentTower.chat.markUnread",
+          "when": "webviewId == 'agentTower.chat.chat' && !agentTowerChatLink && agentTower.chat.codexInFront",
+          "group": "agentTower.codex@1"
+        },
+        {
+          "command": "agentTower.chat.renameConversation",
+          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename && !agentTowerChatLink && agentTower.chat.codexInFront",
+          "group": "agentTower.codex@2"
         }
       ],
       "editor/context": [
@@ -1516,7 +1536,7 @@
         "agentTower.chat.model": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: amazon-bedrock/us.xai.grok-4.7 for OpenCode, claude/sonnet for Claude Code, codex/<model> for Codex. A Claude Code or Codex model also picks the agent of New Conversation; otherwise agentTower.chat.engine does, and the agent picked in the session list starts its own. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
+          "description": "Model for new conversations of its agent, as provider/model: amazon-bedrock/us.xai.grok-4.7 for OpenCode, claude/sonnet for Claude Code, codex/<model> for Codex. A Claude Code or Codex model picks its own agent for New Conversation. An OpenCode model picks OpenCode when agentTower.chat.engine is auto. In all other cases, agentTower.chat.engine picks the agent for New Conversation. The agent you pick in the session list starts its own conversation. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",
@@ -1640,7 +1660,7 @@
             "Codex: codex app-server and its own harness."
           ],
           "default": "auto",
-          "markdownDescription": "The agent of new conversations when `#agentTower.chat.model#` does not name a Claude Code or Codex model. **New OpenCode Conversation**, **New Claude Code Conversation** and **New Codex Conversation in a Tab** start the agent they name, whatever this says."
+          "markdownDescription": "Selects the agent for new conversations unless `#agentTower.chat.model#` names a Claude Code or Codex model, which picks its own agent. When this setting is `auto`, an OpenCode model in provider/model form picks OpenCode. **New OpenCode Conversation**, **New Claude Code Conversation** and **New Codex Conversation in a Tab** start the agent they name, whatever this says."
         },
         "agentTower.chat.claude.channels": {
           "type": "array",
