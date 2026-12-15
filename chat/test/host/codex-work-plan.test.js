@@ -104,7 +104,7 @@ function fakeEngine(codexHome) {
   return f;
 }
 
-function make({ config: cfg = {}, find = async () => PY, wanted } = {}) {
+function make({ config: cfg = {}, find = async () => PY, wanted, timing = {} } = {}) {
   const home = tmp(), codexHome = tmp(), storage = tmp();
   const { vscode, control } = fake.create();
   Object.assign(control.state.config, cfg);
@@ -113,7 +113,7 @@ function make({ config: cfg = {}, find = async () => PY, wanted } = {}) {
   vscode.workspace.openTextDocument = async (uri) => ({ uri });
   vscode.window.showTextDocument = async (doc) => { shown.push(doc.uri); return {}; };
   const plan = createCodexWorkPlan({ vscode, storage, open: f.open, find, home, env: { ...process.env, CODEX_HOME: codexHome },
-    zone: () => 'America/Los_Angeles', log: process.env.CXW_LOG ? (l) => console.error(l) : undefined, ...(wanted ? { wanted } : {}) });
+    zone: () => 'America/Los_Angeles', log: process.env.CXW_LOG ? (l) => console.error(l) : undefined, ...(wanted ? { wanted } : {}), ...timing });
   return { home, codexHome, storage, vscode, control, plan, f, shown };
 }
 const said = (t, text) => t.control.state.said.filter((s) => s.message.includes(text));
@@ -492,4 +492,19 @@ test('Show Status lines: who looks after the plugin, what to fix first, the Pyth
   assert.match(n[2], /^Codex work plan, Python for the hooks: none found, tried \S/);
   assert.equal(n.length, 3, 'without a plans folder there is no line for it');
   none.plan.dispose();
+});
+
+test('a change to Codex\'s config.toml starts a pass soon, without waiting ten minutes', async () => {
+  const t = make({ timing: { soonMs: 20, watchMs: 20 } });
+  t.f.st.others = [OTHER_ID];
+  touchConfig(t, `[plugins."${OTHER_ID}"]\nenabled = true\n`, 0);
+  await t.plan.start();
+  await t.plan.whenIdle();
+  assert.equal(t.plan.planNotice() && t.plan.planNotice().title, 'Another work plan plugin is loaded in Codex');
+  t.f.st.others = [];
+  touchConfig(t, '');
+  for (let i = 0; i < 200 && !t.f.names().includes('installPlugin'); i++) await new Promise((r) => setTimeout(r, 20));
+  await t.plan.whenIdle();
+  assert.deepEqual([t.f.names().includes('installPlugin'), t.plan.planNotice()], [true, null], 'the other copy gone from config.toml, this one is installed at once');
+  t.plan.dispose();
 });
