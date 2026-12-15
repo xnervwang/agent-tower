@@ -25,6 +25,13 @@
  *              user started (closedOf): its lead only, each row once
  *   ended      a claude --bg session or claude -p worker it started ended without finishing, as its row's `work` says:
  *              its lead only, each once
+ *   unwatched  idle for UNWATCHED_IDLE_MS with a plan row waiting on something outside it (a build, someone, other) and
+ *              nothing of its own to wake it: no background work and no `alarm`. Only for a conversation no chat page
+ *              shows (`here`, `shown`), whose page checks it itself (chat/src/host/unwatched.js), and whose engine reports
+ *              its background work (`work`), so that an empty list says none runs. Its lead only, each row once and again
+ *              at each of the UNWATCHED_AGAIN_MS marks after that, a reminder that comes due while it is not idle that long
+ *              waiting for a later pass; the fourth notice is the last. A row's schedule ends once something wakes the
+ *              conversation, the row stops waiting outside, or it is no longer the same row (number and title)
  *
  * A change of state counts once it has held for STABLE_MS, since a queued or relayed message starts the next turn right
  * away. A turn that starts and ends between two passes is never seen working: a newer `endedAt` than the last pass had,
@@ -83,6 +90,12 @@ const OPEN_STATES = ['discussing', 'todo', 'doing', 'waiting', 'parked'];
 const CLOSED_STATES = new Set(['done', 'dropped']);
 const CLOSED_LOOK_MS = 60000;
 const MAX_ENDED = 50;
+/* A plan row waiting on something outside the conversation, as its chat page checks it (chat/src/host/unwatched.js). */
+const WAITING_OUTSIDE = new Set(['build', 'other', 'someone']);
+const UNWATCHED_IDLE_MS = 30 * 60000;
+const UNWATCHED_AGAIN_MS = Object.freeze([60, 120, 240].map((m) => m * 60000));
+const MAX_WAIT_ROWS = 5;
+const MAX_WAIT_NOTE = 300;
 const STATE_WORDS = { working: 'working', background: 'its turn ended; background work runs', waiting: 'waiting for the user', stopped: 'idle' };
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
@@ -91,10 +104,11 @@ const kidsOf = (n) => (n && Array.isArray(n.children) ? n.children : []);
 
 /* What a plan says, for the notices: rows in progress (`doing`, titles; `rows`, { num, title }), questions for the user
    (`asks`, their words; `askRows`, "<num>\n<words>" each), the keys open rows wait on (`awaits`), the titles and notes
-   of its open rows (`texts`) and its brief. */
+   of its open rows (`texts`), its rows waiting on something outside it (`outside`, { num, title, waitingOn, note }) and
+   its brief. */
 function planOf(file) {
   const d = file ? readJson(file) : null;
-  const out = { doing: [], rows: [], asks: [], askRows: [], awaits: new Set(), texts: [], brief: null };
+  const out = { doing: [], rows: [], asks: [], askRows: [], awaits: new Set(), texts: [], outside: [], brief: null };
   if (!d || typeof d !== 'object') return out;
   const walk = (nodes, prefix) => (Array.isArray(nodes) ? nodes : []).forEach((n, i) => {
     if (!n || typeof n !== 'object') return;
@@ -109,6 +123,9 @@ function planOf(file) {
       out.askRows.push(num + '\n' + words);
     }
     if (OPEN_STATES.includes(n.state)) out.texts.push(`${title} ${String(n.note || '')}`);
+    if (n.state === 'waiting' && WAITING_OUTSIDE.has(n.waitingOn) && out.outside.length < MAX_WAIT_ROWS) {
+      out.outside.push({ num, title: clip(title, 120), waitingOn: n.waitingOn, note: clip(n.note, MAX_WAIT_NOTE) });
+    }
     if (n.state === 'waiting' && n.waitingOn === 'session' && n.awaits && typeof n.awaits.session === 'string') {
       const k = keys.managedId(n.awaits.session);
       if (k) out.awaits.add(k);
@@ -203,7 +220,7 @@ function create(deps) {
     if (!told.has(s)) {
       const d = readJson(toldFile(s)) || {};
       const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-      told.set(s, { asked: obj(d.asked), stalled: obj(d.stalled), closed: obj(d.closed), ended: obj(d.ended) });
+      told.set(s, { asked: obj(d.asked), stalled: obj(d.stalled), closed: obj(d.closed), ended: obj(d.ended), unwatched: obj(d.unwatched) });
     }
     return told.get(s);
   };
@@ -353,6 +370,32 @@ function create(deps) {
           saveTold(s);
           out.push({ id: k, what: 'ended', why: String(w.why).slice(0, 300) });
         }
+        /* Its rows waiting on something outside it, with nothing of its own to wake it. */
+        const watchesIt = c.here !== true && c.shown !== true && Array.isArray(c.work);
+        const quiet = watchesIt && cur === 'stopped' && !c.alarm && !c.work.some((w) => w && w.running === true);
+        const rowsWas = mine.unwatched[k] && typeof mine.unwatched[k] === 'object' ? mine.unwatched[k] : {};
+        const rowsNow = {};
+        if (watchesIt && quiet) {
+          for (const r of p.outside) {
+            const id = `${r.num}\n${r.title}`, rec = rowsWas[id] && typeof rowsWas[id] === 'object' ? rowsWas[id] : null;
+            rowsNow[id] = rec || { first: 0, sent: 0 };
+            const idle = since && at - since >= UNWATCHED_IDLE_MS;
+            const sent = Number(rowsNow[id].sent) || 0, firstAt = Number(rowsNow[id].first) || 0;
+            const due = sent === 0 || (sent <= UNWATCHED_AGAIN_MS.length && at - firstAt >= UNWATCHED_AGAIN_MS[sent - 1]);
+            if (!idle || !due || sent > UNWATCHED_AGAIN_MS.length) continue;
+            out.push({ id: k, what: 'unwatched', row: r, since, now: at, told: sent ? firstAt : 0, last: sent === UNWATCHED_AGAIN_MS.length });
+            rowsNow[id] = { first: sent ? firstAt : at, sent: sent + 1 };
+          }
+        } else if (watchesIt && cur === 'stopped' && c.alarm) {
+          /* An alarm will wake it: the schedule ends. */
+        } else if (watchesIt && cur !== 'stopped' && cur !== 'background') {
+          /* A turn of its own: the schedule goes on. */
+          for (const r of p.outside) { const id = `${r.num}\n${r.title}`; if (rowsWas[id]) rowsNow[id] = rowsWas[id]; }
+        }
+        if (JSON.stringify(rowsNow) !== JSON.stringify(rowsWas)) {
+          if (Object.keys(rowsNow).length) mine.unwatched[k] = rowsNow; else delete mine.unwatched[k];
+          saveTold(s);
+        }
       }
       if (out.length) {
         const kept = (pending.get(s) || []).filter((x) => !out.some((y) => y.id === x.id && (y.what === x.what || (STATE.has(y.what) && STATE.has(x.what)))));
@@ -421,4 +464,4 @@ function create(deps) {
 
 const STATE = new Set(['done', 'typed', 'waiting', 'unwoken']);
 
-module.exports = { create, planOf, replyOf, typedOf, waitingWords, waitedOn, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
+module.exports = { WAITING_OUTSIDE, UNWATCHED_IDLE_MS, UNWATCHED_AGAIN_MS, create, planOf, replyOf, typedOf, waitingWords, waitedOn, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
