@@ -14,7 +14,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { crossSessionInbound, inboundSetting, settingsFiles } = require('../../src/host/peer-inbound');
-const { registerAll } = require('../../src/host/engine-source');
+const { registerAll, busyReason } = require('../../src/host/engine-source');
 const supervisorLine = require('../../src/shared/supervisor-line');
 
 const CC = 'c1a0d000-1111-4222-8333-444455556666';
@@ -66,7 +66,7 @@ test('a refusal in any layer wins, then a hold; a project\'s accept does not cou
     'and refuses in the managed settings');
 });
 
-function source({ inbound, unasked = false, activity = 'idle' }) {
+function source({ inbound, unasked = false, activity = 'idle', config = '/cfg' }) {
   const registered = [];
   const drafted = [];
   const sent = [];
@@ -81,7 +81,7 @@ function source({ inbound, unasked = false, activity = 'idle' }) {
       send: (id, text) => sent.push([id, text]), onDidChange: () => ({ dispose() {} }),
       get: () => ({ conversation: { runsUnasked: () => unasked } }) },
     open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], installed: () => false,
-    log: () => {}, env: { CLAUDE_CONFIG_DIR: '/cfg' }, home: '/h',
+    log: () => {}, env: { CLAUDE_CONFIG_DIR: config }, home: '/h',
     messages: { madeRequest: async () => true, draft: async (id, text) => { drafted.push([id, text]); return { outcome: 'drafted' }; } },
     inbound: (where) => { asked.push(where); return inbound; },
   });
@@ -134,4 +134,31 @@ test('a Claude Code conversation waiting for an approval takes the user\'s own a
   const supervised = await t.cc.deliverAnswer(CC, `${supervisorLine.firstLine({ title: 'Boss', key: `codex:${CX}` })}\nCarry on.`);
   assert.equal(supervised.outcome, 'notReceived', 'nor a supervisor\'s word');
   t.dispose();
+});
+
+test('a question its plan put to the user since the user\'s last message keeps out another conversation\'s message, in each agent\'s words', async () => {
+  const { config } = folders();
+  const t = source({ inbound: '', config });
+  const after = Date.now() - 60000;
+  t.snaps.set(CC, { ...t.snaps.get(CC), lastUserAt: after });
+  const plan = t.cc.planPath(CC);
+  fs.mkdirSync(path.dirname(plan), { recursive: true });
+  write(plan, { nodes: [{ title: 'Pick the release day', state: 'waiting', waitingOn: 'user', question: 'Which day?', asked: after + 1000 }] });
+  const r = await t.cc.deliverAnswer(CC, MESSAGE);
+  assert.deepEqual([r.outcome, r.reason, t.sent], ['notReceived', 'it is waiting in its window for the user', []]);
+  assert.deepEqual(await t.cc.deliverAnswer(CC, 'Friday.'), { outcome: 'submitted' }, 'the user\'s own answer still goes in');
+  write(plan, { nodes: [{ title: 'Pick the release day', state: 'waiting', waitingOn: 'user', question: 'Which day?', asked: after - 1000 }] });
+  assert.deepEqual(await t.cc.deliverAnswer(CC, MESSAGE), { outcome: 'submitted' }, 'a question asked before the user\'s last message does not');
+  t.dispose();
+  assert.equal(busyReason({ activity: 'waiting', waitingFor: { kind: 'planQuestion' } }, 'codex'), 'it is waiting for its user to approve a tool or answer a question');
+  assert.equal(busyReason({ activity: 'waiting', waitingFor: { kind: 'planQuestion' } }, 'opencode'), 'a question in its window is waiting for an answer');
+});
+
+test('the words a waiting conversation\'s refusal uses, as Claude Code Plus and OpenCode Agent Plus give them', () => {
+  const w = (kind, extra = {}) => ({ activity: 'waiting', waitingFor: Object.assign({ kind }, extra) });
+  assert.equal(busyReason(w('plan'), 'claude'), 'it is waiting in its window for the user to approve its plan');
+  assert.equal(busyReason(w('choice'), 'claude'), 'it is waiting in its window for the user to answer a dialog');
+  assert.equal(busyReason(w('permission', { tool: 'bash' }), 'opencode'), 'bash is waiting for approval in its window');
+  assert.equal(busyReason(w('permission'), 'opencode'), 'a tool is waiting for approval in its window');
+  assert.equal(busyReason(w('question'), 'opencode'), 'a question in its window is waiting for an answer');
 });

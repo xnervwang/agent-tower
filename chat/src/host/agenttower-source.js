@@ -195,6 +195,8 @@ function createAgentTowerSource(deps) {
 
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
   const supervise = deps.supervise && typeof deps.supervise === 'object' ? deps.supervise : null;
+  /* Whether OpenCode can supervise now (deps.supervises): true when it does not say. */
+  const supervisesNow = () => { try { return typeof deps.supervises !== 'function' || deps.supervises() !== false; } catch (_) { return true; } };
   /* Whether conversation `sessionId` runs tools without asking (deps.messages.bypasses); true when that cannot be
      told. */
   const bypasses = (sessionId) => {
@@ -256,7 +258,7 @@ function createAgentTowerSource(deps) {
     protocol: PROTOCOL,
     get features() {
       return ['shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(canPrefill ? ['prefill'] : []), ...(messages ? ['messages'] : []),
-        ...(supervise ? ['supervise'] : []), ...(typeof deps.setModel === 'function' ? ['setModel'] : []), ...(deps.sessions ? deps.sessions.features : [])];
+        ...(supervise && supervisesNow() ? ['supervise'] : []), ...(typeof deps.setModel === 'function' ? ['setModel'] : []), ...(deps.sessions ? deps.sessions.features : [])];
     },
     id: ownId.current(),
     label: LABEL,

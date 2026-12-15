@@ -180,6 +180,18 @@ function createModuleApi(inner) {
     return v !== false;
   }
 
+  /* Why conversation `rec` takes no message while its plan has a question for the user asked after the user's latest
+     message there, or ''. */
+  function planAsks(rec) {
+    try {
+      const after = Number(rec.conv.lastUserAt) || 0;
+      if (!after) return '';
+      const plan = JSON.parse(require('fs').readFileSync(planOf(rec.engine, rec.id), 'utf8'));
+      if (!require('../folders').planQuestions(plan && plan.nodes).some((q) => Number(q.since) > after)) return '';
+      return require('../../chat/src/host/engine-source').busyReason({ activity: 'waiting', waitingFor: { kind: 'planQuestion' } }, rec.engine);
+    } catch (_) { return ''; }
+  }
+
   async function deliver(hostKey, text) {
     const rec = inner.records.get(String(hostKey || ''));
     if (!rec) return { outcome: 'notReceived', reason: codexDeliver.notOpen(codexDeliver.engineOfKey(hostKey)) || 'it is not running in the conversation host' };
@@ -189,6 +201,12 @@ function createModuleApi(inner) {
     let message = false;
     try { message = require('../../chat/src/shared/message-line').isMessage(body); } catch (_) { message = false; }
     if (message && codexDeliver.unstartedRecord(rec)) return { outcome: 'notReceived', reason: codexDeliver.NOT_OPEN };
+    /* Nor another conversation's message while a question its plan put to the user since the user's last message
+       waits, as in a window (chat/src/host/engine-source.js deliver). */
+    if (message) {
+      const asks = planAsks(rec);
+      if (asks) return { outcome: 'notReceived', reason: asks, waiting: true };
+    }
     if (message && unasked(rec)) {
       const r = await windowAction('deliver', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, text: body }, { key: rec.key });
       if (r.outcome === 'noWindow') return { outcome: 'notReceived', reason: 'it runs tools without asking, so a message from another conversation waits in its message box for the user, and no VS Code window shows it' };

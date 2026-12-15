@@ -45,7 +45,8 @@
  *                  refuses the message, 'hold' puts it in the box, 'accept' sends it. Whatever is delivered to a Claude
  *                  Code conversation goes into the box unsent while its chat page is up in a folder Claude Code does
  *                  not trust (deps.trustHeld), so that nothing starts before the user answers the page
- *   supervise      'supervise', when deps.supervise is given: the supervisor request kinds, confirmed from the
+ *   supervise      'supervise', when deps.supervise is given and deps.supervises(engine) does not say no (the work plan
+ *                  plugin that gives the supervisor's tools is not loaded): the supervisor request kinds, confirmed from the
  *                  conversation's steward-relay.py commands or supervise_* calls (src/host/supervise.js)
  *   prefill        'prefill', when deps.prefill is given: a supervisor's suggested answer put in the message box
  *   close          the session list's close action closes the conversation's chat tab here
@@ -217,17 +218,23 @@ function toConversation(s) {
   return out;
 }
 
-/* Why a message cannot go to conversation `s` of `engine` now, or '': in the words Codex Plus and Claude Code Plus
-   give for one of their conversations. */
+/* Why a message cannot go to conversation `s` of `engine` now, or '': in the words Codex Plus, OpenCode Agent Plus
+   and Claude Code Plus give for one of their conversations. A question its plan put to the user (`planQuestion`)
+   counts as well. */
 function busyReason(s, engine) {
   if (!s || s.activity !== 'waiting') return '';
   const w = s.waitingFor || {};
   if (w.kind === 'heldMessage') return '';
-  if (engine === 'codex') return 'it is waiting for its user to approve a tool or answer a question';
-  if (w.kind === 'question') return 'it is waiting in its window for the user to answer its question';
-  if (w.kind === 'plan') return 'it is waiting in its window for the user to review its plan';
-  if (w.kind === 'choice') return 'it is waiting in its window for the user to choose';
   const tool = typeof w.tool === 'string' ? w.tool.slice(0, 80) : '';
+  if (engine === 'codex') return 'it is waiting for its user to approve a tool or answer a question';
+  if (engine === 'opencode') {
+    if (w.kind === 'question' || w.kind === 'planQuestion') return 'a question in its window is waiting for an answer';
+    return tool ? `${tool} is waiting for approval in its window` : 'a tool is waiting for approval in its window';
+  }
+  if (w.kind === 'question') return 'it is waiting in its window for the user to answer its question';
+  if (w.kind === 'plan') return 'it is waiting in its window for the user to approve its plan';
+  if (w.kind === 'choice') return 'it is waiting in its window for the user to answer a dialog';
+  if (w.kind === 'planQuestion') return 'it is waiting in its window for the user';
   return `it is waiting in its window for the user to approve ${tool || 'a tool'}`;
 }
 
@@ -457,6 +464,8 @@ function createEngineSource(agent, deps) {
   const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
   const supervise = deps.supervise && typeof deps.supervise === 'object' ? deps.supervise : null;
+  /* Whether its agent can supervise now (deps.supervises): true when it does not say. */
+  const supervisesNow = () => { try { return typeof deps.supervises !== 'function' || deps.supervises(agent.engine) !== false; } catch (_) { return true; } };
   const canPrefill = typeof deps.prefill === 'function';
 
   /* Resolves `doing` to an answer Agent Tower takes, or to 'uncertain' after `ms`. Never rejects. */
@@ -516,6 +525,19 @@ function createEngineSource(agent, deps) {
     try { const p = deps.manager.panelOf ? deps.manager.panelOf(sessionId) : null; if (p) p.reveal(p.viewColumn, true); } catch (_) { /* left behind */ }
   };
 
+  /* Why conversation `sessionId` takes no message while its plan has a question for the user asked after the user's
+     latest message there, or ''. */
+  const planAsks = (sessionId) => {
+    try {
+      const s = snapshotOf(sessionId) || {};
+      const after = Number(s.lastUserAt) || 0;
+      if (!after) return '';
+      const plan = JSON.parse(fs.readFileSync(planFile(sessionId), 'utf8'));
+      const asked = require('../../../src/folders').planQuestions(plan && plan.nodes).some((q) => Number(q.since) > after);
+      return asked ? busyReason({ activity: 'waiting', waitingFor: { kind: 'planQuestion' } }, agent.engine) : '';
+    } catch (_) { return ''; }
+  };
+
   /* `answer`: the user's own answer from the Answer view (deliverAnswer), not a message, a supervisor's word or a notice. */
   async function deliver(sessionId, text, { answer = false } = {}) {
     if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
@@ -529,6 +551,10 @@ function createEngineSource(agent, deps) {
     const own = answer && agent.engine === 'claude' && !isMessage(String(text)) && !supervisorLine.senderOf(String(text)) && !isNotice(String(text));
     const busy = own ? '' : busyReason(snapshotOf(sessionId), agent.engine);
     if (busy) return { outcome: 'notReceived', reason: busy, waiting: true };
+    /* Nor does another conversation's message while a question the conversation's plan put to the user since the
+       user's last message waits, as Codex Plus refuses one. */
+    const asks = message ? planAsks(sessionId) : '';
+    if (asks) return { outcome: 'notReceived', reason: asks, waiting: true };
     /* A Claude Code conversation shown in a folder Claude Code does not trust starts nothing until the user answers its
        page: what comes meanwhile waits in the message box. */
     if (agent.engine === 'claude' && await trustHeld(sessionId)) {
@@ -748,7 +774,7 @@ function createEngineSource(agent, deps) {
   const source = {
     protocol: PROTOCOL,
     get features() {
-      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
+      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise && supervisesNow() ? ['supervise'] : []),
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
         ...(typeof deps.setModel === 'function' ? ['setModel'] : []),
         ...(typeof source.noteSeen === 'function' ? ['sessionSeen'] : []), ...(typeof source.importSessions === 'function' ? ['sessionImport'] : []),
