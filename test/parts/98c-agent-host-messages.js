@@ -72,6 +72,11 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
   const want = line.compose({ title: line.cleanTitle('first', A), sourceId: sid, sessionId: A, text: 'hello B' });
   eq(got, [want], 'the other conversation takes it as its next message, after the line that names the sender');
   eq(line.isMessage(got[0] || ''), true, 'which reads as a message from another conversation');
+  /* state.json says whose turn each last was, so that a window does not tell the user of a reply to that message. */
+  const rowOf = (id) => { try { const dir = fs.readdirSync(d.instances).map((n) => path.join(d.instances, n, 'state.json')).find((f) => fs.existsSync(f)); return JSON.parse(fs.readFileSync(dir, 'utf8')).conversations[`opencode:${id}`] || null; } catch (_) { return null; } };
+  const rowB = await until(() => { const r = rowOf(B); return r && r.lastTurnByUser === false ? r : null; });
+  eq(rowB && rowB.lastTurnByUser, false, "state.json gives the conversation whose turn the message started lastTurnByUser false");
+  eq((rowOf(A) || {}).lastTurnByUser, undefined, "and the one whose turn its user's message started none");
 
   /* B waits for an approval. */
   const asking = api.send(`opencode:${B}`, 'ask');
@@ -82,6 +87,8 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
   eq(r2 && [r2.outcome, /waiting/.test(r2.reason)], ['notReceived', true], 'a message to a conversation waiting for an approval is not received, saying it waits');
   for (const ev of host.records.get(`opencode:${B}`).ring.all()) if (ev.type === 'permission') host.records.get(`opencode:${B}`).conv.respondPermission(ev.requestId, 'allowOnce');
   await asking;
+  const after = await until(() => { const r = rowOf(B); return r && r.lastTurnByUser === undefined ? r : null; });
+  eq(after && after.lastTurnByUser, undefined, 'after a turn its user started, the row says nothing of whose turn it was');
 
   /* No call behind the request. */
   const k3 = request(A, `${sid}:${B}`, 'not asked for');

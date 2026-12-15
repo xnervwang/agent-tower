@@ -72,6 +72,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     describeDeletion: async (ids, opts) => { asked.push(['describeDeletion', ids, opts]); return ids.map((sessionId) => ({ sessionId, what: 'Codex\'s record of it (1.5 KB)' })); },
   };
   let deleteError = null;
+  let deleteResult;
   const module_ = {
     create: () => ({
       listSessions: async () => rows,
@@ -79,7 +80,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       engineOf: (id) => engines[id] || '',
       engine: (id) => (id === 'codex' ? engine : null),
       renameSession: async () => {},
-      deleteSession: async (id) => { asked.push(['deleteSession', id]); if (deleteError) throw deleteError; },
+      deleteSession: async (id) => { asked.push(['deleteSession', id]); if (deleteError) throw deleteError; return deleteResult; },
     }),
   };
   const backend = createBackend({ load: () => module_ });
@@ -164,7 +165,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   /* ── open here: this window's state, and the conversation's own goal ── */
   snaps.set(HELD, { sessionId: HELD, title: 'In a terminal', cwd: '/w', activity: 'stopped', lastActiveAt: 600, running: true });
-  snaps.set(FRESH, { sessionId: FRESH, title: 'New conversation', cwd: '/w', activity: 'stopped', lastActiveAt: 950, running: true });
+  snaps.set(FRESH, { sessionId: FRESH, title: 'New conversation', named: false, cwd: '/w', activity: 'stopped', lastActiveAt: 950, running: true });
   convGoals.set(FRESH, goal('active', { objective: 'Write the tests' }));
   snaps.set(PAUSED, { sessionId: PAUSED, title: 'Docs', cwd: '/w', activity: 'working', lastActiveAt: 800, running: true });
   convGoals.set(PAUSED, goal('active'));
@@ -174,6 +175,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   eq([now(FRESH).badges && now(FRESH).badges[0].tooltip, now(FRESH).actions], ['Goal (goal, 1,200 of 50,000 tokens): Write the tests', ['goal.pause', 'goal.clear']],
     'a new conversation the engine has not listed yet shows the goal its conversation knows');
   eq([now(PAUSED).badges[0].text, now(PAUSED).actions], ['goal', ['goal.pause', 'goal.clear']], 'and a listed one open here the goal its conversation knows now, before the list reads it again');
+  const entry = (await codex.listConversations()).find((c) => c.sessionId === FRESH) || {};
+  eq([now(FRESH).title, entry.title], ['', '(untitled)'],
+    "a Codex conversation with no name yet has no title in its row, which the list draws as (untitled), and is (untitled) in the Conversations view, as Codex Plus names it");
   snaps.clear();
   convGoals.clear();
 
@@ -260,10 +264,15 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   /* ── deleting one removes its plan and wake-up ── */
   asked.length = 0;
+  /* Codex deletes its sub-agent with it, and says so (its engine's deleteSession). */
+  for (const s of sides) fs.writeFileSync(path.join(planDir, `${CHILD}${s}`), '{}');
+  deleteResult = { children: [CHILD] };
   eq([(await codex.runSessionAction('delete', [DONE], {})).results[0], asked.filter((a) => a[0] === 'deleteSession')],
-    [{ sessionId: DONE, outcome: 'done', reason: '' }, [['deleteSession', DONE]]], 'a delete goes to Codex');
-  eq([sides.filter((s) => fs.existsSync(path.join(planDir, `${DONE}${s}`))), sides.filter((s) => !fs.existsSync(path.join(planDir, `${ACTIVE}${s}`)))], [[], []],
-    'once Codex has deleted it, its plan, wake-up and the files beside them are deleted from the plan folder, and another conversation\'s are left');
+    [{ sessionId: DONE, outcome: 'done', reason: '', children: [CHILD] }, [['deleteSession', DONE]]], 'a delete goes to Codex, and names the sub-agents deleted with it');
+  deleteResult = undefined;
+  eq([sides.filter((s) => fs.existsSync(path.join(planDir, `${DONE}${s}`))), sides.filter((s) => fs.existsSync(path.join(planDir, `${CHILD}${s}`))),
+    sides.filter((s) => !fs.existsSync(path.join(planDir, `${ACTIVE}${s}`)))], [[], [], []],
+    'once Codex has deleted it, its plan, wake-up and the files beside them are deleted from the plan folder, its sub-agent\'s too, and another conversation\'s are left');
   eq((await claude.runSessionAction('delete', [CC], {})).results[0].outcome, 'done', 'a Claude Code conversation is deleted as before');
 
   /* ── the engine's change notices ── */
@@ -354,8 +363,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const refusedPlain = (await cx.runSessionAction('delete', [PLAIN], { temporary: true })).results[0];
     const gone = (await cx.runSessionAction('delete', [TEMP], { temporary: true })).results[0];
     const left = (id) => ['.json', '.reply.json', '.tz'].filter((x) => fs.existsSync(path.join(tempPlans, `${id}${x}`)));
-    eq([refusedPlain.outcome, gone, deleted, left(TEMP), left(CHILD), left(PLAIN), forgot], ['refused', { sessionId: TEMP, outcome: 'done', reason: '' }, [TEMP], [], [], ['.json', '.reply.json', '.tz'], [TEMP]],
-      'deleting a temporary one is refused for one that is not, and otherwise left to Codex, then its plans and its subagents\' go and this window forgets it');
+    eq([refusedPlain.outcome, gone, deleted, left(TEMP), left(CHILD), left(PLAIN), forgot], ['refused', { sessionId: TEMP, outcome: 'done', reason: '', children: [CHILD] }, [TEMP], [], [], ['.json', '.reply.json', '.tz'], [TEMP]],
+      'deleting a temporary one is refused for one that is not, and otherwise left to Codex, then its plans and its subagents\' go, the answer names them, and this window forgets it');
     supported = false;
     eq([cx.features.includes('temporary'), (await cx.runSessionAction('create', [], { where: 'tab', temporary: true })).results[0].outcome], [false, 'refused'],
       'while this window keeps no temporary conversations, the source offers none');

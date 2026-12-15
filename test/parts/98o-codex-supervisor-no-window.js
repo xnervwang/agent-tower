@@ -39,6 +39,10 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   const d = dirs(base);
   const homeWas = process.env.CODEX_HOME;
   process.env.CODEX_HOME = codexHome;
+  /* The work plan runs in this Codex home, as the host asks before its Codex source lists 'supervise'
+     (src/codex-plan-on.js): a version of the plugin installed. */
+  const names = require(path.join(root, 'src', 'engines', 'codex', 'plugin-names'));
+  fs.mkdirSync(path.join(names.cacheDir(codexHome), '1.0.0', '.codex-plugin'), { recursive: true });
   const hostLog = [];
   const runners = createRunners({ d, node: process.execPath, log: (l) => hostLog.push(l) });
   const contexts = createContexts({ log: (l) => hostLog.push(l), spawn: runners.spawn, d });

@@ -77,4 +77,5 @@ If `agentTower.chat.opencode.path` is empty, Agent Tower skips copies older than
 - Notifications appear only in a focused VS Code window, and there are no system notifications: [Notifications and the status bar](notifications.md#which-window-shows-a-notification).
 - OpenCode 1 lacks several features, and a conversation that Agent Tower reads back from OpenCode shows fewer details: [Chat pages](chat.md#limits).
 - With every VS Code window closed, supervisors cannot tell what Codex and OpenCode conversations are doing: [Supervisor panel](supervisor.md#limits).
+- A Codex or OpenCode supervisor's tools need Python 3.7 or later: [Supervisor panel](supervisor.md#limits).
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).

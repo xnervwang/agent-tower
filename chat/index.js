@@ -91,7 +91,7 @@ const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { takePlusSettings } = require('./src/host/plus-settings');
-const { createCodexWorkPlan } = require('./src/host/codex-work-plan');
+const { createCodexWorkPlan, KEYS: CODEX_PLAN_KEYS } = require('./src/host/codex-work-plan');
 const newEnginePick = require('./src/host/new-engine');
 const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
@@ -300,6 +300,9 @@ function start(context, log, gate, channel, core) {
      opened here is Codex's. */
   let codexUsed = false;
   const codexUsedChanged = new vscode.EventEmitter();
+  /* Whether the work plan runs in Codex here, and its change (set where the Codex work plan is made, below). */
+  let codexPlanOn = () => true;
+  const codexPlanOnChanged = new vscode.EventEmitter();
   subs.push(codexUsedChanged);
   /* Before a Codex conversation starts or opens here: Codex counts as used, and the trust its work plan hooks wait for
      is asked and answered first, since Codex settles a conversation's hooks as it starts it (codexPlan, below, sets
@@ -628,6 +631,8 @@ function start(context, log, gate, channel, core) {
     inHost: (id) => hostUnshown(id),
     openUnshown: (id) => openUnshown(id),
     letGo: (id) => manager.letGo(id),
+    /* A Codex conversation keeps no model file while the work plan is off, as Codex Plus refuses then. */
+    planOn: () => codexPlanOn(false),
     keep: (id, choice) => backend.keepSupervisorChoice(id, choice),
     title: (id) => { const s = manager.snapshot(id); return s ? marks.withoutMarks(s.title) : ''; },
     notify: (text) => { Promise.resolve(noticeTime.info(vscode, text)).catch(() => {}); },
@@ -710,6 +715,21 @@ function start(context, log, gate, channel, core) {
     codexHome: () => codexAgent.home(process.env, os.homedir()), trusted: () => vscode.workspace.isTrusted !== false, log });
   subs.push(planSweep);
   planSweep.start();
+  /* Whether the work plan runs in Codex here, as Codex Plus counts it (src/codex-plan-on.js): the token mode and
+     agentTower.chat.workPlan keep it on; with `full`, also outside Restricted Mode, with the plugin installed in Codex
+     and no other copy keeping the plans. The Codex source lists 'supervise' and 'setModel' and gives plan paths by it,
+     and a supervisor's model change to a Codex conversation is refused while it is off. */
+  const codexPlanState = require('../src/codex-plan-on').createCodexPlanOn({ home: () => codexAgent.home(process.env, os.homedir()) });
+  codexPlanOn = (full) => {
+    let values = null;
+    try { values = require('../src/engines/codex/plugin').settingsValues(codexPlan.settings()); } catch (_) { values = null; }
+    if (!codexPlanState.on(values)) return false;
+    return !full || (vscode.workspace.isTrusted !== false && codexPlanState.loaded() && !codexPlan.plansFrom().length);
+  };
+  const planOnChanged = () => { codexPlanState.again(); codexPlanOnChanged.fire(); };
+  subs.push(codexPlanOnChanged, codexPlan.onDidChangeNotice(planOnChanged), codexPlan.onDidChangePlansFrom(planOnChanged),
+    vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agentTower.tokenMode') || e.affectsConfiguration(CODEX_PLAN_KEYS.workPlan)) planOnChanged(); }));
+  if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(planOnChanged));
   /* For OpenCode's plugin, Claude Code's (claudePlan) and Codex's (codexPlan). */
   const writeZone = (zone) => {
     if (!zone || vscode.workspace.isTrusted === false) return;
@@ -2958,7 +2978,9 @@ function start(context, log, gate, channel, core) {
       rename: (id, title) => renameConversation(id, title), records: titleRecords, strip: (title) => plainTitle(title),
       elsewhere: (id) => openedElsewhere.get(id) || '', log,
       /* A Claude Code conversation run in a terminal or by claude --bg asks through its transcript (src/host/retitle.js). */
-      ...(a.engine === 'claude' ? { transcriptOf: (id) => require('../src/engines/claude/sessions').transcriptOf(id, { env: { ...process.env, CLAUDE_CONFIG_DIR: a.home(process.env, os.homedir()) } }) } : {}) });
+      ...(a.engine === 'claude' ? { transcriptOf: (id) => require('../src/engines/claude/sessions').transcriptOf(id, { env: { ...process.env, CLAUDE_CONFIG_DIR: a.home(process.env, os.homedir()) } }) } : {}),
+      /* And a Codex conversation no window shows through its rollout, as Codex Plus confirms the call. */
+      ...(a.engine === 'codex' ? { rolloutOf: ((files) => (id) => files.of(id))(require('./src/host/rollout-file').createRolloutFiles({ home: () => a.home(process.env, os.homedir()) })) } : {}) });
   }
   const retitles = {
     track: (id, conv, events) => { const w = retitleWatchers[backend.engineOf(id) || hostEngine(id) || 'opencode']; return w ? w.track(id, conv, events) : () => {}; },
@@ -3048,7 +3070,7 @@ function start(context, log, gate, channel, core) {
           Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {});
           if (codexFoundNow !== (found === true)) { codexFoundNow = found === true; codexCmds.foundChanged(); }
         },
-        restored: (id) => restoredTab(id), load: (id) => loadTab(id), hostEngine, hostUnshown, openUnshown: (id) => openUnshown(id), show: (id) => showPage(id),
+        restored: (id) => restoredTab(id), load: (id) => loadTab(id), hostEngine, hostUnshown, planAsks: (id) => planAsks.asks(manager.snapshot(id)), openUnshown: (id) => openUnshown(id), show: (id) => showPage(id),
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
@@ -3087,6 +3109,8 @@ function start(context, log, gate, channel, core) {
         /* Claude Code's and Codex's plugins keep a brief while the token mode gives them the plan and the brief. */
         brief: (engine) => require('./src/host/plan-brief').keepsBrief(engine, { claudePlan, codexPlan,
           settingsValues: require('../src/engines/codex/plugin').settingsValues }),
+        planOn: (engine, full) => engine !== 'codex' || codexPlanOn(full),
+        onDidChangePlanOn: (fn) => codexPlanOnChanged.event(fn),
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };

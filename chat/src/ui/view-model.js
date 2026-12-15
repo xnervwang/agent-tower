@@ -890,24 +890,26 @@ function rememberDiff(s, requestId, diff) {
   return { ...s, diffs, diffOrder };
 }
 
-/* Whether turn `id` ended with quiet replies only: what it wrote after its last tool call or other work is some text,
-   all of it quiet (thinking, notices and the user's own messages aside), as Claude Code Plus reads a turn. A supervisor
-   that read a notice with a tool call and then answered with a dash has nothing to show. */
-const LOUD = new Set(['tool', 'subagent', 'other', 'question', 'permission']);
+/* Whether turn `id` ended with quiet replies only: some text after its last tool call or other work, all of it quiet, and
+   nothing in the turn that asked the user (thinking, notices and the user's own messages aside), as Claude Code Plus
+   reads a turn. A supervisor that read a notice with a tool call and then answered with a dash has nothing to show. */
+const WORK = new Set(['tool', 'subagent', 'other']);
+const ASKED = new Set(['question', 'permission']);
 function quietTurn(s, id) {
-  let state = '';
+  let quiet = false;
+  let loud = false;
   for (const it of s.items) {
     if (!it || it.turn !== id) continue;
-    if (it.kind === 'text') state = it.quiet === true && state !== 'loud' ? 'quiet' : 'loud';
-    else if (LOUD.has(it.kind)) state = '';
+    if (ASKED.has(it.kind)) return false;
+    if (WORK.has(it.kind)) { quiet = false; loud = false; } else if (it.kind === 'text') { if (it.quiet === true && !loud) quiet = true; else { quiet = false; loud = true; } }
   }
-  return state === 'quiet';
+  return quiet;
 }
 /* The tool calls and other work of quiet turn `id` before its quiet reply carry `quietTurn`, and the page hides them
    with the reply, as Claude Code Plus hides the fold of calls before a quiet reply. Its text before them shows. */
 function hushTurn(s, id) {
   for (const it of s.items) {
-    if (it && it.turn === id && LOUD.has(it.kind) && it.quietTurn !== true) s = replace(s, it.id, { quietTurn: true });
+    if (it && it.turn === id && WORK.has(it.kind) && it.quietTurn !== true) s = replace(s, it.id, { quietTurn: true });
   }
   return s;
 }

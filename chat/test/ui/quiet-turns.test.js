@@ -40,6 +40,9 @@ test('a turn that answers with quiet replies only marks its figures quiet, and t
   }
   const thought = run(turn({ type: 'reasoning', delta: 'Nothing to do.' }, { type: 'text', delta: '-' }));
   assert.equal(vm.head(thought).quietEnd, true, 'thinking beside it does not count');
+  /* A supervisor that reads a conversation with a tool and then answers with a dash has nothing for the user either. */
+  const peeked = run(turn({ type: 'text', delta: 'Reading it.' }, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } }, { type: 'text', delta: '-' }));
+  assert.deepEqual([figuresOf(peeked).quiet, vm.head(peeked).quietEnd], [true, true], 'the reply after the last tool call is what counts');
 });
 
 test('a turn whose reply after its last tool call is quiet is quiet, and its calls are hidden with the reply', () => {
@@ -52,10 +55,13 @@ test('a turn whose reply after its last tool call is quiet is quiet, and its cal
   assert.equal(vm.isQuietReply('  '), true, 'an empty reply is quiet, as Claude Code Plus reads one');
 });
 
-test('a turn with a reply that says something, one after its last tool call, or no reply at all is not quiet', () => {
+test('a turn whose reply after its last tool call says something, that asked the user, or with no reply at all is not quiet', () => {
   const loud = [
     run(turn({ type: 'text', delta: 'Done.' })),
     run(turn({ type: 'text', delta: '-' }, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } })),
+    run(turn({ type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } })),
+    run(turn({ type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } }, { type: 'text', delta: '-' }, { type: 'text', delta: ' Listed.' })),
+    run(turn({ type: 'permission', requestId: 'p1', request: { kind: 'command', tool: 'Bash', summary: 'ls' } }, { type: 'permissionSettled', requestId: 'p1', decision: 'allowOnce' }, { type: 'text', delta: '-' })),
     run(turn({ type: 'text', delta: '-' }, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } }, { type: 'text', delta: 'Listed.' })),
     run(turn()),
   ];

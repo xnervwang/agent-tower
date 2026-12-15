@@ -41,6 +41,7 @@ const { readLead, MAX_TEXT } = require('./steward');
 const ownId = require('./source-id');
 const { validId } = require('./session-manager');
 const { writeAtomic } = require('../shared/files');
+const { PEEK_TOOLS, PEEK_SKILL } = require('../../../src/supervisors/table');
 
 const FORMAT = 1;
 const CHECK_MS = 5 * 60000;
@@ -93,9 +94,11 @@ function noticeLine(c, { seesDetached = true, platform = process.platform } = {}
       + `"${clip(c.row.title)}", waits on ${waits}${c.row.note ? `: "${c.row.note}"` : ''}. It runs no background command, claude --bg or `
       + 'claude -p job, subagent, scheduled prompt or alarm that would wake it.';
   }
-  const seen = seesDetached ? 'background command, subagent, opencode run or detached command' : 'background command or subagent';
+  /* A Codex conversation's own runs are codex exec ones (src/engines/codex/background.js); an OpenCode one's opencode run. */
+  const run = c.engine === 'codex' ? 'codex exec' : 'opencode';
+  const seen = seesDetached ? `background command, subagent, ${run} run or detached command` : 'background command or subagent';
   const unseen = seesDetached ? ''
-    : ` ${brand.displayName} cannot see detached commands or opencode runs on ${SYSTEMS[platform] || 'this system'}, so one may still be running for it.`;
+    : ` ${brand.displayName} cannot see detached commands or ${run} runs on ${SYSTEMS[platform] || 'this system'}, so one may still be running for it.`;
   return `- ${name} has been idle for ${minutes(c.now - c.since)} minutes, since ${clockOf(c.since)}, and row ${c.row.num} of its plan, `
     + `"${clip(c.row.title)}", waits on ${waits}${c.row.note ? `: "${c.row.note}"` : ''}. No ${seen} of its own is running to wake it.${unseen}`;
 }
@@ -103,12 +106,11 @@ function noticeLine(c, { seesDetached = true, platform = process.platform } = {}
 const HEAD = `Supervisor notice from ${brand.displayName}, not a message from the user. Conversations you manage changed:\n`;
 const ASK = '\nFor each of these: if a command can tell when the wait is over, ask the conversation to start one background command'
   + ' that exits then. If none can, ask it to check once now. If the row waits for a person to act, leave it.';
-/* As the core's notices end (src/supervisors/table.js noticeText): a Claude Code supervisor peeks with steward-peek.py
-   and may answer [[quiet]]; a Codex or OpenCode one has its supervise_peek tool. */
-const TAIL = ASK + '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the'
-  + ' user, reply with exactly [[quiet]] or a single dash.';
-const TOOLS_TAIL = ASK + '\nRead one with supervise_peek only if you need its latest reply. If none of it needs the user, reply with a single dash.';
-const noticeText = (lines, tools = false) => HEAD + lines.join('\n') + (tools ? TOOLS_TAIL : TAIL);
+/* The ending a supervisor notice from Agent Tower's core has for the same lead (src/supervisors/table.js): a Claude Code
+   supervisor peeks with steward-peek.py and may answer [[quiet]]; a Codex or OpenCode one peeks with supervise_peek and
+   answers with a dash. `lead` is the lead ({ sourceId }), or true for one that is not Claude Code's. */
+const noticeText = (lines, lead = null) => HEAD + lines.join('\n') + ASK
+  + (lead === true || (lead && lead.sourceId && lead.sourceId !== 'claude-code') ? PEEK_TOOLS : PEEK_SKILL);
 
 /* When the conversation last had a message or a reply, from its snapshot `s`. The window's own lastActiveAt starts when the
    conversation opens here, so it stands in only when neither is known. */
@@ -223,13 +225,12 @@ function createUnwatched(deps) {
     for (const [leadKey, { lead, items }] of byLead) {
       const lines = [];
       const taken = [];
-      const tools = lead.sourceId !== 'claude-code';
       for (const it of items) {
-        if (lines.length && noticeText(lines.concat(it.line), tools).length > MAX_TEXT) break;
+        if (lines.length && noticeText(lines.concat(it.line), lead).length > MAX_TEXT) break;
         lines.push(it.line);
         taken.push(it);
       }
-      const text = noticeText(lines, tools);
+      const text = noticeText(lines, lead);
       let outcome = 'notReceived';
       let reason = '';
       if (!core || typeof core.deliver !== 'function') reason = 'Agent Tower cannot send messages in this window';

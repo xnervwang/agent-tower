@@ -93,3 +93,14 @@ test('a watcher whose reader throws keeps quiet until it reads again', () => {
   ticks[0]();
   assert.equal(told.length, 1, 'a host it can read again is a change');
 });
+
+test("a conversation whose last turn was not the user's keeps lastTurnByUser false; one whose last turn was has none", () => {
+  const dir = instances({
+    now: state(22, 200, {
+      'codex:t1': { engine: 'codex', id: 't1', state: 'stopped', lastReplyAt: 500, lastTurnByUser: false },
+      'codex:t2': { engine: 'codex', id: 't2', state: 'stopped', lastReplyAt: 600 },
+    }),
+  });
+  assert.deepEqual(hostConversations({ instancesDir: dir, engine: 'codex', readStates, alive: (pid) => pid === 22 }),
+    [{ id: 't1', state: 'stopped', lastReplyAt: 500, lastTurnByUser: false }, { id: 't2', state: 'stopped', lastReplyAt: 600 }]);
+});

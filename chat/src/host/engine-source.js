@@ -45,9 +45,10 @@
  *                  refuses the message, 'hold' puts it in the box, 'accept' sends it. Whatever is delivered to a Claude
  *                  Code conversation goes into the box unsent while its chat page is up in a folder Claude Code does
  *                  not trust (deps.trustHeld), so that nothing starts before the user answers the page
- *   supervise      'supervise', when deps.supervise is given and deps.supervises(engine) does not say no (the work plan
- *                  plugin that gives the supervisor's tools is not loaded): the supervisor request kinds, confirmed from the
- *                  conversation's steward-relay.py commands or supervise_* calls (src/host/supervise.js)
+ *   supervise      'supervise', when deps.supervise is given, deps.supervises(engine) does not say no (the work plan
+ *                  plugin that gives the supervisor's tools is not loaded) and the work plan runs in the agent
+ *                  (deps.planOn with `full`): the supervisor request kinds, confirmed from the conversation's
+ *                  steward-relay.py commands or supervise_* calls (src/host/supervise.js)
  *   prefill        'prefill', when deps.prefill is given: a supervisor's suggested answer put in the message box
  *   close          the session list's close action closes the conversation's chat tab here
  *   accountInfo    'accountInfo', when the engine gives accountInfo() (src/engines/contract.js): its part of Account &
@@ -73,10 +74,12 @@
  *                           tab to the front while the conversations run in the conversation host
  *   show(id)                optional: Promise; opens the conversation's tab in this window and waits for its page, for a
  *                           message that waits in its message box
+ *   planAsks(id)            optional: whether conversation `id`'s plan asks the user a question since the user's last
+ *                           message while no turn runs (src/host/plan-asks.js)
  *   hostEngine(id)          optional: the engine of conversation `id` as the conversation host has it open
  *                           (src/agent-host/alive.js engineOf), or '', for one the backend has not listed
  *   hosted(engine)          optional: Promise of what the conversation host says of that engine's conversations,
- *                           [{ id, state, waitingFor, lastReplyAt }] (src/host/host-states.js hostConversations). A row
+ *                           [{ id, state, waitingFor, lastReplyAt, lastTurnByUser? }] (src/host/host-states.js hostConversations). A row
  *                           no page of this window shows takes its state from there: the engine's list says only whether
  *                           a turn runs, not that background work goes on after it
  *   open(id, where)         Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'
@@ -114,6 +117,11 @@
  *                           (src/host/claude-work-plan.js, src/host/codex-work-plan.js), [] while Agent Tower's keeps
  *                           them, and the change of that
  *   brief(engine)           optional: whether that agent's conversations keep a brief in their plans now
+ *   planOn(engine, full), onDidChangePlanOn(fn)  optional: whether the work plan runs in that agent here, as Codex
+ *                           Plus counts it for a Codex conversation; with `full`, also whether the agent has the plugin
+ *                           to load and the workspace is trusted. While it does not, planPath() gives null, 'setModel'
+ *                           is not listed and a stopped conversation is not listed for its plan file; 'supervise' is
+ *                           listed only while it does with `full`. Missing, it always does
  *   missingNoted(engine), onDidChangeMissingNoted(fn)  optional: whether the session list says that agent's program
  *                           is missing when it is (false leaves the row out), and its change
  *   log(line)
@@ -138,6 +146,8 @@ const codexDeliver = require('../../../src/agent-host/codex-deliver');
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
 const REFUSED = 'its user set Claude Code\'s "crossSessionInbound" to "refuse", so it takes no messages from other conversations';
+/* Why a read-only sub-agent takes nothing from elsewhere: its page shows no message box (chat/index.js draftMessage). */
+const NO_BOX = 'its chat page shows no message box for it';
 /* Why a message to a Claude Code conversation waits in its message box (trustHeld). */
 const UNTRUSTED = 'Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page';
 const EXTENSION_ID = 'xnervwang.agent-tower';
@@ -205,12 +215,17 @@ function within(dir, folder, platform = process.platform) {
   return !!f && (d === f || d.startsWith(f + sep));
 }
 
-/* Older Agent Tower versions read only `state`. */
-function toConversation(s) {
+/* The title of a conversation that has none, in the Conversations view's entries and in the session list's rows: Codex
+   Plus calls a Codex one '(untitled)' and gives its row no title, which the list draws as '(untitled)'. */
+const UNTITLED = Object.freeze({ codex: { entry: '(untitled)', row: '' } });
+const untitledOf = (engine) => UNTITLED[engine] || { entry: 'New conversation', row: 'New conversation' };
+
+/* Older Agent Tower versions read only `state`. `untitled` names one with no title. */
+function toConversation(s, untitled = 'New conversation') {
   const activity = ['working', 'waiting', 'background'].includes(s.activity) ? s.activity : 'stopped';
   const out = {
     sessionId: s.sessionId,
-    title: String(s.title || 'New conversation').slice(0, 200),
+    title: String(s.title || untitled).slice(0, 200),
     cwd: s.cwd || '',
     state: activity === 'waiting' ? 'prompt' : activity === 'working' ? 'working' : s.unseen ? 'unread' : 'idle',
     activity,
@@ -294,11 +309,12 @@ function leftOf(v) {
 
 /* `goal`, when given, is the goal the conversation open here knows, newer than the row's; `fork` puts Fork
    Conversation among the row's actions; `othersOnly` says the engine's places never include the process it runs here;
-   `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt }, hostRuns()), or null. */
-function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null } = {}) {
+   `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt }, hostRuns()), or null;
+   `untitled` the title of a row with none. */
+function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation' } = {}) {
   const out = {
     sessionId: String(row.id),
-    title: String((here && here.named && here.title) || row.title || 'New conversation').slice(0, 500),
+    title: String((here && here.named && here.title) || row.title || untitled).slice(0, 500),
     cwd: String(row.cwd || ''),
     createdAt: Number(row.createdAt) || 0,
     lastActiveAt: Math.max(Number(row.lastActiveAt) || 0, (here && Number(here.lastActiveAt)) || 0),
@@ -450,7 +466,9 @@ function createEngineSource(agent, deps) {
   const snapshotOf = (id) => { try { return deps.manager.has(id) ? deps.manager.snapshot(id) : null; } catch (_) { return null; } };
   /* Closing its page ends nothing of a conversation that goes on without it. */
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
-  const conversationOf = (s) => { const c = toConversation(s); if (stewardOf(s.sessionId)) c.steward = true; if (outlives(s.sessionId)) c.outlivesPage = true; return c; };
+  /* A Codex conversation open here that has no name yet has no title, as Codex Plus counts it. */
+  const unnamed = (s) => agent.engine === 'codex' && s && s.named === false;
+  const conversationOf = (s) => { const c = toConversation(unnamed(s) ? { ...s, title: '' } : s, untitledOf(agent.engine).entry); if (stewardOf(s.sessionId)) c.steward = true; if (outlives(s.sessionId)) c.outlivesPage = true; return c; };
   const trusted = () => { try { return !vscode || !vscode.workspace || vscode.workspace.isTrusted !== false; } catch (_) { return false; } };
   const activeTab = () => {
     try { const g = vscode.window.tabGroups.activeTabGroup; return g ? g.activeTab : undefined; } catch (_) { return undefined; }
@@ -485,6 +503,9 @@ function createEngineSource(agent, deps) {
 
   const open = () => deps.manager.list().filter((s) => mine(s.sessionId));
   const briefOn = () => { try { return typeof deps.brief === 'function' && deps.brief(agent.engine) === true; } catch (_) { return false; } };
+  const planOn = (full = false) => { try { return typeof deps.planOn !== 'function' || deps.planOn(agent.engine, full) !== false; } catch (_) { return true; } };
+  /* The plan file a conversation's listing counts, while the work plan runs. */
+  const keepsPlan = (id) => planOn() && exists(planFile(id));
   /* Whether the conversation is a supervisor (deps.steward, the crowns of src/host/supervisor-marks.js). */
   const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
@@ -535,6 +556,16 @@ function createEngineSource(agent, deps) {
     try { await deps.show(sessionId); } catch (e) { log(`opening the tab of ${sessionId} for a message failed: ${(e && e.message) || e}`); }
   }
 
+  /* The sentence a read-only sub-agent gives for its message box sending nothing (a Codex sub-agent's readOnly()), or ''. */
+  const readOnlyOf = (sessionId) => {
+    try {
+      const c = deps.manager.get ? (deps.manager.get(sessionId) || {}).conversation : null;
+      const v = c && typeof c.readOnly === 'function' ? c.readOnly() : '';
+      return typeof v === 'string' ? v : '';
+    } catch (_) { return ''; }
+  };
+  /* Whether the conversation's plan asks the user a question since the user's last message while no turn runs. */
+  const planAsks = (sessionId) => { try { return typeof deps.planAsks === 'function' && deps.planAsks(sessionId) === true; } catch (_) { return false; } };
   /* Whether the conversation runs tools without asking first; true when its engine cannot tell yet. */
   const runsUnasked = (sessionId) => {
     try {
@@ -568,8 +599,8 @@ function createEngineSource(agent, deps) {
   };
 
   /* Why conversation `sessionId` takes no message while its plan has a question for the user asked after the user's
-     latest message there, or ''. */
-  const planAsks = (sessionId) => {
+     latest message there, or '', for every agent, in the words of its waits (busyReason). */
+  const planAsksWhy = (sessionId) => {
     try {
       const s = snapshotOf(sessionId) || {};
       const after = Number(s.lastUserAt) || 0;
@@ -587,7 +618,13 @@ function createEngineSource(agent, deps) {
     const message = !!messages && isMessage(String(text));
     /* A Codex conversation that has had no message yet takes none from another conversation, as Codex's own extension's new tab. */
     const snap = message ? snapshotOf(sessionId) : null;
-    if (snap && codexDeliver.unstarted(agent.engine, snap, () => lastRows.some((r) => String(r.id) === sessionId), hasThread(sessionId))) return { outcome: 'notReceived', reason: codexDeliver.NOT_OPEN };
+    if (snap && codexDeliver.unstarted(agent.engine, snap, () => lastRows.some((r) => String(r.id) === sessionId), hasThread(sessionId))) return { outcome: 'notReceived', reason: codexDeliver.UNSTARTED };
+    /* A read-only sub-agent's page has no message box: what comes from elsewhere does not reach it. */
+    const ro = readOnlyOf(sessionId);
+    if (ro) return { outcome: 'notReceived', reason: NO_BOX };
+    /* A Codex conversation whose plan asks the user a question it has not answered, with no turn running, takes no
+       message from another conversation, as Codex Plus counts it waiting (deps.planAsks). */
+    if (message && agent.engine === 'codex' && planAsks(sessionId)) return { outcome: 'notReceived', reason: codexDeliver.PLAN_ASKS, waiting: true };
     const inbound = message ? inboundOf(sessionId) : '';
     if (inbound === 'refuse') return { outcome: 'notReceived', reason: REFUSED };
     const own = answer && agent.engine === 'claude' && !isMessage(String(text)) && !supervisorLine.senderOf(String(text)) && !isNotice(String(text));
@@ -595,7 +632,7 @@ function createEngineSource(agent, deps) {
     if (busy) return { outcome: 'notReceived', reason: busy, waiting: true };
     /* Nor does another conversation's message while a question the conversation's plan put to the user since the
        user's last message waits, as Codex Plus refuses one. */
-    const asks = message ? planAsks(sessionId) : '';
+    const asks = message ? planAsksWhy(sessionId) : '';
     if (asks) return { outcome: 'notReceived', reason: asks, waiting: true };
     /* A Claude Code conversation shown in a folder Claude Code does not trust starts nothing until the user answers its
        page: what comes meanwhile waits in the message box. */
@@ -628,6 +665,8 @@ function createEngineSource(agent, deps) {
      still have open rows belong in the Conversations view, and listing anew there would read the engine's records on
      every pass. */
   let lastRows = [];
+  /* What the conversation host said of them at that listing (hostRuns). */
+  let lastHosted = new Map();
   let elsewhereSig = '[]';
   /* The Codex conversations of the last listing that are not open here and count as running (codex-listed.js), or
      stopped with a plan file, as the Conversations view takes them. */
@@ -637,9 +676,13 @@ function createEngineSource(agent, deps) {
     for (const r of lastRows) {
       if (deps.manager.has(r.id)) continue;
       const a = activityOfRow(r, t);
-      if (!a || (!a.running && !exists(planFile(r.id)))) continue;
+      if (!a || (!a.running && !keepsPlan(r.id))) continue;
+      /* One the conversation host runs with no page here: its last reply, and whether a message from another
+         conversation or a notice started its last turn, so that the reply is not announced as the user's. */
+      const h = lastHosted.get(String(r.id)) || {};
       out.push(toConversation({ sessionId: r.id, title: r.title, cwd: String(r.cwd || ''), activity: a.activity, running: a.running, unseen: r.unseen === true,
-        lastActiveAt: Number(r.lastActiveAt) || 0, lastUserAt: Number(r.lastUserAt) || 0, lastReplyAt: Number(r.lastReplyAt) || 0, waitingFor: a.waitingFor }));
+        lastActiveAt: Number(r.lastActiveAt) || 0, lastUserAt: Number(r.lastUserAt) || 0, lastReplyAt: Math.max(Number(r.lastReplyAt) || 0, Number(h.lastReplyAt) || 0),
+        lastTurnByUser: h.lastTurnByUser, waitingFor: a.waitingFor }, untitledOf(agent.engine).entry));
     }
     return out;
   }
@@ -655,7 +698,8 @@ function createEngineSource(agent, deps) {
      never rejects. */
   let checkProgram = () => Promise.resolve();
   /* What the conversation host says of this engine's conversations, by id: { activity, waitingFor } for one that runs a
-     turn, waits for an answer or runs background work, and lastReplyAt when its last reply landed. */
+     turn, waits for an answer or runs background work, lastReplyAt when its last reply landed, and lastTurnByUser false
+     when a message from another conversation or a notice started its last turn and the user wrote nothing in it. */
   async function hostRuns() {
     const out = new Map();
     if (typeof deps.hosted !== 'function') return out;
@@ -669,7 +713,8 @@ function createEngineSource(agent, deps) {
         if (c.state === 'waiting') r.waitingFor = (c.waitingFor && typeof c.waitingFor === 'object' && reasonOf(c.waitingFor)) || { kind: 'permission' };
       }
       if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
-      if (r.activity || r.lastReplyAt) out.set(c.id, r);
+      if (c.lastTurnByUser === false) r.lastTurnByUser = false;
+      if (r.activity || r.lastReplyAt || r.lastTurnByUser === false) out.set(c.id, r);
     }
     return out;
   }
@@ -679,6 +724,7 @@ function createEngineSource(agent, deps) {
     const [rows, hosted] = await Promise.all([deps.backend.listSessions({ folders }), hostRuns()]);
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
+    lastHosted = hosted;
     /* The Codex conversations not open here that the Conversations view lists come from these rows. */
     if (agent.engine === 'codex') { const sig = JSON.stringify(listedElsewhere().map((c) => [c.sessionId, c.activity, c.running, c.title])); if (sig !== elsewhereSig) { elsewhereSig = sig; conversationsChanged.fire(); } }
     if (typeof deps.noted === 'function') { try { deps.noted(lastRows); } catch (e) { log(`noting the rows failed: ${(e && e.message) || e}`); } }
@@ -694,12 +740,12 @@ function createEngineSource(agent, deps) {
       /* A conversation that has had no message, such as a copy whose tab closed while the conversation host keeps its
          program running, has no time: it is listed only while it is open here, as the agents list no empty one. */
       .filter((r) => Number(r.createdAt) > 0 || Number(r.lastActiveAt) > 0 || !!snapshotOf(r.id))
-      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null }); });
+      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null, untitled: untitledOf(agent.engine).row }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message. */
     for (const s of open()) {
       if (sessions.some((x) => x.sessionId === s.sessionId)) continue;
       if (folders.length && !folders.some((f) => within(s.cwd, f))) continue;
-      sessions.push(toSession({ id: s.sessionId, title: s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId), fork: forks({ id: s.sessionId }) }));
+      sessions.push(toSession({ id: s.sessionId, title: unnamed(s) ? '' : s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId), fork: forks({ id: s.sessionId }), untitled: untitledOf(agent.engine).row }));
     }
     return { sessions, cursor: null };
   }
@@ -735,7 +781,8 @@ function createEngineSource(agent, deps) {
       }
       if (typeof deps.forget === 'function') { try { deps.forget(id); } catch (_) { /* nothing kept */ } }
     }
-    return { sessionId: id, outcome, reason: String(r.reason || '').slice(0, 300) };
+    const children = outcome === 'done' && Array.isArray(r.children) ? r.children.map(String).filter((x) => SESSION_ID.test(x)) : [];
+    return { sessionId: id, outcome, reason: String(r.reason || '').slice(0, 300), ...(children.length ? { children } : {}) };
   }
 
   async function runOne(action, id, args) {
@@ -751,7 +798,9 @@ function createEngineSource(agent, deps) {
       }
       if (action === 'open') {
         if (!mine(id)) return { sessionId: id, outcome: 'refused', reason: `this is not a ${agent.label} conversation` };
-        return { sessionId: id, outcome: (await deps.open(id, placeOf(args))) === true ? 'done' : 'failed', reason: '' };
+        const where = placeOf(args);
+        if ((await deps.open(id, where)) === true) return { sessionId: id, outcome: 'done', reason: '' };
+        return { sessionId: id, outcome: 'failed', reason: `${agent.label} could not open that conversation ${where === 'sidebar' ? 'in the sidebar' : 'in a tab'}` };
       }
       if (action === 'rename') {
         const title = String((args && args.title) || '').replace(/\s+/g, ' ').trim();
@@ -768,21 +817,27 @@ function createEngineSource(agent, deps) {
         if (deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in this window' };
         const snap = await listSessions({ folders: [] }).then((r) => r.sessions.find((s) => s.sessionId === id), () => null);
         if (snap && (snap.activity === 'working' || snap.activity === 'waiting')) return { sessionId: id, outcome: 'refused', reason: 'it is running in another process' };
-        try { await deps.backend.deleteSession(id); } catch (e) {
+        let r = null;
+        try { r = await deps.backend.deleteSession(id); } catch (e) {
           /* Another process holds it, or is letting go of it: the engine's words say which, and when to try again. */
           if (e && e.code === 'elsewhere') return { sessionId: id, outcome: 'refused', reason: String(e.message || 'it is open in another process').slice(0, 300) };
           throw e;
         }
         saidDeleted(id);
+        /* The sub-agents Codex deleted with it (its engine's deleteSession gives their ids), whose records go with it as
+           Codex Plus forgets them. */
+        const children = agent.engine === 'codex' && r && Array.isArray(r.children) ? r.children.map(String).filter((x) => SESSION_ID.test(x) && x !== id) : [];
         /* Its plan, wake-up and the other files beside them, which the confirmation listed: nothing else clears them. */
         if (agent.engine === 'codex') {
-          try {
-            const gone = removeThreadPlan(id, planDir());
-            if (gone.length) log(`deleted the plan files of ${id}: ${gone.join(', ')}`);
-          } catch (e) { log(`could not delete the plan files of ${id}: ${(e && e.message) || e}`); }
-          await dropPastes(id);
+          for (const x of [id, ...children]) {
+            try {
+              const gone = removeThreadPlan(x, planDir());
+              if (gone.length) log(`deleted the plan files of ${x}: ${gone.join(', ')}`);
+            } catch (e) { log(`could not delete the plan files of ${x}: ${(e && e.message) || e}`); }
+            await dropPastes(x);
+          }
         }
-        return { sessionId: id, outcome: 'done', reason: '' };
+        return { sessionId: id, outcome: 'done', reason: '', ...(children.length ? { children } : {}) };
       }
       /* Agent Tower's closeConversation() sends this only for a conversation that is not busy, or once confirmed. */
       if (action === 'close') {
@@ -818,9 +873,9 @@ function createEngineSource(agent, deps) {
   const source = {
     protocol: PROTOCOL,
     get features() {
-      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise && supervisesNow() ? ['supervise'] : []),
+      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise && supervisesNow() && planOn(true) ? ['supervise'] : []),
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
-        ...(typeof deps.setModel === 'function' ? ['setModel'] : []),
+        ...(typeof deps.setModel === 'function' && planOn() ? ['setModel'] : []),
         ...(typeof source.noteSeen === 'function' ? ['sessionSeen'] : []), ...(typeof source.importSessions === 'function' ? ['sessionImport'] : []),
         ...(typeof source.sessionsNotice === 'function' ? ['sessionsNotice'] : []), ...(canTemp() ? ['temporary'] : [])]);
     },
@@ -829,7 +884,7 @@ function createEngineSource(agent, deps) {
     extensionId: EXTENSION_ID,
     get logo() { return logoOf(agent, vscode, exists, deps.mark); },
     planDir,
-    planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) ? planFile(sessionId) : null),
+    planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) && planOn() ? planFile(sessionId) : null),
     /* The other copy's folders planPath() points into while it keeps the plans, for the core to watch. */
     planReadDirs: () => plansFrom(),
     onDidFocus: focused.event,
@@ -860,11 +915,12 @@ function createEngineSource(agent, deps) {
         return here;
       }
       for (const r of lastRows) {
-        if (seen.has(r.id) || r.status === 'working' || r.status === 'waiting' || !exists(planFile(r.id))) continue;
+        if (seen.has(r.id) || r.status === 'working' || r.status === 'waiting' || !keepsPlan(r.id)) continue;
         seen.add(r.id);
-        here.push({ sessionId: r.id, title: String(r.title || 'New conversation').slice(0, 200), cwd: String(r.cwd || ''), state: 'idle',
+        here.push({ sessionId: r.id, title: String(r.title || untitledOf(agent.engine).entry).slice(0, 200), cwd: String(r.cwd || ''), state: 'idle',
           activity: 'stopped', unseen: false, running: false, lastActiveAt: Number(r.lastActiveAt) || 0,
-          ...(r.lastUserAt > 0 ? { lastUserAt: r.lastUserAt } : {}), ...(r.lastReplyAt > 0 ? { lastReplyAt: r.lastReplyAt } : {}) });
+          ...(r.lastUserAt > 0 ? { lastUserAt: r.lastUserAt } : {}), ...(r.lastReplyAt > 0 ? { lastReplyAt: r.lastReplyAt } : {}),
+          ...((lastHosted.get(String(r.id)) || {}).lastTurnByUser === false ? { lastTurnByUser: false } : {}) });
       }
       return here;
     },
@@ -1064,6 +1120,14 @@ function createEngineSource(agent, deps) {
      conversations change, and the lists look for the plans there. */
   if (typeof deps.onDidChangePlansFrom === 'function') {
     try { const d = deps.onDidChangePlansFrom(() => conversationsChanged.fire()); if (d) subs.push(typeof d === 'function' ? { dispose: d } : d); } catch (_) { /* read again with the next change */ }
+  }
+  /* The work plan turned on or off in the agent: the core reads planPath() and the features again with the conversations,
+     and the lists their plans; the session list its rows. */
+  if (typeof deps.onDidChangePlanOn === 'function') {
+    try {
+      const d = deps.onDidChangePlanOn(() => { conversationsChanged.fire(); sessionsChanged.fire(); });
+      if (d) subs.push(typeof d === 'function' ? { dispose: d } : d);
+    } catch (_) { /* read again with the next change */ }
   }
   if (deps.manager && typeof deps.manager.onDidChange === 'function') {
     subs.push(deps.manager.onDidChange((e) => {

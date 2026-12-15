@@ -10,7 +10,7 @@
  * that has not loaded the engines, as one opened only to look at the list, reads it too.
  *
  *   hostConversations({ instancesDir, engine, readStates, alive })
- *     [{ id, state, waitingFor, lastReplyAt }] of `engine`'s conversations in the newest instance whose process runs; [] when none
+ *     [{ id, state, waitingFor, lastReplyAt, lastTurnByUser? }] of `engine`'s conversations in the newest instance whose process runs; [] when none
  *     runs or its file cannot be read
  *   watchHost({ instancesDir, readStates, alive, everyMs, onChange, setInterval, clearInterval })
  *     reads the file every `everyMs` and calls onChange() when what a conversation does or how many windows show it
@@ -34,6 +34,7 @@ function hostConversations({ instancesDir, engine, readStates, alive = processAl
     const row = { id: c.id, state: String(c.state || '') };
     if (c.waitingFor && typeof c.waitingFor === 'object') row.waitingFor = c.waitingFor;
     if (Number(c.lastReplyAt) > 0) row.lastReplyAt = Number(c.lastReplyAt);
+    if (c.lastTurnByUser === false) row.lastTurnByUser = false;
     out.push(row);
   }
   return out;

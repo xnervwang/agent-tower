@@ -13,7 +13,7 @@
  */
 const path = require('path');
 
-const NOT_OPEN = 'no VS Code window that has the conversation open took it within 15 seconds';
+const UNSTARTED = 'it has had no message yet, and Codex keeps no thread of it until its user sends the first one';
 const OTHER = '01a20000-0000-7000-8000-0000000007a1';
 const OLD = '01a20000-0000-7000-8000-0000000007d4';
 
@@ -83,7 +83,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([await codex.deliverAnswer(X, body), sent.length], [{ outcome: 'submitted' }, 1],
       'in a window, one Codex keeps a thread of takes a message from another conversation, with no title and not in the window\'s list');
     thread = false;
-    eq([await codex.deliverAnswer(X, body), sent.length], [{ outcome: 'notReceived', reason: NOT_OPEN }, 1], 'one Codex keeps none of takes none');
+    eq([await codex.deliverAnswer(X, body), sent.length], [{ outcome: 'notReceived', reason: UNSTARTED }, 1], 'one Codex keeps none of takes none');
     one.dispose();
   }
 };

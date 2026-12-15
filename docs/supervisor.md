@@ -28,7 +28,7 @@ Tick a row to have the conversation in front manage that conversation. The first
 
 A conversation can become a supervisor only if its agent's extension gives it the supervisor's tools. Otherwise, the panel says "<title>" cannot be a supervisor.
 
-If other supervisors manage the conversation in front, the panel names its lead and observers. The list stays visible with every control greyed out. To make the conversation a supervisor, untick it in each supervisor's Supervisor panel. You can also ask a supervisor in its own conversation to move conversations to it.
+A conversation can become a supervisor only if its agent's extension gives it the supervisor's tools. A Codex conversation has them only outside Restricted Mode, while the work plan is on and its plugin is installed in Codex. Otherwise, the panel says the conversation cannot be a supervisor. If other supervisors manage the conversation in front, the panel names its lead and observers. The list stays visible with every control greyed out. To make the conversation a supervisor, untick it in each supervisor's Supervisor panel. You can also ask a supervisor in its own conversation to move conversations to it.
 
 If this window runs an earlier build of Agent Tower than the one that wrote the supervisors' list, the checkboxes are greyed out because changes here would not be saved. The panel offers "Reload Window".
 
@@ -82,7 +82,7 @@ After either kind of stop, the conversation's lead gets a notice naming the proc
 
 ## Ask a supervisor to act
 
-You can ask any supervisor to pass on a message, rename a conversation, take or hand over the lead, change a conversation's model or change its own list. Only a Claude Code supervisor can open a new conversation, resume a conversation that is not open, close a conversation's tab, archive conversations, move conversations to another supervisor or suggest a draft answer in the Answer view. The VS Code window that shows the supervisor carries out the request unless the background process carries it out instead, as described in [Supervisors in the background](#supervisors-in-the-background). It first asks the supervisor's own agent extension to confirm that the request came from the supervisor conversation itself.
+You can ask any supervisor to pass on a message, rename a conversation, take or hand over the lead, change a conversation's model or change its own list. Only a Claude Code supervisor can open a new conversation, resume a conversation that is not open, close a conversation's tab, archive conversations, record a suggested title for a conversation, move conversations to another supervisor or suggest a draft answer in the Answer view. The VS Code window that shows the supervisor carries out the request unless the background process carries it out instead, as described in [Supervisors in the background](#supervisors-in-the-background). It first asks the supervisor's own agent extension to confirm that the request came from the supervisor conversation itself.
 
 For a change to the supervisor's own list, a move, a model change, an archive or a rename you asked for, you must have typed in the supervisor conversation in the 30 minutes before the request. The latest message there must also be one you typed yourself. Agent Tower refuses the request if the latest message is an answer from the Answer view that Agent Tower typed into the conversation within the last day. When the supervisor passes on your message, the receiving conversation gets it as a message from you, with a first line naming the supervisor.
 
@@ -116,7 +116,7 @@ Your supervisor receives notices only while it is open in a VS Code window unles
 
 ## Limits
 
-Only a Claude Code supervisor can open a new conversation, resume a conversation that no window shows, close a conversation's tab, archive conversations, put a suggested answer in the Answer view or move conversations to another supervisor.
+Only a Claude Code supervisor can open a new conversation, resume a conversation that no window shows, close a conversation's tab, archive conversations, record a suggested title for a conversation, put a suggested answer in the Answer view or move conversations to another supervisor. A Codex or OpenCode supervisor gets its tools from the work plan plugin, which needs Python 3.7 or later on the machine where the agent runs.
 
 When VS Code windows carry out requests, a supervisor can open a new conversation only in the VS Code window that shows the supervisor, and only if that window's first folder is the folder requested. In that case Agent Tower carries out requests only while the supervisor is open in a VS Code window; for requests that the background process carries out, see [Supervisors in the background](#supervisors-in-the-background).
 

@@ -420,7 +420,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.openSessionsInActiveGroup` | `false` | Opens a conversation you pick in a list in the editor group you are in: [Open a conversation](#open-a-conversation) |
 | `agentTower.chat.scrollToBottomOnSend` | `true` | Scrolls the chat page to its end when you send a message. Off, the page stays where you are reading |
 | `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | The words the working line starts with, one for each turn. `append` adds yours to the built-in "Working" (in a Claude Code conversation, to Claude Code's own words), `replace` shows only yours. With none listed, a Claude Code conversation uses `spinnerVerbs` from Claude Code's user settings |
-| `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. A turn that a scheduled prompt or another conversation's message started, or that answered with only a quiet reply (a dash or `[[quiet]]`, which the page hides), finishes without one. The note button in the toolbar sets it |
+| `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. A turn that a scheduled prompt or another conversation's message started, or whose reply after its last tool call is only a quiet reply (a dash or `[[quiet]]`, which the page hides), finishes without one. The note button in the toolbar sets it |
 | `agentTower.chat.chimeButton` | `true` | Shows the note button in the same places as the information button. The two note buttons turn the same chimes on and off by changing `agentTower.chat.chime` |
 | `agentTower.chat.reopenDroppedTabs` | `true` | Reopens the chat tabs VS Code did not restore when the window opened again, as [Open a conversation](#open-a-conversation) describes, and says in the status bar how many. Off, they stay closed |
 | `agentTower.chat.promptSuggestions` | `true` | In a Claude Code conversation, the message Claude Code expects you to send next shows in the empty message box after it replies; Tab takes it. Suggestions add a little to your usage, and Claude Code makes none with some providers |
@@ -430,7 +430,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |
 | `agentTower.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
 | `agentTower.chat.replyImages` | `true` | Draws the images a reply gives by an absolute path, a `file://` address or a `data:` URL, and tells the agent how to give one. Off, an image shows as its text and path |
-| `agentTower.chat.supervisorBadgeLanguage` | `auto` | The language of the words that say who a message came from (`Relayed by` under a message a supervisor passed on for you, and what a sender is beside its name): VS Code's display language, `chinese` or `english` |
+| `agentTower.chat.supervisorBadgeLanguage` | `auto` | The language of the words that say who a message came from (`Relayed by` under a message a supervisor passed on for you, and what a sender is beside its name), and of the notice shown when a supervisor changes a conversation's model: VS Code's display language, `chinese` or `english` |
 | `agentTower.chat.opencode.path` | empty | The `opencode` program. Empty, Agent Tower looks on PATH and in the folders OpenCode's installers use |
 | `agentTower.chat.opencode.askPermissions` | `true` | Asks before OpenCode edits files, runs commands, fetches web pages, or reads or writes files outside the project, in place of your OpenCode configuration's permission rules for those actions |
 | `agentTower.chat.opencode.environment` | `{}` | Environment variables for OpenCode. A change restarts it once no conversation is running a turn |
@@ -497,8 +497,8 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Test OpenCode Connection** | Reports how many models OpenCode lists, and how many of them are on Amazon Bedrock |
 | **Download OpenCode 2.4.1** | Downloads OpenCode 2.4.1 from OpenCode's GitHub releases |
 | **Set Amazon Bedrock API Key**, **Clear Amazon Bedrock API Key** | Stores a Bedrock API key for OpenCode in VS Code's secret storage, or removes it |
-| **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans of OpenCode and Claude Code conversations; on Linux and macOS, where python.org has no such build, says to install Python 3 |
-| **Look for Python Again for Work Plans** | Looks again for the Python that the work plans of OpenCode and Claude Code conversations run on, after you install one |
+| **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans of OpenCode, Claude Code and Codex conversations; on Linux and macOS, where python.org has no such build, says to install Python 3 |
+| **Look for Python Again for Work Plans** | Looks again for the Python that the work plans of OpenCode, Claude Code and Codex conversations run on, after you install one |
 | **Show MCP Servers** | Shows the output of `opencode mcp list`, or, when the chat tab in front is a Codex conversation, Codex's MCP servers and their state |
 | **Show Logs** | Opens the **Agent Tower Chat** output channel, with what the conversation host and the agents' programs logged since it was last shown, their error output among it |
 | **Stop Background Conversations** | Stops the conversations running in the background, after asking: [Conversations in the background](#conversations-in-the-background) |

@@ -73,6 +73,18 @@ function planOf(engine, id) {
   } catch (_) { return ''; }
 }
 
+/* Whether conversation record `rec`'s plan asks the user a question since the user's last message
+   (chat/src/host/plan-asks.js asksAfter). */
+function planAsksOf(rec) {
+  const file = planOf(rec.engine, rec.id);
+  const since = Number(rec.conv && rec.conv.lastUserAt) || 0;
+  if (!file || !(since > 0)) return false;
+  try {
+    const plan = JSON.parse(require('fs').readFileSync(file, 'utf8'));
+    return require('../../chat/src/host/plan-asks').asksAfter(plan && plan.nodes, since);
+  } catch (_) { return false; }
+}
+
 /* Why a conversation does not take a message now: it waits for an approval, an answer or a review; '' when it takes
    one. In the words a window gives (chat/src/host/engine-source.js busyReason), which are Claude Code Plus's. */
 function waitingWhy(conv) {
@@ -204,7 +216,14 @@ function createModuleApi(inner) {
     const body = String(text || '');
     let message = false;
     try { message = require('../../chat/src/shared/message-line').isMessage(body); } catch (_) { message = false; }
-    if (message && codexDeliver.unstartedRecord(rec)) return { outcome: 'notReceived', reason: codexDeliver.NOT_OPEN };
+    if (message && codexDeliver.unstartedRecord(rec)) return { outcome: 'notReceived', reason: codexDeliver.UNSTARTED };
+    /* A read-only sub-agent takes nothing from elsewhere; its page shows no message box. */
+    let ro = '';
+    try { ro = typeof rec.conv.readOnly === 'function' ? String(rec.conv.readOnly() || '') : ''; } catch (_) { ro = ''; }
+    if (ro) return { outcome: 'notReceived', reason: 'its chat page shows no message box for it' };
+    /* A Codex conversation whose plan asks the user a question since the user's last message, with no turn running,
+       takes no message from another conversation (codex-deliver.js PLAN_ASKS). */
+    if (message && rec.engine === 'codex' && rec.conv.status !== 'working' && planAsksOf(rec)) return { outcome: 'notReceived', reason: codexDeliver.PLAN_ASKS, waiting: true };
     /* Nor another conversation's message while a question its plan put to the user since the user's last message
        waits, as in a window (chat/src/host/engine-source.js deliver). */
     if (message) {

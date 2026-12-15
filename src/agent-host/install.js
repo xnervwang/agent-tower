@@ -34,11 +34,16 @@ const COPIED = Object.freeze([
   'chat/src/host/source-id.js',
   /* A record's history without the events that come while it is read (host.js makeRecord). */
   'chat/src/host/history-from.js',
+  /* Whose turn a record's events show (host.js makeRecord), and the chat page's reading of a message it uses. */
+  'chat/src/host/turn-owner.js',
+  'chat/src/ui/view-model.js',
   /* The host's modules (modules.js): the supervisors and the messages between conversations. */
   'src/supervisors',
   'src/source-ids.js',
   'src/sources.js',
   'src/title-marks.js',
+  /* Whether the work plan runs in Codex, for the Codex source's 'supervise' (checks.js). */
+  'src/codex-plan-on.js',
   'src/envelope.js',
   'src/process-lines.js',
   'src/wait-reason.js',
@@ -79,10 +84,9 @@ const COPIED = Object.freeze([
   'chat/src/host/agent-map.js',
   'chat/src/host/plan-asks.js',
   'chat/src/host/detached.js',
-  /* The latest reply file beside each plan, which the host writes too (host-replies.js), and what it reads messages
-     with. */
+  /* The latest reply file beside each plan, which the host writes too (host-replies.js); it reads messages with
+     chat/src/ui/view-model.js, listed above. */
   'chat/src/host/reply-file.js',
-  'chat/src/ui/view-model.js',
   /* Agent Tower's side of the work plan in Claude Code, whose injections.js (the work plan's share of a conversation's
      context) the host loads beside the Claude engine. */
   'chat/src/claude-workplan',

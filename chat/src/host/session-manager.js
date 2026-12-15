@@ -19,8 +19,8 @@
  * turnStart, as Codex sends it, counts in that turn. A turn whose reply after its last tool call is quiet only (a dash or
  * [[quiet]]) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
  */
-const { supervisorOf, senderOf, taskNoticeOf, isQuietReply } = require('../ui/view-model');
-const { isNotice } = require('../notices');
+const { supervisorOf, senderOf, isQuietReply } = require('../ui/view-model');
+const { createTurnOwner } = require('./turn-owner');
 const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
@@ -35,8 +35,6 @@ const MAX_OVER = 200;
 const MAX_TEXT = 4000;
 /* The most of a background command's command line kept, as the engine gives it. */
 const MAX_COMMAND = 2000;
-/* The message a Codex wake-up sends (src/engines/codex/wakeup.js): its timer's, not the user's. */
-const WAKEUP_HEAD = '[Wake-up set in this conversation:';
 
 const validId = (id) => typeof id === 'string' && SESSION_ID.test(id);
 const text = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -229,7 +227,7 @@ function createSessionManager(deps) {
        no turn running and no process kept for it. */
     if (e.state === 'waiting') {
       out.waitingFor = e.waitingKind === 'question' ? (e.afterTurn ? { kind: 'question', afterTurn: true } : { kind: 'question' })
-        : e.waitingKind !== 'permission' && WAIT_KINDS.includes(e.waitingKind) ? { kind: e.waitingKind } : { kind: 'permission', tool: e.waitingTool || '' };
+        : e.waitingKind !== 'permission' && WAIT_KINDS.includes(e.waitingKind) ? { kind: e.waitingKind } : e.waitingTool ? { kind: 'permission', tool: e.waitingTool } : { kind: 'permission' };
     }
     /* setHeld marks that the page's box holds a message another conversation sent. While no turn runs, that message
        is what the conversation waits on. */
@@ -277,25 +275,19 @@ function createSessionManager(deps) {
       case 'turnStart':
         endWaitAfterTurn(e);
         e.state = 'working'; e.lastActiveAt = at; e.reply = ''; e.loud = false;
-        if (e.early) e.early = false; else { e.turnUser = false; e.turnPeer = false; }
+        e.owner.event(ev);
         break;
       case 'userMessage': {
-        if (ev.synthetic === true) {
-          /* A turn a scheduled prompt, an outside event, another conversation or a subagent of this one began is not the user's. */
-          if (['scheduled', 'peer', 'event', 'subagent-report', 'subagent-message'].includes(ev.origin)) e.turnPeer = true;
-          return;
-        }
+        if (ev.synthetic === true) { e.owner.event(ev); return; }
         endWaitAfterTurn(e);
-        /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
-        if (e.state === 'stopped' && !e.early) { e.early = true; e.turnUser = false; e.turnPeer = false; }
+        /* Whose message it is (turn-owner.js); a message that comes before its turn starts, as Codex sends it, belongs
+           to the turn that starts next. */
+        const owner = e.owner.event(ev, { stopped: e.state === 'stopped' });
         /* Claude Code's word to the model that a background task ended: the turn it starts stays the user's. */
-        if (taskNoticeOf(ev.text)) { e.lastActiveAt = at; break; }
+        if (owner === 'task') { e.lastActiveAt = at; break; }
         const peer = senderOf(ev.text);
-        /* A wake-up's message is its timer's: the turn it starts is nobody's, as one a notice starts (Codex Plus). */
-        const woke = typeof ev.text === 'string' && ev.text.startsWith(WAKEUP_HEAD);
-        const notice = !peer && (woke || (!supervisorOf(ev.text) && isNotice(ev.text)));
-        if (peer || notice) e.turnPeer = true;
-        else { e.lastUserAt = at; e.turnUser = true; }
+        const notice = owner === 'other' && !peer;
+        if (owner === 'user') e.lastUserAt = at;
         e.lastActiveAt = at;
         if (!e.title && !notice && typeof ev.text === 'string') {
           /* The title skips the first line of a supervisor's message, which names the supervisor, and of a message
@@ -306,18 +298,22 @@ function createSessionManager(deps) {
         }
         break;
       }
-      /* A request that carries a plan (Claude Code's ExitPlanMode) waits for the plan's review. */
+      /* A request that carries a plan (Claude Code's ExitPlanMode) waits for the plan's review; one that asks the user to
+         open a page (an MCP server's url request, `request.url`) waits for a choice, as Codex Plus reports it. */
       case 'permission': {
-        const kind = ev.request && typeof ev.request.plan === 'string' ? 'plan' : 'permission';
-        e.asking.set(ev.requestId, { tool: (ev.request && ev.request.tool) || '', kind });
-        e.state = 'waiting'; e.waitingTool = (ev.request && ev.request.tool) || ''; e.waitingKind = kind; break;
+        const r = ev.request || {};
+        const kind = typeof r.plan === 'string' ? 'plan' : typeof r.url === 'string' && r.url ? 'choice' : 'permission';
+        const tool = kind === 'choice' ? '' : r.tool || '';
+        e.asking.set(ev.requestId, { tool, kind });
+        e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = kind; break;
       }
       /* A question the agent answers by itself when nobody does (`blocking` false) leaves the conversation working; one
-         that asks to approve a tool's call (`approval`) waits as a permission request for that tool. */
+         that asks to approve a tool's call (`approval`) waits as a permission request for that tool, named only when the
+         agent names it. */
       case 'question': {
         if (ev.settled || ev.blocking === false) break;
         const approval = ev.approval && typeof ev.approval === 'object';
-        const tool = approval ? String(ev.approval.tool || 'mcp') : 'question';
+        const tool = approval ? String(ev.approval.tool || '') : 'question';
         e.asking.set(ev.requestId, { tool, kind: approval ? 'permission' : 'question' });
         e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = approval ? 'permission' : 'question'; break;
       }
@@ -329,7 +325,7 @@ function createSessionManager(deps) {
         e.state = 'waiting'; e.waitingTool = ''; e.waitingKind = 'choice'; break;
       /* The user answered a question card: the turn is the user's too, as Claude Code Plus counts it. */
       case 'questionSettled':
-        if (ev.action === 'accept' && e.asking.has(ev.requestId)) e.turnUser = true;
+        if (ev.action === 'accept' && e.asking.has(ev.requestId)) e.owner.answered();
         e.asking.delete(ev.requestId);
         stillAsking(e);
         break;
@@ -340,10 +336,11 @@ function createSessionManager(deps) {
         break;
       case 'turnEnd':
         e.asking.clear(); e.waitingTool = ''; e.waitingKind = '';
-        e.state = 'stopped'; e.lastActiveAt = at; e.early = false; e.afterTurn = false;
+        e.state = 'stopped'; e.lastActiveAt = at; e.afterTurn = false;
+        e.owner.event(ev);
         /* A question the reply left and nobody has answered: the conversation waits for it with no turn running. */
         if (ev.waitingFor === 'question') { e.state = 'waiting'; e.waitingKind = 'question'; e.waitingTool = 'question'; e.afterTurn = true; }
-        e.lastTurnByUser = !(e.turnPeer && !e.turnUser);
+        e.lastTurnByUser = e.owner.byUser();
         if (ev.reason !== 'aborted' && !(e.reply && !e.loud && isQuietReply(e.reply))) { e.lastReplyAt = at; e.unseen = !looking(e.id); }
         break;
       case 'title':
@@ -427,7 +424,8 @@ function createSessionManager(deps) {
         return;
       default:
         e.lastActiveAt = now();
-        /* The turn's reply, for the quiet check at its end. */
+        /* The turn's reply after its last tool call, for the quiet check at its end: a supervisor that reads a
+           conversation and then answers with a dash has nothing for the user to read either. */
         if (ev.type === 'text') {
           e.reply = `${e.reply || ''}${typeof ev.delta === 'string' ? ev.delta : ''}`;
           if (e.reply.length > QUIET_MAX) { e.reply = ''; e.loud = true; }
@@ -459,7 +457,7 @@ function createSessionManager(deps) {
         title: typeof info.title === 'string' ? info.title : '',
         lastUserAt: num(info.lastUserAt), lastReplyAt: num(info.lastReplyAt),
         lastActiveAt: num(info.lastActiveAt) || num(info.createdAt) || now(),
-        lastTurnByUser: true, turnUser: false, turnPeer: false, early: false, reply: '', loud: false,
+        lastTurnByUser: true, owner: createTurnOwner(), reply: '', loud: false,
         afterTurn: false,
         unsub: () => {},
       };
