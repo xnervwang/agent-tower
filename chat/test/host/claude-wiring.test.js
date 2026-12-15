@@ -31,3 +31,9 @@ test("the window's wrapper passes on the plan, spend tags, output styles and Rep
   const bare = withModelChoice({ on: () => () => {} }, { needsChoice: false, choose: async () => null, tell: () => {} });
   assert.deepEqual(names.filter((n) => typeof bare[n] === 'function'), [], 'and leaves out those a conversation does not have');
 });
+
+test("after signing in or out, Claude Code's engine reads its account again, then Account & usage", () => {
+  assert.match(INDEX, /if \(e && typeof e\.accountChanged === 'function'\) Promise\.resolve\(\)\.then\(\(\) => e\.accountChanged\(\)\)/);
+  assert.match(INDEX, /createSignIn\(\{ vscode, engines: \(\) => backend\.engines\(\), log, onClosed: \(engineId\) => \{ if \(engineId === 'claude'\) claudeAccountChanged\(\); \} \}\)/);
+  assert.match(INDEX, /accountChanged: \(\) => claudeAccountChanged\(\) \}\);/);
+});

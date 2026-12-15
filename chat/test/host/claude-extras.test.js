@@ -87,7 +87,7 @@ test('when the page loads it gets the totals, the cache\'s record and the auto m
   assert.deepEqual(s.posted('claudeChanges').map(({ now, ...m }) => m), [{ type: 'claudeChanges', count: 2, added: 2, removed: 1 }]);
   assert.deepEqual(s.posted('claudeCache').map(({ now, ...m }) => m), [{ type: 'claudeCache', record: s.conversation.promptCache(), opened: true }]);
   assert.deepEqual(s.posted('claudeAuto').map(({ now, ...m }) => m), [{ type: 'claudeAuto', auto: s.conversation.auto, mode: 'default' }]);
-  assert.deepEqual(s.engine.calls, [['setUserDialogs', ['auto_mode_server_fallback', 'refusal_fallback_prompt', 'mcp_form']]]);
+  assert.deepEqual(s.engine.calls, [['setUserDialogs', ['auto_mode_server_fallback']]]);
   s.extras.dispose();
 });
 
@@ -250,7 +250,7 @@ test('the window tells the engine its dialog kinds once it is there', async () =
   const kinds = [];
   e = { setUserDialogs: async (k) => { kinds.push(k); } };
   await new Promise((r) => setTimeout(r, 30));
-  assert.deepEqual(kinds, [['auto_mode_server_fallback', 'refusal_fallback_prompt', 'mcp_form']]);
+  assert.deepEqual(kinds, [['auto_mode_server_fallback']]);
   d.dispose();
 });
 

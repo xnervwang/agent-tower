@@ -163,7 +163,7 @@ test('/feedback and /bug are offered only while Claude Code offers Report a prob
     { name: 'feedback', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, aliases: ['bug'], args: true });
   assert.equal(t.x.runs('bug'), true);
   t.x.run('bug', '  the diff is empty ');
-  assert.deepEqual(t.of('claudeOpenDialog').pop(), { type: 'claudeOpenDialog', kind: 'feedback', text: 'the diff is empty', feedback: box });
+  assert.deepEqual(t.of('claudeOpenDialog').pop(), { type: 'claudeOpenDialog', kind: 'feedback', report: 'the diff is empty', feedback: box });
   const off = extras({ conv: { feedback: () => ({ offered: false }), submitFeedback: async () => ({}) } });
   assert.equal(off.x.runs('feedback'), false, '/feedback goes to the program');
   assert.equal(extras({ conv: { feedback: () => box } }).x.runs('feedback'), false, 'nor without the engine\'s call');
@@ -180,11 +180,11 @@ test('a report goes to the engine; one saved here says where with Show folder, w
   assert.deepEqual(t.vscode.rec.infos, [['Report saved.', 'Show folder']]);
   assert.deepEqual(calls, [['submit', 'slow'], ['folder', '/h/.claude/feedback-bundles/f1.zip']]);
   const shown = t.vscode.rec.commands.find((c) => c[0] === 'revealFileInOS');
-  assert.equal(shown && shown[1].fsPath, '/h/.claude/feedback-bundles/f1.zip');
+  assert.equal(shown && shown[1].fsPath, '/h/.claude/feedback-bundles');
   const failed = extras({ conv: { feedback: () => ({ offered: true }), submitFeedback: async () => ({ error: 'your organization does not accept feedback' }) } });
   failed.x.onMessage({ type: 'claudeOp', seq: 1, kind: 'feedbackSubmit', text: 'x' });
   await settle();
-  assert.deepEqual(failed.of('claudeOpDone').pop().data, { error: 'your organization does not accept feedback' });
+  assert.deepEqual([failed.of('claudeOpDone').pop().ok, failed.of('claudeOpDone').pop().error.message], [false, 'your organization does not accept feedback']);
   assert.deepEqual(failed.vscode.rec.errors, ['your organization does not accept feedback']);
 });
 

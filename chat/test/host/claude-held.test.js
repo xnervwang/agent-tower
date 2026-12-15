@@ -6,8 +6,8 @@
 /*
  * The host's side of the program's cards a Claude Code page draws (src/host/claude-extras.js): the messages from other
  * sessions it holds for review, their answers with the confirmations of the two "always" ones, "always deliver" and its
- * Turn off, Claude Code's user settings file opened; a card answered with no choice or with an MCP form's content; the
- * Status dialog's MCP servers turned on, off and connected again; and the engine told that pages draw and show them.
+ * Turn off, Claude Code's user settings file opened; a card answered with no choice or with an MCP form's content; and
+ * the Status dialog's MCP servers turned on, off and connected again.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -66,12 +66,12 @@ function setup(over = {}) {
   return { vscode, c, engine, extras, posted, of };
 }
 
-test('a page that loads gets the held messages it can deliver and what of always deliver is on, and the engine hears that pages show them', async () => {
+test('a page that loads gets the held messages and what of always deliver is on', async () => {
   const s = setup();
   s.extras.onMessage({ type: 'claudeReady' });
   await settle();
-  assert.deepEqual(s.of('claudeHeld'), [{ type: 'claudeHeld', cards: [CARD], always: { scope: 'mine', paused: false } }]);
-  assert.deepEqual(s.engine.calls, [['setUserDialogs', ['auto_mode_server_fallback', 'refusal_fallback_prompt', 'mcp_form']], ['showHeldMessages', true]]);
+  assert.deepEqual([s.of('claudeHeldMessages'), s.of('claudeAlwaysDeliver')],
+    [[{ type: 'claudeHeldMessages', cards: s.c.cards }], [{ type: 'claudeAlwaysDeliver', scope: 'mine', paused: false }]]);
   s.extras.dispose();
 });
 
@@ -80,56 +80,61 @@ test('a held message and a change of always deliver go to the page as they come'
   s.extras.onEvent({ ...CARD, state: 'released' });
   s.extras.onEvent({ type: 'alwaysDeliver', scope: '' });
   s.extras.onEvent({ type: 'alwaysDeliver', scope: 'any', paused: true });
-  assert.deepEqual(s.posted, [{ type: 'claudeHeld', event: { ...CARD, state: 'released' } }, { type: 'claudeAlways', always: null }, { type: 'claudeAlways', always: { scope: 'any', paused: true } }]);
+  const { type, ...held } = CARD;
+  assert.deepEqual(s.posted, [{ type: 'claudeHeld', held: { ...held, state: 'released' } }, { type: 'claudeAlwaysDeliver', scope: '' }, { type: 'claudeAlwaysDeliver', scope: 'any', paused: true }]);
   s.extras.dispose();
 });
 
-test('Deliver and Deny go to the conversation and come back with the result; an unknown answer goes nowhere', async () => {
+test('Deliver and Deny go to the conversation and come back under their number with the result', async () => {
   const s = setup();
-  s.extras.onMessage({ type: 'claudeAnswerHeld', holdId: 'h1', choice: 'deliver' });
-  s.extras.onMessage({ type: 'claudeAnswerHeld', holdId: 'h1', choice: 'later' });
+  s.extras.onMessage({ type: 'claudeAnswerHeld', seq: 1, holdId: 'h1', choice: 'deliver' });
   await settle();
-  assert.deepEqual(s.c.calls, [['answerHeldMessage', 'h1', 'deliver', undefined]]);
-  assert.deepEqual(s.of('claudeHeldDone'), [{ type: 'claudeHeldDone', holdId: 'h1', result: 'answered' }]);
+  assert.deepEqual(s.c.calls, [['answerHeldMessage', 'h1', 'deliver', {}]]);
+  assert.deepEqual(s.of('claudeAnswerHeldDone'), [{ type: 'claudeAnswerHeldDone', seq: 1, ok: true, data: { result: 'answered', line: '' } }]);
   assert.deepEqual(s.vscode.rec.modals, []);
   s.extras.dispose();
 });
 
 test('an always answer asks each confirmation in a modal, and only once all are accepted delivers with the holds it covers', async () => {
   const s = setup({ picks: ['Turn on and deliver', 'Save and deliver'] });
-  s.extras.onMessage({ type: 'claudeAnswerHeld', holdId: 'h1', choice: 'always-on-computer' });
+  s.extras.onMessage({ type: 'claudeAnswerHeld', seq: 2, holdId: 'h1', choice: 'always-on-computer' });
   await settle();
   assert.deepEqual(s.vscode.rec.modals.map((m) => [m.title, m.opts.modal, m.buttons]), [
     ['Always deliver in this session?', true, ['Go back', 'Turn on and deliver']], ['Save this choice for every session?', true, ['Go back', 'Save and deliver']]]);
   assert.equal(s.vscode.rec.modals[0].opts.detail, 'Turning this on delivers 2 held messages now.');
-  assert.deepEqual(s.c.calls.map((c) => c[3]), [undefined, { confirmed: ['h1', 'h2'] }]);
-  assert.deepEqual(s.of('claudeHeldDone'), [{ type: 'claudeHeldDone', holdId: 'h1', result: 'answered' }]);
+  assert.deepEqual(s.c.calls.map((c) => c[3]), [{}, { confirmed: ['h1', 'h2'] }]);
+  assert.deepEqual(s.of('claudeAnswerHeldDone').map((m) => [m.seq, m.ok, m.data.result]), [[2, true, 'answered']]);
   const back = setup({ picks: ['Go back'] });
-  back.extras.onMessage({ type: 'claudeAnswerHeld', holdId: 'h1', choice: 'always-in-session' });
+  back.extras.onMessage({ type: 'claudeAnswerHeld', seq: 3, holdId: 'h1', choice: 'always-in-session' });
   await settle();
-  assert.deepEqual([back.c.calls.length, back.of('claudeHeldDone')], [1, [{ type: 'claudeHeldDone', holdId: 'h1', result: 'went-back' }]], 'going back delivers nothing');
+  assert.deepEqual([back.c.calls.length, back.of('claudeAnswerHeldDone').map((m) => m.data)], [1, [{ result: 'went-back' }]], 'going back delivers nothing');
+  const given = setup();
+  given.extras.onMessage({ type: 'claudeAnswerHeld', seq: 4, holdId: 'h1', choice: 'always-in-session', confirmed: ['h1'] });
+  await settle();
+  assert.deepEqual([given.vscode.rec.modals, given.c.calls.map((c) => c[3])], [[], [{ confirmed: ['h1'] }]], 'a page that confirmed them itself is not asked again');
   s.extras.dispose();
   back.extras.dispose();
+  given.extras.dispose();
 });
 
 test('an answer that fails says so to the page', async () => {
   const s = setup();
   s.c.answerHeldMessage = async () => { throw new Error('gone'); };
-  s.extras.onMessage({ type: 'claudeAnswerHeld', holdId: 'h1', choice: 'drop' });
+  s.extras.onMessage({ type: 'claudeAnswerHeld', seq: 5, holdId: 'h1', choice: 'drop' });
   await settle();
-  assert.deepEqual(s.of('claudeHeldDone'), [{ type: 'claudeHeldDone', holdId: 'h1', failed: true }]);
+  assert.deepEqual(s.of('claudeAnswerHeldDone').map((m) => [m.seq, m.ok, m.error.message]), [[5, false, 'gone']]);
   s.extras.dispose();
 });
 
 test('Turn off stops always deliver, and says so when it could not', async () => {
   const s = setup();
-  s.extras.onMessage({ type: 'claudeStopAlwaysDeliver' });
+  s.extras.onMessage({ type: 'claudeStopAlwaysDeliver', seq: 6 });
   await settle();
-  assert.deepEqual([s.c.calls, s.of('claudeAlways')], [[['stopAlwaysDeliver']], [{ type: 'claudeAlways', always: null }]]);
+  assert.deepEqual([s.c.calls, s.of('claudeStopAlwaysDeliverDone').map((m) => [m.seq, m.ok])], [[['stopAlwaysDeliver']], [[6, true]]]);
   const f = setup({ stopFails: true });
-  f.extras.onMessage({ type: 'claudeStopAlwaysDeliver' });
+  f.extras.onMessage({ type: 'claudeStopAlwaysDeliver', seq: 7 });
   await settle();
-  assert.deepEqual(f.of('claudeAlways'), [{ type: 'claudeAlways', always: { scope: 'mine', paused: false }, failed: true }]);
+  assert.deepEqual(f.of('claudeStopAlwaysDeliverDone').map((m) => [m.seq, m.ok]), [[7, false]]);
   s.extras.dispose();
   f.extras.dispose();
 });
@@ -154,7 +159,7 @@ test("a card is closed with no choice and an MCP form is sent with its content",
   s.extras.onMessage({ type: 'claudeRespondDialog', requestId: 'd1', choice: '' });
   s.extras.onMessage({ type: 'claudeRespondDialog', requestId: 'd2', choice: 'accept', content: { name: 'x', n: 2 } });
   await settle();
-  assert.deepEqual(s.c.calls, [['respondDialog', 'd1', ''], ['respondDialog', 'd2', 'accept', { name: 'x', n: 2 }]]);
+  assert.deepEqual(s.c.calls, [['respondDialog', 'd1', '', undefined], ['respondDialog', 'd2', 'accept', { name: 'x', n: 2 }]]);
   s.extras.dispose();
 });
 
@@ -173,12 +178,4 @@ test("the Status dialog turns an MCP server on or off and connects it again, whe
   await settle();
   assert.equal(s.of('claudeDialog')[1].data.mcpActions, undefined, 'none without the calls');
   s.extras.dispose();
-});
-
-test('the window tells the engine at start that its pages show held messages', async () => {
-  const calls = [];
-  const d = X.announceDialogs({ engine: () => ({ setUserDialogs: async (k) => calls.push(['kinds', k]), showHeldMessages: async (on) => calls.push(['held', on]) }) });
-  await settle();
-  assert.deepEqual(calls, [['kinds', ['auto_mode_server_fallback', 'refusal_fallback_prompt', 'mcp_form']], ['held', true]]);
-  d.dispose();
 });

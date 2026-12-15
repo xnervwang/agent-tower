@@ -38,18 +38,18 @@ test('the choices listed: those only Shift+Tab reaches only when it did', () => 
   assert.deepEqual(CE.bypassSwitchChoices({ choices: [{ id: 'x' }, { label: 'y' }] }, true), [], 'a choice needs an id and words');
 });
 
-test('the answer goes to the conversation, and its failure is said on the page', async () => {
+test('the answer goes to the conversation and comes back under its number, a failure with why', async () => {
   const calls = [];
   const posted = [];
   const conv = { engine: 'claude', id: 'c1', readSessionChanges: async () => ({ files: [] }),
     answerBypassSwitch: async (id) => { calls.push(id); if (id === 'bogus') throw new Error('Not an answer to Switch to bypass permissions?: bogus'); return { outcome: 'applied', line: 'Switched to bypass permissions for 7 days' }; } };
   const x = X.createClaudeExtras({ vscode: createFakeVscode(), conversation: conv, post: (m) => posted.push(m) });
-  assert.equal(x.onMessage({ type: 'claudeBypassSwitch', answer: 'bypass_now' }), true);
-  x.onMessage({ type: 'claudeBypassSwitch', answer: 'bogus' });
-  x.onMessage({ type: 'claudeBypassSwitch', answer: 7 });
+  assert.equal(x.onMessage({ type: 'claudeBypassSwitch', seq: 1, answer: 'bypass_now' }), true);
+  x.onMessage({ type: 'claudeBypassSwitch', seq: 2, answer: 'bogus' });
   await settle();
   assert.deepEqual(calls, ['bypass_now', 'bogus']);
-  assert.deepEqual(posted.filter((m) => m.type === 'note').map((m) => m.text), ["Couldn't answer Switch to bypass permissions?: Not an answer to Switch to bypass permissions?: bogus"]);
+  assert.deepEqual(posted.filter((m) => m.type === 'claudeBypassSwitchDone').map((m) => [m.seq, m.ok, m.ok ? m.data.outcome : m.error.message]),
+    [[1, true, 'applied'], [2, false, 'Not an answer to Switch to bypass permissions?: bogus']]);
   x.dispose();
 });
 

@@ -138,7 +138,7 @@ test("a held message's card in Claude Code's panel's words", () => {
 
 test('the first held message shows over the message box until it is answered; going back keeps it, and a failure says so', () => {
   const p = page();
-  p.cl.onMessage({ type: 'claudeHeld', cards: [CARD, { ...CARD, holdId: 'h2', sender: 'session three' }], always: null });
+  p.cl.onMessage({ type: 'claudeHeldMessages', cards: [CARD, { ...CARD, holdId: 'h2', sender: 'session three' }] });
   const box = byClass(p.dock, 'cl-held');
   assert.ok(box, 'a card in the dock');
   assert.equal(p.dock.childNodes.indexOf(box) < p.dock.childNodes.indexOf(p.form), true, 'before the message box');
@@ -146,35 +146,42 @@ test('the first held message shows over the message box until it is answered; go
   assert.equal(byClass(box, 'cl-held-text').textContent, 'Run the tests.');
   const deliver = box.querySelectorAll('button').find((b) => b.dataset.choice === 'deliver');
   deliver.fire('click');
-  assert.deepEqual(p.posted.filter((m) => m.type === 'claudeAnswerHeld'), [{ type: 'claudeAnswerHeld', holdId: 'h1', choice: 'deliver' }]);
+  const asked = p.posted.filter((m) => m.type === 'claudeAnswerHeld');
+  assert.deepEqual(asked.map(({ seq, ...m }) => m), [{ type: 'claudeAnswerHeld', holdId: 'h1', choice: 'deliver' }]);
+  const seq = asked[0].seq;
   assert.equal(byClass(p.dock, 'cl-held').querySelectorAll('button').every((b) => b.disabled), true, 'its buttons wait for the answer');
-  p.cl.onMessage({ type: 'claudeHeldDone', holdId: 'h1', result: 'went-back' });
+  p.cl.onMessage({ type: 'claudeAnswerHeldDone', seq, ok: true, data: { result: 'went-back' } });
   assert.equal(byClass(p.dock, 'cl-held').querySelectorAll('button').some((b) => b.disabled), false, 'going back keeps the card');
-  p.cl.onMessage({ type: 'claudeHeldDone', holdId: 'h1', failed: true });
+  deliver.fire('click');
+  const again = p.posted.filter((m) => m.type === 'claudeAnswerHeld').pop().seq;
+  p.cl.onMessage({ type: 'claudeAnswerHeldDone', seq: again, ok: false, error: { message: 'gone', code: '' } });
   assert.ok(texts(p.dock, 'cl-held-note').includes("Couldn't send your answer. Try again."));
-  p.cl.onMessage({ type: 'claudeHeldDone', holdId: 'h1', result: 'answered' });
+  byClass(p.dock, 'cl-held').querySelectorAll('button').find((b) => b.dataset.choice === 'deliver').fire('click');
+  const last = p.posted.filter((m) => m.type === 'claudeAnswerHeld').pop().seq;
+  p.cl.onMessage({ type: 'claudeAnswerHeldDone', seq: last, ok: true, data: { result: 'answered', line: '' } });
   assert.equal(byClass(byClass(p.dock, 'cl-held'), 'cl-held-from').textContent, 'From session three [verified pid 4321]', 'then the next one');
-  p.cl.onMessage({ type: 'claudeHeld', event: { ...CARD, holdId: 'h2', state: 'released', canDeliver: false } });
+  p.cl.onMessage({ type: 'claudeHeld', held: { ...CARD, holdId: 'h2', state: 'released', canDeliver: false } });
   assert.equal(byClass(p.dock, 'cl-held'), null, 'and none once it was released');
 });
 
 test('Open user settings file asks the host to open it', () => {
   const p = page();
-  p.cl.onMessage({ type: 'claudeHeld', cards: [CARD], always: null });
+  p.cl.onMessage({ type: 'claudeHeldMessages', cards: [CARD] });
   byClass(p.dock, 'cl-held').querySelectorAll('a').find((a) => a.textContent === 'Open user settings file').fire('click');
   assert.deepEqual(p.posted.filter((m) => m.type === 'claudeOpenUserSettings'), [{ type: 'claudeOpenUserSettings' }]);
 });
 
 test('while always deliver is on a line over the message box says so, with Turn off', () => {
   const p = page();
-  p.cl.onMessage({ type: 'claudeHeld', cards: [], always: { scope: 'any', paused: false } });
+  p.cl.onMessage({ type: 'claudeAlwaysDeliver', scope: 'any', paused: false });
   const line = byClass(p.dock, 'cl-always');
   assert.equal(line.querySelectorAll('span')[0].textContent, 'Always deliver is on for this session, for messages from any sender.');
   line.querySelectorAll('a')[0].fire('click');
-  assert.deepEqual(p.posted.filter((m) => m.type === 'claudeStopAlwaysDeliver'), [{ type: 'claudeStopAlwaysDeliver' }]);
-  p.cl.onMessage({ type: 'claudeAlways', always: { scope: 'any', paused: false }, failed: true });
+  const stop = p.posted.filter((m) => m.type === 'claudeStopAlwaysDeliver');
+  assert.deepEqual(stop.map(({ seq, ...m }) => m), [{ type: 'claudeStopAlwaysDeliver' }]);
+  p.cl.onMessage({ type: 'claudeStopAlwaysDeliverDone', seq: stop[0].seq, ok: false, error: { message: 'not running', code: '' } });
   assert.match(byClass(p.dock, 'cl-always').querySelectorAll('span')[0].textContent, / Couldn't turn it off\. Try again\.$/);
-  p.cl.onMessage({ type: 'claudeAlways', always: null });
+  p.cl.onMessage({ type: 'claudeAlwaysDeliver', scope: '' });
   assert.equal(byClass(p.dock, 'cl-always'), null);
 });
 

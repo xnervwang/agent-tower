@@ -1526,7 +1526,15 @@ function start(context, log, gate, channel, core) {
      second, much less than signing in, so it is read while the terminal starts. */
   let credsAtStart = null;
   /* Sign In to Claude Code or Codex, optionally for the engine and channel a link names (src/host/sign-in.js). */
-  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log });
+  /* Claude Code's account read again after it signed in or out: the engine's (src/engines/claude/index.js
+     accountChanged), which the conversation host passes on, then Account & usage's parts. */
+  const claudeAccountChanged = () => {
+    let e = null;
+    try { e = backend.engine('claude'); } catch (_) { e = null; }
+    if (e && typeof e.accountChanged === 'function') Promise.resolve().then(() => e.accountChanged()).catch((err) => log(`Claude Code's account could not be read again: ${(err && err.message) || err}`));
+    if (engineSources && typeof engineSources.accountChanged === 'function') engineSources.accountChanged();
+  };
+  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => { if (engineId === 'claude') claudeAccountChanged(); } });
 
   const connectProvider = () => {
     logins.opened++;
@@ -2345,7 +2353,7 @@ function start(context, log, gate, channel, core) {
   const claudeAccount = require('./src/host/claude-account').createClaudeAccount({ vscode, log, engines: () => backend.engines(),
     openUsage: (id) => openClaudeUsage(id), showLogs: () => vscode.commands.executeCommand(`${brand.prefix}.showLogs`),
     front: () => { const e = frontId ? manager.get(frontId) : null; return e && e.conversation && e.conversation.engine === 'claude' ? frontId : ''; },
-    accountChanged: () => { if (engineSources && typeof engineSources.accountChanged === 'function') engineSources.accountChanged(); } });
+    accountChanged: () => claudeAccountChanged() });
   subs.push(...claudeAccount.register());
 
   /* `opencode mcp list` in an output channel of its own; servers are added and removed in OpenCode's configuration. For a

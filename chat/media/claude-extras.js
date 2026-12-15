@@ -18,9 +18,12 @@
  *
  * Messages in:  claudeChanges { count, added, removed }, claudeCache { record }, claudeAuto { auto, mode },
  *               claudeDialog { kind, seq, state: 'loading' | 'ready' | 'more', data, error, again },
- *               claudeOpDone { seq, kind, ok, data, error: { message, code, failure } }.
+ *               claudeOpDone { seq, kind, ok, data, error: { message, code, failure } }, claudeHeld { held },
+ *               claudeHeldMessages { cards }, claudeAlwaysDeliver { scope, paused }, claudeSignIn { needed, failed },
+ *               and claudeAnswerHeldDone, claudeStopAlwaysDeliverDone, claudeBypassSwitchDone { seq, ok, data, error }.
  * Messages out: claudeReady, claudeReview, claudeDialog { kind, seq, again? }, claudeAutoAnswer { choice },
- *               claudeBypassSwitch { answer } for "Switch to bypass permissions?",
+ *               claudeBypassSwitch { seq, answer } for "Switch to bypass permissions?", claudeAnswerHeld { seq, holdId,
+ *               choice }, claudeStopAlwaysDeliver { seq }, claudeOpenUserSettings, claudeSignIn,
  *               claudeRespondDialog { requestId, choice }, claudeOp { seq, kind, ... } (src/host/claude-extras.js),
  *               copy { text } for Copy error.
  */
@@ -1525,6 +1528,10 @@
     /* The held messages the user can deliver, by hold id in the order they came, and what of "always deliver" is on. */
     const held = new Map();
     let heldBox = null, heldShown = '', heldState = '';
+    /* The answers sent and not yet answered, by their number: the held message each is about, and the Turn off. */
+    let askSeq = 0;
+    const heldAsked = new Map();
+    let stopAsked = 0;
     let always = null, alwaysFailed = false, alwaysBox = null;
     const dockBefore = (box) => { if (deps.dock && deps.form) deps.dock.insertBefore(box, deps.form); };
     function noteHeld(ev) {
@@ -1560,7 +1567,9 @@
           if (heldState === 'sending') return;
           heldState = 'sending';
           paintHeld();
-          post({ type: 'claudeAnswerHeld', holdId: first.holdId, choice: b.choice });
+          const n = ++askSeq;
+          heldAsked.set(n, first.holdId);
+          post({ type: 'claudeAnswerHeld', seq: n, holdId: first.holdId, choice: b.choice });
         });
         actions.append(btn);
       }
@@ -1583,7 +1592,7 @@
       said.setAttribute('role', 'status');
       const off = el('a', 'cl-link', 'Turn off');
       off.href = '#';
-      off.addEventListener('click', (e) => { e.preventDefault(); alwaysFailed = false; post({ type: 'claudeStopAlwaysDeliver' }); });
+      off.addEventListener('click', (e) => { e.preventDefault(); alwaysFailed = false; stopAsked = ++askSeq; post({ type: 'claudeStopAlwaysDeliver', seq: stopAsked }); });
       box.append(said, document.createTextNode(' '), off);
       if (alwaysBox) alwaysBox.replaceWith(box); else dockBefore(box);
       alwaysBox = box;
@@ -1639,7 +1648,7 @@
         switchCover.remove();
         switchCover = null;
         document.removeEventListener('keydown', onKey, true);
-        post({ type: 'claudeBypassSwitch', answer: id });
+        post({ type: 'claudeBypassSwitch', seq: ++askSeq, answer: id });
         if (deps.input) deps.input.focus();
       }
       document.addEventListener('keydown', onKey, true);
@@ -1982,7 +1991,7 @@
       if (kind === 'feedback') {
         const info = m.feedback && typeof m.feedback === 'object' ? m.feedback : {};
         if (info.title) { titleEl.textContent = String(info.title); box.setAttribute('aria-label', String(info.title)); }
-        const typed = typeof m.text === 'string' ? m.text.trim() : '';
+        const typed = typeof m.report === 'string' ? m.report.trim() : typeof m.text === 'string' ? m.text.trim() : '';
         dialog.feedback = { info, text: typed || feedbackDraft, busy: false, error: '' };
         drawFeedback();
         return;
@@ -4159,7 +4168,8 @@
 
     /* The kinds the host opens that are the page's own boxes, not a dialog of this part's, by the hook that opens each. */
     const OPENERS = Object.freeze({ tasks: 'openTasks', model: 'openModels', context: 'openContext' });
-    const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone', 'claudeHeld', 'claudeHeldDone', 'claudeAlways', 'claudeSignIn']);
+    const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone', 'claudeHeld', 'claudeHeldMessages',
+      'claudeAlwaysDeliver', 'claudeAnswerHeldDone', 'claudeStopAlwaysDeliverDone', 'claudeBypassSwitchDone', 'claudeSignIn']);
     post({ type: 'claudeReady' });
     return {
       handles: (type) => TYPES.has(type),
@@ -4188,18 +4198,29 @@
         else if (m.type === 'claudeDialog') onDialogData(m);
         else if (m.type === 'claudeOpDone') changed(m);
         else if (m.type === 'claudeHeld') {
-          if (Array.isArray(m.cards)) { held.clear(); for (const c of m.cards) noteHeld(c); }
-          if (m.event) noteHeld(m.event);
-          if ('always' in m) { always = m.always && typeof m.always === 'object' ? m.always : null; paintAlways(); }
+          noteHeld(m.held);
           paintHeld();
-        } else if (m.type === 'claudeHeldDone') {
-          if (m.failed === true) heldState = 'failed';
-          else { heldState = ''; if (heldLeaves(m.result)) held.delete(String(m.holdId || '')); }
+        } else if (m.type === 'claudeHeldMessages') {
+          held.clear();
+          for (const c of Array.isArray(m.cards) ? m.cards : []) noteHeld(c);
           paintHeld();
-        } else if (m.type === 'claudeAlways') {
-          always = m.always && typeof m.always === 'object' ? m.always : null;
-          alwaysFailed = m.failed === true;
+        } else if (m.type === 'claudeAnswerHeldDone') {
+          const holdId = heldAsked.get(Number(m.seq));
+          if (holdId === undefined) return;
+          heldAsked.delete(Number(m.seq));
+          const result = m.ok === true && m.data && typeof m.data === 'object' ? m.data.result : '';
+          if (m.ok !== true) heldState = 'failed';
+          else { heldState = ''; if (heldLeaves(result)) held.delete(holdId); }
+          paintHeld();
+        } else if (m.type === 'claudeAlwaysDeliver') {
+          always = typeof m.scope === 'string' && m.scope ? { scope: m.scope, paused: m.paused === true } : null;
+          alwaysFailed = false;
           paintAlways();
+        } else if (m.type === 'claudeStopAlwaysDeliverDone') {
+          if (Number(m.seq) !== stopAsked) return;
+          if (m.ok !== true) { alwaysFailed = true; paintAlways(); }
+        } else if (m.type === 'claudeBypassSwitchDone') {
+          if (m.ok !== true && typeof deps.notice === 'function') deps.notice(`Couldn't answer Switch to bypass permissions?: ${String((m.error && m.error.message) || 'failed').split('\n')[0]}`);
         }
       },
       /* The permission mode changed: the offer may show or go. */

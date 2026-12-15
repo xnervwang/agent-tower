@@ -205,6 +205,24 @@ function problemsText(rows) {
   return out.join('\n');
 }
 
+/* The part of an `other` event (src/engines/contract.js) Claude Code's panel draws as its Editor problems line, for
+   problemRows() `rows`: { kind: 'ideDiagnostics', title, text, detail: { problems } }. */
+function problemsFound(rows) {
+  return { kind: 'ideDiagnostics', title: `Found ${rows.length} new problem${rows.length === 1 ? '' : 's'}`, text: problemsText(rows), detail: { problems: rows } };
+}
+
+/* The problems an additional context `text` gives in its <ide_diagnostics> block (problemsContext()), as problemRows()
+   gives them; [] for a text without one. A transcript keeps the context so, which its replay reads back. */
+function problemsOfContext(text) {
+  const m = /<ide_diagnostics>([\s\S]*?)<\/ide_diagnostics>/.exec(String(text || ''));
+  if (!m) return [];
+  let list = null;
+  try { list = JSON.parse(m[1]); } catch (_) { return []; }
+  return (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object' && typeof x.filePath === 'string' && typeof x.message === 'string')
+    .map((x) => ({ filePath: x.filePath, line: Number(x.line) || 0, column: Number(x.column) || 0, message: x.message,
+      code: typeof x.code === 'string' || typeof x.code === 'number' ? x.code : '', severity: String(x.severity || '') }));
+}
+
 /*
  * The editor tools of one engine. `askMs` is how long a call waits for a window; `log` hears what went wrong.
  * serverFor(conv) gives the MCP server for the program of one conversation ({ id, cwd }, read at each call).
@@ -267,10 +285,7 @@ function createEditorTools({ askMs = ASK_MS, baselineMs = BASELINE_MS, problemsM
       const fresh = newDiagnostics(base, got.diagnostics);
       if (!fresh.length) return CONTINUE;
       if (typeof found === 'function') {
-        const rows = problemRows(fresh, file);
-        try {
-          found({ kind: 'ideDiagnostics', title: `Found ${rows.length} new problem${rows.length === 1 ? '' : 's'}`, text: problemsText(rows), detail: { problems: rows } });
-        } catch (e) { log(`an edit's problems could not be shown: ${(e && e.message) || e}`); }
+        try { found(problemsFound(problemRows(fresh, file))); } catch (e) { log(`an edit's problems could not be shown: ${(e && e.message) || e}`); }
       }
       return { continue: true, hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: problemsContext(fresh, file) } };
     };
@@ -346,6 +361,6 @@ function createEditorTools({ askMs = ASK_MS, baselineMs = BASELINE_MS, problemsM
 }
 
 module.exports = {
-  createEditorTools, diagnosticsResult, executeResult, capContent, newDiagnostics, problemsContext, problemsText, TOOLS, SERVER, SEVERITIES,
+  createEditorTools, diagnosticsResult, executeResult, capContent, newDiagnostics, problemsContext, problemsText, problemsFound, problemsOfContext, TOOLS, SERVER, SEVERITIES,
   NO_ANSWER, NO_EXECUTE, ASK_MS, HOOKED,
 };
