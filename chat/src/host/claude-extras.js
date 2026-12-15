@@ -316,7 +316,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       const ask = (available) => e.listPlugins({ cwd: conv.cwd || '', channel: channelNow(), available, ...(available ? {} : { conversation: conv.id }) });
       let first;
       try { first = await ask(false); } catch (err) { answer({ state: 'ready', data: null, error: messageOf(err) }); return; }
-      answer({ state: 'ready', data: first, more: !(first && first.error) });
+      /* Which of a plugin's Update and Configure options the engine can do, which the dialog offers only then. */
+      const can = { update: typeof e.updatePlugin === 'function', options: typeof e.pluginOptions === 'function' && typeof e.savePluginOptions === 'function' };
+      answer({ state: 'ready', data: first && typeof first === 'object' && !Array.isArray(first) ? { ...first, can } : first, more: !(first && first.error) });
       if (first && first.error) return;
       try {
         const all = await ask(true);

@@ -534,6 +534,7 @@
       const statusText = state === 'enabled' ? (attention ? 'Enabled: a server needs attention' : noteLines.length ? 'Enabled: has a note' : 'Enabled') : STATUS_WORDS[state];
       return { id: p.id, name, enabled, scope: String(p.scope || ''), builtin: p.builtin === true,
         lock, lockText: lock ? PLUGIN_LOCKS[lock] : '', workPlan: p.workPlan === true, projectEnabled: p.projectEnabled === true, projectPath: String(p.projectPath || ''),
+        hasUserConfig: p.hasUserConfig === true,
         uninstallable: WRITE_SCOPES.includes(p.scope) && at > 0 && !NOT_UNINSTALLED.includes(p.id.slice(at + 1)) && !other,
         removable: WRITE_SCOPES.includes(p.scope) && at >= 0 && !NOT_UNINSTALLED.includes(p.id.slice(at + 1)),
         otherProject: other,
@@ -991,12 +992,154 @@
       hint: !canEdit && !locked && (hooks.length > 0 || policy.allDisabled === true) ? 'To add or modify hooks, edit settings.json directly or ask Claude.' : '' };
   }
 
+  /* ---------- /tags, as Claude Code's panel's "Choose a tag for this session" has it ---------- */
+
+  /* The most tags a session keeps, and the values a key shows before See all. */
+  const TAGS_MAX = 5;
+  const TAG_VALUES_SHOWN = 3;
+  const TAG_WORDS = Object.freeze({
+    loadFailed: 'Couldn’t load the tags.', someFailed: 'Some tags couldn’t be loaded.', setFailed: 'Couldn’t change the tags. Choose again.',
+    moreValues: 'There are more values. Search to find them.', moreMatches: 'There are more matches. Type more to narrow them down.',
+    full: `A session can have up to ${TAGS_MAX} tags. Clear one to add another.`,
+    none: 'Your organization’s tags don’t have any values yet. If you expected some, ask your admin.',
+  });
+  /* A tag key's name as the panel writes it: underscores as spaces and a capital first letter, unless another key of
+     `names` would read the same, when it keeps its own. */
+  function tagKeyName(name, names) {
+    const shown = (n) => { const t = String(n || '').replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+    const s = shown(name);
+    return (Array.isArray(names) ? names : []).some((o) => o !== name && shown(o) === s) ? String(name || '') : s;
+  }
+  /* The session's tags as set_spend_tags takes them: "<key id>:<value id>" each, sorted, joined by commas; '' for none. */
+  function tagWire(picks) {
+    return (Array.isArray(picks) ? picks : []).map((p) => `${p.key_id}:${p.value_id}`).sort().join(',');
+  }
+  /*
+   * What the Tags dialog shows of get_spend_tags' answer `d` ({ keys, picks, can_clear, refusal, some_failed }) and
+   * the page's state `s` ({ query, search: { query, answer } | null, searchFailed, picks: the ones being set or null,
+   * expanded: key ids shown whole, setFailed }): { refusal, picks, full, keys: [{ id, title, values: [{ id, value,
+   * picked }], see, clear, more }], line, empty, canClear, failed }, `line` the one line the dialog says, `failed` the
+   * words of a failure that offers Try again.
+   */
+  function tagsView(d, s) {
+    const a = d && typeof d === 'object' ? d : {};
+    const st = s || {};
+    const keysOf = (x) => (Array.isArray(x && x.keys) ? x.keys : []).filter((k) => k && typeof k.key_id === 'string');
+    const valuesOf = (k) => (Array.isArray(k.values) ? k.values : []).filter((v) => v && typeof v.value_id === 'string');
+    const picks = (Array.isArray(st.picks) ? st.picks : Array.isArray(a.picks) ? a.picks : []).filter((p) => p && typeof p.key_id === 'string');
+    const all = keysOf(a);
+    const names = [...all.map((k) => k.name), ...picks.map((p) => p.key_name)];
+    const full = picks.length >= TAGS_MAX;
+    const base = all.filter((k) => !full || picks.some((p) => p.key_id === k.key_id));
+    const q = String(st.query || '');
+    const searching = q !== '';
+    const answered = searching && st.search && st.search.answer ? st.search : null;
+    const shown = (answered ? [...keysOf(answered.answer), ...base.filter((k) => k.searchable === false).map((k) => ({ ...k, values: [] }))] : base)
+      .filter((k) => valuesOf(k).length > 0 || k.more_values === true || picks.some((p) => p.key_id === k.key_id));
+    const empty = shown.every((k) => valuesOf(k).length === 0 && k.more_values !== true);
+    const someFailed = (searching ? answered && answered.answer && answered.answer.some_failed : a.some_failed) === true;
+    const refusal = typeof a.refusal === 'string' && a.refusal ? a.refusal : '';
+    const failedNow = !!st.searchFailed || someFailed;
+    const failed = failedNow ? refusal || (empty ? TAG_WORDS.loadFailed : TAG_WORDS.someFailed) : '';
+    const pending = searching && (!answered || answered.query !== q) && !st.searchFailed;
+    const keys = shown.map((k) => {
+      const picked = picks.find((p) => p.key_id === k.key_id);
+      const values = valuesOf(k);
+      const whole = !!answered || (Array.isArray(st.expanded) && st.expanded.includes(k.key_id));
+      const list = whole ? values : values.filter((v, i) => i < TAG_VALUES_SHOWN || (picked && v.value_id === picked.value_id));
+      const truncated = list.length < values.length;
+      const title = tagKeyName(k.name, names);
+      return { id: k.key_id, title, values: list.map((v) => ({ id: v.value_id, value: String(v.value || ''), picked: !!picked && picked.value_id === v.value_id })),
+        see: truncated ? (k.more_values === true ? 'See more' : 'See all') : '', clear: picked && k.required !== true ? `Clear ${title}` : '',
+        more: k.more_values === true && !truncated ? (answered ? TAG_WORDS.moreMatches : TAG_WORDS.moreValues) : '' };
+    });
+    const nothing = searching ? `No tags match “${(answered && answered.query) || q}”.` : TAG_WORDS.none;
+    const line = st.setFailed ? TAG_WORDS.setFailed : failed ? '' : pending ? 'Searching…' : empty ? nothing : full ? TAG_WORDS.full : '';
+    return { refusal, picks, full, keys: empty ? [] : keys, line, empty, canClear: empty && a.can_clear === true, failed };
+  }
+
+  /* ---------- /output-style, as Claude Code's panel's Output styles menu and Build a custom style have them ---------- */
+
+  const STYLE_WORDS = Object.freeze({
+    steps: ['name', 'description', 'instructions', 'save'],
+    name: { label: 'Name', placeholder: 'Diagrams first', help: 'Shows in the Output styles menu and becomes the file name', empty: 'Enter a name',
+      taken: (n) => `${n} is already a style name. Choose another.`, characters: 'A name can\'t contain / \\ : * ? " < > | or ---' },
+    description: { label: 'Description', placeholder: 'Lead every explanation with a diagram', help: 'Optional. One line about what the style does', fence: 'A description can\'t contain ---' },
+    instructions: { label: 'Instructions', placeholder: 'When explaining code, architecture, or data flow, start with a diagram, then explain in prose.',
+      help: 'Added to Claude\'s system prompt whenever this style is active', empty: 'Enter the instructions', keep: 'Include the coding instructions',
+      keepHelp: 'Keeps the default coding instructions alongside your style. Turn off for styles that are not about writing code.' },
+    save: { label: 'Save to', project: ['Project', 'This project only'], user: ['User', 'All your projects'], switchNow: 'Switch to this style now',
+      exists: (f) => `A style file named ${f} already exists here.`, failed: (m) => `Couldn't save the style. ${m}`,
+      savedWithoutReload: 'Saved. The style will appear in the Output styles menu in new sessions.' },
+  });
+  /* Why `name` cannot name a new style, as the panel's form judges it: 'empty', 'characters', 'taken' (one of
+     `existing`, whatever its case), or ''. */
+  function newStyleProblem(name, existing) {
+    const n = String(name || '').trim();
+    if (!n) return 'empty';
+    if (/[\\/:*?"<>|]/.test(n) || /[\u0000-\u001f\u007f]/.test(n) || n.startsWith('.') || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(n) || n.includes('---')) return 'characters';
+    const low = n.toLowerCase();
+    return (Array.isArray(existing) ? existing : []).some((s) => String(s).toLowerCase() === low) ? 'taken' : '';
+  }
+  /* A style's name in the menu: "Default" for the built-in default, when no other style reads so. */
+  function styleShown(name, list) {
+    return name === 'default' && !(Array.isArray(list) ? list : []).some((o) => o !== name && String(o).toLowerCase() === 'default') ? 'Default' : bidiSafe(name);
+  }
+
+  /* ---------- Plugins: Update, Configure options, and turning off one the team turns on ---------- */
+
+  /* What the panel says after Update when nothing was installed: updatePlugin()'s answer `r` for plugin `name`. */
+  function updateNote(name, r) {
+    const x = r || {};
+    if (x.updateOutcome === 'skipped') {
+      if (x.skippedBecause === 'pinned') return `${name} was not updated because the plugins that use it limit which version it can have.`;
+      if (x.skippedBecause === 'version_unreadable') return `${name} was not updated because its marketplace's version file couldn't be used.`;
+      if (x.skippedBecause === 'claude_code_version') return `${name} was not updated because the marketplace's version needs another version of Claude Code.`;
+      return `${name} was not updated.`;
+    }
+    if (x.refreshFailed === true) return `${name} may already be at the latest version; the marketplace couldn't be checked.`;
+    if (x.tagListingFailed === true) return `${name} may already be at the latest version; its released versions couldn't be checked.`;
+    return `No newer version of ${name} was found.`;
+  }
+  /* The panel's question before turning off plugin `id`, which the team's .claude/settings.json turns on: Disable for
+     me (local) or for everyone (project). */
+  function teamDisableAsk(id) {
+    return { title: 'This plugin is turned on for your whole team.',
+      message: "It's turned on in .claude/settings.json, which your team shares, so turning it off there turns it off for everyone who uses this project.",
+      detail: [pluginName(id)], buttons: [{ label: 'Disable for me', scope: 'local', primary: true }, { label: 'Disable for everyone', scope: 'project', primary: false }] };
+  }
+  /* The fields of a plugin's options form, from `claude plugin configure --json` (`state`: { schema, configured,
+     unconfigured, inputs, choices }), as the panel's form has them: each key's label, its value now, whether it is
+     required, secret, a switch, its choices and its description, and whether its value is kept unless retyped. */
+  function optionFields(state) {
+    const s = state && typeof state === 'object' ? state : {};
+    const own = (o, k) => (o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+    const schema = s.schema && typeof s.schema === 'object' ? s.schema : {};
+    const configured = Array.isArray(s.configured) ? s.configured : [];
+    return Object.keys(schema).map((key) => {
+      const spec = own(schema, key) || {};
+      const choices = Array.isArray(own(s.choices, key)) ? own(s.choices, key).map(String) : null;
+      const value = own(s.inputs, key) == null ? '' : String(own(s.inputs, key));
+      const kept = configured.includes(key) && !choices && value === '';
+      const secret = spec.sensitive === true;
+      return { key, label: bidiSafe(spec.title || key), value, required: spec.required === true && !kept, secret, kept,
+        check: spec.type === 'boolean' && !secret && /^(true|false)$/.test(value), choices, description: bidiSafe(spec.description || ''),
+        unconfigured: Array.isArray(s.unconfigured) && s.unconfigured.includes(key) };
+    });
+  }
+
   const TITLES = Object.freeze({ status: 'Status', sandbox: 'Sandbox', skills: 'Skills', plugins: 'Plugins', rewind: 'Rewind to before\u2026',
-    hooks: 'Hooks', permissions: 'Permission rules', memory: 'Memory' });
+    hooks: 'Hooks', permissions: 'Permission rules', memory: 'Memory',
+    tags: 'Choose a tag for this session',
+    outputStyle: 'Output styles' });
   const LOADING = Object.freeze({ status: 'Loading status…', sandbox: 'Loading…', skills: 'Loading skills…', plugins: 'Loading plugins…',
-    hooks: 'Waiting for settings from Claude Code…', permissions: 'Loading permission rules…', memory: 'Loading…' });
+    hooks: 'Waiting for settings from Claude Code…', permissions: 'Loading permission rules…', memory: 'Loading…',
+    tags: 'Loading tags…',
+    outputStyle: 'Loading output styles…' });
   const FAILED = Object.freeze({ status: 'Couldn’t load status:', sandbox: 'Couldn’t load the sandbox settings:', skills: 'Couldn’t load the skills:', plugins: 'Your plugins and marketplaces couldn’t be loaded:',
-    hooks: 'Couldn’t load hooks from this session.', permissions: 'Couldn’t load permission rules from this session:', memory: '' });
+    hooks: 'Couldn’t load hooks from this session.', permissions: 'Couldn’t load permission rules from this session:', memory: '',
+    tags: TAG_WORDS.loadFailed,
+    outputStyle: 'Couldn’t load the output styles:' });
   const INSTALL_CAUTION = "Plugins can run code on your computer, with access to your files and shell. Make sure you trust a plugin before installing, updating, or using it. Anthropic does not control what MCP servers, files, or other software are included in plugins and cannot verify that they will work as intended or that they won't change.";
   const INSTALL_SCOPES = Object.freeze([
     { scope: 'user', label: 'Install for you', description: 'Available in all your projects' },
@@ -1206,6 +1349,11 @@
       if (m && m.start && memoryBack(m)) return true;
       const h = dialog.hooks;
       if (h && h.view !== 'list' && !h.busy) { h.view = 'list'; h.row = null; h.error = ''; h.box = null; return true; }
+      /* The custom style's form goes back a step, from its first to the list of styles. */
+      const st = dialog.styles;
+      if (st && st.view === 'build' && st.state !== 'saving') { st.problem = false; st.state = 'idle'; if (st.step > 0) st.step -= 1; else st.view = 'list'; return true; }
+      const po = dialog.plugins && dialog.plugins.options;
+      if (po && !po.saving) { dialog.plugins.options = null; return true; }
       return false;
     }
     function closeDialog() {
@@ -2497,6 +2645,123 @@
         paintDialog();
       });
     }
+    /* Update, as the panel's row menu has it: a plugin that changed asks to restart Claude; one that did not says why
+       under its row. */
+    function updatePlugin(row) {
+      const p = plug();
+      if (p.busy.size) return;
+      p.busy.set(row.id, 'Updating…');
+      p.rowNote = null;
+      paintDialog();
+      change('pluginUpdate', { id: row.id, ...(row.scope ? { scope: row.scope } : {}) }).then((r) => {
+        if (r && r.needsRestart) p.restart = true;
+        else p.rowNote = { id: row.id, text: updateNote(row.name, r) };
+        refreshList();
+      }, (err) => {
+        p.box = { title: `${row.name} wasn't updated.`, message: 'Try again, or copy the error to see what happened.', detail: [pluginName(row.id)], closeLabel: 'Cancel',
+          actions: [{ label: 'Try again', primary: true, run: () => { p.box = null; updatePlugin(row); } }, { label: 'Copy error', run: () => copyText(err && err.message) }] };
+        refreshList();
+      }).finally(() => { p.busy.delete(row.id); paintDialog(); });
+    }
+    /* Configure options: the plugin's options read through the host, then its form in place of the list. */
+    function configurePlugin(row) {
+      const p = plug();
+      if (p.busy.size) return;
+      p.busy.set(row.id, 'Working…');
+      paintDialog();
+      change('pluginOptions', { id: row.id }).then((state) => {
+        const fields = optionFields(state);
+        if (fields.length) p.options = { id: row.id, name: row.name, fields, values: Object.fromEntries(fields.map((f) => [f.key, f.value])), touched: new Set(), saving: false, refused: null };
+      }, (err) => {
+        const why = err && err.code === 'timeout' ? 'Loading the options took too long.' : err && err.code === 'unavailable' ? "Claude Code couldn't be started." : 'Something went wrong while loading.';
+        p.box = { title: "This plugin's options couldn't be loaded.", message: why, detail: [pluginName(row.id)], closeLabel: 'Cancel',
+          actions: [{ label: 'Try again', primary: true, run: () => { p.box = null; configurePlugin(row); } }, { label: 'Copy error', run: () => copyText(err && err.message) }] };
+      }).finally(() => { p.busy.delete(row.id); paintDialog(); });
+    }
+    function saveOptions(o) {
+      const p = plug();
+      if (o.saving) return;
+      const values = {};
+      for (const f of o.fields) if (o.touched.has(f.key) || (f.choices && f.unconfigured)) values[f.key] = o.values[f.key] == null ? '' : String(o.values[f.key]);
+      o.saving = true;
+      o.refused = null;
+      paintDialog();
+      change('pluginOptionsSave', { id: o.id, values }).then((r) => {
+        if (p.options === o) p.options = null;
+        if (r && r.needsRestart) p.restart = true;
+        refreshList();
+      }, (err) => {
+        const refused = err && err.refused && typeof err.refused === 'object' ? err.refused : null;
+        if (refused && o.fields.some((f) => f.key === refused.option)) o.refused = { key: refused.option, message: String(refused.message || '') };
+        else if (refused) {
+          p.box = { title: "This plugin's options weren't saved.", message: "The plugin's options changed while this form was open. Go back and open them again.", detail: [o.name], closeLabel: 'Cancel',
+            actions: [{ label: 'Back to list', primary: true, run: () => { p.box = null; p.options = null; paintDialog(); } }, { label: 'Copy error', run: () => copyText(refused.message) }] };
+        } else {
+          p.box = { title: "This plugin's options weren't saved.", message: 'Try again, or copy the error to see what happened.', detail: [o.name], closeLabel: 'Cancel',
+            actions: [{ label: 'Try again', primary: true, run: () => { p.box = null; saveOptions(o); } }, { label: 'Copy error', run: () => copyText(err && err.message) }] };
+        }
+      }).finally(() => { o.saving = false; paintDialog(); });
+    }
+    /* The options form, as the panel's Configure <plugin> has it: each option with its label, a star where it is
+       required, its box, its choices or its switch, and its description or why the program refused its value. */
+    function drawOptions(o) {
+      const p = plug();
+      const out = [stepHead(`Configure ${o.name}`, () => { if (!o.saving) { p.options = null; paintDialog(); } }, o.saving)];
+      const missing = () => o.fields.some((f) => f.required && !String(o.values[f.key] || '').trim());
+      const save = button('cl-action primary', o.saving ? 'Saving…' : 'Save configuration', () => { if (!missing()) saveOptions(o); });
+      const set = (f, v) => { o.values[f.key] = v; o.touched.add(f.key); if (o.refused && o.refused.key === f.key) o.refused = null; save.disabled = o.saving || missing(); };
+      o.fields.forEach((f, i) => {
+        const field = el('div', 'cl-option-field');
+        const id = `cl-plugin-option-${i}`;
+        const label = el('label', 'cl-style-label', f.label);
+        label.setAttribute('for', id);
+        let input;
+        if (f.check) {
+          input = el('input', 'cl-check');
+          input.type = 'checkbox';
+          input.checked = o.values[f.key] === 'true';
+          input.addEventListener('change', () => set(f, input.checked ? 'true' : 'false'));
+          label.insertBefore(input, label.childNodes[0] || null);
+        } else if (f.choices) {
+          input = el('select', 'cl-input cl-option-select');
+          for (const c of f.choices) { const opt = el('option', null, bidiSafe(c)); opt.value = c; input.append(opt); }
+          input.value = o.values[f.key] || '';
+          input.addEventListener('change', () => set(f, input.value));
+        } else {
+          input = el('input', 'cl-input cl-option-input');
+          input.type = f.secret ? 'password' : 'text';
+          if (!f.secret) input.value = o.values[f.key] || '';
+          if (f.kept) input.placeholder = '(unchanged)';
+          input.autocomplete = 'off';
+          input.addEventListener('input', () => set(f, input.value));
+          input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!missing()) saveOptions(o); } });
+        }
+        input.id = id;
+        input.dataset.option = f.key;
+        if (o.saving) input.disabled = true;
+        if (f.required && !f.check) { input.setAttribute('aria-required', 'true'); label.append(el('span', 'cl-required', '*')); }
+        const refused = o.refused && o.refused.key === f.key;
+        if (refused) input.setAttribute('aria-invalid', 'true');
+        field.append(label);
+        if (!f.check) field.append(input);
+        if (refused) field.append(statusLine(bidiSafe(o.refused.message), 'cl-style-problem warn'));
+        else if (f.description) field.append(el('div', 'cl-help', f.description));
+        out.push(field);
+      });
+      save.disabled = o.saving || missing();
+      const acts = el('div', 'cl-style-actions');
+      acts.append(save);
+      out.push(acts);
+      if (p.box) out.push(drawBox(p.box));
+      return out;
+    }
+    /* Turning off a plugin the team's settings turn on asks first, as the panel does: for the user alone, or for everyone. */
+    function teamOff(row) {
+      const p = plug();
+      const ask = teamDisableAsk(row.id);
+      p.box = { ...ask, closeLabel: 'Cancel', actions: ask.buttons.map((b) => ({ label: b.label, primary: b.primary, run: () => { p.box = null; toggle(row, false, b.scope); } })) };
+      paintDialog();
+    }
     /* A box over the dialog; `onClose` is what its last button does (the Plugins dialog's box goes by default). */
     function drawBox(b, onClose = () => { plug().box = null; paintDialog(); }) {
       const cover = el('div', 'cl-subcover');
@@ -2527,6 +2792,8 @@
     }
     function drawPlugins(d) {
       const p = plug();
+      if (p.options) return drawOptions(p.options);
+      const can = d && d.can && typeof d.can === 'object' ? d.can : {};
       const t = pluginTabs(d, dialog ? dialog.query : '', cwds(), p.live);
       watchPending(t.pending);
       const tab = dialog ? dialog.tab : 'plugins';
@@ -2593,7 +2860,7 @@
         if (busy) { const w = el('span', 'cl-plugin-busy', busy); w.setAttribute('role', 'status'); name.append(w); }
         const acts = el('span', 'cl-plugin-actions');
         acts.append(switchOf({ on: r.enabled, label: `Enable ${r.name}`, locked: r.lockText, busy: busyAny,
-          onToggle: (want) => toggle(r, want) }));
+          onToggle: (want) => (!want && r.projectEnabled ? teamOff(r) : toggle(r, want)) }));
         if (!r.builtin) {
           const more = button('cl-icon-btn', null, () => { p.menu = p.menu === r.id ? '' : r.id; paintDialog(); });
           more.title = 'More actions';
@@ -2606,7 +2873,19 @@
           if (p.menu === r.id) {
             const menu = el('div', 'cl-menu');
             menu.setAttribute('role', 'menu');
-            const item = button(`cl-menu-item${r.uninstallable ? ' danger' : ' off'}`, null, () => { p.menu = ''; uninstall(r); });
+            /* As the panel's menu has them: Configure options for a plugin with options, Update for one installed for a
+               scope, then Uninstall. */
+            const first = [...(r.hasUserConfig && can.options === true ? [['Configure options', () => configurePlugin(r)]] : []),
+              ...(r.scope && can.update === true ? [['Update', () => updatePlugin(r)]] : [])];
+            for (const [label, run] of first) {
+              const it = button('cl-menu-item', null, () => { p.menu = ''; run(); });
+              it.setAttribute('role', 'menuitem');
+              const w = el('span', 'cl-menu-words');
+              w.append(el('span', 'cl-menu-label', label));
+              it.append(w);
+              menu.append(it);
+            }
+            const item = button(`cl-menu-item${r.uninstallable ? ' danger' : ' off'}${first.length ? ' after-line' : ''}`, null, () => { p.menu = ''; uninstall(r); });
             item.setAttribute('role', 'menuitem');
             const words = el('span', 'cl-menu-words');
             words.append(el('span', 'cl-menu-label', 'Uninstall'));
@@ -2621,6 +2900,7 @@
         if (r.from) li.append(el('div', 'cl-plugin-from', r.from));
         if (r.summary) li.append(el('div', 'cl-plugin-desc', r.summary));
         if (r.meta) li.append(el('div', 'cl-plugin-from', r.meta));
+        if (p.rowNote && p.rowNote.id === r.id) li.append(statusLine(p.rowNote.text, 'cl-load-note'));
         if (r.errorLines.length) {
           const errs = button('cl-load-errors', null, () => loadFailed(r));
           errs.title = 'What you can do about this';
@@ -2788,6 +3068,278 @@
       if (p.box) out.push(drawBox(p.box));
       return out;
     }
+    /* ---------- /tags ---------- */
+
+    /* The Tags dialog's state beside its data (tagsView()'s `s`), and the timer of the search being typed. */
+    const tagState = () => dialog.tags || (dialog.tags = { query: '', search: null, searchFailed: false, picks: null, expanded: [], setFailed: false, said: '', timer: 0, gen: 0 });
+    /* Reads the dialog's data again, as its Try again does. */
+    function readAgain() {
+      if (!dialog) return;
+      dialog.error = '';
+      dialog.data = null;
+      if (dialog.tags) { clearTimeout(dialog.tags.timer); dialog.tags = null; }
+      paintDialog();
+      post({ type: 'claudeDialog', kind: dialog.kind, seq: dialog.seq });
+    }
+    /* Looks the words typed up, a moment after the last key, among the keys that can be searched. */
+    function searchTags() {
+      const t = tagState();
+      clearTimeout(t.timer);
+      if (!t.query) { t.search = null; t.searchFailed = false; paintDialog(); return; }
+      const query = t.query;
+      const n = ++t.gen;
+      t.timer = setTimeout(() => {
+        const keys = (Array.isArray(dialog && dialog.data && dialog.data.keys) ? dialog.data.keys : []).filter((k) => k && k.searchable !== false).map((k) => ({ key_id: k.key_id, name: k.name }));
+        change('tagsFind', { find: { search: query, keys } }).then((answer) => {
+          if (!dialog || dialog.tags !== t || n !== t.gen) return;
+          t.searchFailed = !answer || typeof answer !== 'object';
+          t.search = t.searchFailed ? null : { query, answer };
+          paintDialog();
+        }, () => { if (dialog && dialog.tags === t && n === t.gen) { t.searchFailed = true; paintDialog(); } });
+      }, 150);
+      paintDialog();
+    }
+    /* Sets the session's tags to `picks`, saying `said` once it is done; the dialog then reads them again. */
+    function setTags(picks, said) {
+      const t = tagState();
+      t.picks = picks;
+      t.setFailed = false;
+      paintDialog();
+      const wire = tagWire(picks);
+      change('tagsSet', { wire }).then(() => {
+        if (!dialog || dialog.tags !== t) return;
+        t.said = said;
+        post({ type: 'claudeDialog', kind: 'tags', seq: dialog.seq, again: true });
+      }, () => {
+        if (!dialog || dialog.tags !== t) return;
+        t.picks = null;
+        t.setFailed = true;
+        paintDialog();
+      });
+    }
+    function drawTags(d) {
+      const t = tagState();
+      /* The tags read again after a change are what the dialog shows from now on. */
+      if (t.picks && Array.isArray(d.picks) && tagWire(d.picks) === tagWire(t.picks)) t.picks = null;
+      const v = tagsView(d, t);
+      const out = [];
+      const said = el('p', 'cl-hidden-status', t.said);
+      said.setAttribute('role', 'status');
+      out.push(said);
+      if (v.failed) {
+        const f = el('div', 'cl-dialog-message warn cl-tags-failed');
+        f.append(el('span', null, v.failed), button('cl-text-btn', 'Try again', () => { if (t.query) { t.searchFailed = false; searchTags(); } else readAgain(); }));
+        out.push(f);
+      }
+      if (v.refusal && !v.failed) { out.push(el('p', 'cl-dialog-message', v.refusal)); return out; }
+      if (v.refusal) return out;
+      const search = el('input', 'cl-input cl-search cl-tags-search');
+      search.type = 'text';
+      search.placeholder = 'Search tags';
+      search.setAttribute('aria-label', 'Search tags');
+      search.value = t.query;
+      search.addEventListener('input', () => { t.query = search.value; searchTags(); });
+      out.push(search);
+      if (v.full) out.push(el('div', 'cl-help', TAG_WORDS.full));
+      if (v.line && v.line !== TAG_WORDS.full) out.push(statusLine(v.line, v.line === TAG_WORDS.setFailed ? 'cl-dialog-message warn' : 'cl-help'));
+      if (v.canClear) out.push(button('cl-text-btn cl-tags-clear', 'Clear tags', () => setTags([], 'Tags are cleared')));
+      for (const k of v.keys) {
+        const sec = el('section', 'cl-tag-key');
+        const head = el('div', 'cl-tag-head');
+        const h = el('h4', 'cl-tag-title', k.title);
+        head.append(h);
+        if (k.see) {
+          const see = button('cl-text-btn cl-tag-see', k.see, () => { t.expanded = [...t.expanded, k.id]; t.said = k.see === 'See more' ? TAG_WORDS.moreValues : `Showing all values of ${k.title}`; paintDialog(); });
+          see.setAttribute('aria-label', `${k.see} values of ${k.title}`);
+          head.append(see);
+        }
+        sec.append(head);
+        const ul = el('ul', 'cl-tag-list');
+        for (const val of k.values) {
+          const li = el('li');
+          const b = button(`cl-tag-row${val.picked ? ' picked' : ''}`, null, () => {
+            if (val.picked) return;
+            const key = (Array.isArray(d.keys) ? d.keys : []).find((x) => x.key_id === k.id) || (t.search && t.search.answer && (t.search.answer.keys || []).find((x) => x.key_id === k.id)) || { name: k.title };
+            setTags([...v.picks.filter((p) => p.key_id !== k.id), { key_id: k.id, key_name: key.name, value_id: val.id, value: val.value }], `${k.title} is now ${val.value}`);
+          });
+          b.setAttribute('aria-pressed', val.picked ? 'true' : 'false');
+          b.append(el('span', 'cl-tag-value', bidiSafe(val.value)));
+          if (val.picked) b.append(icon('check'));
+          li.append(b);
+          ul.append(li);
+        }
+        sec.append(ul);
+        if (k.clear) sec.append(button('cl-text-btn cl-tag-clear', k.clear, () => setTags(v.picks.filter((p) => p.key_id !== k.id), `${k.title} is cleared`)));
+        if (k.more) sec.append(el('div', 'cl-help', k.more));
+        out.push(sec);
+      }
+      return out;
+    }
+
+    /* ---------- /output-style ---------- */
+
+    const styleState = () => dialog.styles || (dialog.styles = { view: 'list', step: 0, draft: { name: '', description: '', instructions: '', keepCodingInstructions: true },
+      level: 'project', switchNow: true, problem: false, state: 'idle', message: '', picking: '' });
+    /* Picks style `name` for this folder, as the panel's menu does, and closes the dialog once the program has it. */
+    function pickStyle(name) {
+      const st = styleState();
+      st.picking = name;
+      st.message = '';
+      paintDialog();
+      change('outputStyleSet', { name }).then(() => { if (dialog && dialog.styles === st) closeDialog(); },
+        (err) => { if (!dialog || dialog.styles !== st) return; st.picking = ''; st.message = `Couldn’t switch the output style: ${String((err && err.message) || err).split('\n')[0]}`; paintDialog(); });
+    }
+    function drawStyles(d) {
+      const st = styleState();
+      if (st.view === 'build') return drawStyleForm(d, st);
+      const list = (Array.isArray(d.availableStyles) ? d.availableStyles : []).filter((x) => typeof x === 'string' && x);
+      const current = d.outputStyle || (list.includes('default') ? 'default' : '');
+      const out = [];
+      const box = el('div', 'cl-style-list');
+      box.setAttribute('role', 'listbox');
+      box.setAttribute('aria-label', 'Output style');
+      if (!list.length) box.append(el('div', 'cl-help', 'No output styles available'));
+      else box.append(el('div', 'cl-style-head', 'Output style'));
+      for (const name of list) {
+        const row = button(`cl-style-row${name === current ? ' current' : ''}`, null, () => { if (!st.picking) pickStyle(name); });
+        row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', name === current ? 'true' : 'false');
+        row.dataset.style = name;
+        row.disabled = !!st.picking;
+        row.append(el('span', 'cl-style-name', styleShown(name, list)));
+        if (name === current) row.append(icon('check'));
+        box.append(row);
+      }
+      out.push(box);
+      if (st.message) out.push(statusLine(st.message, 'cl-dialog-message warn'));
+      const build = button('cl-style-row cl-style-build', null, () => { st.view = 'build'; st.step = 0; st.problem = false; st.state = 'idle'; paintDialog(); });
+      build.append(el('span', 'cl-style-name', 'Build a custom style'), icon('chevron-right'));
+      out.push(build);
+      return out;
+    }
+    /* The panel's four steps: the name, the description, the instructions, and where to save it. */
+    function drawStyleForm(d, st) {
+      const W = STYLE_WORDS;
+      const existing = (Array.isArray(d.availableStyles) ? d.availableStyles : []).filter((x) => typeof x === 'string');
+      const stepName = W.steps[st.step];
+      const saving = st.state === 'saving';
+      const done = st.state === 'savedWithoutReload';
+      const back = () => { st.problem = false; st.state = 'idle'; if (st.step > 0) st.step -= 1; else st.view = 'list'; paintDialog(); };
+      const out = [stepHead('Build a custom style', back, saving)];
+      out.push(el('div', 'cl-style-step', `Step ${st.step + 1} of ${W.steps.length}`));
+      const nameProblem = newStyleProblem(st.draft.name, existing);
+      const descProblem = st.draft.description.includes('---');
+      const instrEmpty = !st.draft.instructions.trim();
+      const file = `${st.draft.name.trim()}.md`;
+      /* Judged on what is in the box now, typed since the step was drawn. */
+      const next = () => {
+        const bad = stepName === 'name' ? !!newStyleProblem(st.draft.name, existing) : stepName === 'description' ? st.draft.description.includes('---')
+          : stepName === 'instructions' ? !st.draft.instructions.trim() : false;
+        if (bad) { st.problem = true; paintDialog(); return; }
+        st.problem = false;
+        if (st.step < W.steps.length - 1) { st.step += 1; paintDialog(); return; }
+        save(st.state === 'exists');
+      };
+      const save = (replace) => {
+        st.state = 'saving';
+        paintDialog();
+        const name = st.draft.name.trim();
+        change('outputStyleCreate', { draft: { ...st.draft, name }, level: st.level, ...(replace ? { replace: true } : {}) }).then((r) => {
+          if (!dialog || dialog.styles !== st) return;
+          if (r && r.kind === 'exists') { st.state = 'exists'; paintDialog(); return; }
+          if (!r || !Array.isArray(r.availableStyles) || !r.availableStyles.includes(name)) { st.state = 'savedWithoutReload'; paintDialog(); return; }
+          if (st.switchNow) change('outputStyleSet', { name }).catch(() => {});
+          closeDialog();
+        }, (err) => { if (!dialog || dialog.styles !== st) return; st.state = 'failed'; st.message = String((err && err.message) || err).split('\n')[0]; paintDialog(); });
+      };
+      const field = (label, input, help, problem) => {
+        const f = el('div', 'cl-style-field');
+        const l = el('label', 'cl-style-label', label);
+        f.append(l, input);
+        f.append(problem ? statusLine(problem, 'cl-style-problem warn') : el('div', 'cl-help', help));
+        return f;
+      };
+      const keyed = (input, multi) => {
+        input.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+          if (multi && !(e.metaKey || e.ctrlKey)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          next();
+        });
+        return input;
+      };
+      if (stepName === 'name' || stepName === 'description') {
+        const input = el('input', 'cl-input cl-style-input');
+        input.type = 'text';
+        input.placeholder = W[stepName].placeholder;
+        input.value = st.draft[stepName];
+        input.setAttribute('aria-label', W[stepName].label);
+        input.addEventListener('input', () => { st.draft[stepName] = input.value; });
+        const problem = !st.problem ? '' : stepName === 'name' ? (nameProblem === 'taken' ? W.name.taken(st.draft.name.trim()) : nameProblem === 'empty' ? W.name.empty : nameProblem ? W.name.characters : '')
+          : descProblem ? W.description.fence : '';
+        out.push(field(W[stepName].label, keyed(input, false), W[stepName].help, problem));
+      } else if (stepName === 'instructions') {
+        const area = el('textarea', 'cl-input cl-style-input multi');
+        area.placeholder = W.instructions.placeholder;
+        area.value = st.draft.instructions;
+        area.setAttribute('aria-label', W.instructions.label);
+        area.addEventListener('input', () => { st.draft.instructions = area.value; });
+        out.push(field(W.instructions.label, keyed(area, true), W.instructions.help, st.problem && instrEmpty ? W.instructions.empty : ''));
+        out.push(checkRow(W.instructions.keep, st.draft.keepCodingInstructions, (on) => { st.draft.keepCodingInstructions = on; }), el('div', 'cl-help', W.instructions.keepHelp));
+      } else {
+        out.push(el('div', 'cl-style-label', W.save.label));
+        const group = el('div', 'cl-style-levels');
+        group.setAttribute('role', 'radiogroup');
+        group.setAttribute('aria-label', W.save.label);
+        const cwd = cwds()[0] || '';
+        const sep = cwd.includes('\\') ? '\\' : '/';
+        const paths = { project: cwd ? `${cwd}${sep}.claude${sep}output-styles${sep}${file}` : '', user: d.userDir ? `${d.userDir}${sep}${file}` : '' };
+        for (const level of ['project', 'user']) {
+          const [label, help] = W.save[level];
+          const o = button(`cl-option${st.level === level ? ' current' : ''}`, null, () => { if (saving) return; st.level = level; st.state = 'idle'; paintDialog(); });
+          o.setAttribute('role', 'radio');
+          o.setAttribute('aria-checked', st.level === level ? 'true' : 'false');
+          o.dataset.level = level;
+          const words = el('div', 'cl-option-words');
+          words.append(el('span', 'cl-option-label', label), el('span', 'cl-option-desc', paths[level] ? `${paths[level]} · ${help}` : help));
+          o.append(words);
+          group.append(o);
+        }
+        out.push(group, checkRow(W.save.switchNow, st.switchNow, (on) => { st.switchNow = on; }));
+        if (st.state === 'exists') out.push(statusLine(W.save.exists(file), 'cl-style-problem warn'));
+        if (st.state === 'failed') out.push(statusLine(W.save.failed(st.message), 'cl-style-problem warn'));
+        if (done) out.push(statusLine(W.save.savedWithoutReload, 'cl-help'));
+      }
+      /* Each step starts in its box, as the panel's form does. */
+      const at = `${st.view}:${st.step}`;
+      if (st.focused !== at) {
+        st.focused = at;
+        setTimeout(() => { const i = dialog && dialog.styles === st && dialog.content.querySelector('.cl-style-input'); if (i && typeof i.focus === 'function') i.focus(); }, 0);
+      }
+      const acts = el('div', 'cl-style-actions');
+      if (done) acts.append(button('cl-action primary', 'Done', () => closeDialog()));
+      else {
+        const last = st.step === W.steps.length - 1;
+        const go = button('cl-action primary', !last ? 'Next' : st.state === 'exists' ? 'Replace' : saving ? 'Saving…' : 'Save', next);
+        go.disabled = saving;
+        acts.append(go);
+        if (st.step > 0) { const b = button('cl-action', 'Back', back); b.disabled = saving; acts.append(b); }
+      }
+      out.push(acts);
+      return out;
+    }
+    /* A checkbox with its words, as the panel's form has them. */
+    function checkRow(label, on, onChange) {
+      const row = el('label', 'cl-check-row');
+      const box = el('input', 'cl-check');
+      box.type = 'checkbox';
+      box.checked = !!on;
+      box.addEventListener('change', () => onChange(box.checked === true));
+      row.append(box, el('span', null, label));
+      return row;
+    }
+
     function paintDialog() {
       if (!dialog) return;
       const { kind, data, error } = dialog;
@@ -2795,7 +3347,12 @@
       if (dialog.step) { dialog.step.replaceChildren(); dialog.titleEl.hidden = false; }
       let parts;
       /* As each panel's dialog says it: Hooks its sentence alone, Memory the reason alone, the others both. */
-      if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];
+      if (error && kind === 'tags') {
+        /* As the panel's Tags dialog says it: its sentence, and Try again. */
+        const f = el('div', 'cl-dialog-message warn cl-tags-failed');
+        f.append(el('span', null, FAILED.tags), button('cl-text-btn', 'Try again', readAgain));
+        parts = [f];
+      } else if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];
       else if (!data) parts = [el('p', 'cl-dialog-message', LOADING[kind])];
       else if (kind === 'status') parts = drawStatus(data);
       else if (kind === 'sandbox') parts = drawSandbox(data);
@@ -2803,6 +3360,8 @@
       else if (kind === 'permissions') parts = drawPermissions(data);
       else if (kind === 'memory') parts = drawMemory(data);
       else if (kind === 'hooks') parts = drawHooks(data);
+      else if (kind === 'tags') parts = drawTags(data);
+      else if (kind === 'outputStyle') parts = drawStyles(data);
       else parts = drawPlugins(data);
       const focused = document.activeElement;
       const keep = focused && focused.classList && focused.classList.contains('cl-input') ? { cls: 'cl-input', at: focused.selectionStart } : null;
@@ -2886,5 +3445,6 @@
   return { cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
     autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
+    tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
 }));
