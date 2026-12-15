@@ -485,7 +485,7 @@ test('IDE context\'s hover is centred 4px over it, broken after "such as", with 
   p.ide.fire('mouseenter');
   p.later.filter(([, ms]) => ms === 300).pop()[0]();
   const [box] = p.tips();
-  assert.equal(box.className, 'cx-tip cx-tip-centre');
+  assert.equal(box.className, 'cx-tip cx-tip-codex cx-tip-centre');
   const main = box.querySelector('.cx-tip-main');
   assert.deepEqual(main.children.map((c) => (c.nodeType === 1 ? c.tagName : c.textContent)), ['Include context from IDE such as', 'BR', 'selection state and open files']);
   assert.deepEqual([box.querySelector('.cx-tip-key').tagName, box.querySelector('.cx-tip-key').textContent, box.querySelector('.cx-tip-keyline').textContent], ['KBD', '/ide', '/ideto toggle']);

@@ -574,6 +574,19 @@
   const MODE_HOVER_AUTO = Object.freeze(['Change permissions, automatic review enabled']);
   const MODEL_KEY = 'Ctrl+Shift+M';
   const modelHover = (explicit) => [explicit ? 'Select effort' : 'Select model', MODEL_KEY];
+  /* How far Codex's tooltip is from the control it describes: its default side offset, which the header's buttons and
+     the composer's dropdowns (the approval mode, the model) have. */
+  const TIP_GAP_MENU = 2;
+  /* Esc on a running turn, as Codex's composer takes it: with nothing else for it to close, the first press arms the
+     stop button for STOP_ARM_MS, which then shows "Esc" in place of its mark, and a second press within them stops the
+     turn; a held key does not stop it. 'arm', 'stop' (the page stops it, as chat.js's escapeAction does), 'hold' for a
+     repeat while armed, or '' when the key is not this one's to take. */
+  const STOP_ARM_MS = 2000;
+  function escapeStep({ key, repeat = false, composing = false, mods = false, running = false, stops = true, open = false, armed = false } = {}) {
+    if (key !== 'Escape' || composing || mods || !running || stops === false || open) return '';
+    if (!armed) return 'arm';
+    return repeat ? 'hold' : 'stop';
+  }
   /* Ctrl+Shift+M opens the model popup on both pages: Codex's key is Ctrl itself, also on a Mac, where Cmd+Shift+M
      stays VS Code's. */
   const modelKey = (e) => !!e && typeof e.key === 'string' && e.key.toLowerCase() === 'm' && !!e.shiftKey && !!e.ctrlKey && !e.metaKey && !e.altKey;
@@ -1709,18 +1722,43 @@
       box.style.left = `${Math.max(8, Math.min(a.left + a.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
       box.style.top = `${Math.max(8, a.top - hgt - gap)}px`;
     }
-    /* The box over `target`, which it describes while it shows, as Codex's tooltips do. `lines` are its lines, the
-       first its main one; IDE_TIP's shape ({ lines, key, after }) is drawn as Codex's IDE context hover, centred. */
+    /* Puts a hover box `gap` pixels from `target`, its middle over the target's, under it where the window has room for
+       it there (`side` 'bottom'), else over it, and the other way round for `side` 'top', inside the window: Codex's
+       tooltip, whose side Radix flips. */
+    function placeAround(box, target, gap, side) {
+      document.body.append(box);
+      const a = target.getBoundingClientRect();
+      const w = box.offsetWidth, hgt = box.offsetHeight;
+      box.style.left = `${Math.max(8, Math.min(a.left + a.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
+      const under = a.bottom + gap, over = a.top - gap - hgt;
+      const fitsUnder = under + hgt <= window.innerHeight - 8, fitsOver = over >= 8;
+      const below = side === 'top' ? !fitsOver && fitsUnder : fitsUnder || !fitsOver;
+      box.dataset.side = below ? 'bottom' : 'top';
+      box.style.top = `${Math.max(8, below ? under : over)}px`;
+    }
+    /* A line of a hover: its words, or, given as a list, its words with a key after them drawn as Codex's keyboard badge
+       ({ kbd }), in a row. */
+    function tipLine(w, i) {
+      if (!Array.isArray(w)) return el('div', i ? 'cx-tip-sub' : 'cx-tip-main', w);
+      const row = el('div', `${i ? 'cx-tip-sub' : 'cx-tip-main'} cx-tip-row`);
+      for (const p of w) row.append(p && typeof p === 'object' && p.kbd ? el('span', 'cx-tip-key cx-tip-key-tooltip', String(p.kbd)) : document.createTextNode(String(p)));
+      return row;
+    }
+    /* The box by `target`, which it describes while it shows, as Codex's tooltips do, in their look (cx-tip-codex);
+       `plus` for the words drawn after a click on the meter, in the look of the meter's own box. `lines` are its lines,
+       the first its main one (tipLine); IDE_TIP's shape ({ lines, key, after }) is drawn as Codex's IDE context hover,
+       centred 4px over it (`centre`). `around` puts it as Codex's tooltip, centred `gap` px under the control or over
+       it (placeAround), else it goes over the control at its left. */
     function showTip(target, lines, opts = {}) {
       hideTip();
       /* A control drawn again meanwhile, as the effort box is after a pick, has no tip. */
       if (!target.isConnected) return;
       const words = typeof lines === 'function' ? lines() : lines;
       if (!words || (Array.isArray(words) && !words.length)) return;
-      tipBox = el('div', `cx-tip${opts.centre ? ' cx-tip-centre' : ''}`);
+      tipBox = el('div', `cx-tip${opts.plus ? '' : ' cx-tip-codex'}${opts.centre ? ' cx-tip-centre' : ''}`);
       tipBox.setAttribute('role', 'tooltip');
       tipBox.id = `cx-tip-${++tipSeq}`;
-      if (Array.isArray(words)) words.forEach((w, i) => tipBox.append(el('div', i ? 'cx-tip-sub' : 'cx-tip-main', w)));
+      if (Array.isArray(words)) words.forEach((w, i) => tipBox.append(tipLine(w, i)));
       else {
         const main = el('div', 'cx-tip-main');
         (words.lines || []).forEach((w, i) => { if (i) main.append(el('br')); main.append(w); });
@@ -1729,6 +1767,7 @@
         tipBox.append(main, sub);
       }
       if (opts.centre) placeCentred(tipBox, target, 4);
+      else if (opts.around) placeAround(tipBox, target, opts.gap == null ? TIP_GAP_MENU : opts.gap, opts.side || 'bottom');
       else place(tipBox, target, { right: false, above: true });
       if (!target.hasAttribute('aria-describedby')) { target.dataset.cxTipId = tipBox.id; target.setAttribute('aria-describedby', tipBox.id); }
       tipFor = target;
@@ -1754,7 +1793,7 @@
     function flash(target, text) {
       if (!target || !target.isConnected) return;
       clearTimeout(flashTimer);
-      showTip(target, [text]);
+      showTip(target, [text], { plus: true });
       const box = tipBox;
       flashTimer = setTimeout(() => { if (tipBox === box) hideTip(); }, FLASH_MS);
     }
@@ -1780,7 +1819,7 @@
       b.dataset.act = act;
       b.setAttribute('aria-label', words.label);
       b.append(icon(name));
-      tip(b, () => (b.getAttribute('aria-expanded') === 'true' ? [] : [words.tip]));
+      tip(b, () => (b.getAttribute('aria-expanded') === 'true' ? [] : [words.tip]), { around: true });
       return b;
     };
     const moreBtn = headBtn('ellipsis', HEAD_WORDS.more, 'actions');
@@ -1801,7 +1840,7 @@
     if (middle && middle.parentNode) middle.parentNode.insertBefore(bar, middle);
     /* A sub-agent's page (childHead), else null. */
     let child = null;
-    tip(backBtn, () => ['Back']);
+    tip(backBtn, () => ['Back'], { around: true });
     /* The history list's rows as the host last sent them ('historyRows', which a Codex page gets while its list is
        closed too), for Recent chats' count of the conversations in progress (runningCount). */
     let historyRows = null;
@@ -1995,7 +2034,7 @@
     const extraOf = (value) => modeValues.find((v) => v.value === value) || {};
     /* Custom of config.toml's with Codex's automatic review answering for the user. */
     const autoCustom = (value) => value === 'custom' && extraOf(value).autoReview === true;
-    tip(modeBtn, () => (modeSel && autoCustom(modeSel.value) ? MODE_HOVER_AUTO : MODE_HOVER));
+    tip(modeBtn, () => (modeSel && autoCustom(modeSel.value) ? MODE_HOVER_AUTO : MODE_HOVER), { around: true });
     const attach = $('attach');
     if (attach && attach.parentNode) attach.parentNode.insertBefore(modeBtn, attach.nextSibling);
     function modeOptions() {
@@ -2113,14 +2152,16 @@
       /* The open popup's list follows the model and effort in use. */
       if (listedModels && menuEl && !menuEl.hidden) paintModels({ ...listedModels, current });
     }
-    /* The model pill's hover, as Codex's: "Select model", or "Select effort" while the choice is explicit, and its key. */
+    /* The model pill's hover, as Codex's: "Select model", or "Select effort" while the choice is explicit, and its key as
+       a badge after the words in their line. */
     const modelTip = () => {
       if (modelsState === 'loading') return [MODEL_STATE_WORDS.loading];
       if (modelsState === 'failed') return [MODEL_STATE_WORDS.unavailable];
       const s = sliderOf({ set: defaults.set, names: defaults.names, model: modelNow(), effort: pillEffort, picked: picked === true });
-      return modelHover(s.kind !== 'default' || !defaults.set.length);
+      const [words, key] = modelHover(s.kind !== 'default' || !defaults.set.length);
+      return [[words, { kbd: key }]];
     };
-    if ($('model')) tip($('model'), modelTip);
+    if ($('model')) tip($('model'), modelTip, { around: true });
     /* Codex's default slider and default model, as the host last sent them ('cxChromeDefault'), and whether the choice
        is explicit: a model was picked from the list on this page since the last reset, or, as Codex's composer takes it
        the first time its popup opens, the model and effort were then no pair of the set (null until then). */
@@ -2762,6 +2803,41 @@
       box.replaceChildren(...out);
     }
 
+    /* ---- Esc on a running turn (escapeStep) ---- */
+    /* Registered after the popups' own listeners, which take Esc first while one is open. chat.js stops the turn on the
+       press this lets through; with agentTower.chat.escapeStops off it does not, and nothing is armed. A request waiting
+       for an answer leaves Esc to chat.js too, as Codex's approval surface keeps Esc from stopping the turn. */
+    const stopBtn = $('stop');
+    let stopArmed = 0;
+    let escStops = true;
+    window.addEventListener('message', (ev) => { const m = ev && ev.data; if (m && m.type === 'composer') escStops = m.escapeStops !== false; });
+    const disarm = () => { clearTimeout(stopArmed); stopArmed = 0; if (stopBtn) stopBtn.classList.remove('cx-stop-armed'); };
+    const escapeTaken = () => {
+      if (pop) return true;
+      for (const id of ['menu', 'modelMenu', 'infoBox', 'subMenu', 'ctxBox', 'outline', 'implementAsk']) { const n = $(id); if (n && !n.hidden) return true; }
+      const bg = $('background');
+      if (bg && bg.open) return true;
+      const items = typeof deps.items === 'function' ? deps.items() || [] : [];
+      if (items.some((it) => it && (it.kind === 'permission' || it.kind === 'question') && !it.decision)) return true;
+      const a = document.activeElement;
+      return !!(a && a !== document.body && a !== $('input') && typeof a.closest === 'function' && a.closest('[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"]'));
+    };
+    if (stopBtn) {
+      document.addEventListener('keydown', (e) => {
+        if (e.defaultPrevented) return;
+        const step = escapeStep({ key: e.key, repeat: e.repeat, composing: e.isComposing, mods: e.ctrlKey || e.metaKey || e.altKey,
+          running: !stopBtn.hidden && !stopBtn.disabled, stops: escStops, open: e.key === 'Escape' && escapeTaken(), armed: !!stopArmed });
+        if (step === 'stop') { disarm(); return; }
+        if (!step) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (step === 'hold') return;
+        stopBtn.classList.add('cx-stop-armed');
+        stopArmed = setTimeout(disarm, STOP_ARM_MS);
+      }, true);
+      stopBtn.addEventListener('click', disarm);
+    }
+
     return {
       paint, paintModel, paintEffort, paintModels, modelsOpened, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
       /* Model is Codex's own row where Codex's composer lists it (officialModel), else the page's /model. */
@@ -2779,7 +2855,7 @@
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, agentsShown, approvalRows, approvalWord, AUTO_REVIEW_WORD, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
-    MODE_HOVER, MODE_HOVER_AUTO, MODEL_KEY, modelHover, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle,
+    MODE_HOVER, MODE_HOVER_AUTO, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     FOCUS_KEYS, keyboardFocus, create };
 }));

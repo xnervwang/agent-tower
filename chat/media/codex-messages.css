@@ -435,17 +435,23 @@ body[data-agent="Codex"] .msg.user:not(.queued-msg) .user-box {
   border-width: 0 0 0 3px;
   border-radius: 22px;
 }
+/* Its words on Codex's relaxed lines, 1.625 of their size, which a folded message counts its lines in. */
+body[data-agent="Codex"] .msg.user:not(.queued-msg) .bubble {
+  line-height: 1.625;
+}
 /* Its time on a line of its own above it, at the right, in the editor's font at 0.8em and 60% of the text's colour
    (codex-messages.js userEntry puts it there); your own messages' in the colour agentTower.chat.userMessageColor gives
    their words. */
 body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta {
   float: none;
   display: block;
-  margin: 0 0 2px;
+  margin: 0;
   text-align: end;
   line-height: 1.4;
 }
+/* The time is the line itself, so that the bubble starts right under its words. */
 body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta .time {
+  display: block;
   font-family: var(--vscode-editor-font-family, var(--mono));
   font-size: 0.8em;
   line-height: 1.4;
@@ -494,15 +500,13 @@ body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) .fold-more,
 body[data-agent="Codex"] .msg.user:not(.supervisor):not(.peer) .fold-less {
   color: var(--own-text, var(--vscode-foreground));
 }
-body[data-agent="Codex"] .msg.user .fold-more::after,
-body[data-agent="Codex"] .msg.user .fold-less::after {
-  content: "\eab4";
-  font-family: codicon;
+/* The arrow is the button's codicon (chat.js), turned over on Show less (chat.css), at Codex's 14px, the button's gap
+   apart from the words. */
+body[data-agent="Codex"] .msg.user .fold-more .codicon,
+body[data-agent="Codex"] .msg.user .fold-less .codicon {
+  margin-left: 0;
   font-size: 14px;
   line-height: 1;
-}
-body[data-agent="Codex"] .msg.user .fold-less::after {
-  transform: rotate(180deg);
 }
 body[data-agent="Codex"] .msg.user .fold-more[hidden],
 body[data-agent="Codex"] .msg.user .fold-less[hidden] {
