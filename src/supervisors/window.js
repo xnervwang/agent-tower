@@ -35,6 +35,7 @@ const { engineOfSource } = require('../agent-host/module-api');
 const brand = require('../../chat/src/brand');
 const { createLastTyped } = require('./typed');
 const windowEvents = require('./window-events');
+const processStop = require('./process-stop');
 
 const CONTEXT = 'agentTower.supervisorsKept';
 /* The id of this extension, which the sources of its own chat pages give as theirs. */
@@ -214,6 +215,27 @@ function create(deps) {
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
     /* While the host keeps them, the host's changes to the table reach this window's chat pages (table-watch.js). */
     const tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });
+    /* As Claude Code Plus does: a conversation that two or more processes run, one of them in an extension host whose
+       window is gone and idle there, while another has a window, has that one stopped, and its lead is told. */
+    const stopped = new Set();
+    const stopOld = async () => {
+      if (!processStop.available() || hostKeeps) return;
+      let wins = [];
+      try { wins = windowEntries.others(dir, { self: -1 }); } catch (_) { wins = []; }
+      for (const c of svc.sessions()) {
+        const procs = Array.isArray(c.procs) ? c.procs : [];
+        if (procs.length < 2 || !procs.some((p) => !processStop.windowless(p, wins))) continue;
+        for (const p of procs.filter((x) => processStop.windowless(x, wins) && x.idle === true)) {
+          const id = `${p.pid}:${p.startedAt || 0}`;
+          if (stopped.has(id)) continue;
+          stopped.add(id);
+          const r = await processStop.stop(c.sessionId, p);
+          say(`supervisors: the old process ${p.pid} of ${c.key} ${r.stopped ? 'was stopped' : `was not stopped: ${r.reason}`}`);
+          if (r.stopped) await processStop.tellAbout('auto', { key: c.key, title: c.title, proc: p, windows: wins, work: r.work,
+            leadOf: svc.leadOf, tell: svc.tell, send: svc.send });
+        }
+      }
+    };
     const tick = async () => {
       if (!svc || closed) return;
       const was = hostKeeps;
@@ -221,6 +243,7 @@ function create(deps) {
       if (readHost() && !was) svc.release();
       if (hostKeeps) { svc.refresh(); if (tableMoved() && typeof host.stewardsMoved === 'function') host.stewardsMoved(); }
       else { try { await svc.pass(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); } }
+      try { await stopOld(); } catch (e) { say(`supervisors: stopping an old process: ${(e && e.message) || e}`); }
       try { publish(); } catch (_) { /* written next pass */ }
       if (view) view.paint();
     };

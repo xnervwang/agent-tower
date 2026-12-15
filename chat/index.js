@@ -622,6 +622,15 @@ function start(context, log, gate, channel, core) {
   /* The settings a user chose in Claude Code Plus, carried over once (src/host/plus-settings.js). */
   takePlusSettings({ vscode, state: context.globalState, log }).catch(() => {});
   /* Claude Code's work plan plugin (src/host/claude-work-plan.js). */
+  /* The Supervisor panel's Stop the old process, while the Claude Code engine can stop one of its processes
+     (src/supervisors/process-stop.js). */
+  {
+    const claudeEngine = () => { try { return backend.engine('claude'); } catch (_) { return null; } };
+    subs.push(require('../src/supervisors/process-stop').offer(async (id, p) => {
+      const e = claudeEngine();
+      return !!e && typeof e.stopProcess === 'function' && (await e.stopProcess(id, p)) === true;
+    }, { can: () => { const e = claudeEngine(); return !!e && typeof e.stopProcess === 'function'; } }));
+  }
   const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));

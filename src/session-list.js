@@ -117,7 +117,8 @@ function sessionOf(raw) {
   const procs = (Array.isArray(g('procs')) ? g('procs') : []).slice(0, 8).map((p) => {
     const pid = Number(sources.get(p, 'pid')), at = moment(sources.get(p, 'startedAt')), host = Number(sources.get(p, 'host'));
     const kind = PROC_KINDS.includes(sources.get(p, 'kind')) ? sources.get(p, 'kind') : 'other';
-    return { pid, startedAt: at, kind, label: str(sources.get(p, 'label'), 80), host: (kind === 'here' || kind === 'vscode') && Number.isInteger(host) && host > 0 ? host : 0 };
+    return { pid, startedAt: at, kind, label: str(sources.get(p, 'label'), 80), host: (kind === 'here' || kind === 'vscode') && Number.isInteger(host) && host > 0 ? host : 0,
+      ...(sources.get(p, 'idle') === true ? { idle: true } : {}) };
   }).filter((p) => Number.isInteger(p.pid) && p.pid > 0);
   return Object.assign(c, {
     createdAt: moment(g('createdAt')), viewedAt: moment(g('viewedAt')), kind,

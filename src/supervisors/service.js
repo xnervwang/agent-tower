@@ -397,6 +397,11 @@ function create(deps) {
 
   return {
     pass, take: () => relayer.take(), refresh, sessions: () => sessions, titleOf, roomOf, stewardsOf, managedBy, list, tickOpened, panel, now,
+    /* A notice to supervisor `s` from Agent Tower, not from the user. */
+    tell: (s, text) => notice(s, `${table.NOTICE_HEAD}, not a message from the user: ${text}`),
+    /* A message from Agent Tower to conversation `k`, `text` saying it is not from the user. */
+    send: (k, text) => notice(k, text),
+    leadOf: (k) => { const l = (stewardsOf(k) || []).find((x) => x.lead); return l ? l.key : ''; },
     state: () => table.state(dir), dir,
     onDidChange: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     release: () => relayer.release(), settled: () => relayer.settled(),

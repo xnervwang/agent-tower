@@ -30,6 +30,7 @@ const processLines = require('../process-lines');
 const path = require('path');
 const notices = require('./notices');
 const windowEntries = require('../../chat/src/shared/window-entries');
+const processStop = require('./process-stop');
 
 const VIEW = 'agentTower.supervisor';
 const MAX_ROWS = 500;
@@ -101,7 +102,7 @@ const windowLabel = (w) => String((w && w.name) || '').replace(/\s*\[[^\]]*\]\s*
  */
 function model(svc, front, opts = {}) {
   const out = { front: null, why: 'none', ledBy: null, all: false, newer: false, count: 0, closed: 0, observed: 0, full: false, stale: false, groups: [],
-    envelope: opts.envelope || envelope.COLOUR };
+    envelope: opts.envelope || envelope.COLOUR, canStop: opts.canStop === true };
   if (!svc || !front || !front.sourceId || !front.sessionId) return out;
   const key = keys.keyOf(front.sourceId, front.sessionId);
   if (!key) return out;
@@ -144,7 +145,8 @@ function model(svc, front, opts = {}) {
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
       ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
       doing: plan && Array.isArray(plan.doing) ? plan.doing.slice() : [], questions: plan && Array.isArray(plan.asks) ? plan.asks.length : 0,
-      processes: procs.length ? procs.length - 1 : 0, processesText: procs.join('\n') });
+      processes: procs.length ? procs.length - 1 : 0, processesText: procs.join('\n'),
+      old: procs.length ? processStop.oldOne(c.procs, opts.windows) : null });
   }
   /* The windows' entries, by the conversations they show; the one that shows the conversation in front first. */
   const wins = (Array.isArray(opts.windows) ? opts.windows : []).filter((w) => w && Array.isArray(w.sessions));
@@ -188,6 +190,7 @@ function body(m) {
     const box = `<input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${m.all || r.supervisor || locked ? ' disabled' : ''}${why ? ` aria-label="${esc(why)}"` : ' title="Managed by this conversation"'}>`;
     const env = r.unseen ? `<span class="env" title="${ENVELOPE_TEXT}" aria-label="${ENVELOPE_TEXT}">${esc(m.envelope)}</span>` : '';
     const twice = r.processes ? `<span class="twice" title="${esc(r.processesText)}">${r.processes} processes</span>` : '';
+    const stopOld = r.processes && r.old && m.canStop ? `<button class="stop-old" data-stop-old="${esc(r.key)}" title="${esc(`Stops pid ${r.old.pid}${r.old.startedAt ? `, started ${stampOf(r.old.startedAt)}` : ''}, in ${r.old.where || r.old.label || 'another program'}`)}">Stop the old process</button>` : '';
     const when = `<span class="when">${esc(r.ago)}</span>`;
     const eyes = r.eyes.length ? `<span class="eyes" tabindex="0" aria-label="${esc(`${eyesText(r.eyes.length)}: ${r.eyes.map((e) => e.name + (e.lead ? ' (lead)' : '')).join(', ')}`)}">${EYE}<span class="n">${r.eyes.length}</span>`
       + `<span class="pop"><span class="pophead">${esc(eyesText(r.eyes.length))}</span>${eyeList(r.eyes)}</span></span>` : '';
@@ -195,7 +198,7 @@ function body(m) {
       + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
     return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
       + `<a href="#" class="name" data-open="${esc(r.key)}" title="Go to the conversation">${esc(r.supervisor ? titleMarks.withMarks(r.title, { steward: true }) : r.title)}</a>`
-      + `${env}${twice}${managed}${when}${eyes}</li>`;
+      + `${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
   };
   const group = (g) => {
     const on = g.rows.filter((r) => r.ticked).length, free = g.rows.filter((r) => !r.supervisor).length;
@@ -258,7 +261,7 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed){opacity:.7}
 .name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 1 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
 .doing{overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
-.twice{color:var(--vscode-errorForeground,#f14c4c)}.when{opacity:.6;margin-left:auto;flex:0 0 auto}
+.twice{color:var(--vscode-errorForeground,#f14c4c)}.stop-old{padding:0 6px;flex:0 0 auto}.when{opacity:.6;margin-left:auto;flex:0 0 auto}
 .dot{box-sizing:border-box;display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}.dot.working{background:var(--vscode-charts-green,#3c3)}
 .dot.background{border:2px solid var(--vscode-charts-green,#3c3)}.dot.waiting{background:var(--vscode-charts-red,#c33)}
 .env{flex:0 0 auto;line-height:1}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
@@ -288,6 +291,7 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
   if (t.dataset.lead) vscode.postMessage({ type: 'lead', key: t.dataset.lead });
+  else if (t.dataset.stopOld) vscode.postMessage({ type: 'stopOld', key: t.dataset.stopOld });
   else if (t.dataset.act) vscode.postMessage({ type: t.dataset.act });
 });
 </script></body></html>`;
@@ -299,7 +303,8 @@ function create({ vscode, front, service, say = () => {}, isOpen }) {
   let view = null, shown = null;
   const svcDir = () => { const s = service(); return s && s.dir ? s.dir : ''; };
   const windows = () => { try { return svcDir() ? windowEntries.others(svcDir(), { self: -1 }).filter((w) => w.drawn !== false) : []; } catch (_) { return []; } };
-  const m = () => model(service(), front(), { envelope: envelope.envelope(vscode), windows: windows(), isOpen, planOf: (file) => (file ? notices.planOf(file) : null) });
+  const m = () => model(service(), front(), { envelope: envelope.envelope(vscode), windows: windows(), isOpen, planOf: (file) => (file ? notices.planOf(file) : null),
+    canStop: processStop.available() });
   const paint = () => {
     if (!view || !view.visible) return;
     const html = body(m());
@@ -327,6 +332,18 @@ function create({ vscode, front, service, say = () => {}, isOpen }) {
       return;
     }
     if (msg.type === 'reload') { await Promise.resolve(vscode.commands.executeCommand('workbench.action.reloadWindow')).catch(() => {}); return; }
+    /* Stop the old process of a conversation two or more processes run, as Claude Code Plus's panel does. */
+    if (msg.type === 'stopOld' && typeof msg.key === 'string') {
+      const row = rows.find((r) => r.key === msg.key), p = keys.parse(msg.key);
+      if (!row || !row.old || !p) return;
+      const r = await processStop.stop(p.sessionId, row.old);
+      if (!r.stopped) vscode.window.showWarningMessage(`The old process of "${row.title}" was not stopped: ${r.reason}.`);
+      else if (svc && typeof svc.leadOf === 'function') await processStop.tellAbout('button', { key: row.key, title: row.title, proc: row.old,
+        windows: windows(), work: r.work, leadOf: svc.leadOf, tell: svc.tell, send: svc.send });
+      shown = shown === null ? null : '';
+      paint();
+      return;
+    }
     /* Nothing changes the list of a conversation another supervisor manages, nor one this window cannot save. */
     if (cur.why === 'managed' || cur.stale) return;
     /* The service's panel calls answer at once in a window that keeps the supervisors, and as a promise when the
