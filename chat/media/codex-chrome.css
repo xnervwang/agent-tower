@@ -316,6 +316,26 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-tip-sub {
   color: var(--vscode-descriptionForeground);
 }
+/* The hover of one of Codex's own controls, in its tooltip's box (codex-chrome.js showTip): 16px round, 5px by 12px
+   inside, its words at 12px on 18px lines and centred, the dropdowns' colours with a 5% edge, up to 320px wide. */
+.cx-tip.cx-tip-codex {
+  box-sizing: border-box;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 5px 12px;
+  border: 1px solid color-mix(in oklab, var(--vscode-foreground) 5%, transparent);
+  border-radius: 16px;
+  background: var(--vscode-dropdown-background, var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background)));
+  box-shadow: 0 8px 18px rgb(15 23 42 / 20%);
+  line-height: 18px;
+  text-align: center;
+}
+/* A line with a key: its words, then the key as Codex's keyboard badge, in a row. */
+.cx-tip-codex .cx-tip-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 /* IDE context's hover as Codex's lays it out: its lines centred, close together, and /ide as a key before "to toggle". */
 .cx-tip.cx-tip-centre {
   text-align: center;
@@ -335,6 +355,34 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   font: inherit;
   font-size: 11px;
   line-height: 16px;
+}
+/* Codex's keyboard badge in its tooltip: after a hover's words in their line (the model's Ctrl+Shift+M, variant
+   'tooltip'), and drawn as a key (/ide, variant 'button'). */
+.cx-tip-codex .cx-tip-key {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+  font-family: var(--vscode-font-family);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.cx-tip-codex .cx-tip-key.cx-tip-key-tooltip {
+  height: 18px;
+  margin-inline-end: -7px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vscode-foreground) 25%, transparent);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 /* Work locally, a tab over the message box. */
@@ -1331,3 +1379,30 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
   pointer-events: none;
 }
 /* ---- Model popup: end ---- */
+
+/* ---- The empty page and the row under the box ---- */
+/* A new conversation's page is empty above the message box, as Codex's is: no mark, no question and no list of recent
+   conversations. */
+body.cx-chrome #welcome {
+  display: none;
+}
+/* The row under the box has no button for the folder's other conversations, as Codex's composer footer has none; the
+   page lists them under its header's Recent chats. */
+body.cx-chrome #tools #historyBtn {
+  display: none;
+}
+/* The context meter shows once the conversation has a context use to show, as the meter beside Codex's composer does. */
+body.cx-chrome #tools #ring.empty {
+  display: none;
+}
+/* The stop button a first Esc armed shows "Esc" in place of its mark until a second press stops the turn, as Codex's
+   does (codex-chrome.js escapeStep). */
+body.cx-chrome #stop.cx-stop-armed .stop-mark {
+  display: none;
+}
+body.cx-chrome #stop.cx-stop-armed::after {
+  content: "Esc";
+  font-size: 12px;
+  line-height: 1;
+  user-select: none;
+}

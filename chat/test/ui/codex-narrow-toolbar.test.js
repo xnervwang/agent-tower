@@ -69,8 +69,8 @@ test('a conversation\'s page shows only the icons at the widths where Codex\'s c
   assert.match(css, /body\.cx-chrome \.cx-mode \.codicon, body\.cx-chrome #model \.cx-model-ico \{\n\s+display: none;/, 'the icons only on a narrow page');
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /modeBtn\.replaceChildren\(icon\(MODE_ICONS\[now \? now\.value : ''\] \|\| KIND_ICONS\[kind\] \|\| 'circle-outline'\), el\('span', 'cx-mode-words', word\)\);/);
-  assert.match(own, /tip\(modeBtn, \(\) => \(modeSel && autoCustom\(modeSel\.value\) \? MODE_HOVER_AUTO : MODE_HOVER\)\);/);
+  assert.match(own, /tip\(modeBtn, \(\) => \(modeSel && autoCustom\(modeSel\.value\) \? MODE_HOVER_AUTO : MODE_HOVER\), \{ around: true \}\);/);
   assert.match(own, /if \(!btn\.querySelector\('\.cx-model-ico'\)\) \{ const ico = icon\('dashboard'\); ico\.classList\.add\('cx-model-ico'\); btn\.prepend\(ico\); \}\n\s+btn\.removeAttribute\('title'\);/,
     'the pill\'s icon, and Codex\'s hover in place of the title');
-  assert.match(own, /if \(\$\('model'\)\) tip\(\$\('model'\), modelTip\);/);
+  assert.match(own, /if \(\$\('model'\)\) tip\(\$\('model'\), modelTip, \{ around: true \}\);/);
 });

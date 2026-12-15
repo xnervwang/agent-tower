@@ -28,7 +28,7 @@ test("the header's buttons hover and read out as Codex's: More for Chat actions,
   assert.equal(CH.recentLabel(2), 'Recent chats. 2 in progress');
   assert.deepEqual([0, 1, 3].map(CH.recentLive), ['No chats in progress', '1 chat in progress', '3 chats in progress']);
   assert.doesNotMatch(OWN, /tip\(titleBtn/, 'the title has no hover');
-  assert.match(OWN, /const headBtn = \(name, words, act\) => \{[\s\S]*?b\.setAttribute\('aria-label', words\.label\);[\s\S]*?tip\(b, \(\) => \(b\.getAttribute\('aria-expanded'\) === 'true' \? \[\] : \[words\.tip\]\)\);/,
+  assert.match(OWN, /const headBtn = \(name, words, act\) => \{[\s\S]*?b\.setAttribute\('aria-label', words\.label\);[\s\S]*?tip\(b, \(\) => \(b\.getAttribute\('aria-expanded'\) === 'true' \? \[\] : \[words\.tip\]\), \{ around: true \}\);/,
     'each button reads out its name and hovers its tip, and no tip while its menu is open');
   assert.equal(CH.titleWords(''), 'New chat', 'a conversation Codex has no title for is New chat');
   assert.equal(CH.titleWords('  '), 'New chat');
@@ -160,7 +160,7 @@ test('a hidden heading "Latest response" before the message box takes the focus 
 
 test("a sub-agent's back button hovers Back, as Codex's", () => {
   assert.equal(CH.childHead({ parent: { id: 'p1', title: 'Import bank statements', nickname: 'Mill' }, open: true }).tip, undefined);
-  assert.match(OWN, /tip\(backBtn, \(\) => \['Back'\]\);/);
+  assert.match(OWN, /tip\(backBtn, \(\) => \['Back'\], \{ around: true \}\);/);
   assert.doesNotMatch(OWN, /Open the conversation that started this sub-agent/);
 });
 
