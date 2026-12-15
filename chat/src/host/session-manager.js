@@ -15,8 +15,8 @@
  * from the user ends with lastTurnByUser false in the snapshot. A turn the agent starts on its own, with no message or
  * with Claude Code's message that a background task ended, counts as the user's; one a scheduled prompt or another
  * session's message started (a synthetic message with that `origin`) does not. A message that comes before its
- * turnStart, as Codex sends it, counts in that turn. A turn that answered with quiet replies only (a dash or [[quiet]],
- * with no tool call) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
+ * turnStart, as Codex sends it, counts in that turn. A turn whose reply after its last tool call is quiet only (a dash
+ * or [[quiet]]) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
  */
 const { supervisorOf, senderOf, isQuietReply } = require('../ui/view-model');
 const { createTurnOwner } = require('./turn-owner');
@@ -398,11 +398,12 @@ function createSessionManager(deps) {
         return;
       default:
         e.lastActiveAt = now();
-        /* The turn's reply, for the quiet check at its end. */
+        /* The turn's reply after its last tool call, for the quiet check at its end: a supervisor that reads a
+           conversation and then answers with a dash has nothing for the user to read either. */
         if (ev.type === 'text') {
           e.reply = `${e.reply || ''}${typeof ev.delta === 'string' ? ev.delta : ''}`;
           if (e.reply.length > QUIET_MAX) { e.reply = ''; e.loud = true; }
-        } else if (ev.type === 'toolCall') e.loud = true;
+        } else if (ev.type === 'toolCall') { e.reply = ''; e.loud = false; }
         return;
     }
     fire(e.id);

@@ -820,14 +820,17 @@ function rememberDiff(s, requestId, diff) {
   return { ...s, diffs, diffOrder };
 }
 
-/* Whether turn `id` answered with quiet replies only: some text, all of it quiet, and no tool call or other work beside
-   it (thinking, notices and the user's own messages aside). */
-const LOUD = new Set(['tool', 'subagent', 'other', 'question', 'permission']);
+/* Whether turn `id` ended with quiet replies only: some text after its last tool call or other work, all of it quiet, and
+   nothing in the turn that asked the user (thinking, notices and the user's own messages aside). */
+const WORK = new Set(['tool', 'subagent', 'other']);
+const ASKED = new Set(['question', 'permission']);
 function quietTurn(s, id) {
   let quiet = false;
+  let loud = false;
   for (const it of s.items) {
     if (!it || it.turn !== id) continue;
-    if (it.kind === 'text') { if (it.quiet !== true) return false; quiet = true; } else if (LOUD.has(it.kind)) return false;
+    if (ASKED.has(it.kind)) return false;
+    if (WORK.has(it.kind)) { quiet = false; loud = false; } else if (it.kind === 'text') { if (it.quiet === true && !loud) quiet = true; else { quiet = false; loud = true; } }
   }
   return quiet;
 }

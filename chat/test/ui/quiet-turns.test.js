@@ -39,12 +39,17 @@ test('a turn that answers with quiet replies only marks its figures quiet, and t
   }
   const thought = run(turn({ type: 'reasoning', delta: 'Nothing to do.' }, { type: 'text', delta: '-' }));
   assert.equal(vm.head(thought).quietEnd, true, 'thinking beside it does not count');
+  /* A supervisor that reads a conversation with a tool and then answers with a dash has nothing for the user either. */
+  const peeked = run(turn({ type: 'text', delta: 'Reading it.' }, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } }, { type: 'text', delta: '-' }));
+  assert.deepEqual([figuresOf(peeked).quiet, vm.head(peeked).quietEnd], [true, true], 'the reply after the last tool call is what counts');
 });
 
-test('a turn with a reply that says something, a tool call, or no reply at all is not quiet', () => {
+test('a turn whose reply after its last tool call says something, that asked the user, or with no reply at all is not quiet', () => {
   const loud = [
     run(turn({ type: 'text', delta: 'Done.' })),
-    run(turn({ type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } }, { type: 'text', delta: '-' })),
+    run(turn({ type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } })),
+    run(turn({ type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } }, { type: 'text', delta: '-' }, { type: 'text', delta: ' Listed.' })),
+    run(turn({ type: 'permission', requestId: 'p1', request: { kind: 'command', tool: 'Bash', summary: 'ls' } }, { type: 'permissionSettled', requestId: 'p1', decision: 'allowOnce' }, { type: 'text', delta: '-' })),
     run(turn({ type: 'text', delta: '-' }, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } }, { type: 'text', delta: 'Listed.' })),
     run(turn()),
   ];
@@ -120,7 +125,13 @@ test('a quiet turn leaves the conversation read and its last reply time as they 
   c.fire({ type: 'toolCall', id: 'x', name: 'Bash', input: {} });
   c.fire({ type: 'text', delta: '-' });
   c.fire({ type: 'turnEnd', turnId: 't3', reason: 'endTurn', at: 60 });
-  assert.deepEqual([m.snapshot(A).unseen, m.snapshot(A).lastReplyAt], [true, 60], 'a turn that ran a tool is not quiet');
+  assert.deepEqual([m.snapshot(A).unseen, m.snapshot(A).lastReplyAt], [false, 20], 'a turn whose reply after its last tool call is a dash is quiet too');
+  c.fire({ type: 'turnStart', turnId: 't3b', at: 55 });
+  c.fire({ type: 'text', delta: '-' });
+  c.fire({ type: 'toolCall', id: 'y', name: 'Bash', input: {} });
+  c.fire({ type: 'text', delta: 'Listed.' });
+  c.fire({ type: 'turnEnd', turnId: 't3b', reason: 'endTurn', at: 60 });
+  assert.deepEqual([m.snapshot(A).unseen, m.snapshot(A).lastReplyAt], [true, 60], 'one that says something after its last tool call is not');
   c.fire({ type: 'turnStart', turnId: 't4', at: 70 });
   c.fire({ type: 'text', delta: `-${' '.repeat(80)}` });
   c.fire({ type: 'turnEnd', turnId: 't4', reason: 'endTurn', at: 80 });
