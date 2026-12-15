@@ -668,6 +668,15 @@ function createAccount(deps = {}) {
     closed(id) { const e = entries.get(id); if (!e || !e.open) return; e.open = false; e.asked++; fire(); },
     forget(id) { const e = entries.get(id); if (!e) return; try { e.unsub(); } catch (_) { /* gone */ } entries.delete(id); transcripts.delete(id); fire(); },
     changed: fire,
+    /* Conversation `id`'s process is to be started otherwise (conversation.js launchChanged): its answer to initialize
+       no longer says how its next program signs in, which the files say until that one answers. */
+    programChanged(id) { const e = entries.get(id); if (!e || !e.info) return; e.stale = e.info; fire(); },
+    /* The channels or the process wrapper changed: a conversation whose process does not run, whose last process said
+       how a program started before the change signed in, reads that from the settings until its next process answers. */
+    launchesChanged() {
+      for (const e of entries.values()) if (e.info && !safe(() => e.conv.running(), false)) e.stale = e.info;
+      fire();
+    },
     /* A window signed the program in or out: the conversations' answers to initialize no longer say how it signs in,
        nor do the plan and limits of their last get_usage answers, until their processes answer again. */
     accountChanged() {

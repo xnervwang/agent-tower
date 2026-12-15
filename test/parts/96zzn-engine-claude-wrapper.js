@@ -105,8 +105,67 @@ async function startPart({ eq, tmp, wait, root }) {
   await engine.dispose();
 }
 
+/* A process its channel would now start otherwise is let go once no turn runs, and the next message starts the program
+   as the settings now say; settings that leave its start as it was keep it. */
+async function relaunchPart({ eq, tmp, wait, root }) {
+  const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
+  const { fakeProgram } = require('./96b-engine-claude.js');
+  const fake = path.join(tmp('relaunch-fake'), 'fake-claude.js');
+  fs.writeFileSync(fake, `'use strict';\n(${fakeProgram.toString()})();\n`);
+  const log = path.join(tmp('relaunch-log'), 'starts.jsonl');
+  let chans = [{ name: 'Claude Code', program: process.execPath, args: [fake], env: { FAKE_CLAUDE_LOG: log } }];
+  const subs = new Set();
+  const lines = [];
+  const engine = createEngine({ env: { ...process.env, PATH: '/nowhere', CLAUDE_CONFIG_DIR: tmp('relaunch-config') }, storageDir: tmp('relaunch-store'),
+    channels: () => chans, log: (l) => lines.push(l), onDidChangeChannels: (fn) => { subs.add(fn); return { dispose: () => subs.delete(fn) }; } });
+  /* The fake program logs each start with its arguments, and each message it receives. */
+  const starts = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l).args).filter(Array.isArray) : []);
+  const until = async (fn, ms = 5000) => { const end = Date.now() + ms; while (Date.now() < end && !fn()) await wait(20); return fn(); };
+  try {
+    const c = await engine.createSession(tmp('relaunch-cwd'), {});
+    await c.send('hello');
+    eq([c.running(), starts().length], [true, 1], 'the program runs once the first message is sent');
+    chans = chans.map((x) => ({ ...x }));
+    for (const fn of subs) fn();
+    await wait(200);
+    eq([c.running(), starts().length], [true, 1], 'channels that start the program as before keep its process');
+    chans = [{ name: 'Claude Code', program: process.execPath, args: [fake, '--through-wrapper'], env: { FAKE_CLAUDE_LOG: log } }];
+    for (const fn of subs) fn();
+    eq(await until(() => !c.running()), true, 'a process its channel would now start otherwise is let go while no turn runs');
+    eq(lines.some((l) => /the engine stops it: the program its channel starts changed/.test(l)), true, 'and the log says why');
+    await c.send('again');
+    eq([c.running(), starts().length, starts().pop().includes('--through-wrapper')], [true, 2, true], 'the next message starts the program as the channel now says');
+  } finally {
+    await engine.dispose();
+  }
+}
+
+/* A conversation whose last process said it was not signed in, and which runs none now, reads how it signs in from the
+   settings again once the channels or the process wrapper change: its page then offers no Sign in it no longer needs. */
+async function accountPart({ eq, tmp, root }) {
+  const { createAccount } = require(path.join(root, 'src', 'engines', 'claude', 'account.js'));
+  let chans = [{ name: 'Claude Code', program: '', args: [], env: {} }];
+  const acc = createAccount({ channels: () => chans, env: { PATH: '/bin' }, home: tmp('wrap-account-home'), platform: 'linux', managed: '',
+    managedSources: { peek: () => [], onChange: () => null }, transcriptOf: () => '' });
+  let running = true;
+  const conv = { id: '7c000000-0000-4000-8000-0000000000c3', cwd: tmp('wrap-account-cwd'), title: 't', channel: () => 'Claude Code', running: () => running,
+    on: () => () => {}, programInfo: () => ({ account: { apiProvider: 'firstParty' }, pid: 0 }) };
+  acc.track(conv);
+  const now = () => { const i = acc.accountInfo(conv.id) || {}; return [((i.rows || []).find((r) => /^Sign-in/.test(r.label)) || {}).value, (i.links || []).some((l) => l.label === 'Sign in')]; };
+  eq(now(), ['Not signed in', true], 'the program said it was not signed in, and Sign in is offered');
+  chans = [{ name: 'Claude Code', program: '/w/wrap.sh', args: ['/e/claude'], env: {}, wrapper: true }];
+  acc.launchesChanged();
+  eq(now(), ['Not signed in', true], 'while its process runs it still says how that process signs in');
+  running = false;
+  acc.launchesChanged();
+  eq(now(), ['Set by the process wrapper', false], 'once it runs none, the wrapper now set decides, and no Sign in is offered');
+  acc.dispose();
+}
+
 module.exports = async (h) => {
   await launchPart(h);
   await signInPart(h);
   await startPart(h);
+  await relaunchPart(h);
+  await accountPart(h);
 };

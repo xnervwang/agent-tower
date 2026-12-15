@@ -222,8 +222,17 @@ function createEngine(ctx = {}) {
      plugin change is told to the programs of the conversations open here. */
   const extras = createExtras({ log, storageDir: ctx.storageDir, env, channels, program: () => ownProgram(), homeOf: (c) => sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) }), conversations: () => [...open.values()],
     trusted: (cwd, channel) => folders.trustedNow(cwd, channel) });
+  /* The channels or the process wrapper changed: an open conversation whose process its channel would now start
+     otherwise lets it go (conversation.js launchChanged), and Account & usage reads how it signs in again, for those
+     with no process running too (account.js launchesChanged). */
+  const relaunchOpen = () => {
+    for (const c of open.values()) {
+      try { if (typeof c.launchChanged === 'function' && c.launchChanged()) account.programChanged(c.id); } catch (_) { /* the next start uses the settings */ }
+    }
+    account.launchesChanged();
+  };
   if (typeof ctx.onDidChangeChannels === 'function') {
-    try { ctx.onDidChangeChannels(() => account.changed()); } catch (_) { /* no change events */ }
+    try { ctx.onDidChangeChannels(() => relaunchOpen()); } catch (_) { /* no change events */ }
   }
 
   /* The Claude Code folders the channels use, each listed once with the names of its channels. */
@@ -479,8 +488,8 @@ function createEngine(ctx = {}) {
     try {
       settingsSub = ctx.onDidChangeSettings(() => {
         for (const c of open.values()) { try { if (typeof c.settingsChanged === 'function') c.settingsChanged(); } catch (_) { /* the next options change says it */ } }
-        /* The process wrapper decides how a channel signs in, so Account & usage is read again. */
-        account.changed();
+        /* The process wrapper decides how a channel starts and signs in. */
+        relaunchOpen();
       });
     } catch (_) { settingsSub = null; }
   }
