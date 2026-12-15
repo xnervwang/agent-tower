@@ -138,12 +138,37 @@ test("Codex's Full access asks first in the words of Codex's panel; Cancel leave
     return { conv, vscode, panel };
   };
   const cancelled = await pick(undefined, 'full-access');
-  assert.deepEqual(cancelled.vscode.rec.warnings, [['Turn on Full Access?', { modal: true,
-    detail: 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission.' }, 'Confirm']]);
+  const DETAIL = 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission. This includes but is not limited to:\n\n'
+    + 'Files and folders: Read, create, modify, upload, or delete files anywhere on this computer\n'
+    + 'Terminal commands: Run commands, install software, and change system settings\n'
+    + 'Internet and connected apps: Access websites, send data, and use enabled plugins';
+  assert.deepEqual(cancelled.vscode.rec.warnings, [['Turn on Full Access?', { modal: true, detail: DETAIL }, 'Confirm']]);
   assert.deepEqual(cancelled.conv.set, []);
   assert.equal(optionsPosted(cancelled.panel).pop().options[0].value, 'ask', 'the page is put back on the mode it had');
   const confirmed = await pick('Confirm', 'full-access');
   assert.deepEqual(confirmed.conv.set, [['mode', 'full-access']]);
   const other = await pick(undefined, 'auto-review');
   assert.deepEqual([other.vscode.rec.warnings, other.conv.set], [[], [['mode', 'auto-review']]], 'the other modes go without asking');
+});
+
+test("Codex's Full access for a Cyber model has its own title and warning, and a mode Codex did not take says Could not update permissions", async () => {
+  const modes = () => [{ id: 'mode', name: 'Mode', value: 'ask', values: [{ value: 'ask', name: 'Ask for approval' }, { value: 'full-access', name: 'Full access' }] }];
+  const run = async ({ model, fail, answer }) => {
+    const conv = Object.assign(conversation({ options: modes(), fail }), { engine: 'codex', getModel: () => ({ id: model }) });
+    const vscode = createFakeVscode({ warning: answer });
+    const panel = createFakePanel();
+    const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {} });
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    panel.fromPage({ type: 'setOption', id: 'mode', value: 'full-access' });
+    await settle(60);
+    chat.dispose();
+    return vscode.rec;
+  };
+  const cyber = await run({ model: 'gpt-5.5-cyber', answer: undefined });
+  assert.equal(cyber.warnings[0][0], 'Enable Full Access for Cyber model?');
+  assert.match(cyber.warnings[0][1].detail, /^Cyber models carry a higher risk of dangerous actions\. Ensure proper safeguards are in place before granting full access\.\n\nCodex will be able to run commands/);
+  assert.equal((await run({ model: 'gpt-5.5', answer: undefined })).warnings[0][0], 'Turn on Full Access?');
+  const failed = await run({ model: 'gpt-5.5', fail: true, answer: 'Confirm' });
+  assert.deepEqual(failed.errors, ['Could not update permissions']);
 });

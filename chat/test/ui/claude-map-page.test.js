@@ -89,7 +89,7 @@ test('the page draws Claude Code\'s sections in Claude Code Plus\'s order, and C
   assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), `in order: ${order.join(', ')}`);
   assert.match(PAGE, /workers\.map\(workerItem\), 'claude -p'\)\);/);
   assert.match(PAGE, /bgs\.slice\(\)\.reverse\(\)\.map\(sessionItem\), 'claude --bg'\)\);/, 'the sessions newest first');
-  assert.match(PAGE, /\} else \{\n[\s\S]{0,600}?const work = \[\.\.\.listOf\(m\.detached\), \.\.\.listOf\(m\.background\)(?:\.filter\(\(e\) => !terminals\.includes\(e\)\))?, \.\.\.listOf\(m\.runs\), \.\.\.listOf\(m\.codexExec\)\];/,
+  assert.match(PAGE, /\} else \{\n[\s\S]{0,600}?const work = \[\.\.\.listOf\(m\.detached\), \.\.\.listOf\(m\.background\)(?:\.filter\(\(e\) => !terminals\.includes\(e\)\))?, \.\.\.listOf\(m\.runs\), \.\.\.listOf\(m\.codexExec\),\n\s*\.\.\.listOf\(m\.claudeWorkers\), \.\.\.listOf\(m\.claudeBg\)\];/,
     'the other agents keep Work left running, a Codex page with its Background processes apart');
   assert.match(PAGE, /bgSum\.textContent = C\.mapSummary\(m, AGENT, inTurn, failures\);/);
   assert.match(PAGE, /copyButton\(`claude attach \$\{s\.id\}`\), copyButton\(`claude logs \$\{s\.id\}`\)/, 'a session\'s card gives the commands that reach it');

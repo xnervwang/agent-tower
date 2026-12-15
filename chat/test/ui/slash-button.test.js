@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The / button and the box's "/ for commands": on an OpenCode page only while OpenCode offers commands, as OpenCode
- * Agent Plus has them; on the other pages whenever the / list has a row, the page's own commands included.
+ * The / button and the box's "/ for commands": on an OpenCode page only while OpenCode offers commands of its own; on
+ * the other pages whenever the / list has a row, the page's own commands included; never on a Codex page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,5 +18,5 @@ test("an OpenCode page shows / and its hint only with OpenCode's own commands", 
   assert.match(PAGE, /const anyCommand = AGENT === 'OpenCode' \? commands\.length > 0 : slashCommands\(''\)\.length > 0;/);
   assert.match(PAGE, /if \(anyCommand\) hints\.push\('\/ for commands'\);/);
   assert.match(PAGE, /if \(anyCommand\) more\.push\('\/ for commands'\);/);
-  assert.match(PAGE, /slashBtn\.hidden = !anyCommand;/);
+  assert.match(PAGE, /slashBtn\.hidden = !anyCommand \|\| AGENT === 'Codex';/, 'a Codex page has no / button, as Codex\'s own has none');
 });

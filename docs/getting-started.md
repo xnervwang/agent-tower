@@ -4,7 +4,7 @@ Agent Tower is an extension for VS Code and for editors that install extensions 
 
 ## What you need
 
-- VS Code 1.96 or later on Linux, macOS or Windows.
+- VS Code 1.96 or later on Linux, macOS or Windows. A few features work only on Linux, such as finding the commands a conversation left running detached: see [Known limits](known-limits.md#only-on-linux).
 - The program of each agent you use: OpenCode, `claude` or `codex`.
 - The work plan needs Python 3.7 or later on the machine where the agent runs. On Windows, Agent Tower offers to download Python.
 - If you use Remote-SSH, install Agent Tower on the remote machine, and the extension that uses it if you have one. They run there.

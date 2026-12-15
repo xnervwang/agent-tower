@@ -91,3 +91,25 @@ test('both pages load the matcher, and a conversation\'s page tells it the agent
   assert.match(read('src', 'host', 'chat-sidebar.js'), /\['kit\.js', 'codex-composer\.js', 'codex-chrome\.js', 'slash-match\.js', 'codex-home\.js'[,\]]/);
   assert.match(read('media', 'chat.js'), /C\.slashItems\(commands, pageCommands\(\), query, \{ agentName: AGENT, titleOf: CH \? CH\.slashTitle : null \}\)/);
 });
+
+test('a Codex page finds Goal by "goo" and "gooal", as Codex takes the words for it', () => {
+  const page = [{ name: 'goal', description: 'Set a goal to keep pursuing', args: true }, { name: 'plan', description: 'Turn plan mode on' }];
+  const how = { agentName: 'Codex', titleOf: CH.slashTitle };
+  const names = (q) => C.slashItems([], page, q, how).map((c) => c.name);
+  assert.deepEqual(names('goo'), ['goal']);
+  assert.deepEqual(names('gooal'), ['goal']);
+  assert.deepEqual(names('gol'), [], 'only a run of o is taken as one');
+  assert.equal(M.codexScore('goo', ['Goal']), 0, 'the matcher itself is as Codex\'s');
+});
+
+test('words with / or \\ are matched as a path and then by their last part, and words of more than 100 characters as they are', () => {
+  /* The scores Codex's own matcher gives these. */
+  assert.equal(M.codexMatcher('src/ma')('src/main.js'), 110029);
+  assert.equal(M.codexMatcher('src/ma')('main.js'), 110023, 'the last part alone');
+  assert.equal(M.codexMatcher('src\\ma')('src\\main.js'), 110029);
+  assert.equal(M.codexMatcher('a\\b')('x/a/b'), 10035);
+  const long = 'x'.repeat(101);
+  assert.equal(M.codexMatcher(long)(`a${'X'.repeat(101)}b`), 1, 'anywhere, case aside');
+  assert.equal(M.codexMatcher(long)('xx'), 0);
+  assert.equal(M.codexMatcher('*'.repeat(101))('Goal'), 110016, 'nothing left to look for answers at the start');
+});

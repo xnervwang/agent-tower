@@ -146,7 +146,7 @@ test("a turn's Hook stats count its runs, the blocked and the failed, and list e
 });
 
 test('the context box says where the window comes from, under its row', () => {
-  assert.equal(R.windowNote({ kind: 'setting', value: 400000, asked: 500000 }, 'gpt-5.5'), '95% of 400.0k · agentTower.chat.codex.contextWindow for gpt-5.5, 500.0k');
+  assert.equal(R.windowNote({ kind: 'setting', value: 400000, asked: 500000 }, 'gpt-5.5'), "95% of 400.0k, Codex's maximum · agentTower.chat.codex.contextWindow for gpt-5.5, 500.0k", 'Codex works with less than asked');
   assert.equal(R.windowNote({ kind: 'setting', value: 400000 }, ''), '95% of 400.0k · agentTower.chat.codex.contextWindow');
   assert.equal(R.windowNote({ kind: 'config', value: 272000, file: '/w/.codex/config.toml' }, 'gpt-5.5'), '95% of 272.0k · model_context_window in /w/.codex/config.toml');
   assert.equal(R.windowNote({ kind: 'config', value: 272000 }, ''), '95% of 272.0k · model_context_window in config.toml');

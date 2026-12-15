@@ -64,13 +64,20 @@
      which the contextWindow setting asked for, config.toml's model_context_window gave, or Codex has for the model. */
   function windowNote(f, model) {
     if (!f || typeof f !== 'object') return '';
-    const of = num(f.value) ? `95% of ${kfmt(num(f.value))} · ` : '';
+    /* Codex works with less than the window asked for when the model allows no more: Codex's maximum. */
+    const most = f.most === true || (num(f.asked) > 0 && num(f.value) > 0 && num(f.asked) > num(f.value));
+    const of = num(f.value) ? `95% of ${kfmt(num(f.value))}${most ? ", Codex's maximum" : ''} · ` : '';
     const forModel = model ? ` for ${model}` : '';
     if (f.kind === 'setting') return `${of}agentTower.chat.codex.contextWindow${forModel}${num(f.asked) ? `, ${kfmt(num(f.asked))}` : ''}`;
     if (f.kind === 'config') return `${of}model_context_window in ${f.file ? f.file : 'config.toml'}`;
     if (f.kind === 'default') return `${of}Codex's default${forModel}`;
     return '';
   }
+
+  /* Whether a Codex conversation's ring is outlined: from LOW_AT% of the window in use, as Codex Plus outlines its
+     meter, wherever Codex compacts. */
+  const LOW_AT = 80;
+  const lowAt = (pct) => typeof pct === 'number' && pct >= LOW_AT;
 
   /* How far before the compaction point, as a share of the window, the ring is outlined: Codex compacts at about 94.7% of
      the window it reports, so the outline comes at about 80%, where Codex Plus outlines its meter. */
@@ -92,5 +99,5 @@
     return status === 'idle' ? 'Click to compact this conversation now.' : 'Once the turn ends, a click here compacts this conversation.';
   }
 
-  return { meterLines, lowBeforeCompact, compactHint, SOURCES, LOW_BEFORE, windowNote };
+  return { meterLines, lowBeforeCompact, lowAt, LOW_AT, compactHint, SOURCES, LOW_BEFORE, windowNote };
 }));

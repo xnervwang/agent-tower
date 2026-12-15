@@ -87,7 +87,7 @@ test('the page plays no chime at the end of a quiet turn, and still chimes for a
   assert.equal(C.chimeKind(busy, { status: 'idle', pending: 0, quietEnd: false }), 'done');
   assert.equal(C.chimeKind(busy, { status: 'idle', pending: 0, byMessage: true }), null, 'a scheduled prompt\'s turn, as another conversation\'s');
   assert.equal(C.chimeKind(busy, { status: 'working', pending: 1, waitingFor: 'permission', quietEnd: true }), 'permission');
-  assert.match(PAGE, /byMessage: h\.byMessage === true, quietEnd: h\.quietEnd === true \}/, 'chimeFor passes the head\'s quietEnd on');
+  assert.match(PAGE, /byMessage: h\.byMessage === true, quietEnd: h\.quietEnd === true,\n\s*waits: /, 'chimeFor passes the head\'s quietEnd on');
 });
 
 test('the page hides a quiet reply, and the figures of a quiet turn, and puts no figures on a quiet reply', () => {
@@ -161,4 +161,17 @@ test('a turn a scheduled prompt or another session\'s message started ends with 
     c.fire({ type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: 40 });
     assert.equal('lastTurnByUser' in m.snapshot(A), false, `${origin}: a background task's end still counts as the user's`);
   }
+});
+
+test('a Codex conversation\'s turn that a notice began, or that answered quietly, still ends with the chime, as in Codex Plus', () => {
+  const NOTICE = 'Agent Tower notice, not a message from the user: the detached command sleep 60 ended.';
+  const noticed = (engine) => run([{ type: 'ui.agent', engine }, { type: 'userMessage', text: NOTICE, synthetic: true, at: T0 },
+    { type: 'turnStart', turnId: 't1', at: T0 }, { type: 'text', delta: 'Noted.' }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: T0 + 10 }]);
+  const running = { status: 'working', pending: 0 };
+  assert.equal(C.chimeKind(running, vm.head(noticed('codex')), 'Codex'), 'done');
+  assert.equal(vm.head(noticed('claude')).byMessage, true, 'a Claude Code conversation\'s as before');
+  const quiet = (engine) => run([{ type: 'ui.agent', engine }, ...turn({ type: 'text', delta: '-' })]);
+  assert.equal(vm.head(quiet('codex')).quietEnd, false);
+  assert.equal(C.chimeKind(running, vm.head(quiet('codex')), 'Codex'), 'done');
+  assert.equal(C.chimeKind(running, vm.head(quiet('claude')), 'Claude Code'), null, 'the others keep their quiet ends');
 });
