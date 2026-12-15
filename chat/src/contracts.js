@@ -142,8 +142,9 @@
  *   userMessage      `synthetic: true` says the user did not type the text. With `origin` it is what the program gave
  *                    the model: 'task-notification' (a background task ended), 'peer' (another conversation's message,
  *                    `from` its name and `fromSession` its session id, when the agent can tell it), 'subagent-report' (a
- *                    subagent handed back, `from` its name) or 'scheduled' (a
- *                    scheduled prompt, `wakeup` naming what set it: 'schedule_wakeup', 'loop_wakeup' or 'cron');
+ *                    subagent handed back, `from` its name), 'scheduled' (a
+ *                    scheduled prompt, `wakeup` naming what set it: 'schedule_wakeup', 'loop_wakeup' or 'cron') or
+ *                    'event' (an event from outside the conversation: a channel's message, a timer, a check-in);
  *                    without one, a plugin added it for the model: a work-plan line, a turn-end note. `attachments`
  *                    names what was sent with the text. A replayed one carries `messageId`, the agent's id of that
  *                    message (rewinding goes by it).
@@ -206,7 +207,7 @@
  * the agent runs on (absolute, unless the agent was given a relative one), or `url`, the image itself as a data: URL,
  * or the web address it was sent as, which the page does not fetch. Codex's carry them live and replayed.
  * @typedef {{ kind: 'image' | 'file' | 'selection', name: string, path?: string, url?: string }} Attachment
- * @typedef {'task-notification' | 'peer' | 'subagent-report' | 'scheduled'} Origin
+ * @typedef {'task-notification' | 'peer' | 'subagent-report' | 'scheduled' | 'event'} Origin
  */
 
 /**

@@ -13,8 +13,9 @@
  * Messages from another conversation, the notices and hand-offs a supervisor gets (src/notices.js), and the message a
  * Codex wake-up sends are not the user's: each leaves lastUserAt alone, and a turn that had such a message and none
  * from the user ends with lastTurnByUser false in the snapshot. A turn the agent starts on its own, with no message or
- * with Claude Code's message that a background task ended, counts as the user's; one a scheduled prompt or another
- * session's message started (a synthetic message with that `origin`) does not. A message that comes before its
+ * with Claude Code's message that a background task ended, counts as the user's; one a scheduled prompt, another
+ * session's message or an event from outside the conversation started (a synthetic message with that `origin`) does
+ * not. A message that comes before its
  * turnStart, as Codex sends it, counts in that turn. A turn that answered with quiet replies only (a dash or [[quiet]],
  * with no tool call) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
  */
@@ -266,7 +267,7 @@ function createSessionManager(deps) {
         break;
       case 'userMessage': {
         if (ev.synthetic === true) {
-          if (ev.origin === 'scheduled' || ev.origin === 'peer') e.turnPeer = true;
+          if (ev.origin === 'scheduled' || ev.origin === 'peer' || ev.origin === 'event') e.turnPeer = true;
           return;
         }
         endWaitAfterTurn(e);

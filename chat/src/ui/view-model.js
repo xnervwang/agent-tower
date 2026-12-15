@@ -174,12 +174,14 @@ const ORIGIN_NOTES = Object.freeze({
   'subagent-report': (agent) => `${agent} started this turn on its own: a subagent handed back its report.`,
   peer: (agent) => `${agent} started this turn on its own, for a message from another conversation.`,
   scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
+  event: (agent) => `${agent} started this turn on its own, for an event from outside the conversation.`,
 });
 /* The origins of a turn the agent began that end without a chime, as Claude Code Plus plays none for them: a scheduled
-   prompt, another conversation's message, a subagent's report and a notice Agent Tower sent ('notice', NOTICE_HEAD),
-   whose turn has no line of its own: the notice's folded row says what began it. One a background task's end began
-   chimes. */
-const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report', 'notice']);
+   prompt, another conversation's message, a subagent's report, an event from outside the conversation (a channel's
+   message, a timer or a check-in Claude Code tells the model of) and a notice Agent Tower sent ('notice',
+   NOTICE_HEAD), whose turn has no line of its own: the notice's folded row says what began it. One a background task's
+   end began chimes. */
+const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report', 'event', 'notice']);
 const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
   : Object.prototype.hasOwnProperty.call(OWN_TURN_NOTES, engine) ? OWN_TURN_NOTES[engine] : OWN_TURN_NOTES.opencode);
 /* What fired a scheduled prompt, by its `wakeup`, in the Claude Code panel's words: the wake-up a ScheduleWakeup call
@@ -1538,6 +1540,12 @@ function originMessage(s, ev, at) {
     return addTaskRows(s, task, line, at, keptBy);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
+  /* An event from outside the conversation: its words fold under a line that says what it is. */
+  if (ev.origin === 'event') {
+    const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label: 'Event from outside the conversation', text: clip(text.trim()), origin: ev.origin });
+    if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
+    return placed(r, keptBy === 'user' ? 'user' : 'message');
+  }
   if (ev.origin === 'subagent-report') {
     const label = from ? `Report from “${from}”` : 'Report from a subagent';
     const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label, text: clip(text.trim()), origin: ev.origin });

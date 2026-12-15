@@ -53,3 +53,20 @@ test('the words for a choice and for a held message are there', () => {
   assert.equal(predicate({ kind: 'choice' }), 'is waiting for you to choose');
   assert.equal(predicate({ kind: 'heldMessage' }), 'has a message from another conversation for you to review');
 });
+
+test("a turn begun for an event from outside the conversation is not the user's", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-sme-'));
+  const made = [];
+  const manager = createSessionManager({
+    locks: createLocks({ dir, pid: 1000, alive: () => true }),
+    info: async (id) => ({ id, cwd: '/w', status: 'idle' }),
+    makeConversation: async ({ id }) => { const c = fakeConversation(); c.id = id; made.push(c); return c; },
+    isLooking: () => false, keepInterrupted: () => {}, keepUnsent: () => {}, now: () => 5000,
+  });
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 'e1', at: 1, unsolicited: true, origin: 'event' });
+  c.fire({ type: 'userMessage', text: '<channel source="ci">Build 12 failed</channel>', at: 1, synthetic: true, origin: 'event' });
+  c.fire({ type: 'turnEnd', turnId: 'e1', reason: 'endTurn', at: 2 });
+  assert.equal(manager.snapshot(A).lastTurnByUser, false);
+});
