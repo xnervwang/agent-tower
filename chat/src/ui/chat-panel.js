@@ -2235,7 +2235,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'planBarOpen': {
         if (!this.planBar) break;
-        const part = msg.part === 'answer' ? 'answer' : 'plan';
+        const part = msg.part === 'answer' || msg.part === 'managed' ? msg.part : 'plan';
         const row = part === 'plan' && typeof msg.row === 'string' && ROW_NUMBER.test(msg.row) ? msg.row : '';
         Promise.resolve().then(() => (row ? this.planBar.open(part, row) : this.planBar.open(part))).catch((err) => this.showError(err));
         break;
