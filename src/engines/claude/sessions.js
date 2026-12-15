@@ -379,6 +379,8 @@ function summarize(file) {
       custom = older.custom;
       if (!ai) ai = older.ai;
     }
+    /* Nor before it, as far as that reads: a title the user gave in Agent Tower still names it (userTitleOf). */
+    if (!custom) custom = userTitleOf(file);
     /* A transcript's records of model requests can be long enough that its tail holds no typed message; the head's
        last one is then the latest known. */
     if (!out.lastUserAt) out.lastUserAt = headTyped;
@@ -617,6 +619,22 @@ const PLAN_SUFFIXES = Object.freeze(['.json', '.turn', '.nudged', '.settled', '.
   '.briefed', '.injected', '.skills', '.skills-seen', '.skill-search-told', '.model.json', '.tasks', '.steward-seen', '.reply.json',
   '.steward.json', '.title.json', '.titling.json']);
 const planDirOf = (config) => path.join(config, 'plugins', 'data', PLAN_DATA);
+/*
+ * The title the user gave conversation transcript `file` in Agent Tower, from the record of who set its title beside
+ * its plan (<config>/plugins/data/PLAN_DATA/<id>.title.json, chat/src/host/title-record.js), '' when the user gave
+ * none. A title Claude Code generates never replaces one the user gave, wherever in the transcript the rename is: a
+ * rename further back than a transcript's title search reads (sessions' OLDER_SCAN_MAX, history's TITLE_SCAN_MAX),
+ * or made before the transcript was copied, still names the conversation.
+ */
+function userTitleOf(file) {
+  const id = path.basename(String(file || ''), '.jsonl');
+  if (!SESSION_ID.test(id)) return '';
+  const config = path.dirname(path.dirname(path.dirname(path.resolve(String(file)))));
+  let r = null;
+  try { r = JSON.parse(fs.readFileSync(path.join(planDirOf(config), `${id}.title.json`), 'utf8')); } catch (_) { return ''; }
+  if (!r || typeof r !== 'object' || !Number.isInteger(r.format) || r.format < 1 || r.by !== 'user') return '';
+  return typeof r.title === 'string' ? r.title.replace(/\s+/g, ' ').trim().slice(0, 500) : '';
+}
 /* The plan files of conversation `id` in the plans folder `dir`: [{ path, bytes, plan }], `plan` true for the plan and
    the rows closed from it. Only names built from a session id are looked at. */
 function planFilesOf(dir, id) {
@@ -1077,5 +1095,5 @@ const isAlive = processAlive;
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf, transcriptCopies,
   summarize, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
   openProcesses, openElsewhere, turnOf, WAIT_KINDS, placeOf, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
-  jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles,
+  jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles, userTitleOf,
   createWindowsAncestry, windowsAncestry, windowsTerminalOf, parseWindowsTable, windowsParent, WIN_TABLE_SCRIPT, WIN_TABLE_MS };

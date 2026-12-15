@@ -395,8 +395,8 @@ async function costSoFar(file) {
   }
 }
 
-/* The title given last in the transcript's tail: a rename's, else Claude Code's own; '' when neither is there. */
-async function tailTitle(fh, size) {
+/* The titles given last in the transcript's tail: { custom, ai }, a rename's and Claude Code's own, '' where none. */
+async function tailTitles(fh, size) {
   let custom = '', ai = '';
   /* A rename counts wherever it is, as Claude Code lets no generated title replace one: without one near the end, the
      search goes on back, TITLE_SCAN_MAX bytes at most, the latest generated title kept meanwhile. */
@@ -407,7 +407,7 @@ async function tailTitle(fh, size) {
     if (!ai && line.indexOf('"type":"ai-title"') >= 0) { const r = parse(line.toString('utf8')); if (r && typeof r.aiTitle === 'string') ai = r.aiTitle.trim(); }
     return !custom;
   });
-  return custom || ai;
+  return { custom, ai };
 }
 
 /* The subagents of a transcript: Map of the id of the call that started each to { file, meta }. */
@@ -529,7 +529,12 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
     if (!cost) cost = await lastCostBefore(fh, firstAt > 0 ? firstAt : end);
     /* The cost so far where the turns read begin, when they are not the first. */
     const from = firstAt > 0 ? await lastCostBefore(fh, firstAt) : null;
-    const named = before === undefined ? custom || (await tailTitle(fh, size)) || ai : '';
+    /* A rename, else a title the user gave in Agent Tower (sessions.js userTitleOf), else Claude Code's own. */
+    let named = '';
+    if (before === undefined) {
+      const tail = custom ? { custom, ai } : await tailTitles(fh, size);
+      named = custom || tail.custom || require('./sessions').userTitleOf(file) || tail.ai || ai;
+    }
     const records = upToRecord(activeBranch(back.reverse()), upTo, through);
     return await replay(file, records, { firstAt, cost, costAt, costFrom: from && typeof from.totalCostUSD === 'number' ? from.totalCostUSD : null, title: named, windows,
       carry: before === undefined, figures, onNewest, peerOf });
