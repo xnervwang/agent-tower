@@ -235,24 +235,36 @@ test("a proposed plan's Open says Open in new window, shows only once the plan i
   const shown = [];
   const fake = { workspace: { openTextDocument: async (o) => ({ ...o, uri: 'untitled:1' }) }, window: { showTextDocument: async (doc) => { shown.push(doc.uri); } },
     commands: { executeCommand: async (...a) => { ran.push(a); } } };
-  assert.equal(await H.openPlan(fake, '# Plan\n1. Do it'), true);
+  assert.equal(await H.showPlan(fake, '# Plan\n1. Do it'), true);
   assert.deepEqual([ran, shown], [[['markdown.showPreview', 'untitled:1']], []], 'its Markdown preview');
   const failing = { ...fake, commands: { executeCommand: async () => { throw new Error('no preview'); } } };
-  assert.equal(await H.openPlan(failing, '# Plan'), true);
+  assert.equal(await H.showPlan(failing, '# Plan'), true);
   assert.deepEqual(shown, ['untitled:1'], 'the document itself where there is no preview');
+  assert.equal(await H.openPlan(fake, '# Plan'), true);
+  assert.deepEqual([ran.length, shown.length], [1, 2], "openPlan, which the other pages' plans open with, opens the document as it is");
+  /* The page asks for it by a message of its own, which the Codex page's host part takes. */
+  const part = { onMessage: () => false };
+  const vs = { ...fake, workspace: { ...fake.workspace, onDidChangeConfiguration: () => ({ dispose() {} }), getConfiguration: () => ({ get: () => undefined }) } };
+  H.detailPage(part, { vscode: vs, post: () => {} });
+  assert.equal(part.onMessage({ type: 'cxShowPlan', text: '# Plan' }), true);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(ran.length, 2, 'shown rendered');
   const entry = { plan: true, el: el('div', 'plan-card tl'), copyBtn: el('button', 'plan-act plan-copy'), foldBtn: el('button', 'plan-act plan-fold'), saveBtn: el('button', 'plan-act plan-save'),
     moreBtn: el('button', 'plan-more'), body: el('div', 'md plan-md') };
   const top = el('div', 'plan-head');
   top.append(entry.saveBtn, entry.copyBtn, entry.foldBtn);
   entry.el.append(top, entry.body, entry.moreBtn);
   entry.item = { id: 'pl1', kind: 'other', otherKind: 'plan', text: '# Plan', state: 'running' };
-  const pg = page([entry]);
+  const posted = [];
+  const pg = page([entry], { api: { postMessage: (m) => posted.push(m) } });
   pg.paintTimeline();
   const open = findIn(entry.el, /\bcx-plan-open\b/);
   assert.deepEqual([open.hidden, open.dataset.tip], [true, 'Open in new window'], 'not while it is written');
   entry.item = { ...entry.item, state: 'done' };
   pg.paintTimeline();
   assert.equal(open.hidden, false);
+  fire(open, 'click');
+  assert.deepEqual(posted.filter((m) => m.type === 'cxShowPlan'), [{ type: 'cxShowPlan', text: '# Plan' }]);
 });
 
 test("a proposed plan starts folded to 320px with Expand plan over a fade, its chevron folding and opening it, as Codex's page draws it", () => {

@@ -3144,7 +3144,7 @@
     /*
      * A proposed plan's card, as Codex's page draws it. Open, with its arrow, among its buttons once the plan is written
      * (not while it is written), its tip Open in new window: the plan rendered in a tab of its own
-     * (chat/src/host/codex-timeline.js openPlan). Folded at first, 320px high whatever its length, a fade at its foot and
+     * (chat/src/host/codex-timeline.js showPlan, by 'cxShowPlan'). Folded at first, 320px high whatever its length, a fade at its foot and
      * Expand plan over the fade, which opens it; open, nothing under it. The chevron at the top right folds and opens it,
      * named Collapse plan summary or Expand plan summary, its tip Collapse or Expand. chat.js's own fold of the plan to
      * its title, and its Expand plan and Collapse plan under the plan, give way to these (codex-timeline.css).
@@ -3157,7 +3157,7 @@
         entry.cxOpen.type = 'button';
         entry.cxOpen.append(el('span', null, 'Open'), icon('link-external'));
         tip(entry.cxOpen, 'Open in new window');
-        entry.cxOpen.addEventListener('click', (e) => { e.stopPropagation(); if (deps.api) deps.api.postMessage({ type: 'openPlan', text: (entry.item && entry.item.text) || '' }); });
+        entry.cxOpen.addEventListener('click', (e) => { e.stopPropagation(); if (deps.api) deps.api.postMessage({ type: 'cxShowPlan', text: (entry.item && entry.item.text) || '' }); });
         (entry.foldBtn || entry.copyBtn).before(entry.cxOpen);
         const own = (node, fn) => node && node.addEventListener('click', (e) => { e.stopImmediatePropagation(); e.stopPropagation(); fn(); paintPlan(entry); }, true);
         own(entry.foldBtn, () => { entry.cxPlanOpen = !entry.cxPlanOpen; });

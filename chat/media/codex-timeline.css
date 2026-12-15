@@ -610,18 +610,23 @@ body.cx-tl .permission.cx-asking .cx-cmd {
   flex-direction: column;
   max-height: 320px;
   margin-top: 8px;
+  padding-bottom: 8px;
   overflow: hidden;
   border-radius: 6px;
   background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
 }
+/* No padding at its foot, so that a folded command shows its three lines and nothing of the fourth. */
 body.cx-tl .permission.cx-asking .cx-cmd > .perm-what.mono {
   min-height: 0;
   margin-top: 0;
+  padding: 8px 10px 0;
   overflow-y: auto;
   font-weight: 500;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--vscode-foreground) 75%, transparent);
   background: none;
+  border-radius: 0;
 }
 body.cx-tl .permission.cx-asking .cx-cmd.cx-cmd-folded > .perm-what.mono {
   display: -webkit-box;
@@ -636,7 +641,7 @@ body.cx-tl .permission.cx-asking .cx-cmd.cx-cmd-folded > .perm-what.mono {
   display: flex;
   flex: none;
   justify-content: flex-end;
-  padding: 2px 4px 4px;
+  padding: 2px 4px 0;
 }
 .cx-cmd-toggle, .cx-param-toggle {
   padding: 1px 6px;
@@ -772,7 +777,10 @@ body.cx-tl .permission.cx-asking .perm-title .perm-label.cx-risk {
   flex-direction: column;
   max-height: 200px;
   margin-top: 8px;
+  padding: 2px;
   overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
 }
 .cx-req-files[hidden] {
   display: none;

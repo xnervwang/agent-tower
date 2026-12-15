@@ -6,7 +6,7 @@
 /*
  * The host's side of a Codex page's log drawn as Codex's own page draws it (chat/media/codex-timeline.js): Open on a
  * plan Codex proposed, which shows the plan rendered in a tab of its own, as Codex's page opens a plan beside the
- * conversation; and View changes on a turn's change card, which opens the turn's files in the editor's diff of
+ * conversation (showPlan; openPlan opens its Markdown as it is, for the other pages); and View changes on a turn's change card, which opens the turn's files in the editor's diff of
  * several files, as Codex's page opens its own: titled as that page heads it ("2 files changed +5 -1", diffTitle), each
  * file side by side, the lines it left alone folded, the editor's own buttons switching to one column. The editor puts
  * the count of files after the title itself.
@@ -29,22 +29,31 @@ const PLAN_MAX = 200000;
 const SCHEME = 'agent-tower-codex-diff';
 const KEPT = 400;
 
-/* Opens `text`, a proposed plan, rendered in a tab of its own, as Codex's page opens it (a tab of the plan's card
-   drawn as Markdown): the editor's Markdown preview of an untitled document that holds it, or where the editor has no
-   preview, that document itself. The tab's title is the preview's, not Codex's page's "Codex Plan". False when there
-   is nothing to open or the editor cannot. */
+/* Opens `text`, a proposed plan, as an untitled Markdown document in the editor; false when there is nothing to open
+   or the editor cannot. */
 async function openPlan(vscode, text) {
   const body = typeof text === 'string' ? text.slice(0, PLAN_MAX) : '';
   const ws = vscode && vscode.workspace;
   const w = vscode && vscode.window;
   if (!body.trim() || !ws || !w || typeof ws.openTextDocument !== 'function' || typeof w.showTextDocument !== 'function') return false;
   const doc = await ws.openTextDocument({ language: 'markdown', content: body });
-  const run = vscode.commands && typeof vscode.commands.executeCommand === 'function' ? vscode.commands.executeCommand.bind(vscode.commands) : null;
-  if (run) {
-    try { await run('markdown.showPreview', doc.uri); return true; } catch (_) { /* the document itself, below */ }
-  }
   await w.showTextDocument(doc, { preview: true });
   return true;
+}
+/* Shows `text`, a plan Codex proposed, rendered in a tab of its own, as Codex's page opens it from its Open (a tab of
+   the plan's card drawn as Markdown): the editor's Markdown preview of an untitled document that holds it, or where the
+   editor has no preview, that document itself (openPlan). The tab's title is the preview's, not Codex's page's "Codex
+   Plan". False when there is nothing to show or the editor cannot. */
+async function showPlan(vscode, text) {
+  const body = typeof text === 'string' ? text.slice(0, PLAN_MAX) : '';
+  const ws = vscode && vscode.workspace;
+  const run = vscode && vscode.commands && typeof vscode.commands.executeCommand === 'function' ? vscode.commands.executeCommand.bind(vscode.commands) : null;
+  if (!body.trim() || !ws || typeof ws.openTextDocument !== 'function') return false;
+  if (run) {
+    const doc = await ws.openTextDocument({ language: 'markdown', content: body });
+    try { await run('markdown.showPreview', doc.uri); return true; } catch (_) { /* the document itself, below */ }
+  }
+  return openPlan(vscode, body);
 }
 
 /*
@@ -184,7 +193,8 @@ function detailMode(vscode) {
 
 /*
  * A Codex page's part (`part`, the page's codex-composer part, as src/host/codex-cmds.js takes it): its onMessage and
- * dispose then take this part's messages first and let it go with the page. `post(msg)` sends to the page. The part
+ * dispose then take this part's messages first and let it go with the page: the page there ('cxTimelineReady'), and a
+ * plan to show rendered ('cxShowPlan' { text }, showPlan). `post(msg)` sends to the page. The part
  * is returned.
  */
 function detailPage(part, { vscode, post = () => {} } = {}) {
@@ -197,6 +207,7 @@ function detailPage(part, { vscode, post = () => {} } = {}) {
   const inner = { onMessage: part.onMessage, dispose: part.dispose };
   part.onMessage = (msg) => {
     if (msg && msg.type === 'cxTimelineReady') { tell(); return true; }
+    if (msg && msg.type === 'cxShowPlan') { showPlan(vscode, msg.text).catch(() => {}); return true; }
     return typeof inner.onMessage === 'function' ? inner.onMessage.call(part, msg) : false;
   };
   part.dispose = () => {
@@ -206,4 +217,4 @@ function detailPage(part, { vscode, post = () => {} } = {}) {
   return part;
 }
 
-module.exports = { openPlan, PLAN_MAX, parseDiff, diffTitle, undo, changesOf, openChanges, SCHEME, DETAIL, DETAIL_MODES, detailMode, detailPage };
+module.exports = { openPlan, showPlan, PLAN_MAX, parseDiff, diffTitle, undo, changesOf, openChanges, SCHEME, DETAIL, DETAIL_MODES, detailMode, detailPage };
