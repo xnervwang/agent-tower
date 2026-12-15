@@ -659,19 +659,28 @@ LAUNCHER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "launcher.js
 # What the extension found on each machine that runs this copy of the plugin, one file per machine named by
 # proc_alive.machine_name(): the command a hook runs on its first line, then one word of the launcher per line; empty
 # when that machine has no Python. Several machines sharing a home folder share the plugin, so this is kept per machine
-# rather than in launcher.json.
+# rather than in launcher.json. The files are beside this file, or, for an agent that checks every file of its copy of
+# the plugin by hash (Codex), in a folder of that name in the plugin's data directory, where writing one does not make
+# the user trust the hooks again.
 PYTHONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pythons")
 
 
 def machine_launcher():
-    """The launcher this machine's file in PYTHONS names, or None when there is none, or it names no Python."""
+    """The launcher this machine's file names, or None when there is none, or it names no Python. The file beside the
+    scripts counts first, then the one in the data directory."""
     try:
         import proc_alive
-        with open(os.path.join(PYTHONS, proc_alive.machine_name()), encoding="utf-8") as fh:
-            words = [w for w in fh.read().replace("\r", "").split("\n")[1:] if w]
+        name = proc_alive.machine_name()
     except (ImportError, OSError, ValueError, AttributeError):
         return None
-    return words or None
+    for folder in (PYTHONS, os.path.join(data_dir(), "pythons")):
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                words = [w for w in fh.read().replace("\r", "").split("\n")[1:] if w]
+        except (OSError, ValueError):
+            continue
+        return words or None
+    return None
 
 
 def launcher():

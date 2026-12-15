@@ -17,6 +17,9 @@ const { readJsonLines } = require('../lib/jsonl');
 
 const ID = (n) => `01a20000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
+/* The script the plugin starts its hooks with on Linux and macOS, as the plugin carries it. */
+const RUN_PYTHON = fs.readFileSync(path.join(__dirname, '..', '..', 'chat', 'src', 'claude-workplan', 'run-python.sh'), 'utf8');
+
 /* A plugin tree shaped like chat/codex-plugin/. */
 function makeTree(dir, { marketplace = 'agent-tower', version = '1.0.0', line = '' } = {}) {
   fs.rmSync(dir, { recursive: true, force: true });
@@ -34,6 +37,7 @@ function makeTree(dir, { marketplace = 'agent-tower', version = '1.0.0', line = 
   w('agent-work-plan/hooks/inject.py', `import sys\n${line}`);
   w('agent-work-plan/hooks/run-event.py', 'import sys\n');
   w('agent-work-plan/hooks/plan-mcp.py', 'import sys\n');
+  w('agent-work-plan/hooks/run-python.sh', RUN_PYTHON);
   w('agent-work-plan/.mcp.json', JSON.stringify({ mcpServers: { work_plan: { command: 'python3', args: ['./hooks/plan-mcp.py'], cwd: '.' } } }, null, 2) + '\n');
   w('agent-work-plan/skills/maintain/SKILL.md', '---\nname: maintain\ndescription: test\n---\nBody.\n');
   return dir;
@@ -77,14 +81,34 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       'a plugin tree whose marketplace is not agent-tower is refused before anything is staged');
 
     const shipped = path.join(tmp('codex-stage'), 'codex');
-    plugin.stageMarketplace(shipped, { source: tree, python: plugin.SHIPPED_PYTHON });
+    plugin.stageMarketplace(shipped, { source: tree, python: plugin.SHIPPED_PYTHON, platform: 'win32' });
     const digest = read(path.join(shipped, 'agent-work-plan', plugin.DIGEST_FILE)).split('\n');
     eq([digest[0] === plugin.sourceDigest(tree), digest[1], read(path.join(shipped, 'agent-work-plan', 'hooks', 'hooks.json')) === shippedHooks,
       fs.existsSync(path.join(shipped, '.agents', 'plugins', 'marketplace.json'))], [true, 'python3', true, true],
-    'staged for python3, the copy keeps the hooks exactly as shipped and carries the digest of the plugin\'s files and the Python');
+    'on Windows, staged for python3, the copy keeps the hooks exactly as shipped and carries the digest of the plugin\'s files and the Python');
+
+    /* On Linux and macOS every hook and the MCP server go through run-python.sh, whatever the Python found here. */
+    const posixCopy = (python) => {
+      const at = path.join(tmp('codex-stage-posix'), 'codex');
+      plugin.stageMarketplace(at, { source: tree, python, platform: 'linux' });
+      const p = path.join(at, 'agent-work-plan');
+      return { hooks: read(path.join(p, 'hooks', 'hooks.json')), mcp: read(path.join(p, '.mcp.json')), fit: read(path.join(p, plugin.DIGEST_FILE)).split('\n')[1],
+        files: listing(p).map((l) => l.split('=')[0]).filter((f) => f !== plugin.DIGEST_FILE) };
+    };
+    const p3 = posixCopy(plugin.SHIPPED_PYTHON), pOther = posixCopy(OTHER);
+    const h3 = JSON.parse(p3.hooks).hooks;
+    const shippedFiles = listing(path.join(tree, 'agent-work-plan')).map((l) => l.split('=')[0]);
+    eq([h3.UserPromptSubmit[0].hooks[0].command, h3.Stop[0].hooks[0].command, JSON.parse(p3.mcp).mcpServers.work_plan, p3.fit, p3.files],
+      ['/bin/sh "${PLUGIN_ROOT}/hooks/run-python.sh" --pythons "${PLUGIN_DATA}/pythons" "${PLUGIN_ROOT}/hooks/inject.py" "${PLUGIN_DATA}"',
+        '/bin/sh "${PLUGIN_ROOT}/hooks/run-python.sh" --pythons "${PLUGIN_DATA}/pythons" "${PLUGIN_ROOT}/hooks/run-event.py" "${PLUGIN_DATA}"',
+        { command: '/bin/sh', args: ['./hooks/run-python.sh', '--pythons', '../../../../data/agent-work-plan-agent-tower/pythons', './hooks/plan-mcp.py'], cwd: '.' },
+        'run-python.sh', shippedFiles],
+      'on Linux, each hook and the MCP server start run-python.sh with the script and the data directory\'s pythons folder, and the copy holds no file the plugin does not ship (no launcher.json)');
+    eq([pOther.hooks === p3.hooks, pOther.mcp === p3.mcp, pOther.fit, pOther.files], [true, true, 'run-python.sh', shippedFiles],
+      'and another Python gives the very same copy');
 
     const fitted = path.join(tmp('codex-stage-fitted'), 'codex');
-    plugin.stageMarketplace(fitted, { source: tree, python: OTHER });
+    plugin.stageMarketplace(fitted, { source: tree, python: OTHER, platform: 'win32' });
     const hooks = JSON.parse(read(path.join(fitted, 'agent-work-plan', 'hooks', 'hooks.json'))).hooks;
     const mcp = JSON.parse(read(path.join(fitted, 'agent-work-plan', '.mcp.json')));
     eq([hooks.UserPromptSubmit[0].hooks[0].command, hooks.Stop[0].hooks[0].command, mcp.mcpServers.work_plan.command,
@@ -92,7 +116,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       read(path.join(fitted, 'agent-work-plan', plugin.DIGEST_FILE)).split('\n').slice(0, 2)],
     ['py -3 "${PLUGIN_ROOT}/hooks/inject.py" "${PLUGIN_DATA}"', 'py -3 "${PLUGIN_ROOT}/hooks/run-event.py" "${PLUGIN_DATA}"',
       'C:/Python/python.exe', ['py', '-3'], [plugin.sourceDigest(tree), 'py -3 -> C:/Python/python.exe']],
-    'fitted to another Python, each hook names its launcher, the MCP server its interpreter, and the digest stays that of the shipped files');
+    'on Windows, fitted to another Python, each hook names its launcher, the MCP server its interpreter, and the digest stays that of the shipped files');
 
     const none = path.join(tmp('codex-stage-none'), 'codex');
     plugin.stageMarketplace(none, { source: tree, python: null });
@@ -118,25 +142,30 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   }
 
   /* ── whether Codex holds this copy ── */
-  {
-    const home = tmp('codex-home-state');
-    const stage = path.join(tmp('codex-stage-state'), 'codex');
-    plugin.stageMarketplace(stage, { source: tree });
+  for (const platform of ['win32', 'linux']) {
+    const home = tmp(`codex-home-state-${platform}`);
+    const stage = path.join(tmp(`codex-stage-state-${platform}`), 'codex');
+    plugin.stageMarketplace(stage, { source: tree, platform });
     const cache = (v) => path.join(names.cacheDir(home), v);
     const into = (v, from = stage) => { fs.rmSync(cache(v), { recursive: true, force: true }); fs.mkdirSync(path.dirname(cache(v)), { recursive: true }); fs.cpSync(path.join(from, 'agent-work-plan'), cache(v), { recursive: true }); };
-    const why = (o) => plugin.installState(home, { source: tree, ...o }).why;
+    const why = (o) => plugin.installState(home, { source: tree, platform, ...o }).why;
     const seen = [why()];
     into('1.0.0');
     seen.push(why(), why({ python: plugin.SHIPPED_PYTHON }), why({ python: OTHER }), why({ python: null }));
     const changed = makeTree(path.join(tmp('codex-plugin-changed'), 'codex-plugin'), { line: '# one more line\n' });
-    seen.push(plugin.installState(home, { source: changed }).why);
+    seen.push(plugin.installState(home, { source: changed, platform }).why);
     fs.unlinkSync(path.join(cache('1.0.0'), plugin.DIGEST_FILE));
     seen.push(why());
     fs.rmSync(cache('1.0.0'), { recursive: true, force: true });
     into('0.9.0');
     seen.push(why());
-    eq(seen, ['not installed', 'current', 'current', 'python differs', 'python differs', 'files differ', 'no digest', 'other version'],
-      'Codex\'s copy is current only with the same version, the same files and the Python found now');
+    if (platform === 'win32') {
+      eq(seen, ['not installed', 'current', 'current', 'python differs', 'python differs', 'files differ', 'no digest', 'other version'],
+        'on Windows, Codex\'s copy is current only with the same version, the same files and the Python found now');
+    } else {
+      eq(seen, ['not installed', 'current', 'current', 'current', 'python differs', 'files differ', 'no digest', 'other version'],
+        'on Linux, Codex\'s copy is current with the same version and files whatever Python is found now, and not when none is and no other machine has one');
+    }
   }
 
   /* ── the settings the hooks read ── */

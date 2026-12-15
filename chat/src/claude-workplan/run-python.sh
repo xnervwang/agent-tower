@@ -5,16 +5,23 @@
 #
 # Starts one of the work plan plugin's scripts with the Python this machine's extension found:
 #
-#   /bin/sh run-python.sh <script> [<argument>...]
+#   /bin/sh run-python.sh [--pythons <folder>] <script> [<argument>...]
 #
 # Several machines can share one home folder (a home on NFS), and with it the plugin, so the Python is looked up here,
-# on the machine the hook runs on, in pythons/<this machine's name> beside this file. pythons.js in Agent Tower's
-# chat/src/claude-workplan/ writes that file and says how the name is made; the name here has to be the same. The
-# file's first line is the command to run. An empty file means this machine has no Python, and the hook then does
-# nothing rather than fail on every turn. With no file for this machine, python3 runs when there is one.
+# on the machine the hook runs on, in pythons/<this machine's name> beside this file, or in <folder>/<this machine's
+# name> with --pythons: Codex checks every file of a plugin's copy by hash, so its copy keeps the files in the plugin's
+# data folder instead. pythons.js in Agent Tower's chat/src/claude-workplan/ writes that file and says how the name is
+# made; the name here has to be the same. The file's first line is the command to run. An empty file means this machine
+# has no Python, and the hook then does nothing rather than fail on every turn. With no file for this machine, python3
+# runs when there is one.
 
 dir=${0%/*}
 [ "$dir" = "$0" ] && dir=.
+pythons=$dir/pythons
+if [ "${1:-}" = --pythons ] && [ $# -ge 2 ]; then
+  pythons=$2
+  shift 2
+fi
 
 domain=${AGENT_WORK_PLAN_PID_DOMAIN:-}
 if [ -z "$domain" ]; then
@@ -58,7 +65,7 @@ case $name in
   *[!A-Za-z0-9._-]*) name=$(printf '%s' "$name" | tr ':' '-' | tr -c 'A-Za-z0-9._-' '_') ;;
 esac
 
-record=$dir/pythons/$name
+record=$pythons/$name
 if [ -f "$record" ]; then
   run=
   read -r run < "$record"

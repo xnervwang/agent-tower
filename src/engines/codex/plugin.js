@@ -29,8 +29,18 @@
  * config.toml.
  *
  * Whether Codex holds the plugin as it is here is a matter of its files, not of its version: the version goes up only at
- * a release. The staged copy carries a digest of the plugin's files and the Python it was fitted to, Codex copies it into
- * its cache with the rest, and installState() compares that with the digest of the files here and the Python found now.
+ * a release. The staged copy carries a digest of the plugin's files and what it was fitted to, Codex copies it into its
+ * cache with the rest, and installState() compares that with the digest of the files here and the Python found now.
+ *
+ * Machines sharing the home folder share Codex's copy too, while each has its own Python, or none. So on Linux and
+ * macOS the copy names no machine's Python: every hook and the MCP server start hooks/run-python.sh with the script,
+ * and the Python each machine found is kept in a file of that machine's (chat/src/claude-workplan/pythons.js, the same
+ * files the Claude Code plugin keeps), which run-python.sh reads on the machine it runs on. The files are in pythons/
+ * of the plugin's data directory, which the machines share as they share the plans, rather than beside the hooks as
+ * Claude Code's are: the hash Codex asks the user to trust covers every file of the plugin's copy, so a file written
+ * into it would have the user trust every hook again whenever a machine came or changed its Python. A machine with no
+ * file yet writes its own rather than staging the plugin again, so machines with different Pythons hold one copy, with
+ * the same hashes, and do not take turns replacing it. On Windows the copy is still fitted to the Python found here.
  *
  * Codex runs a plugin's hooks only once the user has trusted them, by hash. hookStatus() says which need it, and
  * trustHooks() writes what Codex's own Trust button writes; it is for a caller holding the user's yes to a dialog that
@@ -43,6 +53,8 @@ const { hostName } = require('../../agent-host/dirs');
 const tokenMode = require('../../token-mode');
 const hookSettings = require('../../../chat/src/shared/hook-settings');
 const runtime = require('../../../chat/src/shared/python-runtime');
+/* Each machine's Python, in a file of its own (for Codex, in the plugin's data directory). */
+const pythons = require('../../../chat/src/claude-workplan/pythons');
 const { startAppServer } = require('./app-server');
 const names = require('./plugin-names');
 const plans = require('./plugin-plans');
@@ -100,12 +112,26 @@ function sourceDigest(source = SOURCE) {
 const SHIPPED = 'python3';
 const SHIPPED_PYTHON = Object.freeze({ launcher: Object.freeze([SHIPPED]), executable: SHIPPED, version: '' });
 
+/* On Linux and macOS: the script beside the hooks that starts a machine's Python (a copy of chat/src/claude-workplan/
+   run-python.sh), told to read the machines' files in the plugin's data directory; a hook command's program when it
+   goes through it; the words in front of an MCP server's own arguments, from the plugin's folder, which is where Codex
+   starts it and lies four folders below plugins/ (plugin-names.js cacheDir); and what such a copy says it was fitted
+   to. */
+const RUN_PYTHON = 'run-python.sh';
+const RUN_PYTHON_HOOK = `/bin/sh "\${PLUGIN_ROOT}/hooks/${RUN_PYTHON}" --pythons "\${PLUGIN_DATA}/${pythons.DIR}"`;
+const RUN_PYTHON_MCP = Object.freeze([`./hooks/${RUN_PYTHON}`, '--pythons', `../../../../data/${names.DATA_DIR}/${pythons.DIR}`]);
+const RUN_PYTHON_FIT = RUN_PYTHON;
+const posix = (platform) => platform !== 'win32';
+
 /*
- * What a staged copy was fitted to, written under the digest in DIGEST_FILE. A copy fitted to no Python has no hooks,
- * MCP server or skills, and one fitted to another Python names it, so Codex's copy is current only for the Python found
- * now as well as for the plugin's files.
+ * What a staged copy was fitted to, written under the digest in DIGEST_FILE, for `python` found on `platform`. A copy
+ * fitted to no Python has no hooks, MCP server or skills. On Linux and macOS a copy whose hooks go through run-python.sh
+ * is the same for every machine, and only a machine with no Python while no other machine has one on record
+ * (`othersHavePython`) gives a copy with none. On Windows a copy fitted to another Python names it, so Codex's copy is
+ * current only for the Python found now as well as for the plugin's files.
  */
-function fitOf(python) {
+function fitOf(python, { platform = process.platform, othersHavePython = false } = {}) {
+  if (posix(platform)) return python || othersHavePython ? RUN_PYTHON_FIT : 'no python';
   if (!python) return 'no python';
   if (python.launcher.length === 1 && python.launcher[0] === SHIPPED) return SHIPPED;
   return `${python.launcher.join(' ')} -> ${python.executable}`;
@@ -117,25 +143,52 @@ function digestLines(home, version) {
 const installedDigest = (home, version) => digestLines(home, version)[0] || '';
 const installedFit = (home, version) => digestLines(home, version)[1] || '';
 
+/* Whether machine `machine`'s Python file in CODEX_HOME `home` says what it would for `python`: 'same', 'missing' or
+   'other'. The files are in pythons/ of the plugin's data directory (pythons.js takes that directory as the folder
+   that holds pythons/). */
+function recordState(home, machine, python) {
+  let have = null;
+  try { have = fs.readFileSync(path.join(planDir(home), pythons.DIR, machine), 'utf8'); } catch (_) { have = null; }
+  return have === null ? 'missing' : have === pythons.recordOf(python) ? 'same' : 'other';
+}
+
+/* Whether a machine other than `machine` has a Python on record in CODEX_HOME `home`. */
+const othersHavePython = (home, machine) => pythons.othersHavePython(planDir(home), machine);
+
 /*
  * Whether Codex's cache holds the plugin as it is in `source`. `current` is true only for the same version with the same
- * files, fitted to `python` (what findPython found now, null for none) when one is given; otherwise `why` says what
- * differs: 'not installed', 'other version', 'no digest' (a copy staged by something other than this module), 'files
- * differ' or 'python differs'.
+ * files, fitted as fitOf() fits `python` (what findPython found now, null for none) on `platform` when one is given;
+ * otherwise `why` says what differs: 'not installed', 'other version', 'no digest' (a copy staged by something other
+ * than this module), 'files differ' or 'python differs'. With `python` on Linux and macOS, `record` says whether this
+ * machine's Python file (named `machine`, pythons.js machineName()) is there for it, as recordState() says; it does not
+ * count for `current`, since a machine writes its own file (keepRecord) rather than staging the plugin again.
  */
-function installState(home, { source = SOURCE, python } = {}) {
+function installState(home, { source = SOURCE, python, platform = process.platform, machine = pythons.machineName() } = {}) {
   const versions = installedVersions(home);
   const want = pluginVersion(source);
   const digest = sourceDigest(source);
   let why = 'current';
+  let record;
   if (!versions.length) why = 'not installed';
   else if (!versions.includes(want)) why = 'other version';
   else {
     const have = installedDigest(home, want);
     why = !have ? 'no digest' : have !== digest ? 'files differ'
-      : python !== undefined && installedFit(home, want) !== fitOf(python) ? 'python differs' : 'current';
+      : python !== undefined && installedFit(home, want) !== fitOf(python, { platform, othersHavePython: posix(platform) && othersHavePython(home, machine) })
+        ? 'python differs' : 'current';
+    if (python !== undefined && posix(platform)) record = recordState(home, machine, python);
   }
-  return { current: why === 'current', why, versions, want, digest };
+  return { current: why === 'current', why, versions, want, digest, ...(record ? { record } : {}) };
+}
+
+/*
+ * Writes this machine's Python file, named `machine`, for `python` (null: this machine has none) in CODEX_HOME `home`,
+ * on Linux and macOS; other machines' files no machine rewrote in a month go (pythons.js writeRecord). Returns whether
+ * the file changed. Nothing on Windows, or without a `python`.
+ */
+function keepRecord({ home, python, machine = pythons.machineName(), platform = process.platform } = {}) {
+  if (!posix(platform) || python === undefined) return false;
+  return pythons.writeRecord(planDir(home), machine, python);
 }
 
 /* The plugin tree in `source` is the marketplace this module installs: named agent-tower, and listing the plugin. */
@@ -152,36 +205,10 @@ const HOOK_COMMAND = /^python3 (".+")$/;
 /* A Windows path cannot contain a double quote. */
 const quote = (w) => (/^[\w@%+=:,./\\-]+$/.test(w) ? w : `"${w.replace(/"/g, '')}"`);
 
-/*
- * Rewrites a staged copy of the plugin to use one Python. Returns { state, hooks, launcher }, for the log.
- *
- * With `python3` nothing is written, because that is what the plugin already says, and a rewrite to the same words would
- * change the hashes Codex asks the user to trust.
- *
- * With another Python, the hook commands get the words a person would type for it (`py -3`, `python`): Codex runs a hook
- * command as a line for the conversation's shell, which is sh, bash, zsh or PowerShell, and a bare name runs in all of
- * them where a quoted path does not (PowerShell needs `&` in front of one). The only launcher with no name is a Python
- * this extension downloaded, which is a path and is quoted. The MCP server gets the interpreter's full path, since Codex
- * starts it as a program rather than a shell line, and hooks/launcher.json gets the launcher's words, which the plugin
- * tells the model to type.
- *
- * With no Python the copy keeps no hooks, no MCP server and no skills: hooks that cannot start would put an error in the
- * conversation every turn, and the skills would have the model run a command that cannot start.
- */
-function fitHooks(dir, python) {
-  const plugin = path.join(dir, PLUGIN);
-  const hooksFile = path.join(plugin, 'hooks', 'hooks.json');
-  const mcpFile = path.join(plugin, '.mcp.json');
-  if (!python) {
-    fs.mkdirSync(path.dirname(hooksFile), { recursive: true });
-    fs.writeFileSync(hooksFile, JSON.stringify({ hooks: {} }, null, 2) + '\n');
-    fs.writeFileSync(mcpFile, JSON.stringify({ mcpServers: {} }, null, 2) + '\n');
-    fs.rmSync(path.join(plugin, 'skills'), { recursive: true, force: true });
-    return { state: 'stripped', hooks: 0, launcher: [] };
-  }
-  if (python.launcher.length === 1 && python.launcher[0] === SHIPPED) return { state: 'shipped', hooks: hookKeys(dir).length, launcher: [SHIPPED] };
-  const program = python.launcher.map(quote).join(' ');
-  const config = JSON.parse(fs.readFileSync(hooksFile, 'utf8'));
+/* Gives every hook command of hooks file `file` the program `program` in place of python3, leaving the rest of the line
+   as it was. Returns how many there were. */
+function rewriteHooks(file, program) {
+  const config = JSON.parse(fs.readFileSync(file, 'utf8'));
   let fitted = 0;
   const strange = [];
   for (const groups of Object.values(config.hooks || {})) {
@@ -194,33 +221,81 @@ function fitHooks(dir, python) {
   }
   /* Loudly, because the alternative is a plugin installed with some hooks still naming a Python that is not there. */
   if (strange.length) throw new Error(`these hook commands are not in the form that can be fitted to another Python: ${strange.join('; ')}`);
-  fs.writeFileSync(hooksFile, JSON.stringify(config, null, 2) + '\n');
-  if (fs.existsSync(mcpFile)) {
-    const mcp = JSON.parse(fs.readFileSync(mcpFile, 'utf8'));
-    /* The interpreter itself, so a launcher's own arguments (the -3 of `py -3`) are not for it. */
-    for (const server of Object.values(mcp.mcpServers || {})) if (server && server.command === SHIPPED) server.command = python.executable;
-    fs.writeFileSync(mcpFile, JSON.stringify(mcp, null, 2) + '\n');
+  fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
+  return fitted;
+}
+
+/* Changes the MCP servers of `file` (.mcp.json) that start python3 with `fit(server)`. */
+function rewriteMcp(file, fit) {
+  if (!fs.existsSync(file)) return;
+  const mcp = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const server of Object.values(mcp.mcpServers || {})) if (server && server.command === SHIPPED) fit(server);
+  fs.writeFileSync(file, JSON.stringify(mcp, null, 2) + '\n');
+}
+
+/*
+ * Fits a staged copy of the plugin, in place, to `python` (findPython's answer, null for none) found on `platform`.
+ * Returns { state, hooks, launcher }, for the log.
+ *
+ * On Linux and macOS each hook command and the MCP server start run-python.sh with the script, which starts the Python
+ * of the machine running it (pythons.js), so the copy is the same whichever machine stages it. Codex runs a hook command
+ * as a line for the conversation's shell and starts the MCP server as a program in the plugin's folder; /bin/sh is
+ * there on both systems. With no Python here and none on record for another machine (`othersHavePython`), the copy
+ * keeps no hooks, no MCP server and no skills, as below.
+ *
+ * On Windows, with `python3` nothing is written, because that is what the plugin already says, and a rewrite to the
+ * same words would change the hashes Codex asks the user to trust. With another Python, the hook commands get the words
+ * a person would type for it (`py -3`, `python`): Codex runs a hook command as a line for the conversation's shell,
+ * which can be PowerShell, and a bare name runs there where a quoted path does not (PowerShell needs `&` in front of
+ * one). The only launcher with no name is a Python this extension downloaded, which is a path and is quoted. The MCP
+ * server gets the interpreter's full path, since Codex starts it as a program rather than a shell line, and
+ * hooks/launcher.json gets the launcher's words, which the plugin tells the model to type.
+ *
+ * With no Python the copy keeps no hooks, no MCP server and no skills: hooks that cannot start would put an error in the
+ * conversation every turn, and the skills would have the model run a command that cannot start.
+ */
+function fitHooks(dir, python, { platform = process.platform, othersHavePython = false } = {}) {
+  const plugin = path.join(dir, PLUGIN);
+  const hooksFile = path.join(plugin, 'hooks', 'hooks.json');
+  const mcpFile = path.join(plugin, '.mcp.json');
+  if (!python && (!posix(platform) || !othersHavePython)) {
+    fs.mkdirSync(path.dirname(hooksFile), { recursive: true });
+    fs.writeFileSync(hooksFile, JSON.stringify({ hooks: {} }, null, 2) + '\n');
+    fs.writeFileSync(mcpFile, JSON.stringify({ mcpServers: {} }, null, 2) + '\n');
+    fs.rmSync(path.join(plugin, 'skills'), { recursive: true, force: true });
+    return { state: 'stripped', hooks: 0, launcher: [] };
   }
+  if (posix(platform)) {
+    if (!fs.existsSync(path.join(plugin, 'hooks', RUN_PYTHON))) throw new Error(`the plugin has no hooks/${RUN_PYTHON} to start its hooks with`);
+    const fitted = rewriteHooks(hooksFile, RUN_PYTHON_HOOK);
+    rewriteMcp(mcpFile, (server) => { server.command = '/bin/sh'; server.args = [...RUN_PYTHON_MCP, ...(Array.isArray(server.args) ? server.args : [])]; });
+    return { state: 'shared', hooks: fitted, launcher: [] };
+  }
+  if (python.launcher.length === 1 && python.launcher[0] === SHIPPED) return { state: 'shipped', hooks: hookKeys(dir).length, launcher: [SHIPPED] };
+  const fitted = rewriteHooks(hooksFile, python.launcher.map(quote).join(' '));
+  /* The interpreter itself, so a launcher's own arguments (the -3 of `py -3`) are not for it. */
+  rewriteMcp(mcpFile, (server) => { server.command = python.executable; });
   fs.writeFileSync(path.join(plugin, 'hooks', 'launcher.json'), JSON.stringify({ row: python.launcher }) + '\n');
   return { state: 'fitted', hooks: fitted, launcher: python.launcher };
 }
 
 /*
- * Copies the marketplace in `source` to `stage`, fitted to `python` (findPython's answer; null for none), in place of
- * whatever was there. The copy is built beside `stage` and put in its place by two renames, the old copy moved aside and
- * the new one moved in, so that Codex, reading it from another window's install, finds the whole of one or the other,
- * or in the moment between the renames no folder, which fails its copy rather than giving it half of one. Returns the
- * path of the staged marketplace.json.
+ * Copies the marketplace in `source` to `stage`, fitted to `python` (findPython's answer; null for none) on `platform`,
+ * in place of whatever was there; `othersHavePython` (another machine has a Python on record) decides on Linux and
+ * macOS whether a machine with none strips the copy (fitHooks). The copy is built beside `stage` and put in its place by
+ * two renames, the old copy moved aside and the new one moved in, so that Codex, reading it from another window's
+ * install, finds the whole of one or the other, or in the moment between the renames no folder, which fails its copy
+ * rather than giving it half of one. Returns the path of the staged marketplace.json.
  */
-function stageMarketplace(stage, { source = SOURCE, python = SHIPPED_PYTHON } = {}) {
+function stageMarketplace(stage, { source = SOURCE, python = SHIPPED_PYTHON, platform = process.platform, othersHavePython: others = false } = {}) {
   checkSource(source);
   const tag = `${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
   const next = `${stage}.${tag}.new`, aside = `${stage}.${tag}.old`;
   fs.mkdirSync(path.dirname(stage), { recursive: true });
   try {
     fs.cpSync(source, next, { recursive: true, filter: (p) => !p.includes(`${path.sep}__pycache__`) });
-    fitHooks(next, python);
-    fs.writeFileSync(path.join(next, PLUGIN, DIGEST_FILE), `${sourceDigest(source)}\n${fitOf(python)}\n`);
+    fitHooks(next, python, { platform, othersHavePython: others });
+    fs.writeFileSync(path.join(next, PLUGIN, DIGEST_FILE), `${sourceDigest(source)}\n${fitOf(python, { platform, othersHavePython: others })}\n`);
     let moved = false;
     try { fs.renameSync(stage, aside); moved = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
     try { fs.renameSync(next, stage); } catch (e) {
@@ -363,16 +438,20 @@ const homeOf = (server, home) => {
  * config.toml is read back: the marketplace must be registered from `stage`, the plugin listed and loaded as asked, and
  * Codex's cache must hold this copy; otherwise it throws, naming what is wrong.
  * Resolves to { version, stage, python, loaded, home }, or to { skipped, others } while Codex loads another copy of the
- * plugin (otherCopies), with nothing sent to Codex but config/read.
+ * plugin (otherCopies), with nothing sent to Codex but config/read. `python` in the answer is what the copy was fitted
+ * to (fitOf). On Linux and macOS this machine's Python file, named `machine`, is written first (keepRecord), and the
+ * other machines' files decide whether a machine with no Python strips the copy.
  */
-async function install({ server, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true, agentTowerHome } = {}) {
+async function install({ server, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true, agentTowerHome,
+  platform = process.platform, machine = pythons.machineName() } = {}) {
   const where = homeOf(server, home);
   const others = otherCopies(await readConfig(server));
   if (others.length) return { skipped: othersWhy(others), others };
   const into = stage || names.stageDir(agentTowerHome);
   const release = await stageLock(into);
   try {
-    const manifest = stageMarketplace(into, { source, python });
+    keepRecord({ home: where, python, machine, platform });
+    const manifest = stageMarketplace(into, { source, python, platform, othersHavePython: posix(platform) && othersHavePython(where, machine) });
     const keepOff = load === false || (load === 'keep' && loadStateOf(await readConfig(server)) === 'not loaded');
     await addMarketplace(server, into);
     await server.request('plugin/install', { marketplacePath: manifest, pluginName: PLUGIN });
@@ -388,10 +467,10 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
     const state = loadStateOf(after);
     if (state === 'no entry') wrong.push(`config.toml has no [plugins."${PLUGIN_ID}"]`);
     else if ((state === 'loaded') === keepOff) wrong.push(`config.toml says the plugin is ${state}`);
-    const held = installState(where, { source, python });
+    const held = installState(where, { source, python, platform, machine });
     if (!held.current) wrong.push(`Codex's cache does not hold this copy of the plugin (${held.why})`);
     if (wrong.length) throw new Error(`installing the work plan plugin into ${where}: ${wrong.join('; ')}`);
-    return { version: pluginVersion(source), stage: into, python: fitOf(python), loaded: !keepOff, home: where };
+    return { version: pluginVersion(source), stage: into, python: installedFit(where, pluginVersion(source)), loaded: !keepOff, home: where };
   } finally { release(); }
 }
 
@@ -418,7 +497,8 @@ async function setLoaded({ server, enabled } = {}) {
  * plugin, so the marker stays and a later call loads it once that copy is gone.
  * Resolves to 'unloaded', 'loaded', 'failed' (`load` resolved to false; the marker stays) or 'left'.
  */
-async function followTokenMode({ server, home, unload, load, agentTowerHome, source = SOURCE, python = SHIPPED_PYTHON } = {}) {
+async function followTokenMode({ server, home, unload, load, agentTowerHome, source = SOURCE, python = SHIPPED_PYTHON, platform = process.platform,
+  machine = pythons.machineName() } = {}) {
   const where = homeOf(server, home);
   const marker = path.join(planDir(where), UNLOADED_MARKER);
   if (unload) {
@@ -432,7 +512,7 @@ async function followTokenMode({ server, home, unload, load, agentTowerHome, sou
   const loadIt = load || (async () => {
     if (otherCopies(await readConfig(server)).length) return false;
     if (installedVersions(where).length) { await writeConfig(server, enabledEdits(true)); return true; }
-    const r = await install({ server, home: where, agentTowerHome, source, python, load: true });
+    const r = await install({ server, home: where, agentTowerHome, source, python, load: true, platform, machine });
     return !r.skipped;
   });
   if (await loadIt() === false) return 'failed';
@@ -571,14 +651,14 @@ async function withAppServer({ program, args = ['app-server'], env = process.env
 
 /*
  * What the plugin is in `home` now, without changing anything: whether Codex holds this copy (installState, against
- * `python` when given), whether it loads it, whether the token mode unloaded it, and the other copies of the plugin
- * Codex loads (otherCopies), which keep this one from being loaded.
+ * `python` found on `platform` when given, with this machine named `machine`), whether it loads it, whether the token
+ * mode unloaded it, and the other copies of the plugin Codex loads (otherCopies), which keep this one from being loaded.
  */
-async function status({ server, home, source = SOURCE, python } = {}) {
+async function status({ server, home, source = SOURCE, python, platform = process.platform, machine = pythons.machineName() } = {}) {
   const where = homeOf(server, home);
   const config = await readConfig(server);
   let installed;
-  try { installed = installState(where, { source, python }); } catch (e) { installed = { current: false, why: `no plugin to install (${msgOf(e)})`, versions: installedVersions(where) }; }
+  try { installed = installState(where, { source, python, platform, machine }); } catch (e) { installed = { current: false, why: `no plugin to install (${msgOf(e)})`, versions: installedVersions(where) }; }
   return {
     home: where,
     installed,
@@ -592,28 +672,44 @@ async function status({ server, home, source = SOURCE, python } = {}) {
  * The part of the Codex engine (features.js): the steps above as engine methods, each against the app-server of channel
  * `channel` (the default one when not given) and the CODEX_HOME it runs with. `python` left out is found with
  * findPython; `source` and `stage` left out are this extension's plugin and the Agent Tower folder. ctx.agentTowerHome, for
- * tests, stands for <home>/.agent-tower; ctx.storageDir is where an earlier build may have downloaded a Python.
+ * tests, stands for <home>/.agent-tower; ctx.storageDir is where an earlier build may have downloaded a Python;
+ * ctx.platform, for tests, stands for this system.
+ *
+ * pluginStatus with `python` on Linux and macOS also keeps this machine's Python file while Codex's copy is current
+ * (keepRecord): it is marked as rewritten, or written when it is missing or names another Python, and `installed.record`
+ * then says 'written'.
  */
 function create(api) {
   const ctx = api.ctx || {};
   const aph = () => ctx.agentTowerHome || undefined;
-  const homeOfChannel = (o) => {
+  const envOf = (o) => {
     const ch = api.pick(o && o.channel);
-    return names.codexHomeIn({ ...(ctx.env || process.env), ...((ch && ch.env) || {}) }, ctx.home || undefined);
+    return { ...(ctx.env || process.env), ...((ch && ch.env) || {}) };
   };
+  const homeOfChannel = (o) => names.codexHomeIn(envOf(o), ctx.home || undefined);
+  /* This system, and this machine as the hooks a channel's Codex starts name it: they run with the channel's
+     environment, which can name the machine (pythons.js DOMAIN_ENV). */
+  const here = (o) => ({ platform: ctx.platform || process.platform, machine: pythons.machineName(envOf(o)) });
   const on = async (o, fn) => { const s = await api.server(o && o.channel); return fn(s, api.codexHomeOf(s) || homeOfChannel(o)); };
   const pythonOf = async (o) => (o && o.python !== undefined ? o.python : findPython({ storage: ctx.storageDir }));
   const src = (o) => (o && o.source) || SOURCE;
   return {
     engine: {
-      pluginStatus: (o = {}) => on(o, (server, home) => status({ server, home, source: src(o), python: o.python })),
+      pluginStatus: (o = {}) => on(o, async (server, home) => {
+        const st = await status({ server, home, source: src(o), python: o.python, ...here(o) });
+        const held = st.installed;
+        /* Every time, so that a machine still in use marks its file as rewritten and no other machine takes it for
+           one gone a month ago. */
+        if (held && held.current && held.record && keepRecord({ home, python: o.python, ...here(o) })) st.installed = { ...held, record: 'written' };
+        return st;
+      }),
       installPlugin: (o = {}) => on(o, async (server, home) => install({ server, home, agentTowerHome: aph(), source: src(o), python: await pythonOf(o),
-        load: o.load === undefined ? true : o.load, stage: o.stage })),
+        load: o.load === undefined ? true : o.load, stage: o.stage, ...here(o) })),
       pluginHooks: (o = {}) => on(o, (server) => hookStatus({ server, cwds: o.cwds })),
       trustPluginHooks: (o = {}) => on(o, (server) => trustHooks({ server, cwds: o.cwds, shown: o.shown })),
       setPluginLoaded: (o = {}) => on(o, (server) => setLoaded({ server, enabled: o.enabled })),
       pluginTokenMode: (o = {}) => on(o, async (server, home) => followTokenMode({ server, home, unload: !!o.unload, agentTowerHome: aph(),
-        source: src(o), python: o.unload ? SHIPPED_PYTHON : await pythonOf(o) })),
+        source: src(o), python: o.unload ? SHIPPED_PYTHON : await pythonOf(o), ...here(o) })),
       writePluginSettings: (o = {}) => on(o, async (server, home) => {
         const limit = (await readConfig(server)).compactLimit;
         return writeSettings(home, settingsValues({ ...(o.settings || {}), compactTokenLimit: limit }), { marker: o.marker });
@@ -629,6 +725,7 @@ function create(api) {
 
 module.exports = {
   create, SOURCE, MANIFEST, DIGEST_FILE, PYCACHE, UNLOADED_MARKER, SHIPPED, SHIPPED_PYTHON, SETTING_DEFAULTS,
+  RUN_PYTHON, RUN_PYTHON_HOOK, RUN_PYTHON_MCP, RUN_PYTHON_FIT, recordState, othersHavePython, keepRecord,
   pluginVersion, installedVersions, sourceDigest, fitOf, installedDigest, installedFit, installState, checkSource, fitHooks,
   stageMarketplace, stageLock, hookKeys, readConfig, loadStateOf, otherCopies, install, setLoaded, followTokenMode, hookStatus,
   trustHooks, sameHooks, uninstall, settingsValues, writeSettings, writeClientZone, findPython, withAppServer, status, samePath,
