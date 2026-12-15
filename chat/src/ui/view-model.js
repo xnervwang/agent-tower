@@ -23,7 +23,8 @@
  *                     Codex's own queue comes in `queue` events, { items: [{ id, text, attachments?, mine }], paused? },
  *                     which head().agentQueue carries as { items, paused } (paused true after the user interrupted),
  *                     or null while it is empty
- *   { type: 'ui.sending', text }   a message sent while a Claude Code conversation is idle, shown at once as a user row
+ *   { type: 'ui.sending', text }   a message sent while a Claude Code conversation is idle, or a Codex conversation's
+ *                     first, shown at once as a user row
  *                     with `sending` true, which the userMessage that brings it back takes the place of; the row of
  *                     one the turn ends without giving back stays, as it was sent
  *   { type: 'ui.unsent', text }   that message did not go after all (the page puts its words back in the box)
@@ -2033,9 +2034,12 @@ function reduce(s, ev, now) {
 
     case 'ui.sending': {
       /* Claude Code gives a message back only once the model answers it, which a provider that fails puts off through
-         its retries: the page shows the message as it sends it, as the Claude Code panel does. */
+         its retries: the page shows the message as it sends it, as the Claude Code panel does. Codex's page shows a new
+         conversation's first message while it creates the chat, with Starting chat; a command (/...) is not shown, as
+         Codex gives it back in other words. */
       const text = String(ev.text || '');
-      if (s.engine !== 'claude' || !text.trim()) return s;
+      const codexFirst = s.engine === 'codex' && !/^\s*\//.test(text) && !s.items.some((i) => i.kind === 'user');
+      if ((s.engine !== 'claude' && !codexFirst) || !text.trim()) return s;
       const r = append({ ...s, lastAt: at }, { kind: 'user', turn: s.turn ? s.turn.id : null, at, text, sending: true });
       const sending = [...(s.sending || []), { id: r.id, text }];
       if (s.turn) return { ...r.s, sending, turnBy: 'user' };

@@ -724,3 +724,22 @@ test('a turn that failed with an error Codex offers to resume has resumable on i
   assert.equal('resumable' in end({ kind: 'provider', message: 'x', resumable: 'yes' }), false, 'only for true');
   assert.equal('resumable' in end(null, 'aborted'), false, 'nor for a stopped turn, which the page tells by its reason');
 });
+
+test('a new Codex conversation\'s first message shows as it is sent, and Codex\'s message takes its place', () => {
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  s = vm.reduce(s, { type: 'ui.sending', text: 'Add a test' }, 1000);
+  const rows = (x) => x.items.filter((i) => i.kind === 'user').map((i) => [i.text, !!i.sending]);
+  assert.deepEqual(rows(s), [['Add a test', true]], 'at once, before Codex gives it back');
+  s = vm.reduce(s, { type: 'userMessage', text: 'Add a test', at: 1300 }, 1300);
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1400 }, 1400);
+  assert.deepEqual(rows(s), [['Add a test', false]], 'one row, Codex\'s');
+  s = vm.reduce(s, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 2000 }, 2000);
+  s = vm.reduce(s, { type: 'ui.sending', text: 'And another' }, 2100);
+  assert.deepEqual(rows(s), [['Add a test', false]], 'a later message waits for Codex, as before');
+  let c = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  c = vm.reduce(c, { type: 'ui.sending', text: '/review' }, 1000);
+  assert.deepEqual(rows(c), [], 'nor a command, which Codex gives back in other words');
+  let o = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'opencode' });
+  o = vm.reduce(o, { type: 'ui.sending', text: 'Hi' }, 1000);
+  assert.deepEqual(rows(o), [], 'OpenCode as before');
+});
