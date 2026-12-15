@@ -864,13 +864,13 @@ function asksAlone(s, ev) {
 }
 /* The call of such a question, as a call of the turn comes (case 'toolCall'): its time the question's, its id the
    request's item when Codex names one, the figures a call takes. A question that comes settled (a replay's) has its
-   call settled with it. Returns { s, id }. */
+   call settled with it, with no end: a replay does not say when the question was answered. Returns { s, id }. */
 function askCall(s, ev, at, settled) {
   const toolId = typeof ev.toolId === 'string' && ev.toolId ? ev.toolId : `ask:${String(ev.requestId || '')}`;
   const figures = callFigures(s);
   const r = append(s, {
     kind: 'tool', turn: s.turn.id, at, toolId, name: ASK_CALL, summary: '', input: '',
-    state: settled ? (settled === 'answered' ? 'done' : 'error') : 'running', result: '', doneAt: settled ? at : null,
+    state: settled ? (settled === 'answered' ? 'done' : 'error') : 'running', result: '', doneAt: null,
     ...(figures.callFigures ? { callFigures: figures.callFigures } : {}),
     ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
   });

@@ -104,6 +104,7 @@ test('a replayed question, which comes settled with its answer, has its call set
   assert.equal(P.questionAsking(call, q), false);
   assert.match(call.callFigures, /gpt-5\.5 high/, "the answered row's figures");
   assert.equal(q.doneAt, undefined, 'a replay does not say when it was answered');
+  assert.equal(call.doneAt, null, 'nor when its call ended');
 });
 
 test("Codex's other requests and the other pages are left as they are", () => {
