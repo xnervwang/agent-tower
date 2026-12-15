@@ -6312,6 +6312,104 @@ body.read-only #composer {
 body.read-only #welcome {
   display: none;
 }
+/* The box over the log once the agent's program quit while a turn ran (chat.js applyExit), as the Claude Code panel's
+   new look draws it: a red edge on a red-tinted ground, the error mark, two lines in the text's colour, Details and Show
+   logs quieter under them, and × at the top right; it lines up with the log's column. */
+.exit-box {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px max(20px, calc((100% - var(--dock, 1280px)) / 2)) 0;
+  padding: 8px 4px 8px 12px;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+  background: color-mix(in srgb, var(--vscode-errorForeground) 12%, var(--page-bg));
+  border: 1px solid color-mix(in srgb, var(--vscode-errorForeground) 75%, var(--page-bg));
+  border-radius: 8px;
+  line-height: 1.4;
+}
+.exit-box > .codicon-error {
+  flex: none;
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--vscode-errorForeground);
+}
+.exit-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.exit-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  margin: 2px 0 0 -4px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font: inherit;
+  cursor: pointer;
+}
+.exit-fold:hover {
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.exit-fold > .codicon {
+  font-size: 12px;
+}
+.exit-fold[aria-expanded="true"] > .codicon {
+  rotate: 90deg;
+}
+.exit-detail {
+  margin: 0 0 4px;
+  padding: 6px 8px;
+  max-height: 10.5lh;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--at-well);
+  box-shadow: inset 0 0 0 1px var(--at-box-border);
+  color: var(--vscode-foreground);
+  font-family: var(--mono);
+  font-size: var(--small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.exit-acts {
+  margin-top: 4px;
+}
+.exit-logs {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--at-ink-quiet, var(--muted));
+  font: inherit;
+  font-size: var(--small);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.exit-logs:hover {
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.exit-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--at-ink-quiet, var(--muted));
+  cursor: pointer;
+}
+.exit-close:hover {
+  color: var(--at-ink-strong, var(--vscode-foreground));
+  background: var(--pill);
+}
 
 /* Codex's Plan and IDE context toggles beside the model: pills with an icon, lit while on (media/codex-turn.js). */
 #tools .turn-toggle {
@@ -6770,6 +6868,50 @@ body:not([data-agent="Codex"]) .msg.reply.tl > .reply-acts {
     height: auto;
     margin: 0;
   }
+}
+/* The error a turn ended with (chat.js fillTurnError), as the Claude Code panel's new look draws a failed reply: a red
+   dot, the time and the delay as over a call, the error's first words in red and the rest in the text's colour, and
+   Copy with the way on (Switch model, Try again) on the line under it. */
+body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl {
+  margin: 0;
+  padding: 5px 0 5px 20px;
+  color: var(--vscode-foreground);
+  background: none;
+  border: none;
+  border-radius: 0;
+}
+/* One line high, so that the error's second line goes back under the time, as on the panel. */
+body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl > .meta {
+  display: block;
+  height: 19.5px;
+}
+.turn-error .error-head {
+  color: var(--vscode-errorForeground);
+}
+.turn-error .error-words {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.turn-error .error-ways {
+  clear: both;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.turn-error .error-way {
+  padding: 1px 8px;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font: inherit;
+  line-height: 20px;
+  cursor: pointer;
+}
+.turn-error .error-way:hover {
+  color: var(--at-ink-strong, var(--vscode-foreground));
+  background: var(--at-fill-hover);
 }
 
 /* A call's row: its name in a quieter ink than what it works on, the count or the state at the right end before the

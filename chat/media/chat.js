@@ -1690,7 +1690,35 @@
     return { head, text: text === undefined ? null : text };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, outputFold, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown };
+  /* A turn's error as the Claude Code panel's new look draws a failed reply: { head, rest }, `head` the words it colours
+     as the error ("API Error", "API Error: 529", or the words before the first ": " or ". "), `rest` the words after
+     them; no head for words that start otherwise. */
+  const ERROR_HEAD = /^(?:API Error(?:: \d{3})?(?=\s|$)|[A-Za-z][^*`[\]<>\\~$|\n]{0,120}?[A-Za-z\d)](?= ·|[:.]\s|\.?$))/;
+  function errorHead(text) {
+    const s = String(text == null ? '' : text);
+    const m = ERROR_HEAD.exec(s);
+    return m ? { head: m[0], rest: s.slice(m[0].length) } : { head: '', rest: s };
+  }
+  /* The ways on from a failed turn under its error, as the Claude Code panel's new look offers them, by the error's kind
+     (its notice's `cause`, view-model endTurn): 'model' for Switch model, when the model asked for is not one the
+     provider serves; 'again' for Try again, when the provider failed in a way that may pass (its server busy or not
+     answering). None for an error the user has to change something else for. */
+  const MODEL_GONE = /model identifier is invalid|\bmodel\b[^.\n]*\bnot (?:found|available|supported|exist)|\b(?:invalid|unknown) model\b|model_not_found/i;
+  function errorWays(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    const words = String(it.text || '');
+    if (it.cause === 'modelNotEnabled' || ((it.cause === 'badRequest' || it.cause === 'unavailable') && MODEL_GONE.test(words))) return ['model'];
+    if (it.cause === 'unavailable' || it.errorKind === 'serverBusy') return ['again'];
+    return [];
+  }
+  /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
+     Claude Code panel's new look writes them: { title, next, fold }, `fold` naming the signal or exit code when known. */
+  function exitWords(agent, exited) {
+    const by = exited && typeof exited.by === 'string' ? exited.by : '';
+    return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, outputFold, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
+  }
+
+  return { figuresInto };
 }));
 
 (function () {
@@ -3990,6 +4018,46 @@
     if (!more) entry.sys.details.open = false;
   }
 
+  /* The error a turn ended with on a Claude Code or OpenCode page, as the Claude Code panel's new look draws a failed
+     reply: a red dot, the time and the delay after the turn's message, the error's first words in red (P.errorHead) and
+     the rest in the text's colour; under it Copy, and Switch model, which opens the model list, or Try again, which
+     sends the turn's message once more while the conversation is idle, where the error calls for one (P.errorWays). */
+  function fillTurnError(entry, item) {
+    if (entry.sys) { entry.sys = null; entry.el.replaceChildren(); }
+    if (!entry.fail) {
+      const { meta, time } = metaRow();
+      const words = el('div', 'error-words');
+      const lead = el('span', 'error-head');
+      const rest = el('span', 'error-rest');
+      words.append(lead, rest);
+      const copy = actButton('error-copy', 'copy', 'Copy error');
+      copy.addEventListener('click', (e) => { e.stopPropagation(); api.postMessage({ type: 'copy', text: String((entry.item && entry.item.text) || '') }); });
+      const way = (cls, label, fn) => {
+        const b = el('button', `error-way ${cls}`, label);
+        b.type = 'button';
+        b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+        return b;
+      };
+      const model = way('error-model', 'Switch model', () => { if (modelMenu.hidden) openModels(); });
+      const again = way('error-again', 'Try again', () => {
+        const asked = P.turnMessage(userEntries.map((u) => u.item), entry.item && entry.item.turn);
+        if (asked && (!head || head.status === 'idle')) api.postMessage({ type: 'send', text: asked });
+      });
+      const ways = el('div', 'error-ways');
+      ways.append(copy, model, again);
+      entry.el.replaceChildren(meta, words, ways);
+      entry.fail = { time, lead, rest, model, again };
+    }
+    entry.el.classList.add('turn-error', 'tl', 'state-error');
+    stampIn(entry.fail.time, item);
+    const said = P.errorHead(item.text);
+    put(entry.fail.lead, said.head);
+    put(entry.fail.rest, said.rest);
+    const ways = P.errorWays(item);
+    entry.fail.model.hidden = !ways.includes('model') || modelSel.hidden;
+    entry.fail.again.hidden = !ways.includes('again') || !P.turnMessage(userEntries.map((u) => u.item), item.turn);
+  }
+
   /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends the turn's message once
      more while the conversation is idle, and Show Logs. */
   function errorActions(item) {
@@ -4818,8 +4886,11 @@
     }
     return said;
   }
+  /* A turn that ended in an error, the agent's program quitting included, has no figures in the Claude Code panel's new
+     look: its error row carries its time and delay (fillTurnError), and a reply it cut short has no line under it. */
+  const unfigured = (item) => NEW_LOOK && item.reason === 'error';
   function placeFigures(entry, item) {
-    const host = figuresHost(item);
+    const host = unfigured(item) ? null : figuresHost(item);
     if (host) {
       host.meta.classList.add('with-figures');
       if (entry.el.parentElement !== host.meta) host.meta.appendChild(entry.el);
@@ -4834,6 +4905,7 @@
     /* A turn that answered with quiet replies only shows nothing of its reply, its figures included; nor, in the new
        look, one that only compacted the conversation or whose message a hook blocked. */
     entry.row.classList.toggle('quiet', item.quiet === true || notesOnly(item.turn));
+    if (unfigured(item)) entry.row.classList.add('quiet');
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
@@ -5674,7 +5746,8 @@
         break;
       default:
         entry.el.className = `notice level-${item.level || 'info'}`;
-        fillNotice(entry, item);
+        if (NEW_LOOK && item.turnError === true && item.system !== true) fillTurnError(entry, item);
+        else fillNotice(entry, item);
         break;
     }
     if (item.hidden === true) entry.el.hidden = true;
@@ -6357,6 +6430,30 @@
   log.addEventListener('mousedown', (e) => {
     const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
     if (img && e.button === 0 && opensLarger(img)) e.preventDefault();
+  });
+  /* A click on the log's empty room puts the focus back in the message box on a Claude Code or OpenCode page, as on the
+     Claude Code panel, so that typing and Esc go on there. It stays where it is after a selection, a double click, or a
+     click on words, a picture, a code block, or anything that acts on a click: a control, a link, or a row that opens
+     (those show the pointer, chat.css). */
+  const LOG_CONTROLS = 'a, button, input, textarea, select, label, summary, [role="button"], [role="link"], [role="menuitem"], [contenteditable=""], [contenteditable="true"], img, video, svg, canvas, pre, code, [tabindex]:not([tabindex="-1"])';
+  function onWords(x, y) {
+    const at = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
+    const node = at && at.startContainer;
+    if (!node || node.nodeType !== 3 || !node.textContent.trim()) return false;
+    const r = document.createRange();
+    r.selectNodeContents(node);
+    return [...r.getClientRects()].some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
+  }
+  log.addEventListener('click', (e) => {
+    if (!NEW_LOOK || e.button !== 0 || e.detail > 1 || e.defaultPrevented || form.inert || input.disabled) return;
+    const t = e.target;
+    if (!t || t.nodeType !== 1 || t.closest(LOG_CONTROLS)) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && String(sel).trim()) return;
+    const cursor = getComputedStyle(t).cursor;
+    if (cursor !== 'auto' && cursor !== 'default') return;
+    if (onWords(e.clientX, e.clientY)) return;
+    input.focus({ preventScroll: true });
   });
 
   function upsert(item) {
@@ -7495,6 +7592,7 @@
     document.body.dataset.status = h.status;
     paintSend();
     placeholder();
+    applyExit(h.exited);
 
     const pct = typeof h.contextPct === 'number' ? Math.max(0, Math.min(100, h.contextPct)) : null;
     /* RING_CAPS comes off the dash, or the caps would close the gap of a nearly full window. Even a dash of length 0
@@ -10831,6 +10929,68 @@
     }
     loadBar.hidden = false;
     loadBar.querySelector('.load-retry').disabled = m.busy === true;
+  }
+
+  /* The head's `exited` ({ at, by, details }) on a Claude Code or OpenCode page: the agent's program quit while a turn
+     ran, and a red box over the log says so, as the Claude Code panel's new look does: its error mark, "<agent> stopped
+     unexpectedly.", "Send a message to continue this session.", Details with the signal or exit code, which opens to
+     what the engine said, Show logs, and × at the right, which closes it for that exit while the page lives. The next
+     message takes it away (view-model reduce). */
+  let exitBox = null;
+  let exitClosed = null;
+  function applyExit(exited) {
+    const x = NEW_LOOK && exited && typeof exited === 'object' ? exited : null;
+    if (!x || x.at === exitClosed) { if (exitBox) exitBox.box.hidden = true; return; }
+    if (!exitBox) {
+      const box = el('div', 'exit-box');
+      box.id = 'exitBox';
+      box.setAttribute('role', 'alert');
+      const words = el('div', 'exit-words');
+      const title = el('div', 'exit-title');
+      const next = el('div', 'exit-next');
+      const fold = el('button', 'exit-fold');
+      fold.type = 'button';
+      fold.setAttribute('aria-expanded', 'false');
+      const foldWords = el('span', 'exit-fold-words');
+      fold.append(foldWords, icon('chevron-right'));
+      const detail = el('pre', 'exit-detail');
+      detail.hidden = true;
+      fold.addEventListener('click', () => {
+        detail.hidden = !detail.hidden;
+        fold.setAttribute('aria-expanded', detail.hidden ? 'false' : 'true');
+      });
+      const logs = el('button', 'exit-logs', 'Show logs');
+      logs.type = 'button';
+      logs.addEventListener('click', () => api.postMessage({ type: 'showLogs' }));
+      const acts = el('div', 'exit-acts');
+      acts.append(logs);
+      words.append(title, next, fold, detail, acts);
+      const close = el('button', 'exit-close');
+      close.type = 'button';
+      close.title = 'Dismiss error';
+      close.setAttribute('aria-label', 'Dismiss error');
+      close.append(icon('close'));
+      close.addEventListener('click', () => {
+        if (!exitBox || exitBox.at == null) return;
+        exitClosed = exitBox.at;
+        box.hidden = true;
+      });
+      box.append(icon('error'), words, close);
+      document.body.insertBefore(box, $('middle'));
+      exitBox = { box, title, next, foldWords, fold, detail, at: null };
+    }
+    const said = P.exitWords(AGENT, x);
+    put(exitBox.title, said.title);
+    put(exitBox.next, said.next);
+    put(exitBox.foldWords, said.fold);
+    if (exitBox.at !== x.at) {
+      exitBox.detail.hidden = true;
+      exitBox.fold.setAttribute('aria-expanded', 'false');
+    }
+    exitBox.at = x.at;
+    put(exitBox.detail, String(x.details || ''));
+    exitBox.fold.hidden = !x.details;
+    exitBox.box.hidden = false;
   }
 
   /* 'parent' { parent: { id, title, agentName? }, open }: a sub-agent's tab has a line above the log with a back arrow to the
