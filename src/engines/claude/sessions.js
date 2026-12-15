@@ -25,7 +25,9 @@
  * conversation continued from another folder has a copy of its transcript in each, and the one it left falls behind.
  * Its row, its title and the transcript read for it are those of the live copy (liveCopy), and its program starts in
  * the folder that copy's project folder is named after (folderOfCopy), not in the one its last record was written in,
- * where its shell may have moved.
+ * where its shell may have moved. That folder is the row's folder too, and the folder a list has the conversation by
+ * (startFolderOf), as Claude Code files a conversation under the project it started in; a row whose folder is not found
+ * from its project folder's name has its last record's.
  *
  * Sessions no person started are told apart by kindOf: `claude -p` runs and `claude --bg` sessions are the list's
  * background rows (listKindOf), and Claude Code's daemon sessions are never listed. The program the engine runs for a
@@ -363,6 +365,25 @@ function folderOfCopy(file, { hints = [], platform = process.platform, realpath 
     }
   }
   return fromProjectName(name, { platform, read });
+}
+
+/*
+ * folderOfCopy() kept per project folder: a list asks it for hundreds of rows, and every transcript of a project folder
+ * starts in the same folder. A folder kept is checked to be a folder still each time; a project folder whose folder was
+ * not found is looked at again after START_RETRY_MS.
+ */
+const START_RETRY_MS = 60 * 1000;
+const START_KEPT = 4096;
+const startFolders = new Map();
+function startFolderOf(file, { hints = [], platform = process.platform, realpath, read, now = Date.now } = {}) {
+  const key = path.dirname(String(file || ''));
+  const had = startFolders.get(key);
+  const there = (d) => { try { return fs.statSync(d).isDirectory(); } catch (_) { return false; } };
+  if (had && (had.folder ? there(had.folder) : now() - had.at < START_RETRY_MS)) return had.folder;
+  const folder = folderOfCopy(file, { hints, platform, realpath, read });
+  if (!had && startFolders.size >= START_KEPT) startFolders.delete(startFolders.keys().next().value);
+  startFolders.set(key, { folder, at: now() });
+  return folder;
 }
 
 /*
@@ -1248,7 +1269,7 @@ function watchOpen({ env = process.env, onChange, everyMs = 3000, alive = isAliv
 const isAlive = processAlive;
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf, transcriptCopies,
-  liveCopy, duplicatesOf, entryOf, folderOfCopy, fromProjectName,
+  liveCopy, duplicatesOf, entryOf, folderOfCopy, fromProjectName, startFolderOf,
   summarize, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
   openProcesses, openElsewhere, turnOf, WAIT_KINDS, placeOf, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
   jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles, userTitleOf,
