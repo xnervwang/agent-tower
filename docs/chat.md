@@ -369,7 +369,7 @@ If OpenCode's export of the conversation fails or takes longer than 5 seconds, e
 
 ### macOS and Windows
 
-- On macOS and Windows, the Agent map omits commands a conversation left running detached with `nohup` or `setsid` and any `claude -p` workers a Claude Code conversation started. The background pill in the row under the message box does not count these processes, and you must stop them from a terminal. On macOS, Linux and Windows, Agent Tower lists work the agent itself keeps running in the background and lets you stop it, including Claude Code's background tasks and commands Codex still runs after a turn.
+- On macOS and Windows, the Agent map omits commands a conversation left running detached with `nohup` or `setsid` and any `claude -p` workers a Claude Code conversation started. The background pill in the row under the message box does not count these processes, you must stop them from a terminal, and a Codex conversation is not told when one of them ends. On macOS, Linux and Windows, Agent Tower lists work the agent itself keeps running in the background and lets you stop it, including Claude Code's background tasks and commands Codex still runs after a turn.
 - On Windows, OpenCode and Claude Code do not receive the time zone note described in [Token costs](token-costs.md#what-each-feature-adds). The agent knows only the time on the machine it runs on. Tell the agent your time zone in a message if it matters.
 
 ## See also

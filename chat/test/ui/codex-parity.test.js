@@ -128,3 +128,10 @@ test('a Codex conversation\'s plan switch is read out as Plan and, while on, is 
   assert.match(PAGE, /planBtn\.title = p\.title;\n\s*\/\*[^*]*\*\/\n\s*if \(AGENT === 'Codex'\) planBtn\.setAttribute\('aria-label', 'Plan'\);/);
   assert.match(CSS, /body\[data-agent="Codex"\] #tools #planToggle\.turn-toggle\.on \{\n\s*background: transparent;\n\s*color: var\(--vscode-descriptionForeground\);\n\s*box-shadow: none;\n\}/);
 });
+
+test('the handbook says which features work only on Linux, and that a Codex conversation is not told when a detached command ends elsewhere', () => {
+  const doc = (f) => fs.readFileSync(path.join(ROOT, '..', 'docs', f), 'utf8');
+  assert.match(doc('getting-started.md'), /A few features work only on Linux, such as finding the commands a conversation left running detached: see \[Known limits\]\(known-limits\.md#only-on-linux\)\./);
+  assert.match(doc('known-limits.md'), /## Only on Linux\n\n[^\n]*`\/proc`[^\n]*\n\n- The Agent map does not list[^\n]*\n- A Codex conversation is not told when one of its detached commands ends\./);
+  assert.match(doc('chat.md'), /and a Codex conversation is not told when one of them ends\./);
+});
