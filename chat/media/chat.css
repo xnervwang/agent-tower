@@ -2809,6 +2809,18 @@ button.iv-ctl:disabled {
 #imageView:focus {
   outline: none;
 }
+/* A Claude Code or OpenCode page's view is Claude Code Plus's: the image alone, 16px clear of the panel's edges, on
+   black at 78%. */
+body:not([data-agent="Codex"]) #imageView {
+  padding: 16px;
+  background: color-mix(in srgb, black 78%, transparent);
+}
+body:not([data-agent="Codex"]) .image-view-img {
+  border: none;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+}
 /* An image a Codex conversation's page cannot show (chat.js imageBlank): a grey block, as on Codex's own page. */
 .image-blank {
   display: block;

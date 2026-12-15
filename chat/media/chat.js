@@ -5940,11 +5940,12 @@
 
   /* A click on an image of a reply shows it over the page, as large as the panel allows, as Claude Code Plus does; it
      keeps the data: URL the image has, so the page's policy is unchanged. Esc or a click anywhere but on its buttons
-     closes it, as in Claude Code Plus, and the focus goes back to where it was. As on Codex's own page it also has, each
-     a button that takes the click for itself: Download image (to a file the user picks), - and + with the zoom between
-     them (the view opens fitted to the panel, and 0 fits it again), the image's alt text under it, and Previous and Next
-     image when its reply has more than one (also the arrow keys). While it is open the page's own keys do nothing, and
-     its Esc does not stop the turn. */
+     closes it, as in Claude Code Plus, and the focus goes back to where it was. On a Claude Code or OpenCode page the
+     view is Claude Code Plus's: the image alone, on black. On a Codex page, as on Codex's own, it also has, each a
+     button that takes the click for itself: Download image (to a file the user picks), - and + with the zoom between
+     them (the view opens fitted to the panel), the image's alt text under it, and Previous and Next image when its reply
+     has more than one (also the arrow keys). While it is open the page's own keys do nothing, and its Esc does not stop
+     the turn. */
   let imageView = null;
   let imageBack = null;
   function ivButton(cls, name, label, run) {
@@ -5985,18 +5986,23 @@
     zoom.append(out, pct, inn);
     zoom.addEventListener('click', (e) => e.stopPropagation());
     foot.append(caption, zoom);
-    box.append(stage, tools, prev, next, foot);
+    box.append(stage, ...(AGENT === 'Codex' ? [tools, prev, next, foot] : []));
     box.addEventListener('click', (e) => { e.stopPropagation(); closeImage(); });
     shown.addEventListener('load', () => paintZoom());
     document.body.append(box);
     imageView = { box, stage, shown, alt, count, pct, prev, next, download, out, inn, list: [], at: 0, scale: 0, fit: 0 };
     if (CM) CM.dressViewer(imageView, closeImage);
   }
+  /* Whether a click on a reply's image opens it larger: on a Codex page any image does, also one drawn at its own size,
+     as on Codex's own page; elsewhere one drawn smaller than it is, as in Claude Code Plus. */
+  function opensLarger(img) {
+    return !!img.getAttribute('src') && (AGENT === 'Codex' || P.imageShrunk(img));
+  }
   function openImage(img) {
     if (!imageView) buildImageView();
     imageBack = document.activeElement;
     const md = img.closest('.md');
-    const list = md ? [...md.querySelectorAll('img')].filter((x) => x.getAttribute('src') && !x.hidden) : [];
+    const list = md && AGENT === 'Codex' ? [...md.querySelectorAll('img')].filter((x) => x.getAttribute('src') && !x.hidden) : [];
     imageView.list = list.length ? list : [img];
     imageView.box.hidden = false;
     showImageAt(Math.max(0, imageView.list.indexOf(img)));
@@ -6067,17 +6073,17 @@
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeImage(); }
     else if (e.key === 'Tab') { e.preventDefault(); imageView.box.focus({ preventScroll: true }); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); showImageAt(imageView.at + (e.key === 'ArrowLeft' ? -1 : 1)); }
-    else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') { e.preventDefault(); if (!CM || CM.viewerZoomKey()) zoomImage(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); }
+    else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') { e.preventDefault(); if (CM && CM.viewerZoomKey()) zoomImage(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); }
     else if (/^[,.123]$/.test(e.key)) e.preventDefault();
   }, true);
   log.addEventListener('mouseover', (e) => {
     const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
-    if (img) img.classList.toggle('zoomable', !!img.getAttribute('src'));
+    if (img) img.classList.toggle('zoomable', opensLarger(img));
   });
   /* A press on such an image leaves the focus where it is, so that closing the view gives it back there. */
   log.addEventListener('mousedown', (e) => {
     const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
-    if (img && e.button === 0 && img.getAttribute('src')) e.preventDefault();
+    if (img && e.button === 0 && opensLarger(img)) e.preventDefault();
   });
 
   function upsert(item) {
@@ -10041,9 +10047,8 @@
 
   log.addEventListener('click', (e) => {
     const target = e.target;
-    /* Any image of a reply opens larger, also one drawn at its own size, as on Codex's own page. */
     const shown = target.closest('.md img');
-    if (shown && shown.getAttribute('src') && !shown.hidden) {
+    if (shown && !shown.hidden && opensLarger(shown)) {
       e.preventDefault();
       openImage(shown);
       return;
