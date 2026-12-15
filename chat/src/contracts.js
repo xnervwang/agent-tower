@@ -150,6 +150,18 @@
  *                    without one, a plugin added it for the model: a work-plan line, a turn-end note. `attachments`
  *                    names what was sent with the text. A replayed one carries `messageId`, the agent's id of that
  *                    message (rewinding goes by it).
+ *                    `held: true` marks a message sent while a turn runs that waits for a turn to take it up, given at
+ *                    once with a `messageId`; the page draws it at the end of the conversation, marked Queued. A
+ *                    userMessage with the `messageId` of one already given takes its place instead of adding a row: the
+ *                    agent gives the message again without `held` when a turn takes it up, after that turn's turnStart
+ *                    and with `at` the time it did. `ownId: true` says the `messageId` is the agent core's own, which
+ *                    pairs the two and names the held message to takeBack() and sendNow(); it is not the agent's id
+ *                    of the message, so rewinding and forking do not go by it.
+ *   userMessageWithdrawn   the held message `messageId` will not be taken up, and its row goes: `reason` 'takenBack'
+ *                    after takeBack(), 'discarded' when the agent dropped it (OpenCode's, when the user stops the turn
+ *                    it waited behind), 'unsent' when the conversation was let go before it went.
+ *   queue            `messageIds`, in the order sent, whenever that changes: the held messages takeBack() and
+ *                    sendNow() can act on.
  *   text, reasoning  a replayed one may carry the `at` of its message.
  *   permission       `toolId` names the call that asked.
  *   usage            when the agent reports `contextWindow`, the share in use can be shown before the model list knows
@@ -179,7 +191,9 @@
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true, origin?: Origin } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, origin?: Origin, from?: string, fromSession?: string, agentId?: string, wakeup?: string,
- *     attachments?: Attachment[], messageId?: string } |
+ *     attachments?: Attachment[], messageId?: string, held?: true, ownId?: true } |
+ *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
+ *   { type: 'queue', messageIds: string[] } |
  *   { type: 'text', delta: string, at?: number } |
  *   { type: 'reasoning', delta: string, at?: number } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, subagent?: { childId: string, title: string }, namespace?: string } |
@@ -228,7 +242,11 @@
  * what the host relies on).
  *
  *   send             resolves with the message's turnEnd and never rejects. A message sent while a turn runs waits
- *                    for that turn. `extra` may also be the images array alone.
+ *                    for that turn, held (userMessage `held`). `extra` may also be the images array alone.
+ *   takeBack, sendNow, queueActions, queued   takeBack(messageId) takes a held message back: its send() resolves
+ *                    with null. sendNow(messageId) stops the running turn, so that the held messages go next. Each is a
+ *                    Promise of whether it did it. queueActions() is { takeBack, sendNow }, what the conversation can
+ *                    do; queued() gives the held messages, [{ messageId, text, attachments }] in the order sent.
  *   options          returns [] when the agent offers no settings.
  *   setOption        changes a setting from the next turn on.
  *   commands         its slash commands as the agent last offered them.
@@ -252,6 +270,10 @@
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,
  *   checkBackground(): void,
+ *   takeBack?(messageId: string): Promise<boolean>,
+ *   sendNow?(messageId: string): Promise<boolean>,
+ *   queueActions?(): { takeBack: boolean, sendNow: boolean },
+ *   queued?(): Array<{ messageId: string, text: string, attachments: Attachment[] }>,
  *   dispose(): void
  * }} Conversation
  */
