@@ -1011,7 +1011,20 @@
  * or the web address it was sent as, which the page does not fetch. Codex's carry them live and replayed. Codex's long
  * paste is a 'paste' named by its start, and the first message of a Codex subagent that took over its parent's turns
  * carries a 'parent-context' first, named "Parent chat" (src/engines/codex/subagent-open.js).
- * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context', name: string, path?: string, url?: string }} Attachment
+ * A 'document' is a PDF or a text file sent with the message (send's extra.documents): `name` is the file's name
+ * ('Document' when it had none), `mediaType` 'application/pdf' or 'text/plain', and `size` its bytes; it carries
+ * none of the file, live or replayed.
+ * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context' | 'document', name: string, path?: string, url?: string, mediaType?: string, size?: number }} Attachment
+ */
+
+/**
+ * A PDF or a text file the user attached to a message, as Claude Code's panel takes one: `kind` 'pdf' with
+ * `mediaType` 'application/pdf', or 'text' with 'text/plain'; `name` the file's name without a folder; `data` the
+ * file's bytes in base64, as they were (a text file is not decoded on the page: the engine decodes it as its agent
+ * needs). The page sends one only to an engine whose attachments() says `pdf` or `text`, at most 8 with a message,
+ * each at most 32 MB and together at most 64 MB, and none that is empty. An engine sends them after the message's
+ * images and before its words, in the order given, and gives each a 'document' Attachment on the userMessage.
+ * @typedef {{ kind: 'pdf' | 'text', name: string, mediaType: string, data: string }} DocumentAttachment
  */
 
 /**
@@ -1254,6 +1267,7 @@
  *   lastUserAt: number, lastReplyAt: number, readonly takenSignal?: boolean,
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[],
+ *     documents?: DocumentAttachment[],
  *     mentions?: Array<{ kind: 'skill' | 'plugin', name: string, path: string }>, followUp?: 'queue' | 'steer' }): Promise<AgentEvent | null>,
  *   abort(): void | Promise<void>,
  *   setModel(model: ModelInfo | string): Promise<void>,
@@ -1261,7 +1275,7 @@
  *   options(): ConfigOption[],
  *   setOption(id: string, value: string): Promise<void>,
  *   commands(): Array<{ name: string, description: string }>,
- *   attachments(): { images: boolean, files: boolean, selection: boolean },
+ *   attachments(): { images: boolean, files: boolean, selection: boolean, pdf?: boolean, text?: boolean },
  *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string }): boolean,
  *   respondQuestion(requestId: string, answer: { action: 'accept', content: object } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,
