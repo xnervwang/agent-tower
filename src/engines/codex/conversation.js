@@ -145,44 +145,25 @@ function isUpgrade(from, to) {
   const tb = tier(to);
   return !!ta && !!tb && TIERS.indexOf(tb) > TIERS.indexOf(ta);
 }
-/* Codex's reviewer that approves for the user; guardian_subagent is its earlier name. */
-const autoReviewer = (r) => r === 'auto_review' || r === 'guardian_subagent';
 /* The settings a mode gives, as a policy (policyOf in index.js). */
 const policyOfMode = (m) => {
   const s = MODE_SETTINGS[m];
   return s ? { approvalPolicy: s.approvalPolicy, sandbox: { ...PROFILE_SANDBOX[s.permissions] }, approvalsReviewer: s.approvalsReviewer, profile: s.permissions } : null;
 };
+/* Codex's modes (permission-picks.js agentModeOf) as the modes here: its read-only, default and granular modes are
+   Ask for approval, as Codex's menu names them. */
+const TOWER_MODE = Object.freeze({ 'read-only': 'ask', auto: 'ask', granular: 'ask', 'guardian-approvals': 'auto-review', 'full-access': 'full-access', custom: 'custom' });
 /*
  * The mode of a conversation whose settings Codex reports as `policy` ({ approvalPolicy, sandbox, approvalsReviewer,
- * profile }), as Codex's panel reads them: a built-in profile, or a sandbox of the same reach, with the policy and
- * reviewer of a mode. A read-only sandbox is shown as Ask for approval, as Codex's panel shows it. Settings of no mode
- * are 'custom'; no policy at all is null.
+ * profile }), as Codex's composer reads them: the sandbox with the policy and reviewer of a mode, whatever the
+ * built-in profile (whose sandbox stands in where Codex reported none). Settings of no mode are 'custom'; no policy at
+ * all is null.
  */
 function modeOf(policy) {
   if (!policy || typeof policy !== 'object' || !policy.approvalPolicy) return null;
-  const p = policy;
-  const s = p.sandbox && typeof p.sandbox === 'object' ? p.sandbox : {};
-  const profile = typeof p.profile === 'string' ? p.profile : '';
-  const reach = profile === ':workspace' || profile === ':read-only' || profile === ':danger-full-access' ? profile
-    : profile ? 'other'
-      : s.type === 'dangerFullAccess' ? ':danger-full-access'
-        : s.type === 'readOnly' && !s.networkAccess ? ':read-only'
-          : s.type === 'workspaceWrite' && !s.networkAccess && !s.excludeSlashTmp && !s.excludeTmpdirEnvVar && !(Array.isArray(s.writableRoots) && s.writableRoots.length) ? ':workspace'
-            : 'other';
-  const auto = autoReviewer(p.approvalsReviewer);
-  if (reach === ':danger-full-access' && p.approvalPolicy === 'never' && !auto) return 'full-access';
-  if (reach === ':workspace' && p.approvalPolicy === 'on-request') return auto ? 'auto-review' : 'ask';
-  if (reach === ':read-only' && p.approvalPolicy === 'on-request' && !auto) return 'ask';
-  return 'custom';
-}
-const SANDBOX_WORDS = Object.freeze({ readOnly: 'read only', workspaceWrite: 'workspace write', dangerFullAccess: 'full access', externalSandbox: 'external sandbox' });
-/* A policy as the user reads it: 'on-request, workspace write' and the like; '' for none. */
-function policyWords(policy) {
-  if (!policy || !policy.approvalPolicy) return '';
-  const a = typeof policy.approvalPolicy === 'string' ? policy.approvalPolicy : 'granular approvals';
-  const s = policy.sandbox && typeof policy.sandbox === 'object' ? policy.sandbox : null;
-  const net = s && s.type !== 'dangerFullAccess' && (s.networkAccess === true || s.networkAccess === 'enabled') ? ', network on' : '';
-  return s ? `${a}, ${SANDBOX_WORDS[s.type] || String(s.type || 'sandbox')}${net}` : a;
+  const sandbox = policy.sandbox && typeof policy.sandbox === 'object' ? policy.sandbox : PROFILE_SANDBOX[policy.profile] || null;
+  const m = permissionPicks.agentModeOf({ approvalPolicy: policy.approvalPolicy, approvalsReviewer: policy.approvalsReviewer || 'user', sandbox });
+  return m ? TOWER_MODE[m] : 'custom';
 }
 const DECISION = { allowOnce: 'accept', allowSession: 'acceptForSession', deny: 'decline' };
 /* Codex's first protocol, which some builds still use for a few approvals. Its denial is an object carrying the text
@@ -351,8 +332,8 @@ function markAsks(events) {
  * channel it runs on and every channel's name), moveTo(name, { persisted }) (resolves with the new channel's handle,
  * or rejects; while it runs, the requests the conversation makes wait for it), reattach() (resolves with a new handle after the app-server exited), onDispose(id), readFile(path), now,
  * log; windowSent (the model_context_window given to Codex as it loaded the thread, 0 for none) and windowNow() (the
- * window Codex works with for it, 0 when not known: page-info.js); keepMode(mode) (the approval mode for the next new
- * conversation); collaborationModes() (Codex's presets, [{ name, mode }], [] for none) and collaborationMode (the one
+ * window Codex works with for it, 0 when not known: page-info.js); keepMode(mode) and keptMode() (the approval mode picked
+ * last on this machine, for new conversations and in place of an open one's own: keptOver); collaborationModes() (Codex's presets, [{ name, mode }], [] for none) and collaborationMode (the one
  * Codex reported as it opened the conversation); windowFrom(window) (where the window Codex reports comes from, as a
  * usage event's contextWindowFrom, or null: page-info.js); commandProcesses() (the processes Codex runs for it,
  * [{ pid, argv }], which name the process of each command it left running); noFolder (the sentence a conversation
@@ -396,13 +377,32 @@ function createConversation(opts) {
      once it opens and again after the model or the folder changes, or null where Codex lists no profiles. */
   let picks = null;
   const menuNow = () => (picks ? permissionPicks.menuOf({ ...picks, model }) : null);
-  /* The mode's value in the menu, as Codex's panel shows it: a profile of config.toml's own by its id, and settings of
-     no mode on one of Codex's built-in profiles Managed. */
+  /*
+   * The mode picked last on this machine (opts.keptMode(), index.js), where Codex's composer has it in place of the
+   * conversation's own: on settings of one of Codex's built-in profiles or of none, in a mode other than the
+   * conversation's that the menu lets it be in, with no automatic review required; not Full access over a workspace
+   * sandbox given without a profile. The next turn then carries its settings (turnStart). '' otherwise.
+   */
+  function keptOver(menu) {
+    const kept = typeof opts.keptMode === 'function' ? String(opts.keptMode() || '') : '';
+    if (!menu || menu.required || !mode || !MODE_SETTINGS[kept] || kept === mode || !menu.modes.includes(kept)) return '';
+    const prof = policy && typeof policy.profile === 'string' ? policy.profile : '';
+    if (prof && !prof.startsWith(':')) return '';
+    if (!prof && kept === 'full-access' && policy && policy.sandbox && policy.sandbox.type === 'workspaceWrite') return '';
+    return kept;
+  }
+  /* A mode's settings as this conversation's menu has Codex run them: Ask for approval read only where the profile a
+     conversation runs with by default is the read-only one. */
+  const settingsOf = (m, menu) => (m === 'ask' && menu && menu.readOnly ? { ...MODE_SETTINGS.ask, permissions: ':read-only' } : MODE_SETTINGS[m]);
+  /* The mode's value in the menu, as Codex's composer shows it: a profile of config.toml's own by its id; the mode
+     picked last on this machine where it stands in (keptOver); and Custom for a mode of Ask for approval's where the
+     requirements leave Ask for approval out. */
   function modeNow() {
     const prof = policy && typeof policy.profile === 'string' ? policy.profile : '';
     if (prof && !prof.startsWith(':')) return `profile:${prof}`;
-    if (mode === 'custom' && prof && picks) return 'managed';
-    return mode || '';
+    const menu = menuNow();
+    const m = keptOver(menu) || mode || '';
+    return m === 'ask' && menu && !menu.defaultOk ? 'custom' : m;
   }
   /* The collaboration mode, 'plan' or 'default', and whether the next turn is the first after plan mode. */
   let collab = opts.collaborationMode && opts.collaborationMode.mode === 'plan' ? 'plan' : 'default';
@@ -895,8 +895,12 @@ function createConversation(opts) {
     /* In plan mode the mode carries the model and effort, which then go nowhere else. A review runs outside it. */
     const plan = outsidePlan ? null : collab === 'plan' ? { collaborationMode: collabOf('plan') } : leftPlan ? { collaborationMode: collabOf('default') } : null;
     if (!outsidePlan) leftPlan = false;
+    /* The mode picked last on this machine, where it stands in for the conversation's own (keptOver), goes with the
+       turn, as Codex's composer sends it; the conversation is in it from then on. */
+    const menu = menuNow();
+    const kept = keptOver(menu);
     const params = { threadId: id, input, ...(model && !(plan && collab === 'plan') ? { model } : {}), ...(effort && !(plan && collab === 'plan') ? { effort } : {}),
-      ...(turnSettings || {}), ...(plan || {}), ...more, ...(clientId ? { clientUserMessageId: clientId } : {}) };
+      ...(turnSettings || {}), ...(kept ? settingsOf(kept, menu) : {}), ...(plan || {}), ...more, ...(clientId ? { clientUserMessageId: clientId } : {}) };
     const end = waitTurnEnd();
     starting++;
     asking++;
@@ -908,6 +912,7 @@ function createConversation(opts) {
       const r = await (await live()).request('turn/start', params, { timeoutMs: 120000 });
       starting--;
       persisted = true;
+      if (kept && keptOver(menuNow()) === kept) { policy = policyOfMode(kept); mode = kept; if (kept !== 'ask') nudgeOpen = false; }
       const started = r && r.turn && r.turn.id ? String(r.turn.id) : '';
       if (started) answered(started);
       if (started) lastStart = { id: started, input, more };
@@ -1741,30 +1746,22 @@ function createConversation(opts) {
       out.push({ id: 'effort', name: 'Effort', value: effort || String(current.defaultReasoningEffort || ''),
         values: efforts.map((e) => ({ value: String(e.reasoningEffort), name: String(e.reasoningEffort), ...(e.description ? { description: e.description } : {}) })) });
     }
-    /* Custom is offered while it is the conversation's mode, saying what its settings are; Ask for approval says when
-       Codex runs the conversation read only, as config.toml gives a conversation started elsewhere. With Codex's
-       permission profiles and requirements read (permission-picks.js), the menu is the one Codex's panel gives: a
-       profile of config.toml's own is a value `profile:<id>` of kind 'profile', a choice the requirements or config.toml
-       rule out has `disabledBy` ('requirements' or 'config'), and Managed (kind 'managed') is the only one when they
-       leave no other. Custom's `autoReview` says that its settings have Codex's reviewer approve for the user. */
-    const own = policyWords(policy);
-    const readOnly = mode === 'ask' && policy && policy.sandbox && policy.sandbox.type === 'readOnly';
-    const custom = { ...CUSTOM, ...(own ? { description: `${CUSTOM.description}: ${own}` } : {}) };
-    const modeValue = (m) => (m.value === 'ask' && readOnly ? { ...m, description: `${m.description}. Codex runs this conversation read only now; choose it to let Codex edit the workspace` } : { ...m });
+    /* With Codex's permission profiles and requirements read (permission-picks.js), the menu is the one Codex's
+       composer gives: a profile of config.toml's own is a value `profile:<id>` of kind 'profile', and a choice the
+       requirements or config.toml rule out has `disabledBy` ('requirements', 'sandbox' or 'required'). The
+       conversation's own mode where the menu does not list it (Custom where config.toml sets no approval settings, a
+       profile the requirements leave out) is a value `listed: false`: the button names it, and the menu has no row for
+       it, so that none is lit. */
     const menu = menuNow();
     const picked = modeNow();
-    const reviewed = picked === 'custom' && !!policy && autoReviewer(policy.approvalsReviewer) ? { autoReview: true } : {};
-    const managed = { ...permissionPicks.MANAGED, kind: 'managed' };
-    const values = !menu ? MODES.map(modeValue) : menu.entries.map((e) => {
+    const values = !menu ? MODES.map((m) => ({ ...m })) : menu.entries.map((e) => {
       const off = e.disabled ? { disabledBy: e.disabled } : {};
-      if (e.kind === 'mode') return { ...modeValue(MODES.find((m) => m.value === e.mode)), ...off };
+      if (e.kind === 'mode') return { ...MODES.find((m) => m.value === e.mode), ...off };
       if (e.kind === 'profile') return { value: `profile:${e.id}`, name: e.id, description: e.description, kind: 'profile', ...off };
-      if (e.kind === 'custom') return { ...custom, ...reviewed, ...off };
-      return managed;
+      return { ...CUSTOM, ...off };
     });
-    if (picked === 'custom' && !values.some((v) => v.value === 'custom')) values.push({ ...custom, ...reviewed });
-    if (picked === 'managed' && !values.some((v) => v.value === 'managed')) values.push(managed);
-    if (picked.startsWith('profile:') && !values.some((v) => v.value === picked)) values.push({ value: picked, name: picked.slice(8), description: '', kind: 'profile' });
+    if (picked === 'custom' && !values.some((v) => v.value === 'custom')) values.push({ ...CUSTOM, listed: false });
+    if (picked.startsWith('profile:') && !values.some((v) => v.value === picked)) values.push({ value: picked, name: picked.slice(8), description: '', kind: 'profile', listed: false });
     out.push({ id: 'mode', name: 'Mode', value: picked, values });
     const kinds = presets().filter((x) => x && (x.mode === 'plan' || x.mode === 'default'));
     if (kinds.some((x) => x.mode === 'plan')) {
@@ -1794,15 +1791,14 @@ function createConversation(opts) {
   }
 
   /* Puts the conversation in mode `m` of MODES: Codex's settings for it, and with a turn running, its reviewer for that
-     turn too. A conversation not sent a message yet gives its mode to the conversations started after it
-     (opts.keepMode), as Codex's panel keeps the mode picked for a new conversation. */
+     turn too. The mode is kept as the one picked last on this machine (opts.keepMode), which Codex's composer gives the
+     conversations started after it and shows in other conversations in place of theirs (keptOver). */
   async function setMode(m) {
     const menu = menuNow();
-    /* Where the requirements allow only the read-only profile, Ask for approval runs with it, as Codex's panel's does. */
-    const want = m === 'ask' && menu && menu.readOnly ? { ...MODE_SETTINGS.ask, permissions: ':read-only' } : MODE_SETTINGS[m];
+    const want = settingsOf(m, menu);
     if (!want) return false;
     const target = policyOfMode(m);
-    if (!persisted && typeof opts.keepMode === 'function') { try { opts.keepMode(m); } catch (e) { log(`keeping the mode ${m}: ${e.message}`); } }
+    if (typeof opts.keepMode === 'function') { try { opts.keepMode(m); } catch (e) { log(`keeping the mode ${m}: ${e.message}`); } }
     if (mode === m && JSON.stringify({ ...target, sandbox: null }) === JSON.stringify({ ...(policy || {}), sandbox: null }) && !turnSettings) return false;
     /* Judged before the update: Codex's thread/settings/updated for it may come before its answer is read. */
     const reviewerChanged = !policy || policy.approvalsReviewer !== want.approvalsReviewer;
@@ -1843,6 +1839,29 @@ function createConversation(opts) {
     return true;
   }
 
+  /* Puts the conversation in config.toml's own approval settings, as Codex's composer does when Custom is picked:
+     its approval policy, reviewer and sandbox, the sandbox writing to the conversation's workspace roots as well as
+     the ones config.toml names. */
+  async function setCustom() {
+    if (!picks || !settingsKept) return false;
+    const own = permissionPicks.configSettings(picks.config);
+    const roots = policy && policy.sandbox && policy.sandbox.type === 'workspaceWrite' && Array.isArray(policy.sandbox.writableRoots) ? policy.sandbox.writableRoots
+      : thread.cwd ? [String(thread.cwd)] : [];
+    const sandbox = own.sandbox.type === 'workspaceWrite' ? { ...own.sandbox, writableRoots: [...roots, ...own.sandbox.writableRoots] } : own.sandbox;
+    try {
+      await (await live()).request('thread/settings/update', { threadId: id, approvalPolicy: own.approvalPolicy, approvalsReviewer: own.approvalsReviewer, sandboxPolicy: sandbox });
+    } catch (e) {
+      if (!unknownMethod(e)) throw e;
+      settingsKept = false;
+      return false;
+    }
+    policy = { approvalPolicy: own.approvalPolicy, sandbox, approvalsReviewer: own.approvalsReviewer };
+    mode = modeOf(policy);
+    turnSettings = null;
+    if (mode !== 'ask') nudgeOpen = false;
+    return true;
+  }
+
   /* Reads the permission choices (permission-picks.js) and gives the page the menu; where the requirements make the
      model run with automatic review, the conversation is moved to Approve for me, as Codex's panel moves it. */
   function loadPicks() {
@@ -1873,9 +1892,11 @@ function createConversation(opts) {
     } else if (optionId === 'effort') {
       effort = String(value || '');
       keepSettings();
-    } else if (optionId === 'mode' && value === 'managed') {
-      /* Managed is what the configuration resolves to; there is nothing to set. */
-      return;
+    } else if (optionId === 'mode' && value === 'custom') {
+      /* Custom picked from the menu, where config.toml's settings are offered; the conversation's own Custom, which
+         the menu does not list, is nothing to set. */
+      const listed = menuNow() && menuNow().entries.find((e) => e.kind === 'custom');
+      if (!listed || listed.disabled || modeNow() === 'custom' || !(await setCustom())) return;
     } else if (optionId === 'mode' && (MODE_SETTINGS[value] || /^profile:./.test(String(value || '')))) {
       const menu = menuNow();
       const listed = menu && menu.entries.find((e) => (e.kind === 'mode' && e.mode === value) || (e.kind === 'profile' && `profile:${e.id}` === value));
@@ -1999,6 +2020,8 @@ function createConversation(opts) {
     rolloutPath: () => String(thread.path || ''),
     /* For permission-picks.js: reads Codex's permission profiles and requirements for the mode menu. */
     _loadPicks: () => loadPicks(),
+    /* For the engine (index.js): the mode picked last on this machine changed, which the menu may show (keptOver). */
+    _keptModeChanged: () => { if (!disposed) emit({ type: 'options', options: options() }); },
     backgroundWork: () => [...left.values()]
       .map((c) => ({ id: c.id, command: c.title, cwd: c.cwd, processId: c.processId, startedMs: c.startedMs, ...(c.pid ? { pid: c.pid } : {}) }))
       .concat(family ? family.list() : []).sort((a, b) => a.startedMs - b.startedMs),
