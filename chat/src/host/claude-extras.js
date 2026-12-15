@@ -45,8 +45,9 @@
  *     `error` is { message, code, failure, detail, result } as the engine gave it;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes; the page's answer to the offer
  *     ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog', a closable card closed with no choice,
- *     an MCP form's accept with its `content`). Each page that loads tells the engine that pages draw that card
- *     (setUserDialogs), so that the programs started after it put it to the user;
+ *     an MCP form's accept with its `content`). Each page that loads tells the engine that pages draw those cards and
+ *     the cards of held messages (setUserDialogs, showHeldMessages), so that the programs started after it put them to
+ *     the user;
  *   - Report a problem: /feedback (/bug), offered while the program takes reports, opens the page's feedback box with
  *     the words typed after it ('claudeOpenDialog' { kind: 'feedback', report, feedback }, `feedback` the box's words and
  *     button, which 'claudeDialog' { kind: 'feedback' } reads too); the box's 'claudeOp' feedbackSubmit { text } sends
@@ -83,7 +84,8 @@ const CHANGES_LIST_SCHEME = 'agenttowerchat-changes-list';
    conversation changed files since they opened, on which it is enabled. */
 const CHANGES_TABS_KEY = 'agentTower.chat.changesTabs';
 const OLD_TABS_KEY = 'agentTower.chat.oldChangesTabs';
-const DIALOG_KINDS = Object.freeze(['auto_mode_server_fallback']);
+/* The dialog kinds the pages draw: auto mode's Continue / Stop, Session paused and an MCP server's form or link. */
+const DIALOG_KINDS = Object.freeze(['auto_mode_server_fallback', 'refusal_fallback_prompt', 'mcp_form']);
 /* The characters of a conversation's title in its changes tab's title. */
 const TITLE_MAX = 24;
 /* The most text one multi-file diff holds; the files past it are named as not compared. */
@@ -315,8 +317,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     say({ type: 'claudeAuto', auto: auto && typeof auto === 'object' ? auto : null, mode: modeNow() });
   }
   function tellDialogs() {
-    const e = eng();
-    if (e && typeof e.setUserDialogs === 'function') Promise.resolve().then(() => e.setUserDialogs(DIALOG_KINDS.slice())).catch((err) => log(`the dialog kinds could not be given to Claude Code: ${messageOf(err)}`));
+    tellEngine(eng(), log);
   }
 
   /* The messages from other sessions the program holds for the user's review, as a page that opens after they were held
@@ -907,9 +908,17 @@ function reviewActive(vscode) {
   return true;
 }
 
+/* Tells the Claude Code engine which dialog kinds the pages draw (setUserDialogs) and that they show the messages
+   programs hold from other sessions (showHeldMessages), so that the programs put those to the user. */
+function tellEngine(e, log) {
+  if (!e) return;
+  if (typeof e.setUserDialogs === 'function') Promise.resolve().then(() => e.setUserDialogs(DIALOG_KINDS.slice())).catch((err) => log(`the dialog kinds could not be given to Claude Code: ${messageOf(err)}`));
+  if (typeof e.showHeldMessages === 'function') Promise.resolve().then(() => e.showHeldMessages(true)).catch((err) => log(`Claude Code could not be told that the page shows held messages: ${messageOf(err)}`));
+}
+
 /*
- * Tells the Claude Code engine, when the window starts, which dialog kinds its pages draw (setUserDialogs), so that the
- * programs started after it put auto mode's Continue / Stop to the user. The engine may not be there yet, or run in a
+ * Tells the Claude Code engine, when the window starts, which dialog kinds its pages draw and that they show held
+ * messages (tellEngine), so that the programs started after it put those cards to the user. The engine may not be there yet, or run in a
  * conversation host that has not said which calls it takes: then it is tried again every `retryMs`, `tries` times.
  * Returns { dispose() }.
  */
@@ -921,7 +930,7 @@ function announceDialogs({ engine, log = () => {}, retryMs = 2000, tries = 30 })
     let e = null;
     try { e = engine(); } catch (_) { e = null; }
     if (e && typeof e.setUserDialogs === 'function') {
-      Promise.resolve().then(() => e.setUserDialogs(DIALOG_KINDS.slice())).catch((err) => log(`the dialog kinds could not be given to Claude Code: ${messageOf(err)}`));
+      tellEngine(e, log);
       return;
     }
     if (left <= 0) return;
