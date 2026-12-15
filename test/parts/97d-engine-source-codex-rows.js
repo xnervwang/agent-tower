@@ -165,7 +165,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   /* ── open here: this window's state, and the conversation's own goal ── */
   snaps.set(HELD, { sessionId: HELD, title: 'In a terminal', cwd: '/w', activity: 'stopped', lastActiveAt: 600, running: true });
-  snaps.set(FRESH, { sessionId: FRESH, title: 'New conversation', cwd: '/w', activity: 'stopped', lastActiveAt: 950, running: true });
+  snaps.set(FRESH, { sessionId: FRESH, title: 'New conversation', named: false, cwd: '/w', activity: 'stopped', lastActiveAt: 950, running: true });
   convGoals.set(FRESH, goal('active', { objective: 'Write the tests' }));
   snaps.set(PAUSED, { sessionId: PAUSED, title: 'Docs', cwd: '/w', activity: 'working', lastActiveAt: 800, running: true });
   convGoals.set(PAUSED, goal('active'));
@@ -175,6 +175,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   eq([now(FRESH).badges && now(FRESH).badges[0].tooltip, now(FRESH).actions], ['Goal (goal, 1,200 of 50,000 tokens): Write the tests', ['goal.pause', 'goal.clear']],
     'a new conversation the engine has not listed yet shows the goal its conversation knows');
   eq([now(PAUSED).badges[0].text, now(PAUSED).actions], ['goal', ['goal.pause', 'goal.clear']], 'and a listed one open here the goal its conversation knows now, before the list reads it again');
+  const entry = (await codex.listConversations()).find((c) => c.sessionId === FRESH) || {};
+  eq([now(FRESH).title, entry.title], ['', '(untitled)'],
+    "a Codex conversation with no name yet has no title in its row, which the list draws as (untitled), and is (untitled) in the Conversations view, as Codex Plus names it");
   snaps.clear();
   convGoals.clear();
 

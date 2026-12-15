@@ -214,12 +214,17 @@ function within(dir, folder, platform = process.platform) {
   return !!f && (d === f || d.startsWith(f + sep));
 }
 
-/* Older Agent Tower versions read only `state`. */
-function toConversation(s) {
+/* The title of a conversation that has none, in the Conversations view's entries and in the session list's rows: Codex
+   Plus calls a Codex one '(untitled)' and gives its row no title, which the list draws as '(untitled)'. */
+const UNTITLED = Object.freeze({ codex: { entry: '(untitled)', row: '' } });
+const untitledOf = (engine) => UNTITLED[engine] || { entry: 'New conversation', row: 'New conversation' };
+
+/* Older Agent Tower versions read only `state`. `untitled` names one with no title. */
+function toConversation(s, untitled = 'New conversation') {
   const activity = ['working', 'waiting', 'background'].includes(s.activity) ? s.activity : 'stopped';
   const out = {
     sessionId: s.sessionId,
-    title: String(s.title || 'New conversation').slice(0, 200),
+    title: String(s.title || untitled).slice(0, 200),
     cwd: s.cwd || '',
     state: activity === 'waiting' ? 'prompt' : activity === 'working' ? 'working' : s.unseen ? 'unread' : 'idle',
     activity,
@@ -295,11 +300,12 @@ function leftOf(v) {
 
 /* `goal`, when given, is the goal the conversation open here knows, newer than the row's; `fork` puts Fork
    Conversation among the row's actions; `othersOnly` says the engine's places never include the process it runs here;
-   `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt }, hostRuns()), or null. */
-function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null } = {}) {
+   `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt }, hostRuns()), or null;
+   `untitled` the title of a row with none. */
+function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation' } = {}) {
   const out = {
     sessionId: String(row.id),
-    title: String((here && here.named && here.title) || row.title || 'New conversation').slice(0, 500),
+    title: String((here && here.named && here.title) || row.title || untitled).slice(0, 500),
     cwd: String(row.cwd || ''),
     createdAt: Number(row.createdAt) || 0,
     lastActiveAt: Math.max(Number(row.lastActiveAt) || 0, (here && Number(here.lastActiveAt)) || 0),
@@ -451,7 +457,9 @@ function createEngineSource(agent, deps) {
   const snapshotOf = (id) => { try { return deps.manager.has(id) ? deps.manager.snapshot(id) : null; } catch (_) { return null; } };
   /* Closing its page ends nothing of a conversation that goes on without it. */
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
-  const conversationOf = (s) => { const c = toConversation(s); if (stewardOf(s.sessionId)) c.steward = true; if (outlives(s.sessionId)) c.outlivesPage = true; return c; };
+  /* A Codex conversation open here that has no name yet has no title, as Codex Plus counts it. */
+  const unnamed = (s) => agent.engine === 'codex' && s && s.named === false;
+  const conversationOf = (s) => { const c = toConversation(unnamed(s) ? { ...s, title: '' } : s, untitledOf(agent.engine).entry); if (stewardOf(s.sessionId)) c.steward = true; if (outlives(s.sessionId)) c.outlivesPage = true; return c; };
   const trusted = () => { try { return !vscode || !vscode.workspace || vscode.workspace.isTrusted !== false; } catch (_) { return false; } };
   const activeTab = () => {
     try { const g = vscode.window.tabGroups.activeTabGroup; return g ? g.activeTab : undefined; } catch (_) { return undefined; }
@@ -646,7 +654,7 @@ function createEngineSource(agent, deps) {
       const h = lastHosted.get(String(r.id)) || {};
       out.push(toConversation({ sessionId: r.id, title: r.title, cwd: String(r.cwd || ''), activity: a.activity, running: a.running, unseen: r.unseen === true,
         lastActiveAt: Number(r.lastActiveAt) || 0, lastUserAt: Number(r.lastUserAt) || 0, lastReplyAt: Math.max(Number(r.lastReplyAt) || 0, Number(h.lastReplyAt) || 0),
-        lastTurnByUser: h.lastTurnByUser, waitingFor: a.waitingFor }));
+        lastTurnByUser: h.lastTurnByUser, waitingFor: a.waitingFor }, untitledOf(agent.engine).entry));
     }
     return out;
   }
@@ -704,12 +712,12 @@ function createEngineSource(agent, deps) {
       /* A conversation that has had no message, such as a copy whose tab closed while the conversation host keeps its
          program running, has no time: it is listed only while it is open here, as the agents list no empty one. */
       .filter((r) => Number(r.createdAt) > 0 || Number(r.lastActiveAt) > 0 || !!snapshotOf(r.id))
-      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null }); });
+      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null, untitled: untitledOf(agent.engine).row }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message. */
     for (const s of open()) {
       if (sessions.some((x) => x.sessionId === s.sessionId)) continue;
       if (folders.length && !folders.some((f) => within(s.cwd, f))) continue;
-      sessions.push(toSession({ id: s.sessionId, title: s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId), fork: forks({ id: s.sessionId }) }));
+      sessions.push(toSession({ id: s.sessionId, title: unnamed(s) ? '' : s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId), fork: forks({ id: s.sessionId }), untitled: untitledOf(agent.engine).row }));
     }
     return { sessions, cursor: null };
   }
@@ -881,7 +889,7 @@ function createEngineSource(agent, deps) {
       for (const r of lastRows) {
         if (seen.has(r.id) || r.status === 'working' || r.status === 'waiting' || !keepsPlan(r.id)) continue;
         seen.add(r.id);
-        here.push({ sessionId: r.id, title: String(r.title || 'New conversation').slice(0, 200), cwd: String(r.cwd || ''), state: 'idle',
+        here.push({ sessionId: r.id, title: String(r.title || untitledOf(agent.engine).entry).slice(0, 200), cwd: String(r.cwd || ''), state: 'idle',
           activity: 'stopped', unseen: false, running: false, lastActiveAt: Number(r.lastActiveAt) || 0,
           ...(r.lastUserAt > 0 ? { lastUserAt: r.lastUserAt } : {}), ...(r.lastReplyAt > 0 ? { lastReplyAt: r.lastReplyAt } : {}),
           ...((lastHosted.get(String(r.id)) || {}).lastTurnByUser === false ? { lastTurnByUser: false } : {}) });
