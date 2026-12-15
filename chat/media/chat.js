@@ -8055,12 +8055,18 @@
     paintSend();
   }
 
+  /* Images being read: several pasted or dropped at once are all asked for before the first is read, so the limit
+     counts these too. */
+  let imagesReading = 0;
   function addImageFile(file) {
     if (!caps.images) { showNote('This agent does not accept images.'); return; }
-    if (images.length >= MAX_IMAGES) { showNote(`A message can have at most ${MAX_IMAGES} images.`); return; }
+    if (images.length + imagesReading >= MAX_IMAGES) { showNote(`A message can have at most ${MAX_IMAGES} images.`); return; }
     if (file.size > MAX_IMAGE_BYTES) { showNote(`${file.name || 'The image'} is larger than 5 MB and was not added.`); return; }
     const reader = new FileReader();
+    imagesReading++;
+    reader.onerror = () => { imagesReading--; showNote(`${file.name || 'That file'} could not be read as an image.`); };
     reader.onload = () => {
+      imagesReading--;
       const img = C.imageOfDataUrl(reader.result);
       if (!img) { showNote(`${file.name || 'That file'} could not be read as an image.`); return; }
       images.push({ id: ++attSeq, mediaType: img.mediaType, data: img.data, name: file.name || 'image', url: reader.result });
