@@ -69,10 +69,17 @@ function sessionOfUri(uri) {
 /*
  * A chat tab's resource: the session id, then the conversation's title when known. VS Code names a tab whose page has
  * never set a title, such as one restored after a reload and not shown since, after the last part of its resource,
- * which is the title. Slashes in a title would start a new part, so they are replaced.
+ * which is the title as the tab shows it (tabTitle). Slashes in a title would start a new part, so they are replaced.
  */
 const NO_TITLE = 'New conversation';
-const tabName = (title) => String(title || '').replace(/[\\/]/g, '\u2215').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120);
+/* A tab's title as Claude Code's panel shortens its own: over 25 characters, the first 24 and an ellipsis. The marks
+   (src/shared/title-marks.js) go around what is left. */
+const TAB_TITLE_MAX = 25;
+const tabTitle = (title) => {
+  const t = String(title == null ? '' : title);
+  return t.length > TAB_TITLE_MAX ? `${t.substring(0, TAB_TITLE_MAX - 1)}\u2026` : t;
+};
+const tabName = (title) => tabTitle(String(title || '').replace(/[\\/]/g, '\u2215').replace(/[\u0000-\u001f]/g, ' ').trim());
 const uriOf = (sessionId, title) => vscode.Uri.from({ scheme: SCHEME, path: `/${sessionId}/${tabName(title) || NO_TITLE}` });
 const nameOfUri = (uri) => String((uri && uri.path) || '').split('/').slice(2).join('/');
 
@@ -497,7 +504,7 @@ function accept(core, source, log) {
   return { accepted: false, code, reason, registration: null };
 }
 
-module.exports = { createAgentTowerSource, register, toConversation, stateOf, waitReason, sessionOfUri, uriOf, tabName, nameOfUri, isChatTab, PROTOCOL, CORE_ID, VIEW_TYPE, SCHEME, EXTENSION_ID, DRAFT_MS };
+module.exports = { createAgentTowerSource, register, toConversation, stateOf, waitReason, sessionOfUri, uriOf, tabName, tabTitle, nameOfUri, isChatTab, PROTOCOL, CORE_ID, VIEW_TYPE, SCHEME, EXTENSION_ID, DRAFT_MS };
 
 /* Read when asked: the id is picked at activation, after this module has loaded (src/host/source-id.js). */
 Object.defineProperty(module.exports, 'ID', { enumerable: true, get: () => ownId.current() });

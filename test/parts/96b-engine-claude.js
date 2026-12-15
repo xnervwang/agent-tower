@@ -720,7 +720,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
       'a slash command shows as typed and its output as a line of its own, a stopped turn ends as aborted, a compaction carries its summary, a turn that called the model ends with its usage, and the title closes the replay');
     const img = h.find((e) => e.text === 'What is this?');
     const last = h.filter((e) => e.type === 'turnStart').pop();
-    eq([img.attachments, last.modelId, last.effort], [[{ kind: 'image', name: 'image 1' }], 'claude/claude-y', 'high'], 'a message with an image lists it as an attachment, and a replayed turn names its model and effort');
+    eq([img.attachments, last.modelId, last.effort], [[{ kind: 'image', name: 'image 1', mediaType: 'image/png', data: 'AAA' }], 'claude/claude-y', 'high'], 'a message with an image lists it as an attachment, and a replayed turn names its model and effort');
     eq((await S.userMessagesOf(path.join(dir, `${D}.jsonl`))).map((m) => [m.messageId, m.text]), [['u-1', '/review the parser'], ['u-3', 'Count to a million'], ['u-img', 'What is this?']],
       'the user\'s messages are listed with their ids');
   }
@@ -934,7 +934,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     const places = (id) => (open.get(id) || []).map((p) => S.placeOf(p, { tty: (pid) => (pid === 101 ? 'pts/3' : ''), drivenElsewhere: (pid) => pid === 107, home }));
     eq([places(A), places(B), places(C)], [
       [{ kind: 'terminal', label: 'terminal pts/3', detail: ['pid 101', `in ~${path.sep}proj`], running: true },
-        { kind: 'other', label: 'Claude Code\'s panel', detail: ['pid 102', `in ${path.join(path.sep, 'srv', 'x')}`], running: false }],
+        { kind: 'other', label: 'Claude Code\'s panel', detail: ['pid 102', `in ${path.join(path.sep, 'srv', 'x')}`], running: false, official: 'claude' }],
       [{ kind: 'exec', label: 'a claude --bg session', detail: ['pid 103'], running: false }, { kind: 'desktop', label: 'Claude Desktop', detail: ['pid 104'], running: false }],
       [{ kind: 'vscode', label: 'another VS Code window', detail: ['pid 107'], running: false }]],
       'each live process that names a conversation is a place it is open: a terminal by its tty and folder, Claude Code\'s panel, a claude --bg session, Claude Desktop, and a process another window of the extension drives; a dead one and a later process with the same pid are none, and a busy one runs a turn');
@@ -1568,7 +1568,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
     fs.writeFileSync(path.join(config, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: other, kind: 'interactive', entrypoint: 'claude-vscode' }));
     const e2 = createEngine({ env, storageDir, channels: () => [channel('Fake')] });
-    eq(await e2.runningElsewhere(other), 'Claude Code\'s panel', 'for a conversation another process has open, the engine names where it runs');
+    eq(await e2.runningElsewhere(other), 'Claude Code\'s panel in this window', 'for a conversation another process has open, the engine names where it runs: here the panel under the extension host the engine runs in');
     const refusals = [];
     for (const call of [() => e2.renameSession(other, 'x'), () => e2.deleteSession(other), () => e2.forkSession(other)]) {
       refusals.push(await call().then(() => 'done', (err) => err.code));
@@ -1690,7 +1690,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const where = (name) => { const r = rows.find((x) => x.id === ids[name]); return !r ? 'not listed' : (r.elsewhere || []).map((e) => [e.kind, e.label, e.running, e.detail[0]]); };
       const at = (name, kind, label, running) => [[kind, label, running, `pid ${pids[name]}`]];
       eq([where('term'), where('panel'), where('desk'), where('bg'), where('aside'), where('run'), where('dead'), where('mine'), process.platform === 'linux' ? where('reused') : []],
-        [at('term', 'terminal', 'a terminal', true), at('panel', 'other', 'Claude Code\'s panel', false), at('desk', 'desktop', 'Claude Desktop', false),
+        [at('term', 'terminal', 'a terminal', true), at('panel', 'other', 'Claude Code\'s panel in this window', false), at('desk', 'desktop', 'Claude Desktop', false),
           at('bg', 'exec', 'a claude --bg session', true), at('aside', 'vscode', 'another VS Code window', false), at('run', 'exec', 'a claude -p run', true), [], [], []],
         'a list row says where other programs have the conversation open, from the processes Claude Code records: a terminal, Claude Code\'s panel, Claude Desktop, a claude --bg session, another window of the extension, a claude -p run; not a process that is gone, one that took a dead one\'s pid, or the one this engine runs');
       eq([await eW.runningElsewhere(ids.aside), await eW.runningElsewhere(ids.desk), await eW.runningElsewhere(ids.mine)], ['another VS Code window', 'Claude Desktop', ''],
@@ -1994,8 +1994,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
 
   {
     const m = contentOf('look', { images: [{ mediaType: 'image/png', data: 'AAA', name: 'shot.png' }], files: [{ path: '/w/a.js' }, { path: '/w/b.js', text: 'x = 1', startLine: 3, endLine: 4 }] });
-    eq([m.blocks.map((b) => b.type), m.blocks[0].text, m.attachments.map((x) => [x.kind, x.name])],
-      [['text', 'image'], 'look\n\n@/w/a.js\n\n/w/b.js:3-4:\n```\nx = 1\n```', [['image', 'shot.png'], ['file', 'a.js'], ['selection', 'b.js']]],
+    eq([m.blocks.map((b) => b.type), m.blocks.find((b) => b.type === 'text').text, m.attachments.map((x) => [x.kind, x.name])],
+      [['image', 'text'], 'look\n\n@/w/a.js\n\n/w/b.js:3-4:\n```\nx = 1\n```', [['image', 'shot.png'], ['file', 'a.js'], ['selection', 'b.js']]],
       'images go as image blocks, a file as its path for the program to read, and a selection with its lines');
   }
 }

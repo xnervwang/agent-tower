@@ -10,9 +10,10 @@
  *
  * The process starts with the first message, or with start(); a new conversation gets its session id here
  * (--session-id), so it has one before the program answers, and an existing one is resumed (--resume). The process
- * ends with dispose(), or when it fails; the next message starts it again on the same session. Before each start the
- * conversation is looked for in other processes (sessions.js): one open in a terminal or Claude Code's own panel is not
- * started here, since two processes would write one transcript.
+ * ends with dispose(), or when it fails; the next message starts it again on the same session. dispose() closes its
+ * input: a turn it runs that was not stopped (abort()) it finishes before it exits, and it is not killed meanwhile.
+ * Before each start the conversation is looked for in other processes (sessions.js): one open in a terminal or Claude
+ * Code's own panel is not started here, since two processes would write one transcript.
  *
  * A message sent while a turn runs goes to the program at once, as Claude Code's own panel sends it. The program
  * replays a message (--replay-user-messages) when it takes it, and that replay is the message's userMessage event.
@@ -25,7 +26,8 @@
  * ends. A message the program had not taken when it exited is sent again to the next process, unless the conversation
  * was let go (dispose()). The file open in the editor, or the lines selected in it, that a message takes by itself (a
  * file marked `opened`) goes as Claude Code's own panel sends it: a block saying where it is, only when it differs from
- * the one sent last, and not with a slash command (contentOf()).
+ * the one sent last, and not with a slash command (contentOf()). A file the words of a message name with @ goes with the
+ * words alone, as in that panel, since the program reads it from the mention.
  *
  * abort() asks the program to stop the turn; one still running after STOP_WAIT_MS is ended here and the process
  * stopped. A permission prompt (can_use_tool) becomes a `permission` event and AskUserQuestion's prompt a `question`
@@ -143,6 +145,7 @@ const { stopWork } = require('./stop');
 const sessions = require('./sessions');
 const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./history');
 const { switchedWords } = require('./program-dialogs');
+const { imageAttachmentsOf, mentions, withoutNamedFiles } = require('./attachments');
 
 const INIT_TIMEOUT_MS = 60000;
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
@@ -248,14 +251,55 @@ function mentionOf(p) {
   return bare ? `@${s}` : `@"${s}"`;
 }
 
+/* The lines of file `f` that a message sends, as a mention names them after #L: 3-5, or 3 for one line; '' for a whole
+   file, and for a selection without lines. */
+function linesOf(f) {
+  const from = typeof f.text === 'string' ? Math.floor(Number(f.startLine) || 0) : 0;
+  if (!from) return '';
+  const to = Math.max(from, Math.floor(Number(f.endLine) || from));
+  return `${from}${to > from ? `-${to}` : ''}`;
+}
+
 /*
- * The content blocks of a message: its text, its images, and a line for each file, which the program reads itself: its
- * mention (mentionOf()), or its path alone when no mention can name it. A file marked `opened` is the editor's, which
- * went with the message without the user adding it (the file open in the editor, or with `text` the lines selected
- * there): as in Claude Code's own panel it is a block of its own before the text, which says only where it is, and the
- * program does not read it.
+ * Whether the words `text` name file `f` (for lines of a file, those lines) by a mention the program reads as it: its
+ * path, or its path from `cwd`, the folder the program runs in, as mentionOf() writes it, with #L<lines> after it for
+ * lines, as Claude Code's panel writes them. The mention starts the words or follows whitespace, and ends them or comes
+ * before whitespace or a . , ; : ! ? or ).
  */
-function contentOf(text, extra) {
+function readFromText(text, f, cwd) {
+  const t = String(text || '');
+  const lines = linesOf(f);
+  if (typeof f.text === 'string' && !lines) return false;
+  const rel = cwd ? path.relative(cwd, f.path) : '';
+  const names = new Set([f.path]);
+  if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) { names.add(rel); names.add(rel.split(path.sep).join('/')); }
+  for (const n of names) {
+    for (const p of lines ? [n] : [n, `${n}/`]) {
+      const m = mentionOf(p);
+      const token = !m ? '' : !lines ? m : m.startsWith('@"') ? `@"${p}#L${lines}"` : `${m}#L${lines}`;
+      for (let i = token ? t.indexOf(token) : -1; i >= 0; i = t.indexOf(token, i + 1)) {
+        const after = t.charAt(i + token.length);
+        if ((i === 0 || /\s/.test(t.charAt(i - 1))) && (after === '' || /[\s.,;:!?)]/.test(after))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/*
+ * The content blocks of a message: its text, its images, and for each file the text does not name for the program to
+ * read (readFromText()) a line the program reads it from: its mention (mentionOf()), or its path alone when no mention
+ * can name it; lines of a file go as their text. As in Claude Code's own panel, a file the text names goes with the
+ * words alone. A file marked `opened` is the editor's, which went with the message without the user adding it (the file
+ * open in the editor, or with `text` the lines selected there): as in Claude Code's own panel it is a block of its own
+ * before the text, which says only where it is, and the program does not read it. The blocks go in the panel's order:
+ * the editor's, then the images, then the text.
+ *
+ * `attachments` are what a page draws for the message: an image with its media type and data (attachments.js), and a
+ * file, or lines of one with the lines they are, unless the text mentions it, which then shows in the words. `shown` is the message's words as a page shows them,
+ * without the line of a file the text mentions (withoutNamedFiles()), as a replay shows them.
+ */
+function contentOf(text, extra, { cwd = '' } = {}) {
   const ex = Array.isArray(extra) ? { images: extra } : extra || {};
   const all = Array.isArray(ex.files) ? ex.files.filter((f) => f && typeof f.path === 'string' && f.path) : [];
   const opened = all.filter((f) => f.opened === true);
@@ -263,22 +307,25 @@ function contentOf(text, extra) {
   const images = (Array.isArray(ex.images) ? ex.images : []).filter((i) => i && typeof i.data === 'string' && typeof i.mediaType === 'string');
   const parts = [String(text || '')];
   for (const f of files) {
+    if (readFromText(text, f, cwd)) continue;
     if (typeof f.text === 'string') {
       const lines = f.startLine ? `:${f.startLine}${f.endLine && f.endLine !== f.startLine ? `-${f.endLine}` : ''}` : '';
       parts.push(`\n\n${f.path}${lines}:\n\`\`\`\n${f.text}\n\`\`\``);
     } else parts.push(`\n\n${mentionOf(f.path) || f.path}`);
   }
-  const blocks = [...opened.map(ideBlockOf), { type: 'text', text: parts.join('') },
-    ...images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }))];
+  const imageBlocks = images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }));
+  const blocks = [...opened.map(ideBlockOf), ...imageBlocks, { type: 'text', text: parts.join('') }];
   const nameOf = (f) => f.name || f.path.split(/[\\/]/).pop();
   const attachments = [
     ...opened.map((f) => (typeof f.text === 'string'
       ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}), opened: true }
       : { kind: 'file', name: nameOf(f), path: f.path, opened: true })),
-    ...images.map((i, n) => ({ kind: 'image', name: i.name || `image ${n + 1}` })),
-    ...files.map((f) => ({ kind: typeof f.text === 'string' ? 'selection' : 'file', name: nameOf(f), path: f.path })),
+    ...imageAttachmentsOf(imageBlocks, images.map((i) => i.name)),
+    ...files.filter((f) => !mentions(text, f.path, linesOf(f))).map((f) => (typeof f.text === 'string'
+      ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}) }
+      : { kind: 'file', name: nameOf(f), path: f.path })),
   ];
-  return { blocks, attachments };
+  return { blocks, attachments, shown: withoutNamedFiles(userText(blocks)) };
 }
 
 /*
@@ -471,10 +518,12 @@ function contextOf(u) {
  *                    host gives so that a runner of its own holds the program's input and output, else
  *                    child_process.spawn
  *   now              for checks
+ *   exitWaitMs       for checks: how long a process stop() stops has to exit before it is killed, else EXIT_WAIT_MS
  */
 function createConversation(opts) {
   const { ctx = {}, cwd, now = Date.now, program = async () => '', onChange = () => {} } = opts;
   const spawn = opts.spawn || (typeof ctx.spawn === 'function' ? ctx.spawn : childProcess.spawn);
+  const exitWait = opts.exitWaitMs > 0 ? opts.exitWaitMs : EXIT_WAIT_MS;
   const env = ctx.env || process.env;
   const channelsOf = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
   const envOf = (name) => ({ ...env, ...(pick(channelsOf(), name).env || {}) });
@@ -647,7 +696,8 @@ function createConversation(opts) {
   let ranLaunch = '';
   let relaunch = false;
   /* The messages written to the program and not yet in a turn that ended, by their uuid, in the order written:
-     { uuid, blocks, text, attachments, finish, taken, shown }. */
+     { uuid, blocks, text, attachments, finish, taken, shown }, `text` the words as a page shows them (contentOf()'s
+     `shown`). */
   const inbox = new Map();
   let disposed = false;
   /* While a `claude --bg` session the conversation started has not ended, its records are read again every JOB_CHECK_MS. */
@@ -944,7 +994,8 @@ function createConversation(opts) {
   /*
    * The messages a replay shows: the one it names by its uuid, and the ones written before it that have not shown yet;
    * [] when that one has shown already, null when the replay is not of a message sent here. A replay without a known
-   * uuid is matched by its text, which is that of the messages not shown yet, the first of them or several together.
+   * uuid is matched by its text, which is what was sent of the messages not shown yet, the first of them or several
+   * together.
    */
   const flat = (t) => String(t || '').replace(/\s+/g, '');
   const replayed = (msg) => {
@@ -954,7 +1005,7 @@ function createConversation(opts) {
       let got = '';
       for (const e of inbox.values()) {
         if (e.shown) continue;
-        got += flat(e.text);
+        got += flat(userText(e.blocks));
         if (got === want) { hit = e; break; }
         if (!want.startsWith(got)) break;
       }
@@ -1231,8 +1282,11 @@ function createConversation(opts) {
     record();
   };
 
-  /* A process whose input was closed (stop) is not used again: the next start waits for it to exit and starts anew. */
+  /* A process whose input was closed (stop(), dispose()) is not used again: the next start waits for it to exit and
+     starts anew. */
   let ending = null;
+  /* The process dispose() let go with a turn running, which finishes that turn and exits by itself. */
+  let finishing = null;
   conv.start = () => {
     if (proc && !starting && proc !== ending) return Promise.resolve();
     if (!starting) {
@@ -1337,9 +1391,9 @@ function createConversation(opts) {
 
   conv.send = (text, extra) => new Promise((finish) => {
     const { extra: ex, ide } = withIde(text, extra);
-    const { blocks, attachments } = contentOf(text, ex);
+    const { blocks, attachments, shown } = contentOf(text, ex, { cwd });
     if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) modelCommand = true;
-    const e = { uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false };
+    const e = { uuid: crypto.randomUUID(), blocks, text: shown, attachments, finish, taken: false, shown: false };
     /* `/effort <words>`: the turn that takes it reads back the effort it leaves (afterEffortCommand()). */
     const effortTyped = /^\s*\/effort\s+(\S[^\n]*?)\s*$/.exec(String(text || ''));
     if (effortTyped && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) e.effortCommand = effortTyped[1];
@@ -1913,12 +1967,6 @@ function createConversation(opts) {
   };
 
   /*
-   * Ends the process: its input closes, and it is killed if it has not exited after EXIT_WAIT_MS; `reason`, what
-   * stops it, goes to the log with the process id, as does its exit (onExit). The timer does not
-   * keep the extension host alive: when the window goes (it reloads or closes, a remote connection drops), the process
-   * finishes the turn it is in and exits, and the next window that opens the conversation waits for it (begin).
-   */
-  /*
    * The window's channels or Claude Code's process wrapper changed (index.js): a process its channel would now start
    * otherwise (another program, arguments or variables, or through the wrapper or not) is let go once no turn runs, so
    * that the next message starts the program as the settings now say rather than going on in one that, say, cannot sign
@@ -1931,17 +1979,27 @@ function createConversation(opts) {
     return true;
   };
 
-  conv.stop = (reason = 'asked to stop') => {
+  /* Closes the process's input; `reason`, what stops it, goes to the log with the process id, as does its exit (onExit).
+     With `kill`, a process that has not exited after the exit wait is killed. */
+  const endInput = (reason, kill) => {
     const child = proc;
     if (!child) return;
     ending = child;
     stopReasons.set(child, String(reason));
+    if (!kill) {
+      finishing = child;
+      say(`claude (pid ${child.pid}): the engine stops it: ${reason}; not killed: it finishes the turn it runs, then exits`);
+      child.end();
+      return;
+    }
     say(`claude (pid ${child.pid}): the engine stops it: ${reason}`);
     child.end();
-    const t = setTimeout(() => { say(`claude (pid ${child.pid}): killed, since it had not exited ${EXIT_WAIT_MS / 1000} s after its input closed`); child.kill(); }, EXIT_WAIT_MS);
+    const t = setTimeout(() => { say(`claude (pid ${child.pid}): killed, since it had not exited ${exitWait / 1000} s after its input closed`); child.kill(); }, exitWait);
     if (t.unref) t.unref();
     child.onExit(() => clearTimeout(t));
   };
+  /* Ends the process: its input closes, and it is killed if it has not exited after the exit wait. */
+  conv.stop = (reason = 'asked to stop') => endInput(reason, true);
 
   /* The window's settings for Claude Code changed (ctx.onDidChangeSettings): the options say again what they offer
      now, such as Bypass permissions as allowDangerouslySkipPermissions allows it. A conversation in Bypass permissions
@@ -1963,7 +2021,26 @@ function createConversation(opts) {
      that ended with it is told to opts.onWorkStopped(id, work, pid), so that the window taking it up can say so. False
      when no process runs, which leaves nothing to tell. */
   conv.handOver = () => { handedOver = !!proc; return handedOver; };
-  conv.dispose = () => { disposed = true; if (jobTimer) { clearInterval(jobTimer); jobTimer = null; } conv.stop('the conversation was closed'); listeners.clear(); };
+  /* Whether the process runs a turn that goes on once its input closes: one begun and not stopped (abort()), or a
+     message it was sent and has not started on, which it runs before it exits. */
+  const turnGoesOn = () => !!proc && proc !== ending && (current ? current.sent && !current.aborting : [...inbox.values()].some((e) => !e.taken));
+  /*
+   * A turn that runs and was not stopped is not killed: the program finishes it with its input closed and exits (a
+   * permission prompt that waits it takes as failed), while the window letting it go may take longer than the exit wait
+   * to be gone (VS Code gives its extensions up to 5 s to deactivate). A window that opens the conversation meanwhile
+   * waits for the process (begin). The engine disposes the conversation again as the window goes; that leaves it so.
+   * Its process ends either way, so a stop launchChanged() left for the turn's end is dropped.
+   */
+  conv.dispose = () => {
+    disposed = true;
+    relaunch = false;
+    if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
+    if (proc && proc !== finishing) {
+      if (turnGoesOn()) endInput('the conversation was closed', false);
+      else conv.stop('the conversation was closed');
+    }
+    listeners.clear();
+  };
   /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again. */
   conv.reuse = () => { disposed = false; };
   /* The program's answer to initialize (models, account, version), or null before it. */

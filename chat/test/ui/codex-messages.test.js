@@ -280,7 +280,7 @@ test('the larger view of a Codex image has Close image preview, no Previous on t
   assert.deepEqual([prev.hidden, next.hidden, count.textContent], [true, false, '']);
   assert.match(PAGE, /if \(CM\) CM\.dressViewer\(imageView, closeImage\);/);
   assert.match(PAGE, /if \(CM\) CM\.paintViewer\(imageView, i, list\.length\);\n\s*paintZoom\(\);/);
-  assert.match(PAGE, /e\.preventDefault\(\); if \(!CM \|\| CM\.viewerZoomKey\(\)\) zoomImage\(/);
+  assert.match(PAGE, /e\.preventDefault\(\); if \(CM && CM\.viewerZoomKey\(\)\) zoomImage\(/);
   assert.match(CSS, /body\[data-agent="Codex"\] #imageView \{\n\s*background: rgba\(0, 0, 0, 0\.88\);/, 'an almost black cover');
   assert.match(CSS, /body\[data-agent="Codex"\] #imageView button\.iv-ctl \{[^}]*border-radius: 50%;/, 'round buttons');
 });
@@ -758,7 +758,8 @@ test('a picture in a Codex message box is named on its ×, "Remove chart.png", a
   chip.append(thumb, el('span', 'att-name', 'chart.png'), x);
   cm.imageChip(chip, { name: 'chart.png' });
   assert.deepEqual([x.title, x.getAttribute('aria-label'), thumb.alt], ['Remove chart.png', 'Remove chart.png', 'User attachment']);
-  assert.match(PAGE, /chip\.append\(thumb, el\('span', 'att-name', img\.name\), x\);\n\s*if \(CM\) CM\.imageChip\(chip, img\);/);
+  assert.match(PAGE, /chip\.append\(thumb, el\('span', 'att-name', imageLabel\(img\)\), x\);\n\s*if \(AGENT !== 'Codex'\) chip\.title = img\.name;\n\s*if \(CM\) CM\.imageChip\(chip, img\);/);
+  assert.match(PAGE, /if \(AGENT === 'Codex' \|\| img\.name !== 'image\.png'\) return img\.name;/, 'a Codex page names each image by its file');
 });
 
 test('a paste that went with a Codex message is its card on the message, "Pasted text" under its first words', () => {

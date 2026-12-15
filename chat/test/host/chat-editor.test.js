@@ -72,6 +72,19 @@ test('a chat tab opens its conversation, takes its title and reports focus', asy
   assert.deepStrictEqual(s.focused, [A, A]);
 });
 
+test('a tab shows a long title as Claude Code\'s panel shortens its own, its first 24 characters and an ellipsis, with the marks around what is left', async () => {
+  const { tabTitle } = require('../../src/host/chat-editor');
+  assert.strictEqual(tabTitle('x'.repeat(25)), 'x'.repeat(25), 'up to 25 characters whole');
+  assert.strictEqual(tabTitle('Python containers Markdown and CPython list memory'), 'Python containers Markdo…');
+  assert.strictEqual(tabTitle(undefined), '');
+  const s = setup();
+  s.provider.deps.label = (t) => `${t.title} \u{1F4E9}`;
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  s.convs[0].fire({ type: 'title', title: 'Python containers Markdown and CPython list memory' });
+  assert.strictEqual(panel.title, 'Python containers Markdo… \u{1F4E9}');
+});
+
 test('closing the tab disposes the page and closes the conversation', async () => {
   const s = setup();
   const panel = control.panel();
@@ -213,6 +226,8 @@ test("a tab's resource holds the session id, then the title, and the id still re
   assert.strictEqual(uriOf(A, '  ').path, `/${A}/New conversation`, 'without a title the resource ends in New conversation');
   assert.strictEqual(sessionOfUri({ scheme: u.scheme, path: `/${A}` }), A, 'the id reads back from a resource saved without a title');
   assert.strictEqual(sessionOfUri(uriOf(A)), A);
+  assert.strictEqual(uriOf(A, 'Python containers Markdown and CPython list memory').path, `/${A}/Python containers Markdo\u2026`,
+    'the title as the tab shows it, so that a tab restored after a reload and not shown since reads as it did');
 });
 
 /* A conversation whose engine throws `elsewhere` (src/engines/contract.js) while `held.error` is set, a history page

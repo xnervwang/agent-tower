@@ -38,14 +38,15 @@ test('a Codex conversation lists a completed compaction as a rule to the next of
   const JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   assert.match(JS, /AGENT === 'Codex' \? \{ rules: true, clock: \(ms\) => \(KIT \? KIT\.stamp\(ms, false\)/);
   assert.match(JS, /if \(row\.classList\.contains\('outline-rule'\)\) \{\n\s*if \(row\.dataset\.target\) jumpTo\(nodes\.get\(row\.dataset\.target\)\);\n\s*else \{ scrollEnd\(\);/);
-  assert.match(JS, /if \(AGENT !== 'Codex'\) \{\n\s*host\.markBtn = actButton\('reply-mark'/, 'a Codex reply has no Bookmark');
+  assert.match(JS, /if \(AGENT === 'Codex'\) \{[^}]*\} else \{\n\s*host\.markBtn = actButton\('reply-mark'/, 'a Codex reply has no Bookmark');
   assert.match(CSS, /\.outline-rule \.outline-line \{[^}]*height: 1px;/);
 });
 
-test('the information box starts with the conversation\'s title, unless its rows name one', async () => {
+test('a Codex conversation\'s information box starts with its title, unless its rows name one', async () => {
   const vscode = createFakeVscode();
   const panel = createFakePanel();
   const conversation = createFakeConversation({ turns: [] });
+  conversation.engine = 'codex';
   conversation.title = 'Import bank statements';
   let rows = [{ label: 'Session', value: 'thr_1' }];
   const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {}, info: async () => rows });
@@ -60,6 +61,25 @@ test('the information box starts with the conversation\'s title, unless its rows
     await settle();
     assert.deepEqual(panel.posted.filter((m) => m.type === 'info').pop().rows, [{ label: 'Title', value: 'Named' }]);
   } finally { chat.dispose(); }
+});
+
+test('a Claude Code or OpenCode conversation\'s information box starts with its session, as Claude Code Plus\'s does', async () => {
+  for (const engine of ['claude', 'opencode']) {
+    const vscode = createFakeVscode();
+    const panel = createFakePanel();
+    const conversation = createFakeConversation({ turns: [] });
+    conversation.engine = engine;
+    conversation.title = 'Import bank statements';
+    const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {},
+      info: async () => [{ label: 'Session', value: 'thr_1' }] });
+    try {
+      panel.fromPage({ type: 'ready' });
+      await settle();
+      panel.fromPage({ type: 'info' });
+      await settle();
+      assert.deepEqual(panel.posted.filter((m) => m.type === 'info').pop().rows, [{ label: 'Session', value: 'thr_1' }], engine);
+    } finally { chat.dispose(); }
+  }
 });
 
 test('on Codex\'s page the rail\'s buttons and its list\'s rows are described in a box the page draws, in Codex Plus\'s words', () => {

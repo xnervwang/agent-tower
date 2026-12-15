@@ -806,12 +806,20 @@ class ChatPanel {
     const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const codex = engine === 'codex';
+    const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
+    /* The header over the conversation of a Claude Code or OpenCode page in a tab, as the Claude Code panel's new look
+       has one: the conversation's title (chat.js paintPageHead), and Bookmarks, the folder's other conversations and a
+       new conversation. In the sidebar the view's title bar has those buttons; a Codex page draws Codex's own
+       (codex-chrome.js). */
+    const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
+    const pageHead = `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks and your messages')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
     /* A Codex page in the sidebar has Codex's New Chat in the right-click menu (package.json webview/context). */
+    /* html[data-place]: where the page is; the page takes the background of where it is (chat.css). */
     return `<!DOCTYPE html>
-<html lang="en"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
+<html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
@@ -831,7 +839,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
-<div id="worktreeBar" role="status" hidden></div>
+${codex || place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 ${engine === 'codex' ? '<div id="welcome" hidden><div id="recent" hidden></div><div id="learn" hidden></div></div>'
@@ -2335,14 +2343,16 @@ ${hl}<script src="${media('kit.js')}"></script>
           /* In the conversation at once (view-model ui.sending), until the agent gives it back. */
           this.dispatch({ type: 'ui.sending', text });
         }
-        /* A send the agent refuses comes back as a turn that ended in error (as a Codex sub-agent's does), which is shown. */
+        /* A send the agent refuses comes back as a turn that ended in error (as a Codex sub-agent's does), which a Codex
+           conversation also shows in a notification. The others say it in the log alone, as the Claude Code panel
+           does: the turn's error is the turn's last row there. */
         Promise.resolve().then(() => (this.beforeSend ? this.beforeSend() : undefined)).catch(() => {})
           .then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, ide ? { ...extra, ideContext: ide } : extra) : this.conversation.send(text)))
           .then((r) => {
             /* Refused for want of a folder: the page's dialog, with the words back in the box (src/host/send-blocked.js). */
             const blocked = sendBlocked.refusedOf(r);
             if (blocked) { this.dispatch({ type: 'ui.unsent', text }); this.post({ type: 'sendBlocked', ...blocked }); this.post({ type: 'draft', text }); return; }
-            if (r && r.type === 'turnEnd' && r.error && r.error.message) this.showError(new Error(String(r.error.message)));
+            if (r && r.type === 'turnEnd' && r.error && r.error.message && this.conversation.engine === 'codex') this.showError(new Error(String(r.error.message)));
           })
           .catch((err) => this.showError(err));
         break;
@@ -2866,9 +2876,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
   }
 
-  /* The information box's rows with the conversation's title first, as Codex Plus's box has it, unless they name it. */
+  /* The information box's rows; a Codex conversation's with its title first, as Codex Plus's box has it, unless they
+     name it. Claude Code Plus's box starts with the session, so the other conversations' rows go as they are. */
   titled(rows) {
-    if (rows.some((r) => r.label === 'Title')) return rows;
+    if (!this.conversation || this.conversation.engine !== 'codex' || rows.some((r) => r.label === 'Title')) return rows;
     let title = '';
     try { title = String(vm.head(this.state).title || (this.conversation && this.conversation.title) || '').trim(); } catch (_) { title = ''; }
     return title ? [{ label: 'Title', value: title }, ...rows] : rows;

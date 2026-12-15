@@ -515,11 +515,19 @@ function createEngine(ctx = {}) {
    */
   /* The processes another window of this machine drives (processes.js drivenElsewhere()). */
   const drivenElsewhere = () => (typeof processes.drivenElsewhere === 'function' ? processes.drivenElsewhere() : new Set());
+  /* The extension hosts of the window a listing is for: this process, which is that window's extension host when the
+     engine runs in the window, and the one the listing names (`opts.hostPid`), as a window does when the engine runs in
+     the conversation host for it. */
+  const hostPidsOf = (opts) => {
+    const n = Number(opts && opts.hostPid);
+    return Number.isInteger(n) && n > 1 && n !== process.pid ? [process.pid, n] : [process.pid];
+  };
   /* Where other processes have each of `ids` open: a Map of id to the `elsewhere` entries of its list row
      (sessions.js placeOf), read once from every Claude Code folder the channels use. `tty` names a terminal's.
      `turns`, when given, gets for each id what those processes say of its turn (sessions.js turnOf), a wait over a
-     turn that runs. */
-  const placesOf = (ids, { tty, procs = null, turns = null } = {}) => {
+     turn that runs. `hostPids` are the extension hosts of the window the places are for (hostPidsOf), under which
+     Claude Code's panel is that window's own. */
+  const placesOf = (ids, { tty, procs = null, turns = null, hostPids = hostPidsOf() } = {}) => {
     const out = new Map();
     if (!ids.size) return out;
     const own = ownPids();
@@ -537,7 +545,7 @@ function createEngine(ctx = {}) {
         const c = open.get(id);
         const notes = sessions.copyNotes(id, shown, c && c.running() ? { pids: own, cwd: c.cwd } : null, { env: h.env });
         const places = shown.map((p) => {
-          const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, ...(tty ? { tty } : {}) });
+          const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, hostPids, ...(tty ? { tty } : {}) });
           if (notes.has(p.pid)) e.detail.push(...notes.get(p.pid));
           /* `procs`, when given, gets each process as a row's `procs` entry (sessions.js processRow). */
           if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf })));
@@ -846,7 +854,8 @@ function createEngine(ctx = {}) {
     loginArgs: ['auth', 'login'],
     program,
     owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!fileOf(id) || !!unsent.get(id)),
-    /* opts: { folders }, the folders whose conversations to list; without, the most recent anywhere. */
+    /* opts: { folders, hostPid }, the folders whose conversations to list (without, the most recent anywhere), and the
+       extension host of the window the list is for (hostPidsOf). */
     listSessions: async (opts = {}) => {
       watchHomes();
       catchUp();
@@ -905,7 +914,7 @@ function createEngine(ctx = {}) {
       for (const r of out) if (leftBy.has(r.id) && (!r.status || r.status === 'idle')) r.status = 'working';
       const procs = new Map();
       const turns = new Map();
-      const places = placesOf(new Set(out.map((r) => r.id)), { procs, turns });
+      const places = placesOf(new Set(out.map((r) => r.id)), { procs, turns, hostPids: hostPidsOf(opts) });
       /* What it left running once no program of it runs here: the last reading's, the next one asked for (readLeft). */
       for (const h of homes()) readLeft(h);
       const bg = sessionsByStarter();

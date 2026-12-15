@@ -77,7 +77,7 @@ const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice, hadTurn } = require('./src/host/model-choice');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor, keepEarlier } = require('./src/host/history');
-const { ChatEditorProvider } = require('./src/host/chat-editor');
+const { ChatEditorProvider, tabTitle } = require('./src/host/chat-editor');
 const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
 const historyList = require('./src/host/history-list');
@@ -2152,7 +2152,7 @@ function start(context, log, gate, channel, core) {
     },
     knownTitle: (id) => titleOf(id),
     titleOf: (id) => {
-      const t = titleOf(id);
+      const t = tabTitle(titleOf(id));
       if (!t) return t;
       const crowned = crowns.has(id) ? marks.withMarks(t, { steward: true }) : t;
       return temporaries.is(id) ? marks.withTemporary(crowned) : crowned;

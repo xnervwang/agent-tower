@@ -19,7 +19,7 @@
  */
 const crypto = require('crypto');
 const vscode = require('vscode');
-const { sessionOfUri, nameOfUri } = require('./agenttower-source');
+const { sessionOfUri, nameOfUri, tabTitle } = require('./agenttower-source');
 const resumeFailed = require('./resume-failed');
 
 /* The name a tab gets before its conversation has a title; a Codex conversation's is Codex's own tab's. */
@@ -202,7 +202,8 @@ class ChatEditorProvider {
       try { sub = codex && !!view && typeof view.parentOf === 'function' && !!view.parentOf(); } catch (_) { sub = false; }
       /* A Claude Code conversation without a title yet is "Claude Code" on its tab, as the Claude Code panel's is. */
       const untitled = !s.named && s.title === NO_TITLE;
-      const named = (codex && untitled) || sub ? { ...s, title: CODEX_NO_TITLE } : engine === 'claude' && untitled ? { ...s, title: CLAUDE_NO_TITLE } : s;
+      const titled = (codex && untitled) || sub ? { ...s, title: CODEX_NO_TITLE } : engine === 'claude' && untitled ? { ...s, title: CLAUDE_NO_TITLE } : s;
+      const named = { ...titled, title: tabTitle(titled.title) };
       let label = named.title;
       try { if (this.deps.label) label = this.deps.label(named) || named.title; } catch (_) { label = named.title; }
       if (label && panel.title !== label) panel.title = label;
@@ -399,4 +400,4 @@ class ChatEditorProvider {
   log(line) { try { if (this.deps.log) this.deps.log(line); } catch (_) { /* not logged */ } }
 }
 
-module.exports = { ChatEditorProvider, page, heldText, whereOf };
+module.exports = { ChatEditorProvider, page, heldText, whereOf, tabTitle };

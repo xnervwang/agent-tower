@@ -111,7 +111,8 @@
     const taken = new Set(theirs.map((c) => c.name.toLowerCase()));
     const typed = !!String(query || '').trim();
     const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()) && (typed || c.filterOnly !== true));
-    if (how.agentName === CLAUDE) return claudePanel(theirs, own, query);
+    /* An OpenCode conversation's menu is laid out as a Claude Code one's, as the command menu of Claude Code's panel. */
+    if (how.agentName === CLAUDE || how.agentName === OPENCODE) return claudePanel(theirs, own, query, how.agentName);
     return matchGroups([{ page: true, list: own }, { page: false, list: theirs }], query, how)
       .flatMap((g) => g.list.slice(0, COMMANDS_SHOWN).map((c) => ({ ...c, page: g.page })));
   }
@@ -123,6 +124,7 @@
    * section and its place there; `filterOnly` for one listed only once words are typed.
    */
   const CLAUDE = 'Claude Code';
+  const OPENCODE = 'OpenCode';
   const CLAUDE_SECTIONS = Object.freeze(['Context', 'Session', 'Model', 'Customize', 'Settings', 'Account', 'Slash Commands', 'Support']);
   const SLASH_SECTION = 'Slash Commands';
   const CLAUDE_ACTIONS = Object.freeze({
@@ -147,13 +149,20 @@
     docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },
   });
 
+  /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
+     things: an OpenCode conversation's instructions are its AGENTS.md. */
+  const AGENT_WORDS = Object.freeze({
+    [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }) }),
+  });
+
   /*
    * The page's commands and the agent's (`own`, `theirs`) as Claude Code's command menu lists them in its new look:
    * the page's commands that are actions of its panel under their sections, by their names, the others with the agent's
    * under Slash Commands by name; with words, as slash-match.js claudeMenu filters and orders sections. Each item is the
-   * command with `page`, `section` and `panel`, and for an action its `action` id, its `label` and its `note`.
+   * command with `page`, `section` and `panel`, and for an action its `action` id, its `label` and its `note`, in the
+   * words of the agent named `agentName` where it has its own (AGENT_WORDS).
    */
-  function claudePanel(theirs, own, query) {
+  function claudePanel(theirs, own, query, agentName = CLAUDE) {
     const words = String(query || '').trim();
     const bySection = new Map(CLAUDE_SECTIONS.map((name) => [name, []]));
     for (const c of own) {
@@ -162,9 +171,12 @@
       bySection.get(a ? a.section : SLASH_SECTION).push({ c, page: true, a });
     }
     for (const c of theirs) bySection.get(SLASH_SECTION).push({ c, page: false, a: null });
-    /* An action is found by its panel's other names and by the command's own (/undo for /rewind). */
-    const namesOf = (x) => [...(x.a.aliases || []), ...(Array.isArray(x.c.aliases) ? x.c.aliases : [])];
-    const entry = (x) => (x.a ? { label: (typeof x.c.toggle === 'boolean' && x.c.label) || x.a.label, id: x.a.id, description: x.a.description,
+    /* An action is found by its panel's other names and by the command's own (/undo for /rewind); on another agent's
+       page also by the page command's name, which its own menu found it by (/history for Resume session). */
+    const namesOf = (x) => [...(x.a.aliases || []), ...(Array.isArray(x.c.aliases) ? x.c.aliases : []), ...(agentName === CLAUDE ? [] : [x.c.name])];
+    const agentWords = Object.prototype.hasOwnProperty.call(AGENT_WORDS, agentName) ? AGENT_WORDS[agentName] : {};
+    const wordsOf = (x) => ({ ...x.a, ...(Object.prototype.hasOwnProperty.call(agentWords, x.c.name) ? agentWords[x.c.name] : {}) });
+    const entry = (x) => (x.a ? { label: (typeof x.c.toggle === 'boolean' && x.c.label) || x.a.label, id: x.a.id, description: wordsOf(x).description,
       ...(namesOf(x).length ? { aliases: namesOf(x) } : {}), src: x } : { ...asClaude(x.c), src: x });
     const sections = [...bySection].map(([name, list]) => {
       const entries = list.map(entry);
@@ -174,7 +186,7 @@
     }).filter(([, list]) => list.length);
     return matchOf().claudeMenu(sections, query).flatMap(([section, list]) => list.slice(0, COMMANDS_SHOWN).map(({ label, src: x }) => ({
       ...x.c, page: x.page, section, panel: true,
-      ...(x.a ? { action: x.a.id, label, ...(x.a.note ? { note: x.a.note } : {}) } : {}),
+      ...(x.a ? { action: x.a.id, label, ...(wordsOf(x).note ? { note: wordsOf(x).note } : {}) } : {}),
     })));
   }
 
