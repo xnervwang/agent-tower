@@ -4235,6 +4235,8 @@
       fillDialog,
       dialogOpen: () => !!dialog,
       closeDialog,
+      /* The list /rewind opens (Rewind to before…). */
+      openRewind: () => openDialog('rewind'),
     };
   }
 

@@ -457,6 +457,17 @@
     return stops !== false && running ? 'abort' : null;
   }
 
+  /* An Esc in the message box, for the Claude Code panel's Esc pressed twice that opens the list of /rewind: `last` is
+     when the Esc before it came (0 for none), `now` this one's time; `closes` says it closes a list or a box, which
+     starts the count again, and `counts` that it may count (an empty box, an idle conversation, nothing asked). The
+     second Esc within `ms` opens the list; { open, last } is what to do and the time to keep. */
+  function escTwice({ last = 0, now = 0, closes = false, counts = false, ms = 800 } = {}) {
+    if (closes) return { open: false, last: 0 };
+    if (!counts) return { open: false, last };
+    if (last && now - last <= ms) return { open: true, last: 0 };
+    return { open: false, last: now };
+  }
+
   /* The chime for a change from head `was` to `now` ({ status, pending, waitingFor }): 'permission' or 'question' for a
      new request, 'done' for a turn going idle. Null otherwise, and for the first head after a reset. */
   /* A turn started only by another conversation's message or a scheduled prompt ends without a chime (`byMessage`), as
@@ -1049,5 +1060,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { addMenu, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
+  return { addMenu, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
 }));

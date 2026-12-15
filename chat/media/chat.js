@@ -10400,8 +10400,25 @@
     if (!(document.body.dataset.off || '').split(' ').includes('scrollToBottomOnSend')) stick = true;
   }
 
+  /* Esc pressed twice in the empty box of an idle Claude Code conversation opens the list /rewind opens, as in the
+     Claude Code panel (C.escTwice): when the first Esc came, 0 for none. Any other key starts the count again. */
+  let escAt = 0;
+  const rewindsOnEsc = () => AGENT === 'Claude Code' && !!CL && typeof CL.openRewind === 'function' && caps.rewind === true && !input.value
+    && !!head && head.status === 'idle' && !pageAsk && !CL.dialogOpen() && !openPermission() && !dockedAsk();
+  const nothingOpen = () => !menu && infoBox.hidden && !bgEl.open && subMenu.hidden && ctxBox.hidden && !(outlineOpen && !outlineEl.hidden);
   input.addEventListener('keydown', (e) => {
     const composing = e.isComposing || e.keyCode === 229;
+    if (e.key !== 'Escape') escAt = 0;
+    else if (!composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
+      const twice = C.escTwice({ last: escAt, now: Date.now(), closes: !nothingOpen(), counts: rewindsOnEsc() });
+      escAt = twice.last;
+      if (twice.open) {
+        e.preventDefault();
+        e.stopPropagation();
+        CL.openRewind();
+        return;
+      }
+    }
     if (menu && menu.items.length && !composing) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
