@@ -2397,8 +2397,13 @@ ${hl}<script src="${media('kit.js')}"></script>
     return true;
   }
 
+  /* Sends message `itemId` again with `text`; a failure the page tells in Codex's own page's words alone, the reason in
+     the log. A turn the edit starts that ends with an error says so itself. */
   async editMessage(itemId, text) {
-    const fail = (err) => this.post({ type: 'editFailed', itemId, error: (err && err.message) || String(err) });
+    const fail = (err) => {
+      this.logLine(`editing a message failed: ${(err && err.message) || err}`);
+      this.post({ type: 'editFailed', itemId, error: 'Failed to edit message' });
+    };
     const found = this.userItem(itemId);
     if (!found || !text.trim() || typeof this.conversation.editMessage !== 'function') { fail(new Error('This message cannot be edited.')); return; }
     if (this.state.status !== 'idle') { fail(new Error('Wait for the turn to end before editing a message.')); return; }
@@ -2407,8 +2412,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       const id = messageOf(target, target.messageId || !this.userMessages ? [] : await this.userMessages());
       if (!id) throw new Error(`${this.agentName()}'s copy of the conversation does not have this message.`);
       this.editing = itemId;
-      const r = await this.conversation.editMessage(id, text);
-      if (r && r.type === 'turnEnd' && r.reason === 'error') this.showError(new Error(`Failed to edit message${r.error && r.error.message ? `: ${r.error.message}` : ''}`));
+      await this.conversation.editMessage(id, text);
     } catch (err) {
       this.editing = '';
       fail(err);

@@ -437,6 +437,9 @@
     const tip = agent === 'Codex' ? OPEN_TIPS[lang] || OPEN_TIPS.en : w.tip;
     return name ? { pre: w.pre, name, post: w.post, full: `${w.pre}${name}${w.post}`, tip } : { pre: w.none, name: '', post: '', full: w.none, tip };
   }
+  /* Whether `text` is the message that asks Codex to implement its plan, in Codex's own words, which Codex's page does
+     not let the user edit. */
+  const implementsPlan = (text) => { const t = String(text || ''); return t === 'Please implement the plan.' || t.startsWith('PLEASE IMPLEMENT THIS PLAN:'); };
   /* What Codex Plus says over the name of a conversation that a click opens, a supervisor's too. */
   const OPEN_TIPS = Object.freeze({ en: 'Open this conversation', zh: '打开这个对话', 'zh-tw': '打開這個對話' });
   /* What the name of a message's sender says beside it, in `lang` (relayLanguage): '' for another conversation, which
@@ -1300,7 +1303,7 @@
   }
 
   return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
-    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut };
+    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan };
 }));
 
 (function () {
@@ -3576,8 +3579,9 @@
         /* Edit message, as Codex's own page has it on your latest message while the conversation is idle. */
         entry.editBtn = el('button', 'fork edit-msg');
         entry.editBtn.type = 'button';
-        entry.editBtn.append(icon('edit'), el('span', null, 'Edit message'));
-        entry.editBtn.title = 'Change this message and send it again; what came after it goes';
+        entry.editBtn.append(icon('edit'));
+        entry.editBtn.title = 'Edit message';
+        entry.editBtn.setAttribute('aria-label', 'Edit message');
         entry.editBtn.hidden = true;
         /* Claude Code's panel's Fork or rewind, for an agent that can put back the code alone (caps.codeRewind 'menu'):
            its menu forks, puts back the code, or both, and rewinds the session (openMsgMenu). */
@@ -4605,7 +4609,7 @@
     }
     if (entry.editBtn) {
       const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup);
-      entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing);
+      entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing && !P.implementsPlan(entry.item.text));
     }
   }
   /* The box in which Edit message changes the message: its words, Cancel and Send; a refusal says why under it. */
@@ -4629,6 +4633,10 @@
     entry.box.hidden = true;
     entry.box.after(box);
     const close = () => { box.remove(); entry.editing = null; entry.box.hidden = false; showRewind(entry); };
+    /* Send waits for words, as Codex's own page's does. */
+    const canSend = () => { send.disabled = !area.value.trim(); };
+    area.addEventListener('input', canSend);
+    canSend();
     const go = () => {
       if (!area.value.trim() || send.disabled) return;
       send.disabled = true;
@@ -4648,8 +4656,8 @@
   function editFailed(m) {
     const entry = nodes.get(String(m.itemId || ''));
     if (!entry || !entry.editing) return;
-    entry.editing.send.disabled = false;
-    put(entry.editing.note, String(m.error || 'The message could not be edited.'));
+    entry.editing.send.disabled = !entry.editing.area.value.trim();
+    put(entry.editing.note, String(m.error || 'Failed to edit message'));
     entry.editing.note.hidden = false;
   }
   /* The idle state and caps the user messages' buttons were last set for. */
