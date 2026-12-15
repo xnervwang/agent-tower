@@ -258,10 +258,10 @@ function createModuleApi(inner) {
       if (r && r.outcome === 'drafted') return r;
       const handed = () => (Array.isArray(rec.handed) ? rec.handed : []).find((h) => h.seq > since && sameText(h.text, body));
       let h = handed();
-      const answered = r && !['noWindow', 'notHere', 'uncertain', 'failed'].includes(r.outcome);
-      if (!h && !answered) { await new Promise((res) => setTimeout(res, HANDED_WAIT_MS)); h = handed(); }
+      const windowSaid = r && !['noWindow', 'notHere', 'uncertain', 'failed'].includes(r.outcome);
+      if (!h && !windowSaid) { await new Promise((res) => setTimeout(res, HANDED_WAIT_MS)); h = handed(); }
       if (h) return answered(await h.got.result);
-      if (answered) return r;
+      if (windowSaid) return r;
     }
     /* The conversation's own receipt (src/delivery-receipt.js) says whether it took the message: one whose program
        stopped as it came, or that the host let go of meanwhile, did not, and the answer says why. */
