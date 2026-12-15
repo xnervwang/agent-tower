@@ -27,5 +27,6 @@ test('the next level after each, round to the lowest; the program\'s own counts 
 
 test('the label is a button, and its click sets the next level', () => {
   assert.match(PAGE, /const label = el\('button', 'model-effort-label'\);/);
-  assert.match(PAGE, /if \(e\.target\.closest\('\.model-effort-label'\)\) \{\s*const next = now \? C\.nextEffort\(now\) : '';\s*if \(next\) api\.postMessage\(\{ type: 'setOption', id: 'effort', value: next \}\);/);
+  assert.match(PAGE, /if \(e\.target\.closest\('\.model-effort-label'\)\) \{\s*const next = now \? C\.nextEffort\(now\) : '';\s*if \(next\) pickEffort\(next\);/);
+  assert.match(PAGE, /const pickEffort = \(value\) => \(CH \? CH\.pickEffort\(value\) : api\.postMessage\(\{ type: 'setOption', id: 'effort', value \}\)\);/, 'set as the agent\'s page sets it');
 });

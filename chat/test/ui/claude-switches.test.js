@@ -27,7 +27,7 @@ test('the page draws each of the three on/off options as a row with its words an
     "row.setAttribute('aria-checked', on ? 'true' : 'false');", "el('span', 'model-switch-name', o.name || o.id)", "el('span', 'model-switch-desc', o.description)",
     "api.postMessage({ type: 'setOption', id: o.id, value: o.value === 'on' ? 'off' : 'on' });",
     "o.values.some((v) => v && v.value === 'on') && o.values.some((v) => v && v.value === 'off')",
-    '    renderEffort();\n    renderSwitches();\n    markModel();', 'if (!modelMenu.hidden) { renderEffort(); renderSwitches(); }']) {
+    '    renderEffort();\n    renderSwitches();\n    markModel();', 'if (!modelMenu.hidden) renderModelMenu();']) {
     assert.ok(PAGE.includes(words), words);
   }
   assert.ok(PAGE.indexOf('modelMenu.appendChild(effortBox);') < PAGE.indexOf('modelMenu.appendChild(switchBox);'), 'under the efforts');

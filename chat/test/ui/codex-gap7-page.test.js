@@ -106,30 +106,20 @@ test('the home page\'s "/" matches as Codex\'s menu does', () => {
   assert.deepEqual(names(''), ['Feedback', 'Goal', 'IDE context', 'Init', 'MCP', 'Plan mode', 'Status'], 'all of them by name with no words');
 });
 
-test('Ultra is Codex\'s highlighted effort and Persistent\'s band takes Codex\'s purples, on both pages, with its lights', () => {
+test('Ultra is Codex\'s highlighted effort and Persistent\'s band takes Codex\'s purples on the home page, with its lights; a conversation\'s page has Persistent\'s purple', () => {
   assert.equal(CH.isMax('ultra'), true);
   assert.equal(CH.isMax('xhigh'), false);
-  const own = read('media', 'codex-chrome.js');
   const home = read('media', 'codex-home.js');
-  assert.match(own, /const max = !apart\.on && !!stops\[at\] && isMax\(stops\[at\]\.effort\);/);
-  assert.match(own, /const track = el\('div', `cx-effort-track\$\{max \? ' max' : ''\}`\);/);
   assert.match(home, /const max = !apart\.on && !!stops\[at\] && CH\.isMax\(stops\[at\]\.effort\);/);
   assert.match(home, /const track = node\('div', `home-effort-track\$\{max \? ' max' : ''\}`\);/);
-  /* Codex's colours from the theme's chart purple and blue, the same on both pages. */
+  /* Codex's colours from the theme's chart purple, a conversation's page's for Persistent's button and the speed
+     control's tones; its efforts are the panel's row (codex-shared-menus.test.js), with no Ultra or orbit of their own. */
   const vars = rule(CSS, 'body[data-agent="Codex"]');
-  assert.match(vars, /--cx-purple-deep: color-mix\(in srgb, var\(--cx-chart-purple\) 36%, black\);/);
   assert.match(vars, /--cx-persistent: color-mix\(in srgb, var\(--cx-chart-purple\) 52%, black\);/);
   assert.match(vars, /--cx-persistent-text: color-mix\(in srgb, var\(--cx-chart-purple\) 50%, white\);/);
-  assert.match(vars, /--cx-max-fill: linear-gradient\(90deg, color-mix\(in srgb, var\(--cx-chart-blue\) 60%, var\(--cx-chart-purple\)\), var\(--cx-chart-purple\) 55%,\s*color-mix\(in srgb, var\(--cx-chart-purple\) 72%, var\(--cx-chart-blue\)\)\);/);
-  assert.match(vars, /--cx-orbit-fill: linear-gradient\(90deg, var\(--cx-purple-deep\) 0% 20%, var\(--cx-persistent\) 43%, var\(--cx-purple-deep\) 65% 84%, var\(--cx-persistent\) 100%\);/);
-  assert.match(CSS, /body\.vscode-light\[data-agent="Codex"\], body\.vscode-high-contrast-light\[data-agent="Codex"\] \{\n\s+--cx-persistent-text: var\(--cx-persistent\);/, 'the solid purple for its title on a light theme');
-  assert.match(rule(CSS, '.cx-effort-name.cx-max, .cx-effort-pair-effort.cx-max'), /color: var\(--cx-chart-purple\);/);
-  assert.match(rule(CSS, '.cx-effort-track.max .cx-effort-fill'), /background: var\(--cx-max-fill\);/);
-  assert.match(rule(CSS, '.model-effort-box.cx-effort .cx-effort-track.max .cx-effort-stop:not(.current)'), /opacity: 0;/, 'the stops faded out');
-  assert.match(rule(CSS, '.cx-effort-row.orbit'), /background: var\(--cx-orbit-fill\);/);
-  assert.match(rule(CSS, '.cx-effort-name.cx-orbit'), /color: var\(--cx-persistent-text\);/);
+  assert.doesNotMatch(vars, /--cx-max-fill|--cx-orbit-fill|--cx-effort-tint/, 'none left of the slider a conversation\'s page no longer has');
+  assert.match(CSS, /body\.vscode-light\[data-agent="Codex"\], body\.vscode-high-contrast-light\[data-agent="Codex"\] \{\n\s+--cx-persistent-text: var\(--cx-persistent\);/, 'the solid purple for its words on a light theme');
   assert.match(rule(CSS, '.cx-effort-persistent.current'), /color: var\(--cx-persistent\);/);
-  assert.match(rule(CSS, '.cx-effort-name'), /font-weight: 500;/, 'the title in Codex\'s medium weight, not bold');
   const html = require('../../src/host/chat-sidebar').emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   assert.match(html, /--home-purple-deep: color-mix\(in srgb, var\(--home-chart-purple\) 36%, black\);/);
   assert.match(html, /body\.vscode-light, body\.vscode-high-contrast-light \{ --home-persistent-text: var\(--home-persistent\);/);
@@ -148,10 +138,8 @@ test('Ultra is Codex\'s highlighted effort and Persistent\'s band takes Codex\'s
   assert.deepEqual(spread.map((p) => Math.round(p.x)), CH.SPARKS.map((s) => Math.round(230 * s.x)), 'picked just now, each light starts where it sits along the band');
   const reduced = { ownerDocument: { defaultView: { matchMedia: () => ({ matches: true }), requestAnimationFrame: () => { throw new Error('drawn'); } } }, getContext: () => ({}) };
   assert.equal(typeof CH.orbitSparks(reduced, {}), 'function', 'with less motion asked for, nothing is drawn');
-  for (const [src, cls, was] of [[own, 'cx-effort-sparks', 'orbitWas'], [home, 'home-effort-sparks', 'H.orbitWas']]) {
-    assert.ok(src.includes(`'${cls}'`), cls);
-    assert.ok(src.includes(`const joined = !${was};`), `${cls}: picked just now or open already`);
-  }
+  assert.ok(home.includes("'home-effort-sparks'"), 'home-effort-sparks');
+  assert.ok(home.includes('const joined = !H.orbitWas;'), 'home-effort-sparks: picked just now or open already');
 });
 
 test('the home page\'s message box is as tall as Codex\'s, so its toolbar sits where Codex\'s does', () => {

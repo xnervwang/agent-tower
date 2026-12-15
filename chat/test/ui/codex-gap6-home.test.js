@@ -77,17 +77,17 @@ test('Persistent is apart from the track, and a second click goes back to the ef
   assert.equal(plain.persistent, null);
   const def = CH.persistentApart({ kind: 'default', stops: [{ model: 'm', effort: 'persistent' }], at: 0 }, 'persistent');
   assert.equal(def.persistent, null, 'Codex\'s default slider has none');
-  for (const [file, cls] of [['codex-home.js', 'home-effort'], ['codex-chrome.js', 'cx-effort']]) {
-    const own = read('media', file);
-    assert.ok(own.includes(`\`${cls}-persistent\${apart.on ? ' current' : ''}\``), `${file}: the button`);
-    assert.ok(own.includes(`\`${cls}-row\${apart.on ? ' orbit' : ''}\``), `${file}: one band with the track`);
-    assert.match(own, /if \(apart\.on\) \{ pick\((CH\.)?persistentBack\(stops, [\w.]+\)\);( refocus\(\);)? return; \}/, `${file}: back again`);
-    assert.match(own, /\(apart\.on && k\.key === 'ArrowRight'\)/, `${file}: the arrow keys stop at the track's end`);
-  }
-  assert.match(read('media', 'codex-chrome.js'), /c\.stopPropagation\(\);\n\s+track\.focus\(\{ preventScroll: true \}\);/, 'the slider keeps the focus after Persistent\'s button, for the arrow keys');
-  assert.match(read('media', 'codex-home.js'), /const refocus = \(\) => \{ const t = pop\.querySelector\('\.home-effort-track'\); if \(t\) t\.focus\(\); \};/);
-  assert.match(read('media', 'codex-chrome.css'), /\.cx-effort-persistent \{[^}]*width: 28px;[^}]*height: 28px;[^}]*border-radius: 50%;[^}]*background: #fff;/);
-  assert.match(read('media', 'codex-chrome.css'), /\.cx-effort-row \{\n\s+display: flex;\n\s+align-items: center;\n\s+gap: 8px;/);
+  const home = read('media', 'codex-home.js');
+  assert.ok(home.includes("`home-effort-persistent${apart.on ? ' current' : ''}`"), 'the home page: the button');
+  assert.ok(home.includes("`home-effort-row${apart.on ? ' orbit' : ''}`"), 'the home page: one band with the track');
+  assert.match(home, /if \(apart\.on\) \{ pick\(CH\.persistentBack\(stops, [\w.]+\)\); refocus\(\); return; \}/, 'the home page: back again');
+  assert.match(home, /\(apart\.on && k\.key === 'ArrowRight'\)/, 'the home page: the arrow keys stop at the track\'s end');
+  assert.match(home, /const refocus = \(\) => \{ const t = pop\.querySelector\('\.home-effort-track'\); if \(t\) t\.focus\(\); \};/);
+  /* A conversation's page has Persistent apart after the steps of its efforts' row (codex-shared-menus.test.js). */
+  const own = read('media', 'codex-chrome.js');
+  assert.ok(own.includes("el('button', `cx-effort-persistent${apart.on ? ' current' : ''}`)"), "a conversation's page: the button");
+  assert.match(own, /if \(apart\.on\) \{ const back = persistentBack\(apart\.track, persistentFrom\); if \(back\) pickEffort\(back\.effort\); return; \}/, "a conversation's page: back again");
+  assert.match(read('media', 'codex-chrome.css'), /\.cx-effort-persistent \{[^}]*width: 18px;[^}]*height: 18px;[^}]*border-radius: 50%;[^}]*background: #fff;/);
   const html = sidebarMod.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   assert.match(html, /\.home-effort-row \{ display: flex; align-items: center; gap: 8px; \}/);
   assert.match(html, /\.home-effort-persistent \{[^}]*width: 28px; height: 28px;[^}]*border-radius: 50%; background: #fff;/);
