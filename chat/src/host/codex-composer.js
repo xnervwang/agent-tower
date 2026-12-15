@@ -23,9 +23,9 @@
  *                again each time the conversation's model changes
  *   /approve     while the conversation has actions automatic review denied (deniedReviews), the list of them; the one
  *                picked is approved for one retry (approveDenied)
- *   Reasoning    the slash menu's row of the efforts, as Codex's composer lists it for a sign-in that takes an OpenAI
- *                account other than Copilot's (signInInfo), whose list the page draws; the page then has Codex's Model
- *                row too (media/codex-chrome.js)
+ *   Reasoning    the slash menu's row of the efforts, as Codex's composer lists it where the model provider takes an
+ *                OpenAI sign-in and it is not Copilot's (the engine's authState), whose list the page draws; the page
+ *                then has Codex's Model row too (media/codex-chrome.js)
  *   approvals    Open link of a server's Action required card opens its https page in the browser; Keep manual
  *                approvals on the suggestion of Approve for me is kept in the extension's global state, for every
  *                conversation
@@ -60,9 +60,9 @@ const APPROVE = Object.freeze({ name: 'approve', description: 'Approve a recent 
 const DENIALS_MAX = 20;
 /* Reasoning, as Codex's composer offers it; the page words its description with the effort in use. */
 const REASONING = Object.freeze({ name: 'reasoning', description: 'Change the reasoning effort', icon: 'lightbulb' });
-/* Whether Codex's composer lists Model and Reasoning for the sign-in signInInfo() gives: one that takes an OpenAI
-   account, and not Copilot's. */
-const takesModelRows = (info) => !!info && info.required === true && info.kind !== 'copilot';
+/* Whether Codex's composer lists Model and Reasoning for the sign-in authState() gives: a model provider that takes an
+   OpenAI sign-in (requiresAuth), and not Copilot's. */
+const takesModelRows = (auth) => !!auth && auth.requiresAuth === true && auth.authMethod !== 'copilot';
 
 /* The denied actions the page lists for /approve, from the conversation's deniedReviews(), the most recent first. */
 function denialsForPage(list) {
@@ -216,12 +216,10 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   let reading = null;
   let again = false;
   const commandsKey = () => JSON.stringify([speedCommands(speeds), persistent.length > 0, modelRows()]);
-  /* Whether the page lists Reasoning (and Codex's Model): from the sign-in as Codex last reported it. */
-  const modelRows = () => {
-    const e = codex();
-    if (!e || typeof e.signInInfo !== 'function') return false;
-    try { return takesModelRows(e.signInInfo(sid())); } catch (_) { return false; }
-  };
+  /* Whether the page lists Reasoning (and Codex's Model): from the sign-in as Codex last reported it, read with the
+     speeds (readOffers). */
+  let auth = null;
+  const modelRows = () => takesModelRows(auth);
   async function readOffers() {
     if (disposed) return;
     if (reading) { again = true; return; }
@@ -230,6 +228,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     const before = commandsKey();
     reading = (async () => {
       const o = { sessionId: sid() };
+      if (typeof e.authState === 'function') auth = await e.authState(o).catch((err) => { log(`sign-in of ${sid()}: ${messageOf(err)}`); return null; });
       if (typeof e.serviceTiers === 'function') speeds = await e.serviceTiers(o).catch((err) => { log(`speeds of ${sid()}: ${messageOf(err)}`); return null; });
       if (typeof e.persistentModels === 'function') {
         const r = await e.persistentModels(o).catch(() => null);

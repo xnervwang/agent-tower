@@ -207,9 +207,10 @@ test('MCP\'s list is the home page\'s: by name, Enabled beside it and the sign-i
 });
 
 test('Reasoning is listed for a sign-in that takes an OpenAI account, its description the effort in use, its list the efforts', () => withPage({}, (p) => {
-  assert.equal(composer.takesModelRows({ read: true, kind: 'chatgpt', required: true }), true);
-  assert.equal(composer.takesModelRows({ read: true, kind: 'amazonBedrock', required: false }), false, 'Codex lists neither for a provider that needs no OpenAI sign-in');
-  assert.equal(composer.takesModelRows({ read: true, kind: 'copilot', required: true }), false, 'nor for Copilot\'s');
+  assert.equal(composer.takesModelRows({ authMethod: 'chatgpt', requiresAuth: true }), true);
+  assert.equal(composer.takesModelRows({ authMethod: null, requiresAuth: true }), true, 'signed out of a provider that takes an OpenAI sign-in');
+  assert.equal(composer.takesModelRows({ authMethod: 'amazonBedrock', requiresAuth: false }), false, 'Codex lists neither for a provider that needs no OpenAI sign-in');
+  assert.equal(composer.takesModelRows({ authMethod: 'copilot', requiresAuth: true }), false, 'nor for Copilot\'s');
   p.hear({ type: 'options', options: [{ id: 'effort', value: 'medium', values: [{ value: 'low' }, { value: 'medium' }, { value: 'high' }] }] });
   p.state.hostCommands = [{ name: 'reasoning' }];
   const row = p.slashRow({ name: 'reasoning', page: true, description: 'Change the reasoning effort' });
@@ -222,13 +223,24 @@ test('Reasoning is listed for a sign-in that takes an OpenAI account, its descri
   assert.deepEqual(p.sent.pop(), { type: 'setOption', id: 'effort', value: 'high' });
 }));
 
-test('the host lists Reasoning from signInInfo(), and the commands change when the sign-in does', async () => {
-  let info = { read: true, kind: 'amazonBedrock', required: false };
-  const engine = { signInInfo: () => info };
-  const c = composer.createCodexComposer({ conversation: { id: 'th', cwd: '/w', on: () => () => {} }, engine: () => engine, post: () => {}, vscode: {} });
+test('the host lists Reasoning from the engine\'s authState(), and the commands change when the sign-in does', async () => {
+  let auth = { authMethod: 'amazonBedrock', requiresAuth: false };
+  let changed = null;
+  const asked = [];
+  const engine = { authState: async (o) => { asked.push(o); return auth; }, onDidChangeCodexSettings: () => ({ dispose() {} }),
+    onDidChangeAccountInfo: (fn) => { changed = fn; return { dispose() {} }; } };
+  let told = 0;
+  const c = composer.createCodexComposer({ conversation: { id: 'th', cwd: '/w', on: () => () => {} }, engine: () => engine, post: () => {}, vscode: {}, onCommands: () => { told++; } });
+  c.onMessage({ type: 'codexReady' });
+  for (let i = 0; i < 6; i++) await settle();
+  assert.deepEqual(asked[0], { sessionId: 'th' });
   assert.equal(c.pageCommands().some((x) => x.name === 'reasoning'), false);
-  info = { read: true, kind: 'chatgpt', required: true };
+  assert.equal(told, 0);
+  auth = { authMethod: 'chatgpt', requiresAuth: true };
+  changed();
+  for (let i = 0; i < 6; i++) await settle();
   assert.deepEqual(c.pageCommands().find((x) => x.name === 'reasoning'), composer.REASONING);
+  assert.equal(told, 1, 'the page is sent its commands again');
   assert.equal(c.runs('reasoning'), true, 'its list is the page\'s, the host runs nothing for it');
   assert.equal(c.run('reasoning'), undefined);
 });
