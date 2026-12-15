@@ -109,11 +109,13 @@
       });
       s.addEventListener('mouseleave', () => { pointed = false; for (const n of [...notes]) if (n.paused) run(n); });
     }
-    function note(text) {
-      const t = el('div', 'cx-toast danger');
-      t.setAttribute('role', 'alert');
+    /* A note in the toasts' place: red ('danger', as one about a reconnection that failed), or green ('success'). */
+    function note(text, level = 'danger') {
+      const ok = level === 'success';
+      const t = el('div', `cx-toast ${ok ? 'success' : 'danger'}`);
+      t.setAttribute('role', ok ? 'status' : 'alert');
       const mark = el('span', 'cx-toast-mark');
-      mark.append(icon('info'));
+      mark.append(icon(ok ? 'pass' : 'info'));
       const n = { t, left: NOTE_MS, turn: 0, paused: true, start: 0 };
       t.append(mark, el('span', 'cx-toast-text', text), closeBtn(() => { t.remove(); notes.delete(n); }));
       ensure().prepend(t);
@@ -137,6 +139,8 @@
         return true;
       },
       shown: () => shownOf(servers, closed),
+      /* Another part of the page's note, shown as this part shows its own (codex-composer.js). */
+      toast: (text, level) => { if (typeof text === 'string' && text) note(text.slice(0, 400), level); },
     };
   }
 

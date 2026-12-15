@@ -497,9 +497,11 @@
      Reasoning. */
   const SUBMENUS = Object.freeze({ fork: 'Branch chat', mcp: 'MCP', model: 'Model', reasoning: 'Reasoning' });
   /* The rows of the slash menu Codex's own panel names by their title rather than by their command; the others keep
-     their /command. Model is Codex's own row only where its composer lists it (create's slashTitle). */
+     their /command. Model is Codex's own row only where its composer lists it (create's slashTitle); the speeds' rows
+     are titled by their names, Fast and Ultrafast. */
   const SLASH_TITLES = Object.freeze({ fork: 'Branch chat', compact: 'Compact', feedback: 'Feedback', goal: 'Goal', ide: 'IDE context', init: 'Init',
-    mcp: 'MCP', plan: 'Plan mode', status: 'Status', new: 'New chat', review: 'Code review', reasoning: 'Reasoning' });
+    mcp: 'MCP', plan: 'Plan mode', status: 'Status', new: 'New chat', review: 'Code review', reasoning: 'Reasoning', persistent: 'Persistent mode',
+    approve: 'Approve', memories: 'Memories', fast: 'Fast', ultrafast: 'Ultrafast' });
   const slashTitle = (it) => (it && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_TITLES, it.name) ? SLASH_TITLES[it.name] : '');
   /*
    * The rows of Model's Recent models, from the host's 'cxChromeRecent' { rows: [{ model, name, effort, tier, tierName }] }

@@ -505,7 +505,8 @@ function createCodexCmds(deps) {
     try {
       const r = await e.sendFeedback({ cwd: homeFolder(), ...fields });
       const id = r && typeof r.feedbackId === 'string' ? r.feedbackId.slice(0, 200) : '';
-      return { ok: true, said: id ? `Feedback sent to OpenAI. Its ID is ${id}.` : 'Feedback sent to OpenAI.' };
+      /* The dialog turns into Codex's Feedback submitted box, with the report's ID (codex-composer.js feedbackDialog). */
+      return { ok: true, feedbackId: id };
     } catch (err) {
       log(`codex commands: the home page's feedback: ${(err && err.message) || err}`);
       return { ok: false, error: String((err && err.message) || err).slice(0, 400) };

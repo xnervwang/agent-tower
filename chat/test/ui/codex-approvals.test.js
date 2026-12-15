@@ -137,8 +137,8 @@ test('the suggestion of Approve for me has its two buttons, without the sentence
   assert.ok(keep && approve, 'Keep manual approvals and Approve for me');
   approve.click();
   assert.deepEqual(posted.filter((m) => m.type === 'setOption'), [{ type: 'setOption', id: 'mode', value: 'auto-review' }], 'Approve for me puts the conversation in that mode');
-  assert.equal(entry.actions.hidden, true);
-  assert.equal(entry.result.textContent, 'Approve for me');
+  assert.deepEqual(posted.filter((m) => m.type === 'codexNudgeDismiss'), [{ type: 'codexNudgeDismiss' }], 'and tells the host it was answered');
+  assert.equal(entry.el.hidden, true, 'and the row is gone, as Codex\'s card is');
 });
 
 test('Keep manual approvals is kept by the host, and the suggestion is not shown again', () => {
@@ -148,22 +148,21 @@ test('Keep manual approvals is kept by the host, and the suggestion is not shown
   byText(a.el, 'Keep manual approvals').click();
   assert.deepEqual(posted.filter((m) => m.type === 'codexNudgeOff'), [{ type: 'codexNudgeOff' }]);
   part.onMessage({ type: 'codexNudge', off: true });
-  assert.equal(a.el.hidden, false, 'the row it was chosen on says so');
-  assert.equal(a.result.textContent, 'Keep manual approvals');
+  assert.equal(a.el.hidden, true, 'the row it was chosen on is gone');
   const b = {};
   part.createOther(b, { ...NUDGE, id: 'o2' });
   assert.equal(b.el.hidden, true, 'another one is not shown');
 });
 
-test('a conversation already in Approve for me mode shows the suggestion as taken', () => {
+test('a conversation in Approve for me mode shows no suggestion of it', () => {
   const { part } = makePart();
   const entry = {};
   part.createOther(entry, NUDGE);
-  assert.equal(entry.actions.hidden, false);
+  assert.equal(entry.el.hidden, false);
   part.namedOptions([{ id: 'mode', value: 'auto-review', values: [] }]);
-  assert.equal(entry.actions.hidden, true);
+  assert.equal(entry.el.hidden, true);
   part.namedOptions([{ id: 'mode', value: 'ask', values: [] }]);
-  assert.equal(entry.actions.hidden, false);
+  assert.equal(entry.el.hidden, false);
 });
 
 test('the host keeps Keep manual approvals for every conversation and tells each page', async () => {
@@ -291,7 +290,8 @@ function hostWith(conv, more = {}) {
 test('the host offers /approve while the conversation has denied actions, and approves the one picked', async () => {
   let list = [];
   const approved = [];
-  const h = hostWith({ deniedReviews: async () => list, approveDenied: async (id) => { approved.push(id); list = list.filter((d) => d.reviewId !== id); return true; } });
+  const h = hostWith({ deniedReviews: async () => list, approveDenied: async (id) => { approved.push(id); list = list.filter((d) => d.reviewId !== id); return true; },
+    options: () => [{ id: 'mode', value: 'auto-review', values: [] }] });
   h.part.onMessage({ type: 'codexReady' });
   await settle();
   assert.equal(h.part.pageCommands().some((c) => c.name === 'approve'), false, 'none before a denial');
@@ -318,9 +318,11 @@ test('a failed approval is said as Codex\'s panel says it, and /approve with not
   const h = hostWith({ deniedReviews: async () => [], approveDenied: async () => { throw new Error('Codex has no denied action of that review in this conversation.'); } });
   h.part.onMessage({ type: 'codexApproveDenied', reviewId: 'rv-9' });
   await settle();
-  assert.deepEqual(h.said.filter((m) => m.type === 'note').map((m) => m.text), ['Could not record auto-review approval: Codex has no denied action of that review in this conversation.']);
+  assert.deepEqual(h.said.filter((m) => m.type === 'codexApproveDone'), [{ type: 'codexApproveDone', reviewId: 'rv-9', ok: false, text: 'Could not record auto-review approval' }],
+    'in Codex\'s words alone, without the reason');
+  assert.deepEqual(h.said.filter((m) => m.type === 'note'), []);
   await h.part.run('approve');
-  assert.equal(h.said.filter((m) => m.type === 'note')[1].text, 'No recent auto-review denial to approve.');
+  assert.equal(h.said.filter((m) => m.type === 'note')[0].text, 'No recent auto-review denial to approve.');
   h.part.dispose();
 });
 
