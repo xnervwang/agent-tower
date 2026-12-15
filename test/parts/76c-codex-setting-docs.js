@@ -52,4 +52,13 @@ module.exports = async ({ eq, root }) => {
     const ring = rowOf(doc('chat.md'), '| The context ring |');
     eq(/work plan/.test(ring) && /since the last compaction/.test(ring), true, 'the context ring\'s hover is said to give what the work plan added since the last compaction');
   }
+
+  {
+    const un = doc('uninstall.md');
+    eq(['plugins/cache/agent-tower/agent-work-plan/', '[marketplaces.agent-tower]', '[plugins."agent-work-plan@agent-tower"]', '`agent-work-plan@agent-tower:`']
+      .filter((w) => !un.includes(w)), [], 'the uninstall chapter names what a failed removal leaves in Codex\'s folder, as the engine names it');
+    const names = require(path.join(root, 'src', 'engines', 'codex', 'plugin-names.js'));
+    eq([names.MARKETPLACE, names.PLUGIN, names.PLUGIN_ID, names.DATA_DIR], ['agent-tower', 'agent-work-plan', 'agent-work-plan@agent-tower', 'agent-work-plan-agent-tower'],
+      'those are the names the engine installs the plugin under');
+  }
 };
