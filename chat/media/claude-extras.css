@@ -220,6 +220,71 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* Account and usage: a plan's usage bars, and this session's figures by model. */
+.cl-usage-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 10px;
+}
+.cl-usage-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cl-usage-pct {
+  color: var(--muted);
+}
+.cl-usage-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--rule);
+  overflow: hidden;
+}
+.cl-usage-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--vscode-progressBar-background, var(--vscode-focusBorder));
+}
+.cl-usage-bar.full .cl-usage-fill {
+  background: var(--vscode-editorWarning-foreground, var(--vscode-progressBar-background));
+}
+.cl-usage-reset {
+  font-size: var(--small);
+  color: var(--muted);
+}
+.cl-usage-sub {
+  margin: 0 0 6px;
+  font-size: 1em;
+  font-weight: 600;
+}
+.cl-usage-models {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.cl-usage-model {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 12px;
+}
+.cl-usage-model .cl-help {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+/* Report a problem: the words, then Cancel and Send at the right. */
+.cl-feedback-text {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+}
+.cl-feedback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
 .cl-lock {
   margin: 0 0 10px;
 }
