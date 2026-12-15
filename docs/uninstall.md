@@ -10,9 +10,17 @@ Run [**Agent Tower: Put Back VS Code's Request Limit**](request-limit.md#put-the
 
 Agent Tower's uninstall script cannot do this. In a remote window, the script runs on the remote machine where the extension is installed, but the limit is in VS Code on your own computer. By the time VS Code turns off an extension, the extension has already lost its connection to the window.
 
+If you stored a Bedrock API key with **Set Amazon Bedrock API Key**, run **Clear Amazon Bedrock API Key** before you uninstall. Uninstalling removes the command but leaves the key in VS Code's secret storage on your computer. If you reinstall Agent Tower, it uses the key again.
+
+With `agentTower.chat.runInBackground` on (the default), your conversations run in Agent Tower's background process. The process runs from its own copy of Agent Tower and keeps running after you uninstall. Run **Stop Background Conversations** before you uninstall to stop both the background process and the OpenCode process it runs. Otherwise, the background process exits only after 10 minutes with no window connected and nothing running in it.
+
 ## Uninstall it
 
-Uninstall Agent Tower in the **Extensions** view.
+Uninstall Agent Tower in the **Extensions** view, or run `code --uninstall-extension xnervwang.agent-tower`. If you use Remote-SSH, uninstall it from a window connected to the remote machine, where Agent Tower is installed.
+
+Then reload each window that still runs Agent Tower. Until you reload it, that window keeps the extension running and writing to its data folders.
+
+The uninstall script only removes the work plan plugins from Claude Code and Codex. It leaves OpenCode and `~/.agent-tower-chat/` alone.
 
 ## What stays on disk
 
@@ -21,8 +29,12 @@ Uninstall Agent Tower in the **Extensions** view.
 | `~/.agent-work-plan/session-list/` | The Conversations sidebar's records for each project: groups, archive marks, pins, title colours, read marks, and which conversations are temporary |
 | `~/.agent-work-plan/attention/`, `open/`, `answers/`, `messages/` | What VS Code windows tell each other; most of it is removed as windows close or after a few minutes |
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
-| `~/.agent-tower-chat/` | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
+| `~/.agent-tower-chat/` (or the folder `AGENT_TOWER_CHAT_HOME` names) | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
+| `~/.agent-tower-chat/scratch/` | Images and other files the model saved for each OpenCode conversation |
+| `~/.agent-tower-chat/opencode/2.4.1/` | The OpenCode you downloaded with **Download OpenCode 2.4.1** |
 | `~/.agent-tower/` | The background conversation process: copies of its scripts and of Node, its log, and while it runs its socket and state. Stop the process first with **Stop Background Conversations** |
+| `scratch/<project>/<session id>/` in Claude Code's folder, and `$CODEX_HOME/scratch/<folder>/<session id>/` (`~/.codex` when `CODEX_HOME` is unset) | Images and other files the model saved for each Claude Code and Codex conversation |
+| `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/` | The plans of Agent Tower's work plan plugin for Codex. When removing the plugin from Codex fails, its entries in `config.toml` and Codex's copy of the plugin stay as well |
 | `~/.agent-tower/marketplace/` | Agent Tower's work plan plugins for Claude Code and Codex. The script normally deletes `~/.agent-tower/marketplace/claude/` when you uninstall Agent Tower and no other editor on the machine still has it; see [The work plan plugin in Claude Code](#the-work-plan-plugin-in-claude-code). |
 | `~/.agent-work-plan/supervisors/` | Once Agent Tower keeps the [supervisors](supervisor.md): who manages whom, their requests in flight and what each supervisor was told |
 | `~/.agent-tower/migrate/supervisors/` | The copy of Claude Code Plus's supervisors that Agent Tower keeps until it takes them over |
@@ -30,7 +42,9 @@ Uninstall Agent Tower in the **Extensions** view.
 | `~/.agent-tower/backup/plans-<time>/claude/` | The plans of Agent Tower's work plan plugin for Claude Code, copied there when the plugin is removed from Claude Code as the last copy of Agent Tower on the machine is uninstalled |
 | Claude Code's folder (the one the `CLAUDE_CONFIG_DIR` environment variable names, or `~/.claude` if it is unset) | This folder can retain the registration for Agent Tower's work plan plugin and the conversation plans; see [The work plan plugin in Claude Code](#the-work-plan-plugin-in-claude-code). |
 | VS Code's `service-worker.js` | The raised request limit, until the next VS Code update or until you put it back |
-| Your settings | The `agentTower.*` entries in your settings.json |
+| Claude Code's transcripts | Agent Tower moves the modification time of the transcripts its Conversations sidebar keeps later, so that Claude Code's own cleanup does not delete them. After you uninstall, Claude Code deletes them once they reach its cleanup age again |
+| `~/.agent-work-plan/python/` (Windows only) | The Python downloaded for work plans |
+| Your settings | The `agentTower.*` entries in your settings.json; see [What stays in your settings and in VS Code](#what-stays-in-your-settings-and-in-vs-code) |
 
 VS Code removes Agent Tower's own storage folder, which holds the icons for the conversation lists, with the extension.
 
@@ -48,9 +62,40 @@ If the script cannot find `claude` or copy the plans, it leaves the registration
 
 If a Claude Code [channel](chat.md#choose-how-each-program-starts) uses a different `CLAUDE_CONFIG_DIR`, that folder retains its plugin registration and plans. That channel uses the same marketplace folder, so deleting it stops Claude Code from loading the plugin. You can remove a remaining registration with the commands in [Remove what is left](#remove-what-is-left).
 
+## What stays in OpenCode
+
+Agent Tower does not write to OpenCode's configuration files or plugin folders. Its plugin, permission rules and environment apply only to the OpenCode processes it starts.
+
+Your conversations stay in OpenCode's database, including the titles you set and the forks and rewinds you made in Agent Tower. You can continue those conversations in OpenCode's terminal interface. To remove them, delete them in OpenCode. Their plan and scratch files stay in `~/.agent-tower-chat/` until you delete that folder.
+
+If you used **Connect a Model Provider**, you stay signed in to that provider in OpenCode. Run `opencode auth logout` to sign out.
+
+## What stays in your settings and in VS Code
+
+Uninstalling Agent Tower leaves the `agentTower.*` entries in your `settings.json`. These controls save values in your user settings:
+
+| Control | Setting |
+| --- | --- |
+| **Choose Model for New Conversations** | `agentTower.chat.model` |
+| **Toggle Focus View** | `agentTower.chat.focusView` |
+| The note button in a chat page's toolbar | `agentTower.chat.chime` |
+| **Switch to Custom** | `agentTower.tokenMode` |
+
+The `agentTower.chat.opencode.*` settings, the `agentTower.chat.bedrock.*` settings and the channel settings for Claude Code and Codex have machine scope. In a Remote-SSH window, you may find them in the remote machine's settings instead of your user settings.
+
+VS Code also remembers your time zone, whether chimes play and which conversations you set to Edit automatically.
+
+## What comes back on its own
+
+If another VS Code installation uses the same home folder and has Agent Tower installed, it recreates `~/.agent-tower-chat/`. This can be VS Code Insiders or another client connected to the same remote machine. A window you have not reloaded also keeps running the old installation and writing to its data folders.
+
+After you remove the last installation, an OpenCode process that already loaded the plugin stops adding the plan and notes starting with its next message.
+
+If you delete `~/.agent-tower-chat/` while Agent Tower is still installed, Agent Tower copies its plugin and scripts back the next time it starts. Your plans, images and downloaded copy of OpenCode do not come back.
+
 ## Remove what is left
 
-On each machine, including remote machines, uninstall Agent Tower, Claude Code Plus, Codex Plus and OpenCode Agent Plus before you delete `~/.agent-work-plan/`, `~/.agent-tower-chat/` and `~/.agent-tower/`. On Linux and macOS, run `rm -rf ~/.agent-work-plan ~/.agent-tower-chat ~/.agent-tower`; on Windows, run `Remove-Item -Recurse -Force ~\.agent-work-plan, ~\.agent-tower-chat, ~\.agent-tower` in PowerShell.
+On each machine, including remote machines, uninstall Agent Tower, Claude Code Plus, Codex Plus and OpenCode Agent Plus before you delete `~/.agent-work-plan/`, `~/.agent-tower-chat/` and `~/.agent-tower/`. On Linux and macOS, run `rm -rf ~/.agent-work-plan ~/.agent-tower-chat ~/.agent-tower`; on Windows, run `Remove-Item -Recurse -Force ~\.agent-work-plan, ~\.agent-tower-chat, ~\.agent-tower` in PowerShell. If you set `AGENT_TOWER_CHAT_HOME`, delete the folder it names instead of `~/.agent-tower-chat`. Deleting these folders removes your work plans, the images the model saved and the downloaded OpenCode.
 
 To remove a registration that stayed, run the commands below. They delete the plans folder. Copy it somewhere else first if you want to keep the plans. If the registration is in a different Claude Code folder, set `CLAUDE_CONFIG_DIR` to that folder for both commands.
 

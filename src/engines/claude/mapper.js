@@ -40,6 +40,10 @@
  * `unsolicited: true` and, where it says what began it, the `origin` a replayed transcript gives (history.js):
  *   - another conversation's message (peer) and a subagent's report handed back (subagent-report) come as a replayed
  *     user message marked isSynthetic with an `origin`; it begins the turn, as the userMessage syntheticMessage() makes;
+ *   - what a subagent tells the conversation while it runs (subagent-message, its SendMessage to the main conversation)
+ *     comes the same way; such a message, or another conversation's, that the program takes up while a turn runs is
+ *     replayed where the model reads it, after the tool results it came with, and goes into that turn, at the time it
+ *     came; a replay seen before (its uuid) is not given again;
  *   - a scheduled prompt that fires (scheduled) comes as a command_lifecycle message with a wakeup_source and no text:
  *     its prompt is the one the CronCreate or ScheduleWakeup call that set it gave, found by what fired;
  *   - a background task that ended (task-notification) comes as a task_notification system message, and the program
@@ -47,6 +51,9 @@
  *     once none runs. Its userMessage, the text noticeText() makes, waits for that. One the program takes up and
  *     answers with nothing (the end of a subagent whose report came as a message) ends with a result of no turns,
  *     which begins no turn here: its userMessage comes on its own, and the page puts it in the next turn.
+ *   - an event from outside the conversation (event: a periodic check-in, an outside event, a channel's message) comes
+ *     as a replayed user message the program marks as a task notification with a subkind or a source, or of kind
+ *     channel; it begins a turn of its own as another conversation's message does.
  * Such a turn begins when the program says it starts (a command_lifecycle, init or status message while no turn runs),
  * not when its first content comes, so that its length is the program's.
  *
@@ -55,7 +62,8 @@
  * a chat page draws for it (noticeLine()), with `onStart` when the program gave it as it started on a message, and
  * `anytime` when the panel shows it before the conversation shows anything; the conversation passes the line on.
  * `permissionMode` is another, the mode the program says it runs in (its init, and a status message after each switch),
- * which the conversation's mode option follows.
+ * which the conversation's mode option follows. `heldMessage` is a third, a message from another session the program
+ * holds for the user's review (heldMessageOf()), which comes with the line Claude Code's panel shows for it.
  *
  * What the program tells the user rather than the model comes as `other` events: the output of a command it ran itself
  * (/model, /rename, /cost), which it sends as a reply of its own making, is a line of kind 'localCommand', and a
@@ -247,6 +255,94 @@ function promptBlockedOf(content, ending, { id = '', at } = {}) {
   return ev;
 }
 
+/* A held message's sender as Claude Code's panel names it: who the program says sent it, and the name the sender gave
+   itself. */
+function heldSender(m) {
+  const name = String(m.from_name || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/^@+/, '').trim().slice(0, 64);
+  const from = String(m.from || '').trim() || 'an unidentified session';
+  return name ? `${from} (calls itself @${name})` : from;
+}
+/* What Claude Code's panel says of why the program holds a message, by its cause; how to deliver without review. */
+const HOW_TO_ACCEPT = 'set "crossSessionInbound" to "accept" in Claude Code\'s user settings file (all your sessions on this computer)';
+const MAY_EXPIRE = `It will be dropped if it waits too long (5 minutes by default).\nTo deliver messages without review, ${HOW_TO_ACCEPT}. Claude may then act on messages before you have read them.\nTo make later messages wait longer instead, set "dialogExpiry" to "10m" or "never" in that file.`;
+const HOLD_CAUSES = Object.freeze({
+  'mode-mismatch': `This session or the sender bypasses permission prompts and the other does not, so Claude hasn't seen it. ${MAY_EXPIRE}`,
+  'no-mode-asserted': `This session bypasses permission prompts and the sender did not state its permission mode, so Claude hasn't seen it. ${MAY_EXPIRE}`,
+  'explicit-setting': `Your "crossSessionInbound" setting is "hold", so Claude hasn't seen it.\nTo deliver messages without review, ${HOW_TO_ACCEPT}. Claude may then act on messages before you have read them.`,
+  'repo-setting': `This project sets "crossSessionInbound" to "hold" in .claude/settings.json or .claude/settings.local.json, so Claude hasn't seen it. A project can be stricter than your own setting.\nTo deliver messages without review, remove that setting there and ${HOW_TO_ACCEPT}. Claude may then act on messages before you have read them.`,
+  'managed-setting': 'Your organization set "crossSessionInbound" to "hold", so Claude hasn\'t seen it. Ask your admin to change that setting.',
+  'invalid-setting': 'Your user settings, this project\'s settings, or --settings has an unrecognized "crossSessionInbound" value, so Claude hasn\'t seen it.\nSet that value to "accept", "hold", or "refuse".',
+});
+const HOLD_OTHER = 'Claude hasn\'t seen it. The "crossSessionInbound" setting controls which messages are held.';
+const DROP_OUTCOMES = Object.freeze({
+  expired: ': it waited too long, or too many messages were held. Ask the sender to send it again', refused: ': this session no longer accepts messages from other sessions',
+  denied: ': you denied it', discarded: ': the session ended', dropped: ': the limits on messages from other sessions stopped it',
+});
+
+/*
+ * A peer_message_hold message of the program's (a message from another session it holds for the user's review, then
+ * released or dropped) as a `heldMessage` event:
+ *   holdId        the handle the answer takes (decide_held_peer_message), the same on each message of one hold
+ *   state         'held', 'released' or 'dropped'
+ *   sender        who sent it, as Claude Code's panel says it (heldSender()); `verifiedPid` the sender's process the
+ *                 system vouches for
+ *   cause         why it is held: mode-mismatch, no-mode-asserted, explicit-setting, repo-setting, managed-setting,
+ *                 invalid-setting, mode-unknown, or none while it only waits for its turn
+ *   canDeliver    whether the user can deliver it now: true only while it is held for a host that shows held messages
+ *                 (set_peer_delivery shows_held_messages), with `preview` { text, isWhole, totalChars }, the sender's
+ *                 words as they are to be shown to the user and given to no model, and `alwaysScope` and
+ *                 `sessionClass`, what an "always deliver" answer would cover
+ *   outcome       for a dropped one, what dropped it
+ * null for a message that is not one.
+ */
+function heldMessageOf(m, at) {
+  if (!m || m.type !== 'system' || m.subtype !== 'peer_message_hold') return null;
+  const state = m.state === 'held' || m.state === 'released' || m.state === 'dropped' ? m.state : '';
+  if (!state) return null;
+  const ev = { type: 'heldMessage', state, sender: heldSender(m), at };
+  if (typeof m.hold_id === 'string' && m.hold_id) ev.holdId = m.hold_id;
+  if (typeof m.message_uuid === 'string' && m.message_uuid) ev.messageId = m.message_uuid;
+  if (typeof m.cause === 'string' && m.cause) ev.cause = m.cause;
+  if (Number.isInteger(m.verified_pid)) ev.verifiedPid = m.verified_pid;
+  if (state === 'dropped' && typeof m.outcome === 'string') ev.outcome = m.outcome;
+  const p = m.preview && typeof m.preview === 'object' ? m.preview : null;
+  ev.canDeliver = state === 'held' && m.can_deliver === true && !!ev.holdId && !!p && typeof p.text === 'string';
+  if (ev.canDeliver) {
+    ev.preview = { text: p.text, isWhole: p.is_whole === true, totalChars: Number.isFinite(p.total_chars) ? p.total_chars : p.text.length };
+    if (typeof m.always_scope === 'string') ev.alwaysScope = m.always_scope;
+    if (typeof m.session_class === 'string') ev.sessionClass = m.session_class;
+  }
+  return ev;
+}
+
+/*
+ * The grey line Claude Code's panel shows for held message `ev` (heldMessageOf()), as an `other` event of kind
+ * 'localCommand': held for review, or why it is held; released to Claude; dropped and why. `shown` keeps the messages
+ * told as held, so that a second notice of one says it is still held and its release is told once. null for one the
+ * panel says nothing of (a hold whose cause it does not know, a release of one it never told).
+ */
+function heldLineOf(ev, shown, at) {
+  if (!ev) return null;
+  const key = ev.messageId || '';
+  let text = '';
+  if (ev.state === 'held') {
+    if (ev.cause === 'mode-unknown') return null;
+    const head = key && shown.has(key) ? `Still holding the message from ${ev.sender}` : `Held a message from ${ev.sender}`;
+    if (key) { shown.add(key); if (shown.size > 100) shown.delete(shown.values().next().value); }
+    text = ev.canDeliver ? `${head} for your review.` : !ev.cause && ev.holdId ? `${head}. It will be delivered when Claude has worked through the messages ahead of it.`
+      : `${head}. ${HOLD_CAUSES[ev.cause] || HOLD_OTHER}`;
+  } else if (ev.state === 'released') {
+    if (key && !shown.delete(key)) return null;
+    text = `Released the held message from ${ev.sender} to Claude.`;
+  } else {
+    if (key) shown.delete(key);
+    text = `Dropped the held message from ${ev.sender} without delivering it${DROP_OUTCOMES[ev.outcome] || ''}.`;
+  }
+  const out = { type: 'other', kind: 'localCommand', title: text.split('\n')[0], text, status: 'done', at };
+  if (ev.holdId || key) out.id = `held:${ev.holdId || key}:${ev.state}:${at}`;
+  return out;
+}
+
 /* The tags of the informational messages Claude Code's panel shows whatever their level, also before the conversation
    shows anything. */
 const SHOWN_TAGS = new Set(['brass_thimble', 'managed_mcp_arrived']);
@@ -309,17 +405,35 @@ function compactSummaryOf(msg) {
 
 /*
  * What a user record that nobody typed is, by what the program wrote on it: 'task-notification' (a background task
- * ended), 'subagent-report' (a subagent handed back its report, a peer message from a task of this conversation),
- * 'peer' (another conversation's message, sent with SendMessage), 'scheduled' (a scheduled prompt fired); '' for any
- * other record.
+ * ended), 'subagent-message' (a subagent of this conversation told it something while it runs: a peer message from a
+ * task that is not a hand-back), 'subagent-report' (a subagent handed back its report, a peer message from a task of
+ * this conversation), 'peer' (another conversation's message, sent with SendMessage), 'scheduled' (a scheduled prompt
+ * fired), 'event' (an event from outside the conversation: a periodic check-in, an outside event, a channel's
+ * message, which the program marks as a task notification with a subkind or a source, or as of kind channel); '' for
+ * any other record.
  */
 function syntheticOrigin(rec) {
   if (!rec || typeof rec !== 'object') return '';
   const o = rec.origin && typeof rec.origin === 'object' ? rec.origin : {};
+  if (o.kind === 'channel' || (o.kind === 'task-notification' && (o.subkind !== undefined || o.source !== undefined))) return 'event';
   if (o.kind === 'task-notification' || rec.turnOrigin === 'task_notification') return 'task-notification';
+  if (o.kind === 'peer' && o.senderTaskId && !o.handback) return 'subagent-message';
   if (o.kind === 'peer' || rec.turnOrigin === 'peer') return o.handback || o.senderTaskId ? 'subagent-report' : 'peer';
   if (rec.turnOrigin === 'scheduled' || rec.wakeupSource || rec.scheduledFireId || rec.scheduledTaskId) return 'scheduled';
   return '';
+}
+
+/*
+ * A queued_command attachment, the record of a message the program took up while a turn ran, as the user record of
+ * that message, as Claude Code's panel shows it: the message's own uuid (source_uuid), which its replay carries while
+ * the conversation runs, the time it came, its prompt as the text and its origin. null for any other record.
+ */
+function queuedUserOf(rec) {
+  const a = rec && rec.type === 'attachment' && rec.attachment && typeof rec.attachment === 'object' ? rec.attachment : null;
+  if (!a || a.type !== 'queued_command' || (typeof a.prompt !== 'string' && !Array.isArray(a.prompt))) return null;
+  const uuid = typeof a.source_uuid === 'string' && a.source_uuid ? a.source_uuid : rec.uuid;
+  return { type: 'user', uuid, timestamp: a.timestamp || rec.timestamp, isSidechain: rec.isSidechain === true, isMeta: a.isMeta === true,
+    origin: a.origin, message: { role: 'user', content: a.prompt }, queued: true };
 }
 
 /* The Claude Code folder of the program's environment. */
@@ -345,17 +459,23 @@ function peerSession(origin, dir) {
  * `synthetic: true` with the `origin`. A peer message carries `from`, the sender's name, and `fromSession`, its session
  * id when Claude Code's folder `dir` still says it (peerSession()); a subagent's report has the report as its text and
  * the subagent's title as `from` (`title(taskId)`, else the program's name for it); a scheduled prompt carries
- * `wakeup`, what set it.
+ * `wakeup`, what set it. A subagent's message has its title as `from` too; it and a report carry `agentId`, the id of
+ * the call that started the subagent (the report names it, else `callOf(taskId)`), the `childId` of its `subagent`
+ * events, where it is known.
  */
-function syntheticMessage(rec, kind, at, { title = () => '', dir = '' } = {}) {
+function syntheticMessage(rec, kind, at, { title = () => '', dir = '', callOf = () => '' } = {}) {
   const o = rec.origin && typeof rec.origin === 'object' ? rec.origin : {};
   const report = kind === 'subagent-report' && typeof o.handbackReportText === 'string' && o.handbackReportText.trim() ? o.handbackReportText : '';
   const ev = { type: 'userMessage', text: report || userText(rec.message ? rec.message.content : undefined), at, synthetic: true, origin: kind };
   if (typeof rec.uuid === 'string' && rec.uuid) ev.messageId = rec.uuid;
   if (kind === 'scheduled') ev.wakeup = String(rec.wakeupSource || (rec.scheduledTaskId || rec.scheduledFireId ? 'cron' : ''));
   const name = typeof o.name === 'string' ? o.name : '';
-  const from = kind === 'subagent-report' ? String(title(String(o.senderTaskId || o.from || '')) || name) : kind === 'peer' ? name : '';
+  const from = kind === 'subagent-report' || kind === 'subagent-message' ? String(title(String(o.senderTaskId || o.from || '')) || name) : kind === 'peer' ? name : '';
   if (from) ev.from = from;
+  if (kind === 'subagent-report' || kind === 'subagent-message') {
+    const call = typeof o.handbackToolUseId === 'string' && o.handbackToolUseId ? o.handbackToolUseId : String(callOf(String(o.senderTaskId || o.from || '')) || '');
+    if (call) ev.agentId = call;
+  }
   if (kind === 'peer') { const s = peerSession(o, dir); if (s) ev.fromSession = s; }
   return ev;
 }
@@ -415,14 +535,23 @@ const DESTINATIONS = Object.freeze({
   session: { where: 'this session', file: '' },
   cliArg: { where: 'startup options', file: '' },
 });
+/* The places a page can keep what allowing a call grants, in the order Claude Code's prompt goes through them with the
+   Left and Right arrows, and what its prompt says of each. */
+const PLACES = Object.freeze(['localSettings', 'userSettings', 'projectSettings', 'session']);
+const PLACE_HINTS = Object.freeze({
+  localSettings: 'Saves to .claude/settings.local.json (gitignored)', userSettings: 'Saves to ~/.claude/settings.json',
+  projectSettings: 'Saves to .claude/settings.json (shared with team)', session: 'Only for this session (not saved)',
+});
 /*
  * The permission updates that allowing a call in the project applies: the program's permission_suggestions, without
- * a switch of permission mode when rules are suggested, as Claude Code's own prompt does.
+ * a switch of permission mode when rules are suggested, as Claude Code's own prompt does. With `at`, one of PLACES,
+ * each update but a switch of mode is kept there instead of where the program suggested.
  */
-function grantOf(suggestions) {
+function grantOf(suggestions, at = '') {
   const list = (Array.isArray(suggestions) ? suggestions : []).filter((s) => s && typeof s === 'object' && typeof s.type === 'string');
   const rules = list.some((s) => (s.type === 'addRules' || s.type === 'replaceRules') && Array.isArray(s.rules) && s.rules.length);
-  return rules ? list.filter((s) => s.type !== 'setMode') : list;
+  const granted = rules ? list.filter((s) => s.type !== 'setMode') : list;
+  return PLACES.includes(at) ? granted.map((s) => (s.type === 'setMode' ? s : { ...s, destination: at })) : granted;
 }
 
 /* A rule as Claude Code's settings write it: Bash(npm test *), or the tool's name alone for the whole tool. */
@@ -438,9 +567,10 @@ const ruleText = (r) => (r && r.toolName ? (r.ruleContent ? `${r.toolName}(${r.r
  *   mode         a permission mode the conversation switches to
  *   destination  the program's name for where it is kept: localSettings, projectSettings, userSettings, session
  *   where, file  that place as the user would say it, and the settings file it is written to ('' when none)
+ * With `at`, one of PLACES, it is kept there instead (grantOf()).
  */
-function allowSessionOf(suggestions) {
-  const granted = grantOf(suggestions);
+function allowSessionOf(suggestions, at = '') {
+  const granted = grantOf(suggestions, at);
   if (!granted.length) return null;
   const rules = [], directories = [];
   let mode = '', destination = '';
@@ -468,14 +598,73 @@ function allowSessionOf(suggestions) {
   return out;
 }
 
-/* The PermissionRequest (src/engines/contract.js) of a can_use_tool request. */
+/*
+ * The PermissionRequest (src/engines/contract.js) of a can_use_tool request. When what allowing the call grants names
+ * rules or folders, `places` says what allowSession would be for each place a page can keep it in instead, in PLACES
+ * order: [{ destination, where, file, hint, label }], `hint` the line Claude Code's prompt shows for that place and
+ * `label` allowSession's label for it. The page gives the one chosen back with its answer (respondPermission()).
+ */
 function permissionOf(req) {
   const out = requestOf(req);
   const allowSession = allowSessionOf(req.permission_suggestions);
   if (allowSession) out.allowSession = allowSession;
+  if (allowSession && (allowSession.rules.length || allowSession.directories.length)) {
+    out.places = PLACES.map((d) => {
+      const a = allowSessionOf(req.permission_suggestions, d);
+      return { destination: d, where: a.where, file: a.file, hint: PLACE_HINTS[d], label: a.label };
+    });
+  }
   return out;
 }
 
+/* What Claude Code's panel calls RemoteTrigger's actions it asks about. */
+const TRIGGER_ACTIONS = Object.freeze({ create: 'Create this cloud scheduled task', update: 'Change this cloud scheduled task', run: 'Run this cloud scheduled task' });
+
+/*
+ * The question Claude Code's panel asks in its new look for a call of `tool` with `input`, in place of "Allow <tool>?":
+ * the words it has for that tool and what the call does; '' for a tool it names by its name.
+ */
+function questionOf(tool, input) {
+  const i = input && typeof input === 'object' ? input : {};
+  const words = (() => {
+    switch (tool) {
+      case 'WebFetch': return 'Allow fetching this URL';
+      case 'WebSearch': return 'Allow this web search';
+      case 'SandboxNetworkAccess': return 'Allow network connection to this host';
+      case 'Agent': return 'Start this agent';
+      case 'CronCreate': return i.recurring === false ? 'Schedule this prompt' : 'Schedule this prompt to repeat';
+      case 'CronDelete': return 'Cancel this schedule';
+      case 'EnterPlanMode': return 'Enter plan mode';
+      case 'EnterWorktree': return i.path ? 'Enter this worktree' : '';
+      case 'ExitWorktree': return i.action === 'keep' ? 'Leave this worktree' : i.action !== 'remove' ? ''
+        : i.discard_changes ? 'Remove this worktree, any work in it, and any branch Claude Code made for it' : 'Remove this worktree and any branch Claude Code made for it';
+      case 'Monitor': return i.mcp ? '' : i.ws ? 'Monitor this WebSocket' : 'Run and monitor this command';
+      case 'RemoteTrigger': return TRIGGER_ACTIONS[i.action] || '';
+      case 'TaskStop': return 'Stop this task';
+      case 'Workflow': return 'Run this workflow';
+      default: return '';
+    }
+  })();
+  return words ? `${words}?` : '';
+}
+
+/* A web search's domain limit (a domain or a list of them) as a list. */
+const domainsOf = (v) => [v].flat().filter((d) => typeof d === 'string' && d.trim()).map((d) => d.trim());
+
+/*
+ * The PermissionRequest of a can_use_tool request, without what allowing the call in the project grants. What Claude
+ * Code's panel shows of a call it asks about, besides the contract's fields:
+ *   question         the question its new look asks in place of "Allow <tool>?" (questionOf()): "Run outside
+ *                    sandbox?" for a command the model asks to run outside the sandbox, "Allow fetching this URL?",
+ *                    "Enter plan mode?" and the like
+ *   questionClassic  the question its older look asks where that one differs (a web search)
+ *   outsideSandbox   a command the model asks to run outside the sandbox (dangerouslyDisableSandbox)
+ *   url              the address WebFetch asks to fetch, which a page shows and does not open
+ *   query, allowedDomains, blockedDomains   what WebSearch asks to search for, and on which sites only or not
+ *   host             the host SandboxNetworkAccess asks to connect to
+ * `detail` is then that address, query or host rather than the call's whole input, and no input at all ({}) is no
+ * detail.
+ */
 function requestOf(req) {
   const tool = String(req.tool_name || '');
   const input = req.input && typeof req.input === 'object' ? req.input : {};
@@ -490,12 +679,32 @@ function requestOf(req) {
     return out;
   }
   if (tool === 'Bash' || tool === 'PowerShell') {
-    return { kind: 'command', tool, summary: String(input.description || summary), command: String(input.command || ''), detail: req.decision_reason || undefined };
+    const out = { kind: 'command', tool, summary: String(input.description || summary), command: String(input.command || ''), detail: req.decision_reason || undefined };
+    /* A command the model asks to run outside the sandbox, which Claude Code's panel asks about in words of its own,
+       unless the session runs no command in the sandbox (no_sandbox). */
+    if (input.dangerouslyDisableSandbox === true && req.no_sandbox !== true) Object.assign(out, { outsideSandbox: true, question: 'Run outside sandbox?' });
+    return out;
   }
   if ((tool === 'Read' || tool === 'Glob' || tool === 'Grep') && req.blocked_path) {
     return { kind: 'read-outside', tool, summary, path: String(req.blocked_path), detail: req.decision_reason || undefined };
   }
-  return { kind: 'other', tool, summary, detail: JSON.stringify(input) };
+  const out = { kind: 'other', tool, summary };
+  const asked = questionOf(tool, input);
+  if (asked) out.question = asked;
+  if (tool === 'WebFetch' && typeof input.url === 'string' && input.url) Object.assign(out, { url: input.url, detail: input.url });
+  else if (tool === 'WebSearch' && typeof input.query === 'string') {
+    const allowed = domainsOf(input.allowed_domains), blocked = domainsOf(input.blocked_domains);
+    const limits = [allowed.length ? `Only on ${allowed.join(', ')}` : '', blocked.length ? `Not on ${blocked.join(', ')}` : ''].filter(Boolean).join(' · ');
+    Object.assign(out, { query: input.query, questionClassic: 'Allow searching for this query?', detail: limits ? `${input.query}\n${limits}` : input.query });
+    if (allowed.length) out.allowedDomains = allowed;
+    if (blocked.length) out.blockedDomains = blocked;
+  } else if (tool === 'SandboxNetworkAccess' && typeof input.host === 'string' && input.host) Object.assign(out, { host: input.host, detail: input.host });
+  else if (tool === 'EnterPlanMode') out.summary = 'Enter plan mode';
+  else {
+    const detail = JSON.stringify(input);
+    if (detail !== '{}') out.detail = detail;
+  }
+  return out;
 }
 
 /*
@@ -551,6 +760,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   let notices = [];
   /* Tasks by id, from task_started: { title, type }, for the notice of their end and the report of a subagent. */
   const tasks = new Map();
+  /* The call that started each task, by the task's id (a subagent's id is its task's), for what a subagent says. */
+  const taskCalls = new Map();
+  /* The uuids of the replayed messages nobody typed that were given, so that one replayed twice is given once. */
+  const heard = new Set();
   /* The prompts the conversation scheduled, latest last: { kind 'cron' | 'wake', prompt, label }. */
   const prompts = [];
   /* The compaction that ended last, until the message after its compact_boundary has come: that message carries its
@@ -559,6 +772,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   const streamed = new Set();
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
+  /* The held messages from other sessions told as held (heldLineOf()). */
+  const heldShown = new Set();
   const subagents = new Map();
   /* The subagents that ended, by their call's id, oldest first: { title, status }, `status` that of their end event. */
   const ended = new Map();
@@ -748,6 +963,12 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
          turn, at the turn's end): one notice of it is shown, this one, unless the one made from its task_notification
          was sent already. */
       const origin = msg.origin && typeof msg.origin === 'object' ? msg.origin : {};
+      /* An event from outside the conversation (syntheticOrigin()) begins a turn of its own, as no task's end. */
+      if (syntheticOrigin(msg) === 'event') {
+        begin(out, at, true, 'event');
+        out.push({ type: 'userMessage', text, at, synthetic: true, origin: 'event', ...(msg.uuid ? { messageId: msg.uuid } : {}) });
+        return;
+      }
       if (origin.kind === 'task-notification' || /^\s*<task-notification>/.test(text)) {
         const taskId = (/<task-id>([^<]+)<\/task-id>/.exec(text) || [])[1] || '';
         const run = typeof origin.runId === 'string' ? origin.runId : '';
@@ -758,10 +979,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         out.push({ type: 'userMessage', text, at, synthetic: true, origin: 'task-notification', ...(msg.uuid ? { messageId: msg.uuid } : {}) });
         return;
       }
-      /* Another conversation's message or a subagent's report: it begins a turn of its own when none runs. */
-      const kind = msg.isSynthetic ? syntheticOrigin(msg) : '';
+      /* Another conversation's message, a subagent's or a subagent's report: it begins a turn of its own when none runs,
+         and goes into the one that runs otherwise. */
+      const kind = msg.isSynthetic || origin.kind === 'peer' ? syntheticOrigin(msg) : '';
+      if (kind && typeof msg.uuid === 'string' && msg.uuid && heard.has(msg.uuid)) return;
+      if (kind && typeof msg.uuid === 'string' && msg.uuid) { heard.add(msg.uuid); if (heard.size > 500) heard.delete(heard.values().next().value); }
       if (kind) {
-        const ev = syntheticMessage(msg, kind, at, { title: (id) => (tasks.get(id) || {}).title || '', dir: claudeDir() });
+        const ev = syntheticMessage(msg, kind, at, { title: (id) => (tasks.get(id) || {}).title || '', dir: claudeDir(), callOf: (id) => taskCalls.get(id) || '' });
         const sent = Date.parse(msg.timestamp || '');
         if (!turn && sent > 0 && (!opening || sent < opening)) opening = sent;
         begin(out, at, true, kind);
@@ -933,12 +1157,20 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const was = tasks.get(msg.task_id) || {};
         tasks.set(msg.task_id, { title: String(msg.description || was.title || ''), type: String(msg.task_type || was.type || ''), background: msg.is_backgrounded === true || !!was.background });
         if (tasks.size > 200) tasks.delete(tasks.keys().next().value);
+        if (typeof msg.tool_use_id === 'string' && msg.tool_use_id) { taskCalls.set(msg.task_id, msg.tool_use_id); if (taskCalls.size > 200) taskCalls.delete(taskCalls.keys().next().value); }
       }
       if (s === 'task_updated' && typeof msg.task_id === 'string' && msg.patch && msg.patch.is_backgrounded === true && tasks.has(msg.task_id)) tasks.get(msg.task_id).background = true;
       if (s === 'task_notification' && typeof msg.task_id === 'string') noteEnd(msg, at);
       /* A subagent that handed back its report: the report, not the note that it came as a message, is its summary. */
       const report = s === 'task_notification' && msg.handback_report && typeof msg.handback_report.text === 'string' ? msg.handback_report.text : '';
       take(work.system(msg), out, report);
+    } else if (s === 'peer_message_hold') {
+      /* A message from another session the program holds for the user's review: an event for its card, and the line
+         Claude Code's panel shows. */
+      const ev = heldMessageOf(msg, at);
+      const line = heldLineOf(ev, heldShown, at);
+      if (ev) out.push(ev);
+      if (line) out.push(line);
     } else if (s === 'commands_changed' && Array.isArray(msg.commands)) {
       out.push({ type: 'commands', commands: commandsOf(msg.commands) });
     } else if (s === 'status' && msg.status === 'compacting') {
@@ -979,6 +1211,12 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const out = [];
       if (!msg || typeof msg !== 'object') return out;
       const at = timeOf(msg, now);
+      /* The next message the program expects the user to type (prompt suggestions, conversation.js): no turn's, and not
+         the message a compaction that ended waits for. '' takes back the one given before. */
+      if (msg.type === 'prompt_suggestion') {
+        out.push({ type: 'promptSuggestion', suggestion: typeof msg.suggestion === 'string' ? msg.suggestion : '', at });
+        return out;
+      }
       /* A compaction that ended goes with the message after it: its summary, which shows nowhere else, or anything
          else, which it goes before without one. */
       if (compacted) {
@@ -1031,6 +1269,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       notePending(out);
       return out;
     },
+    /* The background work that was still running when the program last exited, which ended with it (background.js
+       stopped()): [{ id, type, description, command }]. */
+    stoppedWork: () => work.stopped(),
     /* What the conversation waits for now, as a `pending` event, taken as sent. */
     pendingNow() {
       const items = work.pending();
@@ -1050,5 +1291,6 @@ function commandsOf(list) {
     });
 }
 
-module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, noticeText, peerSession,
-  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf };
+module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
+  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
+  PLACES, PLACE_HINTS };

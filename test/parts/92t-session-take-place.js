@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A conversation that goes on in a copy in its place, as after a rewind that makes one (src/session-list.js takePlace,
+ * A conversation that goes on in a copy in its place, as after a rewind that makes one (src/session-list.js takePlaceFor,
  * src/session-store.js takePlace): the copy takes its group and its pin, which it leaves, as Claude Code's panel puts
  * the copy in the original's group, and its title colour, in the record of every project whose list in an open window
  * shows it. Archiving the original afterwards leaves the copy where it is.
@@ -57,7 +57,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const rec = (l, id) => S.createStore({ dir: path.join(shared, 'session-list'), key: l.project().key }).record('claude-code', id);
   const place = (r) => [r.group, r.pinned, r.color];
 
-  L.takePlace('claude-code', 'orig', 'copy');
+  eq(la.takePlaceFor('claude-code', 'orig', 'copy'), true);
   eq([place(rec(la, 'copy')), place(rec(la, 'orig')), place(rec(la, 'other'))], [[group, true, 'purple'], [null, false, 'purple'], [group, false, null]],
     'the copy takes the original\'s group, pin and title colour; the original leaves its group and pin and keeps its colour; the rest of the group stays');
   eq([place(rec(lb, 'copy')), place(rec(lb, 'orig'))], [[groupB, false, null], [null, false, null]], 'so does the record of another window\'s project whose list shows the original');
@@ -65,8 +65,8 @@ module.exports = async ({ eq, tmp, root }) => {
   sa.flush();
   eq([place(rec(la, 'copy')), rec(la, 'orig').archived], [[group, true, 'purple'], true], 'archiving the original afterwards leaves the copy in its place');
 
-  L.takePlace('claude-code', 'copy', 'copy');
-  L.takePlace('claude-code', 'nowhere', 'other');
+  eq(la.takePlaceFor('claude-code', 'copy', 'copy'), false, 'nor in its own place');
+  la.takePlaceFor('claude-code', 'nowhere', 'other');
   eq([place(rec(la, 'copy')), place(rec(la, 'other'))], [[group, true, 'purple'], [group, false, null]], 'a conversation with no record of its own, or itself, changes nothing');
 
   ta.control.state.trusted = false;
@@ -75,9 +75,4 @@ module.exports = async ({ eq, tmp, root }) => {
   ta.control.state.trusted = true;
   lb.dispose();
   la.dispose();
-  const later = S.createStore({ dir: path.join(shared, 'session-list'), key: la.project().key });
-  later.color([['claude-code', 'other']], 'red');
-  later.flush();
-  L.takePlace('claude-code', 'other', 'copy');
-  eq(S.createStore({ dir: path.join(shared, 'session-list'), key: la.project().key }).record('claude-code', 'copy').color, 'purple', 'a session list that has closed takes nothing');
 };

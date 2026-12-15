@@ -41,13 +41,17 @@
  * with its group, any other with the processes under it: SIGTERM, then SIGKILL to what is still there GRACE_MS later. A
  * worker gets SIGTERM, its group when it leads one, as Claude Code Plus stops one. This process, its ancestors and its
  * process group are never signalled. It counts as stopped once the process is gone, read again for up to STOP_WAIT_MS.
+ *
+ * Off Linux only workers are listed (left-running.js namedSnapshot()). On macOS one is stopped the same way, its start
+ * time, parent and process group read with ps (stopWorkerByPs()); on Windows nothing tells its process from a later one
+ * given the same pid before the signal is sent, so, as in Claude Code Plus, it is not stopped from here.
  */
 const childProcess = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { cleanEnv, extensionPrograms } = require('./launch');
-const { startOf, sameStart } = require('./processes');
-const { statNow } = require('./left-running');
+const { startOf, sameStart, parentOf } = require('./processes');
+const { statNow, startsMatch } = require('./left-running');
 const { claudeRecordElsewhere } = require('./machine');
 
 const STOP_WAIT_MS = 5000;
@@ -229,6 +233,49 @@ async function stopSession({ jobId, home, env = process.env, programs = extensio
 
 const GRACE_MS = 3000;
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NOT_TOLD = 'Its process cannot be told from a later one with the same pid, so it is not stopped.';
+const WINDOWS_WORKER = 'On Windows its process cannot be told from a later one with the same pid, so it is not stopped from here; it ends when its work does.';
+
+/* The process group of `pid` from ps, or 0. */
+function groupOf(pid, { exec } = {}) {
+  try {
+    const run = exec || ((args) => childProcess.execFileSync('ps', args, { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, LC_ALL: 'C' } }));
+    return Number(String(run(['-o', 'pgid=', '-p', String(pid)])).trim()) || 0;
+  } catch (_) { return 0; }
+}
+const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
+
+/*
+ * Stops a `claude -p` worker where there is no /proc (macOS): its session record, read again, must still give the
+ * worker's session id, and the start time ps gives for its pid must be the record's procStart (left-running.js
+ * startsMatch()). It gets SIGTERM, its group when it leads one other than this process's. `start`, `parent`, `group`
+ * and `alive` replace the readings with ps for the checks.
+ */
+async function stopWorkerByPs(w, { kill, self, platform, start = (pid) => startOf(pid, { platform }), parent = (pid) => parentOf(pid, { platform }),
+  group = (pid) => groupOf(pid), alive = pidAlive, waitMs = STOP_WAIT_MS, graceMs = GRACE_MS, pollMs = POLL_MS, wait = sleep } = {}) {
+  const pid = Number(w.pid) || 0;
+  if (!(pid > 1)) return { ok: false, said: 'This is not a process that can be stopped.' };
+  let rec = null;
+  try { rec = JSON.parse(fs.readFileSync(path.join(String(w.home || ''), 'sessions', `${pid}.json`), 'utf8')); } catch (_) { rec = null; }
+  if (rec && claudeRecordElsewhere(rec.pidDomain, { platform })) {
+    return { ok: false, said: 'Its session record now names a process of another machine that shares this home folder, so it is not stopped.' };
+  }
+  if (!rec || !SESSION.test(String(rec.sessionId || '')) || String(rec.sessionId).toLowerCase() !== String(w.sessionId || '').toLowerCase() || !alive(pid)) return { ok: false, said: ENDED };
+  if (!rec.procStart) return { ok: false, said: NOT_TOLD };
+  const same = startsMatch(String(start(pid) || ''), rec.procStart, platform);
+  if (same === false) return { ok: false, said: ENDED };
+  if (same !== true) return { ok: false, said: NOT_TOLD };
+  const mine = new Set([self]);
+  for (let p = parent(self), hops = 0; p > 1 && hops < 64 && !mine.has(p); hops++) { mine.add(p); p = parent(p); }
+  if (mine.has(pid)) return { ok: false, said: 'That is this extension\'s own process; it is not stopped.' };
+  const leads = group(pid) === pid && group(self) !== pid;
+  try { kill(leads ? -pid : pid, 'SIGTERM'); } catch (_) {
+    if (!leads) return alive(pid) ? { ok: false, said: 'It could not be sent a signal.' } : { ok: true, said: '' };
+    try { kill(pid, 'SIGTERM'); } catch (_e) { return alive(pid) ? { ok: false, said: 'It could not be sent a signal.' } : { ok: true, said: '' }; }
+  }
+  for (let waited = 0; alive(pid) && waited < graceMs + waitMs; waited += pollMs) await wait(pollMs);
+  return alive(pid) ? { ok: false, said: 'It was sent SIGTERM and still runs.' } : { ok: true, said: '' };
+}
 
 /* The pids under `pid` in `proc`, at most MAX_UNDER of them. */
 const MAX_UNDER = 2000;
@@ -253,10 +300,14 @@ function under(pid, proc) {
  * the checks. Promise of { ok, said }.
  */
 async function stopProcess(what, { proc = '/proc', kill = (pid, sig) => process.kill(pid, sig), self = process.pid, platform = process.platform,
-  waitMs = STOP_WAIT_MS, graceMs = GRACE_MS, pollMs = POLL_MS, wait = sleep } = {}) {
+  waitMs = STOP_WAIT_MS, graceMs = GRACE_MS, pollMs = POLL_MS, wait = sleep, ps = {} } = {}) {
   const w = what && typeof what === 'object' ? what : {};
   const pid = Number(w.pid) || 0;
-  if (platform !== 'linux') return { ok: false, said: 'This cannot be stopped from here.' };
+  if (platform !== 'linux') {
+    if (w.kind === 'worker' && platform === 'win32') return { ok: false, said: WINDOWS_WORKER };
+    if (w.kind === 'worker') return stopWorkerByPs(w, { kill, self, platform, waitMs, graceMs, pollMs, wait, ...ps });
+    return { ok: false, said: 'This cannot be stopped from here.' };
+  }
   if (!(pid > 1)) return { ok: false, said: 'This is not a process that can be stopped.' };
   const same = () => { const st = statNow(pid, proc); return !!st && st.state !== 'Z' && String(st.start) === String(w.start); };
   if (!same()) return { ok: false, said: ENDED };
@@ -277,7 +328,7 @@ async function stopProcess(what, { proc = '/proc', kill = (pid, sig) => process.
     }
     if (!rec || !SESSION.test(String(rec.sessionId || '')) || String(rec.sessionId).toLowerCase() !== String(w.sessionId || '').toLowerCase()) return { ok: false, said: ENDED };
     if (!rec.procStart || String(rec.procStart) !== String(st.start)) {
-      return { ok: false, said: rec.procStart ? ENDED : 'Its process cannot be told from a later one with the same pid, so it is not stopped.' };
+      return { ok: false, said: rec.procStart ? ENDED : NOT_TOLD };
     }
     targets = leads ? [-pid] : [pid];
   } else if (w.kind === 'detached') {
@@ -323,4 +374,5 @@ async function stopWork(id, deps = {}) {
   return { ok: false, said: 'This cannot be stopped from here.' };
 }
 
-module.exports = { stopWork, stopTask, stopSession, stopProcess, sessionProgram, jobOnOtherMachine, jobRecord, isNative, runFile, STOP_WAIT_MS, RUN_MS, GRACE_MS };
+module.exports = { stopWork, stopTask, stopSession, stopProcess, stopWorkerByPs, sessionProgram, jobOnOtherMachine, jobRecord, isNative, runFile, STOP_WAIT_MS, RUN_MS,
+  GRACE_MS };

@@ -626,6 +626,15 @@ function start(context, log, opts = {}) {
       if (!id || typeof sessionId !== 'string' || !sessionId || closing || !views || !views.sessionList || typeof views.sessionList.addToGroupFrom !== 'function') return 'gone';
       try { return await views.sessionList.addToGroupFrom(id, sessionId); } catch (e) { say(`add to group: ${(e && e.message) || e}`); return 'failed'; }
     },
+    /* For Agent Tower's own chat pages: conversation `toId` of `sourceId` goes on in the place of `fromId`, as a rewind
+       that makes a copy has it, and takes its group, pin and title colour in the session list (session-list.js
+       takePlaceFor). Resolves to whether the list took it; never rejects. */
+    async takePlace(arg) {
+      const text = (k) => (arg && typeof arg[k] === 'string' ? arg[k].trim() : '');
+      const sourceId = local(text('sourceId')), fromId = text('fromId'), toId = text('toId');
+      if (!sourceId || !fromId || !toId || closing || !views || !views.sessionList || typeof views.sessionList.takePlaceFor !== 'function') return false;
+      try { return views.sessionList.takePlaceFor(sourceId, fromId, toId) === true; } catch (e) { say(`take place: ${(e && e.message) || e}`); return false; }
+    },
     /* For Agent Tower's own chat pages too: their history list. snapshot() gives the rows of this window's session list
        (src/session-history.js), or null without the views; onDidChange fires when they may differ; open(key, where) does
        what the row menu's Open in Sidebar or Open in Tab does, and archive(key) what its Archive does. Neither rejects. */

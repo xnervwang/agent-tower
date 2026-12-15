@@ -1,0 +1,63 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Claude Code conversation's slash menu laid out as the command menu of Claude Code's panel in its new look: the
+ * page's commands that are actions of that panel by their names without a slash, under its sections (Context, Session,
+ * Model, Customize, Settings, Support), searched with the slash commands, and a line that says when nothing matches.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const C = require('../../media/composer.js');
+
+const PAGE_JS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const how = { agentName: 'Claude Code' };
+const AGENT = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context' },
+  { name: 'config', description: 'Set a setting by key' }, { name: 'update-config', description: 'Change settings: hooks, permissions' },
+  { name: 'hooks', description: 'Manage hook configurations' }, { name: 'status', description: 'Show Claude Code status' }];
+const PAGE = [{ name: 'new', description: 'Start a new Claude Code conversation' }, { name: 'history', description: 'Open another conversation of this folder' },
+  { name: 'fork', description: 'Continue this session in a copy of it' }, { name: 'archive', description: 'Archive this conversation' },
+  { name: 'hooks', description: 'View and edit hooks', over: true }, { name: 'status', description: 'Show version, account, model', over: true },
+  { name: 'extension-settings', description: "Open Agent Tower's settings" }, { name: 'docs', description: "Open Agent Tower's help" },
+  { name: 'export', description: 'Save this conversation as Markdown', over: true }, { name: 'model', description: 'Choose the model', section: 'Model', trail: 'Opus 5.5' },
+  { name: 'thinking', label: 'Thinking', toggle: true, section: 'Model', description: 'Think before replying' },
+  { name: 'attach', description: 'Attach files or images' }, { name: 'focus', label: 'Focus view', toggle: false, description: 'Show only your messages' }];
+const shown = (q) => C.slashItems(AGENT, PAGE, q, how).map((c) => `${c.section}:${c.action ? c.label : `/${c.name}`}`);
+
+test("with no words the panel's actions come under its sections, then the slash commands by name; New and Resume session wait for words", () => {
+  assert.deepEqual(shown(''), ['Context:Attach file', 'Session:Export session', 'Model:Switch model', 'Model:Thinking', 'Customize:Hooks',
+    'Settings:Extension settings', 'Settings:Focus view', 'Slash Commands:/archive', 'Slash Commands:/compact', 'Slash Commands:/config',
+    'Slash Commands:/fork', 'Slash Commands:/update-config', 'Support:Status', 'Support:View help docs']);
+  assert.deepEqual(shown('new'), ['Session:New session']);
+  assert.deepEqual(shown('resume'), ['Session:Resume session']);
+});
+
+test('the words find the actions by their names and descriptions with the slash commands, each section where its best match is', () => {
+  assert.deepEqual(shown('conf'), ['Slash Commands:/config', 'Slash Commands:/update-config', 'Settings:Extension settings', 'Customize:Hooks'],
+    'as Claude Code\'s panel lists /conf');
+  assert.deepEqual(shown('cmpct'), [], 'nothing near enough: the menu says so');
+  const items = C.slashItems(AGENT, PAGE, 'general', how);
+  assert.deepEqual(items.map((c) => [c.label, c.action, c.page]), [['Extension settings', 'general-config', true]], 'by its other name, General config');
+  const exp = C.slashItems(AGENT, PAGE, 'export', how)[0];
+  assert.deepEqual([exp.label, exp.note, exp.panel, exp.name], ['Export session', 'Copy or save as text', true, 'export'], 'the words beside it, and the page command it runs');
+});
+
+test("the page draws the panel's rows: section names with a line between, no icons, the model at the right, and No matching commands", () => {
+  assert.match(PAGE_JS, /if \(it\.panel\) \{ rows\.push\(\.\.\.panelRow\(it, i\)\); return; \}/);
+  assert.match(PAGE_JS, /if \(!prev \|\| prev\.section !== it\.section\) out\.push\(el\('div', `model-group-label panel-section\$\{prev \? ' after' : ''\}`, it\.section\)\);/);
+  assert.match(PAGE_JS, /row\.append\(matchName\('', it\.label, q\), it\.trail \? el\('span', 'menu-trail', it\.trail\) : matchDesc\(it\.label, it\.note \|\| '', q\)\);/);
+  assert.match(PAGE_JS, /if \(!items\.length && !NEW_LOOK\) \{ closeMenu\(\); return; \}/);
+  assert.match(PAGE_JS, /if \(!rows\.length && menu\.kind === 'slash' && NEW_LOOK\) rows\.push\(el\('div', 'menu-empty', menu\.token\.query \? 'No matching commands' : 'No slash commands available'\)\);/);
+  assert.match(PAGE_JS, /if \(model\) model\.trail = \(modelSel\.textContent \|\| ''\)\.trim\(\);/);
+  assert.match(PAGE_JS, /if \(focus\) Object\.assign\(focus, \{ toggle: !!view\.focus, label: 'Focus view' \}\);/);
+});
+
+test("OpenCode and Codex conversations keep their own menus", () => {
+  const oc = C.slashItems(AGENT, PAGE, '', { agentName: 'OpenCode' });
+  assert.ok(oc.every((c) => !c.panel), 'no panel layout');
+  assert.ok(C.slashItems(AGENT, PAGE, '', { agentName: 'Codex' }).every((c) => !c.panel));
+});

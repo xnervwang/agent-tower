@@ -149,7 +149,7 @@ function pageTime(text, near) {
 }
 
 const need = (name) => require(DEPS ? path.join(DEPS, 'node_modules', name) : name);
-const { open, until, sleep, frameWith, pickModel, helpers, focusDiffGroup, CHAT } = require('./lib/window');
+const { open, until, sleep, frameWith, pickModel, helpers, focusDiffGroup, fitZoom, CHAT } = require('./lib/window');
 const restricted = require('./lib/restricted');
 const stewarding = require('./lib/steward');
 const titleOrder = require('./lib/title-order');
@@ -192,7 +192,9 @@ function awsHome(home, { profile, region }) {
    given stands on Windows for the profile folders too, which Node's os.homedir() and the AppData lookups read there. */
 function cleanEnv(home, extra) {
   const env = { ...process.env };
-  for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_)/.test(k) || k === 'LD_LIBRARY_PATH') delete env[k];
+  /* AGENT_WORK_PLAN_HOME and the like would point the window's work plan folders, its supervisors among them, at the
+     ones of the shell this runs in, as test/vscode/run.js keeps them out too. */
+  for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_|AGENT_WORK_PLAN_)/.test(k) || k === 'LD_LIBRARY_PATH') delete env[k];
   /* With a home of its own the window keeps Claude Code's folder in it too. */
   if (home) delete env.CLAUDE_CONFIG_DIR;
   const homes = !home ? {} : process.platform === 'win32'
@@ -216,6 +218,9 @@ function cliOf(exe) {
   };
 }
 
+/* The zoom level of this run's windows on macOS (lib/window.js fitZoom), from the first window's size. */
+const ZOOM = { level: 0 };
+
 function writeSettings(user, extra) {
   fs.mkdirSync(path.join(user, 'User'), { recursive: true });
   fs.writeFileSync(path.join(user, 'User', 'settings.json'), JSON.stringify({
@@ -227,9 +232,7 @@ function writeSettings(user, extra) {
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
     'window.menuStyle': 'custom',
-    /* macOS runners give VS Code a 1024 by 677 window, where the chat page drops its outline column. Two steps of zoom
-       out give the page about the 1440 by 900 it has on Linux. */
-    ...(process.platform === 'darwin' && process.env.CI === 'true' ? { 'window.zoomLevel': -2 } : {}),
+    ...(ZOOM.level ? { 'window.zoomLevel': ZOOM.level } : {}),
     ...extra,
   }, null, 2));
 }
@@ -407,6 +410,19 @@ async function main() {
     return { ...two, ext: ext2 };
   };
   const { setting, exec, viaUi } = helpers(call);
+  /* A macOS runner gives VS Code a smaller window than the 1440 by 900 the steps are written for, 1024 by 677, where the
+     chat page drops its outline column, and a Mac's own screen may give it another size: there the window is zoomed out
+     to the level that brings it nearest to that size, measured on the window itself, and the windows opened after it
+     take the same level. A window of that size keeps its zoom. */
+  if (process.platform === 'darwin') {
+    const at = await page.evaluate(() => [window.innerWidth, window.innerHeight]).catch(() => null);
+    ZOOM.level = at ? fitZoom(at[0], at[1]) : 0;
+    if (ZOOM.level) {
+      console.log(`  note  the window is ${at[0]} by ${at[1]}; it is zoomed to level ${ZOOM.level}`);
+      await setting('window.zoomLevel', ZOOM.level);
+      await until(async () => ((await page.evaluate(() => window.innerWidth).catch(() => 0)) > at[0] ? true : null), 15000);
+    }
+  }
   /* Clears VS Code's notice that its Agent Host did not start. On Linux with a glibc older than 2.28 the Agent Host's
      native module cannot load, and from VS Code 1.150 the notice comes after every start and reload, over the right end
      of the chat. VS Code has no setting that keeps the Agent Host from starting. notifications.clearAll would also
@@ -744,8 +760,15 @@ async function main() {
       check(dimmed.empty && dimmed.opacity < 1 && !!lit && lit.opacity === 1 && !!dimAgain && dimAgain.opacity < 1,
         'the send button starts dimmed, lights up once something is typed and dims again when the box is emptied', { dimmed, lit, dimAgain });
       const hostPid = await ext('return process.pid;');
-      const ownEntry = path.join(plansDir, 'windows', `${hostPid}.json`);
-      const paged = await until(() => { try { const e = JSON.parse(fs.readFileSync(ownEntry, 'utf8')); return typeof e.pageAt === 'number' && Date.now() - e.pageAt < 60000 ? e.pageAt : null; } catch (_) { return null; } }, 40000);
+      /* The entry is <pid>-<machine>.json, the machine named for the extension host's pid domain. */
+      const ownEntry = path.join(plansDir, 'windows');
+      const paged = await until(() => {
+        try {
+          const name = fs.readdirSync(ownEntry).find((n) => n.startsWith(`${hostPid}-`) && n.endsWith('.json'));
+          const e = name ? JSON.parse(fs.readFileSync(path.join(ownEntry, name), 'utf8')) : null;
+          return e && typeof e.pageAt === 'number' && Date.now() - e.pageAt < 60000 ? e.pageAt : null;
+        } catch (_) { return null; }
+      }, 40000);
       check(!!paged, 'with a chat page open, the window entry for Agent Tower gets a pageAt less than a minute old', { ownEntry, paged });
     }
     await shot('02-new-conversation', { features: ['new conversation', 'chat editor tab', 'send button dimmed while empty'],
@@ -2554,7 +2577,7 @@ async function main() {
             check(!!order && order.barBottom <= order.menuTop && order.boxTop - order.menuBottom >= 0 && order.boxTop - order.menuBottom <= 12,
               'the / list sits right above the input box, and the plan bar above the list', order);
             await shot('09-slash-menu', { features: ['slash command list'],
-              expect: 'Right above the message box, which holds "/", a list of commands such as /init, /review, /compact, each with a short description; the first is highlighted. The plan bar is above the list, not between the list and the box.',
+              expect: 'Right above the message box, which holds "/", a list of commands such as /init, /review, /compact, each with a short description; no row is highlighted before words are typed after the slash, as in the Claude Code panel. The plan bar is above the list, not between the list and the box.',
               part: '#workbench\\.parts\\.editor' });
             await chat.type('#input', 'comp');
             const narrowed = await until(async () => { const l = await menuItems(); return l[0] === '/compact' ? l : null; }, 5000);

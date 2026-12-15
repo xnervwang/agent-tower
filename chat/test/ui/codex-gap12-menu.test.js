@@ -131,7 +131,7 @@ test('an answer without the models is asked again after 1s, 2s and 4s, loading m
 test('both pages draw Retry only after those asks, and Retry asks the four again', () => {
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /const retries = modelRetries\(\{ ask: \(\) => api\.postMessage\(\{ type: 'reloadModels' \}\), win: window \}\);/, 'the conversation\'s page asks the host again');
-  assert.match(own, /if \(Array\.isArray\(m\.models\) && m\.models\.length\) \{ retries\.listed\(\); modelsState = 'ready'; \} else modelsState = retries\.failed\(\);/);
+  assert.match(own, /if \(m\.error\) modelsState = retries\.failed\(\); else \{ retries\.listed\(\); modelsState = 'ready'; \}/);
   assert.match(own, /modelsState = 'loading';\n\s+modelPillState\(\$\('model'\), 'loading'\);\n\s+retries\.again\(\);/, 'its Retry');
   const home = read('media', 'codex-home.js');
   assert.match(home, /const homeRetries = CH\.modelRetries\(\{ ask: \(\) => api\.postMessage\(\{ type: 'homeRetryModels' \}\), win: window \}\);/, 'the home page has the host tell it again');

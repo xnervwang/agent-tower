@@ -1223,6 +1223,21 @@ function changeOf(name, input) {
 
 const sameRows = (a, b) => !!a && !!b && JSON.stringify(a.rows) === JSON.stringify(b.rows);
 
+/* The change an edit's result gives, numbered as in the file (Claude Code's `display.patch`), or null. */
+function changeOfPatch(display) {
+  const p = display && typeof display === 'object' ? display.patch : null;
+  if (!p || typeof p !== 'object' || !Array.isArray(p.rows)) return null;
+  const num = (v) => (Number.isInteger(v) && v > 0 ? v : undefined);
+  const rows = p.rows.filter((r) => r && [' ', '-', '+', '@'].includes(r.k) && typeof r.t === 'string')
+    .map((r) => (r.k === '@' ? { k: '@', t: '' } : { k: r.k, t: r.t, ...(num(r.o) ? { o: r.o } : {}), ...(num(r.n) ? { n: r.n } : {}) }));
+  if (!rows.some((r) => r.k !== '@')) return null;
+  const view = changeView('edit', p.path, rows);
+  if (Number.isInteger(p.added) && p.added >= 0) view.added = p.added;
+  if (Number.isInteger(p.removed) && p.removed >= 0) view.removed = p.removed;
+  if (Number.isInteger(p.more) && p.more > 0) view.more += p.more;
+  return view;
+}
+
 /* A permission request's whole before and after texts, with line numbers and the unchanged runs folded. */
 function changeOfTexts(path, before, after) {
   const b = typeof before === 'string' ? before : '';
@@ -1448,6 +1463,7 @@ function queuedIndex(queued, text) {
   return queued.findIndex((q) => { const o = own(q); return !!o && t.startsWith(o) && /^\r?\n/.test(t.slice(o.length)); });
 }
 
+const OTHER_LEVELS = ['notice', 'warning', 'error'];
 function onOther(s, ev, at) {
   const otherKind = String(ev.kind || '');
   /* Codex's own page leaves hook runs out of the conversation: they are the turn's (turnEnd.hookRuns), shown as a
@@ -1468,6 +1484,8 @@ function onOther(s, ev, at) {
   const state = OTHER_STATES[ev.status] || 'done';
   const text = typeof ev.text === 'string' ? clip(ev.text) : '';
   const patch = { otherKind, title, text, detail: ev.detail === undefined || ev.detail === null ? '' : inputText(ev.detail), state, doneAt: state === 'running' ? null : at };
+  /* How much a line the program gave the user weighs (Claude Code's informational lines, `level`). */
+  if (OTHER_LEVELS.includes(ev.level)) patch.level = ev.level;
   if (otherKind === TURN_DIFF && text) {
     const p = patchOps(text);
     if (p.rows.length) patch.change = changeView('patch', p.path, p.rows);
@@ -1680,6 +1698,9 @@ function reduce(s, ev, now) {
         state: ev.isError || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,
       };
+      /* The lines the edit changed, numbered as in the file, once its result gives them. */
+      const numbered = patch.state !== 'error' ? changeOfPatch(ev.display) : null;
+      if (numbered) patch.change = numbered;
       /* What the user's answer did to the call, when the engine says (Claude Code's `outcome`), and the words they gave. */
       if (TOOL_OUTCOMES.includes(ev.outcome)) {
         patch.outcome = ev.outcome;
@@ -1888,6 +1909,15 @@ function reduce(s, ev, now) {
       if (win && s.model && (!s.model.contextWindow || s.model.windowFromUsage || reportedFirst(s)) && win !== s.model.contextWindow
         && (!s.turn || !s.turn.modelId || s.turn.modelId === s.model.id)) s = { ...s, model: { ...s.model, contextWindow: win, windowFromUsage: true } };
       if (cost != null) s = { ...s, costUsd: s.costUsd + cost, costKnown: true };
+      /* A usage event outside any turn with the window of the newest reply's context, which that reply showed without
+         one (an engine that learned the window after its replay), gives that reply its share. */
+      if (!s.turn && win && used > 0) {
+        const fig = lastItem(s, (it) => it.kind === 'figures');
+        if (fig && !(fig.contextWindow > 0) && fig.contextUsed === used) {
+          const pct = contextPct(used, win);
+          s = replace(s, fig.id, { contextWindow: win, contextPct: pct, text: figuresText({ ...fig, contextWindow: win, contextPct: pct }, s.engine) });
+        }
+      }
       if (s.turn) {
         /* The model the call itself names, which may differ from the one picked: a picked alias such as "sonnet". */
         const replied = typeof ev.model === 'string' && ev.model.trim() ? oneLine(ev.model.trim(), 200) : '';
@@ -2229,6 +2259,7 @@ function changedItems(prev, next) {
 const isQuietReply = (text) => QUIET.test(String(text == null ? '' : text));
 
 module.exports = {
+  WAKEUP_LINE,
   isQuietReply,
   initialState,
   reduce,

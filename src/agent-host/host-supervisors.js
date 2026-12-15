@@ -42,6 +42,7 @@ const { createTurnEnds } = require('../supervisors/turn-ends');
 const { createLastTyped } = require('../supervisors/typed');
 const { sharedHome } = require('../files');
 const windowEntries = require('../../chat/src/shared/window-entries');
+const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 
 const PASS_MS = 3000;
 const SETTLE_MS = 30000;
@@ -83,9 +84,13 @@ function createHostSupervisors(api, deps) {
     while (!shownNow(hk) && now() < until) await new Promise((res) => setTimeout(res, ATTACH_STEP_MS));
     return r;
   };
-  /* What the windows write beside the table (src/supervisors/window.js): their names, folders and the conversations they
-     show. */
-  const entries = () => { try { return windowEntries.others(dir, { self: process.pid, now: now() }).filter((e) => e.drawn !== false); } catch (_) { return []; } };
+  /* What the windows of this machine write beside the table (src/supervisors/window.js): their names, folders and the
+     conversations they show. A window of another machine sharing the home folder is left out: this host opens and
+     shows conversations only on its own machine. */
+  const entries = () => {
+    const own = ownDomain();
+    try { return windowEntries.others(dir, { self: process.pid, domain: own, now: now() }).filter((e) => e.drawn !== false && windowEntries.checkable(e.domain, own)); } catch (_) { return []; }
+  };
   const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(String(p || '')); } };
   const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
   const sameFolder = (a, b) => !!a && !!b && foldCase(realPath(a)) === foldCase(realPath(b));

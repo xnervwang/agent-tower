@@ -34,6 +34,9 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     else ok(what);
   };
 
+  /* Both runners' cleanEnv() drops the work plan's variables of the shell they run in. */
+  const drops = (file) => { const m = /function cleanEnv\([^)]*\) \{[\s\S]*?\n\}/.exec(fs.readFileSync(path.join(root, 'test', 'vscode', ...file), 'utf8')); return !!m && /AGENT_WORK_PLAN_\)/.test(m[0]); };
+  eq([drops(['run.js']), drops(['chat', 'run.js'])], [true, true], 'both window test runners leave the AGENT_WORK_PLAN_ variables of the shell they run in out of the window\'s environment');
   eq(refusal(isolated), '', 'HOME, CLAUDE_CONFIG_DIR and CODEX_HOME in temporary folders: let through');
   eq(refusal({ HOME: mine }), '', 'HOME in a temporary folder with the other two unset, so they follow it: let through');
 

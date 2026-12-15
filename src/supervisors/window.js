@@ -30,6 +30,7 @@ const { sharedHome } = require('../files');
 const keys = require('./keys');
 const service = require('./service');
 const windowEntries = require('../../chat/src/shared/window-entries');
+const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
 const brand = require('../../chat/src/brand');
@@ -59,7 +60,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * front() -> { sourceId, sessionId } of the conversation in front, home (the shared folder, whose supervisors/ holds the
  * table), view (true to show the panel), now(), procsOf(sourceId, sessionId) (optional: the processes the session list
  * has for a conversation, src/session-list.js sessionOf, each with its `where`), workOf(sourceId, sessionId) (optional:
- * the background work its engine follows, as the session list has it, undefined when its source does not list it); test seams: hostEngines (in place of
+ * the background work its engine follows, as the session list has it, undefined when its source does not list it),
+ * archivedOf(sourceId, sessionId) (optional: whether the session list has it archived); test seams: hostEngines (in place of
  * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow), onEvent(fn) (in place of window-events.js
  * onEvent).
  */
@@ -82,6 +84,9 @@ function create(deps) {
   const showsKey = (key) => { const p = parse(key); return !!p && deps.showsHere(p.sourceId, p.sessionId) === true; };
   const folders = () => ((vscode.workspace.workspaceFolders || []).map((f) => f.uri && f.uri.fsPath).filter(Boolean));
 
+  const archivedOf = (sourceId, sessionId) => {
+    try { return typeof deps.archivedOf === 'function' && deps.archivedOf(sourceId, sessionId) === true; } catch (_) { return false; }
+  };
   const workOf = (sourceId, sessionId) => {
     try { const w = typeof deps.workOf === 'function' ? deps.workOf(sourceId, sessionId) : undefined; return Array.isArray(w) ? w : undefined; } catch (_) { return undefined; }
   };
@@ -124,6 +129,8 @@ function create(deps) {
         procs: had.procs || procsOf(sourceId, sessionId),
         /* The background work its engine follows, as the session list has it (src/session-list.js). */
         work: had.work || workOf(sourceId, sessionId),
+        /* Archived in the session list: a supervisor that is gives up its leads at once (service.js). */
+        archived: had.archived === true || archivedOf(sourceId, sessionId),
       }));
     };
     for (const c of all) if (c && typeof c.sourceId === 'string' && typeof c.sessionId === 'string') add(c.sourceId, c.sessionId, c, merged.get(attention.keyOf(c.sourceId, c.sessionId)));
@@ -217,7 +224,7 @@ function create(deps) {
     subs.push(svc.onDidChange(() => { if (typeof host.stewardsMoved === 'function') host.stewardsMoved(); if (view) view.paint(); }));
     try { listening = api() ? api().onDidChangeAllConversations(() => steerSoon()) : null; } catch (_) { listening = null; }
     publish = windowEntries.publisher(dir, () => ({ name: vscode.workspace.name || '', folders: folders(),
-      sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key) }), { log: say });
+      sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key) }), { log: say, domain: ownDomain() });
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
     /* While the host keeps them, the host's changes to the table reach this window's chat pages (table-watch.js). */
     const tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });
@@ -227,7 +234,9 @@ function create(deps) {
     const stopOld = async () => {
       if (!processStop.available() || hostKeeps) return;
       let wins = [];
-      try { wins = windowEntries.others(dir, { self: -1 }); } catch (_) { wins = []; }
+      /* This machine's windows only: a process's extension host is named by its pid, which another machine reuses. */
+      const own = ownDomain();
+      try { wins = windowEntries.others(dir, { self: -1, domain: own }).filter((e) => windowEntries.checkable(e.domain, own)); } catch (_) { wins = []; }
       for (const c of svc.sessions()) {
         const procs = Array.isArray(c.procs) ? c.procs : [];
         if (procs.length < 2 || !procs.some((p) => !processStop.windowless(p, wins))) continue;
@@ -378,7 +387,7 @@ function create(deps) {
       clearInterval(stepTimer);
       if (watcher) { try { watcher.close(); } catch (_) { /* closed */ } }
       if (listening) { try { listening.dispose(); } catch (_) { /* gone */ } }
-      if (svc) { svc.dispose(); try { windowEntries.withdraw(svc.dir); } catch (_) { /* gone */ } }
+      if (svc) { svc.dispose(); try { windowEntries.withdraw(svc.dir, process.pid, ownDomain()); } catch (_) { /* gone */ } }
       if (typedLast) typedLast.dispose();
       for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } }
       if (host.supervisors) host.supervisors = null;

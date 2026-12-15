@@ -302,17 +302,16 @@ function createLaunches({ dir = '', now = Date.now, log = () => {} } = {}) {
   };
 }
 
-/* The job states after which a `claude --bg` session's work is over, though its process may stay (background.js). */
-const JOB_ENDED = new Set(['done', 'failed', 'stopped']);
 /* { name } of `claude --bg` job `jobId` in the Claude Code folder `config` while its record says its work goes on
-   (<config>/jobs/<id>/state.json), else null: no record, or a state of JOB_ENDED. */
+   (<config>/jobs/<id>/state.json), else null: no record, or one of background.js ENDED_STATES. That module is read
+   here when it is used: it requires left-running.js, which requires this one. */
 function runningJob(config, jobId) {
   if (!config || !JOB_ID.test(String(jobId || ''))) return null;
   let d = null;
   try { d = JSON.parse(fs.readFileSync(path.join(config, 'jobs', String(jobId), 'state.json'), 'utf8')); } catch (_) { return null; }
-  if (!d || typeof d !== 'object' || JOB_ENDED.has(String(d.state || ''))) return null;
+  if (!d || typeof d !== 'object' || require('./background').ENDED_STATES.has(String(d.state || ''))) return null;
   return { name: typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 80) : '' };
 }
 
 module.exports = { createProcesses, createLaunches, runningJob, argsOf, startOf, parentOf, descendsFrom, sameStart, isAlive, FILE, SETTLE_MS, START_SLACK_S, FOREIGN_MS,
-  LAUNCH_FILE, LAUNCH_MAX, JOB_ENDED };
+  LAUNCH_FILE, LAUNCH_MAX };

@@ -521,6 +521,10 @@ Judge what the row waits for from its title and note; if they do not say, read t
 send nothing, do not tell the user and reply `[[quiet]]`.
 
 === closed-rows-peek
+You get the notice after the turn ends, when the conversation is idle, has stopped with a reply the user has not read,
+or has only background work left running. Agent Tower reports each closed row once, retrying a little later if the
+notice does not reach you. For a turn you started, you still get the "finished its turn." line. `steward-peek.py` with
+the conversation's session id shows its latest reply.
 
 === handoff-said
 1. Find the user's own words in that conversation:
@@ -627,9 +631,9 @@ comes when the user moved the conversation to another supervisor in the Supervis
 
 === notices-intro
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
-conversation you lead starts waiting for the user or has a new question for the user. You also get a notice when the
-conversation finishes a turn you started with a message. The same applies if a row of your own plan named the
-conversation while the turn ran.
+conversation you lead starts waiting for the user, has a new question for the user, or has a `claude --bg` session or
+`claude -p` worker of its own that ended without finishing. You also get a notice when the conversation finishes a
+turn you started with a message. The same applies if a row of your own plan named the conversation while the turn ran.
 
 === queued
 
@@ -654,6 +658,11 @@ line the user typed. "Its plan says:" gives the `doing`, `progress` and `next` o
 newer than that message, "Its reply began:" gives the first lines of its reply.
 
 === closed-rows
+### A conversation closes plan rows on its own
+
+In "Conversations you manage changed:", the line `closed <N> top-level rows of its plan while woken by something other
+than you or the user, such as its background work or a subagent: <num> "<title>" (<done or dropped>); ...` refers to a
+Claude Code conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`.
 
 === two-processes
 

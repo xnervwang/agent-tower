@@ -33,14 +33,28 @@
  *                             skillsInfo()'s answer
  *   restartProgram()          ends the conversation's program and starts it again, as the panel's Restart Claude does,
  *                             for a program that could not load its plugins again; refused while a turn runs
- *   autoMode()                { nudge, noticeSeen, fromDefaultFallback, bypassOffer, available } from the answer to
- *                             initialize, or null before it
+ *   autoMode()                { nudge, noticeSeen, fromDefaultFallback, bypassOffer, available, unavailable,
+ *                             bypassSwitch } from the answer to initialize (program-dialogs.js autoModeOf()), or null
+ *                             before it
  *   answerAutoDefault(choice) the user's answer to the offer to make auto mode the default: 'accept' switches the
  *                             conversation to auto mode and writes it as permissions.defaultMode of the user settings,
  *                             as Claude Code's panel keeps it; 'accept' and 'decline' are kept in the engine's storage
  *                             folder, so the offer is not made again; 'later' drops it for this conversation
- *   respondDialog(requestId, choice)   answers a `dialog` event with one of its choices' ids; false when it is no
- *                             longer open
+ *   respondDialog(requestId, choice, content)   answers a `dialog` event with one of its choices' ids, an MCP form's
+ *                             accept with the form's `content` ({ field: string | number | boolean | string[] }); a
+ *                             card that is `closable` (Session paused, an MCP form) is closed with no choice ('');
+ *                             false when it is no longer open. While a dialog is open the conversation waits for the
+ *                             user to choose (status 'waiting', waitingKind 'choice').
+ *   mcpToggle(name, enabled), mcpReconnect(name)   turn an MCP server of the running program on or off, or connect it
+ *                             again; Promise of mcpStatus()'s answer after it
+ *   heldMessages(), answerHeldMessage(holdId, choice, { confirmed }), stopAlwaysDeliver(), alwaysDeliver()
+ *                             the messages from other sessions the program holds for the user's review, while a page
+ *                             shows them (the engine's showHeldMessages(true)): the open cards, answering one (deliver,
+ *                             drop, always-in-session, always-on-computer, the last two confirmed first), turning
+ *                             "always deliver" off, and what of it is on ({ scope, paused } or null). While a card is
+ *                             open the conversation waits for the user (waitingKind 'heldMessage').
+ *   feedback(), submitFeedback(text), feedbackFolder(file)
+ *                             Claude Code's Report a problem, /feedback and /bug (feedback.js)
  *   hooksInfo(), editHook(edit), permissionRulesInfo(), addPermissionRules(rules, behavior, destination),
  *   removePermissionRule(rule, behavior, source), memoryInfo(), setMemorySetting(setting, enabled), readMemoryFile(row),
  *   writeMemoryFile(row, content, version), deleteMemoryFile(row, version), memoryFileToOpen(row), memoryFolderToOpen(row)
@@ -49,9 +63,13 @@
  *
  * and these events: `sessionChanges` { files, added, removed } whenever the summary changes; `promptCache` with the
  * record's fields whenever a model call changes it; `dialog` { requestId, kind, title, paragraphs, helpUrl, choices }
- * and `dialogSettled` { requestId, choice }; `autoModeBlock` { toolId, reason } when auto mode's classifier refused a
- * call, as the call's result says. The fields go to a window through the conversation host as remoteFields, the calls
- * as remoteCalls (src/engines/contract.js).
+ * (program-dialogs.js dialogOf() and mcpFormOf()) and `dialogSettled` { requestId, choice }; `autoModeBlock`
+ * { toolId, reason } when auto mode's classifier refused a call, as the call's result says; `alwaysDeliver`
+ * { scope, paused } when what of "always deliver" is on changes, { scope: '' } once it is off. An MCP server's request
+ * that cannot be put to the user is cancelled with a line saying so. The fields go to a window through the
+ * conversation host as remoteFields, the calls as remoteCalls (src/engines/contract.js); the conversation's own calls
+ * (conversation.js) that the panel's dialogs and slash commands need are named among them too: answerBypassSwitch,
+ * readPlan, spendTags, setSpendTags, outputStyles, setOutputStyle and reloadOutputStyles.
  *
  * The engine adds listPlugins({ cwd, channel, available, dataSizeOf }) (program-dialogs.js), whose row of Agent
  * Tower's own work plan plugin says `workPlan: true`; installPlugin({ id, scope, cwd, channel }),
@@ -59,9 +77,13 @@
  * (plugin-ops.js), and addMarketplace({ source, fromLink, cwd, channel }), removeMarketplace({ name, cwd, channel }) and
  * refreshMarketplace({ name, cwd, channel }) for the Marketplaces tab, each resolving to listPlugins()'s answer after it with `reload` { told, failed }: the programs that
  * run were told to load their plugins again, as the panel tells them after each change (reload: false leaves them);
- * reloadPlugins(), which tells them only; and setUserDialogs(kinds): the dialog
- * kinds a page draws, which the programs started after it are told in initialize (supportedDialogKinds), so that a
- * program never waits on a dialog no page shows. Every program starts with CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING
+ * updatePlugin({ id, scope, cwd, channel }), the same with `update`, what the program said of the update;
+ * pluginOptions({ id, cwd, channel }) and savePluginOptions({ id, values, cwd, channel }), a plugin's options read and
+ * saved (plugin-ops.js); reloadPlugins(), which tells them only; setUserDialogs(kinds): the dialog
+ * kinds a page draws, which the programs started after it are told in initialize (supportedDialogKinds, the program's
+ * own kinds: mcp_form is the engine's), so that a program never waits on a dialog no page shows; and
+ * showHeldMessages(on): whether a page shows the messages programs hold from other sessions, which the programs are
+ * told (set_peer_delivery). Every program starts with CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING
  * unless its environment sets it, as Claude Code's panel starts it, so that the program keeps the file checkpoints the
  * session changes are counted from.
  */
@@ -73,8 +95,10 @@ const { cleanEnv } = require('./launch');
 const { createSessionChanges } = require('./session-changes');
 const { createPromptCache } = require('./prompt-cache');
 const dialogs = require('./program-dialogs');
+const { heldMessageOf } = require('./mapper');
 const ops = require('./plugin-ops');
 const cfg = require('./config-dialogs');
+const { createFeedback, SUBMIT_MS: FEEDBACK_MS } = require('./feedback');
 
 const CHECKPOINTS_VAR = 'CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING';
 const AUTO_FILE = 'claude-auto-mode.json';
@@ -82,11 +106,17 @@ const ANSWER_READ_MS = 30000;
 /* How a call's result begins when auto mode's classifier refused it, and what follows its reason. */
 const BLOCKED_HEAD = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: ';
 const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action, continue working on those. ';
-const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode']);
+const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode', 'alwaysDeliver']);
 const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'mcpStatus', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog',
-  'setSandboxSetting', 'setSkillState', 'restartProgram', ...cfg.CALLS]);
+  'setSandboxSetting', 'setSkillState', 'restartProgram', 'mcpToggle', 'mcpReconnect', 'heldMessages', 'answerHeldMessage', 'stopAlwaysDeliver', 'answerBypassSwitch',
+  'readPlan', 'spendTags', 'setSpendTags', 'outputStyles', 'setOutputStyle', 'reloadOutputStyles',
+  ...cfg.CALLS]);
 const ENGINE_CALLS = Object.freeze(['listPlugins', 'installPlugin', 'uninstallPlugin', 'setPluginEnabled', 'addMarketplace', 'removeMarketplace',
-  'refreshMarketplace', 'reloadPlugins', 'setUserDialogs']);
+  'refreshMarketplace', 'reloadPlugins', 'setUserDialogs', 'showHeldMessages', 'updatePlugin', 'pluginOptions', 'savePluginOptions']);
+/* What Claude Code's panel says when an MCP server's request for input cannot be put to the user: its link is not one
+   to open, or no page draws the form. */
+const MCP_UNSAFE = (s) => `The MCP server “${s}” asked you to open a link that may be unsafe, so its request was canceled.`;
+const MCP_UNSHOWN = (s) => `The MCP server “${s}” asked for input that can’t be shown here, so it was canceled. To answer requests like this, run Claude Code in a terminal.`;
 
 /* The reason auto mode's classifier gave in a refused call's result `text`, or null when the result is not one. */
 function blockedReason(text) {
@@ -111,8 +141,11 @@ const errorOf = (e) => ({ error: String((e && e.message) || e || 'Claude Code di
  */
 function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', channels = () => [], env = process.env, program = async () => '', conversations = () => [], run = ops.runCommand, trusted = () => true } = {}) {
   const states = new WeakMap();
-  /* The dialog kinds the pages draw. */
+  /* Claude Code's Report a problem (feedback.js). */
+  const feedback = createFeedback();
+  /* The dialog kinds the pages draw, and whether they show the messages programs hold from other sessions. */
   let userDialogs = [];
+  let showsHeld = false;
   const autoFile = storageDir ? path.join(storageDir, AUTO_FILE) : '';
   /* Whether the user answered the offer, read again at most every ANSWER_READ_MS: autoMode() is read after every event. */
   let answered = { value: false, readAt: 0 };
@@ -134,7 +167,11 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     let s = states.get(c);
     if (s) return s;
     const emit = emitOf(c);
-    s = { proto: null, effective: null, dialogs: new Map(), later: false, transcript: () => '' };
+    s = { proto: null, effective: null, dialogs: new Map(), later: false, transcript: () => '',
+      /* The messages from other sessions the program holds (hold id -> { cause, always_scope, session_class }), the
+         open cards among them (hold id -> heldMessage event), whether its program was told that a page shows them,
+         and the "always deliver" the program says is on for this session (undefined before it says, null for none). */
+      held: new Map(), cards: new Map(), toldShows: false, always: undefined, switchTold: null, mcpWarned: new Map(), turns: 0 };
     s.changes = createSessionChanges({
       sessionId: () => c.id, transcript: () => s.transcript(), configDir: () => homeOf(c), cwd: () => c.cwd,
       onChange: (sum) => emit({ type: 'sessionChanges', files: sum.files, added: sum.added, removed: sum.removed }),
@@ -205,12 +242,31 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
 
   const feed = (c, msg) => {
     const s = stateOf(c);
+    /* Each turn's system/init says whether the organization takes reports. */
+    feedback.note(c, msg);
     s.cache.note(msg, Date.now());
     s.changes.note(msg);
     if (msg && msg.type === 'result') s.changes.schedule();
     if (msg && msg.type === 'system' && msg.subtype === 'init' && !s.effective && s.proto && !s.proto.closed) {
       s.proto.request('get_settings', {}, { timeout: 5000 }).then((r) => { s.effective = r && r.effective && typeof r.effective === 'object' ? r.effective : null; }, () => {});
     }
+    if (msg && msg.type === 'result') { s.turns += 1; s.mcpWarned.clear(); }
+    /* The program started in another mode where the settings ask for Bypass permissions: the line Claude Code's panel
+       shows once a program has started so, which says how to switch back. */
+    if (msg && msg.type === 'system' && msg.subtype === 'init' && s.proto && s.switchTold !== s.proto) {
+      s.switchTold = s.proto;
+      const info = typeof c.programInfo === 'function' ? c.programInfo() : null;
+      const sw = info ? dialogs.switchedOf(info.bypass_auto_switch) : null;
+      if (sw && sw.hasSwitched && info.current_permission_mode !== 'bypassPermissions' && !(typeof c.bypassSwitchAnswered === 'function' && c.bypassSwitchAnswered())) {
+        const text = dialogs.SWITCHED_LINE;
+        emitOf(c)({ type: 'notice', level: 'info', text, line: { type: 'other', kind: 'localCommand', id: `bypass-switched:${Date.now()}`, title: text, text, status: 'done', at: Date.now() } });
+      }
+    }
+    /* Messages from other sessions the program holds, and whether "always deliver" still holds after what may change
+       it while it is on, as Claude Code's panel asks the program again. */
+    if (msg && msg.type === 'system' && msg.subtype === 'peer_message_hold') noteHold(c, msg);
+    const asks = msg && (msg.type === 'conversation_reset' || (msg.type === 'system' && (msg.subtype === 'init' || msg.subtype === 'peer_message_hold' || (msg.subtype === 'status' && msg.permissionMode !== undefined))));
+    if (asks && s.always && s.proto && !s.proto.closed) s.proto.request('set_peer_delivery', {}, { timeout: dialogs.ASK_MS }).then((r) => noteAlways(c, r), () => {});
     if (msg && msg.type === 'user' && !msg.isReplay && msg.message && Array.isArray(msg.message.content)) {
       for (const b of msg.message.content) {
         if (!b || b.type !== 'tool_result' || b.is_error !== true) continue;
@@ -220,31 +276,111 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     }
   };
 
+  /* The models of `c`'s program, from its answer to initialize. */
+  const modelsOf = (c) => { const info = typeof c.programInfo === 'function' ? c.programInfo() : null; return info && Array.isArray(info.models) ? info.models : []; };
+  /* Waits for the user's answer to dialog event `ev` of `c`: resolves with what `answer(choice, content)` makes of the
+     choice, or with `cancelled` when it is closed or the program withdraws it. While it is open the conversation waits
+     for the user to choose. */
+  const openDialog = (c, ev, signal, answer, cancelled) => {
+    const s = stateOf(c);
+    const emit = emitOf(c);
+    const key = `dialog:${ev.requestId}`;
+    return new Promise((resolve) => {
+      const done = (choice, content) => {
+        if (!s.dialogs.delete(ev.requestId)) return;
+        if (typeof c.waitsOn === 'function') c.waitsOn(key, '');
+        emit({ type: 'dialogSettled', requestId: ev.requestId, choice });
+        resolve(choice ? answer(choice, content) : cancelled);
+      };
+      s.dialogs.set(ev.requestId, { choices: ev.choices.map((x) => x.id), closable: ev.closable === true || ev.kind === 'mcpForm', kind: ev.kind, done });
+      signal.addEventListener('abort', () => done(''));
+      if (typeof c.waitsOn === 'function') c.waitsOn(key, 'choice');
+      emit(ev);
+    });
+  };
   /* A request_user_dialog of `c`'s program. */
   const userDialog = (c) => (req, { requestId, signal }) => {
     if (!userDialogs.includes(req && req.dialog_kind)) return { behavior: 'cancelled' };
-    const ev = dialogs.dialogOf(req, requestId);
+    const ev = dialogs.dialogOf(req, requestId, { models: modelsOf(c) });
     if (!ev) return { behavior: 'cancelled' };
+    return openDialog(c, ev, signal, (choice) => ({ behavior: 'completed', result: choice }), { behavior: 'cancelled' });
+  };
+  /* An MCP server's request for input (the program's elicitation request) of `c`'s program, put to the user as an
+     mcp_form card where a page draws one; else, or for a link not let open, cancelled with the line Claude Code's panel
+     shows then, once for each server until a turn ends. */
+  const elicitation = (c) => (req, { requestId, signal }) => {
+    const ev = dialogs.mcpFormOf(req, requestId);
+    if (ev && !ev.unsafe && userDialogs.includes('mcp_form')) {
+      return openDialog(c, ev, signal, (choice, content) => (choice === 'decline' ? { action: 'decline' }
+        : ev.link ? { action: 'accept' } : { action: 'accept', content: dialogs.formContentOf(content) || {} }), { action: 'cancel' });
+    }
     const s = stateOf(c);
-    const emit = emitOf(c);
-    return new Promise((resolve) => {
-      const done = (choice) => {
-        if (!s.dialogs.delete(requestId)) return;
-        emit({ type: 'dialogSettled', requestId, choice });
-        resolve(choice ? { behavior: 'completed', result: choice } : { behavior: 'cancelled' });
-      };
-      s.dialogs.set(requestId, { choices: ev.choices.map((x) => x.id), done });
-      signal.addEventListener('abort', () => done(''));
-      emit(ev);
-    });
+    const server = ev ? ev.serverName : '';
+    const now = String(s.turns);
+    if (s.mcpWarned.get(server) !== now) {
+      s.mcpWarned.set(server, now);
+      const text = ev && ev.unsafe ? MCP_UNSAFE(server) : MCP_UNSHOWN(server);
+      emitOf(c)({ type: 'notice', level: 'warning', text, line: { type: 'other', kind: 'localCommand', id: `mcp-form:${requestId}`, title: text, text, status: 'done', level: 'warning', at: Date.now() } });
+    }
+    return { action: 'cancel' };
+  };
+
+  /* Tells `c`'s program, once it runs, whether a page shows the messages it holds from other sessions
+     (set_peer_delivery shows_held_messages), so that it gives their text for a card; a program that does not take it
+     goes on as before. */
+  const tellShows = (c) => {
+    const s = stateOf(c);
+    const proto = s.proto;
+    if (!proto || proto.closed || s.toldShows === showsHeld) return;
+    s.toldShows = showsHeld;
+    proto.request('set_peer_delivery', { shows_held_messages: showsHeld, ...(showsHeld ? {} : { session: null }) }, { timeout: dialogs.ASK_MS })
+      .then((r) => noteAlways(c, r), () => { if (s.proto === proto) s.toldShows = false; });
+  };
+  /* The program says what "always deliver" is on for this session (its answers' always_deliver.session): an
+     alwaysDeliver event when that changes, { scope, paused }, or { scope: '' } once it is off. */
+  const noteAlways = (c, r) => {
+    const s = stateOf(c);
+    const a = r && r.always_deliver && typeof r.always_deliver === 'object' ? r.always_deliver : null;
+    if (!a || !('session' in a)) return;
+    const next = a.session && typeof a.session === 'object' ? { scope: String(a.session.scope || ''), paused: a.session.paused === true } : null;
+    const was = s.always;
+    s.always = next;
+    if ((was && was.scope) !== (next && next.scope) || (was && was.paused) !== (next && next.paused)) emitOf(c)({ type: 'alwaysDeliver', ...(next || { scope: '' }) });
+  };
+  /* A peer_message_hold of `c`'s program: the holds it keeps, the cards open for the user, and while one is open, the
+     conversation waits for the user to review it. */
+  const noteHold = (c, msg) => {
+    const s = stateOf(c);
+    if (typeof msg.hold_id !== 'string' || !msg.hold_id) return;
+    if (msg.state === 'held') s.held.set(msg.hold_id, { cause: msg.cause, always_scope: msg.always_scope, session_class: msg.session_class });
+    else s.held.delete(msg.hold_id);
+    const card = heldMessageOf(msg, Date.now());
+    if (card && card.canDeliver) s.cards.set(msg.hold_id, card); else s.cards.delete(msg.hold_id);
+    if (typeof c.waitsOn === 'function') c.waitsOn('held', s.cards.size ? 'heldMessage' : '');
   };
 
   return {
     /* The fields createConversation() takes for conversation `conv()`. */
     wire: (conv) => ({
       onMessage: (msg) => feed(conv(), msg),
-      onProtocol: (proto) => { const s = stateOf(conv()); s.proto = proto; s.effective = null; proto.handle('request_user_dialog', userDialog(conv())); },
-      initialize: () => (userDialogs.length ? { supportedDialogKinds: userDialogs.slice() } : {}),
+      onProtocol: (proto) => {
+        const c = conv();
+        const s = stateOf(c);
+        s.proto = proto; s.effective = null;
+        /* A new program holds none of the last one's messages, and is told again that a page shows them. */
+        s.held.clear(); s.cards.clear(); s.toldShows = false; s.always = undefined;
+        if (typeof c.waitsOn === 'function') c.waitsOn('held', '');
+        proto.handle('request_user_dialog', userDialog(c));
+        proto.handle('elicitation', elicitation(c));
+      },
+      /* The program is told the dialog kinds of its own a page draws; once it has the initialize request, that a page
+         shows the messages it holds. */
+      initialize: () => {
+        const c = conv();
+        if (showsHeld) setImmediate(() => tellShows(c));
+        const kinds = userDialogs.filter((k) => dialogs.PROGRAM_DIALOG_KINDS.includes(k));
+        return kinds.length ? { supportedDialogKinds: kinds } : {};
+      },
     }),
     /* A program's environment, with the file checkpoints on unless it says otherwise. */
     envOf: (e) => (e && typeof e === 'object' && !(CHECKPOINTS_VAR in e) ? { ...e, [CHECKPOINTS_VAR]: 'true' } : e),
@@ -306,7 +442,8 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         const info = typeof c.programInfo === 'function' ? c.programInfo() : null;
         if (!info) return null;
         const model = String(typeof c.getModel === 'function' ? c.getModel() : '').replace(/^claude\//, '');
-        return dialogs.autoModeOf(info, { effective: s.effective, model, answered: s.later || autoAnswered() });
+        return dialogs.autoModeOf(info, { effective: s.effective, model, answered: s.later || autoAnswered(),
+          switchAnswered: typeof c.bypassSwitchAnswered === 'function' && c.bypassSwitchAnswered(), mode: typeof c.permissionMode === 'function' ? c.permissionMode() : '' });
       };
       c.answerAutoDefault = async (choice) => {
         if (choice === 'later') { s.later = true; return true; }
@@ -318,13 +455,83 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         keepAutoAnswer(choice);
         return true;
       };
-      c.respondDialog = (requestId, choice) => {
+      c.respondDialog = (requestId, choice, content) => {
         const d = s.dialogs.get(String(requestId || ''));
-        if (!d || !d.choices.includes(choice)) return false;
-        d.done(choice);
+        /* A card that can be closed (closable) is closed with no choice; an MCP form's Open in browser is the page's
+           to do, which then answers accept. */
+        if (!d || (choice === '' || choice === null || choice === undefined ? !d.closable : !d.choices.includes(choice) || choice === 'open')) return false;
+        d.done(choice || '', content);
+        return true;
+      };
+      /* Turns MCP server `name` of the running program on or off (mcp_toggle), or connects it again (mcp_reconnect), as
+         Claude Code's MCP servers dialog does; Promise of mcpStatus()'s answer after it. Rejects when no program runs, for
+         a name the program does not list, or with what the program said. */
+      const mcpCall = async (name, subtype, fields) => {
+        const n = typeof name === 'string' ? name : '';
+        if (!s.proto || s.proto.closed) throw new Error('Claude Code is not running.');
+        const listed = dialogs.mcpOf(await s.proto.request('mcp_status', {}, { timeout: dialogs.ASK_MS }));
+        if (!listed.some((x) => x.name === n)) throw new Error(`This session has no MCP server named ${n || '(none)'}.`);
+        await s.proto.request(subtype, { serverName: n, ...fields }, { timeout: dialogs.ASK_MS });
+        return c.mcpStatus();
+      };
+      c.mcpToggle = (name, enabled) => (typeof enabled === 'boolean' ? mcpCall(name, 'mcp_toggle', { enabled }) : Promise.reject(new Error('enabled is true or false.')));
+      c.mcpReconnect = (name) => mcpCall(name, 'mcp_reconnect', {});
+      /* The messages from other sessions the program holds for the user's review now, as their heldMessage events
+         (mapper.js heldMessageOf()), oldest first: what a page opened later draws. */
+      c.heldMessages = () => [...s.cards.values()];
+      /* What "always deliver" the program says is on for this session: { scope, paused }, or null. */
+      c.alwaysDeliver = () => (s.always ? { ...s.always } : null);
+      /*
+       * Answers held message `holdId` as Claude Code's panel does, with one of program-dialogs.js HELD_CHOICES. An
+       * "always" answer is confirmed first: without `opts.confirmed` it resolves to { result: 'confirm', confirm,
+       * holds }, the confirmations to show in order (heldConfirmations()) and the holds it would deliver; the page asks
+       * again with `confirmed` those holds once the user accepted them all. Resolves to { result, line }: 'answered',
+       * 'already-decided', 'more-held' (another message was held while the user chose), 'setting-saved' or
+       * 'setting-not-saved' (always-on-computer, which also sets crossSessionInbound to accept in the user settings), and
+       * the line Claude Code's panel shows then, which shows as a line of the conversation too ('' for none).
+       */
+      c.answerHeldMessage = async (holdId, choice, opts = {}) => {
+        const id = typeof holdId === 'string' ? holdId : '';
+        if (!dialogs.HELD_CHOICES.includes(choice)) throw new Error(`Not an answer to a held message: ${choice}`);
+        const done = (result) => {
+          const line = dialogs.HELD_RESULTS[result] || '';
+          if (line) emitOf(c)({ type: 'other', kind: 'localCommand', id: `held-answer:${id}:${Date.now()}`, title: line, text: line, status: 'done', at: Date.now() });
+          return { result, line };
+        };
+        if (!s.toldShows || !s.proto || s.proto.closed || !s.held.has(id)) return done('already-decided');
+        let always = null;
+        if (choice === 'always-in-session' || choice === 'always-on-computer') {
+          const h = s.held.get(id);
+          if (h.always_scope === undefined || h.session_class === undefined) return done('already-decided');
+          always = choice === 'always-on-computer' ? { choice } : { choice, scope: h.always_scope, sessionClass: h.session_class };
+          const holds = dialogs.alwaysTargets(s.held, always);
+          const confirmed = opts && Array.isArray(opts.confirmed) ? opts.confirmed : null;
+          if (!confirmed) return { result: 'confirm', confirm: dialogs.heldConfirmations(always, holds.length), holds };
+          if (holds.some((x) => !confirmed.includes(x))) return done('more-held');
+        }
+        let r;
+        try {
+          r = await s.proto.request('decide_held_peer_message', { hold_id: id, decision: choice === 'drop' ? 'drop' : 'deliver',
+            ...(always && always.choice === 'always-in-session' ? { always: { scope: always.scope, made_in: always.sessionClass } } : {}) }, { timeout: dialogs.ASK_MS });
+        } catch (_) { return done('already-decided'); }
+        noteAlways(c, r);
+        const outcome = r && typeof r.outcome === 'string' ? r.outcome : '';
+        if (outcome === 'denied') return done('answered');
+        if (outcome !== 'delivered' && outcome !== 'waiting' && outcome !== 'dropped') return done('already-decided');
+        if (choice !== 'always-on-computer') return done('answered');
+        try { dialogs.writeInboundAccept(homeOf(c)); return done('setting-saved'); } catch (e) { log(`"crossSessionInbound" could not be saved to the user settings file: ${e.message}`); return done('setting-not-saved'); }
+      };
+      /* Turns "always deliver" off for this session, as the panel's Turn off does (set_peer_delivery session null). */
+      c.stopAlwaysDeliver = async () => {
+        if (!s.proto || s.proto.closed) throw new Error('Claude Code is not running.');
+        noteAlways(c, await s.proto.request('set_peer_delivery', { session: null }, { timeout: dialogs.ASK_MS }));
         return true;
       };
       cfg.attach(c, { ask: (subtype) => ask(c, subtype), queued: (fn) => queued(c, fn), launch: () => launcher(c.channel(), c.cwd), run, configHome: () => homeOf(c), log });
+      /* `ready` is c.start(), which settles once the program has answered initialize, where the report's mode is said;
+         asker() settles as soon as the control channel is there. */
+      feedback.attach(c, { ask: (subtype, fields) => asker(c).then((p) => p.request(subtype, fields, { timeout: FEEDBACK_MS })),
+        ready: () => c.start(), configHome: () => homeOf(c) });
       c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), ...FIELDS])];
       c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...CALLS])];
       /* A conversation opened again knows what its transcript says before a call of its own. */
@@ -341,10 +548,37 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       addMarketplace: (o) => pluginWrite(o, (launch, cwd, x) => ops.addMarketplace({ launch, run, cwd, source: x.source, fromLink: x.fromLink === true })),
       removeMarketplace: (o) => pluginWrite(o, (launch, cwd, x) => ops.removeMarketplace({ launch, run, cwd, name: x.name })),
       refreshMarketplace: (o) => pluginWrite(o, (launch, cwd, x) => ops.refreshMarketplace({ launch, run, cwd, name: x.name })),
+      /* An update resolves to listPlugins()'s answer after it with `update`, what the program said of it
+         (plugin-ops.js updatePlugin: needsRestart, updateOutcome, skippedBecause, refreshFailed, tagListingFailed). */
+      updatePlugin: async (o) => {
+        let update = null;
+        const list = await pluginWrite(o, async (launch, cwd, x) => { update = await ops.updatePlugin({ launch, run, cwd, id: x.id, scope: x.scope }); });
+        return { ...list, update };
+      },
+      /* A plugin's options and their values, and saving them: { saved, needsRestart }; a value the program refuses
+         rejects with `refused` { option, message }. Neither tells the programs that run: a program takes the options
+         once restarted. */
+      pluginOptions: async (o) => {
+        const x = o && typeof o === 'object' ? o : {};
+        const cwd = typeof x.cwd === 'string' && x.cwd ? x.cwd : process.cwd();
+        return ops.pluginOptions({ launch: await launcher(typeof x.channel === 'string' ? x.channel : '', cwd), run, cwd, id: x.id });
+      },
+      savePluginOptions: async (o) => {
+        const x = o && typeof o === 'object' ? o : {};
+        const cwd = typeof x.cwd === 'string' && x.cwd ? x.cwd : process.cwd();
+        return ops.savePluginOptions({ launch: await launcher(typeof x.channel === 'string' ? x.channel : '', cwd), run, cwd, id: x.id, values: x.values });
+      },
       reloadPlugins: () => reloadAll(),
       setUserDialogs: async (kinds) => {
         userDialogs = [...new Set((Array.isArray(kinds) ? kinds : []).filter((k) => dialogs.DIALOG_KINDS.includes(k)))];
         return userDialogs.slice();
+      },
+      /* Whether the pages show the messages programs hold from other sessions (their cards and answers); the programs
+         that run are told at once, and those started later as they start. Resolves to the value kept. */
+      showHeldMessages: async (on) => {
+        showsHeld = on === true;
+        for (const c of conversations()) { const s = states.get(c); if (s && s.proto && !s.proto.closed) tellShows(c); }
+        return showsHeld;
       },
     },
     callNames: ENGINE_CALLS.slice(),

@@ -31,17 +31,25 @@
  * (deps.transfer, service.js, table.js transfer).
  *
  *   <dir>/relay/<id>.v4.json        the request
- *   <dir>/relay/<id>.taken-<pid>    taken by the window of process <pid>
- *   <dir>/relay/<id>.doing-<pid>    the same once that window has started to act
+ *   <dir>/relay/<id>.taken-<pid>-<machine>    taken by the window of process <pid> on that machine
+ *   <dir>/relay/<id>.doing-<pid>-<machine>    the same once that window has started to act
  *   <dir>/relay/<id>.result.json    the answer, read and removed by the requester
  *   <dir>/relay/sent.json           { "<asker> <to> <call> <action>": <ms> }: calls carried out, each once
  *   <dir>/relay/sends.json          { "<key>": [{ steward, title, at, text }] }: messages sent, the last SENDS_KEEP_MS
+ *
+ * A window that closes hands back what it took; one that crashed cannot, so the next window to look hands its requests
+ * back once its process is gone. Machines that share a home folder (a home on NFS) share this folder, and a pid names a
+ * process only on the machine that wrote it, so a claim also names the machine (<machine>, the file name of its pid
+ * domain, chat/src/claude-workplan/pythons.js machineName()). A claim of another machine is handed back only once its
+ * request is MAX_AGE_MS old and nothing waits for it any more; a claim without a machine (Claude Code Plus, an earlier
+ * build) is checked by its pid as before.
  *
  * No editor API here: the tests load this file directly.
  */
 const fs = require('fs');
 const path = require('path');
 const { writeAtomic } = require('../files');
+const { machineName } = require('../../chat/src/claude-workplan/pythons');
 const table = require('./table');
 const leads = require('./leads');
 const keys = require('./keys');
@@ -50,7 +58,7 @@ const { withLock, writeLocked } = require('./lock');
 
 const RELAY_DIR = 'relay';
 const REQUEST = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.v4)?\.json$/i;
-const CLAIM = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(taken|doing)-(\d+)$/i;
+const CLAIM = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(taken|doing)-(\d+)(?:-([A-Za-z0-9._-]+))?$/i;
 /* Requests older than this are dropped; the requesters stop waiting before then. */
 const MAX_AGE_MS = 60000;
 const MAX_TEXT = 4000;
@@ -142,7 +150,8 @@ function noteSent(dir, key, now) {
     });
   } catch (_) { /* a repeat is then not caught */ }
 }
-/* Records a message sent for the user, which steward-relay.py shows another supervisor about to send one. */
+/* Records a message sent for the user, kept SENDS_KEEP_MS, as Claude Code Plus records them. Only a conversation's lead
+   sends it messages, so no other supervisor's message is held back for one. */
 function noteSend(dir, to, steward, title, text, now) {
   try {
     withLock(path.join(dir, SENDS_FILE), () => {
@@ -186,6 +195,7 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  * `deps`:
  *   dir                  the folder of the supervisors' table
  *   pid                  this window's extension host
+ *   machine              optional: this machine's name, machineName() by default
  *   showsKey(key)        whether this window shows conversation `key`
  *   shownAnywhere(key)   whether any VS Code window on this machine shows it
  *   gone(key)            'dead' or 'archived' for a supervisor that is gone, else false (the table's liveness)
@@ -211,6 +221,7 @@ function create(deps) {
   const now = () => (deps.now ? deps.now() : Date.now());
   const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
   const dir = path.join(deps.dir, RELAY_DIR);
+  const machine = deps.machine || machineName();
   const holding = new Map();
   const queues = new Map();
   const carrying = new Set();
@@ -640,7 +651,12 @@ function create(deps) {
     const at = now();
     for (const name of names) {
       const m = CLAIM.exec(name);
-      if (!m || Number(m[3]) === deps.pid || alive(Number(m[3]))) continue;
+      if (!m) continue;
+      if (m[4] && m[4] !== machine) {
+        let req = null;
+        try { req = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch (_) { req = null; }
+        if (!req || at - Number(req.at) < MAX_AGE_MS) continue;
+      } else if (Number(m[3]) === deps.pid || alive(Number(m[3]))) continue;
       handBack(dir, m[1], path.join(dir, name), m[2] === 'doing', Number(m[3]), at);
     }
     const found = [];
@@ -664,12 +680,12 @@ function create(deps) {
       const to = targetOf(req);
       const line = queueOf(action, to, req);
       if (!queues.has(line) && waitingBehind(names, req, id, at)) continue;
-      const taken = path.join(dir, `${id}.taken-${deps.pid}`);
+      const taken = path.join(dir, `${id}.taken-${deps.pid}-${machine}`);
       try { fs.renameSync(file, taken); } catch (_) { continue; }
       const held = { file: taken, started: false };
       holding.set(id, held);
       const begin = () => {
-        const doing = path.join(dir, `${id}.doing-${deps.pid}`);
+        const doing = path.join(dir, `${id}.doing-${deps.pid}-${machine}`);
         try { fs.renameSync(held.file, doing); held.file = doing; } catch (_) { /* answered as it is */ }
         held.started = true;
       };

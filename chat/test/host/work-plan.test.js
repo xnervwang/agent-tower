@@ -76,7 +76,8 @@ test('start copies the plugin and scripts, writes config.json with this storage 
   assert.ok(fs.existsSync(path.join(home, 'opencode-plugin', 'skills', 'skill-search', 'SKILL.md')), 'and the skill-search skill beside the others');
   assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, replyImages: true, skillSearch: 'auto', unloaded: false, ...OFFER, extensionMarkers: [storage] });
   assert.ok(fs.existsSync(storage), 'the marker folder exists');
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'hooks', 'launcher.json'), 'utf8')), { row: ['C:/Py/python.exe'] });
+  assert.equal(fs.readFileSync(path.join(dir, 'hooks', 'pythons', require('../../src/claude-workplan/pythons').machineName()), 'utf8'),
+    'C:/Py/python.exe\npy\n-3\n', "this machine's Python record names the Python found");
   assert.equal(plan.planNotice(), null);
   assert.ok(fired >= 1);
   await plan.start();
@@ -140,7 +141,8 @@ test('with no Python the plan shows a row saying so, and looking again clears it
   assert.equal(n.title, 'Work plans need Python 3');
   assert.equal(n.command, process.platform === 'win32' ? DOWNLOAD : RETRY);
   assert.match(n.detail, /plugin adds nothing/);
-  assert.ok(!fs.existsSync(path.join(home, 'opencode-plugin', 'agent-work-plan', 'hooks', 'launcher.json')));
+  assert.equal(fs.readFileSync(path.join(home, 'opencode-plugin', 'agent-work-plan', 'hooks', 'pythons', require('../../src/claude-workplan/pythons').machineName()), 'utf8'),
+    '', "this machine's record says it has no Python");
   assert.ok(control.state.registered.includes(DOWNLOAD) && control.state.registered.includes(RETRY));
   python = { launcher: ['python'], executable: '/opt/py/bin/python', version: '3.9' };
   await control.state.handlers[RETRY]();
@@ -199,6 +201,11 @@ test('launch adds the plugin environment and configuration to the settings OpenC
   assert.equal(o.quietFolder('ses_df3c28ab2ffe0TYFbXAnoBpqy6'), path.join(home, 'scratch', 'ses_df3c28ab2ffe0TYFbXAnoBpqy6'));
   assert.equal(o.quietFolder('../x'), null);
   assert.deepEqual(plan.launch(undefined).env, { AGENT_TOWER_CHAT_HOOKS_DIR: workplan.scriptsDir(home), AGENT_TOWER_CHAT_HOME: home, AGENT_TOWER_OPENCODE_ID: 'opencode' });
+  const record = path.join(workplan.scriptsDir(home), 'pythons', require('../../src/claude-workplan/pythons').machineName());
+  const old = new Date(Date.now() - 40 * 86400e3);
+  fs.utimesSync(record, old, old);
+  plan.launch({});
+  assert.ok(Date.now() - fs.statSync(record).mtimeMs < 60e3, "each start of OpenCode marks this machine's Python record as rewritten");
   plan.dispose();
 });
 

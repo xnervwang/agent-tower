@@ -45,7 +45,8 @@
    *                  and then by title
    *   any other      as Claude Code's panel (slash-match.js claudeMenu): the agent's commands by name, as the panel
    *                  lists its slash commands, a page command of a section of its own (`section`) in that section after
-   *                  the page's others; with words the groups in the order of their best command
+   *                  the page's others; with words the groups, and the sections in a group, in the order of their best
+   *                  command
    */
   function matchGroups(groups, query, { agentName, titleOf } = {}) {
     const M = matchOf();
@@ -77,11 +78,16 @@
       const at = Number(key.slice(0, key.indexOf(':')));
       if (!order.includes(at)) order.push(at);
     }
-    return order.map((at) => {
-      const mine = found.filter(([key]) => key.startsWith(`${at}:`));
-      const plain = mine.filter(([key]) => key === `${at}:`);
-      return { ...groups[at], list: [...plain, ...mine.filter(([key]) => key !== `${at}:`)].flatMap(([, list]) => list.map((it) => it.src)) };
-    });
+    return order.map((at) => ({ ...groups[at], list: found.filter(([key]) => key.startsWith(`${at}:`)).flatMap(([, list]) => list.map((it) => it.src)) }));
+  }
+
+  /* Whether the slash menu lights its first row (`items` as slashItems gives them) for the words typed after the "/"
+     before the user moves the highlight: always as Codex's menu does; as Claude Code's panel does elsewhere, only when
+     that row is a good match for the words (slash-match.js claudeGood), none for no words. */
+  function slashLit(items, query, { agentName } = {}) {
+    const first = Array.isArray(items) ? items[0] : null;
+    if (!first || typeof first.name !== 'string') return false;
+    return agentName === CODEX || matchOf().claudeGood(String(query || ''), asClaude(first));
   }
 
   /* The commands that answer a query, as matchGroups orders the agent's commands; the menu scrolls through all of them,
@@ -93,14 +99,75 @@
 
   /* The page's commands and the agent's for `query`, matched as the agent's menu matches (matchGroups, with `how`); an
      agent's command hides the page's of its name, except one the page marks `over`, which stands in for the agent's (a
-     command of Claude Code's terminal that its program does not run for a chat page). */
+     command of Claude Code's terminal that its program does not run for a chat page). A Claude Code conversation's
+     are laid out as its panel's command menu (claudePanel). */
   function slashItems(agent, page, query, how = {}) {
     const over = new Set(named(page).filter((c) => c.over === true).map((c) => c.name.toLowerCase()));
     const theirs = named(agent).filter((c) => !over.has(c.name.toLowerCase()));
     const taken = new Set(theirs.map((c) => c.name.toLowerCase()));
     const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()));
+    if (how.agentName === CLAUDE) return claudePanel(theirs, own, query);
     return matchGroups([{ page: true, list: own }, { page: false, list: theirs }], query, how)
       .flatMap((g) => g.list.slice(0, COMMANDS_SHOWN).map((c) => ({ ...c, page: g.page })));
+  }
+
+  /*
+   * The sections of Claude Code's command menu in its panel's new look, in their order, and the page's commands that
+   * are actions of that panel, which the menu lists by their names without a slash: by the page command's name, the
+   * action's id, its name (`label`), the description it is searched by, the words beside it in the menu (`note`), its
+   * section and its place there; `filterOnly` for one listed only once words are typed.
+   */
+  const CLAUDE = 'Claude Code';
+  const CLAUDE_SECTIONS = Object.freeze(['Context', 'Session', 'Model', 'Customize', 'Settings', 'Account', 'Slash Commands', 'Support']);
+  const SLASH_SECTION = 'Slash Commands';
+  const CLAUDE_ACTIONS = Object.freeze({
+    attach: { id: 'attach-file', label: 'Attach file', description: 'Upload a file to include in your message', section: 'Context', place: 0 },
+    rewind: { id: 'rewind', label: 'Rewind', description: 'Restore code and conversation to an earlier point', note: 'Code and conversation', section: 'Session', place: 0 },
+    export: { id: 'export-conversation', label: 'Export session', description: 'Copy the session as plain text or save it to a file', note: 'Copy or save as text', section: 'Session', place: 2 },
+    new: { id: 'new-conversation', label: 'New session', description: 'Open a new session in a new tab or the sidebar', section: 'Session', place: 4, filterOnly: true },
+    history: { id: 'resume-conversation', label: 'Resume session', description: 'Continue a previous session', section: 'Session', place: 5, filterOnly: true },
+    model: { id: 'model', label: 'Switch model', description: 'Change the AI model', section: 'Model', place: 0 },
+    thinking: { id: 'toggle-thinking', label: 'Thinking', description: 'Toggle extended thinking mode', section: 'Model', place: 4 },
+    'switch-models': { id: 'switch-models-on-flag', label: 'Switch models when a message is flagged', description: '', section: 'Model', place: 6 },
+    plugin: { id: 'plugins', label: 'Plugins', aliases: ['Manage plugins'], description: 'Install, enable, or disable plugins', section: 'Customize', place: 1 },
+    hooks: { id: 'hooks-config', label: 'Hooks', description: 'View and edit hooks', section: 'Customize', place: 3 },
+    instructions: { id: 'instructions', label: 'Instructions', description: 'Edit CLAUDE.md files', note: 'CLAUDE.md files', section: 'Customize', place: 4 },
+    memory: { id: 'memory', label: 'Memory', description: 'View and manage what Claude remembers about this project', note: 'What Claude remembers', section: 'Customize', place: 5 },
+    permissions: { id: 'permission-rules', label: 'Permissions', description: 'View and edit permission rules', section: 'Customize', place: 7 },
+    sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8 },
+    'extension-settings': { id: 'general-config', label: 'Extension settings', aliases: ['General config'], description: 'Open extension settings', section: 'Settings', place: 0 },
+    focus: { id: 'toggle-focus-view', label: 'Focus view', description: "Show only your prompts and Claude's responses", note: 'Hide tool calls', section: 'Settings', place: 1 },
+    status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
+    docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },
+  });
+
+  /*
+   * The page's commands and the agent's (`own`, `theirs`) as Claude Code's command menu lists them in its new look:
+   * the page's commands that are actions of its panel under their sections, by their names, the others with the agent's
+   * under Slash Commands by name; with words, as slash-match.js claudeMenu filters and orders sections. Each item is the
+   * command with `page`, `section` and `panel`, and for an action its `action` id, its `label` and its `note`.
+   */
+  function claudePanel(theirs, own, query) {
+    const words = String(query || '').trim();
+    const bySection = new Map(CLAUDE_SECTIONS.map((name) => [name, []]));
+    for (const c of own) {
+      const a = Object.prototype.hasOwnProperty.call(CLAUDE_ACTIONS, c.name) ? CLAUDE_ACTIONS[c.name] : null;
+      if (a && a.filterOnly && !words) continue;
+      bySection.get(a ? a.section : SLASH_SECTION).push({ c, page: true, a });
+    }
+    for (const c of theirs) bySection.get(SLASH_SECTION).push({ c, page: false, a: null });
+    const entry = (x) => (x.a ? { label: (typeof x.c.toggle === 'boolean' && x.c.label) || x.a.label, id: x.a.id, description: x.a.description,
+      ...(x.a.aliases ? { aliases: x.a.aliases } : {}), src: x } : { ...asClaude(x.c), src: x });
+    const sections = [...bySection].map(([name, list]) => {
+      const entries = list.map(entry);
+      if (name === SLASH_SECTION) entries.sort((p, q) => p.label.localeCompare(q.label));
+      else entries.sort((p, q) => p.src.a.place - q.src.a.place);
+      return [name, entries];
+    }).filter(([, list]) => list.length);
+    return matchOf().claudeMenu(sections, query).flatMap(([section, list]) => list.slice(0, COMMANDS_SHOWN).map(({ label, src: x }) => ({
+      ...x.c, page: x.page, section, panel: true,
+      ...(x.a ? { action: x.a.id, label, ...(x.a.note ? { note: x.a.note } : {}) } : {}),
+    })));
   }
 
   /* What Enter does with the slash menu open, as in Claude Code's panel: `{ pick }`, the item to take, when the user
@@ -866,5 +933,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork };
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit };
 }));

@@ -9,8 +9,8 @@
  *     (media/codex-signin.js): "Codex" over Sign in with ChatGPT, Use API Key and More options with Use device code,
  *     each doing what Codex's does, and the step Codex's page shows after a sign-in;
  *   - the prompt to reconnect an MCP server whose sign-in expired (media/codex-mcp-reauth.js);
- *   - New Codex Conversation in the Sidebar in the right-click menu of the sidebar's Codex page, after Cut, Copy and
- *     Paste, as Codex's New Chat in ChatGPT Sidebar is.
+ *   - New Chat in ChatGPT Sidebar in the right-click menu of the sidebar's Codex page, after Cut, Copy and Paste,
+ *     as Codex's is.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -235,14 +235,14 @@ test('the composer makes the prompt and hands it its messages, and a Codex page 
 
 /* ---- the right-click menu ---- */
 
-test('the sidebar\'s Codex page has New Codex Conversation in the Sidebar in its right-click menu, after Cut, Copy and Paste, as Codex\'s New Chat', () => {
+test('the sidebar\'s Codex page has New Chat in ChatGPT Sidebar in its right-click menu, after Cut, Copy and Paste, as Codex\'s', () => {
   const menu = PKG.contributes.menus['webview/context'];
   const item = menu.filter((e) => e.command === 'agentTower.chat.newCodexConversationInSidebar');
   assert.deepEqual(item, [{ command: 'agentTower.chat.newCodexConversationInSidebar',
     when: "(webviewId == 'agentTower.chat.sidebar' || webviewId == 'agentTower.chat.sidebarSecondary') && agentTowerCodexNewChatMenu" }],
   'only in the sidebar\'s view, with no group of its own, so that it comes after the clipboard\'s three as Codex\'s does');
   const cmd = PKG.contributes.commands.find((c) => c.command === 'agentTower.chat.newCodexConversationInSidebar');
-  assert.equal(cmd.title, 'New Codex Conversation in the Sidebar');
+  assert.equal(cmd.title, 'New Chat in ChatGPT Sidebar', 'Codex\'s own title for it');
   const panel = read('src', 'ui', 'chat-panel.js');
   assert.match(panel, /<html lang="en"\$\{engine === 'codex' \? ` data-vscode-context='\{"agentTowerCodexNewChatMenu":true\}'` : ''\}>/, 'a Codex conversation\'s page says so on its root, which the page\'s own menu context keeps');
 });

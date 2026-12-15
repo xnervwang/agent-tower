@@ -71,7 +71,7 @@ test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, 
 
   /* Every command is there, and says what to do instead of doing it. */
   for (const id of COMMANDS) assert.ok(control.state.handlers[id], `${id} answers`);
-  control.state.answers.push(['does nothing in Restricted Mode', 'Manage Workspace Trust']);
+  control.state.answers.push(['do nothing in Restricted Mode', 'Manage Workspace Trust']);
   for (const id of ['agentTower.chat.newConversation', 'agentTower.chat.testConnection', 'agentTower.chat.chooseModel', 'agentTower.chat.showMcpServers']) {
     const before = control.state.said.length;
     assert.strictEqual(await control.state.handlers[id](), false, id);
@@ -98,7 +98,7 @@ test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, 
   assert.deepStrictEqual(editor.opts.webviewOptions, { retainContextWhenHidden: true, enableFindWidget: true }, 'Ctrl+F finds words in a chat tab, as in Claude Code\'s panel');
   panel = control.panel();
   await editor.provider.resolveCustomEditor(editor.provider.openCustomDocument(chatUri(SESSION)), panel);
-  assert.match(panel.webview.html, /does nothing in Restricted Mode\. It starts when you trust this workspace\./);
+  assert.match(panel.webview.html, /Agent Tower's chat pages and their commands do nothing in Restricted Mode\. They start when you trust this workspace\./);
   assert.match(panel.webview.html, /<button id="manage" type="button">Manage Workspace Trust<\/button>/);
   const nonce = /script-src 'nonce-([^']+)'/.exec(panel.webview.html);
   assert.ok(nonce, 'scripts only with the nonce');

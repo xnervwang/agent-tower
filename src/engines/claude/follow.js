@@ -98,7 +98,9 @@ function follow(c, { followers, ctx = {}, log = () => {}, onRows = () => {}, hom
       const s = ctx.claudeSettings();
       return !s || s.detachedEndNotices !== false;
     };
-    f = createNotices({ enabled, log, onRows });
+    /* The work that stopped with another window's process of the conversation is kept in the storage folder
+       (index.js onWorkStopped). */
+    f = createNotices({ enabled, log, onRows, stoppedDir: ctx.storageDir || '' });
     followers.set(c.id, f);
   }
   f.follow(c);

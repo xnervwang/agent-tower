@@ -124,12 +124,18 @@
  *                              opening window's, are where Codex's goes on when the folder it was recorded in is gone
  *                              (src/engines/codex/missing-cwd.js), also for one already open; the others ignore them.
  *                              Codex's opens without waiting for model/list, and its conversation sends 'options' again,
- *                              with the model's efforts, once the models are listed.
+ *                              with the model's efforts, once the models are listed; the chat pages' host opens it in a
+ *                              tab or the sidebar without waiting for the window's list of models either, as Codex's page
+ *                              does (chat/index.js makeConversation).
  *   runningElsewhere(id)       Promise of '' or a short phrase naming where the conversation runs now, such as "Claude
  *                              Code's panel"; the router then does not open it, so that one conversation is never
  *                              driven by two programs at once
  *   listModels()               Promise<ModelInfo[]>. For Claude Code and Codex, `providerId` is the engine's id and `id`
- *                              `<engine id>/<model>`; OpenCode's ids are its own `<provider>/<model>`.
+ *                              `<engine id>/<model>`; OpenCode's ids are its own `<provider>/<model>`. Codex's, and
+ *                              everything else of Codex's that reads its models (defaultModel, defaultChoice,
+ *                              newConversationModel, serviceTiers, persistentModels, modelUpgrade), share one model/list
+ *                              of the app-server while it is under way, with its answer or its failure; the next ask
+ *                              after it settled sends another (src/engines/codex/model-catalog.js).
  *   defaultModel()             optional: Promise of the model new conversations get, or null for the program's own
  *   defaultChoice(), newConversationModel({ cwd?, model? })   optional (Codex, src/engines/codex/page-info.js, among its
  *                              remoteCalls): the model model/list marks as its default with its default effort, as
@@ -256,6 +262,7 @@
  *   onDidChangeAccountInfo(fn) optional, with accountInfo: fn() whenever accountInfo() would answer differently; returns
  *                              { dispose }
  *   dispose()                  Promise; stops every process the engine started
+ *                              (Codex's: and starts none after it, rejecting what would need its app-server)
  *   Codex's engine and conversations have more calls of their own (wake-ups, the work plan plugin, commands left
  *   running, readHistory), each described in its part of the engine; src/engines/codex/features.js lists the parts.
  *   Among the work plan plugin's (src/engines/codex/plugin.js):
@@ -577,7 +584,9 @@
  *                    Codex's `contextWindowFrom` says where the window came from: { kind: 'setting' | 'config' |
  *                    'default', value, asked?, file? }, `value` the whole window, `asked` the value set when Codex cut it
  *                    to the model's limit, and `file` the config.toml that set it, when known. A replayed turn's usage
- *                    has none.
+ *                    has none. `model`, where the agent gives it, is the model the call came from (Claude Code's with its
+ *                    [1m] mark, named as turnStart's `modelId`). A Claude Code usage may also come outside any turn,
+ *                    with the newest reply's context and the window learned after that reply, which gives it its share.
  *   toolCall         Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
@@ -588,6 +597,9 @@
  *                    `display` is what the page draws of the result beyond its text. Codex's image generation gives
  *                    `display.image`, { path } for the file it saved the image in or { url } for the image itself as a
  *                    data: URL; a failed one has no `display`, and its `content` says why in Codex's words.
+ *                    Claude Code's Edit and MultiEdit give `display.patch`, { path, rows: [{ k, t, o?, n? }], added,
+ *                    removed, more? }: the lines changed (`k` ' ', '-' or '+'), numbered in the old file (`o`) and the new
+ *                    (`n`), { k: '@', t: '' } between two runs; a declined edit and an older transcript give none.
  *                    A Codex command gives `display.exitCode`, its exit code (null when none), by which a page folds the
  *                    runs of a command that ended with 0; a declined one's `content` ends with the line "The command was
  *                    declined.", by which a page names it Declined. Its toolCall's `input.commandActions` are what Codex
@@ -616,7 +628,9 @@
  *                    conversation that started it. `noLine`: an end the agent's own page draws no line for (Codex: a
  *                    subagent a stop interrupted once its parent's turn was over, which Codex reports no item of;
  *                    src/engines/codex/subagent-stop.js), so the subagent's line keeps its words while it counts as
- *                    ended.
+ *                    ended. Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
+ *                    path of its own transcript, `model`, the model it runs on, `startedAt`, when its call was made, and
+ *                    `at`, when the message the event comes from was written, live and replayed.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
  *                    says how it was answered. Its `schema` is a JSON Schema object whose properties are strings,
  *                    enums, arrays of enums, numbers, integers or booleans. A string may offer its answers as `oneOf`,
@@ -683,7 +697,9 @@
  *                    Claude Code's `kind` 'plan' is the plan an ExitPlanMode call puts to the user, `text` its
  *                    Markdown, for a card of its own; 'localCommand' is what a command the program ran itself said
  *                    (/model, /cost), `title` its first line, `text` all of it, `detail` { command, args } when the
- *                    program names them, `status` 'failed' for what it wrote to stderr; 'promptBlocked' is a message a
+ *                    program names them, `status` 'failed' for what it wrote to stderr, and also a line the program gave
+ *                    the user (an informational message, such as a model its organization's settings refuse), with its
+ *                    `level`, its id starting with 'informational:', the same live and replayed; 'promptBlocked' is a message a
  *                    UserPromptSubmit hook stopped before the model saw it, `text` what the program told the user,
  *                    `detail` { reason, prompt }, `prompt` the message as it was sent, for a page to give back.
  * @typedef {(
@@ -694,7 +710,8 @@
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string } } |
- *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string }, [key: string]: any }, at: number,
+ *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string },
+ *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,
  *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string } |
@@ -705,7 +722,7 @@
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
  *     compactAt?: number, compactSource?: 'limit' | 'window',
- *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string } } |
+ *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string }, model?: string } |
  *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
@@ -713,14 +730,15 @@
  *   { type: 'commands', commands: Array<{ name: string, description: string, aliases?: string[] }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,
  *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number } |
- *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent, noLine?: true } |
+ *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent, noLine?: true,
+ *     tokens?: number, transcript?: string, model?: string, startedAt?: number, at?: number } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
  *     subagent?: { childId: string, title: string } } |
  *   { type: 'runningInTurn', count: number, at: number } |
  *   { type: 'foreground', toolId: string, at: number } |
  *   { type: 'pending', items: PendingItem[] } |
  *   { type: 'queue', messageIds?: string[], items?: Array<{ id: string, text: string, attachments?: Attachment[], mine?: boolean }>, paused?: 'interrupted' } |
- *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', at: number }
+ *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', level?: string, at: number }
  * )} AgentEvent
  */
 

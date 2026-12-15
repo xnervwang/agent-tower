@@ -63,8 +63,14 @@ function withModelChoice(inner, deps) {
     get lastActiveAt() { return inner.lastActiveAt; },
     get createdAt() { return inner.createdAt; },
     get model() { return chosen; },
-    /* As <provider>/<model>. */
+    /* As <provider>/<model>. A Claude Code conversation's is the model its program runs on, which need not be the one
+       picked (one its organization's settings refuse). */
     get modelName() {
+      if ((inner.engine || '') === 'claude') {
+        let running = '';
+        try { running = typeof inner.getModel === 'function' ? String(inner.getModel() || '') : ''; } catch (_) { running = ''; }
+        if (running) return running;
+      }
       if (chosen) return chosen.id;
       try { return typeof inner.getModel === 'function' ? String(inner.getModel() || '') : ''; } catch (_) { return ''; }
     },
@@ -130,8 +136,9 @@ function withModelChoice(inner, deps) {
      messages, whether Codex keeps a thread of it, Persistent mode, stopping every command it left running, the actions automatic review denied and
      approving one for a retry, and the effort Codex runs it with; Claude Code's session changes, prompt cache, Status,
      MCP status, Sandbox, Skills, Hooks, Permission rules and Memory dialogs with their edits, its MCP servers read on
-     their own, the Marketplaces tab's adding and removing, restarting its program, and auto mode's offer and cards
-     (src/engines/claude/extras.js); its taking a queued message back or sending it at once; OpenCode's stopping one
+     their own, the Marketplaces tab's adding and removing, restarting its program, auto mode's offer and cards, the
+     messages from other sessions it holds, turning an MCP server on, off or connecting it again, and the switch back
+     to Bypass permissions (src/engines/claude/extras.js); its taking a queued message back or sending it at once; OpenCode's stopping one
      subagent. Absent when the engine's conversation has none. Every call and field an engine's conversation names for
      the conversation host (its remoteCalls and remoteFields) is here: test/parts/97j-forwarded-calls.js fails on one
      left out. */
@@ -142,7 +149,10 @@ function withModelChoice(inner, deps) {
     'achievedGoal',
     'addMarketplace',
     'addPermissionRules',
+    'alwaysDeliver',
     'answerAutoDefault',
+    'answerBypassSwitch',
+    'answerHeldMessage',
     'approveDenied',
     'autoMode',
     'backgroundWork',
@@ -155,19 +165,26 @@ function withModelChoice(inner, deps) {
     'editHook',
     'editMessage',
     'editQueued',
+    'feedback',
+    'feedbackFolder',
     'folderTrust',
     'forkThrough',
     'givenEffort',
     'goal',
+    'handOver',
     'hasThread',
+    'heldMessages',
     'hooksInfo',
     'implementPlan',
     'info',
+    'mcpReconnect',
     'mcpStatus',
+    'mcpToggle',
     'memoryFileToOpen',
     'memoryFolderToOpen',
     'memoryInfo',
     'onGoal',
+    'outputStyles',
     'parent',
     'pauseGoal',
     'pendingItems',
@@ -179,8 +196,10 @@ function withModelChoice(inner, deps) {
     'readGoal',
     'readMemoryFile',
     'readOnly',
+    'readPlan',
     'readSessionChanges',
     'refreshMarketplace',
+    'reloadOutputStyles',
     'removeMarketplace',
     'removePermissionRule',
     'removeWakeup',
@@ -195,18 +214,23 @@ function withModelChoice(inner, deps) {
     'sessionChanges',
     'setGoal',
     'setMemorySetting',
+    'setOutputStyle',
     'setSandboxSetting',
     'setSkillState',
+    'setSpendTags',
     'skillsInfo',
+    'spendTags',
     'statusInfo',
     'steerQueued',
     'stopAllBackground',
     'stopAllLeftRunning',
+    'stopAlwaysDeliver',
     'stopBackground',
     'stopDetached',
     'stopSubagent',
     'stopsSubagents',
     'subagents',
+    'submitFeedback',
     'takeBack',
     'trustFolder',
     'unqueue',

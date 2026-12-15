@@ -4662,9 +4662,11 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await openConv('svp-b');
       await openConv('svp-lead');
       await frontIs('Release supervisor');
-      const entry = path.join(profile.shared, 'supervisors', 'windows', `${await call('return process.pid;')}.json`);
-      const kept = await until(() => fs.existsSync(entry), 90000, 500);
-      check(!!kept, 'the window keeps the supervisors in the shared folder and writes its entry beside the table', entry);
+      /* The entry is <pid>-<machine>.json, the machine named for the extension host's pid domain. */
+      const entries = path.join(profile.shared, 'supervisors', 'windows');
+      const hostPid = await call('return process.pid;');
+      const kept = await until(() => { try { return fs.readdirSync(entries).find((n) => n.startsWith(`${hostPid}-`) && n.endsWith('.json')) || null; } catch (_) { return null; } }, 90000, 500);
+      check(!!kept, 'the window keeps the supervisors in the shared folder and writes its entry beside the table', { entries, hostPid });
       await exec(`${VIEW_ID}.focus`);
       /* Room for the whole list in the pictures; put back at the end. */
       roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });

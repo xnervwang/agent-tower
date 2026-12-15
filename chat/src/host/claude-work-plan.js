@@ -27,6 +27,11 @@
  *                 in Interface features the plugin is not loaded, and a conversation that still runs it is not told
  *                 that images stopped showing.
  *
+ * Outside Custom, a change to one of the Claude Code switches that only Custom reads (agentTower.chat.tellClaudeYourTimeZone,
+ * agentTower.chat.claude.detachedEndNotices) is answered with a notice that it has no effect until the mode is Custom,
+ * with Switch to Custom (tokenMode.warnOutsideCustom); src/host/work-plan.js says so for the switches every kind of
+ * conversation shares.
+ *
  * Python is looked for at activation, and again on each pass while none has been found: on a machine without one the
  * plugin is staged with no hooks and no skills, and once the user has fetched Python (src/host/work-plan.js offers it)
  * the next pass stages it with them.
@@ -36,7 +41,8 @@
  *
  * stopLoading() and load() are the commands Stop Loading the Work Plan Plugin in Claude Code (COMMANDS.stop, which asks
  * first, as the plugin's skill descriptions then leave every conversation) and Install the Work Plan Plugin into Claude
- * Code (COMMANDS.install); describe(id) and remove(id) say what deleting a conversation takes from the plans folder and
+ * Code (COMMANDS.install), which follows the token mode at once, as a pass does: in Interface features the plugin it
+ * installed is not loaded; describe(id) and remove(id) say what deleting a conversation takes from the plans folder and
  * take it.
  *
  * In Restricted Mode nothing runs until the workspace is trusted.
@@ -45,6 +51,8 @@ const fs = require('fs');
 const path = require('path');
 const plan = require('../claude-workplan');
 const tokenMode = require('../shared/token-mode');
+const brand = require('../brand');
+const claudeSettings = require('./claude-settings');
 const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
 const runtime = require('../shared/python-runtime');
@@ -53,6 +61,8 @@ const { findProgram } = require('../../../src/engines/claude/launch');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
   timeZone: 'agentTower.chat.tellClaudeYourTimeZone' });
+/* The token mode switches only Claude Code conversations have. */
+const OWN_SWITCHES = Object.freeze([KEYS.timeZone, claudeSettings.KEYS.detachedEndNotices]);
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Claude it can show one. */
 const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const EVERY_MS = 10 * 60 * 1000;
@@ -235,7 +245,11 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     said('installing the plugin', r);
     writeSettings();
     writeZone(zone());
-    return r;
+    if (!r.ok) return r;
+    /* The token mode decides at once whether Claude Code loads what was just installed, as a pass would. */
+    let followed = '';
+    try { followed = await followMode(); } catch (e) { log(`Claude Code work plan: following the token mode failed: ${(e && e.message) || e}`); }
+    return followed === 'unloaded' ? { ...r, enabled: false, unloaded: true } : r;
   }
 
   /* A pass soonMs from now, after the one running, if any, since that one may have read the records before they
@@ -269,7 +283,9 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     return r.ok;
   }), vscode.commands.registerCommand(COMMANDS.install, async () => {
     const r = await load();
-    if (r.ok) noticeTime.info(vscode, r.enabled ? `${r.said}, in the conversations it starts from now on.` : 'The work plan plugin is installed in Claude Code.');
+    if (r.ok && r.unloaded) {
+      noticeTime.info(vscode, `The work plan plugin is installed in Claude Code. The token mode is ${tokenMode.labelOf(tokenMode.modeNow(vscode))}, so Claude Code does not load it until the mode changes.`);
+    } else if (r.ok) noticeTime.info(vscode, r.enabled ? `${r.said}, in the conversations it starts from now on.` : 'The work plan plugin is installed in Claude Code.');
     else noticeTime.error(vscode, `The work plan plugin is not ready in Claude Code: ${r.step}: ${r.said}`);
     return r.ok;
   }));
@@ -277,6 +293,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e)) writeSettings();
     if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (trusted()) followMode().catch(() => {}); }
   }));
+  subs.push(tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { who: brand.displayName, log }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
   /* An extension that keeps another copy installed or uninstalled here: the next pass need not wait ten minutes. */
   if (vscode.extensions && typeof vscode.extensions.onDidChange === 'function') subs.push(vscode.extensions.onDidChange(passSoon));
@@ -308,4 +325,4 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   };
 }
 
-module.exports = { createClaudeWorkPlan, KEYS, EVERY_MS, SOON_MS, WATCH_MS, COMMANDS };
+module.exports = { createClaudeWorkPlan, KEYS, OWN_SWITCHES, EVERY_MS, SOON_MS, WATCH_MS, COMMANDS };

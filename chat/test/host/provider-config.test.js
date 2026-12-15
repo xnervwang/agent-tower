@@ -118,3 +118,14 @@ test('show: the fix opens in a dialog on request', async () => {
   await s.cfg.show({ level: 'error', text: 'Amazon Bedrock refused the credentials.', detail: 'do this' });
   assert.deepStrictEqual(s.control.state.said.map((x) => [x.kind, x.message, x.buttons]), [['error', 'Amazon Bedrock refused the credentials.', ['How to fix']], ['info', 'Amazon Bedrock refused the credentials.', []]]);
 });
+
+test('the Bedrock help names how OpenCode starts again in the background process, where a reload does not restart it', () => {
+  const { bedrockHelp } = require('../../src/opencode');
+  for (const major of [1, 2]) {
+    const lines = bedrockHelp(major).split('\n');
+    assert.strictEqual(lines[lines.length - 1], 'Then OpenCode has to start again with them: reload the window, or, while conversations run in the background (agentTower.chat.runInBackground, on by default), run "Agent Tower: Stop Background Conversations" and open the conversation again.');
+    assert.ok(!/Then reload the window so OpenCode starts again/.test(bedrockHelp(major)));
+  }
+  assert.match(bedrockHelp(2), /"providers": \{ "amazon-bedrock": \{ "settings"/);
+  assert.match(bedrockHelp(1), /"provider": \{ "amazon-bedrock": \{ "options"/);
+});
