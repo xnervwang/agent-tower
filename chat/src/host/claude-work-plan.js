@@ -34,6 +34,11 @@
  * Once a day, on the first pass of the day, the files of conversations whose transcript is gone and that nothing wrote
  * for a week are deleted (src/claude-workplan sweepOrphans()).
  *
+ * Outside Custom, changing agentTower.chat.tellClaudeYourTimeZone or agentTower.chat.claude.detachedEndNotices, the
+ * switches only Claude Code conversations have (OWN_SWITCHES), says once in the window that it has no effect, with
+ * Switch to Custom (tokenMode.warnOutsideCustom). The work plan's and the brief's, which every conversation shares, are
+ * told about by src/host/work-plan.js.
+ *
  * stopLoading() and load() are the commands Stop Loading the Work Plan Plugin in Claude Code (COMMANDS.stop, which asks
  * first, as the plugin's skill descriptions then leave every conversation) and Install the Work Plan Plugin into Claude
  * Code (COMMANDS.install); describe(id) and remove(id) say what deleting a conversation takes from the plans folder and
@@ -45,6 +50,8 @@ const fs = require('fs');
 const path = require('path');
 const plan = require('../claude-workplan');
 const tokenMode = require('../shared/token-mode');
+const brand = require('../brand');
+const claudeSettings = require('./claude-settings');
 const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
 const runtime = require('../shared/python-runtime');
@@ -53,6 +60,8 @@ const { findProgram } = require('../../../src/engines/claude/launch');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
   timeZone: 'agentTower.chat.tellClaudeYourTimeZone' });
+/* The token mode switches only Claude Code conversations have. */
+const OWN_SWITCHES = Object.freeze([KEYS.timeZone, claudeSettings.KEYS.detachedEndNotices]);
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Claude it can show one. */
 const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const EVERY_MS = 10 * 60 * 1000;
@@ -277,6 +286,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e)) writeSettings();
     if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (trusted()) followMode().catch(() => {}); }
   }));
+  subs.push(tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { who: brand.displayName, log }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
   /* An extension that keeps another copy installed or uninstalled here: the next pass need not wait ten minutes. */
   if (vscode.extensions && typeof vscode.extensions.onDidChange === 'function') subs.push(vscode.extensions.onDidChange(passSoon));
@@ -308,4 +318,4 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   };
 }
 
-module.exports = { createClaudeWorkPlan, KEYS, EVERY_MS, SOON_MS, WATCH_MS, COMMANDS };
+module.exports = { createClaudeWorkPlan, KEYS, OWN_SWITCHES, EVERY_MS, SOON_MS, WATCH_MS, COMMANDS };
