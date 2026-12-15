@@ -256,6 +256,29 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       eq([told, again && again.elsewhere], [true, undefined], 'when its holder changes the list is told, and a holder letting go puts no place on the row');
       locks();
     }
+    /* Listed rows: Codex's own panel holds it, under a desktop VS Code's extension host (whose command line is rewritten),
+       and the window asking (opts.hostPid) tells whether that panel is its own. */
+    {
+      const MARKS = ['VSCODE_CRASH_REPORTER_PROCESS_TYPE=extensionHost', 'VSCODE_ESM_ENTRYPOINT=vs/workbench/api/node/extensionHostProcess'];
+      fakeProc(proc, FP(5600), 1, ['/opt/code/code --standard-schemes=vscode-webview --type=utility']);
+      fakeProc(proc, FP(5601), FP(5600), ['/ext/bin/codex', 'app-server'], { env: MARKS });
+      locks(lockLine(1, FP(5601), L));
+      const e = use(make({}));
+      const placeFor = async (opts) => {
+        const row = (await e.listSessions(opts)).find((r) => r.id === L);
+        const p = row && row.elsewhere && row.elsewhere[0];
+        return p ? { kind: p.kind, label: p.label, official: p.official, thisWindow: p.thisWindow, pid: p.pid, extensionHost: p.extensionHost } : null;
+      };
+      const mine = await placeFor({ hostPid: FP(5600) });
+      const other = await placeFor({ hostPid: FP(10) });
+      const none = await placeFor({});
+      eq(mine, { kind: 'other', label: 'Codex\'s panel in this window', official: 'codex', thisWindow: true, pid: FP(5601), extensionHost: undefined },
+        'the window whose extension host Codex\'s panel runs under sees that panel as its own, with the pid of the process holding the conversation');
+      eq([other, none].map((p) => p && [p.kind, p.official, p.thisWindow, p.pid, p.extensionHost]),
+        [['vscode', 'codex', undefined, FP(5601), undefined], ['vscode', 'codex', undefined, FP(5601), undefined]],
+        'another window, or a caller that names no extension host, sees Codex\'s panel of another window');
+      locks();
+    }
     /* Delete and rename while the holder lets go. */
     {
       locks(lockLine(1, FP(4501), D));
