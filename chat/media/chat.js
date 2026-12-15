@@ -2753,12 +2753,12 @@
     return parts.join('; ');
   }
 
-  /* Builds a question's form, one fieldset per field; `values()` reads the answers back. */
   /* A question field's words on Claude Code's card: { question, header }. Claude Code's engine gives the question as the
      field's title and its short header as its description; Codex's the header as the title and the question as the
      description. */
   const askedWords = (f) => (AGENT === 'Codex' ? { question: f.description || f.title || '', header: f.description ? f.title || '' : '' }
     : { question: f.title || '', header: f.description || '' });
+  /* Builds a question's form, one fieldset per field; `values()` reads the answers back. */
   function questionForm(entry, item) {
     const inputs = [];
     const name = (k) => `${item.requestId}:${k}`;
@@ -3368,8 +3368,8 @@
     if (CX && CX.ownsOther(item)) { CX.createOther(entry, item); return; }
     const style = O.otherStyle(item);
     /* A Claude Code page in the new look shows a plan to review only by its call's row, which opens the plan's tab
-       (planOfCall): the plan Claude Code's engine puts beside the call takes no room of its own. A plan Codex proposes
-       stays a card on any page, as Codex's own page draws it. */
+       (planOfCall): the plan Claude Code's engine puts beside the call takes no room of its own. A plan another agent
+       proposes is a card of its own. */
     if (style === 'plan' && NEW_LOOK && AGENT === 'Claude Code') { entry.planHidden = true; entry.el = el('div', 'plan-held'); entry.el.hidden = true; return; }
     /* A plan Codex proposes is a row of the turn on a Codex page, as the Claude Code panel's new look shows a plan to
        review (createPlanRow). */
@@ -3693,9 +3693,9 @@
     entry.diffBox.hidden = !(change && entry.diffShown);
     placeChanges();
   }
-  /* The words of a plan card's Copy and Download: on Codex's page its own. */
-  const PLAN_COPY = AGENT === 'Codex' ? 'Copy' : 'Copy the plan';
-  const PLAN_SAVE = AGENT === 'Codex' ? 'Download plan' : 'Download the plan as PLAN.md';
+  /* The words of a plan card's Copy and Download. A Codex page draws a plan as a row (createPlanRow), not a card. */
+  const PLAN_COPY = 'Copy the plan';
+  const PLAN_SAVE = 'Download the plan as PLAN.md';
   /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it stays
      where Codex first sent it. */
   const endedTurns = new Set();
@@ -3777,11 +3777,10 @@
       api.postMessage({ type: 'copy', text: (entry.item && entry.item.text) || '' });
       entry.copyBtn.classList.add('copied');
       entry.copyBtn.replaceChildren(icon('check'));
-      if (AGENT === 'Codex') { entry.copyBtn.title = 'Copied'; entry.copyBtn.setAttribute('aria-label', 'Copied'); }
       setTimeout(() => {
         entry.copyBtn.classList.remove('copied'); entry.copyBtn.replaceChildren(icon('copy'));
         entry.copyBtn.title = PLAN_COPY; entry.copyBtn.setAttribute('aria-label', PLAN_COPY);
-      }, AGENT === 'Codex' ? 2000 : 1500);
+      }, 1500);
     });
     entry.saveBtn.addEventListener('click', (e) => { e.stopPropagation(); api.postMessage({ type: 'savePlan', text: (entry.item && entry.item.text) || '' }); });
     entry.foldBtn.addEventListener('click', (e) => { e.stopPropagation(); entry.planFolded = !entry.planFolded; paintPlan(entry); });
@@ -3800,7 +3799,6 @@
        title, its first heading without a leading "Plan:". */
     const heading = AGENT === 'Claude Code' && NEW_LOOK ? (/^\s*#{1,6}\s+(.+)$/m.exec(item.text || '') || [])[1] : '';
     put(entry.label, AGENT === 'Claude Code' && NEW_LOOK ? `Claude’s plan${heading ? ` ${heading.replace(/^Plan:\s*/i, '').trim()}` : ''}` : h.title);
-    entry.label.classList.toggle('cx-shimmer', AGENT === 'Codex' && h.writing);
     put(entry.state, h.state);
     if ((item.text || '') !== entry.text) {
       entry.text = item.text || '';
@@ -3816,8 +3814,6 @@
     entry.el.classList.toggle('plan-whole', !!entry.planWhole);
     entry.body.hidden = folded;
     entry.saveBtn.hidden = !caps.savePlan || !(entry.item && entry.item.text) || (entry.item && entry.item.state === 'running');
-    /* Codex's page has no Copy on a plan still being written. */
-    entry.copyBtn.hidden = AGENT === 'Codex' && !!entry.item && entry.item.state === 'running';
     entry.foldBtn.replaceChildren(icon(folded ? 'chevron-down' : 'chevron-up'));
     entry.foldBtn.title = folded ? 'Show the plan' : 'Fold the plan to its title';
     entry.foldBtn.setAttribute('aria-expanded', folded ? 'false' : 'true');
