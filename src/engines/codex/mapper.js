@@ -914,6 +914,7 @@ function historyEvents(thread) {
     const asked = nestedItems.find((i) => i && i.type === 'userMessage');
     const prompt = asked ? userInputOf(asked.content).text : '';
     const replay = (item) => {
+      tracker.noteItem(item, String(turn.id || ''));
       itemEvents(item, start, item.type === 'enteredReviewMode' && prompt ? { prompt } : undefined);
       if (changes && !changesGiven && item.type === 'fileChange' && item.status === 'completed') {
         changesGiven = true;
@@ -937,9 +938,12 @@ function historyEvents(thread) {
     if (!nestedDone) replayNested();
     for (const [tid, p] of last) planEvents(tid, p);
     if (fig && fig.tokenUsage) out.push({ ...usageOf(fig.tokenUsage), ...page.usageDetail(fig.tokenUsage, threadId) });
+    /* The memories its replies cited, which Codex keeps on them, as the live turnEnd lists them (native.js figures). */
+    const { memoryCitations } = tracker.figures(String(turn.id || ''));
     if (turn.status !== 'inProgress') {
       const end = { type: 'turnEnd', turnId: String(turn.id || ''), reason: stopReasonOf(turn), at: secondsToMs(turn.completedAt), ...durationOf(turn) };
       if (end.reason === 'error') end.error = errorOf(turn.error);
+      if (memoryCitations) end.memoryCitations = memoryCitations;
       out.push(end);
     }
   }

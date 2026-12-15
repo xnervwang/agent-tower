@@ -86,6 +86,8 @@ function create(api) {
     const work = (api.features || []).find((f) => f && typeof f.hasWork === 'function');
     try { return !!(bg && bg.leftRunningOf(id)) || !!(work && work.hasWork(id)); } catch (_) { return false; }
   };
+  /* What a card adds of the background agents panel's: role, model and its latest turn's lines (subagent-cards.js). */
+  const cardsPart = () => (api.features || []).find((f) => f && typeof f.cardExtras === 'function') || null;
 
   async function read(conv) {
     const id = String(conv.id);
@@ -98,6 +100,7 @@ function create(api) {
       for (const t of (r && Array.isArray(r.data) ? r.data : [])) {
         const info = sessionInfoOf(t);
         if (!info || info.kind !== 'subagent' || info.parentId !== id || info.id === id) continue;
+        if (cardsPart()) cardsPart().noteListed(info.id, t);
         parents.set(info.id, id);
         rows.push({ ...info, threadName: threadNameOf(t) });
       }
@@ -131,7 +134,10 @@ function create(api) {
               if (!r) return [];
             }
           }
-          return r.rows.map((info) => cardOf(info, live.get(info.id), leftOf(info.id)))
+          /* Each card with role, model and, when there are some, linesAdded and linesRemoved. */
+          const cards = cardsPart();
+          if (cards) await cards.ready(conv, r.rows.map((info) => info.id));
+          return r.rows.map((info) => ({ ...cardOf(info, live.get(info.id), leftOf(info.id)), ...(cards ? cards.cardExtras(info.id) : {}) }))
             .sort((a, b) => a.createdMs - b.createdMs || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
         },
       };
@@ -149,6 +155,10 @@ function create(api) {
       const child = String(p.threadId || '');
       const parent = child && parents.get(child);
       if (!parent) return;
+      /* A sub-agent's turn changed the lines its card shows; the reading of the sub-agents stands. */
+      if (cardsPart() && cardsPart().heardChild(method, p) && api.open.has(parent)) {
+        for (const fn of [...listeners]) { try { fn({ sessionId: parent }); } catch (e) { api.log(`sub-agents listener: ${e.message}`); } }
+      }
       if (method === 'thread/status/changed') live.set(child, { status: statusOf(p.status), at: now() });
       if (['thread/status/changed', 'thread/name/updated', 'thread/archived', 'thread/unarchived', 'thread/deleted'].includes(method)) fire(parent);
     },
