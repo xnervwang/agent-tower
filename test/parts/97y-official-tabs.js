@@ -49,7 +49,7 @@ module.exports = async ({ eq, root }) => {
     const opened = [];
     const r = await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => procs, alive: () => false, titleOf: (id) => titles[id] || '',
       chatTabs: () => [], open: async (id, col) => { opened.push(`${id}@${col}`); }, wait: async () => {} });
-    eq(f.asked[0].opts.detail.includes('2 tabs in Claude Code\'s panel and 2 tabs in Codex\'s page'), true, 'the question counts the tabs of each');
+    eq(f.asked[0].opts.detail.includes('2 tabs in Claude Code\'s panel and 1 tab in Codex\'s page'), true, 'the question counts the tabs of each it can move');
     eq(f.asked[0].opts.detail.includes('1 of them is running a turn'), true, 'and says how many run a turn');
     eq(opened.join(' '), 'S-BUILD@1 S-FIX@2 01a26920-b708-76d2-b2fc-e52b208aebdd@2', 'the title match first, the rest in order, each in its group');
     eq(f.closed.join(', '), 'Build the page, Fix the tests, Codex thread', 'the matched tabs are closed; a file and an unmatched panel are not');
@@ -57,6 +57,23 @@ module.exports = async ({ eq, root }) => {
     eq(f.store.get(m.ASKED), true, 'asked once');
     const again = await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => procs, alive: () => false, titleOf: () => '', chatTabs: () => [], open: async () => {} });
     eq(again.asked, false, 'not asked a second time');
+  }
+  {
+    const f = fake('Move to Agent Tower');
+    let waits = 0;
+    const r = await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => [], alive: () => false, titleOf: () => '', chatTabs: () => [], open: async () => {},
+      wait: async () => { waits++; }, foundWaitMs: 5000 });
+    eq(waits, 5, 'with no process yet it waits for the panel to start them');
+    eq(f.asked.filter((a) => a.opts && a.opts.modal).map((a) => a.opts.detail.startsWith('1 tab in Codex\'s page')).join(), 'true', 'then asks only about the Codex tab it can move');
+    eq(r.missed.join(', '), 'Build the page, Fix the tests, New Codex panel', 'and leaves the rest');
+  }
+  {
+    const f = fake('Move to Agent Tower');
+    const ended = [];
+    let alive = true;
+    await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => procs, alive: () => alive, end: (pid) => { ended.push(pid); alive = false; },
+      titleOf: (id) => titles[id] || '', chatTabs: () => [], open: async () => {}, wait: async () => {} });
+    eq(ended.join(','), '11,12', 'a process a closed tab left running is ended');
   }
   {
     const f = fake(undefined);

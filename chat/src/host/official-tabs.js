@@ -17,12 +17,16 @@
  * title and then in order. A Codex tab's resource names its conversation (openai-codex://route/.../<id>).
  */
 
-const ASKED = 'officialTabs.asked';
+const ASKED = 'officialTabs.offered';
+const noticeTime = require('../shared/notice-time');
 const CLAUDE_VIEW = /(^|-)claudeVSCodePanel$/;
 const CODEX_EDITOR = 'chatgpt.conversationEditor';
 const CODEX_PANEL = /(^|-)chatgpt\.panelView$/;
 /* How long closing a Claude Code tab may take to end its process before the conversation is opened here anyway. */
 const GONE_WAIT_MS = 15000;
+/* How long the offer waits after the start for Claude Code's panel to start the processes of its restored tabs and for
+   Agent Tower's list to have their titles: a restored panel starts its process some seconds after the window. */
+const FOUND_WAIT_MS = 45000;
 
 /* The conversation a Codex editor's resource names: the last part of openai-codex://route/<kind>/<id>, else ''. */
 function threadOf(uri) {
@@ -82,6 +86,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
  *   vscode, state (the workspace's Memento), log(line)
  *   panelProcesses()        [{ sessionId, pid, busy }]: Claude Code's panel processes in this extension host
  *   alive(pid)              whether a process still runs
+ *   end(pid)                ends a process a closed tab left running
  *   titleOf(id)             a conversation's title in Agent Tower's list
  *   titled(title)           the ids of the Claude Code conversations in that list with that title
  *   chatTabs(id)            Agent Tower's own tabs of conversation id
@@ -89,13 +94,23 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
  *   force                   ask even when asked before (a command)
  * Resolves to { asked, moved, missed }.
  */
-async function offer({ vscode, state, log = () => {}, panelProcesses, alive, titleOf, titled = () => [], chatTabs, open, force = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end = () => {}, titleOf, titled = () => [], chatTabs, open, force = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)), foundWaitMs = FOUND_WAIT_MS }) {
   if (!force && state && state.get(ASKED) === true) return { asked: false, moved: 0, missed: [] };
-  const tabs = officialTabs(vscode);
-  if (!tabs.length) { if (state) await state.update(ASKED, true); return { asked: false, moved: 0, missed: [] }; }
-  const procs = panelProcesses();
-  matchClaude(tabs, procs, titleOf, titled);
+  if (!officialTabs(vscode).length) { if (state) await state.update(ASKED, true); return { asked: false, moved: 0, missed: [] }; }
+  /* Until each Claude Code tab has a conversation, or the wait is over. */
+  let tabs = [], procs = [];
+  for (let waited = 0; ; waited += 1000) {
+    tabs = officialTabs(vscode);
+    procs = panelProcesses();
+    matchClaude(tabs, procs, titleOf, titled);
+    if (waited >= foundWaitMs || tabs.every((t) => t.engine !== 'claude' || t.session)) break;
+    await wait(1000);
+  }
   for (const t of tabs) if (t.engine === 'codex') { t.session = t.thread; t.busy = false; }
+  /* Only the tabs it can move are asked about; with none, it asks at the next start again. */
+  const unmatched = tabs.filter((t) => !t.session).map((t) => t.label);
+  tabs = tabs.filter((t) => t.session);
+  if (!tabs.length) { log(`official tabs: none of ${unmatched.length} could be matched to a conversation yet: ${unmatched.join(', ')}`); return { asked: false, moved: 0, missed: unmatched }; }
   const busy = tabs.filter((t) => t.busy).length;
   const claude = tabs.filter((t) => t.engine === 'claude').length;
   const where = [claude ? `${plural(claude, 'tab')} in Claude Code's panel` : '', tabs.length - claude ? `${plural(tabs.length - claude, 'tab')} in Codex's page` : '']
@@ -109,14 +124,19 @@ async function offer({ vscode, state, log = () => {}, panelProcesses, alive, tit
   if (pick !== MOVE) { log(`official tabs: ${tabs.length} left where they are`); return { asked: true, moved: 0, missed: [] }; }
 
   /* A tab no conversation could be found for stays where it is. */
-  const movable = tabs.filter((t) => t.session);
-  const missed = tabs.filter((t) => !t.session).map((t) => t.label);
+  const movable = tabs;
+  const missed = unmatched.slice();
   try { await vscode.window.tabGroups.close(movable.map((t) => t.tab), true); } catch (e) { log(`official tabs: closing them failed: ${(e && e.message) || e}`); }
   /* A Claude Code tab's process ends when its panel closes; the conversation opens here once it has. */
   const pids = procs.filter((p) => movable.some((t) => t.session === p.sessionId)).map((p) => p.pid);
   for (let waited = 0; waited < GONE_WAIT_MS && pids.some((p) => alive(p)); waited += 500) await wait(500);
+  /* One a closed tab left running (an older Claude Code Plus kept them on) is ended, as closing the tab would. */
   const still = pids.filter((p) => alive(p));
-  if (still.length) log(`official tabs: Claude Code processes still running after the tabs closed: ${still.join(', ')}`);
+  if (still.length) {
+    log(`official tabs: ending the Claude Code processes the closed tabs left running: ${still.join(', ')}`);
+    for (const p of still) { try { end(p); } catch (_) { /* gone */ } }
+    for (let waited = 0; waited < GONE_WAIT_MS && still.some((p) => alive(p)); waited += 500) await wait(500);
+  }
   let moved = 0;
   for (const t of movable) {
     try {
@@ -129,7 +149,7 @@ async function offer({ vscode, state, log = () => {}, panelProcesses, alive, tit
   }
   log(`official tabs: moved ${moved} of ${tabs.length}${missed.length ? `; not moved: ${missed.join(', ')}` : ''}`);
   if (missed.length) {
-    vscode.window.showInformationMessage(`${plural(missed.length, 'tab')} stayed where ${missed.length === 1 ? 'it was' : 'they were'}, since Agent Tower could not tell which conversation ${missed.length === 1 ? 'it holds' : 'they hold'}: ${missed.join(', ')}. Close ${missed.length === 1 ? 'it' : 'them'} there and open the conversation from Agent Tower's list.`);
+    noticeTime.info(vscode, `${plural(missed.length, 'tab')} stayed where ${missed.length === 1 ? 'it was' : 'they were'}, since Agent Tower could not tell which conversation ${missed.length === 1 ? 'it holds' : 'they hold'}: ${missed.join(', ')}. Close ${missed.length === 1 ? 'it' : 'them'} there and open the conversation from Agent Tower's list.`);
   }
   return { asked: true, moved, missed };
 }

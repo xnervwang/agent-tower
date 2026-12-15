@@ -2066,7 +2066,8 @@ function start(context, log, gate, channel, core) {
     };
     const known = async (id) => { for (let i = 0; i < OFFICIAL_TABS_KNOWN_TRIES && !backend.engineOf(id); i++) await new Promise((r) => setTimeout(r, 500)); };
     const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);
-    offerOfficialTabs = (force = false) => officialTabs.offer({ vscode, state: context.workspaceState, log, panelProcesses, alive: claudeProcs.isAlive, titleOf, titled,
+    offerOfficialTabs = (force = false) => officialTabs.offer({ vscode, state: context.workspaceState, log, panelProcesses, alive: claudeProcs.isAlive,
+      end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
       chatTabs, force, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); } })
       .catch((e) => { log(`official tabs: ${(e && e.message) || e}`); return null; });
     const timer = setTimeout(() => offerOfficialTabs(), OFFICIAL_TABS_MS);
