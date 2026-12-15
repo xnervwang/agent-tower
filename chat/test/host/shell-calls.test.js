@@ -89,10 +89,18 @@ test('steward-relay.py: draft and archive, with the conversations named as the s
   assert.equal(relayRequest(['--archive'], null), null, 'nothing named, and standard input from elsewhere');
 });
 
+test('steward-relay.py --transfer: the conversation they move to, the ones it names, and with --auto the reason', () => {
+  const ID = 'abc12345-0000-4000-8000-000000000001';
+  assert.deepEqual(relayRequest(['--transfer', CC, CX, ID, '--said-at', '1700000000000'], 'text\n'),
+    { kind: 'transfer', text: '', fields: { to: CC, ids: `${CX} ${ID}`, auto: false } }, 'the user asked for it');
+  assert.deepEqual(relayRequest(['--transfer', CC, '--auto', CX], 'Too many to lead\n'),
+    { kind: 'transfer', text: 'Too many to lead', fields: { to: CC, ids: CX, auto: true } }, 'on its own, with its reason');
+});
+
 test('steward-relay.py: forms that write no such request, or that the script refuses', () => {
   for (const args of [
     ['--handoff', CX],
-    ['--windows'], ['--suggest-title', CX], ['--transfer', CC, CX],
+    ['--windows'], ['--suggest-title', CX], ['--transfer', CC], ['--transfer', '--auto', CX],
     ['--model', CX, 'sonnet'], ['--rename', '--take', CX], ['--all', 'maybe'], ['--ask', CX], [CX, '--said-at', 'x'],
     [CX, '/a', '/b'],
   ]) assert.equal(relayRequest(args, 'text\n'), null, args.join(' '));
