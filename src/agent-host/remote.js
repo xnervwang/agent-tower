@@ -76,6 +76,9 @@ const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'r
    itself, such as its session list and the checks of an engine's program, data and records, starts none. */
 const ACTIONS = new Set(['open', 'createSession', 'restart', 'call:renameSession', 'call:deleteSession', 'call:forkSession', 'call:forkBefore',
   'call:rewindStage', 'call:rewindCommit', 'call:rewindClear', 'call:keepSupervisorChoice', 'call:refreshModels']);
+/* The calls whose first argument is a conversation the engine tells of what the call did (a rewind's notice), which
+   reaches a page only through the conversation the page attached to. */
+const PAGE_CALLS = new Set(['rewindStage', 'rewindCheck', 'rewindCommit', 'forkBefore']);
 /* The answers of the other requests kept for the time the user has the host stopped, at most this many. */
 const ANSWERS_KEPT = 100;
 
@@ -709,8 +712,19 @@ function connectHost(options = {}) {
       client.close();
     },
   };
+  /* A conversation a page of this window shows, which the host closed (it stopped, or another host runs now), opens
+     again before one of PAGE_CALLS on it, so that what its engine says of the call (a rewind's notice) reaches the
+     page. A failure to open it is logged and the call goes on, which then answers as it would have. */
+  async function reopenFor(name, id) {
+    for (const p of proxies.values()) {
+      if (p.id !== id || p.disposed) continue;
+      try { await p.live(!ACTIONS.has(`call:${name}`)); } catch (e) { log(`opening ${id} again before ${name}: ${(e && e.message) || e}`); }
+      return;
+    }
+  }
   for (const name of CALLS) {
     backend[name] = async (...args) => {
+      if (PAGE_CALLS.has(name)) await reopenFor(name, String(args[0] || ''));
       const r = await request('call', { name, args: plain(args) });
       if (name === 'sessionStore') {
         if (!r || !Array.isArray(r.store)) return null;
