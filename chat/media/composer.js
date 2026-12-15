@@ -952,6 +952,7 @@
   function queuedText(q) {
     const text = String((q && q.text) || '').trim();
     if (text) return text;
+    if (q && Array.isArray(q.attachments) && q.attachments.length) return q.attachments.map((a) => String((a && a.name) || '')).filter(Boolean).join(', ');
     const n = (k, one) => { const c = Math.max(0, Math.floor(Number(q && q[k]) || 0)); return c ? `${c} ${one}${c === 1 ? '' : 's'}` : ''; };
     return [n('images', 'image'), n('selections', 'selection')].filter(Boolean).join(' and ');
   }

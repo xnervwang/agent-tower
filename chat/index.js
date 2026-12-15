@@ -857,10 +857,11 @@ function start(context, log, gate, channel, core) {
     if (e.affectsConfiguration(`${brand.prefix}.foldedMessageLines`)) for (const c of chats) c.postFold();
   }));
   const foldLines = () => vscode.workspace.getConfiguration(brand.prefix).get('foldedMessageLines');
+  /* Returns what manager.send() does: whether the conversation took the message. */
   const deliverHere = (id, text, extra) => {
     const e = manager.get(id);
     if (e) for (const c of chats) if (!c.disposed && c.conversation === e.conversation) c.delivered(text);
-    manager.send(id, text, extra);
+    return manager.send(id, text, extra);
   };
   /* Sends the messages a closed window kept (src/host/unsent.js) in their order: the first starts a turn and the rest
      queue behind it, as they did in that window. */
@@ -3045,7 +3046,10 @@ function start(context, log, gate, channel, core) {
   supervisorsOf = (id) => stewards.supervisorsOf(id);
   subs.push(stewards.onDidChange(() => { for (const fn of [...supervisorsMoved]) { try { fn(); } catch (_) { /* the others still run */ } } }));
   subs.push(stewards.onDidChange(() => crowns.check()),
-    crowns.onDidChange(() => { link.changed(); sessionSource.changed(); stateChanged(); }));
+    crowns.onDidChange(() => {
+      link.changed(); sessionSource.changed(); stateChanged();
+      if (engineSources && typeof engineSources.stewardsChanged === 'function') engineSources.stewardsChanged();
+    }));
   /* The notices already sent are kept in this extension's global storage, so a reload does not send them again. */
   const unwatched = createUnwatched({
     dir: () => workplan.planDir(),

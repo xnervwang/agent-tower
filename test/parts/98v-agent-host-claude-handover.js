@@ -107,7 +107,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const hostA = makeHost(runnersA, createProcesses({ dir: store, host: gonePid }));
   let hostB = null;
   eq(await hostA.listen(), { listening: true }, 'the first host listens');
-  const w = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 5000, engines: { claude: { channels: () => [chan], storageDir: store } } });
+  const winLog = [];
+  const w = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 5000, log: (l) => winLog.push(`${Date.now()} ${l}`), engines: { claude: { channels: () => [chan], storageDir: store } } });
   try {
     const c = await w.createSession(cwd, {});
     await c.history();
@@ -123,7 +124,11 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
 
     await hostA.close({ handoff: true });
     const settled = (p) => Promise.race([p, wait(3000).then(() => 'unanswered')]);
-    eq([await settled(first), await settled(second)], [null, null], 'the window\'s two sends are answered as the host goes, so that it does not send them again to the next one');
+    /* What each answer says is the host's (its receipt of the message); that there is one is what keeps the window from
+       sending it again. */
+    const answers = [await settled(first), await settled(second)];
+    if (answers.includes('unanswered')) note(`window log: ${winLog.join(' | ').slice(-2500)}; host log: ${hostLog.slice(-10).join(' | ').slice(-2500)}`);
+    eq(answers.map((a) => a !== 'unanswered'), [true, true], 'the window\'s two sends are answered as the host goes, so that it does not send them again to the next one');
     eq([alive(pid), lines().some((l) => l.pid === pid && l.inputEnded)], [true, true], 'the host handing over leaves the program running, its input closed');
     eq(seen.filter((e) => e.type === 'userMessageWithdrawn').length, 0, 'the window hears no withdrawal of the message that waits in the program');
     eq(hostLog.some((l) => /claude could not leave its programs running/.test(l)), false, 'the engine suspended without an error');
@@ -140,6 +145,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     eq([tookOn().slice(before).pop() || '', hostLog.some((l) => /found the runner an earlier host left .*checkpointed by claude/.test(l)), alive(pid)],
       ['claude took on 0 conversation(s) and 1 program(s) an earlier host left', true, true],
       'the window, opening the conversation in the next host, has it offer the runner to the engine, which takes the program on and lets it run');
+    /* Read again, as a page does once its window reaches the next host: the conversation opens there anew. */
+    await c2.history();
     const seen2 = [];
     c2.on((ev) => seen2.push(ev));
     const third = await c2.send('third');

@@ -4,11 +4,13 @@
 
 'use strict';
 /*
- * Tests for the messages Claude Code's program keeps queued while a turn runs, as Claude Code's own page has them: the
- * view model takes them from the panel (ui.claudeQueue) in place of the page's own copy; the panel reads them with
- * queued() at each of the engine's `queue` events and takes Remove from queue, Edit and Send now to takeBack() and
- * sendNow(); the page draws them as your message's box with Queued and the three buttons. The events are made up in
- * the engine's shapes.
+ * Tests for the messages sent while a turn runs that the agent holds for a turn to take up, as Claude Code's own page
+ * has them: the agent gives each at once as a userMessage with `held` and its id, which the view keeps apart from the
+ * log (head().held) in place of the page's own copy; the same id given again without `held` adds the message's item at
+ * the end of the log, where its row was drawn; a userMessageWithdrawn takes the row away. The agent's `queue` events
+ * say which ones the buttons can act on (ui.heldActions), and the panel takes Remove from queue, Edit and Send now to
+ * takeBack() and sendNow(). The page draws each held message as your message's box with Queued. The events are made
+ * up in the engines' shapes.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -24,32 +26,120 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
+const T = 1700000000000;
 
-test('the program\'s queue takes the place of the page\'s own copy of each message it holds', () => {
-  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
-  s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1 });
-  s = vm.reduce(s, { type: 'ui.queued', text: 'second' });
-  s = vm.reduce(s, { type: 'ui.queued', text: 'third' });
-  assert.deepEqual(vm.head(s).queued.map((q) => q.text), ['second', 'third']);
-  assert.equal(vm.head(s).claudeQueue, null);
-  s = vm.reduce(s, { type: 'ui.claudeQueue', items: [{ id: 'u1', text: 'second' }, { id: 'u2', text: '', attachments: [{ kind: 'image', name: 'a.png' }] }, { text: 'no id' }], sendNow: true });
-  const got = vm.head(s).claudeQueue;
-  assert.deepEqual(got.items.map(({ at, ...rest }) => rest), [{ id: 'u1', text: 'second', typed: true }, { id: 'u2', text: '', typed: true, attachments: [{ kind: 'image', name: 'a.png' }] }]);
-  assert.equal(got.sendNow, true);
-  assert.ok(got.items.every((x) => typeof x.at === 'number'), 'each with the time it was sent');
-  assert.deepEqual(vm.head(s).queued.map((q) => q.text), ['third'], 'the one the program holds is drawn once, as the program\'s');
-  s = vm.reduce(s, { type: 'ui.claudeQueue', items: [] });
-  assert.equal(vm.head(s).claudeQueue, null, 'none left, nothing to draw');
-  assert.deepEqual(vm.head(s).queued.map((q) => q.text), ['third'], 'and the copy it took does not come back');
+/* A Claude Code conversation whose turn t1 runs, after the message that began it. */
+function running(engine = 'claude') {
+  const s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
+  return vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: T }, { type: 'userMessage', text: 'first', at: T, messageId: 'u0' }], s, T);
+}
+const users = (s) => s.items.filter((it) => it.kind === 'user' && !it.hidden);
+
+test('a message sent while a turn runs is held at the end of the conversation from when it is sent, in place of the page\'s own copy', () => {
+  let s = running();
+  s = vm.reduce(s, { type: 'ui.queued', text: 'second' }, T + 1);
+  assert.deepEqual(vm.head(s).queued.map((q) => q.text), ['second'], 'the page\'s copy, until the agent gives it');
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u1', text: 'second', at: T + 2, held: true }, T + 2);
+  assert.deepEqual(vm.head(s).queued, [], 'the copy gives way to the held message');
+  assert.deepEqual(vm.head(s).held, [{ messageId: 'u1', text: 'second', typed: true, at: T + 1 }], 'with the time the page sent it');
+  assert.equal(users(s).length, 1, 'no item of the log yet');
+  s = vm.reduceAll([{ type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' }, at: T + 3 }, { type: 'text', delta: 'Looking.' }], s, T + 4);
+  assert.deepEqual(vm.head(s).held.map((x) => x.messageId), ['u1'], 'the turn goes on above it');
+  assert.equal(s.items[s.items.length - 1].kind, 'text');
 });
 
-test('a supervisor\'s queued message is drawn by its words and offers no Edit', () => {
-  const text = '[Supervisor: Night desk (agenttower-chat:7f00)] Look at the failing test.';
+test('the same id without held takes the message up: its item comes at the end of the log in the running turn, at the time it was taken up', () => {
+  let s = running();
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u1', text: 'second', at: T + 2, held: true }, T + 2);
+  s = vm.reduce(s, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' }, at: T + 3 }, T + 3);
+  const before = s.items.length;
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u1', text: 'second', at: T + 9 }, T + 9);
+  assert.deepEqual(vm.head(s).held, []);
+  assert.equal(s.items.length, before + 1, 'one item, where the held row was drawn');
+  const it = s.items[s.items.length - 1];
+  assert.deepEqual([it.kind, it.text, it.messageId, it.turn, it.at], ['user', 'second', 'u1', 't1', T + 9]);
+  s = vm.reduce(s, { type: 'text', delta: 'Done.' }, T + 10);
+  assert.equal(s.items[s.items.length - 1].kind, 'text', 'what follows comes under it');
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u1', text: 'second', at: T + 11 }, T + 11);
+  assert.equal(users(s).length, 2, 'given again, it takes its own place rather than adding a row');
+  assert.equal(users(s)[1].at, T + 9);
+});
+
+test('a held message taken up when the turn is over is in the turn that takes it up', () => {
+  let s = running();
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u1', text: 'second', at: T + 2, held: true }, T + 2);
+  s = vm.reduceAll([{ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: T + 5 }, { type: 'turnStart', turnId: 't2', at: T + 6 },
+    { type: 'userMessage', messageId: 'u1', text: 'second', at: T + 6 }], s, T + 6);
+  assert.deepEqual(vm.head(s).held, []);
+  assert.deepEqual(users(s).map((it) => [it.text, it.turn]), [['first', 't1'], ['second', 't2']]);
+  assert.equal(s.turnBy, 'user');
+});
+
+test('an unsent message the agent never gave takes away the earliest of the page\'s own rows of what it sent', () => {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
-  s = vm.reduce(s, { type: 'ui.claudeQueue', items: [{ id: 'u1', text }] });
-  const it = vm.head(s).claudeQueue.items[0];
-  if (vm.supervisorOf(text)) assert.deepEqual([it.text, it.typed], [vm.supervisorOf(text).body, false]);
-  else assert.equal(it.typed, true);
+  s = vm.reduce(s, { type: 'ui.sending', text: 'first' }, T);
+  assert.deepEqual(vm.withdrawnOf(s, { messageId: 'x', reason: 'discarded' }), null, 'only an unsent one');
+  assert.deepEqual(vm.withdrawnOf(s, { messageId: 'x', reason: 'unsent' }), { kind: 'sending', id: s.sending[0].id, text: 'first', typed: true, queued: false });
+  s = vm.reduce(s, { type: 'userMessageWithdrawn', messageId: 'x', reason: 'unsent' }, T + 1);
+  assert.deepEqual([s.sending, users(s).length], [[], 0]);
+  s = running();
+  s = vm.reduce(s, { type: 'ui.queued', text: 'later' }, T + 2);
+  s = vm.reduce(s, { type: 'userMessageWithdrawn', messageId: 'y', reason: 'unsent' }, T + 3);
+  assert.deepEqual(vm.head(s).queued, [], 'the page\'s copy of a queued one');
+  s = vm.reduce(s, { type: 'userMessageWithdrawn', messageId: 'y', reason: 'unsent' }, T + 3);
+  assert.equal(users(s).length, 1, 'and nothing more once none is left');
+});
+
+test('a withdrawn held message leaves no row, and one the agent did not take up when it stopped stays held', () => {
+  let s = running();
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u1', text: 'second', at: T + 2, held: true }, T + 2);
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u2', text: 'third', at: T + 3, held: true }, T + 3);
+  s = vm.reduce(s, { type: 'userMessageWithdrawn', messageId: 'u1', reason: 'takenBack' }, T + 4);
+  assert.deepEqual(vm.head(s).held.map((x) => x.messageId), ['u2']);
+  s = vm.reduce(s, { type: 'userMessageWithdrawn', messageId: 'nope', reason: 'discarded' }, T + 4);
+  assert.deepEqual(vm.head(s).held.map((x) => x.messageId), ['u2'], 'an id it does not hold changes nothing');
+  /* Esc: the program stops the turn and takes the held message up in a turn of its own. */
+  s = vm.reduce(s, { type: 'turnEnd', turnId: 't1', reason: 'aborted', at: T + 5 }, T + 5);
+  assert.deepEqual(vm.head(s).held.map((x) => x.messageId), ['u2'], 'stopping the turn leaves it held');
+  /* The program exited before it took it up: the engine hands it to the next one, under the same id. */
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u2', text: 'third', at: T + 7, held: true }, T + 7);
+  assert.deepEqual(vm.head(s).held.map((x) => [x.messageId, x.at]), [['u2', T + 3]], 'given again it keeps its row and its time');
+  s = vm.reduceAll([{ type: 'turnStart', turnId: 't2', at: T + 8 }, { type: 'userMessage', messageId: 'u2', text: 'third', at: T + 8 }], s, T + 8);
+  assert.deepEqual(vm.head(s).held, []);
+  assert.deepEqual(users(s).map((it) => [it.text, it.turn]), [['first', 't1'], ['third', 't2']]);
+});
+
+test('what can be done to the held messages comes from the agent\'s queue events', () => {
+  let s = running();
+  s = vm.reduce(s, { type: 'ui.heldActions', messageIds: ['u1', 'u2', 7, ''], sendNow: true });
+  assert.deepEqual(vm.head(s).heldActions, { ids: ['u1', 'u2'], sendNow: true });
+  s = vm.reduce(s, { type: 'ui.heldActions', messageIds: [] });
+  assert.equal(vm.head(s).heldActions, null);
+});
+
+test('a supervisor\'s or another conversation\'s held message is drawn by its words and offers no Edit; one of images alone keeps them', () => {
+  const sup = 'Sent by the supervisor "Night desk" (agenttower-chat:7f00aa) for the user:\nLook at the failing test.';
+  let s = running();
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u1', text: sup, at: T + 1, held: true });
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u2', text: '', at: T + 2, held: true, attachments: [{ kind: 'image', name: 'a.png' }] });
+  const [one, two] = vm.head(s).held;
+  assert.deepEqual([one.text, one.typed, one.supervisor], ['Look at the failing test.', false, { sourceId: 'agenttower-chat', sessionId: '7f00aa', title: 'Night desk' }]);
+  assert.deepEqual(two.attachments, [{ kind: 'image', name: 'a.png' }]);
+  assert.equal('full' in two, false, 'the words as sent stay in the panel');
+  assert.equal(s.held[0].full, sup);
+});
+
+test('an agent core\'s own id only pairs the held row with its message, and a Codex message keeps its rows as before', () => {
+  let s = running('opencode');
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'held:1', ownId: true, text: 'second', at: T + 2, held: true }, T + 2);
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'held:1', ownId: true, text: 'second', at: T + 3 }, T + 3);
+  assert.deepEqual(vm.head(s).held, []);
+  const it = users(s).pop();
+  assert.equal(it.text, 'second');
+  assert.equal(it.messageId, undefined, 'rewinding looks it up as a live message');
+  let c = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  c = vm.reduceAll([{ type: 'userMessage', text: 'a', at: T, messageId: 'm1' }, { type: 'userMessage', text: 'a', at: T + 1, messageId: 'm1' }], c, T + 1);
+  assert.equal(users(c).length, 2);
 });
 
 function setup(conversation) {
@@ -60,79 +150,153 @@ function setup(conversation) {
   return { vscode, panel, chat };
 }
 
-function queueing(over = {}) {
+function holding(engine = 'claude', over = {}) {
   const c = createFakeConversation({ turns: [] });
-  c.engine = 'claude';
-  const held = [{ messageId: 'u1', text: 'second', attachments: [] }, { messageId: 'u2', text: 'third', attachments: [] }];
+  c.engine = engine;
+  const held = ['u1', 'u2'];
   const calls = [];
   Object.assign(c, {
-    held,
     calls,
-    queued: async () => { calls.push(['queued']); return held.slice(); },
+    queued: async () => [],
     queueActions: () => ({ takeBack: true, sendNow: true }),
-    takeBack: async (id) => { calls.push(['takeBack', id]); const i = held.findIndex((x) => x.messageId === id); if (i < 0) return false; held.splice(i, 1); return true; },
+    takeBack: async (id) => { calls.push(['takeBack', id]); const i = held.indexOf(id); if (i < 0) return false; held.splice(i, 1); c.emit({ type: 'userMessageWithdrawn', messageId: id, reason: 'takenBack' }); return true; },
     sendNow: async (id) => { calls.push(['sendNow', id]); return id === 'u2'; },
   }, over);
   return c;
 }
+const lastHead = (panel) => panel.posted.filter((m) => m.head).pop().head;
 
-test('the panel reads the queue at each queue event and takes the three buttons to the program', async () => {
-  const conversation = queueing();
+test('the panel offers the buttons by the queue events and takes them to the agent; Edit gives back the words as sent', async () => {
+  const conversation = holding();
   const { panel, chat } = setup(conversation);
   try {
     await settle();
+    const long = `second ${'x'.repeat(5000)}`;
     conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conversation.emit({ type: 'userMessage', messageId: 'u1', text: long, at: 2, held: true });
+    conversation.emit({ type: 'userMessage', messageId: 'u2', text: 'third', at: 3, held: true });
     conversation.emit({ type: 'queue', messageIds: ['u1', 'u2'] });
     await settle(40);
-    const last = () => panel.posted.filter((m) => m.head).pop().head;
-    const held = last().claudeQueue;
-    assert.deepEqual([held.items.map(({ at, ...rest }) => rest), held.sendNow], [[{ id: 'u1', text: 'second', typed: true }, { id: 'u2', text: 'third', typed: true }], true]);
-    panel.fromPage({ type: 'claudeQueue', action: 'edit', id: 'u1' });
+    assert.deepEqual(lastHead(panel).heldActions, { ids: ['u1', 'u2'], sendNow: true });
+    assert.deepEqual(lastHead(panel).held.map((x) => x.messageId), ['u1', 'u2']);
+    panel.fromPage({ type: 'heldAction', action: 'edit', id: 'u1' });
     await settle(40);
-    assert.deepEqual(conversation.calls.filter((c) => c[0] !== 'queued'), [['takeBack', 'u1']]);
+    assert.deepEqual(conversation.calls, [['takeBack', 'u1']]);
     const { type, refs, draft } = posted(panel, 'compose').pop();
-    assert.deepEqual({ type, refs, draft }, { type: 'compose', refs: [], draft: 'second' }, 'Edit puts its words into the message box');
-    assert.equal(posted(panel, 'claudeQueueSettled').pop().id, 'u1');
-    assert.deepEqual(last().claudeQueue.items.map((x) => x.id), ['u2'], 'and the queue is read again');
-    panel.fromPage({ type: 'claudeQueue', action: 'remove', id: 'u9' });
+    assert.deepEqual({ type, refs, draft }, { type: 'compose', refs: [], draft: long }, 'Edit puts all its words into the message box');
+    assert.equal(posted(panel, 'heldSettled').pop().id, 'u1');
+    assert.deepEqual(lastHead(panel).held.map((x) => x.messageId), ['u2'], 'the row goes with the agent\'s withdrawal');
+    panel.fromPage({ type: 'heldAction', action: 'remove', id: 'u9' });
     await settle(40);
     assert.equal(posted(panel, 'note').pop().text, 'Claude Code has already started on that message.', 'too late to take it back');
-    panel.fromPage({ type: 'claudeQueue', action: 'send', id: 'u2' });
+    panel.fromPage({ type: 'heldAction', action: 'send', id: 'u2' });
     await settle(40);
     assert.deepEqual(conversation.calls.filter((c) => c[0] === 'sendNow'), [['sendNow', 'u2']]);
     const notes = posted(panel, 'note').length;
-    panel.fromPage({ type: 'claudeQueue', action: 'nap', id: 'u2' });
+    panel.fromPage({ type: 'heldAction', action: 'nap', id: 'u2' });
     await settle(40);
     assert.equal(posted(panel, 'note').length, notes, 'another action does nothing');
+    conversation.emit({ type: 'userMessage', messageId: 'u2', text: 'third', at: 9 });
+    await settle(40);
+    const h = lastHead(panel);
+    assert.deepEqual(h.held, []);
+    assert.equal(chat.state.items.filter((it) => it.kind === 'user' && it.messageId === 'u2').length, 1, 'taken up, it is one item of the log');
   } finally { chat.dispose(); }
 });
 
-test('a conversation whose program keeps no such queue reads none and takes no button to it', async () => {
+test('the words of your held messages the agent drops go back to the page together; a supervisor\'s do not', async () => {
+  const conversation = holding('opencode');
+  const { panel, chat } = setup(conversation);
+  try {
+    await settle();
+    const sup = 'Sent by the supervisor "Night desk" (agenttower-chat:7f00aa) for the user:\nLook at the failing test.';
+    conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conversation.emit({ type: 'userMessage', messageId: 'h1', ownId: true, text: 'mine', at: 2, held: true });
+    conversation.emit({ type: 'userMessage', messageId: 'h2', ownId: true, text: sup, at: 3, held: true });
+    conversation.emit({ type: 'userMessage', messageId: 'h3', ownId: true, text: 'and mine', at: 4, held: true });
+    await settle(40);
+    conversation.emit({ type: 'userMessageWithdrawn', messageId: 'h1', reason: 'discarded' });
+    conversation.emit({ type: 'userMessageWithdrawn', messageId: 'h2', reason: 'discarded' });
+    await settle(5);
+    conversation.emit({ type: 'userMessageWithdrawn', messageId: 'h3', reason: 'discarded' });
+    await settle(100);
+    assert.deepEqual(posted(panel, 'unsent').map(({ texts, queued }) => ({ texts, queued })), [{ texts: ['mine', 'and mine'], queued: true }], 'in one message');
+    assert.equal(posted(panel, 'compose').length, 0, 'not into a box that holds a draft');
+    assert.deepEqual(lastHead(panel).held, []);
+    panel.fromPage({ type: 'heldAction', action: 'remove', id: 'h9' });
+    await settle(40);
+    assert.equal(posted(panel, 'note').pop().text, 'OpenCode has already started on that message.', 'in the agent\'s name');
+  } finally { chat.dispose(); }
+});
+
+test('a message whose program did not start goes back to the page as not sent, its row with it', async () => {
+  /* Its send() waits for the program, which never starts. */
+  const conversation = holding('claude', { send: () => new Promise(() => {}) });
+  const { panel, chat } = setup(conversation);
+  try {
+    await settle();
+    panel.fromPage({ type: 'send', text: 'hello there' });
+    await settle(40);
+    assert.equal(chat.state.items.filter((it) => it.kind === 'user' && !it.hidden).length, 1, 'shown as it is sent');
+    conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conversation.emit({ type: 'userMessageWithdrawn', messageId: 'u-never', reason: 'unsent' });
+    conversation.emit({ type: 'turnEnd', turnId: 't1', reason: 'error', at: 2, error: { kind: 'notStarted', message: 'Claude Code could not start.' } });
+    await settle(100);
+    assert.deepEqual(posted(panel, 'unsent').map(({ texts, queued }) => ({ texts, queued })), [{ texts: ['hello there'], queued: false }]);
+    assert.equal(chat.state.items.filter((it) => it.kind === 'user' && !it.hidden).length, 0, 'its row goes');
+  } finally { chat.dispose(); }
+});
+
+test('the held messages stay when the view is built again from the history', async () => {
+  const conversation = holding();
+  const { chat } = setup(conversation);
+  try {
+    await settle();
+    conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conversation.emit({ type: 'userMessage', messageId: 'u1', text: 'second', at: 2, held: true });
+    conversation.emit({ type: 'queue', messageIds: ['u1'] });
+    await settle(40);
+    chat.replaceHistory([{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'userMessage', text: 'first', at: 1, messageId: 'u0' }]);
+    assert.deepEqual(chat.state.held.map((x) => x.messageId), ['u1']);
+    assert.deepEqual(chat.state.heldActions, { ids: ['u1'], sendNow: true });
+    conversation.emit({ type: 'userMessage', messageId: 'u1', text: 'second', at: 5 });
+    await settle(40);
+    assert.deepEqual(chat.state.held, []);
+    assert.deepEqual(chat.state.items.filter((it) => it.kind === 'user').map((it) => it.text), ['first', 'second']);
+  } finally { chat.dispose(); }
+});
+
+test('a conversation that takes nothing back offers no buttons and takes none to it', async () => {
   const conversation = createFakeConversation({ turns: [] });
   conversation.engine = 'claude';
   const { panel, chat } = setup(conversation);
   try {
     conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
     conversation.emit({ type: 'queue', messageIds: ['u1'] });
-    panel.fromPage({ type: 'claudeQueue', action: 'remove', id: 'u1' });
+    panel.fromPage({ type: 'heldAction', action: 'remove', id: 'u1' });
     await settle(40);
-    assert.equal(chat.state.claudeQueue, null);
-    assert.equal(posted(panel, 'claudeQueueSettled').length, 0);
+    assert.deepEqual(chat.state.heldActions, { ids: ['u1'], sendNow: false });
+    assert.equal(posted(panel, 'heldSettled').length, 0);
   } finally { chat.dispose(); }
 });
 
-test('the page draws each queued message as your message\'s box with Queued, and its buttons as Claude Code\'s own', () => {
-  for (const words of ["'Remove from queue'", "'Edit'", "'Send all now'", "'Send now'", "'Answer first, then send.'", '`${label}. Claude may stop what it’s doing.`',
-    "remove: 'Removing…', edit: 'Moving…', send: 'Sending…'", "el('div', 'msg user queued-msg')", "el('span', 'queued-state', busy ? CLAUDE_BUSY[busy] : 'Queued')",
-    "api.postMessage({ type: 'claudeQueue', action, id: it.id })", "if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
-    'if (q.sendNow && i === q.items.length - 1) {', "m.type === 'claudeQueueSettled'",
-    "rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });"]) {
+test('the page draws each held message as your message\'s box with Queued, and its buttons as Claude Code\'s own', () => {
+  for (const words of ["'Remove from queue'", "'Edit'", "'Send all now'", "'Send now'", "'Answer first, then send.'", "`${label}. ${AGENT === 'Claude Code' ? 'Claude' : AGENT} may stop what it’s doing.`",
+    "remove: 'Removing…', edit: 'Moving…', send: 'Sending…'", 'const row = QUEUE_IN_LOG ? queuedBox(it) : queuedChip(it);',
+    "if (busy) { row.dataset.busy = busy; state.textContent = HELD_BUSY[busy]; } else row.dataset.canChange = '';",
+    "api.postMessage({ type: 'heldAction', action, id: it.messageId })", "if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
+    'if (h.heldActions.sendNow && it === changeable[changeable.length - 1]) {', "m.type === 'heldSettled'",
+    'const rows = [...heldRows(h), ...(h.queued || []).map((q) => (QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q)))];',
+    "rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });",
+    "showNote(many ? `Your ${what} weren’t sent. They’re back in the message box.` : `Your ${what} wasn’t sent. It’s back in the message box.`);",
+    "showNote(many ? `These ${what} weren’t sent. Press Up in the empty message box to bring them back.` : `This ${what} wasn’t sent. Press Up in the empty message box to bring it back.`);",
+    ".map((u) => String(u.item.text || '')).concat(unsentTexts).filter((t) => t.trim()).slice(-200);"]) {
     assert.ok(PAGE.includes(words), words);
   }
+  assert.ok(!/claudeQueue/.test(PAGE), 'no queue of its own for Claude Code\'s program');
   assert.match(CSS, /\.queued-msg:hover \.queued-actions, \.queued-actions:focus-within \{\n\s*opacity: 1;/);
   assert.match(CSS, /\.queued-msg\[data-said-below\] \.queued-state, \.queued-msg\[data-can-change\]:hover \.queued-state/);
   assert.match(CSS, /#queued \.msg\.user\.queued-msg \.user-box \{[^}]*border-top: 1px dashed var\(--muted\);[^}]*border-bottom: 1px dashed var\(--muted\);/);
-  assert.ok(PAGE.includes("time.textContent = it.at ? stamp(it.at) : '';"), 'with the time it was sent');
   assert.match(CSS, /\.queued-act\[data-action="remove"\]:hover[^{]*\{\n\s*color: var\(--vscode-errorForeground\);/);
   assert.match(CSS, /\.queued-act \{[^}]*width: 24px;[^}]*height: 24px;/);
 });

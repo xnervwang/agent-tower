@@ -606,6 +606,9 @@ function createConversation(opts) {
   }
   const backgroundEvent = (c, st) => ({ type: 'background', id: c.id, kind: 'shell', title: c.title, status: st, at: st === 'running' ? c.startedMs : now(),
     ...(c.pid ? { pid: c.pid } : {}) });
+  /* Compactions asked for here (compact()) that Codex has not begun yet: the next ones the mapper sees are the user's. */
+  let compactionsAsked = 0;
+  const compactionAsked = () => { if (compactionsAsked <= 0) return false; compactionsAsked--; return true; };
   const mapper = createLiveMapper((ev) => {
     if (ev.type === 'turnStart') {
       /* Codex writes the thread down with its first turn, which may start before turn/start answers, or without one. */
@@ -656,7 +659,7 @@ function createConversation(opts) {
       return;
     }
     emit(ev);
-  }, { now, modelId: () => (model ? `codex/${model}` : ''), effort: () => effort, solicited, cwd: () => String(thread.cwd || ''),
+  }, { now, modelId: () => (model ? `codex/${model}` : ''), effort: () => effort, solicited, cwd: () => String(thread.cwd || ''), compactionAsked,
     /* A message of the user's answers the questions, but the text of a notice is not one. */
     userMessage: (text) => { if (!String(text || '').startsWith(NOTICE_HEAD)) asksOpen = false; },
     /* Every message this conversation sends carries a clientUserMessageId, and one Codex reports with a clientId is
@@ -1122,8 +1125,10 @@ function createConversation(opts) {
 
   async function compact() {
     asking++;
+    compactionsAsked++;
     try { await (await live()).request('thread/compact/start', { threadId: id }); } catch (e) {
       answered('');
+      compactionsAsked = Math.max(0, compactionsAsked - 1);
       emit({ type: 'compaction', status: 'failed', error: e.message });
     }
     return null;
@@ -2071,7 +2076,10 @@ function createConversation(opts) {
       if (disposed) return;
       disposed = true;
       settleAll('cancel');
+      /* The messages waiting for their turn, in Codex's queue or this conversation's own, were not taken: each send()
+         resolves with null. */
       for (const [c, entry] of [...mine]) { mine.delete(c); entry.resolve(null); }
+      for (const q of queued.splice(0)) q.resolve(null);
       listeners.clear();
       if (typeof opts.onDispose === 'function') opts.onDispose(id);
     },

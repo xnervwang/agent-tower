@@ -55,6 +55,21 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     m.handle('turn/started', { threadId: 'th', turn: { id: 't2' } });
     m.handle('thread/compacted', { threadId: 'th', turnId: 't2' });
     eq(got.filter((e) => e.type === 'compaction').map((e) => e.status), ['completed'], 'a build that only sends the older notice still shows the compaction');
+
+    /* A compaction the conversation asked for is the user's, which the page names as such; one Codex began is automatic. */
+    let asked = 1;
+    const told = [];
+    const own = mapper.createLiveMapper((ev) => told.push(ev), { now: () => 5, compactionAsked: () => (asked > 0 ? (asked--, true) : false) });
+    own.handle('item/started', { threadId: 'th', item: { type: 'contextCompaction', id: 'm1' } });
+    own.handle('item/completed', { threadId: 'th', item: { type: 'contextCompaction', id: 'm1' } });
+    own.handle('item/started', { threadId: 'th', item: { type: 'contextCompaction', id: 'a1' } });
+    own.handle('item/completed', { threadId: 'th', item: { type: 'contextCompaction', id: 'a1' } });
+    asked = 1;
+    own.handle('turn/started', { threadId: 'th', turn: { id: 't9' } });
+    own.handle('thread/compacted', { threadId: 'th', turnId: 't9' });
+    eq(told.filter((e) => e.type === 'compaction').map((e) => [e.id || '', e.status, e.trigger]),
+      [['m1', 'running', 'manual'], ['m1', 'completed', 'manual'], ['a1', 'running', 'auto'], ['a1', 'completed', 'auto'], ['', 'completed', 'manual']],
+      'a compaction the conversation asked for says manual on its start and end, one Codex began says auto, and so does the older notice');
   });
 
   await section('the replay', async () => {
@@ -95,6 +110,31 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       'a replayed Stop hook prompt is marked as one');
     const plain = mapper.historyEvents({ id: 'th-none', path: path.join(tmp('codex-page-gone'), 'gone.jsonl'), turns: [{ id: 'ta', status: 'completed', items: [] }] });
     eq(plain.map((e) => [e.type, e.modelId || '']), [['turnStart', ''], ['turnEnd', '']], 'a thread whose rollout is gone replays as before');
+
+    /* Codex keeps no time on a stored item. Its replies then take the times the rollout wrote them at, in order, when
+       the turn has as many of them there as it has replies without a time. */
+    const timed = path.join(tmp('codex-page-reply-times'), 'rollout.jsonl');
+    const at = (when, type, payload) => JSON.stringify({ timestamp: when, type, payload });
+    const said = (when, text) => at(when, 'response_item', { type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] });
+    fs.writeFileSync(timed, [
+      at('2026-12-01T10:00:00.000Z', 'event_msg', { type: 'task_started', turn_id: 'ra' }),
+      at('2026-12-01T10:00:00.500Z', 'response_item', { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Hi' }] }),
+      said('2026-12-01T10:00:03.000Z', 'Looking.'),
+      said('2026-12-01T10:00:09.000Z', 'Done.'),
+      at('2026-12-01T10:01:00.000Z', 'event_msg', { type: 'task_started', turn_id: 'rb' }),
+      said('2026-12-01T10:01:02.000Z', 'One.'),
+      said('2026-12-01T10:01:04.000Z', 'Two.'),
+      at('2026-12-01T10:02:00.000Z', 'event_msg', { type: 'task_started', turn_id: 'rc' }),
+      said('2026-12-01T10:02:05.000Z', 'Own.'),
+    ].join('\n') + '\n');
+    const replies = mapper.historyEvents({ id: 'th-times', path: timed, turns: [
+      { id: 'ra', status: 'completed', startedAt: 1796032800, items: [{ type: 'userMessage', id: 'u', content: [{ type: 'text', text: 'Hi' }] },
+        { type: 'agentMessage', id: 'r1', text: 'Looking.' }, { type: 'agentMessage', id: 'r2', text: 'Done.' }] },
+      { id: 'rb', status: 'completed', items: [{ type: 'agentMessage', id: 'r3', text: 'Two.' }] },
+      { id: 'rc', status: 'completed', items: [{ type: 'agentMessage', id: 'r4', text: 'Own.', startedAtMs: 1796032925123 }] }] }).filter((e) => e.type === 'text');
+    eq(replies.map((e) => [e.delta, e.at]), [['Looking.', Date.parse('2026-12-01T10:00:03.000Z')], ['Done.', Date.parse('2026-12-01T10:00:09.000Z')],
+      ['Two.', 0], ['Own.', 1796032925123]],
+      'a replayed reply has the time its rollout wrote it at; a turn whose counts differ has none; one with a time of its own keeps it');
   });
 
   await section('the information box keeps to its own engine', async () => {
@@ -143,6 +183,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
          are not part of the compaction. */
       eq(events.filter((e) => e.type !== 'pending' && e.type !== 'commands').map((e) => (e.type === 'compaction' ? `compaction:${e.status}` : e.type === 'usage' ? `usage:${e.contextUsed}` : e.type)),
         ['turnStart', 'compaction:running', 'usage:60', 'compaction:completed', 'turnEnd'], 'its progress comes as Codex\'s compaction turn, which leaves the compacted context in use');
+      eq(events.filter((e) => e.type === 'compaction').map((e) => e.trigger), ['manual', 'manual'], 'and it is one the user asked for, which the page says as Context compacted');
 
       const running = conv.send('wait');
       await until(() => conv.status === 'working');

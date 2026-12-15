@@ -675,6 +675,24 @@
  *                    A Codex subagent's report, its last answer when a wait call finds it completed, is a synthetic
  *                    userMessage of `origin` 'subagent-report', `from` the subagent's name as its subagent events name
  *                    it and `fromTool` the call that spawned it, once per completion, live and replayed.
+ *                    `held: true` (Claude Code) marks a message sent while a turn runs: the agent has handed it on, and
+ *                    no turn has taken it up yet. Claude Code's engine gives each message sent exactly one userMessage
+ *                    when it writes the message to its program (once the program has started), with its `messageId`
+ *                    and `at` the time it wrote it: held while a turn runs or the program holds messages it has not
+ *                    taken up, without `held` for one that begins a turn. The page draws a held one at the end of the
+ *                    conversation, after the running turn's rows, marked Queued. A userMessage with the `messageId` of
+ *                    one already given takes that one's place instead of adding a row: the engine gives a held message
+ *                    again without `held` once its program takes it up (its command_lifecycle 'started' or its replay,
+ *                    whichever comes first; 'completed' or 'refused' for one not taken up yet count too), with every
+ *                    earlier one still held, `at` the time it did, after the turnStart of the turn that takes it up
+ *                    when that turn is a new one. A held message the program had not taken up when it exited stays
+ *                    held, with no event: the engine hands it to the next program under the same `messageId`.
+ *   userMessageWithdrawn   the message `messageId` will not be taken up, and its row goes, once for each: `reason`
+ *                    'takenBack' after takeBack() (Remove from queue, and Edit, whose words the page puts back in the
+ *                    message box) or when the program cancelled it, 'discarded' when the program dropped it after an
+ *                    interrupt, 'unsent' when it never reached the program (the conversation was let go first, writing
+ *                    it failed, or the program did not start); an unsent one may have had no userMessage at all. The
+ *                    page gives the words of a discarded or unsent one of the user's back to the message box.
  *   goal             (Codex) the conversation's goal changed: `goal` is the Goal, or null once it is cleared. When the
  *                    model marks the goal complete, the event carries `achieved`, an Achievement, and the goal is then
  *                    cleared, as Codex's panel clears it; the page writes "Goal achieved in <time>" under the turn it
@@ -823,9 +841,10 @@
  *   pending          everything the conversation still waits for once its turn is over, each a PendingItem, sent whole
  *                    each time it changes and empty once nothing is left (see "In the conversation host" above).
  *   queue            the messages sent while a turn runs that the agent keeps waiting. Claude Code's gives `messageIds`,
- *                    the ids of those its program keeps queued in the order sent, whenever that changes; the
- *                    conversation's queued() gives them with their text. Codex's gives `items`, its own queue, and
- *                    `paused` 'interrupted' after the user stopped a turn.
+ *                    in the order sent, whenever that changes: the held messages (userMessage `held`) its program says
+ *                    it keeps queued, which takeBack() and sendNow() can now act on; the page offers their buttons by
+ *                    it, and the conversation's queued() gives them with their text. Codex's gives `items`, its own
+ *                    queue, and `paused` 'interrupted' after the user stopped a turn.
  *   other            something of the agent's own that no type above carries, kept rather than dropped: `kind` is the
  *                    agent's own name for it (a Codex item type or notification method, for one), `title` one line for
  *                    the user, `text` and `detail` (any JSON) what opening the row shows. An event with the `id` of an
@@ -866,7 +885,8 @@
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event' } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string,
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string,
- *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, goal?: true } |
+ *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, held?: true, goal?: true } |
+ *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number, durationMs?: number } |
@@ -1083,9 +1103,10 @@
  *                    queued while a turn runs, [{ messageId, text, attachments }] in the order sent (a `queue` event
  *                    says when that changes; through the conversation host it is a Promise). takeBack(messageId) takes
  *                    one back before the program starts on it, as Claude Code's Remove from queue and Edit do: its
- *                    send() then resolves with null. sendNow(messageId) has the program stop what it does and start on
- *                    it. Each is a Promise of whether the program did it. queueActions() answers at once with { takeBack,
- *                    sendNow }: what the running program lets the conversation do.
+ *                    send() then resolves with null, and a userMessageWithdrawn names it. sendNow(messageId) has the
+ *                    program stop what it does and start on it. Each is a Promise of whether the program did it.
+ *                    queueActions() answers at once with { takeBack, sendNow }: what the running program lets the
+ *                    conversation do.
  *   turnRunning      optional (Codex): true while a turn runs or waits for an answer to one of its requests. With
  *                    `status` 'waiting' and `waitingKind` 'question' it is false while the conversation waits only for
  *                    the answer to questions its reply left (turnEnd.waitingFor), which needs no process kept for it.

@@ -112,7 +112,8 @@ test('a Deny passes its words on, and moving a call to the background and the co
   assert.deepStrictEqual(c.answered, [['p1', 'deny', 'Use yarn test instead.'], ['p2', 'deny']], 'the page\'s { message } reaches the conversation as the string');
   assert.deepStrictEqual([await f.runInBackground('t1'), await f.contextUsage({ estimate: true })], ['moved t1', { estimate: true }]);
   const g = withModelChoice(inner(), { needsChoice: false, choose: async () => null, tell() {} });
-  assert.deepStrictEqual([await g.runInBackground('t1'), await g.contextUsage()], ['notFound', null]);
+  assert.equal(await g.runInBackground('t1'), 'notFound');
+  assert.equal(g.contextUsage, undefined, 'an agent with no contextUsage gets none, so the panel does not offer the breakdown');
 });
 
 test('stopping what the conversation left running passes through where its engine\'s conversation can, and is absent where it cannot', async () => {

@@ -34,7 +34,7 @@ const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
 const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
 const { named } = require('./items');
-const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, HOST_ENV, HOSTS_DIR } = require('./holders');
+const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, forWindow, HOST_ENV, HOSTS_DIR } = require('./holders');
 const { configFor, windowFor, tidy } = require('./codex-config');
 const { commandProcesses } = require('./background');
 const { EngineError } = require('../contract');
@@ -995,15 +995,18 @@ function createEngine(ctx = {}) {
        (src/engines/codex/session-list.js), each with the fields the other parts add and the channel it last ran on. */
     /* opts.background: a listing for the conversation host's own parts, which starts no app-server (with none
        running, the rows the last listing gave) and does not keep one running (SERVER_IDLE_MS). */
+    /* opts.hostPid: the extension host of the window asking, whose Codex panel a conversation held there is in
+       (holders.js forWindow); the listing itself is shared by every window. */
     listSessions(opts = {}) {
-      const { background, ...o } = opts && typeof opts === 'object' ? opts : {};
+      const { background, hostPid: asker, ...o } = opts && typeof opts === 'object' ? opts : {};
+      const mine = (rows) => forWindow(rows, asker);
       const entry = servers.get(pick().name);
       if (background !== true) {
         if (entry) entry.usedAt = Date.now();
-        return listShared(o, listNow);
+        return listShared(o, listNow).then(mine);
       }
-      if (!entry) return Promise.resolve(lastListed(o));
-      return quietly(() => listShared(o, listNow));
+      if (!entry) return Promise.resolve(mine(lastListed(o)));
+      return quietly(() => listShared(o, listNow)).then(mine);
     },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
     /* With no folder, as when the window has none open, the conversation is one whose messages are refused, as Codex's
@@ -1230,7 +1233,7 @@ function createEngine(ctx = {}) {
       await Promise.all(all.map((e) => e.ready.then((h) => h.stop(), () => {})));
     },
   };
-  const api = { ctx, log, server, quietly, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork };
+  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork };
   features = FEATURES.map((m) => {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });

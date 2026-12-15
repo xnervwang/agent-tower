@@ -1220,6 +1220,9 @@ function createEngine(ctx = {}) {
         try { if (typeof c.leaveRunning === 'function' && await c.leaveRunning()) kept += 1; } catch (e) { log(`leaving ${c.id} to the next host: ${(e && e.message) || e}`); }
       }
       log(`left ${kept} program(s) running for the next conversation host`);
+      /* What the send() of their messages resolved with reaches whoever waits on it, a window through the host, before
+         this resolves and the host goes on to close what it has open: one pass of the event loop. */
+      await new Promise((resolve) => setImmediate(resolve));
       if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       if (tableSub) tableSub.dispose();
       listeners.clear();

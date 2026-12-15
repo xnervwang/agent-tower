@@ -105,6 +105,17 @@ const isHost = (argv) => argv.some((a) => a === '--type=extensionHost' || a.incl
    A process of the integrated terminal has the terminal's own values. */
 const HOST_MARKS = Object.freeze(['VSCODE_CRASH_REPORTER_PROCESS_TYPE=extensionHost', 'VSCODE_ESM_ENTRYPOINT=vs/workbench/api/node/extensionHostProcess']);
 const underHost = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => envOf(pid, { proc, readFile }).some((e) => HOST_MARKS.includes(e));
+/* The extension host process `pid` runs under: the first of its parents with an extension host's command line, or the
+   parent of the last of it and its parents that has the variables an extension host passes on, since a desktop VS
+   Code's extension host shows neither; 0 when there is none. */
+function hostOf(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
+  let marked = underHost(pid, { proc, readFile });
+  for (let p = parentOf(pid, { proc, readFile }), n = 0; p > 1 && n < 64; p = parentOf(p, { proc, readFile }), n++) {
+    if (isHost(argvOf(p, { proc, readFile }))) return p;
+    if (marked && !underHost(p, { proc, readFile })) return p;
+  }
+  return 0;
+}
 /* How much later than a time on the clock a start time read here may be: the boot time /proc/stat gives is in whole
    seconds. Two start times read here are compared as they are. */
 const START_SLACK_MS = 2000;
@@ -324,6 +335,29 @@ function commOf(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
  * is false. An app-server under another editor window, Codex's own or this extension's, is "another VS Code window in
  * <folder>", and a holder of no kind known here "<name> process <pid>".
  */
+/* The place of a holder in Codex's panel of the window asking, built by `at(kind, label)`. */
+const thisWindowPlace = (at) => ({ ...at('other', 'Codex\'s panel in this window'), official: 'codex', thisWindow: true });
+
+/*
+ * The listing rows `rows` as the window whose extension host is `hostPid` sees them: a place in Codex's panel under that
+ * extension host (`extensionHost`, as placeOf() gives for a holder under another one) is Codex's panel in this window,
+ * with `thisWindow`; `extensionHost` itself is left out. A row with nothing to change is the same object.
+ */
+function forWindow(rows, hostPid = 0) {
+  if (!Array.isArray(rows)) return rows;
+  const asker = Number(hostPid) || 0;
+  return rows.map((r) => {
+    if (!r || !Array.isArray(r.elsewhere) || !r.elsewhere.some((e) => e && 'extensionHost' in e)) return r;
+    const elsewhere = r.elsewhere.map((e) => {
+      if (!e || !('extensionHost' in e)) return e;
+      const { extensionHost, ...rest } = e;
+      if (!asker || extensionHost !== asker) return rest;
+      return { ...rest, ...thisWindowPlace((kind, label) => ({ ...rest, kind, label: label.slice(0, LABEL_MAX) })) };
+    });
+    return { ...r, elsewhere };
+  });
+}
+
 function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLink = readLinkOf, home = os.homedir(), pids = [pid] } = {}) {
   const argv = argvOf(pid, { proc, readFile });
   const cwd = readLink(path.join(proc, String(pid), 'cwd'));
@@ -336,8 +370,9 @@ function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLi
   switch (kind) {
     case 'exec': return { where: '`codex exec`', place: at('exec', `codex exec${inFolder}`) };
     case 'agentTower': return { where: 'Agent Tower in another window', place: at('vscode', `another VS Code window${inFolder}`) };
-    case 'panel': return { where: 'Codex\'s panel in another editor window', place: at('vscode', `another VS Code window${inFolder}`) };
-    case 'panelHere': return { where: 'Codex\'s panel in this window', place: at('other', 'Codex\'s panel in this window') };
+    case 'panel': return { where: 'Codex\'s panel in another editor window',
+      place: { ...at('vscode', `another VS Code window${inFolder}`), official: 'codex', pid, extensionHost: hostOf(pid, { proc, readFile }) } };
+    case 'panelHere': return { where: 'Codex\'s panel in this window', place: { ...thisWindowPlace(at), pid } };
     case 'agentTowerGone': return { where: 'Agent Tower in a window that has reloaded or closed', place: null };
     case 'agentTowerLeaving': return { where: 'Agent Tower in another window, which has let it go', place: null };
     case 'agentTowerHere': return { where: 'an app-server of this window that is stopping', place: null };
@@ -398,7 +433,7 @@ function seesLocks({ proc = '/proc' } = {}) {
 const isHeldError = (e) => HELD.test(String((e && e.message) || e || ''));
 
 module.exports = {
-  lockHolders, holdersIn, holderKind, startedAt, underHost, holderOfThread, placeOf, hostAlive, pidAlive, isUnder, isHeldError, heldLocks, keyOf, seesLocks, tilde,
+  lockHolders, holdersIn, holderKind, startedAt, underHost, hostOf, forWindow, holderOfThread, placeOf, hostAlive, pidAlive, isUnder, isHeldError, heldLocks, keyOf, seesLocks, tilde,
   readHostRecord, readHostRecords, writeHostRecord, dropHostRecord, dropFlatRecords, recordFolder, lettingGo, recordRuns,
   LOCK_DIR, HOSTS_DIR, HOST_ENV, LET_GO_MS, LEAVING, RECORD_BEAT_MS, RECORD_STALE_MS,
 };

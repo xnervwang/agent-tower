@@ -19,6 +19,11 @@
  * turnStart added gets the fields opts.turnStart() returns at that moment, the userMessage an id from opts.messageId().
  * When the script runs out, a send plays `fallback` (by default one short text reply); script(steps) puts a turn of
  * its own first. start(steps) plays a turn the agent begins by itself, with no user message, once nothing else plays.
+ *
+ * With opts.holds, a message sent during a turn is held as OpenCode's engine holds one (src/opencode/index.js): a
+ * userMessage with `held` and an id of its own (`ownId`) at once, and a `queue` event naming the held ones; its turn
+ * gives the userMessage again under that id. takeBack(id) withdraws one ('takenBack'), sendNow(id) stops the turn
+ * that plays so that they go next, abort() drops them ('discarded') and dispose() lets them go ('unsent').
  */
 
 const TIMED = new Set(['turnStart', 'userMessage', 'toolCall', 'toolResult', 'turnEnd']);
@@ -72,6 +77,17 @@ function createFakeConversation(opts = {}) {
   let playing = null;
   let turnNo = 0;
   let aborted = false;
+  const holds = opts.holds === true;
+  let heldNo = 0;
+  const queueEvent = () => ({ type: 'queue', messageIds: queue.filter((job) => job.heldId).map((job) => job.heldId) });
+  /* Every held message leaves the queue unsent, for `reason`. */
+  const withdrawAll = (reason) => {
+    const gone = queue.filter((job) => job.heldId);
+    if (!gone.length) return;
+    for (const job of gone) queue.splice(queue.indexOf(job), 1);
+    for (const job of gone) fake.emit({ type: 'userMessageWithdrawn', messageId: job.heldId, reason });
+    fake.emit(queueEvent());
+  };
 
   const fake = {
     sent: [],
@@ -112,10 +128,8 @@ function createFakeConversation(opts = {}) {
 
     abort() {
       fake.aborts++;
-      if (!playing) return;
-      aborted = true;
-      for (const resolve of waiting.values()) resolve(null);
-      waiting.clear();
+      if (holds) withdrawAll('discarded');
+      stop();
     },
 
     setModel(model) {
@@ -155,17 +169,51 @@ function createFakeConversation(opts = {}) {
     },
 
     dispose() {
+      if (holds) withdrawAll('unsent');
       fake.disposed = true;
       fake.abort();
       listeners.clear();
     },
   };
+  if (holds) {
+    Object.assign(fake, {
+      async takeBack(id) {
+        const job = queue.find((x) => x.heldId && x.heldId === id);
+        if (!job) return false;
+        queue.splice(queue.indexOf(job), 1);
+        fake.emit({ type: 'userMessageWithdrawn', messageId: id, reason: 'takenBack' });
+        fake.emit(queueEvent());
+        return true;
+      },
+      async sendNow(id) {
+        if (!queue.some((x) => x.heldId && x.heldId === id)) return false;
+        stop();
+        return true;
+      },
+      queueActions: () => ({ takeBack: true, sendNow: true }),
+      queued: () => queue.filter((job) => job.heldId).map((job) => ({ messageId: job.heldId, text: job.text, attachments: [] })),
+    });
+  }
+
+  /* Ends the turn that plays; what waits in the queue plays next. */
+  function stop() {
+    if (!playing) return;
+    aborted = true;
+    for (const resolve of waiting.values()) resolve(null);
+    waiting.clear();
+  }
 
   const pause = (ms) => new Promise((r) => (ms > 0 ? setTimeout(r, ms) : setImmediate(r)));
 
   function enqueue(job) {
-    if (playing) queue.push(job);
-    else playing = play(job);
+    if (playing) {
+      queue.push(job);
+      if (holds && !job.own) {
+        job.heldId = `held:${++heldNo}`;
+        fake.emit({ type: 'userMessage', text: job.text, messageId: job.heldId, ownId: true, held: true });
+        fake.emit(queueEvent());
+      }
+    } else playing = play(job);
     return Promise.resolve();
   }
 
@@ -174,7 +222,9 @@ function createFakeConversation(opts = {}) {
     const turnId = `turn-${++turnNo}`;
     aborted = false;
     if (!steps.some((s) => s && s.type === 'turnStart')) fake.emit({ type: 'turnStart', turnId, ...startFields(), ...(job.own ? { unsolicited: true } : {}) });
-    if (!job.own && !steps.some((s) => s && s.type === 'userMessage')) fake.emit({ type: 'userMessage', text: job.text, ...(messageId ? { messageId: messageId() } : {}) });
+    const id = job.heldId ? { messageId: job.heldId, ownId: true } : messageId ? { messageId: messageId() } : {};
+    if (!job.own && !steps.some((s) => s && s.type === 'userMessage')) fake.emit({ type: 'userMessage', text: job.text, ...id });
+    if (job.heldId) fake.emit(queueEvent());
     let ended = false;
     const todo = steps.slice();
     while (todo.length && !aborted && !fake.disposed) {
@@ -210,6 +260,8 @@ function createFakeConversation(opts = {}) {
         if (answer) fake.emit({ type: 'questionSettled', requestId: step.requestId, action: answer.action === 'accept' ? 'accept' : 'cancel' });
         continue;
       }
+      /* A turn of its own that gives the message itself gives it under the id it was held by. */
+      if (job.heldId && step.type === 'userMessage' && !job.taken) { job.taken = true; fake.emit({ turnId, ...step, messageId: job.heldId, ownId: true }); continue; }
       fake.emit({ turnId, ...step });
     }
     if (aborted) fake.emit({ type: 'turnEnd', turnId, reason: 'aborted' });

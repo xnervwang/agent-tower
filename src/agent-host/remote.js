@@ -121,6 +121,8 @@ function connectHost(options = {}) {
   const engineEvents = new Map();
   /* Each host engine's part of Account & usage as this window last heard it (accountView). */
   const accountViews = new Map();
+  /* The operation ids of the messages a host said it took, each until its send() is over. */
+  const taken = new Set();
   let stoppedByUser = false;
   /* What the user does that needs a host: it may start one again, in this window and, with the mark gone, in others. */
   const userActs = () => { stoppedByUser = false; stoppedMark.clear(d); };
@@ -268,6 +270,7 @@ function connectHost(options = {}) {
       return;
     }
     if (method === 'accountChanged') { const v = accountViews.get(String((params && params.engine) || '')); if (v) v.changed(); return; }
+    if (method === 'taken') { if (params && typeof params.op === 'string' && params.op) taken.add(params.op); return; }
     const p = params && proxies.get(params.key);
     if (!p || p.client !== c) return;
     if (method === 'event') p.take(params);
@@ -420,25 +423,31 @@ function connectHost(options = {}) {
         const events = await attach(0, false);
         return events || [];
       },
-      /* A message the connection lost on its way is sent again once, with the same operation id. */
+      /* A message the connection lost on its way is sent again once, with the same operation id. One the host said it
+         took (`taken`) goes again marked `again`: the next host answers it with the end of its turn when it took the
+         conversation on (its journal keeps the id), and as over when it opened the conversation anew, which stopped
+         the turn; it never sends it again. */
       async send(text, extra) {
         const op = crypto.randomBytes(8).toString('hex');
-        const params = () => ({ key: p.key, text: String(text || ''), extra: Array.isArray(extra) ? { images: extra } : (extra || {}), op });
+        const params = () => ({ key: p.key, text: String(text || ''), extra: Array.isArray(extra) ? { images: extra } : (extra || {}), op,
+          ...(taken.has(op) ? { again: true } : {}) });
+        const done = (end) => { taken.delete(op); return end; };
         for (let i = 0; i < 2; i++) {
           try {
             await p.live();
             const r = await c.request('send', params());
-            return (r && r.end) || null;
+            /* The host took it but its turn gave no end: nothing, which a receipt counts as sent (src/delivery-receipt.js);
+               null when it did not take it. */
+            if (r && r.end) return done(r.end);
+            return done(r && r.taken === true ? undefined : null);
           } catch (e) {
             if (i === 0 && e && e.code === 'stopping') { await gone(20000); continue; }
-            /* Sent again once with the same operation id, which a host takes only once, also one that came after a
-               host the message reached (its journal keeps the id). */
             if (i === 0 && e && e.code === 'disconnected') continue;
             log(`sending to ${p.id}: ${(e && e.message) || e}`);
-            return null;
+            return done(null);
           }
         }
-        return null;
+        return done(null);
       },
       abort() { p.live().then(() => c.request('abort', { key: p.key })).catch((e) => log(`stopping ${p.id}: ${(e && e.message) || e}`)); },
       async setModel(model) {

@@ -61,7 +61,8 @@
  *   backend                 src/host/backend.js: listSessions(), onDidChangeSessions(fn),
  *                           engineOf(id), renameSession(id, title), deleteSession(id), canFork(id), engines() (each engine's
  *                           channels() and program(), for the notice)
- *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), send(id, text), panelOf(id),
+ *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), send(id, text) (a Promise of
+ *                           whether the conversation took the message, src/delivery-receipt.js), panelOf(id),
  *                           onDidChange
  *   goesOn(id)              optional: whether the conversation goes on with no page of it in this window, as one in the
  *                           conversation host does (src/host/session-manager.js)
@@ -98,7 +99,7 @@
  *   official(id)            optional: Promise<boolean>; brings to the front the tab of Claude Code's panel or Codex's
  *                           page in this window that holds the conversation, offering to move it here
  *                           (src/host/official-tabs.js), and resolves whether there was one
- *   officialThreads()       optional: the ids of the Codex conversations that tabs of Codex's page in this window hold
+ *   officialThreads()       optional: the ids of the Codex conversations that tabs of Codex's panel in this window hold
  *   sidebarFront()          optional: the conversation the sidebar shows while the sidebar is on the screen, or '';
  *                           with no tab in front it is the one in front, as for the OpenCode source
  *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() may have changed
@@ -146,6 +147,7 @@ const { noteCodexTitles } = require('./codex-titles');
 const { noteClaudeTitles } = require('./claude-titles');
 const { dropConversation: dropCodexPastes } = require('./codex-files');
 const codexDeliver = require('../../../src/agent-host/codex-deliver');
+const { outcomeOf } = require('../../../src/delivery-receipt');
 
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
@@ -315,8 +317,9 @@ function leftOf(v) {
    Conversation among the row's actions; `othersOnly` says the engine's places never include the process it runs here;
    `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt }, hostRuns()), or null;
    `untitled` the title of a row with none; `official`, the official agent whose tab in this window holds it as this
-   window finds it, marks the place where another program has it open as that tab, when its engine did not. */
-function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '' } = {}) {
+   window finds it, marks the place where another program has it open as that tab, when its engine did not; `steward`
+   that the conversation is a supervisor, which the list crowns. */
+function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false } = {}) {
   const out = {
     sessionId: String(row.id),
     title: String((here && here.named && here.title) || row.title || untitled).slice(0, 500),
@@ -326,6 +329,7 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     kind: ['background', 'subagent'].includes(row.kind) ? row.kind : 'user',
   };
   if (row.parentId) out.parentId = String(row.parentId);
+  if (steward === true) out.steward = true;
   if (row.branch) out.branch = String(row.branch).slice(0, 200);
   if (row.worktree) out.worktree = String(row.worktree).slice(0, 100);
   /* The agent's own unread mark, which only the agent clears (noteSeen). */
@@ -354,7 +358,7 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
   if (official && (!here || othersOnly) && !(out.elsewhere || []).some((e) => e.thisWindow)) {
     const held = (out.elsewhere || []).find((e) => e.kind !== 'vscode');
     if (held) Object.assign(held, { official, thisWindow: true });
-    else out.elsewhere = [...(out.elsewhere || []), { kind: 'other', label: official === 'codex' ? 'Codex\'s page in this window' : 'Claude Code\'s panel in this window',
+    else out.elsewhere = [...(out.elsewhere || []), { kind: 'other', label: official === 'codex' ? 'Codex\'s panel in this window' : 'Claude Code\'s panel in this window',
       detail: [], running: false, official, thisWindow: true }];
   }
   /* More than one process with it open, which the list draws as a warning. */
@@ -672,13 +676,16 @@ function createEngineSource(agent, deps) {
       await paged(sessionId);
       return settled(() => messages.draft(sessionId, String(text), Date.now() + DRAFT_MS), DRAFT_MS);
     }
+    let taking;
     try {
       /* A Codex conversation takes what is handed to it into the turn that runs, as Codex's own extension hands it. */
-      deps.manager.send(sessionId, String(text), agent.engine === 'codex' ? { followUp: 'steer' } : undefined);
-      return { outcome: 'submitted' };
+      taking = deps.manager.send(sessionId, String(text), agent.engine === 'codex' ? { followUp: 'steer' } : undefined);
     } catch (e) {
       return { outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) };
     }
+    /* Submitted once the conversation took it (src/delivery-receipt.js): one whose program stopped as it came, or that
+       was let go of meanwhile, did not, and the answer says why. */
+    return outcomeOf(await Promise.resolve(taking).catch(() => null));
   }
 
   /* The engine's rows the session list read last, kept for listConversations(): stopped conversations whose plans
@@ -747,7 +754,7 @@ function createEngineSource(agent, deps) {
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
     lastHosted = hosted;
-    /* The conversations a tab of Codex's page in this window holds (deps.officialThreads), which Codex's list names only
+    /* The conversations a tab of Codex's panel in this window holds (deps.officialThreads), which Codex's list names only
        as held by a Codex process. Claude Code's engine marks its panel's itself. */
     let heldHere = new Set();
     if (agent.engine === 'codex' && typeof deps.officialThreads === 'function') { try { heldHere = new Set(deps.officialThreads()); } catch (_) { heldHere = new Set(); } }
@@ -767,12 +774,13 @@ function createEngineSource(agent, deps) {
          program running, has no time: it is listed only while it is open here, as the agents list no empty one. */
       .filter((r) => Number(r.createdAt) > 0 || Number(r.lastActiveAt) > 0 || !!snapshotOf(r.id))
       .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null, untitled: untitledOf(agent.engine).row,
-        official: heldHere.has(String(r.id)) ? agent.engine : '' }); });
+        official: heldHere.has(String(r.id)) ? agent.engine : '', steward: stewardOf(r.id) }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message. */
     for (const s of open()) {
       if (sessions.some((x) => x.sessionId === s.sessionId)) continue;
       if (folders.length && !folders.some((f) => within(s.cwd, f))) continue;
-      sessions.push(toSession({ id: s.sessionId, title: unnamed(s) ? '' : s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId), fork: forks({ id: s.sessionId }), untitled: untitledOf(agent.engine).row }));
+      sessions.push(toSession({ id: s.sessionId, title: unnamed(s) ? '' : s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId), fork: forks({ id: s.sessionId }), untitled: untitledOf(agent.engine).row,
+        steward: stewardOf(s.sessionId) }));
     }
     return { sessions, cursor: null };
   }
@@ -1193,6 +1201,8 @@ function createEngineSource(agent, deps) {
     refocus,
     /* Account & usage reads this source's part again, as after a log out. */
     accountChanged: () => { if (accountChanged) accountChanged(); },
+    /* The supervisors' crowns changed: the list and the Conversations view read the rows again. */
+    stewardsChanged: () => { conversationsChanged.fire(); sessionsChanged.fire(); },
     dispose() {
       for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
       focused.dispose(); conversationsChanged.dispose(); sessionsChanged.dispose();
@@ -1225,6 +1235,8 @@ function registerAll(deps) {
   return {
     /* Account & usage reads every source's part again. */
     accountChanged() { for (const m of made) { try { m.s.accountChanged(); } catch (_) { /* read again with the next change */ } } },
+    /* Every source lists its rows again, with the supervisors' crowns as they are now. */
+    stewardsChanged() { for (const m of made) { try { m.s.stewardsChanged(); } catch (_) { /* read again with the next change */ } } },
     dispose() {
       for (const m of made.splice(0)) {
         try { m.registration.dispose(); } catch (_) { /* gone */ }

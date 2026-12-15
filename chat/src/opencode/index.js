@@ -668,6 +668,7 @@ function createOpenCode(opts = {}) {
     const m = mapper.createMapper({ now });
     const subs = new Set();
     const queue = [];
+    let heldSeq = 0;
     const asks = new Map();
     /* Forms OpenCode's question tool is waiting on: requestId -> { resolve }. */
     const questions = new Map();
@@ -1089,7 +1090,13 @@ function createOpenCode(opts = {}) {
       Object.assign(item, { turnId, sentAt, model: h.model || undefined, effort: effortNow() || undefined });
       if (!notTyped(item.text)) h.lastUserAt = sentAt;
       setStatus('working');
-      emit(m.begin(turnId, item.text, sentAt, item.model, item.effort, item.attachments));
+      const began = m.begin(turnId, item.text, sentAt, item.model, item.effort, item.attachments);
+      /* A message held behind the turn before this one is taken up: it takes its held row's place. */
+      if (item.heldId) {
+        for (const e of began) if (e.type === 'userMessage') Object.assign(e, { messageId: item.heldId, ownId: true });
+        began.push(queueEvent());
+      }
+      emit(began);
       let p = null;
       let result;
       let error;
@@ -1145,6 +1152,32 @@ function createOpenCode(opts = {}) {
       while (queue.length && !h.running && !h.disposed) await runOne(queue.shift());
     }
 
+    /* The messages held behind the running turn (each with its `heldId`), as a `queue` event names them. */
+    function queueEvent() {
+      return { type: 'queue', messageIds: queue.filter((q) => q.heldId).map((q) => q.heldId) };
+    }
+    /* Every held message leaves the queue unsent, for `reason`: its send() resolves with null and its row goes. */
+    function withdrawAll(reason) {
+      const gone = queue.splice(0);
+      for (const item of gone) item.done(null);
+      const held = gone.filter((q) => q.heldId);
+      if (held.length) emit([...held.map((q) => ({ type: 'userMessageWithdrawn', messageId: q.heldId, reason })), queueEvent()]);
+    }
+    /* Stops the running turn, or the one OpenCode began on its own; the messages queued behind it stay queued. */
+    function stopRunning() {
+      cancelAsks();
+      if (h.running || h.own) {
+        if (h.running) {
+          h.running.aborted = true;
+          if (h.running.waiting) h.running.giveUp(new Error('aborted'));
+          else watchStop(h.running);
+        }
+        if (proc && !proc.conn.closed) proc.conn.notify('session/cancel', { sessionId: id });
+        save();
+      }
+      if (h.own) ownEnd(null, true);
+    }
+
     Object.assign(h, {
       on(listener) {
         if (typeof listener !== 'function') return () => {};
@@ -1173,9 +1206,40 @@ function createOpenCode(opts = {}) {
           let giveUp;
           const givenUp = new Promise((_, reject) => { giveUp = reject; });
           givenUp.catch(() => {});
-          queue.push({ text: String(text || ''), extra: x, prompt, attachments, done: resolve, aborted: false, sent: false, givenUp, giveUp });
+          const item = { text: String(text || ''), extra: x, prompt, attachments, done: resolve, aborted: false, sent: false, givenUp, giveUp };
+          /* Behind a running turn the message is held, shown at once at the end of the conversation, until its turn
+             takes it up (runOne) or it is taken back. */
+          if (h.running || queue.length) item.heldId = `held:${id}:${now().toString(36)}-${++heldSeq}`;
+          queue.push(item);
+          if (item.heldId) {
+            const shown = { type: 'userMessage', text: item.text, at: now(), messageId: item.heldId, ownId: true, held: true };
+            if (attachments.length) shown.attachments = attachments;
+            emit([shown, queueEvent()]);
+          }
           drain();
         });
+      },
+      /* Takes held message `messageId` back before its turn: its send() resolves with null. */
+      async takeBack(messageId) {
+        const i = queue.findIndex((q) => q.heldId && q.heldId === messageId);
+        if (i < 0) return false;
+        const [item] = queue.splice(i, 1);
+        item.done(null);
+        emit([{ type: 'userMessageWithdrawn', messageId, reason: 'takenBack' }, queueEvent()]);
+        return true;
+      },
+      /* Stops the running turn so that the held messages go next, `messageId` among them. */
+      async sendNow(messageId) {
+        if (!queue.some((q) => q.heldId && q.heldId === messageId)) return false;
+        if (h.running || h.own) stopRunning();
+        else drain();
+        return true;
+      },
+      queueActions() {
+        return { takeBack: true, sendNow: true };
+      },
+      queued() {
+        return queue.filter((q) => q.heldId).map((q) => ({ messageId: q.heldId, text: q.text, attachments: q.attachments }));
       },
       /* The messages OpenCode has not been given yet, in order: first the running turn's own message, marked
          running: true, while its prompt has not gone to OpenCode, then those queued behind it. */
@@ -1195,18 +1259,8 @@ function createOpenCode(opts = {}) {
       },
       /* Stops the running turn and drops the messages queued behind it. */
       abort() {
-        for (const item of queue.splice(0)) item.done(null);
-        cancelAsks();
-        if (h.running || h.own) {
-          if (h.running) {
-            h.running.aborted = true;
-            if (h.running.waiting) h.running.giveUp(new Error('aborted'));
-            else watchStop(h.running);
-          }
-          if (proc && !proc.conn.closed) proc.conn.notify('session/cancel', { sessionId: id });
-          save();
-        }
-        if (h.own) ownEnd(null, true);
+        withdrawAll('discarded');
+        stopRunning();
       },
       async setModel(model) {
         const v = modelValue(model);
@@ -1509,6 +1563,7 @@ function createOpenCode(opts = {}) {
       },
       dispose() {
         if (h.disposed) return;
+        withdrawAll('unsent');
         h.abort();
         h.disposed = true;
         subs.clear();

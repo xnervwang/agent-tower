@@ -31,7 +31,7 @@
   --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
 }
 /* The boxes in the log that take the editor's background to stand out from the side bar's (a call's output, the
-   changes, a subagent, an answered form, a code block) would not stand out from it there: in a tab they take the faint
+   changes, a subagent, an answered form, a plan, a code block) would not stand out from it there: in a tab they take the faint
    fill the Claude Code panel's boxes have on the editor's background, and keep their frames. */
 :root[data-place="tab"] {
   --tab-well: rgb(255 255 255 / 0.043);
@@ -39,7 +39,7 @@
 :root[data-place="tab"]:has(> body.vscode-light) {
   --tab-well: rgb(0 0 0 / 0.031);
 }
-:root[data-place="tab"] body:not([data-agent="Codex"]):not(.vscode-high-contrast) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form, .md pre) {
+:root[data-place="tab"] body:not([data-agent="Codex"]):not(.vscode-high-contrast) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form, .plan-box, .md pre) {
   background: var(--tab-well);
 }
 /* In a light theme grey text keeps descriptionForeground, which can be the text's own colour, as Claude Code draws a
@@ -2991,6 +2991,13 @@ body:not([data-agent="Codex"]) .image-view-img {
   flex-direction: column;
   align-items: flex-end;
 }
+/* On a Claude Code or OpenCode page in the middle of the whole panel, as Claude Code Plus centres its own: #middle starts
+   --mid-top under the page's top (its header and the bars over the log, chat.js floatH), so the panel's middle is half
+   that above #middle's. The same limits keep it 4px clear of the bottom bar and of the log's top. */
+body:not([data-agent="Codex"]) #rail {
+  top: max(calc(var(--rail-h) / 2 + 4px), min(calc(50% - var(--mid-top, 0px) / 2),
+    calc(100% - var(--float-h, var(--fade)) + var(--fade) - 4px - var(--rail-h) / 2)));
+}
 /* One strip against the right edge: each button is flat on that side, with the widget border on the other three. */
 .rail-btn {
   box-sizing: border-box;
@@ -5940,6 +5947,15 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 body:has(> #pageHead) #tools #historyBtn {
   display: none;
 }
+/* A Claude Code or OpenCode page's pinned message has no top or bottom border (the new look's section), so the strip
+   over it and the band under it start at its edges: the strip covers the 8px between it and the header's hairline,
+   not the hairline. */
+body:not([data-agent="Codex"]) #pinned::before {
+  top: -8px;
+}
+body:not([data-agent="Codex"]) #pinned::after {
+  top: 100%;
+}
 #recent .recent-needs {
   color: var(--vscode-foreground);
 }
@@ -6027,6 +6043,34 @@ body[data-agent="Codex"] #toBottom {
 @keyframes to-bottom-in {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+/* On a Claude Code or OpenCode page it is the Claude Code panel's new look's: a 28px round button over the middle of
+   the message box, 8px above it, raised over the log with a grey ring, and with an orange dot at its top right while
+   rows came in below (chat.js paintToBottom). */
+body:not([data-agent="Codex"]) #toBottom {
+  right: auto;
+  left: 50%;
+  bottom: calc(var(--float-h, var(--fade)) - var(--fade) + 8px);
+  width: 28px;
+  height: 28px;
+  transform: translateX(-50%);
+  border-color: color-mix(in srgb, var(--vscode-foreground) 55%, transparent);
+  background: var(--at-raised);
+  color: var(--at-ink-strong);
+  box-shadow: none;
+}
+body:not([data-agent="Codex"]) #toBottom:hover {
+  background: linear-gradient(var(--at-fill-hover), var(--at-fill-hover)), var(--at-raised);
+}
+body:not([data-agent="Codex"]) #toBottom.has-new::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d97757;
 }
 #toBottom .tb-dots {
   display: none;

@@ -1,0 +1,234 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Whether a conversation took a message handed to it on someone else's behalf (a supervisor's word, another
+ * conversation's message), told from what the conversation does next, so that whoever hands it on answers 'submitted'
+ * only once the message is in the conversation or waits in it for a turn that will take it, and 'notReceived' with the
+ * reason when it is not. send() resolves only when the turn that takes the message is over, which can be minutes
+ * away; what comes before that is read here.
+ *
+ * receive(conv, send, { engine, text, waitMs, graceMs }) subscribes to conv's events, then calls send(), which hands
+ * `text` to conv (conv.send(text, extra)) and returns what conv.send returns. It gives { result, done, end, cancel }:
+ *
+ *   result   Promise of { taken: true, how } or { taken: false, reason }, decided as below, and at most waitMs late:
+ *            with no sign either way by then the conversation still has the message, a turn of its own to take it in
+ *            later or a program still starting, and it counts as taken with `how` 'waiting'
+ *   done     Promise of the same once it is known, without waitMs: for the one that holds the conversation, which does not
+ *            let it go before
+ *   end      what send() returned, a Promise of the turn's end or null
+ *   cancel(reason, { unsure })  the one that holds the conversation lets it go (below)
+ *
+ * Taken (`how`):
+ *   held      a userMessage of the text marked `held`, from Claude Code or OpenCode: Claude Code's engine gives it as it
+ *             writes the message to the program while a turn runs, and hands it to the next program when that one exits
+ *             before taking it; OpenCode's as it queues a message behind the running turn
+ *   steered   a userMessage of the text from a Codex conversation that was working when it was sent: Codex steers it
+ *             into the running turn, and queues it where it cannot
+ *   started   a userMessage of the text, then a turnStart, from a Codex conversation that was not working: Codex began
+ *             the turn
+ *   answered  a userMessage of the text, then an event of the agent's in that turn (text, a tool call, ...): it got the
+ *             prompt
+ *   quiet     a userMessage of the text and nothing against it for graceMs, from an OpenCode conversation or from a
+ *             Claude Code one whose message began a turn: the engine shows the message as it hands it on, and the turn of
+ *             a program that has gone by then fails soon
+ *   queued    a `queue` event that lists the text: the program keeps it for its next turn; or a message to an OpenCode
+ *             conversation whose turn runs, with nothing against it for graceMs, where the conversation gives no held
+ *             userMessage for it
+ *   ran       send() ended with a turnEnd that is not an error or a stop
+ *   sent      send() ended with nothing at all, not even null: a conversation that gives no receipt, taken as sent
+ *   handed    a Codex conversation let go of after it showed the message (cancel)
+ * Not taken: send() ended with null or a turnEnd of reason 'error' or 'aborted' before it was taken (for Claude Code,
+ * also in the same pass as the userMessage of the text when the turn's error says the program did not start: the
+ * engine shows the message itself then); a userMessageWithdrawn of that message's messageId; a Claude Code
+ * conversation let go of before it gave the userMessage, and an OpenCode one let go of with nothing else known (cancel). Neither (`unsure`, the answer 'uncertain'): another conversation let go of
+ * with nothing known by closeMs after, or a window's view of a conversation the conversation host runs (`unsure`).
+ *
+ * The text is compared without its white space, as Claude Code's engine matches a replayed message. A synthetic
+ * userMessage (a line a plugin added) is not the message. Its timers keep the process up until it answers: none runs
+ * longer than waitMs or closeMs.
+ */
+const WAIT_MS = 8000;
+const GRACE_MS = 2500;
+const CLOSE_MS = 3000;
+/* An agent's events in a turn, which only come once it has the prompt. */
+const AGENT = new Set(['text', 'reasoning', 'toolCall', 'toolResult', 'permission', 'question', 'usage', 'retry', 'compaction', 'subagent', 'foreground', 'runningInTurn']);
+/* The errors with which Claude Code's engine ends a turn whose program never got the message. */
+const NOT_STARTED = new Set(['notStarted', 'permission']);
+
+const flat = (s) => String(s || '').replace(/\s+/g, '');
+
+/* Why a message was not taken, from the end send() gave. */
+function reasonOf(end) {
+  if (!end) return 'the conversation let the message go before it started on it';
+  const said = end.error && typeof end.error.message === 'string' ? end.error.message.trim() : '';
+  if (end.reason === 'aborted') return 'the conversation was stopped before it started on the message';
+  return `the conversation could not start on it${said ? `: ${said.slice(0, 200)}` : ''}`;
+}
+
+function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs = GRACE_MS, closeMs = CLOSE_MS, log } = {}) {
+  const want = flat(text);
+  const kind = String(engine || (conv && conv.engine) || '');
+  const steering = kind === 'codex' && !!conv && conv.status === 'working';
+  /* An OpenCode conversation keeps a message sent while its turn runs in a queue of its own; its engine shows it held at
+     once, and the grace answers for one that shows nothing of it until the turn that takes it begins. */
+  const queuing = kind === 'opencode' && !!conv && conv.status === 'working';
+  let decided = null;
+  let ours = false;
+  let messageId = '';
+  let ended;
+  /* Whether send() has ended. */
+  let over = false;
+  let soon = null;
+  let grace = null;
+  let waitTimer = null;
+  let closeTimer = null;
+  let off = () => {};
+  let onDone, onResult;
+  const done = new Promise((r) => { onDone = r; });
+  const result = new Promise((r) => { onResult = r; });
+
+  const stop = () => {
+    for (const t of [grace, waitTimer, closeTimer]) if (t) clearTimeout(t);
+    if (soon) clearImmediate(soon);
+    try { off(); } catch (_) { /* gone */ }
+  };
+  const decide = (r) => {
+    if (decided) return;
+    decided = r;
+    stop();
+    onResult(r);
+    onDone(r);
+  };
+  const taken = (how) => decide({ taken: true, how });
+  const notTaken = (reason) => decide({ taken: false, reason });
+  /* Taken unless send() turns out, in this same pass, to have ended without the program ever getting it. */
+  const takenSoon = (how) => {
+    if (decided || soon) return;
+    soon = setImmediate(() => {
+      soon = null;
+      if (decided) return;
+      if (ended && ended.type === 'turnEnd' && ended.reason === 'error' && ended.error && NOT_STARTED.has(ended.error.kind)) { notTaken(reasonOf(ended)); return; }
+      taken(how);
+    });
+  };
+  const listsIt = (items) => Array.isArray(items) && items.some((q) => q && flat(q.text) === want);
+
+  function onEvent(ev) {
+    if (decided || !ev || typeof ev !== 'object') return;
+    if (ev.type === 'userMessageWithdrawn') {
+      if (messageId && ev.messageId === messageId) notTaken('the conversation was let go before it started on the message');
+      return;
+    }
+    if (ev.type === 'userMessage' && ev.synthetic !== true && flat(ev.text) === want) {
+      if (ours && ev.held !== true) return;
+      ours = true;
+      if (typeof ev.messageId === 'string' && ev.messageId) messageId = ev.messageId;
+      if (ev.held === true) { takenSoon('held'); return; }
+      if (steering) { takenSoon('steered'); return; }
+      if (kind !== 'codex' && !grace) {
+        grace = setTimeout(() => { grace = null; if (!decided && !over) taken('quiet'); }, graceMs);
+      }
+      return;
+    }
+    if (ev.type === 'queue') {
+      if (listsIt(ev.items)) { taken('queued'); return; }
+      if (Array.isArray(ev.messageIds) && ev.messageIds.length && conv && typeof conv.queued === 'function') {
+        let q;
+        try { q = conv.queued(); } catch (_) { q = null; }
+        Promise.resolve(q).then((items) => { if (!decided && listsIt(items)) taken('queued'); }, () => {});
+      }
+      return;
+    }
+    if (!ours) return;
+    if (kind === 'codex' && ev.type === 'turnStart' && ev.unsolicited !== true) { takenSoon('started'); return; }
+    if (AGENT.has(ev.type)) takenSoon('answered');
+  }
+
+  try {
+    const sub = conv && typeof conv.on === 'function' ? conv.on(onEvent) : null;
+    off = typeof sub === 'function' ? sub : sub && typeof sub.dispose === 'function' ? () => sub.dispose() : () => {};
+  } catch (_) { off = () => {}; }
+
+  let end;
+  try { end = Promise.resolve(send()); } catch (e) { end = Promise.reject(e); }
+  /* An engine's send() ends with a turnEnd or null; one that ends with nothing at all gives no receipt (`undefined`). */
+  end = end.then((ev) => (ev === undefined ? undefined : ev || null), (e) => {
+    if (log) { try { log(`sending failed: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } }
+    return { type: 'turnEnd', turnId: '', reason: 'error', error: { kind: 'failed', message: String((e && e.message) || e) } };
+  });
+  /* Set by cancel(): why the conversation was let go. */
+  let letGo = null;
+  end.then((ev) => {
+    ended = ev;
+    over = true;
+    if (decided || soon) return;
+    if (ev === undefined) { taken('sent'); return; }
+    if (ev && ev.type === 'turnEnd' && ev.reason !== 'error' && ev.reason !== 'aborted') taken('ran');
+    else notTaken(letGo !== null ? letGo : reasonOf(ev));
+  });
+
+  if (!decided && queuing) {
+    grace = setTimeout(() => { grace = null; if (!decided && !over && !ours) taken('queued'); }, graceMs);
+  }
+  if (!decided) {
+    waitTimer = setTimeout(() => {
+      waitTimer = null;
+      if (decided) return;
+      /* Reported as taken; `done` waits on. */
+      onResult({ taken: true, how: 'waiting' });
+    }, waitMs);
+  }
+
+  return {
+    result,
+    done,
+    end,
+    get decided() { return decided; },
+    /*
+     * The one that holds the conversation lets it go (`reason` says why). A Codex conversation that showed the message
+     * has handed it to its app-server, which goes on whatever becomes of the conversation: taken, unless the programs
+     * stop with it (`stopping`, the conversation host closing). With `now` (its object is let go of for the next host,
+     * and send() will not end here), what is known now decides. Otherwise the end of
+     * send() decides, for at most closeMs; past that, an OpenCode conversation (whose stop drops what it had not given
+     * OpenCode) did not take it, and one of another agent may still take it as its program finishes what it runs, or
+     * with `unsure` goes on elsewhere: unsure.
+     */
+    cancel(reason, { unsure = false, stopping = false, now = false } = {}) {
+      if (decided || closeTimer) return;
+      letGo = String(reason || 'the conversation was let go before it started on the message');
+      try { off(); } catch (_) { /* gone */ }
+      off = () => {};
+      if (soon) return;
+      if (kind === 'codex' && ours && !unsure && !stopping) { taken('handed'); return; }
+      /* Claude Code's engine had not written it to the program, and withdraws it as the conversation goes. */
+      if (kind === 'claude' && !ours && !unsure) { notTaken(letGo); return; }
+      /* What the conversation showed so far no longer counts on its own, and the answer waits for this. */
+      for (const t of [grace, waitTimer]) if (t) clearTimeout(t);
+      grace = null;
+      waitTimer = null;
+      const judge = () => {
+        closeTimer = null;
+        if (decided) return;
+        if (kind === 'opencode' && !unsure) notTaken(letGo);
+        else decide({ taken: false, unsure: true, reason: letGo });
+      };
+      if (now) { judge(); return; }
+      closeTimer = setTimeout(judge, closeMs);
+    },
+  };
+}
+
+/* The answer a deliver() gives for a receipt's result; a send that gives no receipt answers as soon as it is sent. */
+function outcomeOf(r) {
+  if (!r || typeof r !== 'object' || typeof r.taken !== 'boolean' || r.taken) return { outcome: 'submitted' };
+  if (r && r.unsure) return { outcome: 'uncertain', reason: r.reason || 'it is not known whether the conversation took the message' };
+  return { outcome: 'notReceived', reason: (r && r.reason) || 'the conversation did not take the message' };
+}
+
+/* Whether two texts are the same message, as receive() compares them. */
+const sameText = (a, b) => flat(a) === flat(b);
+
+module.exports = { receive, outcomeOf, reasonOf, sameText, WAIT_MS, GRACE_MS, CLOSE_MS };
