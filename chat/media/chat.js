@@ -6588,6 +6588,21 @@
     arm = setTimeout(() => { if (landing === stop) document.addEventListener('keydown', stop, true); }, 0);
     timer = setTimeout(tick, LAND_MS);
   }
+  /* The keyboard's focus in the message box, as Focus the Message Box asks. VS Code gives the page the focus only after
+     it has brought the tab forward, and a page that has not got it yet cannot take it: then the box takes it once the
+     page has it, if that comes within BOX_FOCUS_MS and nothing on the page has the focus by then. */
+  const BOX_FOCUS_MS = 3000;
+  let boxFocusUntil = 0;
+  function focusBox() {
+    input.focus();
+    boxFocusUntil = document.hasFocus() && document.activeElement === input ? 0 : performance.now() + BOX_FOCUS_MS;
+  }
+  window.addEventListener('focus', () => {
+    const due = boxFocusUntil && performance.now() <= boxFocusUntil;
+    boxFocusUntil = 0;
+    const at = document.activeElement;
+    if (due && (!at || at === document.body || at === document.documentElement)) input.focus();
+  });
   /* The user's message before (`dir` -1) or after (1) the one at the top of the log; before the first is the first,
      and after the last is the last, as both Plus extensions' , and . and rail arrows stop there, or the end when
      `toEnd`, as Claude Code's Next Prompt command scrolls there. The staged rows all come before those in the log, so
@@ -10576,7 +10591,7 @@
     } else if (m.type === 'draftText') {
       api.postMessage({ type: 'draftText', id: m.id, text: input.value });
     } else if (m.type === 'focus') {
-      input.focus();
+      focusBox();
     } else if (m.type === 'step') {
       stepTo(m.dir < 0 ? -1 : 1, true);
     } else if (m.type === 'focusLast') {

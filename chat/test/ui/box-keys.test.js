@@ -66,3 +66,11 @@ test("Backspace with the caret at the start of a Codex conversation's box turns 
   const at = PAGE.indexOf("if (AGENT === 'Codex' && e.key === 'Backspace'");
   assert.ok(at > PAGE.indexOf("input.addEventListener('keydown', (e) => {"), 'in the box\'s own keys');
 });
+
+test("Focus the Message Box puts the focus in the box once the page has it, when VS Code gives the page the focus after the message", () => {
+  assert.match(PAGE, /\} else if \(m\.type === 'focus'\) \{\n\s*focusBox\(\);/);
+  assert.match(PAGE, /function focusBox\(\) \{\n\s*input\.focus\(\);\n\s*boxFocusUntil = document\.hasFocus\(\) && document\.activeElement === input \? 0 : performance\.now\(\) \+ BOX_FOCUS_MS;\n\s*\}/);
+  assert.match(PAGE, /window\.addEventListener\('focus', \(\) => \{\n\s*const due = boxFocusUntil && performance\.now\(\) <= boxFocusUntil;\n\s*boxFocusUntil = 0;\n\s*const at = document\.activeElement;\n\s*if \(due && \(!at \|\| at === document\.body \|\| at === document\.documentElement\)\) input\.focus\(\);\n\s*\}\);/,
+    'only within the time, once, and not when something on the page has taken the focus');
+  assert.match(PAGE, /const BOX_FOCUS_MS = 3000;/);
+});
