@@ -35,7 +35,10 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const asked = () => sent('model/list').map((r) => r.params);
     /* Each app-server the engine starts begins with initialize. */
     const starts = () => sent('initialize').length;
-    return { engine, asked, starts, set: (v) => fs.writeFileSync(ctl, v) };
+    /* Replaced whole, so that the stand-in, which reads the file every 20 ms, never reads it emptied halfway through a
+       write, which it would take for an answer. */
+    const set = (v) => { fs.writeFileSync(`${ctl}.new`, v); fs.renameSync(`${ctl}.new`, ctl); };
+    return { engine, asked, starts, set };
   };
 
   /* ── asked from everywhere at once while Codex has not answered ── */
