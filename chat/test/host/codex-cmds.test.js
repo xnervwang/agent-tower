@@ -319,7 +319,7 @@ test('with agentTower.chat.reopenDroppedTabs off, the record of the chat tabs st
   assert.equal(cmds.droppedNote(3), 'Reopened 3 conversation tabs VS Code did not restore');
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(index, /tabRecord\.restore\(\{ reopen: vscode\.workspace\.getConfiguration\(brand\.prefix\)\.get\('reopenDroppedTabs'\) !== false \}\)/);
-  assert.match(index, /setStatusBarMessage\(droppedNote\(opened\.length\), 10000\)/);
+  assert.match(index, /setStatusBarMessage\(droppedNote\(opened\.length, engines\), 10000\)/);
 });
 
 test('the sidebar\'s home page: the conversations active last, View all, and a message box that starts one with its text', async () => {

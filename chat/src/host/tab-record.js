@@ -17,14 +17,17 @@
  * place. At start it is read before anything writes it: a conversation in it that has no chat tab now, is not the one
  * the sidebar shows, is not held by another window and is not left out by the caller gets its tab again, in the column
  * it had, without taking the focus. The tabs that were in front of their groups open last, so that each is in front
- * again. Only then does this window's record start to be written.
+ * again. Only then does this window's record start to be written. Each tab's agent goes with it, for the words that
+ * name the tabs opened again: one whose agent this window does not know yet, as a tab not shown since the start, keeps
+ * the one recorded.
  *
- *   { format: 1, at, tabs: [{ sessionId, title, viewColumn, active? }] }
+ *   { format: 1, at, tabs: [{ sessionId, title, viewColumn, active?, engine? }] }   engine 'opencode', 'claude', 'codex'
  *
  * deps:
  *   file                  the record's path, or '' when the window has no workspace storage (no folder open)
- *   tabs()                [{ sessionId, title, viewColumn, active }]: the chat tabs open now, in the order of their
- *                         groups, `active` for the tab in front of its group
+ *   tabs()                [{ sessionId, title, viewColumn, active, engine }]: the chat tabs open now, in the order of
+ *                         their groups, `active` for the tab in front of its group, `engine` its agent or '' when not
+ *                         known
  *   shown(sessionId)      optional: true when this window shows the conversation outside a tab (the sidebar)
  *   elsewhere(sessionId)  optional: true when another window holds the conversation
  *   skip(sessionId)       optional: true for a conversation not to open again (a temporary one)
@@ -41,6 +44,8 @@ const LIMIT = 20;
 const MAX_FILE = 1024 * 1024;
 const WRITE_MS = 500;
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
+const ENGINE = /^[a-z][a-z0-9-]{0,31}$/;
+const engineOf = (t) => (t && typeof t.engine === 'string' && ENGINE.test(t.engine) ? t.engine : '');
 
 function read(file) {
   if (!file) return [];
@@ -51,7 +56,8 @@ function read(file) {
     if (!r || r.format !== FORMAT || !Array.isArray(r.tabs)) return [];
     return r.tabs.filter((t) => t && typeof t.sessionId === 'string' && ID.test(t.sessionId))
       .map((t) => ({ sessionId: t.sessionId, title: typeof t.title === 'string' ? t.title.slice(0, 200) : '',
-        viewColumn: Number.isInteger(t.viewColumn) && t.viewColumn > 0 ? t.viewColumn : 0, ...(t.active === true ? { active: true } : {}) }));
+        viewColumn: Number.isInteger(t.viewColumn) && t.viewColumn > 0 ? t.viewColumn : 0, ...(t.active === true ? { active: true } : {}),
+        ...(engineOf(t) ? { engine: engineOf(t) } : {}) }));
   } catch (_) { return []; }
 }
 
@@ -83,11 +89,15 @@ function createTabRecord(deps) {
   let disposed = false;
 
   const now = () => { try { return (deps.tabs() || []).filter((t) => t && ID.test(t.sessionId)); } catch (_) { return []; } };
+  const recorded = new Map(atStart.filter((t) => t.engine).map((t) => [t.sessionId, t.engine]));
   function write() {
     timer = null;
     if (!file || disposed) return;
-    const tabs = now().map((t) => ({ sessionId: t.sessionId, title: String(t.title || '').slice(0, 200), ...(t.viewColumn > 0 ? { viewColumn: t.viewColumn } : {}),
-      ...(t.active === true ? { active: true } : {}) }));
+    const tabs = now().map((t) => {
+      const engine = engineOf(t) || recorded.get(t.sessionId) || '';
+      return { sessionId: t.sessionId, title: String(t.title || '').slice(0, 200), ...(t.viewColumn > 0 ? { viewColumn: t.viewColumn } : {}),
+        ...(t.active === true ? { active: true } : {}), ...(engine ? { engine } : {}) };
+    });
     const key = JSON.stringify(tabs);
     if (key === last) return;
     try {
