@@ -22,7 +22,7 @@ test('the sections are those of Codex\'s settings page that Agent Tower draws, U
   assert.deepEqual(S.SECTIONS.slice(1, 3).map((s) => s.subtitle), ['Configure approval policy and sandbox settings', 'Choose what the assistant remembers and how it responds']);
 });
 
-test('Usage & billing is listed with a ChatGPT plan\'s or a provider\'s usage, Plugins while the plugins feature is on, else Skills', () => {
+test('Usage & billing is listed with a ChatGPT sign-in, Plugins while the plugins feature is on, else Skills', () => {
   const ids = (nav) => S.visibleSections(nav).map((s) => s.id);
   assert.deepEqual(ids({}), ['general', 'configuration', 'personalization', 'mcp', 'hooks', 'plugins'], 'six, as Codex\'s page without a ChatGPT sign-in');
   assert.deepEqual(ids({ usage: true }), ['general', 'configuration', 'personalization', 'usage', 'mcp', 'hooks', 'plugins']);

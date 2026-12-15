@@ -98,7 +98,7 @@ test('peek reads a section for the tabs\' counts without making it the one shown
   assert.deepEqual(t.opened, ['https://developers.openai.com/codex/hooks']);
 });
 
-test('Usage & billing is listed only with a ChatGPT sign-in or a provider\'s own usage; Plugins by Codex\'s plugins feature', async () => {
+test('Usage & billing is listed only with a ChatGPT sign-in; Plugins by Codex\'s plugins feature', async () => {
   const navOf = async (usage, plugins) => {
     const t = make({}, engineOf({ usageAndBilling: async () => usage, pluginList: async () => plugins }));
     await t.s.onMessage({ type: 'ready' });
@@ -108,8 +108,7 @@ test('Usage & billing is listed only with a ChatGPT sign-in or a provider\'s own
   assert.deepEqual(await navOf({ signIn: { kind: '' } }, { plugins: [] }), [false, true], 'not signed in: no Usage & billing');
   assert.deepEqual(await navOf({ signIn: { kind: 'apiKey' } }, { plugins: [], featureEnabled: true }), [false, true], 'an API key: none either');
   assert.deepEqual(await navOf({ signIn: { kind: 'chatgpt' } }, { plugins: [] }), [true, true]);
-  assert.deepEqual(await navOf({ signIn: { kind: 'apiKey' }, gateway: { name: 'Gateway', limit: null } }, { plugins: [], featureEnabled: false }), [true, false],
-    'a provider with its own usage, and Skills in Plugins\' place');
+  assert.deepEqual(await navOf({ signIn: { kind: 'chatgpt' } }, { plugins: [], featureEnabled: false }), [true, false], 'Skills in Plugins\' place while the feature is off');
 });
 
 test('Configuration gives the warnings Codex gave, and Open file opens at the line they name', async () => {
@@ -144,14 +143,19 @@ test('Reload hooks says Refreshed hooks once they are read again', async () => {
 });
 
 test('an MCP server\'s form writes through the engine, says what failed, and Restart extension shows after a change', async () => {
-  const t = make({}, engineOf({ saveMcpServer: true, removeMcpServer: true, reloadMcpServers: true, loginMcpServer: async () => ({ authorizationUrl: 'https://auth.example/x' }) }));
+  const before = { command: 'npx', args: ['srv'], enabled: true };
+  const writes = [];
+  const e = engineOf({ writeMcpServer: async (o) => { writes.push(o); return {}; }, reloadMcpServers: true, loginMcpServer: async () => ({ authorizationUrl: 'https://auth.example/x' }),
+    mcpServers: async () => ({ servers: [{ name: 'echo', configured: true, config: before }, { name: 'wp', configured: false }] }) });
+  const t = make({}, e);
   await t.s.onMessage({ type: 'read', section: 'mcp' });
-  assert.deepEqual([t.section('mcp').data.can, t.section('mcp').data.restart], [{ saveMcpServer: true, removeMcpServer: true, loginMcpServer: true, reloadMcpServers: true }, false]);
+  assert.deepEqual([t.section('mcp').data.can, t.section('mcp').data.restart], [{ writeMcpServer: true, loginMcpServer: true, reloadMcpServers: true }, false]);
   await t.s.onMessage({ type: 'saveMcp', name: 'bad name', config: { command: 'x' } });
   assert.equal(t.notice().text, 'Could not save MCP server', 'a name config.toml does not take is not written');
   const config = { command: 'npx', args: ['-y', 'srv'], enabled: true };
   await t.s.onMessage({ type: 'saveMcp', name: 'echo', config });
-  const saved = t.s && t.posts.filter((m) => m.type === 'notice').pop();
+  assert.deepEqual(writes.pop(), { name: 'echo', value: config, previous: before, changedFields: ['args'] }, 'the entry, the one it replaces and the fields the form changed');
+  const saved = t.posts.filter((m) => m.type === 'notice').pop();
   assert.deepEqual([saved.ok, saved.what], [true, 'mcpSaved']);
   assert.equal(t.section('mcp').data.restart, true, 'Restart extension once a server changed');
   await t.s.onMessage({ type: 'restartMcp' });
@@ -159,20 +163,22 @@ test('an MCP server\'s form writes through the engine, says what failed, and Res
   await t.s.onMessage({ type: 'loginMcp', name: 'echo' });
   assert.deepEqual(t.opened, ['https://auth.example/x'], 'Authenticate opens the server\'s sign-in page');
   await t.s.onMessage({ type: 'removeMcp', name: 'echo' });
-  assert.equal(t.notice().what, 'mcpRemoved');
-  const fails = make({}, engineOf({ saveMcpServer: true, removeMcpServer: true }, { saveMcpServer: 'bad TOML', removeMcpServer: ' ' }));
+  assert.deepEqual([writes.pop(), t.notice().what], [{ name: 'echo', value: null, previous: before }, 'mcpRemoved'], 'Uninstall writes no entry for it');
+  const fails = make({}, engineOf({ writeMcpServer: true }, { writeMcpServer: 'bad TOML' }));
   await fails.s.onMessage({ type: 'saveMcp', name: 'echo', config });
   assert.equal(fails.notice().text, 'bad TOML', 'Codex\'s words when it gives some');
-  await fails.s.onMessage({ type: 'removeMcp', name: 'echo' });
-  assert.equal(fails.notice().text, 'Could not uninstall MCP server', 'else its own');
+  const blank = make({}, engineOf({ writeMcpServer: true }, { writeMcpServer: ' ' }));
+  await blank.s.onMessage({ type: 'removeMcp', name: 'echo' });
+  assert.equal(blank.notice().text, 'Could not uninstall MCP server', 'else its own');
   const none = make({}, engineOf());
   await none.s.onMessage({ type: 'read', section: 'mcp' });
-  assert.deepEqual(none.section('mcp').data.can, { saveMcpServer: false, removeMcpServer: false, loginMcpServer: false, reloadMcpServers: false }, 'an engine without them is offered none');
+  assert.deepEqual(none.section('mcp').data.can, { writeMcpServer: false, loginMcpServer: false, reloadMcpServers: false }, 'an engine without them is offered none');
 });
 
 test('Plugins: Browse directory opens ChatGPT\'s, a marketplace is added, upgraded and removed with its plugins after asking', async () => {
   const added = [];
-  const e = engineOf({ addMarketplace: async (o) => { added.push(o); return { marketplaceName: 'acme' }; }, removeMarketplace: true, upgradeMarketplace: true, uninstallPlugin: true });
+  const e = engineOf({ addMarketplace: async (o) => { added.push(o); return { marketplaceName: 'acme', alreadyAdded: added.length > 1 }; }, removeMarketplace: true,
+    upgradeMarketplace: true, uninstallCodexPlugin: true });
   const t = make({}, e);
   await t.s.onMessage({ type: 'openBrowse' });
   assert.deepEqual(t.opened, [BROWSE]);
@@ -182,15 +188,21 @@ test('Plugins: Browse directory opens ChatGPT\'s, a marketplace is added, upgrad
   await t.s.onMessage({ type: 'addMarketplace', source: 'acme/plugins', refName: 'main', sparsePaths: ['plugins/codex'] });
   assert.deepEqual([t.notice().text, t.notice().what], ['acme marketplace added', 'marketAdded']);
   assert.deepEqual(added, [{ source: 'acme/plugins', refName: 'main', sparsePaths: ['plugins/codex'] }]);
+  await t.s.onMessage({ type: 'addMarketplace', source: 'acme/plugins' });
+  assert.deepEqual([t.notice().text, t.notice().ok], ['acme is already added', undefined]);
   await t.s.onMessage({ type: 'upgradeMarketplace', name: 'm' });
   assert.equal(t.notice().text, 'm marketplace upgraded');
+  const broken = make({}, engineOf({ upgradeMarketplace: async () => ({ errors: [{ marketplaceName: 'm', message: 'git failed' }] }) }));
+  await broken.s.onMessage({ type: 'upgradeMarketplace', name: 'm' });
+  assert.equal(broken.notice().text, 'Failed to upgrade marketplace', 'an upgrade that reports errors did not take');
   await t.s.onMessage({ type: 'removeMarketplace', name: 'm' });
   const asked = t.control.state.said.pop();
   assert.deepEqual([asked.message, asked.buttons, /will be uninstalled/.test(asked.options.detail)], ['Remove m?', ['Uninstall & remove'], true]);
   assert.equal(e.calls.filter((c) => c[0] === 'removeMarketplace').length, 0, 'a no removes nothing');
   t.control.state.answers.push(['Remove m?', 'Uninstall & remove']);
   await t.s.onMessage({ type: 'removeMarketplace', name: 'm' });
-  assert.deepEqual(e.calls.filter((c) => c[0] === 'uninstallPlugin' || c[0] === 'removeMarketplace').map((c) => [c[0], c[1].id || c[1].name]), [['uninstallPlugin', 'wp@m'], ['removeMarketplace', 'm']]);
+  assert.deepEqual(e.calls.filter((c) => c[0] === 'uninstallCodexPlugin' || c[0] === 'removeMarketplace').map((c) => [c[0], c[1].id || c[1].name]),
+    [['uninstallCodexPlugin', 'wp@m'], ['removeMarketplace', 'm']]);
   assert.equal(t.notice().text, 'm marketplace removed');
   const bad = make({}, engineOf({ addMarketplace: true }, { addMarketplace: 'no such repo' }));
   await bad.s.onMessage({ type: 'addMarketplace', source: 'x' });

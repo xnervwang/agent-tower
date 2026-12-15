@@ -25,9 +25,9 @@
   ]);
 
   /*
-   * The sections the page lists, as Codex's page decides: Usage & billing with a ChatGPT plan's usage or a model
-   * provider's own (`nav.usage`), and Plugins while Codex's plugins feature is on (`nav.plugins`, on until Codex says
-   * otherwise), Skills in its place while it is off.
+   * The sections the page lists, as Codex's page decides in VS Code: Usage & billing with a ChatGPT sign-in
+   * (`nav.usage`), and Plugins while Codex's plugins feature is on (`nav.plugins`, on until Codex says otherwise),
+   * Skills in its place while it is off.
    */
   function visibleSections(nav = {}) {
     return SECTIONS.filter((s) => (s.id === 'usage' ? nav.usage === true : s.id === 'plugins' ? nav.plugins !== false : s.id === 'skills' ? nav.plugins === false : true));
@@ -530,7 +530,7 @@
     }
     /* Add server's form, or config.toml where this Codex cannot write a server. */
     const addServer = () => {
-      if (!(state.data.mcp && state.data.mcp.can && state.data.mcp.can.saveMcpServer)) { send({ type: 'openConfig' }); return; }
+      if (!(state.data.mcp && state.data.mcp.can && state.data.mcp.can.writeMcpServer)) { send({ type: 'openConfig' }); return; }
       if (state.section !== 'mcp') show('mcp');
       state.form = mcpForm(null);
       draw();
@@ -632,7 +632,7 @@
       }
       check();
       const bar = el('div', 'form-bar');
-      if (f.existing && can.removeMcpServer) bar.append(button('danger', 'Uninstall', () => { f.saving = true; send({ type: 'removeMcp', name: f.name }); draw(); }));
+      if (f.existing && can.writeMcpServer) bar.append(button('danger', 'Uninstall', () => { f.saving = true; send({ type: 'removeMcp', name: f.name }); draw(); }));
       bar.append(save);
       out.push(bar);
       return out;
@@ -795,7 +795,7 @@
         const login = (s) => (s.authStatus === 'notLoggedIn' && can.loginMcpServer ? button('secondary', 'Authenticate', () => send({ type: 'loginMcp', name: s.name })) : null);
         for (const s of mine) {
           let gear = null;
-          if (can.saveMcpServer) {
+          if (can.writeMcpServer) {
             gear = button('icon-btn', '', () => { state.form = mcpForm(s); draw(); }, 'Settings');
             gear.setAttribute('aria-label', 'Settings');
             gear.append(icon('settings-gear'));
@@ -856,7 +856,7 @@
         const now = Date.now();
         const si = d.signIn || {};
         const chatgpt = si.kind === 'chatgpt';
-        if (!chatgpt && !d.gateway) return [el('div', 'muted', d.why || 'Codex reads usage and billing only for a ChatGPT sign-in')];
+        if (!chatgpt) return [el('div', 'muted', d.why || 'Codex reads usage and billing only for a ChatGPT sign-in')];
         const plans = (Array.isArray(d.links) ? d.links : []).find((l) => l && l.id === 'plans' && l.url);
         /* One window of a limit: what it has left, a bar, and when it resets, its whole date the countdown's tooltip. */
         const limitRow = (label, left, resetsAt, used) => {
@@ -873,63 +873,46 @@
           line.append(...[used ? el('span', '', used) : null, el('span', '', `${share}% left`), resetsAt ? when : null].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x])));
           return row(label, [bar, line]);
         };
-        if (chatgpt) {
-          /* Plan limits: the monthly limit first when the plan has one, then the main limit's windows. */
-          const { plan, spark } = limitGroups(d.limits);
-          const cap = d.spendCap && !d.spendCap.unlimited ? d.spendCap : null;
-          const windows = plan.filter((l) => !(cap && near(Number(l.windowMins), 43200)));
-          if (cap || windows.length) {
-            out.push(group('Plan limits'));
-            const shared = el('div', 'row-desc group-desc', 'Shared across all of ChatGPT and Codex.');
-            if (plans) shared.append(' For more usage, ', button('link', 'upgrade your plan', () => send({ type: 'openPlans', url: plans.url })), '.');
-            out.push(shared);
-            if (cap) out.push(limitRow('Monthly usage limit', cap.remainingPercent, cap.resetsAt, spendText(cap)));
-            for (const l of windows) out.push(limitRow(windowLabel(l.windowMins), l.remainingPercent, l.resetsAt));
-          }
-          if (spark.length) {
-            out.push(group('GPT-5.3-Codex-Spark usage limits'));
-            for (const l of spark) out.push(limitRow(windowLabel(l.windowMins), l.remainingPercent, l.resetsAt));
-          }
-          /* Your plan, for a personal plan only. */
-          const title = planTitle(si);
-          if (title) {
-            out.push(group('Your plan'));
-            out.push(row(title, null, plans ? button('secondary', 'View plans', () => send({ type: 'openPlans', url: plans.url })) : null));
-          }
-          /* Usage limit resets. */
-          const r = d.resets;
-          if (r) {
-            out.push(group('Usage limit resets'));
-            out.push(el('div', 'row-desc group-desc', 'Use a reset to restore your 5-hour limit, weekly limit, or both'));
-            const rows = resetRows(r);
-            const use = (id) => {
-              const confirming = state.confirming === (id || '*');
-              return button(confirming ? 'primary' : 'secondary', confirming ? 'Confirm' : 'Use reset', () => {
-                if (!confirming) { state.confirming = id || '*'; draw(); return; }
-                state.confirming = '';
-                send({ type: 'useReset', ...(id ? { creditId: id } : {}), key: keyOf(id || '*') });
-              });
-            };
-            if (!rows.length) out.push(el('div', 'muted', 'No resets available'));
-            for (const c of rows) {
-              const name = c && typeof c.title === 'string' && c.title.trim() ? c.title.trim() : 'Usage reset';
-              out.push(row(name, c && c.expiresAt ? expiresWords(c.expiresAt) : null, use(c ? c.id : '')));
-            }
-          }
+        /* Plan limits: the monthly limit first when the plan has one, then the main limit's windows. */
+        const { plan, spark } = limitGroups(d.limits);
+        const cap = d.spendCap && !d.spendCap.unlimited ? d.spendCap : null;
+        const windows = plan.filter((l) => !(cap && near(Number(l.windowMins), 43200)));
+        if (cap || windows.length) {
+          out.push(group('Plan limits'));
+          const shared = el('div', 'row-desc group-desc', 'Shared across all of ChatGPT and Codex.');
+          if (plans) shared.append(' For more usage, ', button('link', 'upgrade your plan', () => send({ type: 'openPlans', url: plans.url })), '.');
+          out.push(shared);
+          if (cap) out.push(limitRow('Monthly usage limit', cap.remainingPercent, cap.resetsAt, spendText(cap)));
+          for (const l of windows) out.push(limitRow(windowLabel(l.windowMins), l.remainingPercent, l.resetsAt));
         }
-        /* The model provider's own spending, under its name, when config.toml's provider reports it. */
-        const g = d.gateway;
-        if (g && g.name) {
-          out.push(group(g.name));
-          const l = g.limit;
-          if (g.error) out.push(el('div', 'row-desc bad', `Couldn’t load spending for ${g.name}.`));
-          else if (!l) out.push(el('div', 'muted', `Loading spending for ${g.name}…`));
-          else if (l.limit === 'unlimited') {
-            const at = Number(l.resetsAt) > 0 ? new Date(Number(l.resetsAt) * 1000) : null;
-            if (at) out.push(el('div', 'row-desc', `No limit · Resets ${at.toLocaleDateString('en-US', { dateStyle: 'medium' })} at ${at.toLocaleTimeString('en-US', { timeStyle: 'short' })}`));
-            out.push(row('Your usage this month', null, el('span', 'row-desc', `$${Math.max(Number(l.used) || 0, 0).toFixed(2)}`)));
-          } else {
-            out.push(limitRow('Monthly usage limit', l.remainingPercent, Number(l.resetsAt) > 0 ? Number(l.resetsAt) * 1000 : 0, spendText({ unit: 'usd', used: l.used, limit: l.limit })));
+        if (spark.length) {
+          out.push(group('GPT-5.3-Codex-Spark usage limits'));
+          for (const l of spark) out.push(limitRow(windowLabel(l.windowMins), l.remainingPercent, l.resetsAt));
+        }
+        /* Your plan, for a personal plan only. */
+        const title = planTitle(si);
+        if (title) {
+          out.push(group('Your plan'));
+          out.push(row(title, null, plans ? button('secondary', 'View plans', () => send({ type: 'openPlans', url: plans.url })) : null));
+        }
+        /* Usage limit resets. */
+        const r = d.resets;
+        if (r) {
+          out.push(group('Usage limit resets'));
+          out.push(el('div', 'row-desc group-desc', 'Use a reset to restore your 5-hour limit, weekly limit, or both'));
+          const rows = resetRows(r);
+          const use = (id) => {
+            const confirming = state.confirming === (id || '*');
+            return button(confirming ? 'primary' : 'secondary', confirming ? 'Confirm' : 'Use reset', () => {
+              if (!confirming) { state.confirming = id || '*'; draw(); return; }
+              state.confirming = '';
+              send({ type: 'useReset', ...(id ? { creditId: id } : {}), key: keyOf(id || '*') });
+            });
+          };
+          if (!rows.length) out.push(el('div', 'muted', 'No resets available'));
+          for (const c of rows) {
+            const name = c && typeof c.title === 'string' && c.title.trim() ? c.title.trim() : 'Usage reset';
+            out.push(row(name, c && c.expiresAt ? expiresWords(c.expiresAt) : null, use(c ? c.id : '')));
           }
         }
         return out;
@@ -970,7 +953,7 @@
           const { name, detail } = pluginName(p, list);
           const title = el('div', 'row-title');
           title.append(el('span', '', name), detail ? el('span', 'tag', detail) : '', p.marketplace ? el('span', 'tag', p.marketplace) : '');
-          const off = can.uninstallPlugin ? button('secondary', 'Uninstall', () => send({ type: 'uninstallPlugin', id: p.id })) : null;
+          const off = can.uninstallCodexPlugin ? button('secondary', 'Uninstall', () => send({ type: 'uninstallPlugin', id: p.id })) : null;
           out.push(row(title, p.description || null, off, toggle(p.enabled, `Turn ${name} on`, (on) => send({ type: 'setPlugin', id: p.id, enabled: on }))));
         }
         for (const e of Array.isArray(d.errors) ? d.errors : []) out.push(el('div', 'row-desc bad', `${e.path}: ${e.message}`));

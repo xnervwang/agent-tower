@@ -52,10 +52,17 @@ const TITLE = 'Codex Settings';
 const SECTIONS = Object.freeze(['general', 'configuration', 'personalization', 'usage', 'mcp', 'hooks', 'plugins', 'skills']);
 /* The engine's writes the page offers only where the engine has them. */
 const CAN = Object.freeze({
-  mcp: ['saveMcpServer', 'removeMcpServer', 'loginMcpServer', 'reloadMcpServers'],
-  plugins: ['addMarketplace', 'removeMarketplace', 'upgradeMarketplace', 'uninstallPlugin'],
+  mcp: ['writeMcpServer', 'loginMcpServer', 'reloadMcpServers'],
+  plugins: ['addMarketplace', 'removeMarketplace', 'upgradeMarketplace', 'uninstallCodexPlugin'],
   skills: ['setSkillEnabled'],
 });
+
+/* The fields of an MCP server's entry that its form changed, as Codex's page lists them for the write. */
+function changedFields(previous, value) {
+  const a = previous && typeof previous === 'object' ? previous : {};
+  const b = value && typeof value === 'object' ? value : {};
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+}
 /* Where Browse directory goes: Codex's directory of plugins on ChatGPT. */
 const BROWSE = 'https://chatgpt.com/plugins';
 /* General's settings: the page's key, the setting and the values it takes. */
@@ -207,11 +214,13 @@ function createCodexSettings(deps) {
     return (conv && conv.channel) || target.channel || '';
   };
   const mcpChanged = () => { restartWanted.add(channelKey()); };
-  /* The plugins as last read, for Remove marketplace's question. */
+  /* The plugins as last read, for Remove marketplace's question, and config.toml's entry of each server as last read,
+     the one a write replaces. */
   let pluginsRead = [];
+  let serversRead = new Map();
 
-  /* Which sections this Codex has, as Codex's page lists them: Usage & billing with a ChatGPT sign-in or a model
-     provider's own usage, and Plugins, or else Skills, by Codex's plugins feature. */
+  /* Which sections this Codex has, as Codex's page lists them in VS Code: Usage & billing with a ChatGPT sign-in, and
+     Plugins, or else Skills, by Codex's plugins feature. */
   let navAsked = 0;
   async function postNav() {
     const e = engine();
@@ -223,7 +232,7 @@ function createCodexSettings(deps) {
       typeof e.usageAndBilling === 'function' ? Promise.resolve(e.usageAndBilling(o)).catch(() => null) : null,
     ]);
     if (asked !== navAsked) return;
-    const usage = !!(u && ((u.signIn && u.signIn.kind === 'chatgpt') || u.gateway));
+    const usage = !!(u && u.signIn && u.signIn.kind === 'chatgpt');
     post({ type: 'nav', usage, plugins: !(p && p.featureEnabled === false) });
   }
 
@@ -244,6 +253,7 @@ function createCodexSettings(deps) {
       } else if (name === 'mcp') {
         /* Restart extension shows once a server was changed, until it is used. */
         data = { ...(await e.mcpServers(o)), restart: restartWanted.has(channelKey()) };
+        serversRead = new Map((Array.isArray(data.servers) ? data.servers : []).filter((s) => s && s.name && s.configured).map((s) => [s.name, s.config || null]));
       } else if (name === 'skills') {
         data = await e.skillList({ ...o, all: true });
       } else if (name === 'hooks') {
@@ -328,7 +338,9 @@ function createCodexSettings(deps) {
         const name = str(msg.name, 100);
         const config = msg.config && typeof msg.config === 'object' && !Array.isArray(msg.config) && JSON.stringify(msg.config).length <= MAX_SERVER ? msg.config : null;
         if (!SERVER_NAME.test(name) || !config) { post({ type: 'notice', section: 'mcp', text: 'Could not save MCP server' }); break; }
-        if (await write('mcp', async (e, o) => { await e.saveMcpServer({ ...o, name, config }); mcpChanged(); }, { failed: codexWordsOr('Could not save MCP server') })) {
+        const previous = serversRead.has(name) ? serversRead.get(name) : null;
+        if (await write('mcp', async (e, o) => { await e.writeMcpServer({ ...o, name, value: config, previous, changedFields: changedFields(previous, config) }); mcpChanged(); },
+          { failed: codexWordsOr('Could not save MCP server') })) {
           post({ type: 'notice', section: 'mcp', text: `${name} saved`, ok: true, what: 'mcpSaved' });
         }
         break;
@@ -336,7 +348,8 @@ function createCodexSettings(deps) {
       case 'removeMcp': {
         const name = str(msg.name, 100);
         if (!name) break;
-        if (await write('mcp', async (e, o) => { await e.removeMcpServer({ ...o, name }); mcpChanged(); }, { failed: codexWordsOr('Could not uninstall MCP server') })) {
+        const previous = serversRead.has(name) ? serversRead.get(name) : null;
+        if (await write('mcp', async (e, o) => { await e.writeMcpServer({ ...o, name, value: null, previous }); mcpChanged(); }, { failed: codexWordsOr('Could not uninstall MCP server') })) {
           post({ type: 'notice', section: 'mcp', text: `${name} uninstalled`, ok: true, what: 'mcpRemoved' });
         }
         break;
@@ -358,8 +371,7 @@ function createCodexSettings(deps) {
       case 'uninstallPlugin': {
         const id = str(msg.id, 400);
         if (!id) break;
-        await write('plugins', (e, o) => e.uninstallPlugin({ ...o, id }));
-        postNav();
+        await write('plugins', (e, o) => e.uninstallCodexPlugin({ ...o, id }));
         break;
       }
       case 'addMarketplace': {
@@ -368,10 +380,16 @@ function createCodexSettings(deps) {
         const refName = str(msg.refName, 200).trim();
         const sparsePaths = (Array.isArray(msg.sparsePaths) ? msg.sparsePaths : []).map((p) => str(p, 400)).filter(Boolean).slice(0, 50);
         let added = '';
+        let already = false;
         if (await write('plugins', async (e, o) => {
           const r = await e.addMarketplace({ ...o, source, ...(refName ? { refName } : {}), ...(sparsePaths.length ? { sparsePaths } : {}) });
           added = str(r && r.marketplaceName, 200) || source;
-        }, { failed: 'Failed to add marketplace' })) post({ type: 'notice', section: 'plugins', text: `${added} marketplace added`, ok: true, what: 'marketAdded' });
+          already = !!(r && r.alreadyAdded);
+        }, { failed: 'Failed to add marketplace' })) {
+          /* As Codex's page says either. */
+          post(already ? { type: 'notice', section: 'plugins', text: `${added} is already added` }
+            : { type: 'notice', section: 'plugins', text: `${added} marketplace added`, ok: true, what: 'marketAdded' });
+        }
         break;
       }
       case 'removeMarketplace': {
@@ -387,7 +405,7 @@ function createCodexSettings(deps) {
         const yes = await vscode.window.showWarningMessage(`Remove ${name}?`, { modal: true, detail }, go);
         if (yes !== go) break;
         if (await write('plugins', async (e, o) => {
-          for (const p of installed) await e.uninstallPlugin({ ...o, id: p.id });
+          for (const p of installed) await e.uninstallCodexPlugin({ ...o, id: p.id });
           await e.removeMarketplace({ ...o, name });
         }, { failed: 'Failed to remove marketplace' })) post({ type: 'notice', section: 'plugins', text: `${name} marketplace removed`, ok: true });
         break;
@@ -395,7 +413,12 @@ function createCodexSettings(deps) {
       case 'upgradeMarketplace': {
         const name = str(msg.name, 200);
         if (!name) break;
-        if (await write('plugins', (e, o) => e.upgradeMarketplace({ ...o, name }), { failed: 'Failed to upgrade marketplace' })) {
+        /* An upgrade that reports errors did not take. */
+        const upgrade = async (e, o) => {
+          const r = await e.upgradeMarketplace({ ...o, name });
+          if (r && Array.isArray(r.errors) && r.errors.length) throw new Error('marketplace upgrade failed');
+        };
+        if (await write('plugins', upgrade, { failed: 'Failed to upgrade marketplace' })) {
           post({ type: 'notice', section: 'plugins', text: `${name} marketplace upgraded`, ok: true });
         }
         break;
