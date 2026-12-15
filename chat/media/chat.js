@@ -1264,6 +1264,40 @@
     return { kind, name, label, icon: ATT_ICONS[kind] || 'file', path: kind === 'image' ? '' : p, thumb, dataUrl, webUrl, line: lines ? Number(lines.split('-')[0]) : 0 };
   }
 
+  /* The files your message's words name with an @, which the Claude Code panel draws in them as chips: an @ at the
+     start or after a space, then a quoted path or a word that does not end in punctuation and looks like a path (it
+     has a /, a . or a ~), not a scoped package (@types/node). [{ start, end, path, line }]: where the mention is in
+     the words, the path it names without its #L3-5, and the first of those lines. */
+  const MENTION_AT = /(^|\s)(@"[^"\n]+"|@\S*[^\s.,;:!?)\]])/g;
+  const NOT_MENTIONED = /^(?:types|babel|eslint|typescript-eslint|angular|vue|nestjs|testing-library|tanstack|radix-ui|reduxjs|emotion|mui|swc)\//;
+  function userMentions(text) {
+    const out = [];
+    for (const m of String(text || '').matchAll(MENTION_AT)) {
+      const token = m[2];
+      const ref = token.startsWith('@"') && token.endsWith('"') ? token.slice(2, -1) : token.slice(1);
+      if (!/[/.~]/.test(ref) || NOT_MENTIONED.test(ref) || ref.endsWith(' (agent)') || /^(?:terminal|browser):/.test(ref)) continue;
+      const lines = /#L?(\d{1,7})(?:-\d{1,7})?$/.exec(ref);
+      const start = m.index + m[1].length;
+      out.push({ start, end: start + token.length, path: lines ? ref.slice(0, lines.index) : ref, line: lines ? Number(lines[1]) : 0 });
+    }
+    return out;
+  }
+  /* What went with your message that has a card of its own beside the words `text`, as the Claude Code panel shows it:
+     a file or the lines of one that the words name with an @ is their chip and has no card; what the editor added by
+     itself and the pictures keep theirs. */
+  function cardsBesideWords(list, text) {
+    const all = Array.isArray(list) ? list : [];
+    const said = userMentions(text).map((m) => ({ path: m.path.replace(/\\/g, '/').replace(/\/+$/, ''), line: m.line })).filter((m) => m.path);
+    if (!said.length) return all;
+    return all.filter((a) => {
+      if (!a || (a.kind !== 'file' && a.kind !== 'selection') || a.opened === true) return true;
+      const p = String(a.path || '').replace(/\\/g, '/').replace(/\/+$/, '');
+      const from = a.kind === 'selection' ? Number(a.startLine) || Number((/:(\d+)(?:-\d+)?$/.exec(String(a.name || '')) || [])[1]) || 0 : 0;
+      /* Claude gives a selection that went with a message without its lines: any mention of its file with lines names it. */
+      return !p || !said.some((m) => (p === m.path || p.endsWith(`/${m.path}`)) && (a.kind === 'file' ? !m.line : m.line > 0 && (!from || m.line === from)));
+    });
+  }
+
   /* The zooms of an image's larger view, 1 being the image's own size, as Codex's own page steps them with its - and +
      buttons: ZOOMS, and the scale `fit` that fits the image to the panel when it opens, never above its own size. */
   const ZOOMS = Object.freeze([0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]);
@@ -1604,7 +1638,7 @@
     return { head, text: text === undefined ? null : text };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown };
 }));
 
 (function () {
@@ -1793,6 +1827,13 @@
   let commands = [];
   let selectionLabel = '';
   const images = [];
+  /* The pictures of the messages this page sent, kept in memory only (keepSentPictures): those not drawn yet, and
+     those taken by the messages they went with, for at most SENT_PICTURES_FOR of them. */
+  const SENT_PICTURES_KEPT = 4;
+  const SENT_PICTURES_FOR = 40;
+  const sentPictures = [];
+  const sentPicturesOf = new Map();
+  let entriesDrawn = 0;
   const selections = [];
   let picked = [];
   /* The end of a request's hint: Esc stops the turn, unless agentTower.chat.escapeStops is off. */
@@ -4353,7 +4394,10 @@
         entry.less = foldButton(entry, 'fold-less', 'Show less');
         const fold = el('div', 'fold');
         fold.append(entry.clip, entry.more);
-        box.append(fold, entry.less, entry.att);
+        /* What went with it is above its words, as in the Claude Code panel; Codex's page lays its own out
+           (CM.userAttachments). */
+        if (AGENT === 'Codex') box.append(fold, entry.less, entry.att);
+        else box.append(entry.att, fold, entry.less);
         entry.el.append(box, actions);
         foldOf.set(entry.body, entry);
         foldWatch.observe(entry.body);
@@ -5071,8 +5115,7 @@
         } else {
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
           /* Its words as the user's are drawn, with a long one folded as theirs is (paintFold). */
-          entry.body.replaceChildren(...String(item.text || '').split(/(`[^`\n]+`)/).filter(Boolean)
-            .map((part) => (/^`[^`\n]+`$/.test(part) ? el('code', '', part.slice(1, -1)) : document.createTextNode(part))));
+          entry.body.replaceChildren(...userWords(item.text));
         }
         if (item.sender) paintSender(entry);
         else if (entry.peer) {
@@ -5083,14 +5126,17 @@
           entry.el.classList.remove('peer-sup');
           delete entry.el.dataset.peerColor;
         }
+        /* On a page other than Codex's, a picture you sent from this page is drawn from the page's own copy while the
+           agent gives only its name, and a file the words name with an @ is their chip, not a card. */
+        const atts = CM ? item.attachments || [] : P.cardsBesideWords(withSentPictures(entry, item), item.supervisor ? '' : item.text);
         /* Keyed by what the cards show, so that an image's data: URL is not turned into a string on each redraw. */
-        const attKey = (item.attachments || []).map((a) => `${a.kind}\n${a.name}\n${a.path || ''}\n${a.url ? `${a.url.length}:${a.url.slice(-64)}` : ''}`).join('\n\n');
+        const attKey = atts.map((a) => `${a.kind}\n${a.name}\n${a.path || ''}\n${a.url ? `${a.url.length}:${a.url.slice(-64)}` : ''}`).join('\n\n');
         if (entry.attKey !== attKey) {
           entry.attKey = attKey;
-          if (CM) CM.userAttachments(entry, item.attachments || [], attachmentEl);
-          else entry.att.replaceChildren(...(item.attachments || []).map(attachmentEl));
+          if (CM) CM.userAttachments(entry, atts, attachmentEl);
+          else entry.att.replaceChildren(...atts.map(attachmentEl));
         }
-        entry.att.hidden = !(item.attachments && item.attachments.length);
+        entry.att.hidden = !atts.length;
         paintWakeup(entry, item);
         paintReview(entry, item);
         paintSentGoal(entry, item);
@@ -5891,15 +5937,82 @@
       drawImage(img, src);
     }
   }
+  /* Your words as your message draws them: `code` in backquotes as code, and on a page other than Codex's each file
+     they name with an @ as the Claude Code panel's chip (P.userMentions), which opens the file. */
+  function userWords(text) {
+    const s = String(text || '');
+    const marks = [...s.matchAll(/`[^`\n]+`/g)].map((m) => ({ start: m.index, end: m.index + m[0].length, code: true }));
+    if (AGENT !== 'Codex') {
+      for (const m of P.userMentions(s)) if (!marks.some((c) => c.code && m.start < c.end && c.start < m.end)) marks.push(m);
+      marks.sort((a, b) => a.start - b.start);
+    }
+    const out = [];
+    let at = 0;
+    for (const m of marks) {
+      if (m.start > at) out.push(document.createTextNode(s.slice(at, m.start)));
+      out.push(m.code ? el('code', '', s.slice(m.start + 1, m.end - 1)) : mentionChip(s.slice(m.start, m.end), m));
+      at = m.end;
+    }
+    if (at < s.length) out.push(document.createTextNode(s.slice(at)));
+    return out;
+  }
+  function mentionChip(words, m) {
+    const chip = el('span', 'mention-chip', words);
+    chip.setAttribute('role', 'button');
+    chip.tabIndex = 0;
+    chip.title = `Open ${m.path}`;
+    chip.dataset.path = m.path;
+    if (m.line) chip.dataset.line = String(m.line);
+    return chip;
+  }
+  /* The pictures of your message `item` with the copies this page sent them from (keepSentPictures), for those the
+     agent gives by name alone: a message drawn after one was sent, with as many pictures and beginning with its words,
+     takes that one's, which are kept for the message from then on. */
+  function withSentPictures(entry, item) {
+    const list = item.attachments || [];
+    const pics = list.filter((a) => a && a.kind === 'image');
+    if (!pics.length) return list;
+    let kept = sentPicturesOf.get(item.id);
+    if (kept && kept.text !== item.text) kept = null;
+    if (!kept) {
+      const words = String(item.text || '').trim();
+      const i = sentPictures.findIndex((s) => s.urls.length === pics.length && s.seq < (entry.drawnSeq || 0) && words.startsWith(s.text));
+      if (i < 0) return list;
+      const [sent] = sentPictures.splice(i, 1);
+      /* One the agent gives with its pictures needs no copy. */
+      if (pics.every((a) => a.url || a.path)) return list;
+      kept = { text: item.text, urls: sent.urls };
+      sentPicturesOf.set(item.id, kept);
+      while (sentPicturesOf.size > SENT_PICTURES_FOR) sentPicturesOf.delete(sentPicturesOf.keys().next().value);
+    }
+    let n = 0;
+    return list.map((a) => (a && a.kind === 'image' ? (a.url || a.path ? (n++, a) : { ...a, url: kept.urls[n++] }) : a));
+  }
+  /* The pictures of the message the page sends with `text`, kept in memory until it is drawn (withSentPictures). */
+  function keepSentPictures(text, urls) {
+    sentPictures.push({ text: String(text || '').trim(), urls, seq: entriesDrawn });
+    while (sentPictures.length > SENT_PICTURES_KEPT) sentPictures.shift();
+  }
   /* A card for what went with a message (P.attachmentCard): a picture the agent names by its file shows small and opens
-     large on a click, a file or selection opens in the editor. */
+     large on a click, a file or selection opens in the editor. On a page other than Codex's it is the Claude Code
+     panel's chip: a picture's is its thumbnail and Image, or with nothing to draw it from an image's icon as wide. */
   function attachmentEl(a) {
     /* Claude Code's panel names the file and the selection's lines on the card, not the file's type. */
-    const c = P.attachmentCard(a, { type: AGENT !== 'Claude Code' });
+    const c = P.attachmentCard(a, { type: AGENT === 'Codex' });
     /* A picture sent as a web address is a link to it, as a reply's web image is; the page does not fetch it. */
     const card = c.webUrl ? el('a', `att-card att-${c.kind} image-link`) : el('span', `att-card att-${c.kind}`);
     if (c.webUrl) { card.setAttribute('href', c.webUrl); card.classList.add('opens'); }
     card.title = c.path || c.thumb || c.webUrl || c.name;
+    if (AGENT !== 'Codex' && c.kind === 'image') {
+      card.title = c.thumb || c.webUrl || (/^image(?: \d+)?$/i.test(c.name) ? 'Image' : c.name);
+      c.name = 'Image';
+      if (!c.dataUrl && !c.thumb) {
+        const slot = el('span', 'att-slot');
+        slot.append(icon('file-media'));
+        card.append(slot, el('span', 'att-name', c.name));
+        return card;
+      }
+    }
     if (c.path) { card.dataset.path = c.path; if (c.line) card.dataset.line = String(c.line); card.classList.add('opens'); }
     /* A picture you sent is drawn small whatever agentTower.chat.replyImages says: from its data: URL as it came, or read
        from its file. */
@@ -6085,6 +6198,7 @@
     try {
       if (!entry) {
         entry = create(item);
+        entry.drawnSeq = ++entriesDrawn;
         nodes.set(item.id, entry);
         ordered.push(entry);
         if (item.kind === 'user') userEntries.push(entry);
@@ -9884,10 +9998,13 @@
     const named = C.filesInText(text, picked);
     /* A Codex message goes without the tokens of the selections that go with it as cards, and with its long pastes. */
     if (CM) msg.text = CM.withoutTokens(text, named.filter((f) => f.startLine).map((f) => f.token));
-    const files = [...named.filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name })), ...(CM ? CM.pasteFiles() : [])];
+    /* A Claude Code message names its files as the words do, as the Claude Code panel sends it: the program reads each
+       mention itself, so the file does not go with it again. */
+    const files = [...named.filter((f) => !f.startLine && AGENT !== 'Claude Code').map((f) => ({ path: f.path, name: f.name })), ...(CM ? CM.pasteFiles() : [])];
     const ranges = [...named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine })), ...(CM ? CM.rangeFiles() : [])];
     const auto = autoItem();
     if (images.length) msg.images = images.map((i) => ({ mediaType: i.mediaType, data: i.data, name: i.name }));
+    if (images.length && !CM) keepSentPictures(msg.text, images.map((i) => i.url));
     if (files.length) msg.files = files;
     if (ranges.length) msg.ranges = ranges;
     if (auto) msg.context = { kind: auto.kind, key: auto.key };
@@ -10081,6 +10198,9 @@
       if (relay.dataset.session) api.postMessage({ type: 'openSupervisor', sourceId: relay.dataset.source || '', sessionId: relay.dataset.session, title: relay.dataset.title || '' });
       return;
     }
+    /* A file your words name with an @ opens in the editor, as the Claude Code panel's chip opens it. */
+    const chip = target.closest('.msg.user .mention-chip');
+    if (chip && chip.dataset.path) { api.postMessage({ type: 'openFile', path: chip.dataset.path, line: Number(chip.dataset.line) || 0, col: 0 }); return; }
     const att = target.closest('.att-card');
     if (att) {
       const pic = att.querySelector('img.att-img');
@@ -10264,6 +10384,7 @@
   });
   log.addEventListener('keydown', (e) => {
     if (e.target.matches && e.target.matches('.ask-plan-line > [role="link"]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
+    if (e.target.matches && e.target.matches('.msg.user .mention-chip') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     const toolHead = e.target.closest && e.target.closest('.tool-head');
     if (!toolHead || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();

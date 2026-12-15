@@ -211,7 +211,8 @@ test('what went with a Codex message stands above it: its pictures, then a pill 
   assert.deepEqual([file.className, file.textContent, file.dataset.line], ['att-card att-file cx-pill opens', 'notes.md', undefined]);
   cm.userAttachments(entry, list.slice(1, 2), card);
   assert.deepEqual([entry.el.children.length, entry.att.children.map((c) => c.className)], [3, ['cx-att-pics']], 'drawn again in place');
-  assert.match(PAGE, /if \(CM\) CM\.userAttachments\(entry, item\.attachments \|\| \[\], attachmentEl\);\n\s*else entry\.att\.replaceChildren\(\.\.\.\(item\.attachments \|\| \[\]\)\.map\(attachmentEl\)\);/);
+  assert.match(PAGE, /const atts = CM \? item\.attachments \|\| \[\] : /, 'a Codex message\'s, as they came');
+  assert.match(PAGE, /if \(CM\) CM\.userAttachments\(entry, atts, attachmentEl\);\n\s*else entry\.att\.replaceChildren\(\.\.\.atts\.map\(attachmentEl\)\);/);
   assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user > \.user-att\.cx-att \{\n\s*display: flex;\n\s*flex-direction: column;\n\s*align-items: flex-end;\n\s*gap: 8px;\n\s*margin: 0 0 8px;/);
   assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user \.att-card\.cx-pill \{[^}]*padding: 6px 8px;[^}]*font-size: 12px;[^}]*border-radius: 9999px;/);
 });
@@ -347,7 +348,7 @@ test('a long Codex paste goes as a file of its own, with a card and Show in text
   cm.sent();
   assert.equal(cm.hasPastes(), false, 'gone with the message');
   assert.match(PAGE, /if \(CM && CM\.onPaste\(e\)\) return;/);
-  assert.match(PAGE, /const files = \[\.\.\.named\.filter\(\(f\) => !f\.startLine\)\.map\(\(f\) => \(\{ path: f\.path, name: f\.name \}\)\), \.\.\.\(CM \? CM\.pasteFiles\(\) : \[\]\)\];/);
+  assert.match(PAGE, /const files = \[\.\.\.named\.filter\(\(f\) => !f\.startLine && AGENT !== 'Claude Code'\)\.map\(\(f\) => \(\{ path: f\.path, name: f\.name \}\)\), \.\.\.\(CM \? CM\.pasteFiles\(\) : \[\]\)\];/);
   assert.match(PAGE, /\} else if \(m\.type === 'pastedFile'\) \{\n\s*if \(CM\) CM\.pasteAnswered\(m\);/);
 });
 
