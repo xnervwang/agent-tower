@@ -261,11 +261,11 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.bedrock.profile` | empty | The AWS profile OpenCode uses for Amazon Bedrock, as `AWS_PROFILE` |
 | `agentTower.chat.bedrock.region` | empty | The AWS Region OpenCode uses for Amazon Bedrock, as `AWS_REGION` |
 | `agentTower.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn |
-| `agentTower.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each Claude Code conversation and each OpenCode 2 conversation. Applies only in the Custom [token mode](token-costs.md) |
+| `agentTower.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each Claude Code and Codex conversation and each OpenCode 2 conversation. Applies only in the Custom [token mode](token-costs.md) |
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | How many messages you must have sent before a conversation without a work plan is offered one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |
 | `agentTower.chat.workPlanQuietWhenReplyMatches` | empty | A regular expression (Python syntax): when the latest reply matches it, the work plan's reminders around a compaction stay silent |
-| `agentTower.chat.conversationBrief` | `true` | Has the model of a Claude Code or OpenCode conversation keep its [brief](conversations-panel.md#see-where-a-conversation-stands). Applies only in the Custom token mode |
+| `agentTower.chat.conversationBrief` | `true` | Has the model of a Claude Code, Codex or OpenCode conversation keep its [brief](conversations-panel.md#see-where-a-conversation-stands). Applies only in the Custom token mode |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | Tells OpenCode's model your time zone when it differs from that of the machine OpenCode runs on. Applies only in the Custom token mode |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | Tells Claude Code your time zone when it differs from that of the machine Claude Code runs on. Applies only in the Custom token mode |
 

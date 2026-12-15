@@ -1717,7 +1717,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Keep a work plan in each Claude Code conversation, and in each conversation on OpenCode 2: the plan goes with every message, and the model gets the means to change it. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "Keep a work plan in each Claude Code and Codex conversation, and in each conversation on OpenCode 2: the plan goes with every message, and the model gets the means to change it. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.planBar": {
           "type": "boolean",
@@ -1971,25 +1971,25 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Have the model keep a short summary and status of each Claude Code conversation, and of each conversation on OpenCode 2, in its plan, shown by Agent Tower when the conversation is clicked. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "Have the model keep a short summary and status of each Claude Code and Codex conversation, and of each conversation on OpenCode 2, in its plan, shown by Agent Tower when the conversation is clicked. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.tellOpenCodeYourTimeZone": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Tell the model your time zone when it differs from that of the machine OpenCode runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "Agent Tower tells the model your time zone when it differs from the zone on the machine running OpenCode, as it can over Remote-SSH. It sends the note (about 90 tokens) with your first message, after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.tellClaudeYourTimeZone": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Tell Claude Code your time zone when it differs from that of the machine Claude Code runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "Agent Tower tells Claude the time and time zone where you read the chat page so Claude gives you times in your zone. Takes effect from your next message, without a reload. It skips the note when your zone matches the zone on the machine running Claude Code, as it usually does when VS Code and Claude Code run on the same machine. Agent Tower sends the note (about 90 tokens) when a conversation starts, after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.tellCodexYourTimeZone": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Tell Codex your time zone when it differs from that of the machine Codex runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "While this setting is on, Agent Tower's Codex chat page sends Codex the time zone where you read the chat with each message, as Codex's own page does. Once a page has sent your zone in a conversation, Agent Tower skips the extra note. In `codex exec`, the terminal client, and sub-agents, no page sends your zone, so Agent Tower tells Codex your zone when it differs from the zone on the machine running Codex, so you get times in your zone. The note takes about 90 tokens and repeats after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
         }
       }
     },
