@@ -6226,7 +6226,8 @@
     const named = e.kind === 'run' && !!e.title;
     const title = cutTo(named ? e.title : C.commandTitle(cmd), CMD_SHOWN) || '(command line not read)';
     const row = e.kind === 'command' ? rowOf(e) : '';
-    const notes = [cutTo(cmd, CMD_HOVER)];
+    /* A background command the engine names by its description (Claude Code's) has its command line on its hover. */
+    const notes = [cutTo(e.kind === 'command' && e.commandLine ? String(e.commandLine) : cmd, CMD_HOVER)];
     if (e.kind === 'run') notes.push(e.sessionId ? `Session ${e.sessionId}. Once the run is over, open it from the Conversations list.` : 'Its session is not known yet.');
     if (row) notes.push('Click to show it in the conversation.');
     /* A Claude Code conversation's background task is named by its kind, as the Claude Code panel names it. */

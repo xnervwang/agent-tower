@@ -32,6 +32,8 @@ const MAX_ENDED = 20;
 /* How many subagents that ended a conversation remembers, so that a late step of one does not start it again. */
 const MAX_OVER = 200;
 const MAX_TEXT = 4000;
+/* The most of a background command's command line kept, as the engine gives it. */
+const MAX_COMMAND = 2000;
 /* The message a Codex wake-up sends (src/engines/codex/wakeup.js): its timer's, not the user's. */
 const WAKEUP_HEAD = '[Wake-up set in this conversation:';
 
@@ -110,14 +112,17 @@ const failureOf = (err) => {
 };
 
 /* What the agent map shows of a background event of `kind` beyond its title and pid: a detached command's command line
-   and the worker that left it, a worker's command line, session and state, a claude --bg session's state, what it is
+   and the worker that left it, a worker's command line, session and state, a background command's command line when
+   the engine gives it (Claude Code's, whose title is the call's description), a claude --bg session's state, what it is
    doing or waits for, its tokens, task, result and cost, or `costPending` while the engine still waits for the cost. */
 function detailsOf(kind, ev) {
   if (kind === 'detached') return { command: text(ev.command), ...(text(ev.byWorker, 200) ? { byWorker: text(ev.byWorker, 200) } : {}) };
   if (kind === 'worker') return { command: text(ev.command), sessionId: text(ev.sessionId, 200), state: text(ev.state, 40) };
   /* A background task other than a shell command (Claude Code's Monitor or workflow) keeps its kind, which the agent
      map names. */
-  if (kind === 'command') return text(ev.kind, 40) && !SHELL_KINDS.has(ev.kind) ? { taskKind: text(ev.kind, 40) } : {};
+  if (kind === 'command') {
+    return { ...(text(ev.kind, 40) && !SHELL_KINDS.has(ev.kind) ? { taskKind: text(ev.kind, 40) } : {}), ...(text(ev.command, MAX_COMMAND) ? { command: text(ev.command, MAX_COMMAND) } : {}) };
+  }
   if (kind !== 'session') return {};
   const out = { state: text(ev.state, 40) };
   for (const k of ['detail', 'needs']) if (text(ev[k])) out[k] = text(ev[k]);
