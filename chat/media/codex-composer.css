@@ -390,6 +390,196 @@
   opacity: 0.4;
   cursor: default;
 }
+/* The home page's parts that come with this style (chat/src/host/chat-sidebar.js embeds it there), named by the home
+   page alone: Codex's Turn on Full Access? dialog in this dialog's box (codex-home.js askFullAccess) — the warning before
+   its title, its words in the description colour, a Cyber model's line in red, the three capabilities in a faint
+   rounded panel, each a 24px icon with its title at 14px over its line at 12px, and Cancel and Confirm, Confirm red with
+   the warning; the toolbar's Goal and Plan pills; and the hovers Codex centres over its footer's buttons, with its keys. */
+.cx-fa {
+  width: min(480px, 92vw);
+}
+.cx-fa-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cx-fa-mark,
+.cx-fa-ok-mark {
+  display: inline-flex;
+  flex: none;
+}
+.cx-fa-text,
+.cx-fa-danger {
+  margin: 0 0 12px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+  line-height: 21px;
+}
+.cx-fa-danger {
+  color: var(--vscode-errorForeground);
+  font-weight: 600;
+}
+.cx-fa-caps {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+}
+.cx-fa-cap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+}
+.cx-fa-cap:first-child {
+  padding-top: 0;
+}
+.cx-fa-cap:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.cx-fa-cap-ico {
+  display: inline-flex;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.cx-fa-cap-words {
+  min-width: 0;
+}
+.cx-fa-cap-title {
+  color: var(--vscode-foreground);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.cx-fa-cap-desc {
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 18px;
+}
+.cx-fa-learn {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.cx-fa-learn:hover {
+  text-decoration: underline;
+}
+.cx-fa-foot {
+  gap: 8px;
+}
+.cx-fa-cancel,
+.cx-fa-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cx-fa-cancel {
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+  background: var(--vscode-button-secondaryBackground, transparent);
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+}
+.cx-fa-confirm {
+  border: 1px solid transparent;
+  background: var(--vscode-errorForeground);
+  color: var(--vscode-button-foreground);
+}
+.cx-fa-confirm:hover {
+  filter: brightness(1.1);
+}
+/* Goal and plan mode as pills of the home toolbar: the icon and the words, 8px each side, the words cut at Codex's
+   widths (Goal's 112px, Plan's 64px); the icon alone, 28px, where the approval mode shows only its icon too. */
+#homeGoal.home-pill,
+#homePlan.home-pill {
+  width: auto;
+  padding: 0 8px;
+  gap: 4px;
+}
+#homePlan[hidden] {
+  display: none;
+}
+.home-pill .home-pill-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 112px;
+}
+#homePlan .home-pill-words {
+  max-width: 64px;
+}
+@media (max-width: 472px) {
+  #homeGoal.home-pill,
+  #homePlan.home-pill {
+    width: 28px;
+    padding: 0;
+  }
+  .home-pill .home-pill-words {
+    display: none;
+  }
+}
+/* The hovers Codex centres over its footer's buttons: their lines centred, one with a key laid out in a row. */
+.home-tip.home-tip-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  line-height: 1.25;
+}
+.home-tip-center .home-tip-sub {
+  color: inherit;
+}
+.home-tip-main.home-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.home-tip-sub.home-tip-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Codex's keyboard badge: in a hover's line of its own words (the @ of "+"), and drawn as a key (/ide). */
+.home-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 16px;
+  border: 0;
+  box-shadow: none;
+  font-family: var(--vscode-font-family);
+}
+.home-kbd-tooltip {
+  height: 18px;
+  margin-inline-end: -7px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
+  font-size: 12px;
+  line-height: 18px;
+}
+.home-kbd-button {
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 11px;
+  line-height: 16px;
+}
 /* ---- Share feedback dialog: end ---- */
 
 /* A retiring model's banner over the message box, as Codex's composer draws it: what is retiring, what the
@@ -756,16 +946,32 @@ body.focus-view .cx-worked {
   max-height: 40vh;
   overflow-y: auto;
 }
+/* Each group's heading at the weight of Codex's, in its colour: Applied cleanly the text's, Skipped the muted one,
+   Conflicts red. */
 .cx-undo-heading {
   font-size: 0.95em;
+  font-weight: 500;
   color: var(--muted);
+}
+.cx-undo-heading.cx-undo-applied {
+  color: var(--vscode-foreground);
+}
+.cx-undo-heading.cx-undo-skipped {
+  color: var(--muted);
+}
+.cx-undo-heading.cx-undo-conflicts {
+  color: var(--vscode-errorForeground);
 }
 .cx-undo-paths {
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
 }
+/* A file's button: its name, cut short where it is long, and the link mark the pointer or the keys' focus shows. */
 .cx-undo-path {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   width: 100%;
   padding: 2px 4px;
   border: none;
@@ -774,13 +980,25 @@ body.focus-view .cx-worked {
   color: var(--vscode-foreground);
   font: inherit;
   text-align: start;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
 }
 .cx-undo-path:hover {
   background: var(--vscode-list-hoverBackground);
+}
+.cx-undo-path-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cx-undo-path .codicon-link-external {
+  display: none;
+  flex: none;
+  font-size: 12px;
+}
+.cx-undo-path:hover .codicon-link-external,
+.cx-undo-path:focus-visible .codicon-link-external {
+  display: inline-block;
 }
 .cx-undo-dialog .cx-dialog-foot button.cx-undo-close {
   width: 100%;

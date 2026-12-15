@@ -7,10 +7,13 @@
  * The Undo on the card of a Codex turn's edits, as Codex's own panel has it (chat/src/host/codex-undo.js does it):
  * once the turn has ended, the card's head has Undo before View changes. Pressing it takes back the files that turn
  * changed at once, with no question, says "Changes reverted" in a toast at the top of the page and turns into Reapply,
- * which applies them again and says "Changes reapplied". The button is greyed while the host has not said it can be pressed (rewindCheck: the folder is
- * not in a git repository, a file lies outside it, the changes are too large) and while one press is under way, with a
- * spinner in place of its icon. A refusal is shown as the panel's dialog: its title, the line under it, the files in
- * each group (each opens the file) and Close; any other failure as the panel's red toast "Failed to revert changes".
+ * which can be pressed at once, applies them again and says "Changes reapplied". The button is greyed while the host
+ * has not said it can be pressed (rewindCheck: the folder is not in a git repository, a file lies outside it, the
+ * changes are too large; asked again once a turn ends while the answer was that a turn runs) and while one press is
+ * under way, with a spinner in place of its icon. A refusal is shown as the panel's dialog: its title, the line under
+ * it, the files in each group (its heading in the group's colour, each file opening it, its link mark on hover) and
+ * Close; any other failure as the panel's red toast "Failed to revert changes", whose time is held while the pointer
+ * is on it. Toasts stay TOAST_MS.
  *
  * Logic and drawing for chat/media/codex-composer.js, which makes it with its own deps (api, el, icon) and
  * passes the card entries of chat.js's createChanges on; the tests require the logic. Loaded as window.CodexUndo before
@@ -26,8 +29,11 @@
     undo: 'Undo', reapply: 'Reapply', close: 'Close',
     done: Object.freeze({ undo: 'Changes reverted', reapply: 'Changes reapplied' }),
   });
-  /* How long a toast stays, as Codex's panel keeps one. */
-  const TOAST_MS = 4000;
+  /* How long a toast stays, as Codex's panel keeps one: the green one for that time, the red one for that time of the
+     pointer off it. */
+  const TOAST_MS = 5000;
+  /* The groups of a refusal's files, as the host names them, each drawn in its colour. */
+  const KINDS = Object.freeze(['applied', 'skipped', 'conflicts']);
   /* Why a button is greyed, for its tooltip. */
   const WHY = Object.freeze({
     notGitRepo: 'Undo requires a Git repository', outsideRepo: 'Some of the files this turn changed are outside the Git repository',
@@ -50,15 +56,18 @@
     const title = m && typeof m.title === 'string' ? m.title.trim() : '';
     if (!title) return null;
     const lists = (m && Array.isArray(m.lists) ? m.lists : []).filter((l) => l && typeof l.heading === 'string' && Array.isArray(l.paths))
-      .map((l) => ({ heading: l.heading, paths: l.paths.filter((p) => p && typeof p.path === 'string' && p.path).slice(0, 200) }));
+      .map((l) => ({ kind: KINDS.includes(l.kind) ? l.kind : '', heading: l.heading, paths: l.paths.filter((p) => p && typeof p.path === 'string' && p.path).slice(0, 200) }));
     return { title, detail: typeof m.detail === 'string' ? m.detail : '', lists };
   }
 
   function create(deps) {
     const { api, el, icon } = deps;
     const timer = deps.setTimeout || ((fn, ms) => setTimeout(fn, ms));
+    const untimer = deps.clearTimeout || ((h) => clearTimeout(h));
+    const now = deps.now || (() => Date.now());
     /* A toast at the top of the page, as Codex's panel shows one: a green tick for what was done, a red mark for what
-       failed, and its close button; one at a time. */
+       failed, and its close button; one at a time. The red one's time is held while the pointer is on it and goes on
+       from there once it leaves, as Codex's panel keeps an error's; the green one goes after its time all the same. */
     let shown = null;
     function note(text, failed) {
       if (shown) shown.remove();
@@ -75,7 +84,13 @@
       t.append(mark, el('span', 'cx-undo-toast-text', text), x);
       document.body.append(t);
       shown = t;
-      timer(() => { t.remove(); if (shown === t) shown = null; }, TOAST_MS);
+      const gone = () => { t.remove(); if (shown === t) shown = null; };
+      let left = TOAST_MS;
+      let from = now();
+      let handle = timer(gone, left);
+      if (!failed) return;
+      t.addEventListener('mouseenter', () => { if (shown !== t || handle === null) return; untimer(handle); handle = null; left = Math.max(0, left - (now() - from)); });
+      t.addEventListener('mouseleave', () => { if (shown !== t || handle !== null) return; from = now(); handle = timer(gone, left); });
     }
     let on = false;
     /* By turn: { action, check, pending, asked }. */
@@ -116,6 +131,12 @@
        there. */
     const paintTurn = (turn) => { for (const e of cards) if (e.undoTurn === turn) paint(e); };
     const paintAll = () => { for (const e of cards) paint(e); };
+    /* A turn has ended: the cards the host said could not be undone while a turn ran are asked about again. */
+    function afterTurn() {
+      let any = false;
+      for (const s of states.values()) if (s.check && !s.check.ok && s.check.why === 'running') { s.check = null; s.asked = ''; any = true; }
+      if (any) paintAll();
+    }
 
     let dialog = null;
     function closeDialog() { if (dialog) dialog.remove(); dialog = null; }
@@ -142,11 +163,13 @@
         const groups = el('div', 'cx-undo-groups');
         for (const l of d.lists) {
           const g = el('div', 'cx-undo-group');
-          g.append(el('div', 'cx-undo-heading', l.heading));
+          g.append(el('div', `cx-undo-heading${l.kind ? ` cx-undo-${l.kind}` : ''}`, l.heading));
           const ul = el('ul', 'cx-undo-paths');
           for (const p of l.paths) {
             const li = el('li');
-            const open = el('button', 'cx-undo-path', p.label || p.path);
+            /* The file's name, then the link mark the pointer or the keys' focus on it shows, as Codex's rows. */
+            const open = el('button', 'cx-undo-path');
+            open.append(el('span', 'cx-undo-path-name', p.label || p.path), icon('link-external'));
             open.type = 'button';
             open.title = p.path;
             open.addEventListener('click', () => api.postMessage({ type: 'openFile', path: p.path, line: 0, col: 0 }));
@@ -200,9 +223,19 @@
         if (entry.undoTurn && isEnded) ended.add(entry.undoTurn);
         paint(entry);
       },
-      ended(turn) { if (typeof turn === 'string' && turn) { ended.add(turn); paintTurn(turn); } },
+      ended(turn) {
+        if (typeof turn !== 'string' || !turn) return;
+        const fresh = !ended.has(turn);
+        ended.add(turn);
+        paintTurn(turn);
+        if (fresh) afterTurn();
+      },
       /* The turns that have ended, as chat.js keeps them: the cards of those it had not heard of are painted. */
-      turns(all) { for (const t of all || []) if (typeof t === 'string' && t && !ended.has(t)) { ended.add(t); paintTurn(t); } },
+      turns(all) {
+        let fresh = false;
+        for (const t of all || []) if (typeof t === 'string' && t && !ended.has(t)) { ended.add(t); paintTurn(t); fresh = true; }
+        if (fresh) afterTurn();
+      },
       onMessage(m) {
         if (!m) return false;
         if (m.type === 'codexUndoOn') { on = m.on === true; paintAll(); return true; }
@@ -219,9 +252,10 @@
           s.pending = false;
           const action = m.action === 'reapply' ? 'reapply' : 'undo';
           if (m.ok === true) {
+            /* The other way can be pressed at once, as on Codex's card, which waits on no check for it. */
             s.action = action === 'undo' ? 'reapply' : 'undo';
-            s.check = null;
-            s.asked = '';
+            s.check = { action: s.action, ok: true, why: '' };
+            s.asked = s.action;
             note(WORDS.done[action]);
           } else {
             const d = dialogOf(m);
@@ -237,5 +271,5 @@
     };
   }
 
-  return { WORDS, WHY, buttonOf, dialogOf, create };
+  return { WORDS, WHY, TOAST_MS, KINDS, buttonOf, dialogOf, create };
 }));
