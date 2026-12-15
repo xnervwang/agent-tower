@@ -40,4 +40,11 @@ module.exports = async ({ eq, root }) => {
     const zone = rowOf(costs, '| Time-zone note | Your time zone');
     eq(/Codex/.test(zone) && /page/.test(zone), true, 'the time-zone row says that in Codex the note waits for no page to have sent the zone');
   }
+
+  {
+    const costs = doc('token-costs.md');
+    const when = (/^## When a change applies$([\s\S]*?)(?=^## )/m.exec(costs) || [])[1] || '';
+    eq(/Interface features/.test(when) && /until Codex starts a new conversation/.test(when), true,
+      'leaving Interface features reaches open Codex conversations only once Codex starts a new one');
+  }
 };

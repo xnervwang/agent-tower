@@ -116,6 +116,8 @@ In a running conversation, the plan rows, reminders, time-zone note, conversatio
 
 In Claude Code and Codex, the change loads or unloads the work plan plugin and its tool definitions only in conversations you start after you switch modes.
 
+Interface features turns everything off, and Codex stops loading the work plan plugin. If you switch from Interface features to another mode, open Codex conversations get no text from the plugin's hooks until Codex starts a new conversation; the hooks then add text again from the next message in each open conversation.
+
 ## Settings
 
 | Setting | Default | What it does |
