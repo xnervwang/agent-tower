@@ -678,7 +678,7 @@ function createEngine(ctx = {}) {
     }
     const done = rewind.doneOf(answer);
     if (!done.ok) throw new EngineError('rewindFailed', rewind.failedText(done.error));
-    log(`the files of ${id} were put back as they were before ${before}; ${done.skippedLinks} skipped`);
+    log(`the files of ${id} were put back as they were before ${before}; ${done.skippedLinks} skipped, ${done.skippedForFailedBackup} not restored because their backup failed`);
     try { c.emitOwn(rewind.noticeOf(done.skippedLinks, Date.now())); } catch (_) { /* the page reads the files again */ }
     return { skippedLinks: done.skippedLinks };
   };
@@ -1059,7 +1059,9 @@ function createEngine(ctx = {}) {
     /*
      * A copy of `id` made from before its typed message `messageId` (Claude Code's Fork session from here): the copy has
      * the history before that message, with its checkpoints, and goes on from there in a conversation of its own
-     * (copyOf); the original is not touched. From before the first message it is a new conversation.
+     * (copyOf); the original is not touched. From before the first message it is a new conversation. It is made while
+     * a turn runs too, as the panel makes it then: the copy ends before the message, and the turn goes on in the
+     * original.
      * With `code` (Fork session and rewind code) the files are first put back as they were before the message, as the
      * panel does it, and the copy is made only once that worked; the copy's `codeRewind` then holds { skippedLinks,
      * text }, the panel's line on it, which it shows as a warning when files were skipped.
@@ -1089,10 +1091,14 @@ function createEngine(ctx = {}) {
      *                    goes on from the record before the message (conversation.js rewindTo), for a page that names no
      *                    mode
      * Staging changes nothing on disk. For 'code' and 'both' it asks the program for a dry run and resolves
-     * { messageId, tracked, files, insertions, deletions, modes, forks?, error? }: `tracked` whether the program has a
-     * checkpoint for the message, `files` what the rewind changes (rewind.js filesOf), `insertions` and `deletions` the
-     * lines it adds and removes in all, `modes` the modes commit can then take (the code only where files differ from
-     * the checkpoint), `error` the program's reason when it has none. For 'conversation' and none it resolves
+     * { messageId, tracked, files, insertions, deletions, modes, forks?, error?, skippedForFailedBackup? }: `tracked`
+     * whether the program has a checkpoint for the message, `files` what the rewind changes (rewind.js filesOf),
+     * `insertions` and `deletions` the lines it adds and removes in all, `modes` the modes commit can then take (the code
+     * only where files differ from the checkpoint), `error` the program's reason when it has none,
+     * `skippedForFailedBackup` (only when above 0) the number of files the rewind will not restore or delete because
+     * their backup failed, which Claude Code's panel says in its box. A stage, and a commit that puts the files back,
+     * go on while a turn runs, as the panel rewinds the code then too; a commit without a mode is refused then
+     * (conversation.js rewindTo). For 'conversation' and none it resolves
      * { messageId, tracked: false, files: [], conversationOnly: true }. `forks` is true for 'both' and 'conversation',
      * whose commit makes the copy, as Claude Code's panel says. A copy is a new conversation when the message is
      * the first; without a mode the first message is refused. rewindCommit(id, { mode }) carries out the staged rewind,
@@ -1121,7 +1127,8 @@ function createEngine(ctx = {}) {
       const modes = rewind.modesOf(check);
       staged.set(id, { ...place, mode: asked, modes, check });
       return { messageId: place.before, tracked: check.canRewind, files: shown.files, insertions: shown.insertions, deletions: shown.deletions, modes,
-        ...(asked === 'both' ? { forks: true } : {}), ...(check.error ? { error: check.error } : {}) };
+        ...(asked === 'both' ? { forks: true } : {}), ...(check.error ? { error: check.error } : {}),
+        ...(check.skippedForFailedBackup ? { skippedForFailedBackup: check.skippedForFailedBackup } : {}) };
     },
     rewindCommit: async (id, o = {}) => {
       const s = staged.get(id);
