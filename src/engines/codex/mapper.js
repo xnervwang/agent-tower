@@ -587,8 +587,9 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   const summarized = new Set();
   const rawStreamed = new Set();
   const called = new Set();
-  /* The phase of each agent message streaming, as its started item said. */
+  /* The phase of each agent message streaming, as its started item said, and when Codex began it, which times its text. */
   const phases = new Map();
+  const began = new Map();
   /* Hook prompts already given, by item id: Codex reports one as started and again as completed. */
   const hooked = new Set();
   /* The messages of the user's this mapper gave, by item id. */
@@ -628,8 +629,9 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       /* A message of questions for the user whose text only lists them is their row alone. */
       case 'agentMessage':
         if (item.phase) phases.set(id, String(item.phase));
-        if (phase === 'completed' && !streamed.has(id) && item.text && !native.textListsQuestions(item)) emit({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase) });
-        if (phase === 'completed') { streamed.delete(id); phases.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
+        if (phase === 'started' && !began.has(id)) began.set(id, at);
+        if (phase === 'completed' && !streamed.has(id) && item.text && !native.textListsQuestions(item)) emit({ type: 'text', delta: String(item.text), at: began.get(id) || at, ...phaseOf(item.phase) });
+        if (phase === 'completed') { streamed.delete(id); phases.delete(id); began.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
         return;
       case 'reasoning': {
         if (phase !== 'completed') return;
@@ -724,6 +726,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         turnId = '';
         streamed.clear();
         phases.clear();
+        began.clear();
         called.clear();
         hooked.clear();
         usersGiven.clear();
@@ -734,7 +737,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       case 'item/completed': noteRunning(p.turnId); onItem(p.item, 'completed', ms(p.completedAtMs) || at, p.turnId); return true;
       case 'item/agentMessage/delta':
         if (p.itemId) streamed.add(String(p.itemId));
-        if (p.delta) emit({ type: 'text', delta: String(p.delta), ...phaseOf(phases.get(String(p.itemId || ''))) });
+        if (p.delta) emit({ type: 'text', delta: String(p.delta), at: began.get(String(p.itemId || '')) || at, ...phaseOf(phases.get(String(p.itemId || ''))) });
         return true;
       /* The summary is the reasoning the page shows; the model's own text streams as it only while there is no summary,
          and otherwise comes with the finished item as a row of its own. */
@@ -786,11 +789,11 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
 }
 
 /*
- * Builds the AgentEvents that replay a stored thread (thread/read or thread/resume with its turns). Codex records times
- * for an item only in newer builds; an item without one gets `at: 0`, which the page shows without a time or a
- * duration. A user message without a time of its own takes the turn's start. The model's messages of a turn without
- * times of their own take the times the rollout wrote them at, in order, when the rollout has as many of them for the
- * turn: otherwise none could be told from another.
+ * Builds the AgentEvents that replay a stored thread (thread/read or thread/resume with its turns). Codex's stored items
+ * carry no times (only its live item notifications do), so an item gets `at: 0`, which the page shows without a time
+ * or a duration, unless it brings one. A user message without a time of its own takes the turn's start. The model's
+ * messages of a turn without times of their own take the times the rollout wrote them at, in order, when the rollout
+ * has as many of them for the turn: otherwise none could be told from another.
  *
  * The thread's rollout (`path`) gives each turn's model and effort, named on its turnStart, and the token count of its
  * last model call, given as a usage event before its turnEnd: the line under a replayed reply then shows the context

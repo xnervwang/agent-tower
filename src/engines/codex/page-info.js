@@ -67,7 +67,7 @@
  * Codex's thread/read gives a turn's items but not the model, effort or token count it ran with; its rollout has them:
  * a turn_context row with the turn's id, model and effort, then a token_count row after each model call, which belongs
  * to the turn begun last. turnFiguresOf() reads them for a replay, with the time each of the model's messages (an
- * assistant response_item) was written in the turn begun last before it: an older Codex keeps no time on an item. Only
+ * assistant response_item) was written in the turn begun last before it: Codex keeps no time on a stored item. Only
  * a rollout Codex has not compressed is read, up to MAX_BYTES, and only the lines that name one of those rows are parsed.
  */
 const fs = require('fs');
