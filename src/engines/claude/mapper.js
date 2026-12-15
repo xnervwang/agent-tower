@@ -40,6 +40,10 @@
  * `unsolicited: true` and, where it says what began it, the `origin` a replayed transcript gives (history.js):
  *   - another conversation's message (peer) and a subagent's report handed back (subagent-report) come as a replayed
  *     user message marked isSynthetic with an `origin`; it begins the turn, as the userMessage syntheticMessage() makes;
+ *   - what a subagent tells the conversation while it runs (subagent-message, its SendMessage to the main conversation)
+ *     comes the same way; such a message, or another conversation's, that the program takes up while a turn runs is
+ *     replayed where the model reads it, after the tool results it came with, and goes into that turn, at the time it
+ *     came; a replay seen before (its uuid) is not given again;
  *   - a scheduled prompt that fires (scheduled) comes as a command_lifecycle message with a wakeup_source and no text:
  *     its prompt is the one the CronCreate or ScheduleWakeup call that set it gave, found by what fired;
  *   - a background task that ended (task-notification) comes as a task_notification system message, and the program
@@ -309,17 +313,32 @@ function compactSummaryOf(msg) {
 
 /*
  * What a user record that nobody typed is, by what the program wrote on it: 'task-notification' (a background task
- * ended), 'subagent-report' (a subagent handed back its report, a peer message from a task of this conversation),
- * 'peer' (another conversation's message, sent with SendMessage), 'scheduled' (a scheduled prompt fired); '' for any
- * other record.
+ * ended), 'subagent-message' (a subagent of this conversation told it something while it runs: a peer message from a
+ * task that is not a hand-back), 'subagent-report' (a subagent handed back its report, a peer message from a task of
+ * this conversation), 'peer' (another conversation's message, sent with SendMessage), 'scheduled' (a scheduled prompt
+ * fired); '' for any other record.
  */
 function syntheticOrigin(rec) {
   if (!rec || typeof rec !== 'object') return '';
   const o = rec.origin && typeof rec.origin === 'object' ? rec.origin : {};
   if (o.kind === 'task-notification' || rec.turnOrigin === 'task_notification') return 'task-notification';
+  if (o.kind === 'peer' && o.senderTaskId && !o.handback) return 'subagent-message';
   if (o.kind === 'peer' || rec.turnOrigin === 'peer') return o.handback || o.senderTaskId ? 'subagent-report' : 'peer';
   if (rec.turnOrigin === 'scheduled' || rec.wakeupSource || rec.scheduledFireId || rec.scheduledTaskId) return 'scheduled';
   return '';
+}
+
+/*
+ * A queued_command attachment, the record of a message the program took up while a turn ran, as the user record of
+ * that message, as Claude Code's panel shows it: the message's own uuid (source_uuid), which its replay carries while
+ * the conversation runs, the time it came, its prompt as the text and its origin. null for any other record.
+ */
+function queuedUserOf(rec) {
+  const a = rec && rec.type === 'attachment' && rec.attachment && typeof rec.attachment === 'object' ? rec.attachment : null;
+  if (!a || a.type !== 'queued_command' || (typeof a.prompt !== 'string' && !Array.isArray(a.prompt))) return null;
+  const uuid = typeof a.source_uuid === 'string' && a.source_uuid ? a.source_uuid : rec.uuid;
+  return { type: 'user', uuid, timestamp: a.timestamp || rec.timestamp, isSidechain: rec.isSidechain === true, isMeta: a.isMeta === true,
+    origin: a.origin, message: { role: 'user', content: a.prompt }, queued: true };
 }
 
 /* The Claude Code folder of the program's environment. */
@@ -345,17 +364,23 @@ function peerSession(origin, dir) {
  * `synthetic: true` with the `origin`. A peer message carries `from`, the sender's name, and `fromSession`, its session
  * id when Claude Code's folder `dir` still says it (peerSession()); a subagent's report has the report as its text and
  * the subagent's title as `from` (`title(taskId)`, else the program's name for it); a scheduled prompt carries
- * `wakeup`, what set it.
+ * `wakeup`, what set it. A subagent's message has its title as `from` too; it and a report carry `agentId`, the id of
+ * the call that started the subagent (the report names it, else `callOf(taskId)`), the `childId` of its `subagent`
+ * events, where it is known.
  */
-function syntheticMessage(rec, kind, at, { title = () => '', dir = '' } = {}) {
+function syntheticMessage(rec, kind, at, { title = () => '', dir = '', callOf = () => '' } = {}) {
   const o = rec.origin && typeof rec.origin === 'object' ? rec.origin : {};
   const report = kind === 'subagent-report' && typeof o.handbackReportText === 'string' && o.handbackReportText.trim() ? o.handbackReportText : '';
   const ev = { type: 'userMessage', text: report || userText(rec.message ? rec.message.content : undefined), at, synthetic: true, origin: kind };
   if (typeof rec.uuid === 'string' && rec.uuid) ev.messageId = rec.uuid;
   if (kind === 'scheduled') ev.wakeup = String(rec.wakeupSource || (rec.scheduledTaskId || rec.scheduledFireId ? 'cron' : ''));
   const name = typeof o.name === 'string' ? o.name : '';
-  const from = kind === 'subagent-report' ? String(title(String(o.senderTaskId || o.from || '')) || name) : kind === 'peer' ? name : '';
+  const from = kind === 'subagent-report' || kind === 'subagent-message' ? String(title(String(o.senderTaskId || o.from || '')) || name) : kind === 'peer' ? name : '';
   if (from) ev.from = from;
+  if (kind === 'subagent-report' || kind === 'subagent-message') {
+    const call = typeof o.handbackToolUseId === 'string' && o.handbackToolUseId ? o.handbackToolUseId : String(callOf(String(o.senderTaskId || o.from || '')) || '');
+    if (call) ev.agentId = call;
+  }
   if (kind === 'peer') { const s = peerSession(o, dir); if (s) ev.fromSession = s; }
   return ev;
 }
@@ -551,6 +576,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   let notices = [];
   /* Tasks by id, from task_started: { title, type }, for the notice of their end and the report of a subagent. */
   const tasks = new Map();
+  /* The call that started each task, by the task's id (a subagent's id is its task's), for what a subagent says. */
+  const taskCalls = new Map();
+  /* The uuids of the replayed messages nobody typed that were given, so that one replayed twice is given once. */
+  const heard = new Set();
   /* The prompts the conversation scheduled, latest last: { kind 'cron' | 'wake', prompt, label }. */
   const prompts = [];
   /* The compaction that ended last, until the message after its compact_boundary has come: that message carries its
@@ -758,10 +787,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         out.push({ type: 'userMessage', text, at, synthetic: true, origin: 'task-notification', ...(msg.uuid ? { messageId: msg.uuid } : {}) });
         return;
       }
-      /* Another conversation's message or a subagent's report: it begins a turn of its own when none runs. */
-      const kind = msg.isSynthetic ? syntheticOrigin(msg) : '';
+      /* Another conversation's message, a subagent's or a subagent's report: it begins a turn of its own when none runs,
+         and goes into the one that runs otherwise. */
+      const kind = msg.isSynthetic || origin.kind === 'peer' ? syntheticOrigin(msg) : '';
+      if (kind && typeof msg.uuid === 'string' && msg.uuid && heard.has(msg.uuid)) return;
+      if (kind && typeof msg.uuid === 'string' && msg.uuid) { heard.add(msg.uuid); if (heard.size > 500) heard.delete(heard.values().next().value); }
       if (kind) {
-        const ev = syntheticMessage(msg, kind, at, { title: (id) => (tasks.get(id) || {}).title || '', dir: claudeDir() });
+        const ev = syntheticMessage(msg, kind, at, { title: (id) => (tasks.get(id) || {}).title || '', dir: claudeDir(), callOf: (id) => taskCalls.get(id) || '' });
         const sent = Date.parse(msg.timestamp || '');
         if (!turn && sent > 0 && (!opening || sent < opening)) opening = sent;
         begin(out, at, true, kind);
@@ -933,6 +965,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const was = tasks.get(msg.task_id) || {};
         tasks.set(msg.task_id, { title: String(msg.description || was.title || ''), type: String(msg.task_type || was.type || ''), background: msg.is_backgrounded === true || !!was.background });
         if (tasks.size > 200) tasks.delete(tasks.keys().next().value);
+        if (typeof msg.tool_use_id === 'string' && msg.tool_use_id) { taskCalls.set(msg.task_id, msg.tool_use_id); if (taskCalls.size > 200) taskCalls.delete(taskCalls.keys().next().value); }
       }
       if (s === 'task_updated' && typeof msg.task_id === 'string' && msg.patch && msg.patch.is_backgrounded === true && tasks.has(msg.task_id)) tasks.get(msg.task_id).background = true;
       if (s === 'task_notification' && typeof msg.task_id === 'string') noteEnd(msg, at);
@@ -1050,5 +1083,5 @@ function commandsOf(list) {
     });
 }
 
-module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, noticeText, peerSession,
+module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf };

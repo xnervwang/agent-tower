@@ -45,6 +45,14 @@
  * turn: it goes into the turn the next answer begins, or comes in no turn before a typed message or at the end, and the
  * page puts it in the turn that follows.
  *
+ * What a subagent of the conversation told it while running (subagent-message, its SendMessage to the main
+ * conversation) is such a message too, with the subagent's title as `from`; it and a subagent's report carry `agentId`,
+ * the id of the call that started the subagent, which its `subagent` events have as `childId`. A message of another
+ * conversation's or a subagent's that the program took up while a turn ran is kept as a queued_command attachment
+ * where the model read it, after the tool results it came with (mapper.js queuedUserOf): it goes into that turn, at the
+ * time it came. A message kept both ways, an attachment whose source_uuid is a user record's uuid, is given once, as
+ * the record.
+ *
  * What a running conversation gives besides (mapper.js) is replayed the same way: ExitPlanMode's plan card, what became
  * of a declined or stopped call, the lines an Edit changed numbered as in the file (`display.patch`), a local command's
  * output as a line in its command's turn, a message a hook blocked as a turn of its own, and a compaction with its
@@ -72,7 +80,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, resultOutcome, planOf, localCommandOf,
+const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
   promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf } = require('./mapper');
 const { patchOf } = require('./edit-patch');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
@@ -102,7 +110,7 @@ const TASK_ENDS = Object.freeze({ completed: 'done', failed: 'failed', killed: '
 const AGENT_ENDED = /^Agent "([\s\S]*)" (?:finished|failed|was stopped)/;
 const REPORT_ELSEWHERE = /^This agent's report was delivered to you as a message/;
 /* What a record holds when the replay reads it; other records are skipped unparsed. */
-const WANTED = ['"type":"user"', '"type":"assistant"', '"type":"system"', '"type":"custom-title"', '"type":"ai-title"', '"type":"cost-state"'];
+const WANTED = ['"type":"user"', '"type":"assistant"', '"type":"system"', '"type":"custom-title"', '"type":"ai-title"', '"type":"cost-state"', '"type":"queued_command"'];
 
 const parse = (l) => { try { return JSON.parse(l); } catch (_) { return null; } };
 const timeOf = (rec) => { const t = rec && Date.parse(rec.timestamp); return t > 0 ? t : 0; };
@@ -153,7 +161,9 @@ function imagesOf(rec) {
 
 /* Whether a typed record starts a turn: it shows text or an image. */
 const startsTurn = (rec) => !!shownText(userText(contentOf(rec))).trim() || imagesOf(rec).length > 0;
-const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-report', 'scheduled']);
+const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-message', 'subagent-report', 'scheduled']);
+/* What a message the program took up while a turn ran is replayed for: another conversation's or a subagent's words. */
+const SPOKEN = new Set(['peer', 'subagent-message', 'subagent-report']);
 
 /* A model's name as the price table and the context windows know it: without a provider's prefix, the [1m] mark or a
    version suffix (global.anthropic.claude-x-1-v1:0 and claude-x-1[1m] are both claude-x-1). */
@@ -531,6 +541,15 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     for (const a of agents ? agents.values() : []) if (path.basename(a.file) === `agent-${agentId}.jsonl` && a.meta && typeof a.meta.description === 'string') return a.meta.description;
     return '';
   };
+  /* The id of the call that started a subagent, by its agent id, from the metadata beside its transcript. */
+  const callOf = (agentId) => {
+    for (const [id, a] of agents || []) if (path.basename(a.file) === `agent-${agentId}.jsonl`) return id;
+    return '';
+  };
+  /* The uuids of the messages nobody typed given so far, and of the user records the replay holds: a message kept as a
+     queued_command attachment and as a user record is given once, as the record. */
+  const heard = new Set();
+  const recordIds = new Set(records.map((x) => (x.r && x.r.type === 'user' && typeof x.r.uuid === 'string' ? x.r.uuid : '')).filter(Boolean));
   /* The turn in progress: its last main model call, the calls counted for its cost, whether the model has answered
      and whether its last call asked for tools. */
   let turnUsage = null, turnModel = '', turnRequested = '', costSum = 0, costKnown = true, priced = new Set(), answered = false, working = false;
@@ -667,6 +686,24 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       }
       continue;
     }
+    /* Another conversation's message or a subagent's that the program took up while a turn ran: where the model read
+       it, at the time it came. */
+    if (r.type === 'attachment') {
+      const q = queuedUserOf(r);
+      const qo = q && !q.isSidechain ? originOf(q) : '';
+      if (!SPOKEN.has(qo) || heard.has(q.uuid) || (q.uuid !== r.uuid && recordIds.has(q.uuid))) continue;
+      heard.add(q.uuid);
+      flushCompaction();
+      if (qo !== 'peer' && !agents) agents = await subagentsOf(file);
+      const said = q.origin && typeof q.origin === 'object' ? q.origin : {};
+      if (qo === 'subagent-report' && typeof said.handbackReportText === 'string' && said.handbackReportText.trim()) reports.set(String(said.senderTaskId || said.from || ''), said.handbackReportText);
+      const came = timeOf(q) || at;
+      const ev = syntheticMessage(q, qo, came, { title: titleOf, callOf, dir });
+      if (open && !(answered && !working)) { out.push(ev); continue; }
+      end('endTurn', lastAt);
+      held.push({ ev, at: came, offset, origin: qo });
+      continue;
+    }
     if (r.type !== 'user' && r.type !== 'assistant') continue;
     if (r.isSidechain === true) continue;
     const o = r.type === 'user' ? originOf(r) : '';
@@ -715,11 +752,13 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     }
     if (SYNTHETIC.has(o)) {
       flushCompaction();
-      if (o === 'subagent-report' && !agents) agents = await subagentsOf(file);
+      if ((o === 'subagent-report' || o === 'subagent-message') && !agents) agents = await subagentsOf(file);
+      if (typeof r.uuid === 'string' && r.uuid && heard.has(r.uuid)) continue;
+      if (typeof r.uuid === 'string' && r.uuid) heard.add(r.uuid);
       const handed = r.origin && typeof r.origin === 'object' ? r.origin : {};
       if (o === 'subagent-report' && typeof handed.handbackReportText === 'string' && handed.handbackReportText.trim()) reports.set(String(handed.senderTaskId || handed.from || ''), handed.handbackReportText);
       if (o === 'task-notification') { const done = backgroundEnd(r); if (done) out.push(done); }
-      const ev = syntheticMessage(r, o, at, { title: titleOf, dir });
+      const ev = syntheticMessage(r, o, at, { title: titleOf, callOf, dir });
       /* It goes into a turn still at work; else it waits for the model's answer to begin one. */
       if (open && !(answered && !working)) { out.push(ev); continue; }
       end('endTurn', before);
