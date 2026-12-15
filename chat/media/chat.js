@@ -532,7 +532,9 @@
     }
     return out;
   }
-  function allowLabel(req, agent) {
+  /* `place`, one of the places the request offers (grantPlaces), says where the user has chosen to keep the grant:
+     the words name it in place of the one the request suggests, its tooltip in the words of Claude Code's panel. */
+  function allowLabel(req, agent, place) {
     const r = req && typeof req === 'object' ? req : {};
     /* Claude Code's request names its grant itself (`allowSession`, src/engines/contract.js): "Yes, allow" and its
        label, or "Yes, return to normal mode" for a switch back to it alone. */
@@ -541,8 +543,15 @@
       const rules = Array.isArray(g.rules) ? g.rules.filter((x) => typeof x === 'string') : [];
       const folders = Array.isArray(g.directories) ? g.directories.filter((x) => typeof x === 'string') : [];
       if (!rules.length && !folders.length && g.mode === 'default') return { text: 'Yes, return to normal mode', title: '' };
-      const label = typeof g.label === 'string' ? oneRow(g.label).trim() : '';
-      if (label) return { text: `Yes, allow ${cut(label, 120)}`, title: [...rules, ...folders, text(g.file) || text(g.where)].filter(Boolean).join('\n'), parts: grantParts(`Yes, allow ${label}`, rules, folders, text(g.where), text(g.file)) };
+      let label = typeof g.label === 'string' ? oneRow(g.label).trim() : '';
+      let where = text(g.where), file = text(g.file);
+      const chosen = place && CLAUDE_PLACES[place] && grantPlaces(r).includes(place) ? place : '';
+      if (chosen && where && label.includes(where)) {
+        label = label.replace(where, CLAUDE_PLACES[chosen]);
+        where = CLAUDE_PLACES[chosen];
+        file = PLACE_TIPS[chosen];
+      }
+      if (label) return { text: `Yes, allow ${cut(label, 120)}`, title: [...rules, ...folders, file || where].filter(Boolean).join('\n'), parts: grantParts(`Yes, allow ${label}`, rules, folders, where, file) };
     }
     const rules = (Array.isArray(r.allowRules) ? r.allowRules : []).filter((x) => x && typeof x === 'object' && text(x.tool));
     const dirs = (Array.isArray(r.allowDirectories) ? r.allowDirectories : []).filter((x) => x && typeof x === 'object' && text(x.path));
@@ -563,6 +572,37 @@
       return { text: `Yes, allow ${words} for ${place}${andEdits}`, title };
     }
     return { text: `Allow ${words} ${where}`, title };
+  }
+
+  /* What a place to keep a grant means, in the words of Claude Code's panel. */
+  const PLACE_TIPS = {
+    localSettings: 'Saves to .claude/settings.local.json (gitignored)',
+    userSettings: 'Saves to ~/.claude/settings.json',
+    projectSettings: 'Saves to .claude/settings.json (shared with team)',
+    session: 'Only for this session (not saved)',
+  };
+  /* The places Claude Code's request lets its second answer keep the grant in, in the order Left and Right go through
+     them (`allowSession.places`, src/engines/contract.js); [] when it lets the user choose none, or only one. */
+  function grantPlaces(req) {
+    const g = req && typeof req === 'object' && req.allowSession && typeof req.allowSession === 'object' ? req.allowSession : null;
+    const list = g && Array.isArray(g.places) ? g.places.filter((p, i, a) => typeof p === 'string' && CLAUDE_PLACES[p] && a.indexOf(p) === i) : [];
+    return list.length > 1 ? list : [];
+  }
+  /* Where a new request's grant goes first, as on Claude Code's panel: the place last chosen (`kept`) when the request
+     offers it, this session when it does not, and the place the request suggests when none was chosen yet. */
+  function firstPlace(places, kept, suggested) {
+    const list = Array.isArray(places) ? places : [];
+    if (!list.length) return '';
+    if (kept) return list.includes(kept) ? kept : list.includes('session') ? 'session' : list[0];
+    return list.includes(suggested) ? suggested : list.includes('session') ? 'session' : list[0];
+  }
+  /* The place `step` (1 or -1) away from `place` in `places`, round to the other end; the first for one not there. */
+  function stepPlace(place, step, places) {
+    const list = Array.isArray(places) ? places : [];
+    if (!list.length) return '';
+    const at = list.indexOf(place);
+    if (at < 0) return list[0];
+    return list[(at + step + list.length) % list.length];
   }
 
   /* The longest sentence a denial carries. */
@@ -1228,7 +1268,7 @@
   const WARNING_LEAD = /^(?:Couldn't \w+(?= ")|[^"\u201c\n]{1,64}?(?=[:;,.](?:\s|$)|[\uff1a\uff0c\u3002]| \u00b7| because |\s*$|\r?\n))/;
   const warningLead = (text) => (WARNING_LEAD.exec(String(text || '')) || [''])[0];
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, compactShown, warningLead };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, compactShown, warningLead };
 }));
 
 (function () {
@@ -3979,9 +4019,12 @@
 
   /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts), and at its
      end an arrow that opens the list of each rule and folder in full under it. */
+  /* Where the request offers more than one place to keep the grant (entry.places), a click on the underlined place
+     and Left or Right on the answer change it, as on Claude Code's panel; the place chosen is kept for the next request. */
   function putGrant(entry, grant) {
     const b = entry.decide[1];
-    const key = JSON.stringify(grant.parts);
+    const places = entry.places || [];
+    const key = JSON.stringify([grant.parts, places.length > 1]);
     if (b.partsKey === key) return;
     b.partsKey = key;
     const more = el('span', 'perm-more');
@@ -3989,11 +4032,29 @@
     const words = el('span', 'perm-words');
     words.append(...grant.parts.map((p) => {
       if (!p.k) return document.createTextNode(p.t);
-      const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? 'perm-place' : '', p.t);
-      if (p.title) s.title = p.title;
+      const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : '', p.t);
+      if (p.title) s.title = p.k === 'u' && places.length > 1 ? `${p.title}\n${PLACE_KEYS}` : p.title;
+      if (p.k === 'u' && places.length > 1) {
+        s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); turnPlace(entry, 1); });
+      }
       return s;
     }));
     b.replaceChildren(words, more);
+    if (places.length > 1) b.setAttribute('aria-description', PLACE_KEYS);
+    else b.removeAttribute('aria-description');
+  }
+  const PLACE_KEYS = 'Left or Right arrow changes where this is saved';
+  const PLACE_KEY = 'agent-tower-claude-permission-destination';
+  /* The place last chosen for a grant, shared with the permission rules box (claude-extras.js). */
+  function keptPlace() {
+    try { return window.localStorage.getItem(PLACE_KEY) || ''; } catch (_) { return ''; }
+  }
+  /* Moves the grant of open request `entry` to the place `step` away and keeps the choice for the next request. */
+  function turnPlace(entry, step) {
+    if (!entry || !entry.item || entry.item.decision || entry.sent || !(entry.places || []).length) return;
+    entry.place = P.stepPlace(entry.place, step, entry.places);
+    try { window.localStorage.setItem(PLACE_KEY, entry.place); } catch (_) { /* no storage */ }
+    fill(entry, entry.item);
   }
   function paintGrant(entry) {
     const b = entry.decide[1];
@@ -4281,7 +4342,11 @@
         /* allowSession says what it grants when the request names it: `npm test *`, a folder, or all edits. The answers
            an agent lists itself (paintChoices) keep their own words. */
         if (!entry.choiceKey) {
-          const grant = decided ? null : P.allowLabel(req, AGENT);
+          entry.places = !decided && NEW_LOOK && AGENT === 'Claude Code' ? P.grantPlaces(req) : [];
+          if (entry.places.length && !entry.places.includes(entry.place)) {
+            entry.place = P.firstPlace(entry.places, keptPlace(), req.allowSession && req.allowSession.destination);
+          }
+          const grant = decided ? null : P.allowLabel(req, AGENT, entry.places.length ? entry.place : '');
           const words = grant ? grant.text : AGENT === 'Claude Code' ? CLAUDE_ALWAYS : 'Allow in this project';
           if (NEW_LOOK && grant && grant.parts) putGrant(entry, grant);
           else { entry.decide[1].partsKey = ''; put(entry.decide[1], words); }
@@ -6767,7 +6832,8 @@
     planNotes.delete(entry.item.requestId);
     if (document.activeElement === entry.denyBox) entry.denyBox.blur();
     entry.denyBox.disabled = true;
-    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}) });
+    const place = decision === 'allowSession' && (entry.places || []).includes(entry.place) ? entry.place : '';
+    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}), ...(place ? { destination: place } : {}) });
     noteAsks();
   }
   /* The deny box of an open request, for an agent that takes words with a denial. */
@@ -6776,9 +6842,10 @@
     entry.denyBox.hidden = !open || !caps.denyMessage;
     entry.denyBox.disabled = !open || !!entry.sent;
     if (entry.denyRow) entry.denyRow.hidden = entry.denyBox.hidden;
-    /* The new look writes the key that leaves the request at the right of No, where Esc stops the turn. */
+    /* The new look writes the key that leaves the request at the right of No: Esc declines it whether or not it also
+       stops the turn. */
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny');
-    if (no && NEW_LOOK) no.dataset.esc = escHint() ? 'Esc' : '';
+    if (no && NEW_LOOK) no.dataset.esc = 'Esc';
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
      left waiting for an answer, answered here or elsewhere; not while the focus is in another text field, a list or
@@ -6802,22 +6869,36 @@
     }, 100);
   }
 
-  /* Esc closes the open box or list, and otherwise stops the turn; 1, 2 and 3 answer a permission request; , and .
+  /* Esc closes the open box or list, and otherwise declines the request or cancels the question waiting for an answer
+     or stops the turn (C.escapeAction); 1, 2 and 3 answer a permission request; , and .
      go to your message before or after the one at the top, as the rail's arrows do. */
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
-      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle', stops: composerSet.escapeStops !== false });
+      const waiting = openPermission();
+      const asked = waiting ? null : dockedAsk();
+      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle', stops: composerSet.escapeStops !== false,
+        request: !!waiting, ask: !!asked });
       /* In a subagent's details Esc goes back to the map's list first, as on the Claude Code panel. */
       if (act === 'closeBox' && bgEl.open && mapDetail) { e.preventDefault(); showDetail(''); }
       else if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
       else if (act === 'abort') { e.preventDefault(); stopTurn(); }
+      else if (act === 'deny') { e.preventDefault(); answer(waiting, 'deny'); }
+      else if (act === 'cancelAsk') { e.preventDefault(); answerAsk(asked, false); }
       return;
     }
     /* The agent map covers the page, so the keys of what is under it do nothing while it is open. */
     if (bgEl.open) return;
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      const at = openPermission();
+      if (at && (at.places || []).length && document.activeElement === at.decide[1]) {
+        e.preventDefault();
+        if (!e.repeat) turnPlace(at, e.key === 'ArrowRight' ? 1 : -1);
+        return;
+      }
+    }
     const step = P.stepKey(e, document.activeElement);
     if (step) { e.preventDefault(); stepTo(step); return; }
     /* Enter sends the answer picked on Claude Code's question card, as the card's line says once one is picked, while

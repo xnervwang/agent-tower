@@ -1446,7 +1446,7 @@
         "agentTower.chat.escapeStops": {
           "type": "boolean",
           "default": true,
-          "description": "Press Esc to stop the agent while it works. When off, use the Stop button; Esc still closes menus and boxes."
+          "description": "Press Esc to stop the agent while it works. When off, use the Stop button. Either way, Esc closes menus and boxes, and declines permission requests and questions."
         },
         "agentTower.chat.respectGitIgnore": {
           "type": "boolean",
