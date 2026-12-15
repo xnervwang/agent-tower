@@ -7999,22 +7999,11 @@ body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
   cursor: pointer;
 }
 
-/* A turn one of whose rows could not be drawn: one card in its place, as on Codex's own page, with Try again. */
+/* A part of a conversation that could not be drawn, hidden, and in its place a card as the Claude Code panel's new look
+   draws one: a large error mark, the two lines, a rule, and the error in code. */
 .turn-hidden {
   display: none !important;
 }
-.turn-broken {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 8px 0;
-  padding: 8px 12px;
-  border: 1px solid var(--vscode-widget-border, var(--rule));
-  border-radius: 6px;
-  color: var(--vscode-descriptionForeground);
-}
-/* A part of a Claude Code or OpenCode conversation that could not be drawn, as the Claude Code panel's new look draws
-   one in its place: a large error mark, the two lines, a rule, and the error in code. */
 .turn-broken.part-broken {
   display: block;
   margin: 1em;
