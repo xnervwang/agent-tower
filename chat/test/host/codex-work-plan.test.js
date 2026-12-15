@@ -498,9 +498,15 @@ test('a change to Codex\'s config.toml starts a pass soon, without waiting ten m
   await t.plan.whenIdle();
   assert.equal(t.plan.planNotice() && t.plan.planNotice().title, 'Another work plan plugin is loaded in Codex');
   t.f.st.others = [];
-  touchConfig(t, '');
-  /* Up to 15 seconds: under a full run's load the watch's polling is slow to see the change. */
-  for (let i = 0; i < 750 && !t.f.names().includes('installPlugin'); i++) await new Promise((r) => setTimeout(r, 20));
+  /* The watch compares config.toml with the file as it was at its first look, which happens a moment after start()
+     returns, with nothing to tell when; a change made before that look is not a change to it. So the file is written
+     again, dated later each time, until a pass installs the plugin: any write after that look is one the watch sees.
+     The bound only ends a run that hangs. */
+  const end = Date.now() + 60000;
+  for (let n = 0; !t.f.names().includes('installPlugin') && Date.now() < end; n++) {
+    touchConfig(t, '', 5000 + n * 1000);
+    await new Promise((r) => setTimeout(r, 50));
+  }
   await t.plan.whenIdle();
   assert.deepEqual([t.f.names().includes('installPlugin'), t.plan.planNotice()], [true, null], 'the other copy gone from config.toml, this one is installed at once');
   t.plan.dispose();

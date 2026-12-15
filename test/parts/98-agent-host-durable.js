@@ -28,7 +28,9 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   const { createFakeEngine } = require(path.join(root, 'test', 'fake-host-engine.js'));
   const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
   const background = require(path.join(root, 'chat', 'src', 'host', 'background.js'));
-  const until = async (f, ms = 5000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
+  /* Polls f until it gives a truthy value, or gives its last value after `ms`: each condition is one the hosts reach on
+     their own, and the bound only ends a run that hangs, also on a machine busy with other work. */
+  const until = async (f, ms = 30000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
   const gone = (pid) => { try { process.kill(pid, 0); return false; } catch (_) { return true; } };
 
   /* ── Which build is newer, and the claim ── */
@@ -103,20 +105,20 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   await until(() => seen1.filter((e) => e.type === 'text').length > 2);
   const w2 = window('b2', 200);
   await w2.listSessions();
-  await until(() => notices.length > 0, 2000);
+  await until(() => notices.length > 0);
   eq([h1.exited || false, handoff.readClaim(d) && handoff.readClaim(d).build], [false, 'b2'], 'a window of a newer build claims it and the host waits while a turn runs');
   ok(`the status bar says: ${notices[0]}`);
   await running;
-  await until(() => h1.exited, 5000);
+  await until(() => h1.exited);
   eq(h1.exited, true, 'once no conversation is busy the host hands over and exits');
-  const h2 = await until(() => hosts.find((h) => h !== h1 && h.records && h.instanceId && fs.existsSync(path.join(d.instances, h.instanceId, 'secret'))), 5000);
+  const h2 = await until(() => hosts.find((h) => h !== h1 && h.records && h.instanceId && fs.existsSync(path.join(d.instances, h.instanceId, 'secret'))));
   eq(!!h2 && starts.includes('b2'), true, 'the newer window starts the next host right away, of its build');
   eq(starts.filter((b) => b !== 'b2'), [], 'no window started a host of an older build');
   const seenAfter = [];
   c1.on((ev) => seenAfter.push(ev));
   await c1.send('again');
   eq([seenAfter.filter((e) => e.type === 'turnEnd').length, !!h2.records.get(`opencode:${c1.id}`)], [1, true], 'the conversation of the first window opens again on the new host and goes on');
-  await until(() => notices.length > 1, 2000);
+  await until(() => notices.length > 1);
   ok(`and the newer window says: ${notices[notices.length - 1]}`);
   await w0.listSessions();
   await wait(100);
@@ -131,10 +133,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     await until(() => seenAfter.filter((e) => e.type === 'text').length > 2);
     const done = await background.restartBackground({ confirm: async (m) => { asked.push(m); return true; }, tell: (t) => told.push(t), askHost });
     eq([done, asked.length, /busy/.test(asked[0] || '')], [true, 1, true], 'restarting while a turn runs asks first');
-    await until(() => h2.exited, 5000);
+    await until(() => h2.exited);
     eq(h2.exited, true, 'and the host leaves at once');
     await r;
-    const h3 = await until(() => hosts.find((h) => h !== h1 && h !== h2 && h.instanceId && fs.existsSync(path.join(d.instances, h.instanceId, 'secret'))), 5000);
+    const h3 = await until(() => hosts.find((h) => h !== h1 && h !== h2 && h.instanceId && fs.existsSync(path.join(d.instances, h.instanceId, 'secret'))));
     eq(!!h3, true, 'a window showing a conversation starts the next host by itself');
     ok(`the command says: ${told[0]}`);
   }
@@ -154,9 +156,9 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     await wait(150);
     eq(old.exited || false, false, 'a host without yield is left alone while a turn runs');
     await slow;
-    await until(() => old.exited, 5000);
+    await until(() => old.exited);
     eq(old.exited, true, 'and stopped once every conversation it lists is stopped');
-    const next = await until(() => hosts.find((h) => h !== old && !h.exited && h.instanceId && fs.existsSync(path.join(d.instances, h.instanceId, 'secret'))), 5000);
+    const next = await until(() => hosts.find((h) => h !== old && !h.exited && h.instanceId && fs.existsSync(path.join(d.instances, h.instanceId, 'secret'))));
     eq(!!next && starts[starts.length - 1] === 'b3', true, 'the newer window starts the host of its build');
     await wOld.dispose(); await wNew.dispose();
     for (const h of hosts) if (!h.exited) await h.close();
@@ -204,7 +206,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     /* A window of a build installed after the host's, loaded before any of the host's windows. */
     const wl = window('n2', 50, { installed: 3000 });
     await wl.listSessions();
-    const next = await until(() => hn.exited && starts[starts.length - 1] === 'n2' && hosts.slice(from).find((h) => h !== hn && h.instanceId), 5000);
+    const next = await until(() => hn.exited && starts[starts.length - 1] === 'n2' && hosts.slice(from).find((h) => h !== hn && h.instanceId));
     eq([hn.exited || false, handoff.readClaim(d).build, starts[starts.length - 1]], [true, 'n2', 'n2'],
       'a window of a build installed later takes the host over once it is quiet, though it loaded before the host\'s windows');
     await wo.listSessions();
@@ -249,9 +251,9 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     held.promise = new Promise((r) => { held.release = r; });
     const askedBefore = asked;
     const cutOff = ws.listSessions().then((rows) => rows.map((r) => r.id), (e) => e.message);
-    await until(() => asked > askedBefore, 5000);
+    await until(() => asked > askedBefore);
     const stopped = await background.stopBackground({ confirm: async () => true, tell: () => {}, askHost: (m) => remote.askHost(m, { d: sd }) });
-    await until(() => made[0] && made[0].exited, 5000);
+    await until(() => made[0] && made[0].exited);
     held.release();
     held = null;
     eq([asked > askedBefore, await cutOff, made.length], [true, listed, 1], 'a list read the host was still answering when it stopped gives what was read last, and starts no host');
@@ -312,17 +314,17 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     cr.on((ev) => seen.push(ev));
     let answered = null;
     cr.send('ask').then((end) => { answered = { end }; });
-    const perm = await until(() => seen.find((e) => e.type === 'permission'), 5000);
+    const perm = await until(() => seen.find((e) => e.type === 'permission'));
     const restarted = await background.restartBackground({ confirm: async () => true, tell: () => {}, askHost: (method, params) => remote.askHost(method, { d: rd, params }) });
-    await until(() => made[0].exited, 5000);
+    await until(() => made[0].exited);
     const key = `opencode:${cr.id}`;
-    const rec2 = await until(() => made[1] && made[1].records.get(key), 10000);
+    const rec2 = await until(() => made[1] && made[1].records.get(key));
     if (suspends) {
       /* The second try waits on the turn the next host took on; then the permission is answered there. */
-      await until(() => rec2 && rec2.endWaiters.length > 0, 10000);
+      await until(() => rec2 && rec2.endWaiters.length > 0);
       cr.respondPermission(perm && perm.requestId, 'allowOnce');
     }
-    await until(() => answered || sent.length > 1, 10000);
+    await until(() => answered || sent.length > 1);
     const last = redraws.filter((r) => r.id === cr.id).pop();
     const shown = last ? [...last.events, ...seen.slice(last.at)] : seen;
     const users = shown.filter((e) => e.type === 'userMessage').length;
@@ -361,11 +363,11 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     let fired = 0;
     e.onDidChangeAccountInfo(() => { fired += 1; });
     eq(e.accountInfo('ses_a'), null, 'the first ask answers at once with nothing, and asks the host');
-    await until(() => fired > 0, 3000);
+    await until(() => fired > 0);
     eq([fired, e.accountInfo('ses_a')], [1, { rows: [{ label: 'Plan', value: 'Free' }], conversation: { title: 'ses_a', rows: [] } }], "once the host answers the change event fires and the engine's answer is there, for that conversation");
     plan = 'Pro';
     for (const fn of changed) fn();
-    await until(() => fired > 1, 3000);
+    await until(() => fired > 1);
     eq([fired, e.accountInfo('ses_a').rows[0].value], [2, 'Pro'], "the engine's own change event reaches the window, which asks again and fires once the new answer is in");
     await b.dispose();
     await h.close();
@@ -499,23 +501,23 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       c.on((ev) => seen.push(ev));
       /* A turn waits on a permission request; its host is killed. */
       const asked = c.send('ask');
-      const perm = await until(() => seen.find((e) => e.type === 'permission'), 15000);
+      const perm = await until(() => seen.find((e) => e.type === 'permission'));
       if (perm) ok(`the turn waits on permission ${perm.requestId}`); else bad('no permission request came');
       const program = agents().filter((x) => !before.includes(x));
       eq(program.length, 1, 'one stand-in OpenCode runs, in a runner');
-      const h1 = await until(holder, 5000);
+      const h1 = await until(holder);
       process.kill(h1, 'SIGKILL');
-      await until(() => !alive(h1), 5000);
-      const redrawn = await until(() => resets.find((r) => r.id === c.id), 20000);
+      await until(() => !alive(h1));
+      const redrawn = await until(() => resets.find((r) => r.id === c.id));
       eq(!!redrawn && started.length >= 2, true, 'a second host starts and the window reads the conversation again');
-      const again = redrawn ? await until(() => nowOf(redrawn).find((e) => e.type === 'permission'), 10000) : null;
+      const again = redrawn ? await until(() => nowOf(redrawn).find((e) => e.type === 'permission')) : null;
       /* The conversation's status comes in a snapshot of its own after the events read again. */
-      if (again) await until(() => c.status === 'waiting', 10000);
+      if (again) await until(() => c.status === 'waiting');
       eq([again && again.requestId, redrawn && !nowOf(redrawn).some((e) => e.type === 'permissionSettled'), c.status], [perm && perm.requestId, true, 'waiting'],
         'the request is open again with its id: the turn was told again from its start');
       eq(c.respondPermission(perm.requestId, 'allowOnce'), true, 'and the window answers it there');
       await asked;
-      const ended = await until(() => seen.slice(seen.indexOf(again) >= 0 ? 0 : 0).find((e) => e.type === 'turnEnd'), 15000);
+      const ended = await until(() => seen.slice(seen.indexOf(again) >= 0 ? 0 : 0).find((e) => e.type === 'turnEnd'));
       const said = seen.filter((e) => e.type === 'text').map((e) => e.delta).join('');
       eq([!!ended, said.includes('allowed')], [true, true], 'OpenCode gets the answer and the turn ends allowed');
       const replies = fs.readFileSync(agentLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.result && m.result.outcome);
@@ -526,14 +528,14 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       resets.length = 0;
       seen = [];
       const streaming = c.send('stream 30 60');
-      await until(() => seen.filter((e) => e.type === 'text').length >= 5, 15000);
-      const h2 = await until(() => { const x = holder(); return x && x !== h1 ? x : 0; }, 10000);
+      await until(() => seen.filter((e) => e.type === 'text').length >= 5);
+      const h2 = await until(() => { const x = holder(); return x && x !== h1 ? x : 0; });
       process.kill(h2, 'SIGKILL');
-      await until(() => !alive(h2), 5000);
-      const redrawn2 = await until(() => resets.find((r) => r.id === c.id), 20000);
+      await until(() => !alive(h2));
+      const redrawn2 = await until(() => resets.find((r) => r.id === c.id));
       eq(!!redrawn2, true, 'a third host starts and the window reads the conversation again');
       await streaming;
-      await until(() => seen.some((e) => e.type === 'turnEnd' && e.turnId === (redrawn2.events.filter((x) => x.type === 'turnStart').pop() || {}).turnId), 15000);
+      await until(() => seen.some((e) => e.type === 'turnEnd' && e.turnId === (redrawn2.events.filter((x) => x.type === 'turnStart').pop() || {}).turnId));
       await wait(300);
       const all2 = nowOf(redrawn2);
       const text = all2.slice(all2.map((e) => e.type).lastIndexOf('turnStart')).filter((e) => e.type === 'text').map((e) => e.delta).join('');
@@ -544,15 +546,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       resets.length = 0;
       seen = [];
       const third = c.send('stream 20 60');
-      await until(() => seen.filter((e) => e.type === 'text').length >= 3, 15000);
+      await until(() => seen.filter((e) => e.type === 'text').length >= 3);
       const asks = [];
-      const h3 = await until(() => { const x = holder(); return x && x !== h2 ? x : 0; }, 10000);
+      const h3 = await until(() => { const x = holder(); return x && x !== h2 ? x : 0; });
       const restarted = await background.restartBackground({ confirm: async (m) => { asks.push(m); return true; }, tell: () => {}, askHost: (method, params) => remote.askHost(method, { d: rd, params }) });
       eq([restarted, asks.length], [true, 0], 'restarting while OpenCode replies asks nothing: the program stays');
-      await until(() => !alive(h3), 10000);
+      await until(() => !alive(h3));
       await third;
-      const redrawn3 = await until(() => resets.find((r) => r.id === c.id), 20000);
-      await until(() => seen.some((e) => e.type === 'turnEnd') || (redrawn3 && redrawn3.events.slice(-1)[0].type === 'turnEnd'), 15000);
+      const redrawn3 = await until(() => resets.find((r) => r.id === c.id));
+      await until(() => seen.some((e) => e.type === 'turnEnd') || (redrawn3 && redrawn3.events.slice(-1)[0].type === 'turnEnd'));
       await wait(300);
       const all3 = redrawn3 ? nowOf(redrawn3) : seen;
       const last3 = all3.map((e) => e.type).lastIndexOf('turnStart');
@@ -565,7 +567,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     }
     await remote.askHost('stop', { d: rd }).catch(() => null);
     await w.dispose();
-    await until(() => started.every((pid) => !alive(pid)) && !agents().filter((x) => !before.includes(x)).length, 20000);
+    await until(() => started.every((pid) => !alive(pid)) && !agents().filter((x) => !before.includes(x)).length);
     eq([started.filter(alive), agents().filter((x) => !before.includes(x))], [[], []], 'after Stop no host and no stand-in OpenCode is left');
     try { ok(`host log: ${fs.readFileSync(path.join(rd.run, 'host.log'), 'utf8').split('\n').filter((l) => /took on|stopped|handing|restart|found the runner|leave|suspend|could not/.test(l)).map((l) => l.replace(/^\S+ /, '')).join(' | ').slice(0, 2500)}`); } catch (_) { /* no log */ }
   }

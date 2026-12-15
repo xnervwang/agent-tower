@@ -80,18 +80,16 @@ test('a holder answers another machine\'s takeover request without a file event,
 
 test('an answer to the same pid on another machine is not taken for this one\'s', async (t) => {
   const dir = tmp();
-  const holder = machine(dir, B, { pid: 555 });
-  t.after(() => holder.dispose());
-  holder.acquire(ID);
-  const a = createLocks({ dir, pid: 111, domain: A, alive: () => true, watch: silent });
+  /* Machine B's lock, written as its lock set writes one, with no lock set of B's here to answer the request itself. */
+  fs.writeFileSync(path.join(dir, `${ID}.lock`), JSON.stringify({ pid: 555, domain: B, at: Date.now(), host: 'b' }));
+  /* The request looks at the answers on each event of its folder, which the check gives here by hand. */
+  let changed = () => {};
+  const a = createLocks({ dir, pid: 111, domain: A, alive: () => true, watch: (d, fn) => { changed = fn; return { close() {} }; } });
   t.after(() => a.dispose());
   const waiting = a.requestTakeover(ID, { timeoutMs: 700 });
   fs.writeFileSync(path.join(dir, `${ID}.letgo`), JSON.stringify({ pid: 555, domain: B, for: 111, forDomain: 'linux:cccccccccccccccccccccccccccccccc:pid:[1]', at: Date.now() }));
-  const started = Date.now();
-  const outcome = await Promise.race([waiting, new Promise((r) => setTimeout(() => r('still waiting'), 400))]);
-  assert.equal(outcome, 'still waiting', 'the answer names another machine\'s process 111');
-  assert.ok(Date.now() - started >= 350);
-  await waiting;
+  changed();
+  assert.equal(await waiting, 'timeout', 'the answer names another machine\'s process 111, so the request waits out its time');
 });
 
 test('a request of this machine still waits for the file event, as before, while another machine\'s is looked for on a timer', async (t) => {
@@ -105,6 +103,7 @@ test('a request of this machine still waits for the file event, as before, while
   await new Promise((r) => setTimeout(r, 1300));
   assert.deepEqual(asked, [], 'no event came, and the request is this machine\'s');
   fs.writeFileSync(path.join(dir, `${ID}.takeover`), JSON.stringify({ pid: 222, domain: B, at: Date.now() }));
-  await new Promise((r) => setTimeout(r, 1300));
+  /* Answered on the holder's next look; the bound only ends a run that hangs. */
+  for (const end = Date.now() + 60000; !asked.length && Date.now() < end;) await new Promise((r) => setTimeout(r, 50));
   assert.deepEqual(asked, [ID]);
 });

@@ -944,6 +944,13 @@ test("the host's account also gives the claude --bg sessions and the subagents w
 });
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+/* Polls fn until it holds, for at most `ms`: the bound only ends a run that hangs. */
+const until = async (fn, ms = 60000) => {
+  for (const end = Date.now() + ms; !fn() && Date.now() < end;) await tick(5);
+  return fn();
+};
+/* Longer than any run, so that only a message can let go of a conversation opened with no page. */
+const HOUR_MS = 60 * 60 * 1000;
 
 test('openUnshown opens a conversation with no page, which a page attaching takes up', async () => {
   const { manager, made, locks } = setup({ goesOn: () => true, unshownMs: 60000 });
@@ -983,26 +990,27 @@ test('openUnshown reports a conversation another window holds, and opens nothing
 });
 
 test('one that goes on without a page is let go of once a message has gone to it, after the messages of the same pass', async () => {
-  const { manager, made, locks } = setup({ goesOn: () => true, unshownMs: 60000 });
+  const { manager, made, locks } = setup({ goesOn: () => true, unshownMs: HOUR_MS });
   await manager.openUnshown(A);
   manager.send(A, 'first');
   manager.send(A, 'second');
   assert.strictEqual(manager.has(A), true, 'still open in the pass that sends');
   assert.deepStrictEqual(made[0].sent, ['first', 'second']);
-  await tick(5);
-  assert.strictEqual(manager.has(A), false, 'let go of once the messages are on their way');
+  assert.ok(await until(() => !manager.has(A)), 'let go of once the messages are on their way');
   assert.strictEqual(made[0].aborted, 0, 'its turn is not stopped: it goes on where it runs');
   assert.strictEqual(made[0].disposed, 1);
   assert.deepStrictEqual(locks.held(), []);
 });
 
-test('one that goes on without a page and gets no message is let go of after unshownMs', async () => {
+test('one that goes on without a page and gets no message is let go of after unshownMs', async (t) => {
+  /* On the check's clock, so that before and after unshownMs do not depend on how soon this process runs. */
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const { manager, made } = setup({ goesOn: () => true, unshownMs: 30 });
   await manager.openUnshown(A);
-  await tick(5);
-  assert.strictEqual(manager.has(A), true);
-  await tick(60);
-  assert.strictEqual(manager.has(A), false);
+  t.mock.timers.tick(29);
+  assert.strictEqual(manager.has(A), true, 'kept until unshownMs has gone by');
+  t.mock.timers.tick(1);
+  assert.strictEqual(manager.has(A), false, 'and let go of then');
   assert.strictEqual(made[0].aborted, 0);
 });
 
@@ -1060,7 +1068,7 @@ test('send gives whether the conversation took the message: what its engine show
 });
 
 test('one that goes on without a page is let go of only once it took the message sent to it', async () => {
-  const { manager, made } = setup({ goesOn: () => true, unshownMs: 60000 });
+  const { manager, made } = setup({ goesOn: () => true, unshownMs: HOUR_MS });
   await manager.openUnshown(A);
   const c = heldConversation(made);
   const r = manager.send(A, 'Run the tests.');
@@ -1068,8 +1076,7 @@ test('one that goes on without a page is let go of only once it took the message
   assert.strictEqual(manager.has(A), true, 'kept here while it has not taken it: letting go of it now would leave the answer unknown');
   c.fire({ type: 'userMessage', text: 'Run the tests.', at: 6000, messageId: 'm1', held: true });
   assert.deepStrictEqual(await r, { taken: true, how: 'held' });
-  await tick(20);
-  assert.strictEqual(manager.has(A), false, 'and let go of once it did');
+  assert.ok(await until(() => !manager.has(A)), 'and let go of once it did');
   assert.strictEqual(c.aborted, 0);
 });
 

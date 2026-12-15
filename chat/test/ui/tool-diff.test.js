@@ -23,8 +23,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const T = 1700000000000;
 const settle = () => new Promise((r) => setTimeout(r, 30));
-/* Waits until `done()` holds, at most 3 s: the file is read on a loaded machine too. */
-const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await settle(); };
+/* Waits until `done()` holds: the file is read on a loaded machine too, and the bound only ends a run that hangs, for
+   the check after it to say what did not happen. */
+const until = async (done) => { for (const end = Date.now() + 30000; !done() && Date.now() < end;) await settle(); };
 const callOf = (name, input, engine = 'claude') => {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
   s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: T }, { type: 'toolCall', id: 'c1', name, input, at: T + 1 }], s, T + 1);
