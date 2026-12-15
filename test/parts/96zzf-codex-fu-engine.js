@@ -15,7 +15,8 @@
  *   a turn read back keeps the memories its reply cited, and the Auto-review stats of a turn this process saw end;
  *   the apps a conversation can use, for `$`, are those Codex says are accessible and enabled, page after page;
  *   the conversation stops its sub-agents on its own, and each reaches the window through the conversation host;
- *   a sub-agent's card gives its role, the model it was spawned with and its latest turn's lines.
+ *   a sub-agent's card gives its role, the model it was spawned with and its latest turn's lines;
+ *   the agent map's Stop of a claude -p worker or a claude --bg session the conversation started goes to the engine.
  */
 const fs = require('fs');
 const path = require('path');
@@ -201,6 +202,22 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const plain = (await conv.subagents()).find((c) => c.id === `${conv.id}-plain`);
       eq(plain && ['role' in plain, 'model' in plain], [false, false], 'a sub-agent of the default role spawned without a model gives neither');
       sub.dispose();
+    });
+
+    await section('Stop on the agent map of a claude -p worker and a claude --bg session', async () => {
+      const { codexMap } = require(path.join(root, 'chat', 'src', 'host', 'codex-map.js'));
+      const calls = [];
+      const conv = { id: '01a27100-0000-7000-8000-00000000abcd', engine: 'codex',
+        stopDetached: async (e) => { calls.push(e); return { ok: true, signalled: [], killed: [], said: '' }; } };
+      const { stop } = codexMap({ conversation: conv, engine: null });
+      const worker = await stop({ kind: 'claudeWorker', id: '', pid: 931, startMs: 4, command: 'claude -p "Fix it"' });
+      const bg = await stop({ kind: 'claudeBg', id: '', pid: 932, startMs: 6, job: '0a1b2c3d' });
+      const nojob = await stop({ kind: 'claudeBg', id: '', pid: 933, startMs: 6 });
+      eq(calls, [{ pid: 931, startedAt: 4 }, { pid: 932, job: '0a1b2c3d' }],
+        'a claude -p worker is stopped by its pid and start time, a claude --bg session by its pid and job, through the engine');
+      eq([worker.ok, bg.ok, nojob.ok], [true, true, false], 'and a session whose job is not known is not stopped');
+      const bare = codexMap({ conversation: { id: conv.id, engine: 'codex', stopBackground: async () => ({ ok: true }) }, engine: null });
+      eq((await bare.stop({ kind: 'claudeWorker', pid: 1, startMs: 1 })).ok, false, 'a conversation that cannot stop processes says so');
     });
 
     await section('the counts and the reading of a conversation opened again', async () => {
