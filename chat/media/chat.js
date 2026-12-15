@@ -1718,11 +1718,14 @@
   const AGENT = document.body.dataset.agent || 'OpenCode';
   /* On a Claude Code or OpenCode page the messages sent while a turn runs wait at the end of the log, under its last
      row, as the Claude Code panel keeps them at the end of its transcript; a Codex page keeps its queue over the
-     message box, as Codex's own page does. */
+     message box, as Codex's own page does. The working line goes there too, right after the rows and over the queue,
+     where the Claude Code panel's new look has its spinner row; a Codex page keeps it over the message box. The line
+     says nothing to a screen reader as it ticks, as it said nothing in the bottom bar. */
   const QUEUE_IN_LOG = AGENT !== 'Codex';
   function keepQueuedLast() {
-    if (QUEUE_IN_LOG && log.lastElementChild !== queuedEl) log.appendChild(queuedEl);
+    if (QUEUE_IN_LOG && (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl)) log.append(statusEl, queuedEl);
   }
+  if (QUEUE_IN_LOG) { statusEl.setAttribute('aria-live', 'off'); keepQueuedLast(); }
   /* Claude Code's panel's second answer when the request names nothing it grants. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
@@ -10334,12 +10337,13 @@
     if (b.height && f.height) document.body.style.setProperty('--box-h', `${Math.round(b.bottom - f.top)}px`);
   };
   floatH();
-  /* When the log is resized, or the bottom bar grows (a list, attachments, a status line), a log scrolled to its end
-     stays there. */
+  /* When the log is resized, the bottom bar grows (a list, attachments, a status line) or the working line at the log's
+     end shows, hides or wraps, a log scrolled to its end stays there. */
   if (observed) {
     const sized = new ResizeObserver(() => { seenSize = `${log.clientWidth}x${log.clientHeight}`; gutter(); floatH(); if (stick) scrollEnd(); schedulePin(); });
     sized.observe(log);
     sized.observe(bottom);
+    if (QUEUE_IN_LOG) sized.observe(statusEl);
   }
   /* VS Code hides a tab's page by shrinking its frame and gives the frame its size back when the tab shows again. The
      log is laid out at the small size meanwhile, where the browser moves its scroll position to keep a row in view,

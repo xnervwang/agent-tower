@@ -244,9 +244,9 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   max-width: min(520px, calc(100% - 40px));
   line-height: 1.6;
 }
-/* Gone once the log has a row: the queue a Claude Code or OpenCode page keeps at the log's end does not count while
-   it is empty. */
-#log:not(:empty):not(:has(> #queued:only-child:empty)) ~ #welcome {
+/* Gone once the log has a row: the working line and the queue a Claude Code or OpenCode page keeps at the log's end do
+   not count while the queue is empty. */
+#log:has(> :not(#status, #queued:empty)) ~ #welcome {
   display: none;
 }
 
@@ -6285,10 +6285,11 @@ body:not([data-agent="Codex"]) .question:not(.settled) {
 body:not([data-agent="Codex"]) #pinned {
   left: max(20px, calc((100% - var(--dock)) / 2));
 }
-/* The working line over the message box starts where the log does: the bottom bar's 20px padding and the line's 6px
-   inside it. */
-body:not([data-agent="Codex"]) #status {
-  margin-left: max(6px, calc((100% + 40px - var(--dock)) / 2 - 14px));
+/* The working line at the log's end (chat.js keepQueuedLast), after the rows and over the queue, as the Claude Code
+   panel's new look has its spinner row: at the column's left edge, a row's height. */
+body:not([data-agent="Codex"]) #log > #status {
+  min-height: 24px;
+  margin: 4px 0 0;
 }
 body:not([data-agent="Codex"]) #pinned {
   border-top-width: 0;
