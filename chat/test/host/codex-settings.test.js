@@ -114,3 +114,18 @@ test('the follow-up behaviour, where /review runs and the reader\'s time zone go
   assert.deepEqual([t.followUpQueueMode, t.reviewDelivery, 'timeZone' in t], ['queue', 'inline', false], 'anything else is the default, and no zone without one');
   assert.equal(typeof t.tellTimeZone, 'boolean');
 });
+
+test("the folder of Codex's extension is passed as VS Code reports it, and an extension change is heard", () => {
+  const { vscode, control } = fake.create();
+  assert.equal('extensionPath' in codexSettings(vscode), false, 'not given while Codex\'s extension is not installed');
+  control.state.extensions.set('openai.chatgpt', { id: 'openai.chatgpt', extensionPath: '/elsewhere/exts/openai.chatgpt-26.1209.41427' });
+  assert.equal(codexSettings(vscode).extensionPath, '/elsewhere/exts/openai.chatgpt-26.1209.41427', 'wherever VS Code keeps it');
+  const listeners = [];
+  vscode.extensions.onDidChange = (fn) => { listeners.push(fn); return { dispose: () => listeners.splice(listeners.indexOf(fn), 1) }; };
+  let heard = 0;
+  const sub = onDidChangeSettings(vscode, () => { heard++; });
+  for (const fn of [...listeners]) fn();
+  assert.equal(heard, 1, 'an extension installed, updated or removed is heard');
+  sub.dispose();
+  assert.equal(listeners.length, 0, 'and let go once disposed');
+});

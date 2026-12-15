@@ -200,9 +200,19 @@ function codexExtension(home = os.homedir()) {
  * chatgpt.cliExecutable setting when that is set, as a channel here runs the program it names, and never one on PATH),
  * else the first codex on PATH (onPath, which fills `skipped`). The engine's program() and the window's work plan pass
  * (chat/src/host/codex-work-plan.js) both pick it here, so the plugin is installed by the program the conversations run.
+ * `extension` is the folder VS Code reports for Codex's extension (ctx.codexSettings().extensionPath): VS Code started
+ * with --extensions-dir keeps its extensions outside the home folder, where codexExtension() does not look.
  */
-function defaultProgram({ env = process.env, platform = process.platform, arch = process.arch, home = os.homedir(), skipped = [] } = {}) {
-  return bundledCodex(codexExtension(home), { platform, arch }) || onPath(env, platform, { arch, skipped }) || '';
+function defaultProgram({ env = process.env, platform = process.platform, arch = process.arch, home = os.homedir(), skipped = [], extension = '' } = {}) {
+  return bundledCodex(extension, { platform, arch }) || bundledCodex(codexExtension(home), { platform, arch }) || onPath(env, platform, { arch, skipped }) || '';
+}
+
+/* The folder of Codex's extension the window's VS Code reports, as ctx.codexSettings() gives it, or ''. */
+function reportedExtension(ctx) {
+  try {
+    const set = (ctx && typeof ctx.codexSettings === 'function' && ctx.codexSettings()) || {};
+    return typeof set.extensionPath === 'string' ? set.extensionPath : '';
+  } catch (_) { return ''; }
 }
 
 /* `efforts` holds the reasoning levels the model takes. */
@@ -339,7 +349,8 @@ function createEngine(ctx = {}) {
   const skippedSaid = new Set();
   async function program() {
     const skipped = [];
-    const found = defaultProgram({ env: baseEnv, platform: ctx.platform || process.platform, arch: ctx.arch || process.arch, home: ctx.home || os.homedir(), skipped });
+    const found = defaultProgram({ env: baseEnv, platform: ctx.platform || process.platform, arch: ctx.arch || process.arch, home: ctx.home || os.homedir(), skipped,
+      extension: reportedExtension(ctx) });
     for (const f of skipped) {
       if (skippedSaid.has(f)) continue;
       skippedSaid.add(f);
@@ -1111,4 +1122,4 @@ function createEngine(ctx = {}) {
   return engine;
 }
 
-module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, onPath, cmdTarget, defaultProgram, ID, LABEL };
+module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, reportedExtension, onPath, cmdTarget, defaultProgram, ID, LABEL };

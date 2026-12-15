@@ -19,13 +19,16 @@
  *                        (agentTower.chat.codex.wakeUps is off in Custom) or 'mode:<the token mode's label>'
  *   detachedEndNotices   whether a conversation is told when a command it left running detached stops
  *                        (src/engines/codex/background.js)
+ *   extensionPath        the folder of Codex's VS Code extension (openai.chatgpt) as this VS Code reports it, given
+ *                        when it is installed: the engine starts the codex it ships (src/engines/codex/index.js
+ *                        defaultProgram), also where VS Code keeps extensions outside the home folder (--extensions-dir)
  *
  * Both of those start a turn nobody asked for, so they are off in Restricted Mode. Otherwise the token mode decides
  * (src/shared/token-mode.js): outside Custom its table, and in Custom agentTower.chat.codex.wakeUps and
  * agentTower.chat.codex.detachedEndNotices, each on until it is turned off.
  *
- * onDidChangeSettings(vscode, fn) calls fn when any of these may have changed: one of the settings, the token mode, or
- * the workspace being trusted. The conversation host keeps the values of the window's latest configure, which the
+ * onDidChangeSettings(vscode, fn) calls fn when any of these may have changed: one of the settings, the token mode, the
+ * workspace being trusted, or the installed extensions. The conversation host keeps the values of the window's latest configure, which the
  * window sends again then (src/agent-host/remote.js).
  */
 const brand = require('../brand');
@@ -38,6 +41,8 @@ const KEYS = Object.freeze({
 
 /* The follow-up behavior a value of agentTower.chat.codex.followUpQueueMode stands for: 'steer' for 'steer' and
    'interrupt', else 'queue'. */
+/* Codex's own VS Code extension. */
+const CODEX_EXTENSION = 'openai.chatgpt';
 const followUpModeOf = (v) => (v === 'steer' || v === 'interrupt' ? 'steer' : 'queue');
 
 /* Whether feature `id` of the token mode runs now for these pages' Codex conversations. */
@@ -67,6 +72,14 @@ function steerForInterrupt(vscode, c) {
   Promise.resolve().then(() => c.update('codex.followUpQueueMode', 'steer', global)).catch(() => {}).finally(() => rewriting.delete(vscode));
 }
 
+/* The folder of Codex's VS Code extension as `vscode` reports it, or ''. */
+function extensionPathOf(vscode) {
+  try {
+    const x = vscode.extensions && typeof vscode.extensions.getExtension === 'function' ? vscode.extensions.getExtension(CODEX_EXTENSION) : null;
+    return x && typeof x.extensionPath === 'string' ? x.extensionPath : '';
+  } catch (_) { return ''; }
+}
+
 function codexSettings(vscode, { zone } = {}) {
   const c = vscode.workspace.getConfiguration(brand.prefix);
   const trusted = vscode.workspace.isTrusted !== false;
@@ -87,6 +100,7 @@ function codexSettings(vscode, { zone } = {}) {
     reviewDelivery: c.get('codex.reviewDelivery') === 'detached' ? 'detached' : 'inline',
     tellTimeZone: byMode !== null ? byMode : c.get('tellCodexYourTimeZone', true) !== false,
     ...(timeZone ? { timeZone } : {}),
+    ...(extensionPathOf(vscode) ? { extensionPath: extensionPathOf(vscode) } : {}),
   };
 }
 
@@ -104,7 +118,8 @@ function affects(e) {
 function onDidChangeSettings(vscode, fn) {
   const subs = [vscode.workspace.onDidChangeConfiguration((e) => { if (affects(e)) fn(); })];
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => fn()));
+  if (vscode.extensions && typeof vscode.extensions.onDidChange === 'function') subs.push(vscode.extensions.onDidChange(() => fn()));
   return { dispose: () => { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } } };
 }
 
-module.exports = { codexSettings, onDidChangeSettings, affects, followUpModeOf, KEYS };
+module.exports = { codexSettings, onDidChangeSettings, affects, followUpModeOf, extensionPathOf, KEYS };

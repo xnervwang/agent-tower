@@ -427,8 +427,8 @@ function create(api) {
         if (program) {
           let where = 'on PATH';
           try {
-            const { codexExtension, bundledCodex } = require('./index');
-            if (program === bundledCodex(codexExtension(userHome()))) where = 'in Codex\'s VS Code extension';
+            const { codexExtension, bundledCodex, reportedExtension } = require('./index');
+            if (program === bundledCodex(reportedExtension(ctx)) || program === bundledCodex(codexExtension(userHome()))) where = 'in Codex\'s VS Code extension';
           } catch (_) { /* taken as found on PATH */ }
           lines.push(`Codex program: ${program} (${where})`);
         } else lines.push('Codex program: none on PATH or in Codex\'s VS Code extension');

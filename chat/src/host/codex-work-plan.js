@@ -148,9 +148,9 @@ function codexProgram(env = process.env, platform = process.platform, o = {}) {
  * Runs fn(engine) with the Codex engine's work plan methods (plugin.js create) against an app-server of Codex's first
  * channel (agentTower.chat.codex.channels), started by the first method that needs one and stopped when fn is done.
  * `home` stands for <home>/.agent-tower, where the plugin is staged and its plans backed up; `start` replaces
- * startAppServer for the tests.
+ * startAppServer for the tests; `extension()` gives the folder of Codex's extension VS Code reports (defaultProgram).
  */
-function localOpener({ channels = () => [], env = process.env, storage = '', home, log = () => {}, start } = {}) {
+function localOpener({ channels = () => [], env = process.env, storage = '', home, log = () => {}, start, extension = () => '' } = {}) {
   return async function open(fn) {
     const plugin = require('../../../src/engines/codex/plugin');
     const { pick, launchOf } = require('../../../src/engines/channels');
@@ -158,7 +158,7 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
     const channel = pick(Array.isArray(list) && list.length ? list : [{ name: 'Codex', program: '', args: [], env: {} }]);
     let starting = null;
     const server = () => starting || (starting = (async () => {
-      const launch = launchOf(channel, { program: channel.program ? '' : codexProgram(env), args: ['app-server'], baseEnv: env });
+      const launch = launchOf(channel, { program: channel.program ? '' : codexProgram(env, process.platform, { extension: String(extension() || '') }), args: ['app-server'], baseEnv: env });
       if (!launch) throw Object.assign(new Error('no codex program was found on PATH or in Codex\'s VS Code extension'), { code: NO_CODEX });
       const run = start || require('../../../src/engines/codex/app-server').startAppServer;
       let version = '0';
@@ -194,7 +194,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   download = runtime.download, env = process.env, home, wanted = () => true, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
-  const opener = open || localOpener({ channels, env, storage, home, log });
+  const opener = open || localOpener({ channels, env, storage, home, log, extension: () => codexSettings.extensionPathOf(vscode) });
   const changed = new vscode.EventEmitter();
   subs.push(changed);
   const fromChanged = new vscode.EventEmitter();
