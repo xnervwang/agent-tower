@@ -38,7 +38,8 @@ const { PassThrough } = require('stream');
  * after an interrupted turn, and before the stand-in exits at the end of its input.
  *
  * Its arguments, its folder, a few variables and the time are appended to FAKE_CLAUDE_LOG as one JSON line per start,
- * each message it reads adds a line with its text and the time, and each rename_session request adds a line too.
+ * each message it reads adds a line with its text and the time (`received`), each message it starts on, as it replays
+ * it, a line with its text (`ran`), and each rename_session request adds a line too.
  */
 function fakeProgram() {
   const fs = require('fs');
@@ -83,7 +84,10 @@ function fakeProgram() {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const waiting = [];
   const textOf = (m) => (m.message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
-  const replay = (m, content) => out({ type: 'user', message: { role: 'user', content: content || m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), isReplay: true });
+  const replay = (m, content) => {
+    if (process.env.FAKE_CLAUDE_LOG) fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, ran: textOf(m), at: Date.now() }) + '\n');
+    out({ type: 'user', message: { role: 'user', content: content || m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), isReplay: true });
+  };
   /* The texts of the messages that waited, which the turn takes now. */
   function takeWaiting() {
     const batch = waiting.splice(0);
