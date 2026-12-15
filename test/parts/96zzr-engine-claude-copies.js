@@ -69,9 +69,10 @@ module.exports = async ({ eq, tmp, root }) => {
   const engine = createEngine({ env, storageDir: tmp('copies-store'), channels, log: () => {} });
   try {
     const rowsOf = (rows, which) => rows.filter((r) => r.id === which).map((r) => [r.title, r.cwd]);
-    eq(rowsOf(await engine.listSessions(), id), [['Live title', job]], 'the list of all conversations has one row for it, with the title and folder of its live copy');
-    eq(rowsOf(await engine.listSessions({ folders: [alpha] }), id), [['Live title', job]],
-      'a folder whose project folder holds the stale copy lists the conversation from its live copy');
+    eq(rowsOf(await engine.listSessions(), id), [['Live title', beta]],
+      'the list of all conversations has one row for it, with the title of its live copy and the folder that copy goes on in');
+    eq([rowsOf(await engine.listSessions({ folders: [beta] }), id), rowsOf(await engine.listSessions({ folders: [alpha] }), id)], [[['Live title', beta]], []],
+      'the folder the live copy goes on in lists it; the folder whose project folder holds the stale copy does not');
 
     const c = await engine.session(id, { cwd: alpha });
     const startsIn = real(c.cwd);
