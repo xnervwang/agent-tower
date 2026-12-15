@@ -1332,7 +1332,9 @@
   const SETTINGS_KEYS = ['scope', 'reasoning_effort', 'max_concurrent_subagents'];
   function settingsRequest(item) {
     if (!item || item.kind !== 'question' || item.server !== 'codex_settings') return null;
-    const [head, summary, rest] = String(item.message || '').split('\n\n');
+    /* Its words as Codex gives them, without the server's name the engine may put in front of a form's. */
+    const said = String(item.message || '');
+    const [head, summary, rest] = (said.startsWith('codex_settings: ') ? said.slice('codex_settings: '.length) : said).split('\n\n');
     const fields = Array.isArray(item.fields) ? item.fields : [];
     const by = new Map(fields.map((f) => [f.key, f]));
     if (head !== 'Update my settings?' || !summary || rest !== undefined || !fields.length || fields.some((f) => !SETTINGS_KEYS.includes(f.key) || !f.required)) return null;

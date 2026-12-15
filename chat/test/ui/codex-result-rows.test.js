@@ -210,6 +210,7 @@ test("Codex's suggestion of settings is a card of its own, the settings it would
   assert.equal(CT.settingsRequest(ask('Update my settings?\n\nReasoning effort · medium → high', { scope: scope(false), reasoning_effort: { type: 'string', title: 'Reasoning effort', enum: ['low', 'high'], default: 'high' }, other: { type: 'string' } })), null,
     'a field of any other kind: an MCP form as any');
   assert.equal(CT.settingsRequest({ ...full, server: 'ledger' }), null);
+  assert.deepEqual(CT.settingsRequest({ ...full, message: `codex_settings: ${full.message}` }), s, "the server's name in front of its words, as the engine puts it before a form's");
   const legacy = CT.settingsRequest(ask('Update my settings?\n\nUse a faster model for this task.', { scope: scope(false) }));
   assert.deepEqual([legacy.canSave, legacy.legacySummary, legacy.effort, legacy.limit], [false, 'Use a faster model for this task.', null, null]);
   assert.deepEqual([CT.settingsTooLow(s, 2), CT.settingsTooLow(s, 3), CT.settingsTooLow(s, '')], [true, false, false]);
