@@ -82,7 +82,7 @@ test('each code block gets a Wrap button left of its copy button, and keeps it p
   const set = fn('setCodeWrap');
   assert.match(set, /wrap\.classList\.toggle\('wrapped', on\)/);
   assert.match(set, /aria-pressed/);
-  assert.match(set, /X\.codeWrapTitle\(on\)/);
+  assert.match(set, /X\.codeWrapTitle\(on, AGENT === 'Codex'\)/);
   assert.match(PAGE, /const wrapCode = target\.closest\('button\.wrap-code'\);\n {4}if \(wrapCode\) \{\n {6}setCodeWrap\(wrapCode\.parentElement, wrapCode, !wrapCode\.parentElement\.classList\.contains\('wrapped'\)\);\n {6}return;/,
     'a click flips the block it is on');
   assert.ok(PAGE.indexOf("target.closest('button.wrap-code')") < PAGE.indexOf("target.closest('button.copy')"), 'a click on it is not taken for Copy');
@@ -241,4 +241,14 @@ test("the panel sends the policy with the options of a conversation whose engine
   await settle();
   assert.equal('policy' in posted(other.panel, 'options').pop(), false);
   other.chat.dispose();
+});
+
+test('on Codex\'s page a code block\'s Wrap button says Enable word wrap and Disable word wrap, and its head names the language or Plain text', () => {
+  assert.equal(X.codeWrapTitle(false, true), 'Enable word wrap');
+  assert.equal(X.codeWrapTitle(true, true), 'Disable word wrap');
+  assert.deepEqual(['bash', 'sh', 'JSON', 'ts', 'yml', 'html', 'text', '', 'tsv'].map((l) => X.codeLangName(l, true)),
+    ['Bash', 'Bash', 'JSON', 'TypeScript', 'YAML', 'XML', 'Plain text', 'Plain text', 'tsv'], 'a language it has no name for keeps its id');
+  assert.deepEqual(['bash', ''].map((l) => X.codeLangName(l, false)), ['bash', ''], 'the other pages keep the id, and none without one');
+  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', AGENT === 'Codex'\);\n\s+if \(langName\) wrap\.appendChild\(el\('span', 'code-lang', langName\)\);/);
 });

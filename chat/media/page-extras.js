@@ -13,9 +13,30 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ChatExtras = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* The title of a code block's Wrap button, which says what a click does. */
-  function codeWrapTitle(on) {
+  /* The title of a code block's Wrap button, which says what a click does; on Codex's page (`codex`) in its words. */
+  function codeWrapTitle(on, codex = false) {
+    if (codex) return on ? 'Disable word wrap' : 'Enable word wrap';
     return on ? 'Stop wrapping: scroll long lines sideways' : 'Wrap long lines to the width of the panel';
+  }
+
+  /* The names Codex's page heads a code block with, by the language its fence names, and the other names it takes. */
+  const LANG_NAMES = Object.freeze({ arduino: 'Arduino', bash: 'Bash', c: 'C', cpp: 'C++', csharp: 'C#', css: 'CSS', diff: 'Diff', go: 'Go',
+    graphql: 'GraphQL', http: 'HTTP', ini: 'INI', java: 'Java', javascript: 'JavaScript', json: 'JSON', kotlin: 'Kotlin', latex: 'LaTeX',
+    less: 'Less', lua: 'Lua', makefile: 'Makefile', markdown: 'Markdown', mermaid: 'Mermaid', objectivec: 'Objective-C', perl: 'Perl',
+    php: 'PHP', 'php-template': 'PHP template', plaintext: 'Plain text', python: 'Python', 'python-repl': 'Python REPL', r: 'R', ruby: 'Ruby',
+    rust: 'Rust', scss: 'SCSS', shell: 'Shell', sql: 'SQL', swift: 'Swift', tsrx: 'TSRX', typescript: 'TypeScript', vbnet: 'Visual Basic .NET',
+    wasm: 'WebAssembly', xml: 'XML', yaml: 'YAML' });
+  const LANG_ALSO = Object.freeze({ 'c#': 'csharp', 'c++': 'cpp', cs: 'csharp', gql: 'graphql', html: 'xml', js: 'javascript', jsx: 'javascript',
+    math: 'latex', md: 'markdown', objc: 'objectivec', patch: 'diff', py: 'python', rb: 'ruby', rs: 'rust', sh: 'bash', tex: 'latex',
+    text: 'plaintext', ts: 'typescript', tsx: 'typescript', vb: 'vbnet', yml: 'yaml', zsh: 'bash' });
+  /* What heads a code block whose fence names language `id` ('' for none): on Codex's page (`codex`) that language's
+     name, the id as it is for one it has no name for, and Plain text for none; elsewhere the id, nothing for none. */
+  function codeLangName(id, codex = false) {
+    const raw = String(id || '');
+    if (!codex) return raw;
+    const key = raw.trim().toLowerCase();
+    if (!key) return LANG_NAMES.plaintext;
+    return LANG_NAMES[LANG_ALSO[key] || key] || raw;
   }
 
   /* The title of Fork from here under a reply. */
@@ -74,5 +95,5 @@
     return `${base}. The next turn runs with ${parts.join(', ')}`;
   }
 
-  return { codeWrapTitle, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle };
+  return { codeWrapTitle, codeLangName, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle };
 }));

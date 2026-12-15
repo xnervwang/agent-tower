@@ -1769,7 +1769,9 @@
       wrap.appendChild(btn);
       const code = pre.querySelector('code');
       const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
-      if (lang) wrap.appendChild(el('span', 'code-lang', lang[1]));
+      /* Codex's page heads a block with its language's name, Plain text without one (X.codeLangName). */
+      const langName = X.codeLangName(lang ? lang[1] : '', AGENT === 'Codex');
+      if (langName) wrap.appendChild(el('span', 'code-lang', langName));
     }
   }
 
@@ -1790,7 +1792,7 @@
   }
   function setCodeWrap(wrap, btn, on) {
     wrap.classList.toggle('wrapped', on);
-    const words = X.codeWrapTitle(on);
+    const words = X.codeWrapTitle(on, AGENT === 'Codex');
     btn.title = words;
     btn.setAttribute('aria-label', words);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
