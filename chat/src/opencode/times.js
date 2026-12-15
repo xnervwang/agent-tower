@@ -14,9 +14,38 @@
  * An assistant message carries `cost` (USD) and `tokens` { input, output, reasoning, cache: { read, write } } in both.
  * Replayed chunks name the message they belong to (2.x `msg_X`, `msg_X:reasoning:0`; 1.x a message or a part id) and
  * tool calls their call id, which is what the lookup is keyed by.
+ *
+ * The model an assistant message came from is 2.x's `model` { id, providerID, variant } and 1.x's `providerID`,
+ * `modelID` and `variant`, the variant being the effort chosen ('default' for none). How a turn ended is 2.x's `idle`
+ * message after it, whose `outcome` is succeeded, failed (with its `error` { type, message, status }) or interrupted;
+ * 1.x has no such message, and its assistant message's `error` { name, data: { message, statusCode } } says it.
  */
+const { toProviderError } = require('./mapper');
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+
+/* What an error the export records means for the turn: { aborted: true } for a stop, else a ProviderError, or null. */
+function errorOf(e) {
+  if (!e || typeof e !== 'object') return null;
+  const data = e.data && typeof e.data === 'object' ? e.data : {};
+  const name = String(e.type || e.name || '');
+  if (name === 'aborted' || name === 'MessageAbortedError') return { aborted: true };
+  const message = String((typeof e.message === 'string' && e.message) || (typeof data.message === 'string' && data.message) || name || 'OpenCode reported an error');
+  const pe = toProviderError(message);
+  const status = Number(e.status || data.statusCode) || 0;
+  if (status === 429 || /rate.?limit/i.test(name)) pe.kind = 'throttled';
+  else if (name === 'ProviderAuthError' || /\bauth/i.test(name)) pe.kind = 'auth';
+  return pe;
+}
+
+/* The `<provider>/<model>` of an assistant message, and the effort its variant names; '' for either it does not give. */
+function modelOf(info) {
+  const m = info.model && typeof info.model === 'object' ? info.model : null;
+  const provider = String((m && m.providerID) || info.providerID || '');
+  const id = String((m && m.id) || info.modelID || '');
+  const variant = String((m && m.variant) || info.variant || '');
+  return { model: provider && id ? `${provider}/${id}` : '', effort: variant && variant !== 'default' ? variant : '' };
+}
 
 /* A replayed chunk's messageId without the `:<kind>:<n>` that 2.x appends to the message's own id. */
 const baseId = (mid) => (typeof mid === 'string' ? mid.split(':')[0] : '');
@@ -30,8 +59,10 @@ function usedOf(tokens) {
 
 /*
  * { messages: Map<id, { created, done }>, calls: Map<call id, { created, done }>, users: [{ id, text, at }],
- *   assistants: Map<id, { order, cost, tokens }>, owners: Map<part id, message id>, after: Map<user id, [assistant id]> }
- * from an export, or null when it is not one. `after` lists the assistant messages between a user message and the next.
+ *   assistants: Map<id, { order, cost, tokens, model, effort, error }>, owners: Map<part id, message id>,
+ *   after: Map<user id, [assistant id]>, ends: Map<user id, { outcome, error }> } from an export, or null when it is
+ * not one. `after` lists the assistant messages between a user message and the next, `ends` the last idle message
+ * between them (2.x), and an assistant's `error` is errorOf() its error, null when it has none.
  */
 function lookupOf(exported) {
   const list = exported && Array.isArray(exported.messages) ? exported.messages : null;
@@ -42,6 +73,7 @@ function lookupOf(exported) {
   const assistants = new Map();
   const owners = new Map();
   const after = new Map();
+  const ends = new Map();
   let lastUser = '';
   let order = 0;
   const span = (t) => ({ created: num(t && (t.created || t.start)), done: num(t && (t.completed || t.end)) });
@@ -67,9 +99,10 @@ function lookupOf(exported) {
     if (role === 'assistant' && id) {
       const cost = typeof info.cost === 'number' && Number.isFinite(info.cost) && info.cost >= 0 ? info.cost : null;
       const tokens = info.tokens && typeof info.tokens === 'object' ? info.tokens : null;
-      assistants.set(id, { order: order++, cost, tokens });
+      assistants.set(id, { order: order++, cost, tokens, ...modelOf(info), error: errorOf(info.error) });
       if (lastUser) after.get(lastUser).push(id);
     }
+    if (role === 'idle' && lastUser && typeof info.outcome === 'string') ends.set(lastUser, { outcome: info.outcome, error: errorOf(info.error) });
     if (role === 'user' && id) {
       lastUser = id;
       after.set(id, []);
@@ -78,7 +111,72 @@ function lookupOf(exported) {
       users.push({ id, text, at: own.created });
     }
   }
-  return { messages, calls, users, assistants, owners, after };
+  return { messages, calls, users, assistants, owners, after, ends };
+}
+
+/*
+ * The turns of `events` (a replay, `metas` as for fillTimes) with each user message's turn: its user message and the
+ * assistant messages of `lookup` it holds, those its text and reasoning chunks refer to and those after its user
+ * message that no other turn refers to, oldest first. [{ start, end, user, replies: [assistant] }]; `end` is -1 for a
+ * turn the replay leaves open.
+ */
+function turnsOf(events, metas, lookup) {
+  const ms = Array.isArray(metas) ? metas : [];
+  const ownerOf = (mid) => {
+    if (typeof mid !== 'string' || !mid) return '';
+    const id = lookup.owners.get(mid) || baseId(mid);
+    return lookup.assistants.has(id) ? id : '';
+  };
+  const turns = [];
+  let cur = null;
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i];
+    if (!ev) continue;
+    if (ev.type === 'turnStart') { cur = { start: i, end: -1, user: '', named: new Set() }; turns.push(cur); continue; }
+    if (!cur) continue;
+    if (ev.type === 'userMessage' && typeof ev.messageId === 'string' && !cur.user) cur.user = ev.messageId;
+    else if (ev.type === 'text' || ev.type === 'reasoning') { const id = ownerOf((ms[i] || {}).mid); if (id) cur.named.add(id); }
+    else if (ev.type === 'turnEnd') { cur.end = i; cur = null; }
+  }
+  const named = new Set(turns.flatMap((t) => [...t.named]));
+  return turns.map((t) => {
+    const ids = new Set(t.named);
+    for (const id of (t.user && lookup.after.get(t.user)) || []) if (!named.has(id)) ids.add(id);
+    const replies = [...ids].map((id) => lookup.assistants.get(id)).filter(Boolean).sort((a, b) => a.order - b.order);
+    return { start: t.start, end: t.end, user: t.user, replies };
+  });
+}
+
+/*
+ * `events` (a replay, `metas` as for fillTimes) with what `lookup` says of each turn: its turnStart names the model
+ * and effort of its last assistant message that names one (as a live turnStart names those it runs with), and its
+ * turnEnd says how it ended: reason 'error' with the error when its idle message says failed, 'aborted' when it says
+ * interrupted; without an idle message (1.x), by the error of its last assistant message. A turn the lookup has
+ * nothing of is left as it is. Returns a new array, of the same length and order.
+ */
+function fillTurns(events, metas, lookup) {
+  const out = Array.isArray(events) ? events.map((e) => (e && typeof e === 'object' ? { ...e } : e)) : [];
+  if (!lookup || !lookup.assistants) return out;
+  for (const t of turnsOf(out, metas, lookup)) {
+    const named = [...t.replies].reverse().find((a) => a.model);
+    const start = out[t.start];
+    if (named && !start.modelId) {
+      start.modelId = named.model;
+      if (named.effort && !start.effort) start.effort = named.effort;
+    }
+    const end = t.end >= 0 ? out[t.end] : null;
+    if (!end || end.reason !== 'endTurn') continue;
+    const idle = t.user && lookup.ends ? lookup.ends.get(t.user) : null;
+    const last = t.replies[t.replies.length - 1];
+    let error = null;
+    if (idle && idle.outcome === 'interrupted') error = { aborted: true };
+    else if (idle && idle.outcome === 'failed') error = idle.error || (last && last.error) || toProviderError('');
+    else if (!idle && last && last.error) error = last.error;
+    if (!error) continue;
+    if (error.aborted) end.reason = 'aborted';
+    else { end.reason = 'error'; end.error = { kind: error.kind, message: error.message }; }
+  }
+  return out;
 }
 
 /*
@@ -191,4 +289,4 @@ function fillUsage(events, metas, lookup) {
   return { events: outEvents, metas: outMetas };
 }
 
-module.exports = { lookupOf, fillTimes, fillUsage, usedOf, baseId };
+module.exports = { lookupOf, fillTimes, fillTurns, fillUsage, usedOf, baseId, errorOf };

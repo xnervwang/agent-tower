@@ -1669,7 +1669,8 @@ function createOpenCode(opts = {}) {
       const events = [...h.replay.events, ...tail];
       const metas = [...h.replay.metas, ...tail.map(() => ({}))];
       const look = await timesAfter(exporting, loading, exportWaitMs);
-      const filled = look ? times.fillUsage(times.fillTimes(events, metas, look), metas, look) : { events, metas };
+      /* The export also names each turn's model and effort and how the turn ended, which the replay leaves out. */
+      const filled = look ? times.fillUsage(times.fillTurns(times.fillTimes(events, metas, look), metas, look), metas, look) : { events, metas };
       h.events = filled.events;
       /* Only the export has the times of the last message and reply, which the conversation lists show. */
       if (look) {
