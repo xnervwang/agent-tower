@@ -9,7 +9,8 @@
  * an async function of (vscode, require, arg) and writes <id>.res.json. Files rather than a socket, because the window
  * is reloaded during a run and a request left in the folder waits for the next extension host, which announces itself
  * in host-<pid>.json. A request written as <id>.next.json is run only by an extension host that starts after it was
- * written, as it activates, for what has to happen as the window comes back from a reload.
+ * written, as it activates, for what has to happen as the window comes back from a reload. Agent Tower's own
+ * activation events activate this too, so that such a request starts while Agent Tower activates.
  */
 const fs = require('fs');
 const path = require('path');

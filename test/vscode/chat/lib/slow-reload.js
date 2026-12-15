@@ -17,11 +17,12 @@ const path = require('path');
 
 const BUSY_MS = 5000;
 const EDITOR = '#workbench\\.parts\\.editor';
-/* Run by the next extension host as it activates (helper/ .next.json): waits for Agent Tower to have activated, then
-   holds the extension host for arg.ms. */
+/* Run by the next extension host as it activates (helper/ .next.json), which Agent Tower's activation events activate
+   too: waits for Agent Tower to have activated, looking each time the extension host has taken what came in, then holds
+   the extension host for arg.ms. */
 const BUSY = `const e = vscode.extensions.getExtension("xnervwang.agent-tower");
   const t0 = Date.now();
-  while (!(e && e.isActive) && Date.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 5));
+  while (!(e && e.isActive) && Date.now() - t0 < 60000) await new Promise((r) => setImmediate(r));
   const from = Date.now();
   while (Date.now() - from < arg.ms) { Math.sqrt(from); }
   return { active: !!(e && e.isActive), waitedMs: from - t0, heldMs: Date.now() - from };`;
