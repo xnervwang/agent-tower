@@ -1006,7 +1006,7 @@ body:not([data-agent="Codex"]) .md a:is([href^="http://" i], [href^="https://" i
 }
 
 /* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them, shown whether or not the
-   pointer is on the reply, on every agent's page; a Codex reply's are Copy, its … and Branch in new chat. */
+   pointer is on the reply, on every agent's page; a Codex reply has its … and Branch in new chat after them. */
 .reply-acts {
   display: flex;
   gap: 4px;

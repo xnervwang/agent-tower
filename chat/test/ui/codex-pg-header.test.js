@@ -203,6 +203,6 @@ test('the host gives the page each turn\'s auto-review and memory citations, rep
   assert.match(OWN, /m\.type === 'cxChromeTurnExtras'/);
 });
 
-test("a Codex page hides a reply's Bookmark, which Codex's page has not", () => {
-  assert.match(CSS, /body\.cx-chrome \.reply-mark \{\n\s*display: none;/);
+test("a Codex page shows a reply's Bookmark, as the Claude Code panel does", () => {
+  assert.doesNotMatch(CSS, /\.reply-mark\s*\{[^}]*display: none;/);
 });
