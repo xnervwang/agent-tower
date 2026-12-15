@@ -87,7 +87,8 @@ test("a Codex command that ended well says Success, and one that printed nothing
   assert.deepEqual(O.commandEnd('OpenCode', true, 'done', ''), { noOutput: false, success: false });
   assert.match(PAGE, /entry\.endWords = el\('span', null, 'Success'\);\n\s*entry\.endLine\.append\(icon\('check'\), entry\.endWords\);/);
   assert.match(PAGE, /const ended = O\.commandEnd\(AGENT, P\.isShell\(item\.name\), item\.state, result\);/);
-  assert.match(PAGE, /entry\.outBox\.hidden = !\(result \|\| feedback \|\| ended\.noOutput\)/, 'the OUT box shows for a command with no output');
+  assert.match(PAGE, /entry\.outBox\.hidden = !\(output \|\| feedback \|\| ended\.noOutput\)/, 'the OUT box shows for a command with no output');
+  assert.match(PAGE, /const output = entry\.exitAtEnd \? P\.exitLess\(item\.name, result\) : result;/, 'on a Codex page the output is the result as it is');
   assert.match(PAGE, /const footer = O\.commandFooter\(AGENT, P\.isShell\(item\.name\), item\.state, item\.display\);\n\s*entry\.endLine\.hidden = !footer;/);
   assert.match(PAGE, /function showOutput\(entry, result\) \{[\s\S]{0,300}?if \(O\.commandEnd\(AGENT, P\.isShell\(it\.name\), it\.state, result\)\.noOutput\) result = 'No output';/);
   assert.match(CSS, /\.tool-out\.no-output pre \{[^}]*color: var\(--muted\);/);

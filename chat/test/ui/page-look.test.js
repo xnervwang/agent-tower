@@ -6,7 +6,7 @@
 /*
  * Tests for what the chat page shows as the Claude Code panel does: a failed command's exit code, a long output folded
  * to its first and last lines, a file named with its folder, a call's input as name and value lines, Copy and Bookmark
- * under a reply, and the bookmarks listed with the user's messages.
+ * under a reply, a reply's time and figures before its words, and the bookmarks listed with the user's messages.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,20 +30,50 @@ test('a shell call that failed names its exit code from the first or last line o
   assert.ok(P.isShell('Bash') && P.isShell('local_shell') && !P.isShell('Grep'));
   assert.match(PAGE, /const code = item\.state === 'error' \? \(given != null \? given : P\.exitCode\(item\.name, item\.result\)\) : null;/);
   assert.match(CSS, /\.exit-code \{[\s\S]*?margin-left: auto;[\s\S]*?color: var\(--vscode-errorForeground\);/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tool-head \.exit-code \{\n\s*order: 8;\n\s*margin-left: 0;/,
+    'on a Claude Code or OpenCode page it ends the row, after the arrow and the buttons');
+});
+
+test("on a Claude Code or OpenCode page a failed command's output leaves out the exit code its row ends with", () => {
+  assert.equal(P.exitLess('Bash', 'Exit code 3'), '', 'that line was all of it');
+  assert.equal(P.exitLess('Bash', 'Exit code 1\nls: cannot access x'), 'ls: cannot access x', 'Claude Code, first');
+  assert.equal(P.exitLess('bash', 'ls: cannot access x\n\nExit code: 2\n'), 'ls: cannot access x', 'OpenCode, last, with the blank line before it');
+  assert.equal(P.exitLess('Bash', 'a\nExit code 3 was printed by the test\nb'), 'a\nExit code 3 was printed by the test\nb', 'a line in the middle is output');
+  assert.equal(P.exitLess('Bash', 'Exit code 0\nok'), 'Exit code 0\nok', 'zero is no failure');
+  assert.equal(P.exitLess('Read', 'Exit code 2'), 'Exit code 2', 'only a shell call');
+  assert.match(PAGE, /entry\.exitAtEnd = code != null && AGENT !== 'Codex';/, 'a Codex page keeps it');
+  assert.match(PAGE, /if \(entry\.exitAtEnd\) result = P\.exitLess\(it\.name, result\);/, 'the output shown leaves it out, also once all of it shows');
+  assert.match(PAGE, /const output = entry\.exitAtEnd \? P\.exitLess\(item\.name, result\) : result;/);
+  assert.match(PAGE, /entry\.outBox\.hidden = !\(output \|\| feedback \|\| ended\.noOutput\) \|\| \(!!todos && item\.state !== 'error'\) \|\| silent \|\| quiet \|\|/,
+    'and the row shows only its command when that was all, or all but the sentence an agent gives for printing nothing');
+  assert.match(PAGE, /const SILENT_SHELL = Object\.freeze\(\{ 'Claude Code': \/\^\\\(Bash completed with no output\\\)\$\/, OpenCode: \/\^\\\(no output\\\)\$\/ \}\);/, "each agent's sentence for it");
 });
 
 test('a command output over the limit shows its first three and last five lines and counts the rest', () => {
   const lines = Array.from({ length: 40 }, (_, i) => String(i + 1));
   assert.equal(P.outputFold(lines.slice(0, P.OUT_OVER).join('\n')), null, 'up to the limit it shows whole');
   assert.deepEqual(P.outputFold(`${lines.join('\n')}\n`), { head: '1\n2\n3', tail: '36\n37\n38\n39\n40', hidden: 32 });
-  assert.match(PAGE, /const fold = P\.isShell\(entry\.item && entry\.item\.name\) && !entry\.outAll \? P\.outputFold\(result\) : null;/, 'only a command, until the button shows it all');
+  assert.match(PAGE, /const fold = shell && !entry\.outAll \? \(headed \? P\.headFold\(result\) : P\.outputFold\(result\)\) : null;/, 'only a command, until the button shows it all');
   assert.match(PAGE, /if \(!shut && P\.isShell\(item\.name\) && !named && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a command row starts open on a Codex page');
-  assert.match(PAGE, /const shut = NEW_LOOK && P\.isShell\(item\.name\) && !named && prompt == null && !asking;\n\s*if \(shut && !entry\.shownOnce && \(item\.state === 'done' \|\| item\.state === 'aborted'\)\) \{ entry\.shownOnce = true; if \(silent\) setOpen\(entry, true\); \}/,
-    'in the new look it starts closed, and one that printed nothing opens once it ends');
-  assert.match(PAGE, /else if \(shut && !entry\.open && \(waiting \|\| item\.state === 'running'\)\) entry\.state\.textContent = 'Command';/, '"Command ›" while it waits or runs');
+  assert.match(PAGE, /const shut = NEW_LOOK && P\.isShell\(item\.name\) && !named && prompt == null && !asking;\n\s*if \(shut && entry\.held !== waiting\) \{ entry\.held = waiting; setOpen\(entry, !waiting\); \}/,
+    'in the new look it is open but while its permission request waits, and opens again once that is answered');
+  assert.match(PAGE, /else if \(shut && !entry\.open && \(waiting \|\| item\.state === 'running'\)\) entry\.state\.textContent = 'Command';/, '"Command ›" on a closed one while it waits or runs');
   assert.match(PAGE, /if \(\(item\.name === 'Write' \|\| item\.name === 'Edit'\) && PLAN_FILE\.test\(path\)\) return \{ name: item\.name, summary: 'plan', planFile: true \};/, "a plan's file is \"Write plan\" in the new look");
   assert.match(PAGE, /entry\.shownOnce = true; if \(!\(own && own\.planFile\)\) setOpen\(entry, true\);/, 'and its row stays closed');
   assert.match(PAGE, /if \(item\.name === 'ExitPlanMode'\) return planRow\(item\);/, 'the call that presents it is "Claude’s plan" and its title (planRow)');
+});
+
+test("on a Claude Code or OpenCode page a long command output shows its first five lines, a count of the rest and Open in editor", () => {
+  const lines = (n) => Array.from({ length: n }, (_, i) => `l${i + 1}`).join('\n');
+  assert.equal(P.headFold(lines(P.HEAD_SHOWN + 3)), null, 'up to three lines past the five it shows whole');
+  assert.deepEqual(P.headFold(`${lines(29)}\n`), { head: 'l1\nl2\nl3\nl4\nl5', tail: '', hidden: 24 }, 'as the Claude Code panel shows a grep of 29 lines: 24 more lines');
+  assert.match(PAGE, /const headed = shell && AGENT !== 'Codex';/, 'a Codex page keeps its first and last lines');
+  assert.match(PAGE, /entry\.outTail\.hidden = !fold \|\| !fold\.tail;/);
+  assert.match(PAGE, /entry\.outOpen = el\('button', 'out-open', 'Open in editor'\);/);
+  assert.match(PAGE, /if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: 'output' \}\);/, 'it opens the whole output, as a click on a cut box does');
+  assert.match(PAGE, /entry\.outOpen\.hidden = !\(headed && \(fold \|\| \(entry\.outAll && P\.headFold\(result\)\)\)\);/, 'only on a long one, and still once it all shows');
+  assert.match(CSS, /\.out-open \{[\s\S]*?margin: 0 4px 0 auto;[\s\S]*?text-decoration: underline;/, 'at the right, underlined');
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\):not\(\.vscode-high-contrast\) \.tool\.cc-shell > \.tool-body \{\n\s*border-color: transparent;/, 'in one well without a frame');
 });
 
 test('a file on a row is named by its name and then its folder', () => {
@@ -76,21 +106,39 @@ test('a reply has Copy and Bookmark under it once its turn has ended, and a book
   assert.deepEqual(C.outlineRows(items, ['i3']).map((r) => r.kind), ['user', 'bookmark'], 'an array works too');
 });
 
+test("on a Claude Code or OpenCode page a reply's time, and the turn's figures on its last, come first on its first line of words", () => {
+  const block = CSS.slice(CSS.indexOf('\nbody:not([data-agent="Codex"]) .msg.reply.tl {'));
+  assert.match(block, /^\nbody:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl \{\n  padding: 10px 0 8px;\n\}/, 'no grid putting them at the end of the Copy and Bookmark line');
+  assert.match(block, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.meta \{\n  float: left;\n  display: block;\n  height: 19\.5px;\n  margin: var\(--meta-drop, 0px\) 6px 0 0;\n  line-height: 19\.5px;\n\}/,
+    "before the words, on the line of a paragraph, one line high so that the paragraph's second line starts at the edge");
+  for (const [h, em] of [['h1', '0.54em'], ['h2', '0.46em'], ['h3', '0.1em']]) {
+    assert.ok(block.includes(`body:not([data-agent="Codex"]) .msg.reply.tl:has(> .md > ${h}:first-child) {\n  --meta-drop: ${em};\n}`), `on the baseline of an ${h}`);
+  }
+  assert.match(block, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.md > :first-child:not\(p, h1, h2, h3, h4, h5, h6\),\nbody:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.md > p:first-child:has\(> img, > \.image-missing\) \{\n  clear: left;/,
+    'a list, table, code block, image or the box in an image\'s place starts under them');
+  assert.match(block, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.reply-acts \{\n  clear: left;\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
+  assert.match(block, /@container \(max-width: 600px\) \{\n  body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.meta \{\n    float: none;\n    height: auto;\n    margin: 0;/, 'a narrow log gives them a line of their own, as tall as they wrap');
+  assert.doesNotMatch(block.slice(0, block.indexOf('/* A call\'s row')), /:not\(:has\(> \.reply-acts\)\) > \.meta/, 'a reply in the middle of its turn shows its time too');
+  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time \} = metaRow\(\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.body = el\('div', 'md'\);\n\s*entry\.el\.append\(meta, entry\.body\);/,
+    'the time comes before the words in the row');
+});
+
 test('an answered request leaves no row once its call has a row of its own', () => {
   assert.match(PAGE, /entry\.el\.hidden = decided && \(item\.decision === 'allowOnce' \|\| item\.decision === 'allowSession' \|\| \(!!item\.toolItem && nodes\.has\(item\.toolItem\)\)\);/);
 });
 
-test('the message box and an open request grow with the panel up to 960px on a Codex page and 1280px on the others', () => {
+test('the message box and an open request grow with the panel up to 1280px on the three agents\' pages', () => {
   assert.match(CSS, /--dock: 960px;/);
   assert.match(CSS, /#dock \{\n\s*position: relative;\n\s*max-width: var\(--dock\);/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \{\n\s*--dock: 1280px;\n\s*--ask-w: min\(var\(--dock\), calc\(100% \+ 15px \+ var\(--sb, 0px\)\)\);/);
+  assert.match(CSS, /\nbody \{\n\s*--dock: 1280px;\n\s*--ask-w: min\(var\(--dock\), calc\(100% \+ 15px \+ var\(--sb, 0px\)\)\);/, 'a Codex page\'s too');
 });
 
-test('a Claude Code or OpenCode page fills the panel: the log from the message box\'s left edge to its right padding, the open request over the message box, and replies as wide as the log', () => {
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #log \{\n\s*padding-left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);\n\}/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #pinned \{\n\s*left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);\n\}/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.question:not\(\.settled\) \{\n\s*align-self: flex-start;\n\s*width: var\(--ask-w\);\n\s*max-width: none;\n\s*margin-right: calc\(100% - var\(--ask-w\)\);/);
+test('a page fills the panel: the log from the message box\'s left edge to its right padding, the open request over the message box, and replies as wide as the log', () => {
+  assert.match(CSS, /\nbody #log \{\n\s*padding-left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);\n\}/, 'on a Codex page too');
+  assert.match(CSS, /\nbody #pinned \{\n\s*left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);\n\}/);
+  assert.match(CSS, /\nbody \.question:not\(\.settled\) \{\n\s*align-self: flex-start;\n\s*width: var\(--ask-w\);\n\s*max-width: none;\n\s*margin-right: calc\(100% - var\(--ask-w\)\);/);
   assert.doesNotMatch(CSS, /--at-measure/, 'no cap on a reply\'s line length but the log\'s');
+  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.reply \.md > :is\(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote\) \{\n {2}max-width: none;\n\}/, 'on a Codex page too');
   assert.doesNotMatch(CSS, /@container middle \(min-width: 1050px\)/, 'no centred column at any width');
 });
 
@@ -139,7 +187,7 @@ test('Esc closes the list of your messages before it stops the turn, a click els
   assert.equal(C.escapeAction({ outline: true, status: 'working' }), 'closeOutline');
   assert.equal(C.escapeAction({ menu: true, outline: true, status: 'working' }), 'closeMenu', 'an open list under the box first');
   assert.equal(C.escapeAction({ outline: false, status: 'working' }), 'abort');
-  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\)\) closeOutline\(\);/);
+  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\) && !\(headMarks && headMarks\.contains\(e\.target\)\)\) closeOutline\(\);/);
   assert.match(CSS, /body\.outline-open \.user-actions \{\n\s*right: auto;\n\s*left: 8px;/);
 });
 

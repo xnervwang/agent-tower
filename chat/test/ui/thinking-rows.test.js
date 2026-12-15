@@ -75,3 +75,19 @@ test('a reasoning event that says how long the model thought gives its row that 
   assert.equal(t.items.find((i) => i.kind === 'reasoning').durationMs, undefined, 'none given: none kept');
   assert.equal(P.thoughtLabel(false, r.durationMs), 'Thought for 4s');
 });
+
+test("a thinking row has its time, its delay after your message and the model before its words, as Claude Code Plus writes them; so do your messages and their pinned copy", () => {
+  const vm = require('../../src/ui/view-model.js');
+  const st = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-sonnet-5-5', effort: 'medium' },
+    { type: 'reasoning', delta: 'Let me see', at: 1100 }, { type: 'reasoning', delta: ' more', at: 1200 }], vm.initialState(), 1300);
+  const row = st.items.find((it) => it.kind === 'reasoning');
+  assert.equal(row.rowModel, 'sonnet-5-5 medium', "the turn's model with its effort, taken once");
+  assert.ok(PAGE.includes("if (NEW_LOOK && item.kind === 'reasoning') thoughtModelInto(entry, item);"));
+  assert.ok(PAGE.includes("entry.rowModel = el('span', 'call-figures');\n      entry.label.before(entry.rowModel);"), 'between the delay and the words');
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) details\.reasoning > summary > \.call-figures \{\n\s*margin-right: 8px;/);
+  assert.ok(!/body:not\(\[data-agent="Codex"\]\) \.msg\.user:not\(\.peer\) \.meta \.time/.test(CSS), "your messages' times are not hidden");
+  assert.ok(!/details\.reasoning\.tl > summary > :is\(\.time, \.elapsed\)/.test(CSS), "nor a thinking row's");
+  assert.ok(PAGE.includes('pinText.dataset.time = pinTime.textContent;'));
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\):not\(\[data-off~="timestamps"\]\) #pinned:not\(\.peer\) \.pinned-text::before \{\n\s*content: attr\(data-time\);/,
+    "the pinned copy's time at the start of its first line, the words wrapping under it");
+});
