@@ -1713,7 +1713,10 @@ function reduce(s, ev, now) {
       delete pending[ev.requestId];
       /* The answer's action stays on the row: a form's row says whether it was accepted, declined or cancelled. */
       const action = ['accept', 'decline', 'cancel'].includes(ev.action) ? { action: ev.action } : {};
-      return settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed', ...action }), pending });
+      const settled = settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed', ...action }), pending });
+      /* The user answered it: the turn is the user's too, as Claude Code Plus counts a turn whose question card the user
+         answered, so its end chimes though a notice or a scheduled prompt started it. */
+      return ev.action === 'accept' && settled.turn && settled.turnBy === 'message' ? { ...settled, turnBy: 'user' } : settled;
     }
 
     /* A question of Claude Code's to the user that is not a tool's (request_user_dialog), drawn as a card of choices:

@@ -305,8 +305,18 @@ function createSessionManager(deps) {
         e.asking.set(ev.requestId, { tool, kind: approval ? 'permission' : 'question' });
         e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = approval ? 'permission' : 'question'; break;
       }
-      case 'permissionSettled':
+      /* Auto mode's Continue or Stop (Claude Code's request_user_dialog) waits for the user's choice. */
+      case 'dialog':
+        e.asking.set(ev.requestId, { tool: '', kind: 'choice' });
+        e.state = 'waiting'; e.waitingTool = ''; e.waitingKind = 'choice'; break;
+      /* The user answered a question card: the turn is the user's too, as Claude Code Plus counts it. */
       case 'questionSettled':
+        if (ev.action === 'accept' && e.asking.has(ev.requestId)) e.turnUser = true;
+        e.asking.delete(ev.requestId);
+        stillAsking(e);
+        break;
+      case 'permissionSettled':
+      case 'dialogSettled':
         e.asking.delete(ev.requestId);
         stillAsking(e);
         break;
