@@ -10449,6 +10449,10 @@
   };
   if (toBottom) toBottom.addEventListener('click', () => { scrollEnd(); stick = true; paintToBottom(); });
   log.addEventListener('scroll', () => paintToBottom(), { passive: true });
+  /* A row opened or closed moves the log away from its end, or back to it, with no scroll: a details row's toggle, a
+     call's row opened by a click. */
+  log.addEventListener('toggle', () => paintToBottom(), true);
+  log.addEventListener('click', () => requestAnimationFrame(paintToBottom));
   log.addEventListener('scroll', () => {
     if (stick && log.scrollTop === endTop) return;
     /* A log following its end that the browser moved down, keeping a row in place as the rows at the end changed (the
