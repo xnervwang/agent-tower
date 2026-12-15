@@ -237,12 +237,14 @@
     return c ? c.label : '';
   }
 
-  /* The line a folded aside shows: its label, then its first line, or the whole of it on one line where the page has
-     that (`line`, chat/src/notices.js noticeParts). */
+  /* The line a folded aside shows: its label, then its first line cut at 200 characters, or the whole of it on one line
+     where the page has that (`line`, chat/src/notices.js noticeParts), which a Codex page cuts by its width, as Codex
+     Plus does. */
   function asideLine(item) {
-    const first = item && typeof item.line === 'string' && item.line ? item.line : line(item && item.text);
+    const whole = item && typeof item.line === 'string' && item.line ? item.line : '';
+    const first = whole || line(item && item.text);
     const label = String((item && item.label) || 'Note');
-    return first ? `${label}: ${first.length > 200 ? `${first.slice(0, 200)}…` : first}` : label;
+    return first ? `${label}: ${!whole && first.length > 200 ? `${first.slice(0, 200)}…` : first}` : label;
   }
 
   /* What a command's row says when it has ended, as Codex's own page closes its command card: `noOutput` for one that
