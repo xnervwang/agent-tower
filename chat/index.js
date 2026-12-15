@@ -2689,7 +2689,9 @@ function start(context, log, gate, channel, core) {
       rename: (id, title) => renameConversation(id, title), records: titleRecords, strip: (title) => plainTitle(title),
       elsewhere: (id) => openedElsewhere.get(id) || '', log,
       /* A Claude Code conversation run in a terminal or by claude --bg asks through its transcript (src/host/retitle.js). */
-      ...(a.engine === 'claude' ? { transcriptOf: (id) => require('../src/engines/claude/sessions').transcriptOf(id, { env: { ...process.env, CLAUDE_CONFIG_DIR: a.home(process.env, os.homedir()) } }) } : {}) });
+      ...(a.engine === 'claude' ? { transcriptOf: (id) => require('../src/engines/claude/sessions').transcriptOf(id, { env: { ...process.env, CLAUDE_CONFIG_DIR: a.home(process.env, os.homedir()) } }) } : {}),
+      /* And a Codex conversation no window shows through its rollout, as Codex Plus confirms the call. */
+      ...(a.engine === 'codex' ? { rolloutOf: ((files) => (id) => files.of(id))(require('./src/host/rollout-file').createRolloutFiles({ home: () => a.home(process.env, os.homedir()) })) } : {}) });
   }
   const retitles = {
     track: (id, conv, events) => { const w = retitleWatchers[backend.engineOf(id) || hostEngine(id) || 'opencode']; return w ? w.track(id, conv, events) : () => {}; },
