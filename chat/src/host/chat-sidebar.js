@@ -59,6 +59,7 @@ const HINT = 'Or right-click a conversation in the Conversations sidebar and cho
 const SETTINGS = 'Settings';
 const ADD = 'Add files and more';
 const CLEAR_GOAL = 'Clear goal';
+const GOAL_WORD = 'Goal';
 const INFO = 'About this conversation';
 /* The page files Codex's home page runs, embedded in the page: it loads no file of its own. */
 const MEDIA = path.join(__dirname, '..', '..', 'media');
@@ -102,6 +103,28 @@ const ASKS = Object.freeze(['homePlugins', 'homeFiles', 'homeIde', 'homeSound', 
 const FEEDBACK_LEARN = 'https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance';
 /* How many of the conversations active last the home page lists. */
 const RECENT = 3;
+/*
+ * The home page's Chats, from the history list's rows (src/session-history.js): { rows, total, more }, each row
+ * { key, title, hover, time, mark }. On Codex's home page (`codex`) they are Codex's conversations alone, as Codex's
+ * own home page lists them: those running, waiting or with a reply nobody has read first, then those active last, at
+ * least `recent` of them; each with when it was started, or in its place a mark, 'running' or 'unread', and View all
+ * (`more`) only while Codex has more than are listed, `total` counting Codex's. Elsewhere the `recent` conversations of
+ * every agent active last, with when each was. Embedded in the page by its source, so it uses nothing from here.
+ */
+function homeChats(list, { codex = false, recent = 3, now = Date.now(), age = () => '' } = {}) {
+  const all = (list && Array.isArray(list.rows) ? list.rows : []).filter((r) => r && typeof r.key === 'string');
+  const view = (r, time, mark) => ({ key: r.key, title: String(r.title || ''), hover: String(r.hover || r.title || ''), time, mark });
+  if (!codex) {
+    const rows = all.slice(0, recent).map((r) => view(r, String(r.time || ''), ''));
+    return { rows, total: Number(list && list.total) || rows.length, more: rows.length > 0 };
+  }
+  const own = all.filter((r) => r.s === 'codex');
+  const marked = (r) => (r.runs || r.needs ? 'running' : r.unread ? 'unread' : '');
+  const first = own.filter((r) => marked(r));
+  const picked = first.concat(own.filter((r) => !marked(r))).slice(0, Math.max(recent, first.length));
+  const rows = picked.map((r) => view(r, marked(r) || !(r.createdAt > 0) ? '' : String(age(r.createdAt, now) || ''), marked(r)));
+  return { rows, total: own.length, more: own.length > rows.length };
+}
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /* Codex's home page's icons, drawn here: the home page loads no icon font. */
@@ -153,6 +176,14 @@ body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size
 .home-row:focus-visible, #all:focus-visible, #start:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
 .home-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-time { flex: 0 0 auto; color: var(--vscode-descriptionForeground); }
+/* In place of the time on Codex's home page, a conversation's state: a turning ring while it runs, a dot while a reply
+   waits to be read. */
+.home-mark { align-self: center; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; }
+.home-mark.unread { background: var(--vscode-charts-blue, var(--vscode-focusBorder)); }
+.home-mark.running { border: 1.5px solid color-mix(in srgb, var(--vscode-descriptionForeground) 35%, transparent); border-top-color: var(--vscode-descriptionForeground); animation: home-turn 0.8s linear infinite; }
+@keyframes home-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .home-mark.running { animation: none; } }
+#all[hidden] { display: none; }
 #all { border: none; background: none; padding: 4px 0; font: inherit; color: var(--vscode-descriptionForeground); cursor: pointer; }
 #all:hover { color: var(--vscode-foreground); }
 .home-space { flex: 1 1 auto; }
@@ -172,7 +203,12 @@ p.hint { color: var(--vscode-descriptionForeground); }
    words in 12px. */
 #homeTools { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 0; align-items: center; }
 .home-tool { height: 28px; min-width: 28px; border: 1px solid transparent; border-radius: 9999px; padding: 0 6px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: none; color: var(--vscode-descriptionForeground); font: inherit; font-size: 12px; line-height: 18px; box-sizing: border-box; }
-#homeAdd, #homeGoal { width: 28px; padding: 0; }
+#homeAdd { width: 28px; padding: 0; }
+/* Goal as Codex's toolbar has it while a goal is set: its icon and the word in a pill, the icon a cross under the pointer. */
+#homeGoal { gap: 4px; padding: 0 8px; }
+#homeGoal .home-goal-icon, #homeGoal .home-goal-x { display: inline-flex; }
+#homeGoal .home-goal-x, #homeGoal:hover .home-goal-icon { display: none; }
+#homeGoal:hover .home-goal-x { display: inline-flex; }
 #homeModel, #homeIde { padding: 0 8px; }
 .home-tool.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
 #homeChips { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 8px 0; }
@@ -268,9 +304,14 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-effort-stop { position: absolute; top: 50%; width: 4px; height: 4px; margin: 0; padding: 0; border: 0; border-radius: 50%; transform: translate(-50%, -50%); background: color-mix(in srgb, var(--vscode-descriptionForeground) 50%, transparent); opacity: 1; cursor: pointer; }
 .home-effort-stop:not(.current)::before { content: ""; position: absolute; inset: -10px -8px; }
 .home-effort-stop.filled { background: rgb(255 255 255 / 0.3); }
-.home-effort-stop.current { width: 28px; height: 28px; background: #fff; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent); box-shadow: 0 0 2px rgb(0 0 0 / 0.1); box-sizing: border-box; }
+/* A stop under the pointer twice its size and a shade darker, as Codex's, but not while the track is pressed (codex-chrome.js pickerDrag). */
+.home-effort-track:not([data-pointer-down="true"]) .home-effort-stop:not(.current):hover { transform: translate(-50%, -50%) scale(2); filter: brightness(.85); }
+.home-effort-stop.current { width: 28px; height: 28px; background: #fff; border: 0.5px solid color-mix(in oklab, var(--vscode-foreground) 12%, transparent); box-shadow: 0 0 2px rgb(0 0 0 / 0.1); box-sizing: border-box; }
 .home-tip { position: fixed; z-index: 11; max-width: 260px; padding: 4px 8px; border: 1px solid var(--vscode-widget-border, transparent); border-radius: 4px; background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background)); color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground)); }
 .home-tip-sub { color: var(--vscode-descriptionForeground); }
+/* A hover centred on its button, its lines centred too, and a key drawn as a small button in it. */
+.home-tip.home-tip-center { text-align: center; }
+.home-tip-key { display: inline-block; margin: 0 2px; padding: 0 4px; border: 1px solid var(--vscode-widget-border, color-mix(in srgb, var(--vscode-foreground) 20%, transparent)); border-radius: 4px; background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent); font-size: 11px; line-height: 16px; }
 #home.codex #start { right: 7px; }
 /* The slash menu's arrow on MCP, and MCP's list as Codex's home page draws it, none to pick: 8px from the page's sides
    and 4px over the message box, each server two lines 42px apart, its name and whether it is on at 12px, how it signs
@@ -284,11 +325,13 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-mcp-auth { padding-top: 2px; font-size: 11px; line-height: 1.33333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Status's box over the message box, as Codex's /status draws it there: its rows in the editor's font, one under the
    other, its foot on the message box's edge. */
-.home-status { position: absolute; left: 13px; right: 13px; bottom: 100%; box-sizing: border-box; padding: 8px 12px 10px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 5%, transparent); border-bottom: none; border-radius: 12px 12px 0 0; background: var(--vscode-input-background); color: var(--vscode-foreground); }
+.home-status { position: absolute; left: 13px; right: 13px; bottom: 100%; box-sizing: border-box; container-type: inline-size; padding: 8px 12px 10px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 5%, transparent); border-bottom: none; border-radius: 12px 12px 0 0; background: var(--vscode-input-background); color: var(--vscode-foreground); }
 .home-status-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; color: var(--vscode-descriptionForeground); }
 .home-status-close { border: none; background: none; padding: 0; font: inherit; color: var(--vscode-descriptionForeground); cursor: pointer; }
 .home-status-close:hover { color: var(--vscode-foreground); }
-.home-status-rows { display: grid; grid-template-columns: 1fr; row-gap: 4px; font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; line-height: 1.6; }
+.home-status-rows { display: grid; grid-template-columns: 1fr; row-gap: 4px; font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; line-height: 1.625; }
+/* Wide enough, its labels and values in two columns, as Codex's. */
+@container (min-width: 384px) { .home-status-rows { grid-template-columns: max-content minmax(0, 1fr); column-gap: 16px; } .home-status-section, .home-status-rows > .home-status-value:only-child { grid-column: 1 / -1; } }
 .home-status-label { color: var(--vscode-descriptionForeground); }
 .home-status-value.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
 .home-status-section { font-weight: 600; }
@@ -329,7 +372,7 @@ body.vscode-light .home-effort-persistent:not(.current), body.vscode-high-contra
 <body><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
 <div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button></div>
 <div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}</div>
-<form id="home"><div id="homeChips" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" title="${esc(ADD)}" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" title="${esc(CLEAR_GOAL)}" aria-label="${esc(CLEAR_GOAL)}" hidden>${ICONS.target}</button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
+<form id="home"><div id="homeChips" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" aria-label="${esc(CLEAR_GOAL)}" hidden><span class="home-goal-icon" aria-hidden="true">${ICONS.target}</span><span class="home-goal-x" aria-hidden="true">${ICONS.close}</span><span class="home-goal-word">${esc(GOAL_WORD)}</span></button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
 <div id="homePop" class="home-pop" role="menu" hidden></div>
 ${embeddedScripts().map((code) => `<script nonce="${nonce}">${code}</script>`).join('')}
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
@@ -350,23 +393,34 @@ document.getElementById('home').addEventListener('submit', (e) => { e.preventDef
 box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !(CX && CX.menuOpen())) { e.preventDefault(); go(); } });
 const recent = document.getElementById('recent'), rowsEl = document.getElementById('rows'), all = document.getElementById('all');
 all.addEventListener('click', () => { if (window.ChatHistory) window.ChatHistory.open('top'); });
-window.addEventListener('message', (ev) => {
-  const m = ev.data;
-  if (!m || m.type !== 'historyRows' || !m.list || !Array.isArray(m.list.rows)) return;
-  const rows = m.list.rows.filter((r) => r && typeof r.key === 'string').slice(0, ${RECENT});
-  rowsEl.replaceChildren(...rows.map((r) => {
+const homeChats = ${homeChats.toString()};
+let chatList = null, chatsCodex = false;
+const drawChats = () => {
+  if (!chatList) return;
+  const kit = window.agentTowerKit;
+  const c = homeChats(chatList, { codex: chatsCodex, recent: ${RECENT}, now: Date.now(), age: kit && typeof kit.age === 'function' ? kit.age : () => '' });
+  rowsEl.replaceChildren(...c.rows.map((r) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'home-row';
-    b.title = String(r.hover || r.title || '');
-    const t = document.createElement('span'); t.className = 'home-title'; t.textContent = String(r.title || '');
-    const w = document.createElement('span'); w.className = 'home-time'; w.textContent = String(r.time || '');
+    b.title = r.hover;
+    const t = document.createElement('span'); t.className = 'home-title'; t.textContent = r.title;
+    const w = document.createElement('span'); w.className = 'home-time'; w.textContent = r.time;
+    if (r.mark) { w.className = 'home-time home-mark ' + r.mark; w.setAttribute('role', 'img'); w.setAttribute('aria-label', r.mark === 'running' ? 'Running' : 'Unread'); }
     b.append(t, w);
     b.addEventListener('click', () => vscode.postMessage({ type: 'historyPick', key: r.key }));
     return b;
   }));
-  all.textContent = '${esc(VIEW_ALL)} (' + (Number(m.list.total) || rows.length) + ')';
-  recent.hidden = !rows.length;
+  all.textContent = '${esc(VIEW_ALL)} (' + c.total + ')';
+  all.hidden = !c.more;
+  recent.hidden = !c.rows.length;
+};
+window.addEventListener('message', (ev) => {
+  const m = ev.data;
+  if (m && m.type === 'homeCodex') { chatsCodex = m.on === true; drawChats(); return; }
+  if (!m || m.type !== 'historyRows' || !m.list || !Array.isArray(m.list.rows)) return;
+  chatList = m.list;
+  drawChats();
 });
 box.focus();</script>${extra && extra.tail ? extra.tail : ''}</body></html>`;
 }
@@ -671,4 +725,4 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
 }
 
-module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };
+module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };

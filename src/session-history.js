@@ -13,7 +13,8 @@
  * them.
  *
  * Each row is the list's own row (rowView), as src/page/session-row.js draws it, with only the fields that drawing and
- * the history read, and `wait`: what a conversation that waits for the user waits for, in the words of Codex's list.
+ * the history read, `wait`: what a conversation that waits for the user waits for, in the words of Codex's list, and
+ * `createdAt`: when it was started, in epoch milliseconds, 0 when its agent does not say.
  */
 const { logoUri } = require('./session-list-view');
 
@@ -50,12 +51,12 @@ function historyOf(list) {
       if (!v || seen.has(v.key) || v.archived) continue;
       seen.add(v.key);
       const r = raw.get(v.key);
-      found.push({ v, at: (r && r.lastActiveAt) || 0, wait: v.needs ? waitOf(r) : '' });
+      found.push({ v, at: (r && r.lastActiveAt) || 0, created: (r && r.createdAt) || 0, wait: v.needs ? waitOf(r) : '' });
     }
   }
   found.sort((a, b) => b.at - a.at || String(a.v.title).localeCompare(String(b.v.title)));
-  const rows = found.slice(0, MAX_ROWS).map(({ v, wait }) => {
-    const row = { depth: 0, wait, chatOpen: !!(v.ctx && v.ctx.chatOpen) };
+  const rows = found.slice(0, MAX_ROWS).map(({ v, wait, created }) => {
+    const row = { depth: 0, wait, chatOpen: !!(v.ctx && v.ctx.chatOpen), createdAt: created };
     for (const k of KEEP) if (v[k] !== undefined) row[k] = v[k];
     return row;
   });
