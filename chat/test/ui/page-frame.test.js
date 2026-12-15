@@ -98,3 +98,17 @@ test('the header is 34px over a hairline, its title in bold from the column\'s l
   assert.match(rule('body:has(> #pageHead) #tools #historyBtn'), /display: none;/, 'no history button under the message box then, as the Claude Code panel has none there');
   assert.match(CSS, /\nbody #log \{\n {2}padding-left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);/, 'the column\'s left edge, as the header\'s padding');
 });
+
+test('the button back to the end shows once the log leaves its end, round over the middle of the message box, with a dot while rows came in below', () => {
+  const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
+  const b = rule('body:not([data-agent="Codex"]) #toBottom');
+  for (const decl of ['right: auto;', 'left: 50%;', 'bottom: calc(var(--float-h, var(--fade)) - var(--fade) + 8px);', 'width: 28px;', 'height: 28px;', 'transform: translateX(-50%);',
+    'background: var(--at-raised);']) assert.ok(b.includes(decl), decl);
+  const dot = rule('body:not([data-agent="Codex"]) #toBottom.has-new::after');
+  for (const decl of ['width: 7px;', 'height: 7px;', 'border-radius: 50%;', 'background: #d97757;']) assert.ok(dot.includes(decl), decl);
+  assert.match(PAGE, /toBottom\.hidden = AGENT === 'Codex' \? log\.scrollHeight - log\.scrollTop - log\.clientHeight <= CX_TO_BOTTOM\n {6}: atBottom\(\);/,
+    'away from the end however short the log, not only from a log half a page taller than the panel');
+  assert.match(PAGE, /if \(atBottom\(\)\) newBelow = false;\n {4}toBottom\.classList\.toggle\('has-new', AGENT !== 'Codex' && newBelow && !toBottom\.hidden\);/);
+  assert.match(PAGE, /const noteBelow = \(\) => \{\n {4}if \(AGENT === 'Codex' \|\| stick\) return;\n {4}newBelow = true;/, 'not on a Codex page, whose button is Codex\'s');
+  assert.match(PAGE, /if \(wasAtBottom\) scheduleEnd\(\);\n {6}else if \(\(m\.items \|\| \[\]\)\.length\) noteBelow\(\);/, 'rows of an update that came while the log did not follow its end');
+});
