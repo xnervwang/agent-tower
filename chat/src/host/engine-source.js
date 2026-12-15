@@ -743,7 +743,9 @@ function createEngineSource(agent, deps) {
       }
       if (action === 'open') {
         if (!mine(id)) return { sessionId: id, outcome: 'refused', reason: `this is not a ${agent.label} conversation` };
-        return { sessionId: id, outcome: (await deps.open(id, placeOf(args))) === true ? 'done' : 'failed', reason: '' };
+        const where = placeOf(args);
+        if ((await deps.open(id, where)) === true) return { sessionId: id, outcome: 'done', reason: '' };
+        return { sessionId: id, outcome: 'failed', reason: `${agent.label} could not open that conversation ${where === 'sidebar' ? 'in the sidebar' : 'in a tab'}` };
       }
       if (action === 'rename') {
         const title = String((args && args.title) || '').replace(/\s+/g, ' ').trim();

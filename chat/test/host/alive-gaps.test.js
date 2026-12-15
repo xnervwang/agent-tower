@@ -114,3 +114,31 @@ test('in the conversation host too: a plan question unanswered, or a read-only s
     if (was === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = was;
   }
 });
+
+/* ── The Codex source's open action says why it failed ── */
+test("the Codex source's open action that fails says why, so the session list's warning has a reason", async () => {
+  const manager = { has: () => false, get: () => null, snapshot: () => null, list: () => [], panelOf: () => null, onDidChange: () => ({ dispose() {} }) };
+  const source = createEngineSource(AGENTS.find((a) => a.engine === 'codex'), {
+    vscode, manager, backend: { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => 'codex' },
+    open: async () => false, isChatTab: () => false, sessionOfUri: () => '', folders: () => [], log: () => {},
+  }).source;
+  assert.deepEqual((await source.runSessionAction('open', [A], { where: 'tab' })).results,
+    [{ sessionId: A, outcome: 'failed', reason: 'Codex could not open that conversation in a tab' }]);
+});
+
+/* ── A message request confirmed from a call made minutes before, as when its approval waited ── */
+test("a Codex conversation's message_conversation call made two minutes before its request, its approval in between, confirms the request", async () => {
+  const { createMessageChecks } = require('../../src/host/messages');
+  let t = 1000000;
+  const c = createMessageChecks({ now: () => t, confirmMs: 100, pollMs: 20, isOpen: () => true, engineOf: () => 'codex' });
+  const listeners = new Set();
+  c.track(A, { on(fn) { listeners.add(fn); return () => listeners.delete(fn); } });
+  const fire = (ev) => { for (const fn of listeners) fn(ev); };
+  const to = 'opencode:ses_0000dddd0001AAAAAAAA';
+  fire({ type: 'toolCall', id: 'mcp-1', name: 'work_plan_message_conversation', input: { to, text: 'Run the tests.' }, at: t });
+  t += 60000;
+  fire({ type: 'permission', requestId: 'p1', request: { tool: 'work_plan_message_conversation' } });
+  t += 60000;
+  fire({ type: 'permissionSettled', requestId: 'p1' });
+  assert.equal(await c.madeRequest(A, 'send', 'Run the tests.', { to, at: t, via: 'tool' }), true);
+});
