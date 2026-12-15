@@ -9,6 +9,7 @@
  * a turn runs and opens the supervisor's conversation from the badge.
  */
 const test = require('node:test');
+const CSS_TEXT = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
 const assert = require('node:assert/strict');
 const path = require('path');
 const vm = require('../../src/ui/view-model');
@@ -131,6 +132,11 @@ test("the badge shows the supervisor's title as written, and a plain label for a
   assert.equal(en.short, 'Fleet lead');
   assert.equal(en.open, 'Open the supervisor ↗');
   assert.equal(P.badgeWords('zh', '').full, '主管的指示');
+  assert.deepEqual(P.badgeWords('zh', '構建主管', 'zh-tw'), { full: '主管「構建主管」的指示', short: '構建主管', open: '打開主管對話 ↗',
+    tip: '主管「構建主管」給這個對話的指示，點擊打開主管對話' }, 'in the traditional script for zh-tw, zh-hk, zh-mo and zh-hant, as Claude Code Plus');
+  assert.equal(P.badgeWords('zh', 'x', 'zh-cn').open, '打开主管对话 ↗');
+  assert.match(CSS_TEXT, /@container \(max-width: 420px\) \{\n\s*\.sup-full, button\.sup-open \{/, 'the badge shrinks at 420px, as Claude Code Plus');
+  assert.match(CSS_TEXT, /\[data-off~="userMessageEdge"\] \.msg\.user:not\(\.supervisor\) \.user-box \{\n\s*border-left-width: 0;/, 'with the edge off, a supervisor\'s message keeps its bar');
   assert.equal(P.badgeWords('en', '').full, 'Instruction from a supervisor');
   assert.equal(P.badgeWords('zh', '').short, '主管');
   assert.equal(P.badgeWords('en', '').short, 'Supervisor');

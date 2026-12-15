@@ -84,7 +84,7 @@ test('the panel sends the working line\'s words of its conversation\'s agent, an
 test('the page puts the names on its body, and chat.css hides each part they name', () => {
   assert.match(PAGE, /\} else if \(m\.type === 'parts'\) \{[\s\S]{0,200}document\.body\.dataset\.off = /);
   for (const [name, selector] of [['timestamps', '.meta .time'], ['timestamps', '.reasoning > summary > .time'], ['turnFigures', '.figures'], ['replyDuration', '.figures .dur'], ['conversationNavigation', '#rail'],
-    ['infoButton', '#infoBtn'], ['chimeButton', '#sound'], ['lowContextOutline', '.ring.low'], ['userMessageEdge', '.msg.user .user-box'], ['contextMeter', '#ring'],
+    ['infoButton', '#infoBtn'], ['chimeButton', '#sound'], ['lowContextOutline', '.ring.low'], ['userMessageEdge', '.msg.user:not(.supervisor) .user-box'], ['contextMeter', '#ring'],
     ['contextShare', '.figures .fig.contextShare'], ['cost', '.figures .fig.cost'], ['modelName', '.figures .fig.modelName'], ['subAgentTags', '.from-sub'],
     ['focusViewButton', '#focusBtn'], ['viewFilter', '#subBtn']]) {
     assert.ok(CSS.includes(`body[data-off~="${name}"] ${selector}`), `${name} hides ${selector}`);

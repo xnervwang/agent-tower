@@ -253,13 +253,20 @@ async function run(t) {
     for (const name of ["README.md", "notes.txt"]) await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.joinPath(folder, name)), { viewColumn: vscode.ViewColumn.Beside, preview: false });
     return true;`);
   chat = await frameWith(page, '#input', 20000);
-  const narrow = chat ? await until(async () => { const l = await look(chat); return l.width <= 480 && l.sups.length === 3 && l.sups.every((s) => s.shortShown && !s.fullShown && !s.openShown) ? l : null; }, 10000) : null;
+  /* The badge shrinks at 420px, as Claude Code Plus's: more columns beside the chat until its log is that narrow. */
+  for (let i = 0; i < 3 && chat && (await look(chat)).width > 420; i++) {
+    await call(`await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "notes.txt")), { viewColumn: vscode.ViewColumn.Beside, preview: false });
+      return true;`);
+    chat = await frameWith(page, '#input', 20000);
+    await sleep(500);
+  }
+  const narrow = chat ? await until(async () => { const l = await look(chat); return l.width <= 420 && l.sups.length === 3 && l.sups.every((s) => s.shortShown && !s.fullShown && !s.openShown) ? l : null; }, 10000) : null;
   check(!!narrow && narrow.sups[2].short === '构建主管' && narrow.sups[0].short === 'Fleet lead',
     "in a narrow log each badge shrinks to the compass and the supervisor's name, and the link beside it is left out", narrow || (chat && await look(chat)));
   if (chat) {
     await centreLast(chat);
     await picture('sm5-supervisor-narrow-dark', { features: ['supervisor message', 'narrow log'],
-      expect: 'The editor area in three columns, the chat narrow in the left one. Each supervisor\'s message has its time, then a badge cut down to the compass and the name: "构建主管" on the latest, in the middle of the log; any earlier one in sight has "Fleet lead". No "打开主管对话" link beside a badge. The purple bar, the faint tint and the lighter supervisor\'s sentence are as before, and the text wraps normally in the narrow column, with nothing squeezed into a sliver.' });
+      expect: 'The editor area in three or more columns, the chat narrow in the left one. Each supervisor\'s message has its time, then a badge cut down to the compass and the name: "构建主管" on the latest, in the middle of the log; any earlier one in sight has "Fleet lead". No "打开主管对话" link beside a badge. The purple bar, the faint tint and the lighter supervisor\'s sentence are as before, and the text wraps normally in the narrow column, with nothing squeezed into a sliver.' });
     await chat.evaluate(() => { const b = document.querySelectorAll('#log .sup-badge'); b[b.length - 1].click(); });
     const opened2 = await until(async () => ((await inFront()) === lead.id ? true : null), 15000);
     check(!!opened2, "in a narrow log a click on the badge opens the supervisor's conversation", { front: await inFront() });

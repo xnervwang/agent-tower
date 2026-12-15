@@ -5068,9 +5068,9 @@ body:not(.focus-view) .focus-line {
     line-height: 16px;
   }
 }
-/* In a log 480px wide or less, as in a side bar, a supervisor's badge shrinks to its compass and name, and a click on
-   the badge opens the supervisor's conversation. */
-@container (max-width: 480px) {
+/* In a log 420px wide or less, as in a side bar, a supervisor's badge shrinks to its compass and name, as Claude Code
+   Plus shrinks it, and a click on the badge opens the supervisor's conversation. */
+@container (max-width: 420px) {
   .sup-full, button.sup-open {
     display: none;
   }
@@ -5823,7 +5823,8 @@ body[data-off~="userMessageEdge"] #pinned {
   --own-bar: color-mix(in srgb, var(--own) 28%, transparent);
   --own-bg: var(--vscode-input-background, var(--page-bg));
 }
-body[data-off~="userMessageEdge"] .msg.user .user-box {
+/* A supervisor's message keeps its purple bar, as Claude Code Plus keeps it. */
+body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
   border-left-width: 1px;
   padding-left: 10px;
 }
@@ -5840,7 +5841,7 @@ body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user,
 body:not([data-agent="Codex"])[data-off~="userMessageEdge"] #pinned {
   --own-bg: var(--at-fill);
 }
-body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user .user-box {
+body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
   border-left-width: 0;
   padding-left: 12px;
 }

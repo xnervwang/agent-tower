@@ -358,8 +358,14 @@
   /* The badge's text in `lang`: `full`, and `short` for a narrow log; `open` for the link to the supervisor's
      conversation. The badge reads as an instruction the supervisor gave this conversation, and the title is shown as
      it is. */
-  function badgeWords(lang, title) {
+  /* In Chinese, the traditional script where VS Code's display language `ui` is zh-tw, zh-hk, zh-mo or zh-hant, as
+     Claude Code Plus writes the badge, and the simplified one otherwise. */
+  function badgeWords(lang, title, ui) {
     const name = String(title || '').trim();
+    if (lang === 'zh' && /^zh-(?:tw|hk|mo|hant)\b/i.test(String(ui || ''))) {
+      return { full: name ? `主管「${name}」的指示` : '主管的指示', short: name || '主管', open: '打開主管對話 ↗',
+        tip: `${name ? `主管「${name}」` : '主管'}給這個對話的指示，點擊打開主管對話` };
+    }
     if (lang === 'zh') {
       return { full: name ? `主管「${name}」的指示` : '主管的指示', short: name || '主管', open: '打开主管对话 ↗',
         tip: `${name ? `主管「${name}」` : '主管'}给这个对话的指示，点击打开主管对话` };
@@ -4025,7 +4031,7 @@
       entry.sup = { box, badge, full, short, open };
     }
     const lang = supLang();
-    const w = P.badgeWords(lang, sup.title);
+    const w = P.badgeWords(lang, sup.title, supBadge.ui);
     const s = entry.sup;
     s.box.dataset.source = sup.sourceId || '';
     s.box.dataset.session = sup.sessionId;
@@ -5908,7 +5914,7 @@
       text.title = words;
       row.append(el('span', 'chip-label', 'Queued'));
       if (q.supervisor) {
-        const w = P.badgeWords(supLang(), q.supervisor.title);
+        const w = P.badgeWords(supLang(), q.supervisor.title, supBadge.ui);
         const from = el('span', 'chip-from');
         from.append(compass(), document.createTextNode(` ${w.short}`));
         from.title = w.full;
