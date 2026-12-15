@@ -232,6 +232,8 @@ function createEngine(ctx = {}) {
   const pick = (name) => pickChannel(channelsOf(), name);
   const version = ctx.version || (() => { try { return require('../../../package.json').version; } catch (_) { return '0'; } })();
   const servers = new Map();
+  /* Set by dispose(): an engine closed starts no app-server again, which nothing would stop. */
+  let disposed = false;
   const open = new Map();
   const sessionListeners = new Set();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
@@ -309,6 +311,7 @@ function createEngine(ctx = {}) {
     const channel = pick(name);
     const key = channel.name;
     if (servers.has(key)) return servers.get(key).ready;
+    if (disposed) return Promise.reject(new EngineError('unsupported', 'The Codex engine has been closed'));
     const entry = { channel, ready: null, handle: null };
     entry.ready = (async () => {
       const launch = launchOf(channel, { program: channel.program ? '' : await program(), args: ['app-server'], baseEnv });
@@ -947,6 +950,7 @@ function createEngine(ctx = {}) {
       return markFork(historyEvents(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t), t, madeForks.has(String(id)) ? fork : null);
     },
     async dispose() {
+      disposed = true;
       each('dispose');
       for (const c of [...open.values()]) c.dispose();
       const all = [...servers.values()];

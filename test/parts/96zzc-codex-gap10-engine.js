@@ -9,7 +9,7 @@
  * asks for the models while one is under way (the model list, Codex's default, a new conversation's model, Persistent
  * mode's models, the upgrade banner, the speeds) waits for that one and gets its answer, or its failure; once it has
  * settled, the next ask sends model/list again. Each part lists what it listed before: the popup's lists leave the
- * hidden models out.
+ * hidden models out. An engine closed refuses such an ask and starts no app-server for it, which nothing would stop.
  */
 const fs = require('fs');
 const path = require('path');
@@ -31,8 +31,11 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     fs.writeFileSync(ctl, 'hold');
     const engine = createEngine({ log: () => {}, channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
       env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: extra, FAKE_CODEX_MODEL_HOLD: ctl } }], env: process.env });
-    const asked = () => (fs.existsSync(log) ? readJsonLines(log) : []).filter((r) => r.method === 'model/list').map((r) => r.params);
-    return { engine, asked, set: (v) => fs.writeFileSync(ctl, v) };
+    const sent = (method) => (fs.existsSync(log) ? readJsonLines(log) : []).filter((r) => r.method === method);
+    const asked = () => sent('model/list').map((r) => r.params);
+    /* Each app-server the engine starts begins with initialize. */
+    const starts = () => sent('initialize').length;
+    return { engine, asked, starts, set: (v) => fs.writeFileSync(ctl, v) };
   };
 
   /* ── asked from everywhere at once while Codex has not answered ── */
@@ -90,6 +93,23 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     } finally {
       await engine.dispose();
     }
+  }
+
+  /* ── an engine closed starts no app-server again: one asked of it then would go on running, nothing to stop it ── */
+  {
+    const { engine, starts, set } = make('codex-gap10-models-closed');
+    set('answer');
+    let closed = null;
+    try {
+      await engine.newConversationMode({});
+      await engine.dispose();
+      closed = await settled(engine.listModels());
+    } catch (e) {
+      bad(`the closed engine run failed: ${(e && e.stack) || e}`);
+    } finally {
+      await engine.dispose();
+    }
+    eq([closed && closed.ok, starts()], [false, 1], 'asked for its models once closed, the engine refuses, and starts no second app-server');
   }
 
   /* ── the parts read the models through the shared read only ── */

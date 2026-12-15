@@ -257,6 +257,7 @@
  *   onDidChangeAccountInfo(fn) optional, with accountInfo: fn() whenever accountInfo() would answer differently; returns
  *                              { dispose }
  *   dispose()                  Promise; stops every process the engine started
+ *                              (Codex's: and starts none after it, rejecting what would need its app-server)
  *   Codex's engine and conversations have more calls of their own (wake-ups, the work plan plugin, commands left
  *   running, readHistory), each described in its part of the engine; src/engines/codex/features.js lists the parts.
  *   Among the work plan plugin's (src/engines/codex/plugin.js):
