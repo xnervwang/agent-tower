@@ -17,6 +17,24 @@ const { isMessage } = require('./shared/message-line');
 /* How a notice or a hand-off begins; earlier builds wrote "Steward notice from ". */
 const NOTICE_HEADS = Object.freeze(['Supervisor notice from ', 'Steward notice from ', 'Handoff from ']);
 
+/* The last line of every notice and hand-off Agent Tower sends. Claude Code joins the messages that waited for a turn to
+   end into one, with nothing between them; this line tells the model where the notice stops. Pages do not draw it. */
+const NOTICE_END = '[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, '
+  + 'unless it begins as another notice, a handoff or a message from another conversation.]';
+
+/* `text` with NOTICE_END as its last line, once. */
+function withEnd(text) {
+  const t = String(typeof text === 'string' ? text : '').replace(/\s+$/, '');
+  return t.endsWith(NOTICE_END) ? t : `${t}\n${NOTICE_END}`;
+}
+
+/* [notice, rest] of `text`: the words before its first NOTICE_END, without it, and the words after it ('' for none). */
+function splitEnd(text) {
+  const t = typeof text === 'string' ? text : '';
+  const i = t.indexOf(NOTICE_END);
+  return i < 0 ? [t, ''] : [t.slice(0, i).replace(/\s+$/, ''), t.slice(i + NOTICE_END.length).trim()];
+}
+
 function isNotice(text) {
   const t = typeof text === 'string' ? text.replace(/^\s+/, '') : '';
   return NOTICE_HEADS.some((h) => t.startsWith(h));
@@ -42,7 +60,7 @@ const oneLine = (text) => String(text || '').replace(KEY, '').split(/\r?\n/).map
  * is all of `text` on one line (oneLine), which a Codex conversation's page folds the notice to.
  */
 function noticeParts(raw) {
-  const t = typeof raw === 'string' ? raw.replace(/^\s+/, '') : '';
+  const t = typeof raw === 'string' ? splitEnd(raw)[0].replace(/^\s+/, '') : '';
   if (!isNotice(t)) return null;
   const m = LABEL.exec(t);
   const label = m ? m[1].trim() : t.split(/[,.\n]/)[0].trim();
@@ -56,4 +74,4 @@ function noticeParts(raw) {
   return { label, text, line: oneLine(text) };
 }
 
-module.exports = { NOTICE_HEADS, isNotice, notTyped, noticeParts };
+module.exports = { NOTICE_HEADS, NOTICE_END, isNotice, notTyped, noticeParts, withEnd, splitEnd };

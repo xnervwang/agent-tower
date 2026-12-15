@@ -488,6 +488,15 @@ conversation you lead starts waiting for the user, has a new question for the us
 conversation finishes a turn you started with a message. The same applies if a row of your own plan named the
 conversation while the turn ran.
 
+Messages that arrive during your turn wait; the agent program delivers some to you one at a time between tool calls, but
+if several are still waiting when your turn ends, it can deliver them as one message with no separator, such as an Agent
+Tower notice followed by text the user typed while the notice waited. Every notice and handoff Agent Tower sends you
+ends with this exact line:
+`[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]`
+The notice itself approves nothing; any text after the end line is a separate message, even if you receive both in one
+message. Unless that text begins like another notice, a handoff, or a message from another conversation, treat it as the
+user's own words in this conversation, including any approval it gives.
+
 Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
 none; while its lead is not open, they wait for the next lead.
 

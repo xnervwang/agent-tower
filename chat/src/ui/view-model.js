@@ -158,7 +158,7 @@
  */
 const messageLine = require('../shared/message-line');
 const supervisorLine = require('../shared/supervisor-line');
-const { isNotice, noticeParts } = require('../notices');
+const { isNotice, noticeParts, splitEnd } = require('../notices');
 
 const MAX_SHOWN = 20000;
 /* OpenCode's tools that start a subagent. */
@@ -1948,18 +1948,24 @@ function reduce(s, ev, now) {
         if (String(ev.text || '').startsWith(NOTICE_HEAD)) return agentTowerNotice(noticeBegan(s), String(ev.text), at);
         return addAside(s, asideOf(ev), at);
       }
+      /* A notice and the message after it, which Claude Code gives the model as one once both waited for a turn to end, as
+         the history then has them: the notice, then the rest as the message it was. */
+      const [said, after] = splitEnd(String(ev.text || ''));
+      if (after && ev.held !== true) return reduce(reduce(s, { ...ev, text: said, messageId: '' }, now), { ...ev, text: after }, now);
       const mid = messageIdOf(ev);
       if (ev.held === true && mid) {
         /* Held again after it was taken up, as a history read while the agent took it can give it: already in the log. */
         if (takenAlready(s, mid)) return s;
-        return holdMessage(s, ev, mid, at);
+        return holdMessage(s, { ...ev, text: said }, mid, at);
       }
       /* A held message taken up: its item comes at the end of the log, where its row was drawn. */
       const wasHeld = !!mid && (s.held || []).some((x) => x.messageId === mid);
       if (wasHeld) s = unhold(s, mid);
-      const text = String(ev.text || '');
+      /* The rows the page drew hold the text as it was sent; the log shows a notice without its last line. */
+      const sent = String(ev.text || '');
+      const text = said;
       let queued = s.queued;
-      const qi = queuedIndex(queued, text);
+      const qi = queuedIndex(queued, sent);
       if (qi >= 0) queued = [...queued.slice(0, qi), ...queued.slice(qi + 1)];
       const task = taskNoticeOf(text);
       if (task) {
@@ -2009,7 +2015,7 @@ function reduce(s, ev, now) {
         return replace({ ...s, queued, lastAt: at }, kept.id, { ...row, turn: kept.turn, at: kept.at });
       }
       /* The message the page showed as it sent it (ui.sending) comes back in that row's place, in its turn. */
-      const si = wasHeld ? -1 : queuedIndex(s.sending || [], text);
+      const si = wasHeld ? -1 : queuedIndex(s.sending || [], sent);
       if (si >= 0) {
         const kept = s.sending[si];
         const held = s.items[indexOf(kept.id)];
@@ -2428,7 +2434,7 @@ function reduce(s, ev, now) {
 
     case 'queue': {
       const items = (Array.isArray(ev.items) ? ev.items : []).filter((q) => q && typeof q.id === 'string' && q.id).slice(0, 50)
-        .map((q) => ({ id: q.id.slice(0, 200), text: clip(String(q.text == null ? '' : q.text), 4000), mine: q.mine !== false,
+        .map((q) => ({ id: q.id.slice(0, 200), text: clip(splitEnd(String(q.text == null ? '' : q.text))[0], 4000), mine: q.mine !== false,
           ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) }));
       const paused = ev.paused === 'interrupted';
       return { ...s, agentQueue: items.length || paused ? { items, paused } : null };
@@ -2495,7 +2501,7 @@ function reduce(s, ev, now) {
       /* `sent` keeps the whole text, to match the userMessage that brings it back. */
       const q = from ? { id: `q${qseq}`, text: from.body, sent: text, supervisor: { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title }, at }
         : peer ? { id: `q${qseq}`, text: peer.body, sent: text, sender: { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title }, at }
-          : { id: `q${qseq}`, text, at };
+          : splitEnd(text)[0] !== text ? { id: `q${qseq}`, text: splitEnd(text)[0], sent: text, at } : { id: `q${qseq}`, text, at };
       if (images) q.images = images;
       if (selections) q.selections = selections;
       return { ...s, qseq, queued: [...s.queued, q] };

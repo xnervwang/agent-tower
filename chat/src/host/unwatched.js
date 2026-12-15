@@ -42,6 +42,7 @@ const ownId = require('./source-id');
 const { validId } = require('./session-manager');
 const { writeAtomic } = require('../shared/files');
 const { PEEK_TOOLS, PEEK_SKILL } = require('../../../src/supervisors/table');
+const { withEnd } = require('../notices');
 
 const FORMAT = 1;
 const CHECK_MS = 5 * 60000;
@@ -109,8 +110,8 @@ const ASK = '\nFor each of these: if a command can tell when the wait is over, a
 /* The ending a supervisor notice from Agent Tower's core has for the same lead (src/supervisors/table.js): a Claude Code
    supervisor peeks with steward-peek.py and may answer [[quiet]]; a Codex or OpenCode one peeks with supervise_peek and
    answers with a dash. `lead` is the lead ({ sourceId }), or true for one that is not Claude Code's. */
-const noticeText = (lines, lead = null) => HEAD + lines.join('\n') + ASK
-  + (lead === true || (lead && lead.sourceId && lead.sourceId !== 'claude-code') ? PEEK_TOOLS : PEEK_SKILL);
+const noticeText = (lines, lead = null) => withEnd(HEAD + lines.join('\n') + ASK
+  + (lead === true || (lead && lead.sourceId && lead.sourceId !== 'claude-code') ? PEEK_TOOLS : PEEK_SKILL));
 
 /* When the conversation last had a message or a reply, from its snapshot `s`. The window's own lastActiveAt starts when the
    conversation opens here, so it stands in only when neither is known. */

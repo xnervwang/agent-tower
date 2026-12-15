@@ -230,11 +230,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     table.setManaged(SUP, [M], {}, { dir: w.dir, now: 1 });
     await w.svc.pass();
     w.svc.panel.setSwitch(SUP, 'new', true);
-    w.add(N, { title: 'Docs pass' });
+    w.add(N, { title: 'Docs pass', createdAt: clock + 1000 });
     await w.svc.pass();
     const t = table.read(w.dir)[SUP];
     eq([t.manages, t.byNew, w.svc.panel.tick(SUP, N, false).outcome, table.read(w.dir)[SUP].newSkip], [[M, N], [N], 'unticked', [N]],
-      'New conversations ticks a conversation first listed after it was turned on, and one unticked then stays off');
+      'New conversations ticks a conversation that started after it was turned on, and one unticked then stays off');
     await w.svc.pass();
     eq(table.read(w.dir)[SUP].manages, [M], 'and is not added again');
     w.svc.panel.setSwitch(SUP, 'all', true);

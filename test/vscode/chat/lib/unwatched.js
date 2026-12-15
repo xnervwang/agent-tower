@@ -20,8 +20,10 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const LANG_KEY = 'supervisorBadgeLanguage';
 const MIN = 60000;
 const HEAD = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n';
+const { NOTICE_END } = require('../../../../chat/src/notices');
 const TAIL = '\nFor each of these: if a command can tell when the wait is over, ask the conversation to start one background command that exits then. If none can, ask it to check once now. If the row waits for a person to act, leave it.'
-  + '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the user, reply with exactly [[quiet]] or a single dash.';
+  + '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the user, reply with exactly [[quiet]] or a single dash.'
+  + `\n${NOTICE_END}`;
 const ROW = { title: 'Wait for the nightly build', state: 'waiting', waitingOn: 'build', note: 'CI run on main' };
 const SYSTEM = { darwin: 'macOS', win32: 'Windows' }[process.platform];
 
