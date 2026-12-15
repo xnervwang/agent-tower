@@ -207,8 +207,9 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
 }
 /* A column, so that an open request can be pushed down to the message box when the conversation is short. The
    scrollbar's room is kept whether or not it shows, and chat.js puts its width in --sb for what lines up with it.
-   The log runs down behind the bottom bar, as in Claude Code. chat.js puts the bar's height in --float-h, which is
-   both the padding below the last row and the scroll padding, so a row scrolled into view is not left under the bar. */
+   The log runs down behind the bottom bar, as in Claude Code. chat.js floatH() makes the bar's height both the padding
+   below the last row and the scroll padding, written on the log itself, so a row scrolled into view is not left under
+   the bar; the parts placed by the bar get it as --float-h. */
 #log {
   flex: 1 1 auto;
   min-width: 0;

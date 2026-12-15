@@ -10873,20 +10873,32 @@
        after earlier turns came in keeps its place by itself (holdRow). */
     if (log.scrollTop === 0 && staged.lastChild && !held) { showStaged(); log.scrollTop = 0; }
   });
-  /* The scrollbar's width, which the rail and an open request allow for. */
-  const gutter = () => document.body.style.setProperty('--sb', `${Math.max(0, log.offsetWidth - log.clientWidth)}px`);
+  /* A custom property of `e` set to `value`, left alone when it has it already. */
+  const putVar = (e, name, value) => { if (e.style.getPropertyValue(name) !== value) e.style.setProperty(name, value); };
+  /* The scrollbar's width, which the rail and an open request allow for. The log keeps the scrollbar's room
+     (scrollbar-gutter), so this stays the same. */
+  const gutter = () => putVar(document.body, '--sb', `${Math.max(0, log.offsetWidth - log.clientWidth)}px`);
   gutter();
-  /* The bottom bar's height: the bar floats over the log, which keeps that much room below its last row. */
+  /* The bottom bar's height: the bar floats over the log, which keeps that much room below its last row. The log gets
+     its room as its own padding, and the parts that are placed by the bar's height get that height as --float-h: a
+     custom property on the body or the log is inherited by every row, and each change to it, a status line showing or
+     the message box growing by a line, would have the browser lay all of a long conversation out again. */
+  const floatParts = [welcomeEl, $('rail'), $('outline'), toBottom].filter(Boolean);
   const floatH = () => {
-    document.body.style.setProperty('--float-h', `${bottom.offsetHeight}px`);
+    const h = `${bottom.offsetHeight}px`;
     /* From the top of the message box to the bottom of the page: what the empty page's words are centred above, which a
        list or the model popup opening over the box does not change. */
     const b = bottom.getBoundingClientRect();
     const f = form.getBoundingClientRect();
-    if (b.height && f.height) document.body.style.setProperty('--box-h', `${Math.round(b.bottom - f.top)}px`);
     /* How far under the page's top the log's part of the page starts, which the rail is centred on the panel with. */
     const mid = $('middle');
-    if (mid) document.body.style.setProperty('--mid-top', `${mid.offsetTop}px`);
+    const midTop = mid ? `${mid.offsetTop}px` : '';
+    if (log.style.paddingBottom !== h) { log.style.paddingBottom = h; log.style.scrollPaddingBottom = h; }
+    for (const e of floatParts) {
+      putVar(e, '--float-h', h);
+      if (b.height && f.height) putVar(e, '--box-h', `${Math.round(b.bottom - f.top)}px`);
+      if (midTop) putVar(e, '--mid-top', midTop);
+    }
   };
   floatH();
   /* When the log is resized, the bottom bar grows (a list, attachments, a status line) or the working line at the log's

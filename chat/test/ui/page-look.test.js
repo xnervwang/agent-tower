@@ -193,7 +193,7 @@ test('Esc closes the list of your messages before it stops the turn, a click els
 
 test('the empty page stays put while a list opens over the message box, and its recent conversations say how long ago', () => {
   assert.match(CSS, /#welcome \{\n\s*position: absolute;\n\s*inset: 0 0 var\(--box-h, /);
-  assert.match(PAGE, /document\.body\.style\.setProperty\('--box-h', `\$\{Math\.round\(b\.bottom - f\.top\)\}px`\);/);
+  assert.ok(PAGE.includes("if (b.height && f.height) putVar(e, '--box-h', `${Math.round(b.bottom - f.top)}px`);"));
   assert.match(PAGE, /const ago = it\.at && KIT && typeof KIT\.age === 'function' \? KIT\.age\(it\.at, hostNow\(\)\) : '';/);
 });
 
