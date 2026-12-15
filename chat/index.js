@@ -2186,7 +2186,14 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, () => Promise.resolve(view.setFocus(!view.focus())).then(() => view.focus())),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName) => signIn(engineId, channelName)),
-    vscode.commands.registerCommand(`${brand.prefix}.focusInput`, () => toFrontChat((c) => c.focusInput())),
+    /* Cmd+Esc from an editor (`from` 'editor') takes the lines selected there along as an @ reference, as Claude Code's
+       panel does; from the welcome page, an empty editor group, a list, a text box or the terminal it only moves the
+       focus (package.json keybindings), opening a conversation when no chat tab is open. */
+    vscode.commands.registerCommand(`${brand.prefix}.focusInput`, (from) => {
+      const ed = from === 'editor' ? vscode.window.activeTextEditor : null;
+      const ref = ed && ed.document && ed.document.uri.scheme === 'file' && ed.selection && !ed.selection.isEmpty ? refOf(ed.document.uri.fsPath, ed) : null;
+      return toFrontChat((c) => { if (ref) c.compose({ refs: [ref] }); c.focusInput(); });
+    }),
     /* Back from the chat tab to the file editor last in front. */
     /* src/host/blur-target.js: a file editor or tab, else the first editor group, as Claude Code's panel goes there. */
     vscode.commands.registerCommand(`${brand.prefix}.blurInput`, async () => {

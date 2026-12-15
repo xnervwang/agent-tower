@@ -2005,7 +2005,18 @@
         "mac": "cmd+shift+escape",
         "linux": "ctrl+shift+escape",
         "win": "shift+alt+y",
-        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat'"
+        "when": "isWorkspaceTrusted && (activeCustomEditorId == 'agentTower.chat.chat' || !agentTower.chat.otherChatLast)"
+      },
+      {
+        "command": "runCommands",
+        "args": {
+          "commands": [{ "command": "agentTower.chat.newConversationFromPage", "args": { "where": "tab" } }]
+        },
+        "key": "cmd+shift+escape",
+        "mac": "cmd+shift+escape",
+        "linux": "ctrl+shift+escape",
+        "win": "shift+alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && terminalFocus && !isMac"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",
@@ -2034,6 +2045,7 @@
       },
       {
         "command": "agentTower.chat.focusInput",
+        "args": "editor",
         "key": "cmd+escape",
         "mac": "cmd+escape",
         "linux": "ctrl+escape",
@@ -2047,6 +2059,41 @@
         "linux": "ctrl+escape",
         "win": "alt+y",
         "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.blurInput",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+      },
+      {
+        "command": "agentTower.chat.focusInput",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && (inWelcome || editorAreaFocus && activeEditorGroupEmpty)"
+      },
+      {
+        "command": "agentTower.chat.focusInput",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && !editorFocus && !inChat && (listFocus || textInputFocus || inputBoxFocus)"
+      },
+      {
+        "command": "runCommands",
+        "args": {
+          "commands": ["agentTower.chat.focusInput"]
+        },
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && terminalFocus"
       },
       {
         "command": "agentTower.chat.insertAtMention",
