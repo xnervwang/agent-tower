@@ -73,6 +73,7 @@ const fs = require('fs');
 const path = require('path');
 const { realPath } = require('../../folders');
 const replaceFile = require('./replace-file');
+const { catalog, shown: catalogShown } = require('./model-catalog');
 
 /* How the work plan plugin's text for the model begins (chat/codex-plugin/agent-work-plan/hooks/inject-work-plan.py),
    which Codex keeps in the rollout as a developer message. */
@@ -447,18 +448,11 @@ function create(api) {
     return { mode, modes: [...MODES.map((m) => ({ ...m })), ...(mode === 'custom' ? [{ ...CUSTOM }] : [])] };
   }
 
-  /* model/list's entries, the hidden ones left out as Codex's own model popup leaves them out. */
+  /* model/list's entries, the hidden ones left out as Codex's own model popup leaves them out; read as the rest of the
+     engine reads them (model-catalog.js). */
   async function listedModels() {
     const s = await api.server();
-    const out = [];
-    let cursor = null;
-    for (let i = 0; i < 10; i++) {
-      const r = await s.request('model/list', { limit: 100, ...(cursor ? { cursor } : {}) });
-      out.push(...((r && Array.isArray(r.data)) ? r.data : []));
-      cursor = r && r.nextCursor;
-      if (!cursor) break;
-    }
-    return out.filter((m) => m && (m.id || m.model) && m.hidden !== true);
+    return catalogShown(await catalog(s)).filter((m) => m.id || m.model);
   }
   const slugOf = (m) => String(m.id || m.model || '');
   const effortsOf = (m) => (Array.isArray(m.supportedReasoningEfforts) ? m.supportedReasoningEfforts.map((e) => String((e && e.reasoningEffort) || '')).filter(Boolean) : []);

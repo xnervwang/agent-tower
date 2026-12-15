@@ -513,8 +513,11 @@ function start(context, log, gate, channel, core) {
         const achieved = await Promise.resolve().then(() => inner.achievedGoal()).catch(() => null);
         if (achieved && typeof achieved === 'object') events = [...(Array.isArray(events) ? events : []), { type: 'goal', achieved }];
       }
-      /* Loads the model list too: drawing a restored reply's context share needs the model's context window. */
-      await models.list().catch(() => null);
+      /* Loads the model list too: drawing a restored reply's context share needs the model's context window. A Codex
+         conversation opens while Codex lists its models, as on Codex's page: each reply's figures carry the window it
+         ran with, and the page lists the models once they come. */
+      const listing = models.list().catch(() => null);
+      if ((inner.engine || 'opencode') !== 'codex') await listing;
       const conv = withModelChoice(inner, {
         /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
            wants. */

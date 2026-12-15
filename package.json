@@ -202,7 +202,7 @@
       },
       {
         "command": "agentTower.chat.newCodexConversationInSidebar",
-        "title": "New Codex Conversation in the Sidebar",
+        "title": "New Chat in ChatGPT Sidebar",
         "category": "Agent Tower"
       },
       {

@@ -54,6 +54,7 @@ const fs = require('fs');
 const path = require('path');
 const names = require('./plugin-names');
 const replaceFile = require('./replace-file');
+const { catalog } = require('./model-catalog');
 
 /* The kinds Codex's Share feedback dialog offers in VS Code, in its order, with its words. */
 const FEEDBACK_KINDS = Object.freeze([
@@ -438,8 +439,8 @@ function create(api) {
       const cfg = await s.request('config/read', { includeLayers: false, cwd: null });
       const config = table(cfg && cfg.config);
       const { profile, saved } = savedTierOf(config);
-      const r = await s.request('model/list', { includeHidden: true, cursor: null, limit: 100 });
-      const list = (r && Array.isArray(r.data)) ? r.data : [];
+      /* With the hidden models, as Codex's page reads them for a conversation that runs one (model-catalog.js). */
+      const list = await catalog(s);
       const conv = threadId ? api.open.get(threadId) : null;
       const want = str(o.model).replace(/^codex\//, '') || (conv && String(conv.getModel() || '').replace(/^codex\//, '')) || str(config.model);
       const m = (want ? list.find((x) => x && (x.model === want || x.id === want)) : null) || (want ? null : list.find((x) => x && x.isDefault)) || null;
