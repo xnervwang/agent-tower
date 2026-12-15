@@ -388,8 +388,8 @@ async function run(ctx) {
   await shot('host-05-alt-k', { features: ['alt+k'], part: '#workbench\\.parts\\.editor',
     expect: 'The chat tab is in front on the left with the message box holding "@notes.txt#1" (the caret may be in its blink-off phase); notes.txt is open on the right. Under the box a lit pill names the selection notes.txt:1, cut short with an ellipsis in a chat this narrow.' });
 
-  // 11g. Add to Conversation from the Explorer's context menu; the editor's has none, as the Claude Code panel's Add to
-  // Chat is not there, and no Add to Codex Chat while the chat used last is not a Codex conversation's.
+  // 11g. Add to Conversation from the editor's and the Explorer's context menus, as the Claude Code panel's setup has
+  // them; no Add to Codex Chat while the chat used last is not a Codex conversation's.
   await clearBox(f);
   await openFile(notes, { beside: false, keep: false });
   const editorArea = page.locator('.editor-group-container.active .monaco-editor .view-lines').first();
@@ -398,9 +398,15 @@ async function run(ctx) {
   const menuShown = await editorMenu.first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
   const editorItems = menuShown ? await editorMenu.allTextContents() : [];
   if (menuShown) await shot('host-06-editor-menu', { features: ['add to conversation'], settle: 200,
-    expect: 'The context menu of the notes.txt editor is open; it has neither "Add to Conversation" nor "Add to Codex Chat": the chat used last is an OpenCode conversation.' });
-  await page.keyboard.press('Escape');
-  check(menuShown && !editorItems.some((t) => /Add to (Conversation|Codex Chat)/.test(t)), 'the editor\'s context menu has no Add to Conversation, as the Claude Code panel has no Add to Chat there, nor Add to Codex Chat for a conversation not Codex\'s', { menuShown, editorItems });
+    expect: 'The context menu of the notes.txt editor is open; among its entries is "Add to Conversation", and there is no "Add to Codex Chat": the chat used last is an OpenCode conversation.' });
+  check(menuShown && !editorItems.some((t) => /Add to Codex Chat/.test(t)), 'the editor\'s context menu has no Add to Codex Chat for a conversation not Codex\'s', { menuShown, editorItems });
+  const item = page.locator('.monaco-menu .action-label', { hasText: 'Add to Conversation' }).first();
+  const inMenu = menuShown && await item.isVisible().catch(() => false);
+  if (inMenu) await item.click(); else await page.keyboard.press('Escape');
+  f = await chatPage();
+  const fromEditor = inMenu && f ? await until(() => f.evaluate(() => (/@notes\.txt\b/.test(document.getElementById('input').value) ? document.getElementById('input').value : null)), 15000) : null;
+  check(!!fromEditor, 'the editor\'s Add to Conversation puts @notes.txt in the box of the chat tab in front', { inMenu, editorItems, box: f && await inputOf(f) });
+  await clearBox(f);
   await call('await vscode.commands.executeCommand("workbench.view.explorer"); return true;');
   const row = page.locator('.explorer-folders-view .monaco-list-row', { hasText: 'codeword.txt' }).first();
   const rowShown = await row.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
