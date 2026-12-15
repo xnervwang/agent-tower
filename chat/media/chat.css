@@ -1397,6 +1397,41 @@ body.cx-tl #log .tool.cx-shell .tool-row pre {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+/* What a Claude Code request is about besides a command or a file (an address, a query, a host), each in a box with its
+   name over it in the new look, and the sites a search keeps to under them, as on the Claude Code panel's request. */
+.perm-boxes {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.perm-box-label {
+  margin-bottom: 2px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.perm-box-text {
+  padding: 7px 10px;
+  font-family: var(--mono);
+  border-radius: 6px;
+  background: var(--at-well, var(--vscode-textCodeBlock-background));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.perm-limits {
+  font-size: var(--small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+/* The warning beside the question of a command to run outside the sandbox. */
+.perm-label.warns::before {
+  content: '\ea6c';
+  font-family: codicon;
+  font-weight: 400;
+  margin-right: 5px;
+  vertical-align: -2px;
+  color: var(--vscode-editorWarning-foreground);
+}
 /* Why the agent asks, under the command's description, when it says more than that the command needs approval. */
 .perm-reason {
   margin-top: 4px;

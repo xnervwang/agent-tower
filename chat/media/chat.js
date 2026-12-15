@@ -469,6 +469,29 @@
     return detail;
   }
 
+  /* The question a Claude Code request asks in place of "Allow <tool>?", as the Claude Code panel asks it: the request's
+     `question` in the new look, and in the older look `questionClassic` where that one differs; '' for none. */
+  function askedQuestion(req, newLook) {
+    const r = req && typeof req === 'object' ? req : {};
+    const q = text(r.question).trim();
+    return newLook ? q : text(r.questionClassic).trim() || q;
+  }
+  /* What a Claude Code request is about besides a command or a file, as the Claude Code panel shows it under its
+     question: the address WebFetch fetches, the query WebSearch runs, the host SandboxNetworkAccess connects to, each a
+     box { label, text } named over it in the new look; `limits` the sites a search keeps to or keeps off ('' without
+     any). Null for a request with none of these. */
+  function askedBoxes(req, newLook) {
+    const r = req && typeof req === 'object' ? req : {};
+    const box = (label, value) => ({ boxes: [{ label: newLook ? label : '', text: value }], limits: '' });
+    if (r.tool === 'WebFetch' && text(r.url)) return box('Address', text(r.url));
+    if (r.tool === 'SandboxNetworkAccess' && text(r.host)) return box('Host', text(r.host));
+    if (r.tool !== 'WebSearch' || typeof r.query !== 'string') return null;
+    const sites = (v) => (Array.isArray(v) ? v : []).filter((d) => typeof d === 'string' && d.trim()).map((d) => d.trim());
+    const [only, not] = newLook ? ['Only on', 'Not on'] : ['Allowed:', 'Blocked:'];
+    const a = sites(r.allowedDomains), b = sites(r.blockedDomains);
+    return { ...box('Query', r.query), limits: [a.length ? `${only} ${a.join(', ')}` : '', b.length ? `${not} ${b.join(', ')}` : ''].filter(Boolean).join(' \u00b7 ') };
+  }
+
   /* Where allowSession keeps what it grants, by the `destination` of a grant (Claude Code's settings files), in the
      words of Claude Code's panel; the tooltip says what that means. */
   const ALLOW_PLACES = {
@@ -1272,7 +1295,7 @@
   const WARNING_LEAD = /^(?:Couldn't \w+(?= ")|[^"\u201c\n]{1,64}?(?=[:;,.](?:\s|$)|[\uff1a\uff0c\u3002]| \u00b7| because |\s*$|\r?\n))/;
   const warningLead = (text) => (WARNING_LEAD.exec(String(text || '')) || [''])[0];
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, compactShown, warningLead };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, compactShown, warningLead };
 }));
 
 (function () {
@@ -3616,6 +3639,9 @@
         entry.desc = el('div', 'perm-desc');
         entry.detail = el('pre', 'perm-detail');
         entry.path = el('div', 'perm-path');
+        /* What a Claude Code request is about besides a command or a file (P.askedBoxes). */
+        entry.boxes = el('div', 'perm-boxes');
+        entry.boxes.hidden = true;
         /* An edit's change shows in the request itself, as the Claude Code panel shows it in its question. */
         entry.cardDiff = el('div', 'tool-diff perm-diff');
         entry.cardDiff.hidden = true;
@@ -3662,7 +3688,7 @@
         entry.hint = el('div', 'prompt-hint', 'Press 1, 2 or 3 to answer · Esc stops the turn');
         entry.result = el('div', 'perm-result');
         entry.reason = el('div', 'perm-reason');
-        entry.el.append(meta, entry.heading, entry.what, entry.desc, entry.reason, entry.detail, entry.path, entry.cardDiff, entry.actions, entry.hint, entry.result);
+        entry.el.append(meta, entry.heading, entry.what, entry.boxes, entry.desc, entry.reason, entry.detail, entry.path, entry.cardDiff, entry.actions, entry.hint, entry.result);
         break;
       }
       case 'question': {
@@ -4021,6 +4047,25 @@
     if (view.pin) schedulePin();
   }
 
+  /* The boxes of what a Claude Code request is about (P.askedBoxes: an address, a query, a host), each with its name over
+     it, and the sites a search keeps to under them; none for a request without them. */
+  function paintAskedBoxes(entry, got) {
+    if (!entry.boxes) return;
+    const key = got ? JSON.stringify(got) : '';
+    if (entry.boxesKey === key) return;
+    entry.boxesKey = key;
+    const parts = [];
+    for (const b of got ? got.boxes : []) {
+      const box = el('div', 'perm-box');
+      if (b.label) box.append(el('div', 'perm-box-label', b.label));
+      box.append(el('div', 'perm-box-text', b.text));
+      parts.push(box);
+    }
+    if (got && got.limits) parts.push(el('div', 'perm-limits', got.limits));
+    entry.boxes.replaceChildren(...parts);
+    entry.boxes.hidden = !parts.length;
+  }
+
   /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts), and at its
      end an arrow that opens the list of each rule and folder in full under it. */
   /* Where the request offers more than one place to keep the grant (entry.places), a click on the underlined place
@@ -4309,7 +4354,16 @@
           if (/^(Bash|PowerShell)$/.test(tool) && req.command) Object.assign(lines, { label: `Allow this ${tool === 'Bash' ? 'bash' : 'PowerShell'} command?`, tool: '' });
           else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: 'Make this edit to', tool: `${P.pathParts(req.path).name}?` });
         }
+        /* A Claude Code request the panel asks about in words of its own is headed by them ("Allow fetching this URL?",
+           "Run outside sandbox?"), and what it is about shows in boxes of its own in place of its summary and input. */
+        const question = AGENT === 'Claude Code' && !decided && !lines.headed ? P.askedQuestion(req, NEW_LOOK) : '';
+        if (question) Object.assign(lines, { label: question, tool: '' });
+        const boxes = AGENT === 'Claude Code' && !decided ? P.askedBoxes(req, NEW_LOOK) : null;
+        if (boxes) Object.assign(lines, { what: '', detail: '' });
         entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
+        /* A command to run outside the sandbox has a warning beside its question, as on the Claude Code panel. */
+        entry.heading.querySelector('.perm-label').classList.toggle('warns', AGENT === 'Claude Code' && !decided && req.outsideSandbox === true);
+        paintAskedBoxes(entry, boxes);
         if (decided && foldedAsks.includes(item.requestId)) setFolded(item.requestId, false);
         const folded = !decided && foldedAsks.includes(item.requestId);
         entry.fold.hidden = decided;
