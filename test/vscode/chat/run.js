@@ -1264,7 +1264,7 @@ async function main() {
         const idleIcon = await until(async () => { const t = await tabOf(sessionId); const i = t ? await iconOf(t.label) : ''; return /tab-stopped-dark-/.test(i) ? i : null; }, 10000);
         check(waitIcons.some((i) => /tab-waiting-dark-/.test(i)) && !!idleIcon, "the chat tab's icon has a red dot while the request waits, and is the plain logo once the turn is over", { waitIcons, idleIcon });
         await shot('04-answer', { features: ['answer', 'reply figures'],
-          expect: `The tool row is done (a green dot), with no row of its own for the request allowed once; the model answer lists the files of the folder (README.md, notes.txt, src), and its row's time is followed by the figures: a duration, the ctx percentage, a cost if there is one, and the model name ${real ? 'grok' : 'fake-small'}.`,
+          expect: `The tool row is done (a green dot) and open: a box on a slightly lighter fill, without a frame, with "$ ls" and the files it printed under it; no row of its own for the request allowed once; the model answer lists the files of the folder (README.md, notes.txt, src), and its row's time is followed by the figures: a duration, the ctx percentage, a cost if there is one, and the model name ${real ? 'grok' : 'fake-small'}.`,
           part: '#workbench\\.parts\\.editor' });
         const pin = await chat.evaluate(() => {
           const l = document.getElementById('log');
