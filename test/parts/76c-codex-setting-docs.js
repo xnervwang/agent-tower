@@ -26,4 +26,12 @@ module.exports = async ({ eq, root }) => {
     eq([/open in this window/.test(said), /#agentTower\.chat\.runInBackground#/.test(said), /Used only while `#agentTower\.tokenMode#` is Custom\.$/.test(said)],
       [false, true, true], 'it tells the conversations Agent Tower has open, in a window or in the background process, and only in Custom');
   }
+
+  {
+    const said = props['agentTower.chat.codex.wakeUps'].markdownDescription;
+    eq(['set_wakeup', 'seven days', '**Agent Tower: Show Status**', 'pauses until another turn starts', '#agentTower.chat.runInBackground#']
+      .filter((w) => !said.includes(w)), [], 'the wake-up setting says how they are set, that a stopped one waits for a turn, that they expire and where they are listed');
+    eq([/open in this window/.test(said), /Used only while `#agentTower\.tokenMode#` is Custom\.$/.test(said)], [false, true],
+      'and sends them to the conversations Agent Tower has open, which in the background process outlive their tab');
+  }
 };
