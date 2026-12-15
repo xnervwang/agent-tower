@@ -392,12 +392,11 @@ test('the page\'s part: Enter\'s three behaviors, the key that reverses the foll
   assert.equal(page.sleepOf([before, sleep], { busy: false, effort: 'persistent' }), null, 'only while the turn runs');
   assert.equal(page.sleepOf([sleep, before], { busy: true, effort: 'persistent' }), null, 'only when the sleep is the last item');
   assert.equal(page.sleepOf([{ item: { ...sleep.item, state: 'done' } }], { busy: true, effort: 'persistent' }), null);
-  const secs = (ms) => `${Math.round(ms / 1000)}s`;
-  assert.equal(page.sleepWords({ at: 1000, durationMs: 30000 }, 1000 + 12300, secs), 'Sleeping 18s', 'the whole seconds left, rounded up');
-  assert.equal(page.sleepWords({ at: 1000, durationMs: 0 }, 5000, secs), 'Sleeping');
+  assert.equal(page.sleepWords({ at: 1000, durationMs: 30000 }, 1000 + 12300), 'Sleeping 18s', 'the whole seconds left, rounded up');
+  assert.equal(page.sleepWords({ at: 1000, durationMs: 0 }, 5000), 'Sleeping 4s', 'the time slept, for a sleep with no length');
+  assert.equal(page.sleepWords({ at: 0, durationMs: 0 }, 5000), 'Sleeping');
   assert.equal(page.WAKE_PLACEHOLDER, 'Send a message to wake Codex up');
-  assert.match(page.sendKeyWords('cmdIfMultiline', false).hint, /^Enter to send one line, Ctrl\+Enter to send several/);
-  assert.equal(page.sendKeyWords('', false), null);
+  assert.equal(page.sendWord({}), 'Send');
 });
 
 test('the page\'s part tells the host of its message box\'s focus, and takes the behavior it hears', () => {
@@ -406,7 +405,7 @@ test('the page\'s part tells the host of its message box\'s focus, and takes the
   const form = { addEventListener: (k, fn) => { listeners[k] = fn; }, contains: (n) => n === 'inside' };
   let repaints = 0;
   const entries = [];
-  const cc = page.create({ api: { postMessage: (m) => posted.push(m) }, form, input: {}, busy: () => true, effort: () => 'persistent', entries: () => entries, now: () => 6000, secs: (ms) => `${ms / 1000}s`, repaint: () => { repaints++; } });
+  const cc = page.create({ api: { postMessage: (m) => posted.push(m) }, form, input: {}, busy: () => true, effort: () => 'persistent', entries: () => entries, now: () => 6000, repaint: () => { repaints++; } });
   assert.deepEqual(posted, [{ type: 'codexCmdsReady' }]);
   listeners.focusin();
   listeners.focusout({ relatedTarget: 'inside' });
@@ -425,8 +424,8 @@ test('the page\'s part tells the host of its message box\'s focus, and takes the
   const send = { title: 'Send (Enter)' };
   cc.placeholder(input, send, false);
   assert.equal(input.placeholder, 'Send a message to wake Codex up');
-  assert.equal(input.title, 'Enter to send one line, Ctrl+Enter to send several; Shift+Enter for a new line; @ for workspace files');
-  assert.equal(send.title, 'Send (Enter; Ctrl+Enter for several lines)');
+  assert.equal(input.title, '', 'no hover on the box, as on Codex\'s panel');
+  assert.equal(send.title, '', 'nor on the send button');
 });
 
 test('chat.js uses the page\'s part only on a Codex page: Enter, the reverse key, the placeholder and the status line', () => {
