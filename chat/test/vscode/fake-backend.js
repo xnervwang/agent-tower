@@ -343,6 +343,17 @@ const PROMPTS = [
     { type: 'retry', attempt: 0 },
     ...streamText(m[1], 12),
   ]],
+  /* A turn the provider fails because it does not serve the model, with the error alone, as OpenCode's engine ends it. */
+  [/^Fail with a model the provider does not serve\.$/, () => [
+    { wait: 300 },
+    { type: 'turnEnd', reason: 'error', error: { kind: 'modelNotEnabled', message: 'The provided model identifier is invalid. (fake backend)' } },
+  ]],
+  /* A turn whose program quits while it writes, in the words OpenCode's engine gives for it (src/opencode/client.js). */
+  [/^Write a little, then quit\.$/, () => [
+    ...streamText('Lighthouses have kept sailors off the rocks for over two thousand years, and the first of them', 12),
+    { wait: 300 },
+    { type: 'turnEnd', reason: 'error', error: { kind: 'unavailable', message: 'OpenCode exited (SIGKILL)' } },
+  ]],
   [/^列出工作目录下的文件$/, (m, t) => {
     const names = fs.readdirSync(t.cwd).filter((n) => !n.startsWith('.')).sort();
     const call = t.id('ls'), ask = t.id('ls');

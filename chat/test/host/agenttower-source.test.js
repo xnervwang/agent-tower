@@ -254,6 +254,18 @@ test('reveal, shows and openHere', async () => {
   assert.strictEqual(await failing.source.reveal(A), false);
 });
 
+test('reveal brings forward a chat tab VS Code restored and has not shown since, which holds no open conversation', async () => {
+  const CX = '01a20000-0000-7000-8000-00000000c0d1';
+  const tabbed = new Set([B, CX]);
+  const made = make(fakeManager(), { restored: (id) => tabbed.has(id), isOwn: (id) => id !== CX });
+  assert.strictEqual(await made.source.reveal(B), true, 'its tab comes to the front through deps.reveal');
+  assert.strictEqual(await made.source.reveal(CX), false, "another agent's conversation is that agent's source's to bring forward");
+  assert.strictEqual(await made.source.reveal(A), false, 'one with no tab here is not open here');
+  assert.deepStrictEqual(made.calls.reveal, [B]);
+  const broken = make(fakeManager(), { restored: () => { throw new Error('no tabs yet'); } });
+  assert.strictEqual(await broken.source.reveal(B), false, 'a check that fails reveals nothing');
+});
+
 test('deliverAnswer sends each delivery id once, and a delivery that was not received can be sent again', async () => {
   const rows = { [A]: { sessionId: A } };
   const manager = fakeManager(rows);

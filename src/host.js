@@ -25,6 +25,7 @@ const noticeTime = require('./notice-time');
 const confirmRequest = require('./confirm-request');
 const setModel = require('./set-model');
 const updateNotice = require('./update-notice');
+const oldExtensions = require('./old-extensions');
 const sessionHistory = require('./session-history');
 
 const FAMILY = 'agent-tower';
@@ -499,7 +500,18 @@ function start(context, log, opts = {}) {
   };
   armNotice();
   later(() => checkDeclared(), noticeWait);
-  context.subscriptions.push(vscode.extensions.onDidChange(() => { rescan(); checkDeclared(); armNotice(); if (choice) choice.paint(); }));
+  /* The extensions Agent Tower replaces, installed beside it (src/old-extensions.js). Looked for as the notices above
+     are, after the same wait and again after each change, so that a remote installing them one at a time gets one
+     warning for all of them. */
+  const olds = oldExtensions.create({ vscode, memento, say });
+  let oldTimer = 0;
+  const armOld = () => {
+    if (closing) return;
+    if (oldTimer) { clearTimeout(oldTimer); timers.delete(oldTimer); }
+    oldTimer = later(() => { oldTimer = 0; if (!closing) olds.check().catch((e) => say(`old extensions notice: ${(e && e.message) || e}`)); }, noticeWait);
+  };
+  armOld();
+  context.subscriptions.push(vscode.extensions.onDidChange(() => { rescan(); checkDeclared(); armNotice(); armOld(); if (choice) choice.paint(); }));
   /* Trusting the workspace is when an extension disabled with the agent it extends comes back, and the first point at
      which being alone means anything. */
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') {

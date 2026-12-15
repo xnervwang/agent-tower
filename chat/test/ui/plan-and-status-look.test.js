@@ -48,9 +48,9 @@ test("a compaction's line opens its summary in the new look, and says so with an
   assert.match(CSS, /\.compaction\.has-summary \.compaction-label::after \{\n\s*content: '\\eab6';/);
 });
 
-test('while it compacts the line says "Compacting conversation", the working line "Compacting…" and how long', () => {
+test('while it compacts the line says "Compacting conversation", the working line "Compacting…" and how long the turn has worked', () => {
   assert.match(PAGE, /item\.status === 'running' \? \(NEW_LOOK \? 'Compacting conversation' : 'Compacting the conversation…'\)/);
-  assert.match(PAGE, /const lead = compacting \? `Compacting… \$\{seconds\(/);
+  assert.ok(PAGE.includes("const lead = compacting ? 'Compacting…' : AGENT === 'Claude Code' ? ccLead() : `${word}…`;\n      /* While Claude Code thinks without showing it, the panel adds \"thinking · N tokens\" after the time. */\n      const thinking = AGENT === 'Claude Code' && Number.isInteger(head.thinkingTokens) ? P.thinkingWords(head.thinkingTokens) : '';\n      paintWorking(lead, [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);"));
 });
 
 test("a call's row counts no lines, the date goes only where the day changes, and a selection says how many lines", () => {

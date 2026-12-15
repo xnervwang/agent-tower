@@ -239,6 +239,8 @@ function initialState() {
     others: {},
     meter: null,
     achieved: null,
+    /* The program quit while the latest turn ran (exitOf): { at, turn, by, details }, until the next message. */
+    exited: null,
   };
 }
 
@@ -557,6 +559,14 @@ function callFigures(s) {
   return { callFigures: figuresText(waits ? { ...facts, contextUsed: 0 } : facts, s.engine), callFacts: waits ? facts : null };
 }
 
+/* The model a row of the turn in progress came from, with its effort, as Claude Code Plus writes it after a thinking
+   row's time: "sonnet-5-5 medium"; '' outside a turn. */
+function rowModel(s) {
+  const turn = s.turn;
+  if (!turn) return '';
+  return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
+}
+
 /* The calls of the turn in progress that waited for its window, with their shares of it once it is known. */
 function callShares(s) {
   const turn = s.turn;
@@ -697,7 +707,33 @@ function errorText(error, engine) {
    queued behind it are dropped as for any stop. */
 const stuckEnd = (ev) => ev.reason === 'error' && !!ev.error && ev.error.kind === 'stuck';
 
+/* What ended a program that quit while a turn ran, from the words its engine gives: "Claude Code exited on SIGKILL.",
+   "... exited with code 1.", "OpenCode exited (SIGKILL)", "OpenCode exited (code 1)". */
+const EXIT_WORDS = /\bexited (?:with code (-?\d+)|on (SIG[A-Z0-9]+))|\bexited \((?:(SIG[A-Z0-9]+)|code (-?\d+))\)/;
+/* OpenCode's words for its program quitting (chat/src/opencode/client.js shut, index.js processGone), which its engine
+   gives as an error of no particular kind. */
+const OPENCODE_EXIT = /^OpenCode (?:exited \(|stopped$)/;
+/*
+ * The page's `exited` for a turn that ended because the agent's program quit while it ran, or null for any other end:
+ * `by`, the signal or "exit code N" when the error gives it (its `signal` or `exitCode`, else its words), '' when not,
+ * and `details`, what the engine said. The Claude Code panel's new look tells of it in a box over the log rather than
+ * in it. A Codex conversation keeps its notice, as Codex's own page has one.
+ */
+function exitOf(error, engine) {
+  if (!error || typeof error !== 'object' || engine === 'codex') return null;
+  const message = String(error.message || '');
+  if (error.kind !== 'exited' && !(engine === 'opencode' && OPENCODE_EXIT.test(message))) return null;
+  const signal = typeof error.signal === 'string' && /^SIG[A-Z0-9]+$/.test(error.signal) ? error.signal : '';
+  const code = Number.isInteger(error.exitCode) ? error.exitCode : null;
+  const m = signal || code != null ? null : EXIT_WORDS.exec(message);
+  const by = signal || (code != null ? `exit code ${code}` : m ? m[2] || m[3] || `exit code ${m[1] || m[4]}` : '');
+  return { by, details: clip(message.trim(), 4000) };
+}
+
 /* Claude Code's panel ends a turn the user stopped with no line of its own: the call it stopped says Stopped. */
+/* The engines whose page ends a turn you stopped with its own Interrupted row (chat.js paintInterrupted), as the Claude
+   Code panel's new look does, so that it takes no Stopped. notice besides. */
+const STOP_ROW_ENGINES = new Set(['claude', 'opencode']);
 const END_NOTICES = {
   aborted: ['info', 'Stopped.'],
   maxTokens: ['info', "The reply reached the model's output limit and was cut off."],
@@ -852,6 +888,9 @@ const QUIET = /^\s*(?:[-\u2013\u2014\u00b7\u2022]|\[\[quiet\]\])?\s*$/;
 
 /* Text and reasoning deltas extend the last item when it is the same kind in the same turn, and for text the same
    `phase`. A text item that holds a quiet reply carries `quiet: true`, and the page hides it. */
+/* A thinking block without words shows as a row from this long on, as the Claude Code panel's new look draws one. */
+const THOUGHT_SHOWN_MS = 10000;
+
 function addDelta(s, kind, delta, at, phase = '') {
   if (!delta) return s;
   s = ensureTurn(s, at);
@@ -942,15 +981,21 @@ function endTurn(s, ev, at) {
   /* A message the turn ended without giving back stays as it was sent. */
   for (const m of s.sending || []) s = replace(s, m.id, { sending: false });
   if (s.sending && s.sending.length) s = { ...s, sending: [] };
-  if (ev.reason === 'error') {
+  const exit = ev.reason === 'error' ? exitOf(ev.error, s.engine) : null;
+  if (exit) {
+    s = { ...s, exited: { at, turn: turn.id, ...exit } };
+  } else if (ev.reason === 'error') {
     /* Codex's page tells of its usage limit as information, not as an error. `turnError`: an error's notice has Copy
        error, Try again and Show Logs drawn under it, as the Claude Code panel does. A failure because the server was
        busy (the error's `busy`, which Codex's engine sets) is of kind serverBusy, under which Codex's page offers Retry. */
     const limit = !!ev.error && ev.error.kind === 'usageLimit';
     const busy = !limit && !!ev.error && ev.error.busy === true;
+    /* `cause`: the error's kind on a Claude Code or OpenCode conversation, by which its page offers Switch model or Try
+       again under the error, as the Claude Code panel's new look does (chat.js P.errorWays). */
+    const cause = s.engine !== 'codex' && ev.error && typeof ev.error.kind === 'string' ? { cause: ev.error.kind } : {};
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
-      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : {}) }) }).s;
-  } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
+      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : {}), ...cause }) }).s;
+  } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(s.engine))) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
   }
@@ -1754,6 +1799,8 @@ function reduce(s, ev, now) {
   if (!ev || typeof ev.type !== 'string') return s;
   const at = timeOf(s, ev.at, now);
   if ((ev.type === 'turnStart' || ev.type === 'turnEnd') && s.inTurn) s = { ...s, inTurn: 0 };
+  /* The box that says the program quit goes once a message is sent, or a turn starts, as the Claude Code panel's does. */
+  if (s.exited && (ev.type === 'turnStart' || ev.type === 'ui.sending' || (ev.type === 'userMessage' && ev.synthetic !== true))) s = { ...s, exited: null };
   switch (ev.type) {
     case 'turnStart':
       if (s.turn) s = endTurn(s, { reason: 'endTurn' }, at);
@@ -1839,12 +1886,30 @@ function reduce(s, ev, now) {
     case 'text':
       return { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev)), retry: null };
 
+    /* Claude Code's estimate of the tokens a thinking block has used while it shows no thinking text yet, as its
+       panel's new look writes it in the working row; null when that block ends or its text starts. */
+    case 'thinkingTokens':
+      return { ...s, thinkingTokens: Number.isInteger(ev.estimate) && ev.estimate >= 0 ? ev.estimate : null };
+
     case 'reasoning': {
+      /* A thinking block with no words to show (a signature alone) comes as an empty delta with how long it took: the
+         reasoning row of the turn still waiting for its time takes it, or else a row of its own without words, which
+         the Claude Code panel's new look draws as "Thought for Ns" only from THOUGHT_SHOWN_MS on. */
+      if (!ev.delta) {
+        const lastRow = s.items[s.items.length - 1];
+        if (!Number.isFinite(ev.durationMs) || ev.durationMs < 0) return s;
+        if (s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.durationMs == null) return replace(s, lastRow.id, { durationMs: ev.durationMs });
+        if (ev.durationMs < THOUGHT_SHOWN_MS) return s;
+        s = ensureTurn(s, at);
+        return append({ ...s, retry: null }, { kind: 'reasoning', turn: s.turn.id, at, text: '', durationMs: ev.durationMs, rowModel: rowModel(s) }).s;
+      }
       s = { ...addDelta(s, 'reasoning', ev.delta, at), retry: null };
       /* How long the model thought, where the engine says (Claude Code's thinking_duration_ms): the page writes
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
       if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
+      /* The model that thought, which the page writes after the row's time as Claude Code Plus writes it there. */
+      if (last && last.kind === 'reasoning' && last.rowModel == null) s = replace(s, last.id, { rowModel: rowModel(s) });
       return s;
     }
 
@@ -2164,6 +2229,7 @@ function reduce(s, ev, now) {
       };
 
     case 'turnEnd':
+      if (s.thinkingTokens != null) s = { ...s, thinkingTokens: null };
       if ((ev.reason === 'aborted' || stuckEnd(ev)) && s.queued.length && DROPS_QUEUE_ON_STOP.has(s.engine)) s = { ...s, queued: [] };
       if (!s.turn) {
         /* The messages waiting for a turn that ended before it began went with it. */
@@ -2438,6 +2504,7 @@ function head(s) {
     claudeQueue: s.claudeQueue || null,
     retry: s.retry,
     turnStartedAt: s.turn ? s.turn.startedAt : null,
+    thinkingTokens: s.turn && s.thinkingTokens != null ? s.thinkingTokens : null,
     pending: waits.length + asked,
     /* How many of the questions an agent left in its reply still wait for the user's next message. */
     asking,
@@ -2454,6 +2521,8 @@ function head(s) {
     /* Codex Plus chimes for a turn whatever its reply, so a Codex conversation's never ends quiet. */
     quietEnd: s.engine !== 'codex' && !s.turn && lastFigures(s) !== null && lastFigures(s).quiet === true,
     earlier: !!s.earlier,
+    /* The agent's program quit while the latest turn ran: { at, turn, by, details } for the page's box over the log. */
+    exited: s.exited || null,
   };
 }
 
@@ -2501,6 +2570,7 @@ module.exports = {
   figureModel,
   summarizeInput,
   errorText,
+  exitOf,
   formFields,
   formContent,
   changeOf,

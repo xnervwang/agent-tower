@@ -486,8 +486,8 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
       { type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: 0.25, session_id: S,
         usage: { input_tokens: 5, output_tokens: 14, cache_read_input_tokens: 2100, cache_creation_input_tokens: 50 }, modelUsage: { 'claude-x': { contextWindow: 200000 } } },
     ]);
-    eq(types(evs), ['userMessage', 'reasoning', 'reasoning', 'toolCall', 'usage', 'toolResult', 'text', 'text', 'usage', 'usage', 'turnEnd'],
-      'reasoning and text come from the deltas, not again from the whole blocks; the tool call comes from its whole block and its result from the user message');
+    eq(types(evs), ['userMessage', 'thinkingTokens', 'thinkingTokens', 'reasoning', 'reasoning', 'toolCall', 'usage', 'toolResult', 'text', 'text', 'usage', 'usage', 'turnEnd'],
+      'reasoning and text come from the deltas, not again from the whole blocks, the thinking block\'s estimate (0, then null as its text starts) before them; the tool call comes from its whole block and its result from the user message');
     const by = (t) => evs.filter((e) => e.type === t);
     eq([by('userMessage')[0], by('toolCall')[0], by('toolResult')[0]],
       [{ type: 'userMessage', text: 'run it', at: AT, messageId: 'u-1' }, { type: 'toolCall', id: 'tu1', name: 'Bash', input: { command: 'ls', description: 'List' }, at: AT },
@@ -934,7 +934,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     const places = (id) => (open.get(id) || []).map((p) => S.placeOf(p, { tty: (pid) => (pid === 101 ? 'pts/3' : ''), drivenElsewhere: (pid) => pid === 107, home }));
     eq([places(A), places(B), places(C)], [
       [{ kind: 'terminal', label: 'terminal pts/3', detail: ['pid 101', `in ~${path.sep}proj`], running: true },
-        { kind: 'other', label: 'Claude Code\'s panel', detail: ['pid 102', `in ${path.join(path.sep, 'srv', 'x')}`], running: false }],
+        { kind: 'other', label: 'Claude Code\'s panel', detail: ['pid 102', `in ${path.join(path.sep, 'srv', 'x')}`], running: false, official: 'claude' }],
       [{ kind: 'exec', label: 'a claude --bg session', detail: ['pid 103'], running: false }, { kind: 'desktop', label: 'Claude Desktop', detail: ['pid 104'], running: false }],
       [{ kind: 'vscode', label: 'another VS Code window', detail: ['pid 107'], running: false }]],
       'each live process that names a conversation is a place it is open: a terminal by its tty and folder, Claude Code\'s panel, a claude --bg session, Claude Desktop, and a process another window of the extension drives; a dead one and a later process with the same pid are none, and a busy one runs a turn');
@@ -1571,7 +1571,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
     fs.writeFileSync(path.join(config, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: other, kind: 'interactive', entrypoint: 'claude-vscode' }));
     const e2 = createEngine({ env, storageDir, channels: () => [channel('Fake')] });
-    eq(await e2.runningElsewhere(other), 'Claude Code\'s panel', 'for a conversation another process has open, the engine names where it runs');
+    eq(await e2.runningElsewhere(other), 'Claude Code\'s panel in this window', 'for a conversation another process has open, the engine names where it runs: here the panel under the extension host the engine runs in');
     const refusals = [];
     for (const call of [() => e2.renameSession(other, 'x'), () => e2.deleteSession(other), () => e2.forkSession(other)]) {
       refusals.push(await call().then(() => 'done', (err) => err.code));
@@ -1693,7 +1693,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const where = (name) => { const r = rows.find((x) => x.id === ids[name]); return !r ? 'not listed' : (r.elsewhere || []).map((e) => [e.kind, e.label, e.running, e.detail[0]]); };
       const at = (name, kind, label, running) => [[kind, label, running, `pid ${pids[name]}`]];
       eq([where('term'), where('panel'), where('desk'), where('bg'), where('aside'), where('run'), where('dead'), where('mine'), process.platform === 'linux' ? where('reused') : []],
-        [at('term', 'terminal', 'a terminal', true), at('panel', 'other', 'Claude Code\'s panel', false), at('desk', 'desktop', 'Claude Desktop', false),
+        [at('term', 'terminal', 'a terminal', true), at('panel', 'other', 'Claude Code\'s panel in this window', false), at('desk', 'desktop', 'Claude Desktop', false),
           at('bg', 'exec', 'a claude --bg session', true), at('aside', 'vscode', 'another VS Code window', false), at('run', 'exec', 'a claude -p run', true), [], [], []],
         'a list row says where other programs have the conversation open, from the processes Claude Code records: a terminal, Claude Code\'s panel, Claude Desktop, a claude --bg session, another window of the extension, a claude -p run; not a process that is gone, one that took a dead one\'s pid, or the one this engine runs');
       eq([await eW.runningElsewhere(ids.aside), await eW.runningElsewhere(ids.desk), await eW.runningElsewhere(ids.mine)], ['another VS Code window', 'Claude Desktop', ''],

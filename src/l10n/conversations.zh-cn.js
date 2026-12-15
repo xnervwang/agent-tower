@@ -22,7 +22,7 @@ module.exports = {
   folder: (cwd) => `文件夹：${cwd}`,
   status: (n) => `${n} 个对话等你`,
   statusIdle: (n) => `对话 ${n}`,
-  statusTip: '查看本工程的对话',
+  statusTip: 'Agent Tower：查看本工程的对话',
   statusWho: (n) => `${n} 个对话等你：`,
   statusMore: (n) => `还有 ${n} 个`,
   statusAsking: '在等你回答计划里问题的：',

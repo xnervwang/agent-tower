@@ -989,4 +989,46 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'listingWindows() gives the process ids of the other open windows whose list has the conversation, and nothing for a conversation no list has or in Restricted Mode');
     list.dispose();
   }
+
+  /* ── Opening a row this window shows: its source brings it to the front, and a source that does not is logged ── */
+  {
+    const t = setup();
+    const said = [];
+    t.host.say = (line) => said.push(line);
+    const codex = source('codex', [conv('a', { title: 'Alpha' }), conv('b', { title: 'Beta' })]);
+    let shown = true;
+    codex.reveal = async (x) => { codex.calls.push(['reveal', [x]]); return shown; };
+    t.entries.push({ id: 'codex', source: codex });
+    t.control.setTabs([{ label: 'Alpha', input: { source: 'codex', sid: 'a' } }, { label: 'Beta', input: { source: 'codex', sid: 'b' } }], 0);
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const first = await list.open('["codex","b"]');
+    shown = false;
+    const second = await list.open('["codex","b"]');
+    eq([first, second, codex.calls.filter((c) => c[0] === 'reveal' || c[0] === 'open'), said.filter((l) => /did not bring/.test(l))],
+      ['here', 'here', [['reveal', ['b']], ['reveal', ['b']]], ['session list: codex did not bring "Beta" to the front, which this window shows']],
+      'a row of a tab here is brought forward through its source\'s reveal, not opened again, and a reveal that does not bring it forward is logged');
+    list.dispose();
+  }
+
+  /* ── A row another program's tab in this window holds, as Claude Code's panel ── */
+  {
+    const t = setup();
+    const PANEL = { kind: 'other', label: 'Claude Code\'s panel in this window', detail: ['pid 5151'], official: 'claude', thisWindow: true, pid: 5151 };
+    const cc = source('claude-code', [conv('p', { title: 'Panel', elsewhere: [PANEL] }), conv('q', { title: 'Terminal', elsewhere: [{ kind: 'terminal', label: 'terminal pts/3' }] })]);
+    let shows = true;
+    cc.reveal = async (x) => { cc.calls.push(['reveal', [x]]); return x === 'p' && shows; };
+    t.entries.push({ id: 'claude-code', source: cc });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const said = () => t.control.state.said.map((x) => x.message).filter((m) => /Close it there first/.test(m));
+    const row = list.row('claude-code', 'p') || {};
+    eq([row.elsewhere, await list.open('["claude-code","p"]'), said().length], [[{ kind: PANEL.kind, label: PANEL.label, detail: PANEL.detail, running: false, official: 'claude', thisWindow: true, pid: 5151 }], 'here', 0],
+      "an official panel's marks reach the row, and its row brings that tab forward through the source, with no word to close it there");
+    shows = false;
+    eq([await list.open('["claude-code","p"]'), said().length], ['elsewhere', 1], 'one the source cannot bring forward is said to be open there, as before');
+    eq([await list.open('["claude-code","q"]'), said().length, cc.calls.filter((c) => c[0] === 'reveal').length], ['elsewhere', 2, 2],
+      'one open in a terminal is said to be open there, its source not asked');
+    list.dispose();
+  }
 };

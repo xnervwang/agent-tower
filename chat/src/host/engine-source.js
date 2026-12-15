@@ -95,6 +95,10 @@
  *                           since VS Code restored it behind another, and Promise<boolean>: bring that tab to the
  *                           front, which opens the conversation, resolving whether it opened. Such a conversation can
  *                           take a message: it is loaded first, as Codex Plus brings such a tab forward to hand it one
+ *   official(id)            optional: Promise<boolean>; brings to the front the tab of Claude Code's panel or Codex's
+ *                           page in this window that holds the conversation, offering to move it here
+ *                           (src/host/official-tabs.js), and resolves whether there was one
+ *   officialThreads()       optional: the ids of the Codex conversations that tabs of Codex's page in this window hold
  *   sidebarFront()          optional: the conversation the sidebar shows while the sidebar is on the screen, or '';
  *                           with no tab in front it is the one in front, as for the OpenCode source
  *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() may have changed
@@ -310,8 +314,9 @@ function leftOf(v) {
 /* `goal`, when given, is the goal the conversation open here knows, newer than the row's; `fork` puts Fork
    Conversation among the row's actions; `othersOnly` says the engine's places never include the process it runs here;
    `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt }, hostRuns()), or null;
-   `untitled` the title of a row with none. */
-function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation' } = {}) {
+   `untitled` the title of a row with none; `official`, the official agent whose tab in this window holds it as this
+   window finds it, marks the place where another program has it open as that tab, when its engine did not. */
+function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '' } = {}) {
   const out = {
     sessionId: String(row.id),
     title: String((here && here.named && here.title) || row.title || untitled).slice(0, 500),
@@ -338,8 +343,19 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
   /* Where else it is open. While this window has it open, Codex's places are this window's own app-server or one
      letting go of it; Claude Code's are other processes all the same. */
   if ((!here || othersOnly) && Array.isArray(row.elsewhere) && row.elsewhere.length) {
+    /* With the official panel's marks (src/engines/contract.js elsewhere): which one, whether this window's, its pid. */
     out.elsewhere = row.elsewhere.slice(0, 8).filter((e) => e && typeof e === 'object').map((e) => ({ kind: String(e.kind || 'other'),
-      label: String(e.label || '').slice(0, 80), detail: (Array.isArray(e.detail) ? e.detail : []).map((x) => String(x).slice(0, 200)), running: e.running === true }));
+      label: String(e.label || '').slice(0, 80), detail: (Array.isArray(e.detail) ? e.detail : []).map((x) => String(x).slice(0, 200)), running: e.running === true,
+      ...(e.official === 'claude' || e.official === 'codex' ? { official: e.official } : {}), ...(e.thisWindow === true ? { thisWindow: true } : {}),
+      ...(Number.isInteger(e.pid) && e.pid > 0 ? { pid: e.pid } : {}) }));
+  }
+  /* The official tab of this window holding it, as this window finds it (`official`): the engine's place for it marked
+     as that tab, or a place of its own when the engine names none, as Codex does for its page here. */
+  if (official && (!here || othersOnly) && !(out.elsewhere || []).some((e) => e.thisWindow)) {
+    const held = (out.elsewhere || []).find((e) => e.kind !== 'vscode');
+    if (held) Object.assign(held, { official, thisWindow: true });
+    else out.elsewhere = [...(out.elsewhere || []), { kind: 'other', label: official === 'codex' ? 'Codex\'s page in this window' : 'Claude Code\'s panel in this window',
+      detail: [], running: false, official, thisWindow: true }];
   }
   /* More than one process with it open, which the list draws as a warning. */
   if (Number.isInteger(row.processes) && row.processes > 1) out.processes = Math.min(row.processes, 99);
@@ -475,6 +491,10 @@ function createEngineSource(agent, deps) {
   };
   const tabSession = (tab) => {
     try { return tab && deps.isChatTab(tab) ? deps.sessionOfUri(tab.input.uri) || '' : null; } catch (_) { return null; }
+  };
+  /* Whether a chat tab of this window holds the conversation. */
+  const inTab = (id) => {
+    try { return vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => tabSession(t) === id)); } catch (_) { return false; }
   };
   /* The conversation in front: the chat tab's in front, or with no tab in front the sidebar's while it shows one. */
   const frontSession = () => {
@@ -721,10 +741,16 @@ function createEngineSource(agent, deps) {
   async function listSessions(args = {}) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
     const checked = checkProgram();
-    const [rows, hosted] = await Promise.all([deps.backend.listSessions({ folders }), hostRuns()]);
+    /* `hostPid`, this window's extension host, under which the official panels of this window run their processes
+       also when the engine runs in the conversation host (src/engines/contract.js listSessions). */
+    const [rows, hosted] = await Promise.all([deps.backend.listSessions({ folders, hostPid: process.pid }), hostRuns()]);
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
     lastHosted = hosted;
+    /* The conversations a tab of Codex's page in this window holds (deps.officialThreads), which Codex's list names only
+       as held by a Codex process. Claude Code's engine marks its panel's itself. */
+    let heldHere = new Set();
+    if (agent.engine === 'codex' && typeof deps.officialThreads === 'function') { try { heldHere = new Set(deps.officialThreads()); } catch (_) { heldHere = new Set(); } }
     /* The Codex conversations not open here that the Conversations view lists come from these rows. */
     if (agent.engine === 'codex') { const sig = JSON.stringify(listedElsewhere().map((c) => [c.sessionId, c.activity, c.running, c.title])); if (sig !== elsewhereSig) { elsewhereSig = sig; conversationsChanged.fire(); } }
     if (typeof deps.noted === 'function') { try { deps.noted(lastRows); } catch (e) { log(`noting the rows failed: ${(e && e.message) || e}`); } }
@@ -740,7 +766,8 @@ function createEngineSource(agent, deps) {
       /* A conversation that has had no message, such as a copy whose tab closed while the conversation host keeps its
          program running, has no time: it is listed only while it is open here, as the agents list no empty one. */
       .filter((r) => Number(r.createdAt) > 0 || Number(r.lastActiveAt) > 0 || !!snapshotOf(r.id))
-      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null, untitled: untitledOf(agent.engine).row }); });
+      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null, untitled: untitledOf(agent.engine).row,
+        official: heldHere.has(String(r.id)) ? agent.engine : '' }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message. */
     for (const s of open()) {
       if (sessions.some((x) => x.sessionId === s.sessionId)) continue;
@@ -924,10 +951,16 @@ function createEngineSource(agent, deps) {
       }
       return here;
     },
+    /* A chat tab of this window that has no page of the conversation, as one VS Code restored and has not shown since,
+       is opened (deps.open), which brings that tab to the front. With no chat tab of it, an official tab of this window
+       that holds it comes to the front instead, with the offer to move it here (deps.official). */
     reveal(sessionId) {
-      const p = mine(sessionId) && deps.manager.panelOf ? deps.manager.panelOf(sessionId) : null;
-      if (!p) return Promise.resolve(false);
-      try { p.reveal(p.viewColumn); return Promise.resolve(true); } catch (_) { return Promise.resolve(false); }
+      if (!mine(sessionId)) return Promise.resolve(false);
+      const p = deps.manager.panelOf ? deps.manager.panelOf(sessionId) : null;
+      if (p) { try { p.reveal(p.viewColumn); return Promise.resolve(true); } catch (_) { return Promise.resolve(false); } }
+      if (restored(sessionId) || inTab(sessionId)) return Promise.resolve().then(() => deps.open(sessionId, 'tab')).then((r) => r === true, () => false);
+      if (typeof deps.official !== 'function') return Promise.resolve(false);
+      return Promise.resolve().then(() => deps.official(sessionId)).then((r) => r === true, () => false);
     },
     shows: (sessionId) => mine(sessionId) && !!(deps.manager.panelOf && deps.manager.panelOf(sessionId)),
     shownIn: (sessionId) => {

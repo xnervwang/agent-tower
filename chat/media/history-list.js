@@ -212,11 +212,13 @@
     mark(input.value.trim() && at < 0 && rows.length ? 0 : at, false);
   }
 
-  /* `where` 'top' puts the box at the page's top right, as under the sidebar's title bar; 'bottom' just above the message
-     box, whose history button opened it, its right edge at the box's. */
+  /* `where` 'top' puts the box at the page's top right, as under the sidebar's title bar, or `top` and edgeAt (open()'s
+     `opts.right`) from the page's top and right, as under a page's header; 'bottom' just above the message box, whose
+     history button opened it, its right edge at the box's. */
+  let edgeAt = 0;
   function place(where, top) {
     box.classList.toggle('hl-recent', recent);
-    box.style.top = recent && top > 0 ? `${top}px` : '';
+    box.style.top = top > 0 && (recent || where !== 'bottom') ? `${top}px` : '';
     if (recent) {
       box.classList.remove('hl-bottom');
       box.style.bottom = '';
@@ -227,17 +229,19 @@
     const dock = document.getElementById('bottom');
     const above = where === 'bottom' && dock ? Math.max(8, Math.round(window.innerHeight - dock.getBoundingClientRect().top + 8)) : 0;
     const form = above ? document.getElementById('composer') : null;
-    const right = form ? Math.max(8, Math.round(window.innerWidth - form.getBoundingClientRect().right)) : 0;
+    const right = form ? Math.max(8, Math.round(window.innerWidth - form.getBoundingClientRect().right)) : where !== 'bottom' ? edgeAt : 0;
     box.classList.toggle('hl-bottom', !!above);
     box.style.bottom = above ? `${above}px` : '';
     box.style.right = right ? `${right}px` : '';
-    box.style.maxHeight = `${Math.max(160, Math.min(480, window.innerHeight - 16 - above))}px`;
+    box.style.maxHeight = `${Math.max(160, Math.min(480, window.innerHeight - 16 - (above || (top > 0 ? top - 8 : 0))))}px`;
   }
 
-  /* `opts.recent` opens it as a Codex page's Recent chats, its top at `opts.top`. */
+  /* `opts.recent` opens it as a Codex page's Recent chats, its top at `opts.top`; at the 'top' otherwise `opts.top` and
+     `opts.right` place it under a page's header. */
   function open(where, opts) {
     const o = opts && typeof opts === 'object' ? opts : {};
     if (!opened) recent = o.recent === true;
+    edgeAt = Number(o.right) > 0 ? Number(o.right) : 0;
     input.placeholder = recent ? 'Search recent chats' : 'Search conversations';
     input.setAttribute('aria-label', recent ? 'Search recent chats' : 'Search conversations by title or agent');
     box.setAttribute('aria-label', recent ? 'Recent chats' : 'Conversation history');
@@ -314,9 +318,9 @@
     const i = r ? rowsShown().indexOf(r) : -1;
     if (i >= 0 && i !== at) mark(i, false);
   });
-  /* A click outside the box closes it, except on the history button, which opens and closes it itself. */
+  /* A click outside the box closes it, except on a history button, which opens and closes it itself. */
   document.addEventListener('pointerdown', (e) => {
-    if (!opened || box.contains(e.target) || (e.target.closest && e.target.closest('#historyBtn'))) return;
+    if (!opened || box.contains(e.target) || (e.target.closest && e.target.closest('#historyBtn, #headHistory'))) return;
     close();
   }, true);
   window.addEventListener('resize', () => { if (opened) place(box.classList.contains('hl-bottom') ? 'bottom' : 'top', parseInt(box.style.top, 10) || 0); });

@@ -48,8 +48,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   plan('a', 0);
   plan('b', 0);
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta')], 'Conversations 2'),
-    [true, '$(comment-discussion) Conversations 2', 'Show the conversations of this workspace', null],
-    'with no question waiting, the entry just shows how many conversations run, with no background colour');
+    [true, '$(comment-discussion) Conversations 2', 'Agent Tower: show the conversations of this workspace', null],
+    'with no question waiting, the entry just shows how many conversations run, with no background colour, and its hover names Agent Tower');
   eq(badge(), undefined, 'and the Conversations view has no badge');
 
   plan('a', 2);

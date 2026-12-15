@@ -75,9 +75,10 @@ const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoi
 const { createSignIn } = require('./src/host/sign-in');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice, hadTurn } = require('./src/host/model-choice');
+const { gateTurns, createTrustReload } = require('./src/host/codex-turn-gate');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor, keepEarlier } = require('./src/host/history');
-const { ChatEditorProvider } = require('./src/host/chat-editor');
+const { ChatEditorProvider, tabTitle } = require('./src/host/chat-editor');
 const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
 const historyList = require('./src/host/history-list');
@@ -310,10 +311,14 @@ function start(context, log, gate, channel, core) {
   const codexPlanOnChanged = new vscode.EventEmitter();
   subs.push(codexUsedChanged);
   /* Before a Codex conversation starts or opens here: Codex counts as used, and the work plan hooks waiting for trust
-     are offered, a dialog asking about them answered first; a notification, which may be left unanswered, is not
-     waited for (codexPlan, below, sets `wait`). */
-  const codexReady = { wait: async () => {} };
-  const beforeCodex = async () => { usedEngine('codex'); await codexReady.wait(); };
+     are offered (codexPlan, below, sets `wait`), which the conversation does not wait for. The messages the window
+     sends it wait instead (src/host/codex-turn-gate.js): for a dialog asking about them to be answered, then for the
+     trust to reach Codex (`turn`). */
+  const codexReady = { wait: async () => {}, turn: async () => {} };
+  const beforeCodex = () => {
+    usedEngine('codex');
+    Promise.resolve().then(() => codexReady.wait()).catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
+  };
   const usedEngine = (engine, e) => {
     if (engine === 'codex' && !codexUsed) { codexUsed = true; codexUsedChanged.fire(); }
     if (engine !== 'opencode') return;
@@ -354,6 +359,8 @@ function start(context, log, gate, channel, core) {
     ask('Reload the window to change where conversations run.', 'Reload Window')
       .then((pick) => { if (pick === 'Reload Window') vscode.commands.executeCommand('workbench.action.reloadWindow'); });
   }));
+  /* A Codex conversation's tab keeps its whole title, as Codex's own does (agenttower-source.js tabTitle). */
+  ap.showWholeTitle((id) => (backend.engineOf(id) || hostEngine(id)) === 'codex');
   backend = createBackend({
     host: inHost,
     options: () => ({
@@ -545,7 +552,7 @@ function start(context, log, gate, channel, core) {
         try {
           /* The window's folders, none or more: where a Codex conversation whose own folder is gone goes on. */
           const here = (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath);
-          if (backend.engineOf(id) === 'codex') await beforeCodex();
+          if (backend.engineOf(id) === 'codex') beforeCodex();
           inner = await backend.session(id, { ...(folders.has(id) ? { cwd: folders.get(id) } : {}), folders: here });
         } catch (e) {
           if (e && e.code === 'notKept') replaceNotKept(id, e);
@@ -580,6 +587,7 @@ function start(context, log, gate, channel, core) {
         choose: () => models.pick(),
         tell,
       });
+      if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn());
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
          in Claude Code (src/host/claude-settings.js noteChoice); a change with `keep: false`, which the user did not
          choose, is not kept. */
@@ -705,12 +713,15 @@ function start(context, log, gate, channel, core) {
       return true;
     } catch (_) { return true; }
   };
+  /* Codex reading config.toml again once the hooks are trusted, which the messages the window sends wait for. */
+  const trustReload = createTrustReload(require('./src/host/codex-config-reload').createConfigReload({ engine: () => backend.statusEngine('codex'), log }));
   const codexPlan = createCodexWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
     channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels,
     wanted: () => codexUsed,
     /* The conversations already open then run the hooks from their next turn (src/host/codex-config-reload.js). */
-    onTrusted: require('./src/host/codex-config-reload').createConfigReload({ engine: () => backend.statusEngine('codex'), log }) });
+    onTrusted: () => trustReload.run() });
   codexReady.wait = () => codexPlan.beforeConversation();
+  codexReady.turn = async () => { await codexPlan.beforeConversation(); await trustReload.settled(); };
   subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }),
     codexUsedChanged.event(() => codexPlan.offerTrust()));
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
@@ -961,7 +972,10 @@ function start(context, log, gate, channel, core) {
       commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
       recent: () => recentConversations(conv.id),
       worktreeOf: (cwd) => worktreeOf(cwd),
-      openRecent: (id) => openSession(id),
+      /* The sidebar's page opens a conversation it lists in the sidebar, as its home page and Claude Code's sidebar do. */
+      openRecent: (id) => openSession(id, panel.inSidebar === true ? 'sidebar' : 'tab'),
+      /* The sidebar's page in its empty view: its program waits for the user (src/host/chat-sidebar.js standby). */
+      waitToStart: typeof panel.waitsToStart === 'function' ? () => panel.waitsToStart() : undefined,
       /* The agent's model list changed under this tab: its other tabs list the models again too. */
       modelsChanged: () => {
         for (const c of chats) if (c !== chat && !c.disposed && c.conversation && (c.conversation.engine || 'opencode') === (conv.engine || 'opencode')) c.reloadModels();
@@ -1859,7 +1873,7 @@ function start(context, log, gate, channel, core) {
     const tab = chatTabs(id).find((t) => t.isActive && t.group.isActive);
     const s = manager.snapshot(id);
     if (!retitling || renaming.has(id) || !title || !tab || !s || s.activity === 'working' || s.activity === 'waiting') return;
-    if (ap.nameOfUri(tab.input.uri) === ap.tabName(title)) return;
+    if (ap.nameOfUri(tab.input.uri) === ap.tabName(title, id)) return;
     const chat = [...chats].find((c) => c.conversation && c.conversation.id === id);
     if (chat && tabsShowPanelTitles() && Math.max(s.lastUserAt || 0, s.lastReplyAt || 0) >= (chat.builtAt || 0)) return;
     renaming.add(id);
@@ -1921,7 +1935,15 @@ function start(context, log, gate, channel, core) {
   }
   const noteNewEngine = () => { Promise.resolve(vscode.commands.executeCommand('setContext', NEW_ENGINE, newEngine())).catch(() => {}); };
   const lookAuto = () => newEnginePick.pick(backend ? backend.engines() : [])
-    .then((id) => { if (id !== autoEngine) { autoEngine = id; noteNewEngine(); } return id; }, () => autoEngine);
+    .then((id) => {
+      if (id !== autoEngine) {
+        autoEngine = id;
+        noteNewEngine();
+        /* The sidebar's empty view follows the agent New Conversation starts. */
+        try { sidebar.newEngineChanged(); } catch (_) { /* not made yet */ }
+      }
+      return id;
+    }, () => autoEngine);
   noteNewEngine();
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(`${brand.prefix}.engine`) || e.affectsConfiguration(`${brand.prefix}.model`)) noteNewEngine();
@@ -1945,12 +1967,14 @@ function start(context, log, gate, channel, core) {
     /* What started it, which Codex records with the thread (thread/start threadSource), such as implement_todo for
        Implement with Codex; the other engines ignore it. */
     if (threadSource) opts.threadSource = String(threadSource);
-    if (engine === 'codex') await beforeCodex();
+    if (engine === 'codex') beforeCodex();
     /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
        program to start; the status bar says so meanwhile. */
     /* `inFolder`, a workspace folder its caller picked, such as that of the file Implement with Codex is over. */
     const making = backend.createSession(inFolder || newFolder(engine, vscode.workspace.workspaceFolders, os.homedir()), opts);
-    if (typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
+    /* `where` 'none' opens it nowhere, for the caller to show: the sidebar's empty view (sidebarStandby), which says
+       nothing in the status bar. */
+    if (where !== 'none' && typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
       Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Starting a new ${AGENTS[engine] || AGENTS.opencode} conversation` },
         () => making.catch(() => null))).catch(() => {});
     }
@@ -1968,6 +1992,7 @@ function start(context, log, gate, channel, core) {
     titleRecords.noteCreated(s.id);
     made.set(s.id, s);
     if (temp) temporaries.of(engine).starting(s.id);
+    if (where === 'none') return s.id;
     return (await openSession(s.id, where)) || temp ? s.id : '';
   }
   const newConversation = () => newConversationId().then((id) => !!id);
@@ -2052,6 +2077,7 @@ function start(context, log, gate, channel, core) {
   const chatTabs = (id) => vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .filter((t) => ap.isChatTab(t) && ap.sessionOfUri(t.input.uri) === id);
   let offerOfficialTabs = () => Promise.resolve(null);
+  let officialHere = async () => false;
   /* Conversations VS Code reopened in Claude Code's panel or Codex's page, offered once to be moved here
      (src/host/official-tabs.js). Claude Code's panel processes are those of this extension host it started. */
   {
@@ -2068,10 +2094,22 @@ function start(context, log, gate, channel, core) {
     };
     const known = async (id) => { for (let i = 0; i < OFFICIAL_TABS_KNOWN_TRIES && !backend.engineOf(id); i++) await new Promise((r) => setTimeout(r, 500)); };
     const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);
-    offerOfficialTabs = (force = false) => officialTabs.offer({ vscode, state: context.workspaceState, log, panelProcesses, alive: claudeProcs.isAlive,
-      end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
-      chatTabs, force, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); } })
+    const moving = { vscode, log, panelProcesses, alive: claudeProcs.isAlive, end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
+      chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); } };
+    offerOfficialTabs = (force = false) => officialTabs.offer({ ...moving, state: context.workspaceState, force })
       .catch((e) => { log(`official tabs: ${(e && e.message) || e}`); return null; });
+    /* A conversation an official tab of this window holds, as one VS Code restored from before Agent Tower: that tab
+       comes to the front, and a notification offers to move the conversation here. Resolves whether there was one. */
+    officialHere = async (id) => {
+      const t = officialTabs.tabOf(vscode, id, moving);
+      if (!t) return false;
+      const front = await officialTabs.bringForward(vscode, t).catch((e) => { log(`bringing the tab of ${id} forward failed: ${(e && e.message) || e}`); return false; });
+      log(`${id} is open in ${t.engine === 'codex' ? 'Codex\'s page' : 'Claude Code\'s panel'} in this window${front ? ', brought to the front' : ', which did not come to the front'}`);
+      Promise.resolve(noticeTime.info(vscode, officialTabs.moveText(t, titleOf(id) || t.label), officialTabs.MOVE))
+        .then((pick) => (pick === officialTabs.MOVE ? officialTabs.moveOne(id, moving).then((ok) => log(`moved ${id} to Agent Tower's chat page: ${ok ? 'opened' : 'not opened'}`)) : null))
+        .catch((e) => log(`moving ${id} here failed: ${(e && e.message) || e}`));
+      return true;
+    };
     const timer = setTimeout(() => offerOfficialTabs(), OFFICIAL_TABS_MS);
     subs.push({ dispose: () => clearTimeout(timer) });
   }
@@ -2152,7 +2190,7 @@ function start(context, log, gate, channel, core) {
     },
     knownTitle: (id) => titleOf(id),
     titleOf: (id) => {
-      const t = titleOf(id);
+      const t = ap.keepsWholeTitle(id) ? titleOf(id) : tabTitle(titleOf(id));
       if (!t) return t;
       const crowned = crowns.has(id) ? marks.withMarks(t, { steward: true }) : t;
       return temporaries.is(id) ? marks.withTemporary(crowned) : crowned;
@@ -2173,10 +2211,30 @@ function start(context, log, gate, channel, core) {
      conversation as a chat page does, in the sidebar for the sidebar's page. */
   const history = historyList.createHistoryList({ core, ownId: () => ap.ID, openChat: (id, where) => openSession(id, where, { fromList: true }), log });
   subs.push(history);
+  /* The sidebar's empty view as a new conversation's page, as Claude Code's panel has its sidebar, while New Conversation
+     starts Claude Code: the conversation is made with no program, which Claude Code's engine starts with the first
+     message, and its page waits for the user before starting it (ChatPanel waitToStart). key() names the agent, model
+     and folder it starts with, so that one made with other choices is not shown again; '' while the view draws its home
+     page instead: Codex's own, and OpenCode's, as OpenCode makes a conversation only by starting its program and lists
+     it from then on. start(kept) resolves { id, key, at }: `kept` itself while it was made with the choices of now and
+     the engine still keeps it as made (STANDBY_KEEP_MS), else a new one; null when none starts. */
+  const STANDBY_KEEP_MS = require('../src/engines/unsent-ids').MAX_AGE_MS / 2;
+  const sidebarStandby = {
+    key: () => (newEngine() === 'claude' ? JSON.stringify(['claude', named(), newFolder('claude', vscode.workspace.workspaceFolders, os.homedir())]) : ''),
+    start: async (kept) => {
+      await lookAuto();
+      const key = sidebarStandby.key();
+      if (!key) return null;
+      if (kept && kept.key === key && typeof kept.id === 'string' && kept.id && Date.now() - Number(kept.at || 0) < STANDBY_KEEP_MS) return kept;
+      const id = await newConversationId({ engine: 'claude', where: 'none' });
+      return id ? { id, key, at: Date.now() } : null;
+    },
+  };
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
     memo: context.workspaceState, start: (o) => codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }), home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
+    standby: sidebarStandby,
     history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
   /* Codex's commands, keys and settings around its panel (src/host/codex-cmds.js). */
@@ -2935,7 +2993,13 @@ function start(context, log, gate, channel, core) {
       }
       return logo;
     },
-    reveal: async (id) => { const p = manager.panelOf(id); if (!p) return false; p.reveal(p.viewColumn); return true; },
+    /* A chat tab with no page of the conversation, as one VS Code restored and has not shown since, comes to the front
+       as openSession() brings it. */
+    reveal: async (id) => {
+      const p = manager.panelOf(id);
+      if (p) { p.reveal(p.viewColumn); return true; }
+      return chatTabs(id).length > 0 ? (await openSession(id)) === true : false;
+    },
     openHere: (id) => openSession(id),
     shownIn,
     prefill: (id, text, deadline) => prefill(id, text, deadline),
@@ -3108,7 +3172,8 @@ function start(context, log, gate, channel, core) {
           Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {});
           if (codexFoundNow !== (found === true)) { codexFoundNow = found === true; codexCmds.foundChanged(); }
         },
-        restored: (id) => restoredTab(id), load: (id) => loadTab(id), hostEngine, hostUnshown, planAsks: (id) => planAsks.asks(manager.snapshot(id)), openUnshown: (id) => openUnshown(id), show: (id) => showPage(id),
+        restored: (id) => restoredTab(id), load: (id) => loadTab(id), official: (id) => officialHere(id),
+        officialThreads: () => officialTabs.officialTabs(vscode).filter((t) => t.engine === 'codex' && t.thread).map((t) => t.thread), hostEngine, hostUnshown, planAsks: (id) => planAsks.asks(manager.snapshot(id)), openUnshown: (id) => openUnshown(id), show: (id) => showPage(id),
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
@@ -3244,7 +3309,7 @@ function start(context, log, gate, channel, core) {
         if (c && ev && typeof ev.type === 'string') c.dispatch(ev);
         return !!c;
       },
-      sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId }),
+      sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId, standby: sidebar.standbyOne() }),
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),

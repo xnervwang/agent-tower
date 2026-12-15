@@ -33,6 +33,13 @@ Agent Tower adds two activity bar icons, two tabs in the bottom panel and two st
 
 On first start, you may see two notices. One asks you to [choose a token mode](token-costs.md#the-first-time). The other asks whether to [raise VS Code's request limit](request-limit.md).
 
+Agent Tower replaces Claude Code Plus, Codex Plus, OpenCode Agent Plus and the extension they depend on. If any of them is installed and enabled where Agent Tower runs, a warning names them. It says a second conversation list beside Agent Tower's in the activity bar opens conversations in the Claude Code and Codex panels instead of Agent Tower.
+
+- **Uninstall Them** (**Uninstall It** for one) uninstalls them, with the extension they depend on last. A notice confirms removal and offers **Reload Window**. They keep running until you reload. If removal fails, you see VS Code's reason and **Show in Extensions**, which lists the extension in the Extensions view.
+- **Don't Show Again** stops this profile's warning for those extensions, but if another of them is installed later, you are warned again.
+
+Each window warns once; dismiss it without choosing and the next window warns again. Agent Tower sees only extensions that run where it runs, which over Remote-SSH is the remote machine. It skips versions of Claude Code Plus or Codex Plus that list Agent Tower as a dependency.
+
 ## Start your first conversation
 
 Use the New bar in the **Conversations** sidebar to [start a conversation](conversations.md#start-a-conversation) in a tab or in the sidebar. When the agent has work to record, it writes a plan you can follow in the [**Work plan** view](work-plan.md).

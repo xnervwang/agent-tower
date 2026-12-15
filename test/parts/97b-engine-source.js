@@ -184,6 +184,65 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     panels.delete(CC);
   }
 
+  /* ── a chat tab here with no page of its conversation, as one VS Code restored and has not shown since ── */
+  {
+    const restoredIds = new Set([CC, CX]);
+    const one = registerAll({ ...deps, restored: (id) => restoredIds.has(id) });
+    const cc = registered.find((x) => x.id === 'claude-code'), cx = registered.find((x) => x.id === 'codex');
+    calls.length = 0;
+    eq([await cc.reveal(CC), await cx.reveal(CX), await cx.reveal(CC), calls], [true, true, false, [['open', CC], ['open', CX]]],
+      "a restored tab with no page is opened in a tab, which brings it to the front; the other agent's source leaves it alone");
+    restoredIds.clear();
+    snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'idle' });
+    vscode.window.tabGroups.all = [{ tabs: [{ kind: 'file' }, chatTab(CC)] }];
+    calls.length = 0;
+    eq([await cc.reveal(CC), calls], [true, [['open', CC]]],
+      'so is a tab of a conversation open here with no page of it, as one given a message while its tab was not shown');
+    vscode.window.tabGroups.all = [{ tabs: [] }];
+    calls.length = 0;
+    eq([await cc.reveal(CC), calls], [false, []], 'with neither a page nor a tab here it is not shown here, for the core to ask the other windows');
+    const revealed = [];
+    panels.set(CC, { viewColumn: 2, reveal: (col) => revealed.push(col) });
+    eq([await cc.reveal(CC), revealed, calls], [true, [2], []], 'a conversation with its page here comes to the front in its group, opened no further');
+    delete vscode.window.tabGroups.all;
+    one.dispose();
+    snaps.delete(CC);
+    panels.delete(CC);
+  }
+
+  /* ── Codex's page in this window, which Codex's list names only as a Codex process ── */
+  {
+    const one = registerAll({ ...deps, officialThreads: () => [CX] });
+    const cx = registered.find((x) => x.id === 'codex');
+    const HELD = { kind: 'other', label: 'Codex\'s panel in this window', detail: ['pid 6161'], running: false };
+    rows[0].elsewhere = [HELD];
+    rows[1].elsewhere = [HELD];
+    const listed = (await cx.listSessions({ folders: ['/w', '/other'] })).sessions;
+    const of = (id) => (listed.find((s) => s.sessionId === id) || {}).elsewhere;
+    eq([of(CX), of(CX_OTHER)], [[{ ...HELD, official: 'codex', thisWindow: true }], [HELD]],
+      'a conversation a tab of Codex\'s page in this window holds has its place marked as that tab; another is left as Codex gives it');
+    delete rows[0].elsewhere;
+    eq((await cx.listSessions({ folders: ['/w'] })).sessions.find((s) => s.sessionId === CX).elsewhere,
+      [{ kind: 'other', label: 'Codex\'s page in this window', detail: [], running: false, official: 'codex', thisWindow: true }],
+      'and one Codex names no place for gets that tab as its place');
+    delete rows[0].elsewhere;
+    delete rows[1].elsewhere;
+    one.dispose();
+  }
+
+  /* ── one an official tab of this window holds, with no chat tab of it here ── */
+  {
+    const asked = [];
+    const one = registerAll({ ...deps, official: async (id) => { asked.push(id); return id === CX; } });
+    const cc = registered.find((x) => x.id === 'claude-code'), cx = registered.find((x) => x.id === 'codex');
+    vscode.window.tabGroups.all = [{ tabs: [] }];
+    calls.length = 0;
+    eq([await cx.reveal(CX), await cc.reveal(CC), await cx.reveal(CC), asked, calls], [true, false, false, [CX, CC], []],
+      "with neither a page nor a chat tab here, the official tab holding it is brought forward (deps.official), each source asking for its own agent's conversation alone");
+    delete vscode.window.tabGroups.all;
+    one.dispose();
+  }
+
   /* ── messages, supervisor requests, prefill and close, with the chat page's checks given ── */
   {
     const asked = [];
@@ -285,6 +344,17 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq((await codex.listSessions({ folders: ['/w'] })).sessions[0].elsewhere, [{ kind: 'terminal', label: 'terminal pts/3', detail: ['pid 4242', 'in ~/w/app'], running: true }],
       'where another program has the conversation open reaches the core with the row');
     delete rows[0].elsewhere;
+    /* Claude Code's panel of this window, as the Claude Code engine marks it for the window that asks (hostPid). */
+    const askedWith = [];
+    const listing = backend.listSessions;
+    backend.listSessions = async (o) => { askedWith.push(o); return rows; };
+    const PANEL = { kind: 'other', label: 'Claude Code\'s panel in this window', detail: ['pid 5151'], running: false, official: 'claude', thisWindow: true, pid: 5151 };
+    rows[2].elsewhere = [{ ...PANEL, more: 'left out' }, { kind: 'other', label: 'Claude Code\'s panel', official: 'elsewhere', thisWindow: 'yes', pid: -1 }];
+    eq([(await claude.listSessions({ folders: ['/w'] })).sessions[0].elsewhere, askedWith.map((o) => [o.folders, o.hostPid])],
+      [[PANEL, { kind: 'other', label: 'Claude Code\'s panel', detail: [], running: false }], [[['/w'], process.pid]]],
+      "an official panel's marks (which one, this window's, its pid) reach the core as they are, others left out, and the listing names this window's extension host");
+    delete rows[2].elsewhere;
+    backend.listSessions = listing;
     snaps.set(CX, { sessionId: CX, title: 'Fix the parser', named: false, cwd: '/w/app', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'shell' }, unseen: false, lastActiveAt: 900, lastUserAt: 800, lastReplyAt: 850, running: true });
     const here = (await codex.listSessions({ folders: ['/w'] })).sessions[0];
     eq([here.activity, here.waitingFor, here.lastActiveAt, here.lastUserAt, here.running], ['waiting', { kind: 'permission', tool: 'shell' }, 900, 800, true],

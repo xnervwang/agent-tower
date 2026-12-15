@@ -146,9 +146,9 @@ async function run(t) {
   check(!!s1 && !after1.line && s1.session === lead.id && s1.body === EN_BODY.join('\n')
     && s1.own.length === 1 && s1.own[0] === EN_BODY[1] && s1.ownTint !== s1.tint,
   "the page leaves out the supervisor's first line, keeps its words, and gives the sentence the supervisor added a patch of its own", s1);
-  /* It is the user's message: drawn as the user's own are, in the Claude Code panel's new look with no time. */
-  check(!!s1 && !!mine && !s1.timeShown && !mine.timeShown && s1.bar === mine.bar && s1.tint === mine.tint && s1.words === mine.words,
-    "it is drawn as the user's own message: the same bar, fill and words' colour, and no time", { s1, mine });
+  /* It is the user's message: drawn as the user's own are, with its time in front as Claude Code Plus writes it. */
+  check(!!s1 && !!mine && s1.timeShown && mine.timeShown && s1.bar === mine.bar && s1.tint === mine.tint && s1.words === mine.words,
+    "it is drawn as the user's own message: the same bar, fill and words' colour, and its time", { s1, mine });
   check(!!s1 && s1.byShown && s1.byUnder && s1.byFg === after1.grey,
     "small grey words under it name the supervisor", s1);
   /* The colours Claude Code Plus gives the user's own messages: the bar in the focus colour, the fill 18% of the theme's
@@ -174,7 +174,7 @@ async function run(t) {
     "with VS Code in English, the words read Relayed by and the supervisor's title", s1);
   await toLast(chat);
   await picture('sm1-supervisor-english-dark', { features: ['supervisor message', 'supervisor badge'],
-    expect: `The chat tab with three messages: the user's "Reply with only the word one." in a box with a blue bar and a plainly blue background, its reply "one", then a second box exactly like the user's, with the same blue bar and background and no time. It holds the three lines of the supervisor's message; the middle one, ending "(the supervisor's arrangement)", sits on a purple patch in pale purple. Right under that box, in small grey words, "Relayed by Fleet lead", "Fleet lead" in the link colour. There is no purple bar, no badge and no line starting "Sent by the supervisor". The reply "two" follows. The message box holds "${DRAFT}".` });
+    expect: `The chat tab with three messages: the user's "Reply with only the word one." in a box with a blue bar and a plainly blue background, its reply "one", then a second box exactly like the user's, with the same blue bar and background and its time in front of its words. It holds the three lines of the supervisor's message; the middle one, ending "(the supervisor's arrangement)", sits on a purple patch in pale purple. Right under that box, in small grey words, "Relayed by Fleet lead", "Fleet lead" in the link colour. There is no purple bar, no badge and no line starting "Sent by the supervisor". The reply "two" follows. The message box holds "${DRAFT}".` });
 
   // S4. A supervisor's message during a turn.
   await chat.fill('#input', 'Wait 6 seconds, then reply with only the word three.');
@@ -220,7 +220,7 @@ async function run(t) {
   check(!!auto && !!en && !!zh2, `the ${KEY} setting at auto follows VS Code's display language, and english or chinese puts every one in that language`, { auto: !!auto, en: !!en, zh: !!zh2 });
   await centreLast(chat);
   await picture('sm3-supervisor-chinese-dark', { features: ['supervisor message', 'supervisor badge', 'badge language'],
-    expect: `In the lower part of the log, scrolled to its end, the latest supervisor's message, drawn as the user's own: a box with the same blue bar and background as the user's Chinese messages above it ("Say: 先别动配置。" and the like) and no time. Its three lines; the middle one, "${ZH_BODY[1]}", sits on a purple patch in pale purple. Right under the box, small and grey, "经 构建主管 转达", "构建主管" in the link colour; any earlier supervisor's message in sight reads "经 构建主管 转达" under it too, the supervisor's name now.` });
+    expect: `In the lower part of the log, scrolled to its end, the latest supervisor's message, drawn as the user's own: a box with the same blue bar and background as the user's Chinese messages above it ("Say: 先别动配置。" and the like) and its time in front of its words. Its three lines; the middle one, "${ZH_BODY[1]}", sits on a purple patch in pale purple. Right under the box, small and grey, "经 构建主管 转达", "构建主管" in the link colour; any earlier supervisor's message in sight reads "经 构建主管 转达" under it too, the supervisor's name now.` });
 
   // S6. The supervisor's name opens its conversation.
   await chat.evaluate(() => { const b = document.querySelectorAll('#log a.relay-name'); b[b.length - 1].click(); });

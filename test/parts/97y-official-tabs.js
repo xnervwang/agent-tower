@@ -82,4 +82,33 @@ module.exports = async ({ eq, root }) => {
     eq(opened.length + f.closed.length, 0, 'answered no, nothing is closed or opened');
     eq(f.store.get(m.ASKED), true, 'and it is not asked again');
   }
+
+  /* One conversation an official tab of this window holds, as the session list reaches it. */
+  {
+    const f = fake(undefined);
+    const CX = '01a26920-b708-76d2-b2fc-e52b208aebdd';
+    const deps = { panelProcesses: () => procs, titleOf: (id) => titles[id] || '' };
+    const of = (id) => { const t = m.tabOf(f.vscode, id, deps); return t ? [t.engine, t.label, t.viewColumn, t.busy] : null; };
+    eq([of(CX), of('S-FIX'), of('S-BUILD'), of('S-NONE'), of('')], [['codex', 'Codex thread', 2, false], ['claude', 'Fix the tests', 2, true], ['claude', 'Build the page', 1, false], null, null],
+      "a Codex tab is found by the conversation its resource names, a Claude Code tab by its panel's process; one no tab holds has none");
+    const ran = [];
+    f.vscode.commands = { executeCommand: async (...a) => { ran.push(a); } };
+    const t = m.tabOf(f.vscode, CX, deps);
+    await m.bringForward(f.vscode, t);
+    eq(ran, [['workbench.action.focusSecondEditorGroup'], ['workbench.action.openEditorAtIndex', 1]], 'its group is focused by its place and the tab opened by its index there');
+    eq([m.moveText(m.tabOf(f.vscode, 'S-FIX', deps), 'Fix the tests'), m.moveText(t, '')],
+      ['"Fix the tests" is open in Claude Code\'s panel, where Agent Tower cannot continue it. Move it to Agent Tower\'s chat page? Moving it stops the turn it is running.',
+        'This conversation is open in Codex\'s page, where Agent Tower cannot continue it. Move it to Agent Tower\'s chat page? Codex lets go of it about a minute after its tab closes; Agent Tower\'s page opens it then.'],
+      'the offer names where it is open, a turn the move stops, and how long Codex holds it after its tab closes');
+    const opened = [], ended = [];
+    let running = new Set([11]);
+    const moveDeps = { vscode: f.vscode, ...deps, alive: (pid) => running.has(pid), end: (pid) => { ended.push(pid); running.delete(pid); },
+      chatTabs: () => [], open: async (id, col) => { opened.push(`${id}@${col}`); }, wait: async () => {} };
+    eq([await m.moveOne('S-FIX', moveDeps), f.closed, ended, opened], [true, ['Fix the tests'], [11], ['S-FIX@2']],
+      'moving one closes its tab, ends the panel process it left running, and opens the conversation in that group');
+    running = new Set();
+    eq([await m.moveOne(CX, moveDeps), f.closed.slice(-1), opened.slice(-1)], [true, ['Codex thread'], [`${CX}@2`]], 'a Codex tab the same, with no process to wait for');
+    f.vscode.window.tabGroups.all = [];
+    eq([await m.moveOne('S-BUILD', moveDeps), opened.slice(-1)], [true, ['S-BUILD@0']], 'with its tab gone by then, the conversation opens all the same');
+  }
 };

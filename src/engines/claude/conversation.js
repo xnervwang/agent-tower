@@ -99,9 +99,10 @@
  * Three switches of Claude Code's own model menu are options too, each 'on' or 'off', offered when the program says it
  * has them: Ultracode (`ultracode`, where get_settings says ultracodeAvailable; for this conversation only, as a flag
  * setting the next start applies again), Thinking (`thinking`, for a model whose entry says supportsThinkingOff: off
- * starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on gives it the budget
- * Claude Code's panel gives) and `switchModelsOnFlag`, Switch models when a message is flagged, Claude Code's user
- * setting of that name, on unless it says false, written to the user's settings.json.
+ * starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on starts it and sets
+ * it again with the budget Claude Code's panel gives, launch.js THINKING_BUDGET) and `switchModelsOnFlag`, Switch
+ * models when a message is flagged, Claude Code's user setting of that name, on unless it says false, written to the
+ * user's settings.json.
  *
  * While a permission prompt or a question waits, waitingTool names its tool and waitingInput what the call is about: its
  * command, its file, its address or pattern, or the question asked ('' when its input names none).
@@ -144,7 +145,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
 const { createProtocol } = require('./protocol');
 /* How a channel starts the program: its program, arguments and variables, and whether through Claude Code's process
    wrapper. */
@@ -197,8 +198,6 @@ const NO_BACKGROUND = 'Background tasks are disabled in this session.';
 /* The effort levels as Claude Code's own panel names them; with none set, it says Auto. */
 const EFFORT_NAMES = Object.freeze({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' });
 const EFFORT_UNSET = 'Auto';
-/* The thinking budget Claude Code's panel gives when thinking is turned back on. */
-const THINKING_BUDGET = 31999;
 /* The words of Claude Code's own model menu for its three switches. */
 const SWITCHES = Object.freeze({
   ultracode: { name: 'Ultracode', description: 'Run dynamic workflows on every task (this session only)' },
@@ -858,6 +857,9 @@ function createConversation(opts) {
     const turnId = mapper.turnId;
     if (!turnId || (current && !current.sent)) return;
     for (const [rid, ask] of pendingAsks) { pendingAsks.delete(rid); emit(ask.settled(ask.isQuestion ? 'cancel' : 'deny')); }
+    /* What the mapper keeps for the turn's result, which will not come: the end of a thinking block's estimate, and a
+       failed call's words, which are a reply of the turn. */
+    for (const ev of mapper.endingTurn()) emit(ev);
     mapper.startTurn('');
     const aborting = current && current.aborting;
     /* The program stopping while a turn runs is said as such (exited), unless what it said names a cause such as
@@ -1164,8 +1166,7 @@ function createConversation(opts) {
     /* The folder's own settings only once Claude Code trusts the folder (trust.js startOf()). */
     let trust = null;
     try { trust = typeof opts.trust === 'function' ? opts.trust() : null; } catch (_) { trust = null; }
-    const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk, settingSources: trust ? trust.sources : '' });
-    if (thinkingOff) args.push('--thinking=disabled');
+    const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk, settingSources: trust ? trust.sources : '', thinking: thinkingOff ? 'off' : 'on' });
     const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id, ...((trust && trust.env) || {}) } });
     ranLaunch = launchKey(ch);
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });

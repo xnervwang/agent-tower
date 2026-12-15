@@ -7,7 +7,8 @@
  * The chat page in the side bar (chat/src/host/chat-sidebar.js), on the fake backend: a conversation started there runs
  * a turn, the session list's source says the sidebar shows it, opening it again brings the sidebar forward instead of
  * opening a tab, and closing it leaves the view's empty page; a draft stays with its conversation when the sidebar goes
- * to another one and comes back to it from the home page. VS Code 1.106 and later show the view in the secondary side
+ * to another one and comes back to it from the home page; while New Conversation starts Claude Code, the empty view is a
+ * new Claude Code conversation's page with no Close button. VS Code 1.106 and later show the view in the secondary side
  * bar ('agentTower.chat.sidebarSecondary'); earlier ones in its own activity bar container ('agentTower.chat.sidebar').
  */
 const SCHEME = 'agenttowerchat-session:';
@@ -115,6 +116,26 @@ async function run(t) {
   await sleep(1500);
   check(!!fa2 && (await box(fa2)) === 'kept for the first', 'with its own draft back in its box, and not the draft of the conversation shown in between', fa2 ? await box(fa2) : null);
   await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+
+  // S5. While New Conversation starts Claude Code, the empty view is a new Claude Code conversation's page, as the Claude
+  // Code panel's sidebar is, with no tab and no Close button; with OpenCode again, the home page.
+  const setEngine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg, vscode.ConfigurationTarget.Global); return true;', v);
+  await setEngine('claude');
+  const standby = await until(async () => ((await state()) || {}).standby || null, 20000);
+  check(!!standby, 'with Claude Code for new conversations, the empty view holds a new conversation', await state());
+  if (standby) {
+    const sf = await inView('#input', 30000);
+    check(!!sf && !(await chatUris()).some((u) => u.startsWith(`${SCHEME}/${standby}`)), 'its chat page shows in the view, and no tab opens for it', await chatUris());
+    const closeButtons = await page.locator(`${part} .title-actions .action-label[aria-label="Close the Sidebar's Conversation"]`).count();
+    check(closeButtons === 0, 'the view has no Close button for it', closeButtons);
+    if (sf) {
+      await shot('sidebar-03-standby', { features: ['sidebar chat'], part,
+        expect: 'The side bar shows the chat page of a Claude Code conversation with no message yet: the page\'s empty state in the middle, and at the bottom the message box with the placeholder "Ask Claude" and its buttons. No "Chats" heading and no "Do anything" box. The title bar has a plus button and no close button.' });
+    }
+  }
+  await setEngine('opencode');
+  const homeAgain = await until(async () => { const s = (await state()) || {}; return (s.current === '' && !s.standby) || null; }, 15000);
+  check(!!homeAgain && !!(await inView('#homeInput', 15000)), 'with OpenCode for new conversations again, the empty view shows its home page', await state());
 }
 
 module.exports = { run, VIEWS };

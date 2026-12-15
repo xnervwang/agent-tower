@@ -347,6 +347,10 @@ function createEngine(ctx = {}) {
   const usable = (dir) => { try { return !!dir && fs.statSync(dir).isDirectory(); } catch (_) { return false; } };
   /* The folder a conversation with summary `s` starts in: the first of these that exists. */
   const folderFor = (asked, s) => [asked, s && s.cwd, s && s.startCwd].find(usable) || asked || (s && s.cwd) || process.cwd();
+  /* The folder a conversation's program starts in to go on in its transcript `l.file`: the one that transcript's project
+     folder is named after (sessions.js folderOfCopy), the folder asked for and those of its summary `s` tried first,
+     since Claude Code resumes it from no other folder; else as folderFor() has it. */
+  const startFolder = (l, asked, s) => (l && sessions.startFolderOf(l.file, { hints: [asked, s && s.cwd, s && s.startCwd] })) || folderFor(asked, s);
 
   /* Thinking as last switched in a conversation, which the ones made after it start with; else the window's
      (ctx.claudeSettings().thinkingLevel, 'off' or Claude Code's 'default_on'). */
@@ -515,11 +519,19 @@ function createEngine(ctx = {}) {
    */
   /* The processes another window of this machine drives (processes.js drivenElsewhere()). */
   const drivenElsewhere = () => (typeof processes.drivenElsewhere === 'function' ? processes.drivenElsewhere() : new Set());
+  /* The extension hosts of the window a listing is for: this process, which is that window's extension host when the
+     engine runs in the window, and the one the listing names (`opts.hostPid`), as a window does when the engine runs in
+     the conversation host for it. */
+  const hostPidsOf = (opts) => {
+    const n = Number(opts && opts.hostPid);
+    return Number.isInteger(n) && n > 1 && n !== process.pid ? [process.pid, n] : [process.pid];
+  };
   /* Where other processes have each of `ids` open: a Map of id to the `elsewhere` entries of its list row
      (sessions.js placeOf), read once from every Claude Code folder the channels use. `tty` names a terminal's.
      `turns`, when given, gets for each id what those processes say of its turn (sessions.js turnOf), a wait over a
-     turn that runs. */
-  const placesOf = (ids, { tty, procs = null, turns = null } = {}) => {
+     turn that runs. `hostPids` are the extension hosts of the window the places are for (hostPidsOf), under which
+     Claude Code's panel is that window's own. */
+  const placesOf = (ids, { tty, procs = null, turns = null, hostPids = hostPidsOf() } = {}) => {
     const out = new Map();
     if (!ids.size) return out;
     const own = ownPids();
@@ -537,7 +549,7 @@ function createEngine(ctx = {}) {
         const c = open.get(id);
         const notes = sessions.copyNotes(id, shown, c && c.running() ? { pids: own, cwd: c.cwd } : null, { env: h.env });
         const places = shown.map((p) => {
-          const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, ...(tty ? { tty } : {}) });
+          const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, hostPids, ...(tty ? { tty } : {}) });
           if (notes.has(p.pid)) e.detail.push(...notes.get(p.pid));
           /* `procs`, when given, gets each process as a row's `procs` entry (sessions.js processRow). */
           if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf })));
@@ -631,7 +643,7 @@ function createEngine(ctx = {}) {
     const from = open.get(id);
     const kept = chosenFor(id);
     const base = { model: from ? from.getModel() : kept.model || '', effort: kept.effort, permissionMode: kept.permissionMode, channel: from ? from.channel() : l.home.channels[0] };
-    const cwd = folderFor((s && s.cwd) || (from && from.cwd), s);
+    const cwd = startFolder(l, (s && s.cwd) || (from && from.cwd), s);
     let written = null;
     if (!place || place.at) {
       try {
@@ -670,39 +682,50 @@ function createEngine(ctx = {}) {
     try { c.emitOwn(rewind.noticeOf(done.skippedLinks, Date.now())); } catch (_) { /* the page reads the files again */ }
     return { skippedLinks: done.skippedLinks };
   };
+  /* Conversation `id`, open here or made for its transcript: the live one of its copies whichever folder `cwd` the page
+     asks for, with its program started where it resumes that copy (startFolder). */
   const conversationOf = async (id, cwd) => {
     if (open.has(id)) {
       const c = open.get(id);
       if (c.letGo) { c.letGo = false; c.reuse(); attach(c, false); }
       return c;
     }
-    const l = located(id, cwd);
+    const l = located(id);
     const kept = l ? null : unsent.get(id);
     if (l) unsent.drop(id);
     if (kept) return make(folderFor(cwd || kept.cwd, null), { sessionId: id, unsent: true, channel: kept.channel || undefined, ...chosenFor(id, kept) });
     const s = l ? sessions.summarize(l.file) : null;
-    return make(folderFor(cwd, s), { sessionId: id, channel: l ? l.home.channels[0] : undefined, since: s ? s.lastActiveAt : 0, ...chosenFor(id) });
+    return make(startFolder(l, cwd, s), { sessionId: id, channel: l ? l.home.channels[0] : undefined, since: s ? s.lastActiveAt : 0, ...chosenFor(id) });
   };
 
-  /* The transcripts of `folder` in home `h`, most recently written first: at most LIST_MAX of the user's whose cwd is in
-     the folder, and at most LIST_MAX background sessions besides (sessions.js listKindOf; `keep(id)`'s are the user's).
+  /* The folder of the list row of transcript `t` with summary `s`: the one its program starts in (sessions.js
+     startFolderOf), where Claude Code files the conversation, whatever folder its shell moved to; else, where that is
+     not found, the folder its last record was written in. */
+  const rowFolder = (t, s) => sessions.startFolderOf(t.file, { hints: [s.cwd, s.startCwd] }) || s.cwd;
+  /* The transcripts of `folder` in home `h`, most recently written first: at most LIST_MAX of the user's whose row
+     folder (rowFolder) is in the folder, and at most LIST_MAX background sessions besides (sessions.js listKindOf;
+     `keep(id)`'s are the user's).
      [{ t, cwd, kind, worktree }], `cwd` the row's, `worktree` the name of the Claude Code worktree of the folder it runs
-     in, '' for none (sessions.js worktreeOf). */
+     in, '' for none (sessions.js worktreeOf). A conversation with copies in other project folders is listed from its
+     live one (sessions.js liveCopy), wherever that is, as the list of all conversations has it. */
   const inFolder = (folder, h, keep) => {
     const projects = sessions.folderProjects(folder, { env: h.env });
     const forms = [...new Set(projects.map((p) => p.folder))];
     const out = [];
     const counted = { user: 0, background: 0 };
-    for (const t of sessions.transcriptsIn(projects.map((p) => p.dir), { skipped })) {
+    const copies = sessions.duplicatesOf({ env: h.env });
+    for (const found of sessions.transcriptsIn(projects.map((p) => p.dir), { skipped })) {
       if (counted.user >= LIST_MAX && counted.background >= LIST_MAX) break;
+      const t = copies.has(found.id) ? sessions.entryOf(sessions.liveCopy(copies.get(found.id)), skipped) || found : found;
       const kind = keep(t.id) ? 'user' : sessions.listKindOf(t.file);
       if (!kind || counted[kind] >= LIST_MAX) continue;
       const s = summary(t);
       if (!s) continue;
-      const real = sessions.inside(s.cwd, folder) ? folder : forms.find((f) => f !== folder && sessions.inside(s.cwd, f));
+      const at = rowFolder(t, s);
+      const real = sessions.inside(at, folder) ? folder : forms.find((f) => f !== folder && sessions.inside(at, f));
       if (!real) continue;
       counted[kind]++;
-      const cwd = real === folder ? s.cwd : path.join(folder, path.relative(real, s.cwd));
+      const cwd = real === folder ? at : path.join(folder, path.relative(real, at));
       out.push({ t, kind, cwd, worktree: sessions.worktreeOf(cwd, folder) });
     }
     return out;
@@ -846,7 +869,8 @@ function createEngine(ctx = {}) {
     loginArgs: ['auth', 'login'],
     program,
     owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!fileOf(id) || !!unsent.get(id)),
-    /* opts: { folders }, the folders whose conversations to list; without, the most recent anywhere. */
+    /* opts: { folders, hostPid }, the folders whose conversations to list (without, the most recent anywhere), and the
+       extension host of the window the list is for (hostPidsOf). */
     listSessions: async (opts = {}) => {
       watchHomes();
       catchUp();
@@ -868,7 +892,7 @@ function createEngine(ctx = {}) {
         const s = summary(t);
         if (!s || seen.has(s.id)) continue;
         seen.add(s.id);
-        const row = { id: s.id, title: s.title, cwd: cwd || s.cwd, createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
+        const row = { id: s.id, title: s.title, cwd: cwd || rowFolder(t, s), createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
         /* Where the title came from (sessions.js titleFrom: 'custom', 'ai' or 'prompt'), for who named it (chat/src/host/claude-titles.js). */
         if (s.titleFrom) row.titleFrom = s.titleFrom;
         /* The Git branch its last message was written on, and the Claude Code worktree of a listed folder it runs in. */
@@ -905,7 +929,7 @@ function createEngine(ctx = {}) {
       for (const r of out) if (leftBy.has(r.id) && (!r.status || r.status === 'idle')) r.status = 'working';
       const procs = new Map();
       const turns = new Map();
-      const places = placesOf(new Set(out.map((r) => r.id)), { procs, turns });
+      const places = placesOf(new Set(out.map((r) => r.id)), { procs, turns, hostPids: hostPidsOf(opts) });
       /* What it left running once no program of it runs here: the last reading's, the next one asked for (readLeft). */
       for (const h of homes()) readLeft(h);
       const bg = sessionsByStarter();
