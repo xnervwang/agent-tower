@@ -153,7 +153,7 @@
  *                              sets it at once on one open in this window); true, or a Promise of it (Claude Code's and
  *                              Codex's), once kept, false for an id that is not one of the engine's conversations (or,
  *                              for Codex, with no storage folder or nothing chosen). All three engines have it.
- *   goalOf(id), setGoal(id, { objective?, status?, tokenBudget? }), pauseGoal(id), resumeGoal(id), clearGoal(id)
+ *   goalOf(id), setGoal(id, { objective?, status?, tokenBudget?, edit? }), pauseGoal(id), resumeGoal(id), clearGoal(id)
  *                              optional (Codex, src/engines/codex/goals.js): the conversation's Goal. goalOf Promise of
  *                              it read anew, or null when it has none; setGoal, pauseGoal (to 'paused') and resumeGoal
  *                              (to 'active') Promise of the Goal after the change; clearGoal Promise of whether there
@@ -161,7 +161,9 @@
  *                              `elsewhere` error; a Codex without goals, or a status or token budget Codex does not
  *                              take, with 'unsupported', as does resumeGoal (or setGoal to 'active') on a goal that
  *                              spent its token budget, which Codex keeps stopped. setGoal with an objective that leaves
- *                              the goal active gives the conversation, when it is open here, a userMessage with `goal`.
+ *                              the goal active gives the conversation, when it is open here, a userMessage with `goal`,
+ *                              unless `edit` says the user edited the goal. A "/goal <objective>" message is given and
+ *                              read back as a userMessage of the objective with `goal`.
  *   markSeen(ids, seen)        optional (Codex): writes the session list's read mark into Codex's own read receipt,
  *                              read unless `seen` is false and unread then, so that Codex's app agrees with the list;
  *                              Promise of [{ sessionId, outcome: 'done' | 'skipped' | 'failed', reason }], 'skipped' for
@@ -255,7 +257,8 @@
  *                              conflictedPaths, output }, the paths relative to `root`
  *   rewindCheck(id, messageId, opts)   optional (Codex's): whether rewindStage with the same options would put the
  *                              files back, changing nothing: resolves { ok, why, files }, `why` '' when ok, else one of
- *                              'running', 'notGitRepo', 'outsideRepo', 'tooLarge', 'unknownChange', 'noTurn'. Codex's
+ *                              'running' (not for a card's Undo, mode 'code' with scope 'turn', which goes on while a
+ *                              turn runs), 'notGitRepo', 'outsideRepo', 'tooLarge', 'unknownChange', 'noTurn'. Codex's
  *                              forkBefore rejects opts.code with 'unsupported': the new conversation works in the same
  *                              folder as this one
  *   accountInfo(sessionId)     optional: the engine's part of the session list's Account & usage section, returned at
@@ -288,7 +291,9 @@
  *     skillList(o)             { skills: [{ name, displayName, description, longDescription, path, scope, pluginId,
  *                              source: { kind: 'builtIn' | 'plugin' | 'project' | 'admin' | 'local', label }, mention }],
  *                              errors: [{ path, message }] }: the skills Codex has on, for `$` in the message box;
- *                              `mention` is { kind: 'skill', name, path }. o.forceReload makes Codex look again.
+ *                              `mention` is { kind: 'skill', name, path }. o.forceReload makes Codex look again; o.all
+ *                              gives the skills Codex has off too, each skill having `enabled`.
+ *     setSkillEnabled({ path, enabled, ...o })   { effectiveEnabled }: skills/config/write, a 'skills' change
  *     mcpServers(o)            { servers: [{ name, enabled, configured, listed, pluginId, transport, command, args, url,
  *                              authStatus, status, startup, tools: [{ name, title, description }], toolsError,
  *                              serverInfo }] }: config.toml's servers with those plugins bring, `status` the state the
@@ -297,8 +302,15 @@
  *                              the app-server has not loaded (one started with no folder has none) has the window's
  *                              servers, with no state of its own. A server that fails to start for a conversation gives
  *                              that conversation no event, as on Codex's page: these lists (`startup`) are where it
- *                              shows.
+ *                              shows. Each server also has `config`, config.toml's entry as it is (env and headers
+ *                              included, null for one not configured), for the edit form of Codex's settings page.
  *     setMcpServerEnabled({ name, enabled, ...o })   { filePath, status }
+ *     writeMcpServer({ name, value, previous?, changedFields?, ...o })   { filePath, status }: writes server `name`'s entry
+ *                              as Codex's MCP form does, whole when it is new (no `previous`) or removed (`value` null),
+ *                              else field by field
+ *     loginMcpServer({ name, clientRegistration?, ...o })   { authorizationUrl, loginId }: Codex's page's Authenticate,
+ *                              the address for the caller to open; the end comes as a 'mcpServers' change with `login`
+ *     reloadMcpServers(o)      {}: config/mcpServer/reload, the settings page's Restart extension; a 'mcpServers' change
  *     hookList(o)              { hooks: [{ key, eventName, handlerType, command, server, tool, matcher, source,
  *                              sourcePath, pluginId, enabled, trustStatus: 'managed' | 'untrusted' | 'trusted' |
  *                              'modified', currentHash, isManaged, timeoutSec, statusMessage }], errors, warnings }
@@ -306,9 +318,17 @@
  *                              hook's currentHash and trusts it, so that it runs outside the sandbox: only once the user
  *                              said yes to that
  *     pluginList(o)            { plugins: [{ id, name, displayName, description, marketplace, marketplacePath,
- *                              installed, enabled, version, source, ours, mention }], errors }: `mention`, { kind:
- *                              'plugin', name, path: 'plugin://<id>' }, for an installed plugin that loads, else null
+ *                              installed, enabled, version, source, ours, mention, icon }], errors }: `mention`, { kind:
+ *                              'plugin', name, path: 'plugin://<id>' }, for an installed plugin that loads, else null;
+ *                              `icon` { path, url } of the plugin's own icon, or null. Also `featureEnabled` (Codex's
+ *                              plugins feature, on when not listed) and `marketplaces` [{ name, displayName, path,
+ *                              pluginCount, configured, git, builtIn }] as Codex's Marketplace tab lists them
  *     setPluginEnabled({ id, enabled, ...o })   { filePath, status }
+ *     installCodexPlugin({ pluginName, marketplacePath?, remoteMarketplaceName?, ...o })   { appsNeedingAuth, authPolicy },
+ *     uninstallCodexPlugin({ id, ...o })   {}, addMarketplace({ source, refName?, sparsePaths?, ...o }),
+ *     removeMarketplace({ name, ...o }), upgradeMarketplace({ name?, ...o })   { selectedMarketplaces, upgradedRoots,
+ *                              errors }: Codex's plugin/install, plugin/uninstall and marketplace/ requests, each a
+ *                              'plugins' change
  *     personalization(o)       { instructions: { path, exists, contents, hasOverride, overridePath }, memories:
  *                              { available: false } | { available: true, enabled, featureEnabled, generate, use,
  *                              fromToolAssisted, consolidatedThreads, ready } }: <CODEX_HOME>/AGENTS.md and Codex's
@@ -317,19 +337,31 @@
  *     saveInstructions({ contents, ...o })   { path }: writes <CODEX_HOME>/AGENTS.md
  *     setMemories({ enabled?, fromToolAssisted?, ...o })   the memories part after the change
  *     resetMemories(o)         {}: deletes every memory Codex keeps for the CODEX_HOME; only once the user said yes
- *     configFile({ create?, ...o })   { path, exists, created }: <CODEX_HOME>/config.toml, made empty with create
+ *     configFile({ create?, ...o })   { path, exists, created, warnings: [{ summary, details, path, range }] }:
+ *                              <CODEX_HOME>/config.toml, made empty with create, and the configWarning notifications the
+ *                              channel's app-server sent, one for each summary and file, the last 20
  *     signOut(o)               {}: signs the channel's Codex out of its account; only once the user said yes. Account &
  *                              usage changes with the account/updated that follows.
  *     feedbackKinds()          [{ id, label }], the six kinds of Codex's Share feedback dialog
  *     sendFeedback({ sessionId, classification, reason, includeLogs })   { feedbackId }: sends the report, the
- *                              conversation and, with includeLogs, Codex's logs to OpenAI; only once the user said yes
+ *                              conversation, the extension's version (tags.app_version) and, with includeLogs, Codex's
+ *                              logs to OpenAI; only once the user said yes
  *     saveFeedback({ sessionId, classification, reason, includeLogs, savePath })   { savedPath, feedbackId }: the same
  *                              report kept in a ZIP file at `savePath` (absolute, not there yet), sent nowhere
- *     statusInfo(sessionId)    { sessionId, threadIds, channel, context: { used, window, percentLeft } | null, limits:
- *                              [{ limitId, limitName, section, windowMins, label, usedPercent, remainingPercent,
- *                              resetsAt }], reached, spendCapReached, why }: what Codex's /status shows; `section` heads
- *                              another limit's windows, `resetsAt` is epoch milliseconds (0 when Codex gave none), `why`
- *                              says why there are no limits
+ *     statusInfo(sessionId, { model? })   { sessionId, threadIds, channel, context: { used, window, percentLeft } | null,
+ *                              limits: [{ limitId, limitName, section, windowMins, label, usedPercent, remainingPercent,
+ *                              resetsAt }], alert: { severity: 'warning' | 'blocked', usedPercent, remainingPercent,
+ *                              windowMins, window, resetsAt } | null, reached, spendCapReached, rateLimitUpsell, why }:
+ *                              what Codex's /status shows: the main limit's windows with a length and those of the limit
+ *                              named for the conversation's model (or `model`); `section` heads that limit's windows,
+ *                              `resetsAt` is epoch milliseconds (0 when Codex gave none), `alert` the window nearly used
+ *                              up, `why` says why there are no limits
+ *     authState(o)             { channel, authMethod: 'chatgpt' | 'apikey' | 'personalAccessToken' | 'amazonBedrock' |
+ *                              'gcp' | null, openAIAuth, requiresAuth, email, planType, planName, workspace, userId }: how
+ *                              the channel is signed in, as Codex's page tells its menus; changes come as
+ *                              onDidChangeAccountInfo
+ *     rateLimitUpsell(o)       { channel, upsell }: the usage banner the ChatGPT backend gave with the last reading of the
+ *                              limits, its keys as Codex gives them, or null
  *     usageAndBilling(o | sessionId)   what Codex's Usage & billing settings show of the account: { channel, signIn:
  *                              { kind: '' | 'chatgpt' | 'apiKey' | 'amazonBedrock' | 'gcp', email, plan, planName,
  *                              workspace, required }, limits (as statusInfo's), reached, spendCapReached, usageAllowed,
@@ -339,28 +371,32 @@
  *                              tokens: { today, lifetime, peakDaily, currentStreakDays, longestStreakDays, daily: [{ date,
  *                              tokens }] } | null, links: [{ id: 'plans', label, url }] for a personal plan, why }; `why`
  *                              says why there is no usage of a ChatGPT plan ('' when there is), and times are epoch
- *                              milliseconds
+ *                              milliseconds; also `rateLimitUpsell` as rateLimitUpsell()'s, and `limits` every window of every
+ *                              limit
  *     useLimitReset({ sessionId?, channel?, creditId?, idempotencyKey? })   { outcome: 'reset' | 'nothingToReset' |
  *                              'noCredit' | 'alreadyRedeemed' }: spends one of the account's usage resets (the one named,
  *                              else the next); only once the user confirmed, and with the same idempotencyKey to retry
  *                              that one attempt
- *     serviceTiers(o)          { available, model, tiers: [{ id, name, description }], selected, saved, defaultTier,
+ *     serviceTiers(o)          { available, model, tiers: [{ id, name, description, kind }], selected, saved, defaultTier,
  *                              profile }: the speeds Codex offers the model (the conversation's, or `o.model`, a
- *                              '[codex/]<id>' of model/list, such as the one a new conversation would run), `selected` the
- *                              one in use (null for standard speed); `available` is false but for a ChatGPT or Amazon
- *                              Bedrock sign-in
+ *                              '[codex/]<id>' of model/list, such as the one a new conversation would run), named as
+ *                              Codex's page names them (`kind` 'fast', 'ultrafast' or null), without those the account's
+ *                              requirements turn off, `selected` the one in use (null for standard speed); `available` is
+ *                              false but for a ChatGPT, personal access token or Amazon Bedrock sign-in
  *     setServiceTier({ sessionId?, channel?, tier })   { filePath, status, tier, threads }: writes config.toml's
  *                              service_tier (`tier` an id, or null for standard speed) and gives it to the channel's open
  *                              conversations, listed in `threads`, for their next turns
  *     persistentModels(o)      { models: [{ id, model, displayName, current }] }: the models that take the "persistent"
- *                              effort (Codex's Persistent mode), `current` for the conversation's own
+ *                              effort (Codex's Persistent mode), `current` for the conversation's own; none for a model
+ *                              provider that takes no OpenAI sign-in or for a ChatGPT sign-in, as Codex's page offers it
  *     modelUpgrade({ sessionId?, channel?, model? })   null, or what a retiring model's banner says: { model, modelName,
  *                              replacement: { id, model, displayName, defaultReasoningEffort, efforts }, retirementAt
  *                              (epoch milliseconds) | null, hasRetired, upgradeCopy, modelLink, migrationMarkdown }; only
- *                              when the replacement is a model the account can use
+ *                              for a ChatGPT sign-in, and when the replacement is a model the account can use
  *     onDidChangeCodexSettings(fn)   { dispose }; fn({ what, channel, ... }), `what` 'skills' (Codex says its skills
  *                              changed), 'mcpServers' (a server started or failed, with name, status, error, threadId,
- *                              or one was switched), 'serviceTier' (with `tier`, after setServiceTier, or with `threadId`
+ *                              or one was switched or written, or its sign-in ended, with `login` { success, error,
+ *                              loginId }), 'serviceTier' (with `tier`, after setServiceTier, or with `threadId`
  *                              and `tier` when another client changed a conversation's speed), or 'hooks', 'plugins',
  *                              'memories', 'instructions', 'account' after one of the writes above
  *   A write that another layer of Codex's configuration overrides rejects, saying so.
@@ -625,8 +661,8 @@
  *                    it and 'window' when it is the share of the model's window Codex compacts at. After a compaction,
  *                    `contextUsed` is the compacted context.
  *                    Codex's `contextWindowFrom` says where the window came from: { kind: 'setting' | 'config' |
- *                    'default', value, asked?, file? }, `value` the whole window, `asked` the value set when Codex cut it
- *                    to the model's limit, and `file` the config.toml that set it, when known. A replayed turn's usage
+ *                    'default', value, asked?, most?, file? }, `value` the whole window, `asked` the value set when Codex
+ *                    cut it to the model's limit (with `most` true), and `file` the config.toml that set it, when known. A replayed turn's usage
  *                    has none. `model`, where the agent gives it, is the model the call came from (Claude Code's with its
  *                    [1m] mark, named as turnStart's `modelId`). A Claude Code usage may also come outside any turn,
  *                    with the newest reply's context and the window learned after that reply, which gives it its share.
@@ -794,7 +830,7 @@
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
  *     compactAt?: number, compactSource?: 'limit' | 'window',
- *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string }, model?: string, fast?: true } |
+ *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, most?: true, file?: string }, model?: string, fast?: true } |
  *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number, effort?: string,
  *     autoReviewStats?: object, memoryCitations?: object[], skills?: Array<{ name: string, path: string }> } |
  *   { type: 'title', title: string } |
@@ -1078,7 +1114,7 @@
  *   goal?(): Goal | null,
  *   readGoal?(): Promise<Goal | null>,
  *   onGoal?(fn: (goal: Goal | null) => void): () => void,
- *   setGoal?(wish: { objective?: string, status?: string, tokenBudget?: number | null }): Promise<Goal | null>,
+ *   setGoal?(wish: { objective?: string, status?: string, tokenBudget?: number | null, edit?: boolean }): Promise<Goal | null>,
  *   achievedGoal?(): Achievement | null | Promise<Achievement | null>,
  *   pauseGoal?(): Promise<Goal | null>,
  *   resumeGoal?(): Promise<Goal | null>,

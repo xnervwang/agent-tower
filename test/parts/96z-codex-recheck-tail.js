@@ -65,8 +65,8 @@ module.exports = async ({ eq, bad, root, tmp }) => {
       conv.on((ev) => evs.push(ev));
       await conv.send('/goal Keep the import tests green');
       await engine.setGoal(conv.id, { objective: 'Keep the import tests green', status: 'active' });
-      eq(evs.filter((e) => e.type === 'userMessage').map((e) => e.text), ['/goal Keep the import tests green'],
-        'a goal set right after the message "/goal <objective>" that begins it is that one message of the user\'s, not that message and then the objective as a second');
+      eq(evs.filter((e) => e.type === 'userMessage').map((e) => [e.text, e.goal === true]), [['Keep the import tests green', true]],
+        'a goal set right after the message "/goal <objective>" that begins it is that one message of the user\'s, shown as the objective marked as the goal, not that message and then the objective as a second');
       conv.dispose();
       const other = await engine.createSession('/w');
       const more = [];

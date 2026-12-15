@@ -86,7 +86,7 @@ const { mcpApprovalOf, urlRequestOf, createNudge, settingsAskOf } = require('./a
 const review = require('./review-init');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
-const { filesHead, mentionsOf, requestOf } = require('./mapper');
+const { filesHead, mentionsOf, requestOf, goalShown } = require('./mapper');
 const { refusal: folderRefusal } = require('./no-folder');
 const { mcpServerTitleOf } = require('./items');
 const pasted = require('./pasted');
@@ -1130,7 +1130,7 @@ function createConversation(opts) {
     lastUserAt = now();
     const attachments = attachmentsOf(input, extra);
     const clientId = randomUUID();
-    const shown = { type: 'userMessage', text: String(text == null ? '' : text), at: lastUserAt, ...(attachments.length ? { attachments } : {}) };
+    const shown = { type: 'userMessage', ...goalShown(text), at: lastUserAt, ...(attachments.length ? { attachments } : {}) };
     const give = () => { noteEchoed(clientId); emit(shown); };
     /* A notice's turn is starting: the message goes after it rather than racing it for the thread. */
     if (noticeText !== null && !turnId) return new Promise((resolve) => queued.push({ input, more, resolve, clientId, shown }));

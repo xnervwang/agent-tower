@@ -95,14 +95,44 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     if (typeof account.statusOf !== 'function') return;
     eq([300, 10080, 2880, 120, 45, 0, null].map(account.limitLabel), ['5 hour limit', 'Weekly limit', '2 days usage limit', '2 hr usage limit', '45 min usage limit', 'Rate limit', 'Rate limit'],
       'a window is named as Codex\'s /status names it');
-    const st = account.statusOf({ state: { read: true, account: { type: 'chatgpt' }, limits: main, byId: chatgpt.rateLimits.rateLimitsByLimitId, allowed: true },
-      sessionId: 's1', threadIds: ['c1', 's1'], usage: { last: { inputTokens: 100000 }, window: 400000 } });
-    eq([st.limits.map((l) => [l.label, l.usedPercent, l.remainingPercent, l.resetsAt, l.section]), st.context, st.threadIds, st.why], [
-      [['5 hour limit', 42, 58, 1797200000000, ''], ['Weekly limit', 7, 93, 1797700000000, ''], ['2 days usage limit', 3, 97, 0, 'gpt-spark limit:']],
-      { used: 100000, window: 400000, percentLeft: 75 }, ['c1'], ''],
-    'each window has the share left and when it resets, another limit\'s under its heading, the context left, and the subagents');
+    eq([43200, 41040, 45360, 86400, 525600, 500000, 40000].map(account.limitLabel),
+      ['1 mth usage limit', '1 mth usage limit', '1 mth usage limit', '2 mths usage limit', '1 yr usage limit', '1 yr usage limit', '40,000 min usage limit'],
+      'a window within 5% of a whole number of months or years is named by them, as Codex\'s /status names it');
+    const state = { read: true, account: { type: 'chatgpt' }, limits: main, byId: chatgpt.rateLimits.rateLimitsByLimitId, allowed: true };
+    const st = account.statusOf({ state, sessionId: 's1', threadIds: ['c1', 's1'], usage: { last: { inputTokens: 100000 }, window: 400000 } });
+    eq([st.limits.map((l) => [l.label, l.usedPercent, l.remainingPercent, l.resetsAt, l.section]), st.context, st.threadIds, st.why, st.alert], [
+      [['5 hour limit', 42, 58, 1797200000000, ''], ['Weekly limit', 7, 93, 1797700000000, '']],
+      { used: 100000, window: 400000, percentLeft: 75 }, ['c1'], '', null],
+    'each window of the main limit has the share left and when it resets, with the context left and the subagents; another limit not named for the model is left out, and nothing is near its end');
+    eq(['GPT.Spark', 'gpt spark', 'gpt-x', ''].map((model) => account.statusOf({ state, model }).limits.map((l) => `${l.label} ${l.section}`)),
+      [['5 hour limit ', 'Weekly limit ', '2 days usage limit gpt-spark limit:'], ['5 hour limit ', 'Weekly limit ', '2 days usage limit gpt-spark limit:'],
+        ['5 hour limit ', 'Weekly limit ', ], ['5 hour limit ', 'Weekly limit ']],
+      'the limit whose name matches the model, as Codex matches the two, follows the main one under its heading, and no other');
+    const inUse = { ...state, limits: { ...main, limitName: 'gpt_spark' } };
+    eq([account.statusOf({ state: inUse }).limits.length, account.statusOf({ state: { ...state, limits: { ...main, limitName: 'codex' } } }).limits.length], [3, 2],
+      'with no model, the limit Codex names in use is shown when it is not the main one');
+    const lengthless = account.statusOf({ state: { ...state, byId: null, limits: { limitId: 'codex', primary: { usedPercent: 92, windowDurationMins: 0, resetsAt: 1797200000 }, secondary: { usedPercent: 5, windowDurationMins: null } } } });
+    eq([lengthless.limits, lengthless.why, lengthless.alert], [[], 'Codex reported no rate limits',
+      { severity: 'warning', usedPercent: 92, remainingPercent: 8, windowMins: null, window: 'Rate limit', resetsAt: 1797200000000 }],
+    'a window with no length is not a row, and with none left there is an alert for the window nearly used up');
+    const alertOf = (primary, secondary, more = {}) => account.statusOf({ state: { ...state, byId: null, limits: { limitId: 'codex', primary, secondary }, ...more } }).alert;
+    eq([alertOf({ usedPercent: 89, windowDurationMins: 300 }, { usedPercent: 50, windowDurationMins: 10080 }),
+      alertOf({ usedPercent: 95, windowDurationMins: 300, resetsAt: 1797200000 }, { usedPercent: 100, windowDurationMins: 10080, resetsAt: 1797700000 }),
+      alertOf({ usedPercent: 93, windowDurationMins: 300 }, { usedPercent: 93, windowDurationMins: 10080, resetsAt: 1797700000 }),
+      alertOf({ usedPercent: 96, windowDurationMins: 300, resetsAt: 1797200000 }, null)], [
+      null,
+      { severity: 'blocked', usedPercent: 100, remainingPercent: 0, windowMins: 10080, window: 'Weekly limit', resetsAt: 1797700000000 },
+      { severity: 'warning', usedPercent: 93, remainingPercent: 7, windowMins: 10080, window: 'Weekly limit', resetsAt: 1797700000000 },
+      { severity: 'warning', usedPercent: 96, remainingPercent: 4, windowMins: 300, window: '5 hour limit', resetsAt: 1797200000000 }],
+    'the alert is for the window used most once 90% of it is used, the longer one when both are used as much');
+    const sparkOut = { ...state, limits: { ...main, primary: { usedPercent: 10, windowDurationMins: 300 } },
+      byId: { codex: main, codex_spark: { ...spark, rateLimitReachedType: 'rate_limit_reached', primary: { usedPercent: 100, windowDurationMins: 2880 } } } };
+    eq([account.statusOf({ state: sparkOut, model: 'gpt_spark' }).alert.window, account.statusOf({ state: sparkOut, model: 'gpt-x' }).alert],
+      ['2 days usage limit', null], 'the alert is the model\'s own limit\'s when that one is used up and the main one is not');
     eq([account.statusOf({ state: { read: true, account: { type: 'apiKey' } } }).why, account.statusOf({ state: { read: false } }).why],
       ['Codex reads rate limits only for a ChatGPT sign-in', 'Codex has not been read yet'], 'without limits it says why');
+    eq([account.statusOf({ state: { ...state, upsell: { banner_type: 'luna_reserve', title: 'More usage' } } }).rateLimitUpsell, account.statusOf({ state }).rateLimitUpsell],
+      [{ banner_type: 'luna_reserve', title: 'More usage' }, null], 'the usage banner the backend gave with the reading goes with /status as Codex gives it');
   });
 
   await section('the model provider', async () => {
@@ -118,8 +148,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     eq([rows({ account: null, requiresOpenaiAuth: false, provider: { id: 'made', name: 'Made-up model', region: '' } }),
       rows({ account: { type: 'amazonBedrock' }, provider: { id: 'amazon-bedrock', name: 'Amazon Bedrock', region: 'us-west-2' } }),
       rows({ account: null, requiresOpenaiAuth: false })],
-    [['Account: Made-up model'], ['Sign-in: Amazon Bedrock · us-west-2'], ['Sign-in: Not needed']],
-    'a provider that takes no OpenAI sign-in is named in place of "Not needed", and Bedrock\'s region is shown');
+    [['Account: Made-up model'], ['Sign-in: Amazon Bedrock'], ['Sign-in: Not needed']],
+    'a provider that takes no OpenAI sign-in is named in place of "Not needed", and an Amazon Bedrock sign-in has no region after it');
   });
 
   const has = typeof settings.create === 'function';
@@ -138,8 +168,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
       const si = typeof engine.statusInfo === 'function' ? await engine.statusInfo(conv.id) : { limits: [] };
       eq([si.sessionId, si.threadIds, si.context, si.limits.map((l) => `${l.label} ${l.remainingPercent}% left`)],
-        [conv.id, [child], { used: 120, window: 400000, percentLeft: 100 }, ['5 hour limit 58% left', 'Weekly limit 93% left', '2 days usage limit 97% left']],
-        '/status has the conversation, its subagents, the context left and each limit with the share left');
+        [conv.id, [child], { used: 120, window: 400000, percentLeft: 100 }, ['5 hour limit 58% left', 'Weekly limit 93% left']],
+        '/status has the conversation, its subagents, the context left and each window of the main limit with the share left');
     } finally { await engine.dispose(); }
     const again = engineWith({ FAKE_CODEX_ACCOUNT_STATE: JSON.stringify(chatgpt), FAKE_CODEX_RESUME_USAGE: '1' });
     try {
@@ -148,7 +178,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await conv.send('again', { mentions: [{ kind: 'skill', name: 'demo', path: '/s/SKILL.md' }] });
       eq(sent('turn/start').pop().input.slice(1), [{ type: 'skill', name: 'demo', path: '/s/SKILL.md' }], 'a reopened conversation sends a picked skill the same way');
       const si = typeof again.statusInfo === 'function' ? await again.statusInfo(conv.id) : { limits: [] };
-      eq([si.limits.length, si.context && si.context.percentLeft, sent('account/rateLimits/read').length > reads], [3, 100, true],
+      eq([si.limits.length, si.context && si.context.percentLeft, sent('account/rateLimits/read').length > reads], [2, 100, true],
         '/status in a reopened conversation reads the limits anew and has the context Codex gave as it opened it');
     } finally { await again.dispose(); }
   });
@@ -171,6 +201,17 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         ['demo (Local file)', 'agent-work-plan:maintain (From Agent Work Plan)', 'imagegen (Built-in)', 'repo-skill (Project)'],
         [{ path: '/home/u/.codex/skills/bad/SKILL.md', message: 'missing description' }], { cwds: ['/w'] }],
       'skills/list for the folder gives the skills Codex has on, with where each comes from, and the skills it could not read');
+      const every = await engine.skillList({ cwd: '/w', all: true });
+      eq(every.skills.map((s) => `${s.name} ${s.enabled}`), ['demo true', 'agent-work-plan:maintain true', 'imagegen true', 'repo-skill true', 'off-skill false'],
+        'with `all` the settings page\'s Skills has the ones Codex has off too, each saying whether it is on');
+      const heardSkills = heard.length;
+      const switched = await engine.setSkillEnabled({ cwd: '/w', path: '/home/u/.codex/skills/demo/SKILL.md', enabled: false });
+      eq([switched, sent('skills/config/write').pop(), heard.slice(heardSkills).map((e) => e.what),
+        (await engine.skillList({ cwd: '/w', all: true })).skills.find((s) => s.name === 'demo').enabled, (await engine.skillList({ cwd: '/w' })).skills.some((s) => s.name === 'demo')],
+      [{ effectiveEnabled: false }, { path: '/home/u/.codex/skills/demo/SKILL.md', enabled: false }, ['skills'], false, false],
+      'a skill turned off is written with skills/config/write, heard as a change of the skills, and leaves the `$` list');
+      await engine.setSkillEnabled({ cwd: '/w', path: '/home/u/.codex/skills/demo/SKILL.md', enabled: true });
+      heard.length = 0;
 
       /* The other parts of the engine read the MCP tools' titles for the conversations of the section before. */
       const mark = requests().length;
@@ -181,7 +222,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
           ['broken', true, false, null, '', [], 'MCP startup failed: No such file or directory (os error 2)']],
         [['toolsAndAuthOnly', '', ''], ['toolsAndAuthOnly', 'page2', '']]],
       'the MCP servers are config.toml\'s and the plugins\' with their tools, read a page at a time as Codex\'s page reads them');
-      eq(JSON.stringify(mcp).includes('secret'), false, 'and nothing of a server\'s environment is given');
+      eq([JSON.stringify(mcp.servers.map(({ config, ...rest }) => rest)).includes('secret'), mcp.servers.map((s) => s.config)],
+        [false, [{ command: '/bin/echo-mcp', args: ['--stdio'], enabled: true, env: { TOKEN: 'secret' } }, { url: 'https://mcp.example.com/x' }, null, null]],
+        'nothing of a server\'s environment is in its description, and a configured server has its entry as config.toml has it, which the form of Codex\'s page edits');
 
       const conv = await engine.createSession('/w');
       await conv._server.request('fake/notify', { method: 'mcpServer/startupStatus/updated', params: { threadId: conv.id, name: 'broken', status: 'failed', error: 'no such file' } });
@@ -202,6 +245,34 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'turning an MCP server off writes what Codex\'s page writes');
       eq((await engine.mcpServers({ sessionId: conv.id })).servers.filter((s) => s.name === 'echo').map((s) => [s.enabled, s.status]), [[false, 'disabled']],
         'and the list says it is off');
+      heard.length = 0;
+      const added = await engine.writeMcpServer({ name: 'docs', value: { url: 'https://docs.example.com/mcp', bearer_token_env_var: 'DOCS_TOKEN' } });
+      eq([sent('config/batchWrite').pop(), added.status, heard.map((e) => [e.what, e.name])],
+        [{ edits: [{ keyPath: 'mcp_servers.docs', value: { url: 'https://docs.example.com/mcp', bearer_token_env_var: 'DOCS_TOKEN' }, mergeStrategy: 'replace' }], filePath: null, expectedVersion: null },
+          'ok', [['mcpServers', 'docs']]],
+        'a server the form adds is written whole as mcp_servers.<name>, as Codex\'s page writes it, and the settings hear of it');
+      const echo = (await engine.mcpServers({})).servers.find((s) => s.name === 'echo').config;
+      await engine.writeMcpServer({ name: 'echo', previous: echo, value: { ...echo, args: ['--stdio', '-v'], env: { TOKEN: 'secret', LEVEL: '2' } } });
+      eq(sent('config/batchWrite').pop().edits, [
+        { keyPath: 'mcp_servers."echo"."args"', value: ['--stdio', '-v'], mergeStrategy: 'replace' },
+        { keyPath: 'mcp_servers."echo"."env"."LEVEL"', value: '2', mergeStrategy: 'replace' }],
+      'a server the form changes is written field by field, and its environment key by key, only what changed');
+      await engine.writeMcpServer({ name: 'docs', value: null, previous: { url: 'https://docs.example.com/mcp' } });
+      eq([sent('config/batchWrite').pop().edits, (await engine.mcpServers({})).servers.some((s) => s.name === 'docs')],
+        [[{ keyPath: 'mcp_servers.docs', value: null, mergeStrategy: 'replace' }], false], 'and one it uninstalls is taken out of config.toml');
+      heard.length = 0;
+      eq([await engine.reloadMcpServers({}), sent('config/mcpServer/reload').length, heard.map((e) => e.what)], [{}, 1, ['mcpServers']],
+        'Restart extension has Codex read its MCP servers\' configuration again, and the settings hear of it');
+      /* The end of the sign-in, or null when none is heard in 15 seconds, which fails the check. */
+      const ended = new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(null), 15000);
+        const d = engine.onDidChangeCodexSettings((ev) => { if (ev && ev.login) { clearTimeout(timer); d.dispose(); resolve(ev); } });
+      });
+      const login = await engine.loginMcpServer({ name: 'gone' });
+      const end = await ended;
+      eq([login, sent('mcpServer/oauth/login').pop(), end && [end.what, end.name, end.login]],
+        [{ authorizationUrl: 'https://auth.example.com/authorize?server=gone', loginId: 'login-1' }, { name: 'gone' }, ['mcpServers', 'gone', { success: true, error: null, loginId: 'login-1' }]],
+        'Authenticate starts the server\'s OAuth sign-in as Codex\'s page does, gives the address to open, and its end is heard');
 
       const hooks = await engine.hookList({ cwd: '/w' });
       eq([hooks.hooks.map((h) => [h.key, h.trustStatus, h.enabled, h.pluginId]), hooks.warnings, sent('hooks/list').pop()], [
@@ -216,9 +287,30 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq((await engine.hookList({ cwd: '/w' })).hooks.map((h) => [h.trustStatus, h.enabled]), [['trusted', true], ['untrusted', false]], 'and the hooks say so');
 
       const pl = await engine.pluginList({ cwd: '/w' });
-      eq([pl.plugins.map((p) => [p.id, p.enabled, !!p.mention]), pl.errors, sent('plugin/list').pop()], [
-        [[PLUGIN_ID, true, true], ['spare@agent-tower', false, false]], [{ path: '/bad/marketplace.json', message: 'not JSON' }], { cwds: ['/w'], marketplaceKinds: ['local'] }],
-      'plugin/list of the local marketplaces gives the plugins, the loaded ones with their mention');
+      eq([pl.plugins.map((p) => [p.id, p.enabled, !!p.mention, p.icon]), pl.errors, sent('plugin/list').pop()], [
+        [[PLUGIN_ID, true, true, null], ['spare@agent-tower', false, false, { path: '/s/spare/assets/icon.svg', url: 'https://example.com/spare.png' }]],
+        [{ path: '/bad/marketplace.json', message: 'not JSON' }], { cwds: ['/w'], marketplaceKinds: ['local'] }],
+      'plugin/list of the local marketplaces gives the plugins, the loaded ones with their mention, and a plugin\'s own icon when it has one');
+      eq([pl.featureEnabled, pl.marketplaces], [true, [{ name: 'agent-tower', displayName: null, path: '/s/marketplace.json', pluginCount: 2, configured: false, git: false, builtIn: false }]],
+        'the plugins feature is on, and the marketplace is listed with its plugins\' count, as one config.toml does not name');
+      const st = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+      fs.writeFileSync(stateFile, JSON.stringify({ ...st, config: { ...st.config, marketplaces: { 'agent-tower': { source_type: 'git', source: 'https://example.com/m.git' } }, features: { ...(st.config.features || {}), plugins: false } } }));
+      const named = await engine.pluginList({ cwd: '/w' });
+      eq([named.featureEnabled, named.marketplaces.map((m) => [m.name, m.configured, m.git, m.builtIn])], [false, [['agent-tower', true, true, false]]],
+        'a marketplace config.toml has from Git is one the user may remove and upgrade, and the plugins feature turned off is said');
+      fs.writeFileSync(stateFile, JSON.stringify(st));
+      heard.length = 0;
+      const inst = await engine.installCodexPlugin({ pluginName: 'spare', marketplacePath: '/s/marketplace.json' });
+      await engine.uninstallCodexPlugin({ id: 'spare@agent-tower' });
+      await engine.addMarketplace({ source: 'https://github.com/example/plugins.git', refName: 'main' });
+      await engine.removeMarketplace({ name: 'agent-tower' });
+      const up = await engine.upgradeMarketplace({ name: 'agent-tower' });
+      eq([inst, sent('plugin/install').pop(), sent('plugin/uninstall').pop(), sent('marketplace/add').pop(), sent('marketplace/remove').pop(), sent('marketplace/upgrade').pop(), up,
+        heard.map((e) => e.what)],
+      [{ appsNeedingAuth: [], authPolicy: 'ON_INSTALL' }, { pluginName: 'spare', marketplacePath: '/s/marketplace.json' }, { pluginId: 'spare@agent-tower' },
+        { source: 'https://github.com/example/plugins.git', refName: 'main' }, { marketplaceName: 'agent-tower' }, { marketplaceName: 'agent-tower' },
+        { selectedMarketplaces: ['agent-tower'], upgradedRoots: [], errors: [] }, ['plugins', 'plugins', 'plugins', 'plugins', 'plugins']],
+      'installing and uninstalling a plugin and adding, removing and upgrading a marketplace send Codex\'s requests for them, and the settings hear of each');
       await engine.setPluginEnabled({ id: PLUGIN_ID, enabled: false });
       eq(sent('config/batchWrite').pop(), { edits: [{ keyPath: `plugins.${JSON.stringify(PLUGIN_ID)}.enabled`, value: false, mergeStrategy: 'upsert' }], filePath: null, expectedVersion: null, reloadUserConfig: true },
         'turning a plugin off writes plugins.<id>.enabled');
@@ -238,12 +330,23 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await engine.resetMemories({});
       eq(sent('memory/reset').length, 1, 'deleting the memories is memory/reset');
 
+      const warn = (summary, file, line) => conv._server.request('fake/notify', { method: 'configWarning',
+        params: { summary, details: 'expected a table', path: file, range: { start: { line, column: 1 }, end: { line, column: 9 } } } });
+      await warn('Unknown key `modle`', path.join(home, 'config.toml'), 3);
+      await warn('Unknown key `modle`', path.join(home, 'config.toml'), 4);
+      await warn('Rules file could not be read', null, 0);
       const cf = await engine.configFile({});
       const made = await engine.configFile({ create: true });
-      eq([cf, made, fs.readFileSync(path.join(home, 'config.toml'), 'utf8')], [{ path: path.join(home, 'config.toml'), exists: false, created: false },
-        { path: path.join(home, 'config.toml'), exists: true, created: true }, ''], 'config.toml\'s path, made empty when asked, as Codex\'s Open config.toml does');
+      eq([cf, made, fs.readFileSync(path.join(home, 'config.toml'), 'utf8')], [{ path: path.join(home, 'config.toml'), exists: false, created: false, warnings: [
+        { summary: 'Unknown key `modle`', details: 'expected a table', path: path.join(home, 'config.toml'), range: { start: { line: 4, column: 1 }, end: { line: 4, column: 9 } } },
+        { summary: 'Rules file could not be read', details: 'expected a table', path: null, range: { start: { line: 0, column: 1 }, end: { line: 0, column: 9 } } }] },
+      { ...made, path: path.join(home, 'config.toml'), exists: true, created: true }, ''],
+      'config.toml\'s path, made empty when asked, as Codex\'s Open config.toml does, with the warnings Codex sent of the configuration, one for each summary and file, the latest kept');
+      for (let i = 0; i < 25; i++) await warn(`Warning ${i}`, null, i);
+      const many = (await engine.configFile({})).warnings;
+      eq([many.length, many[0].summary, many[many.length - 1].summary], [20, 'Warning 5', 'Warning 24'], 'at most twenty warnings are kept, the latest');
       fs.writeFileSync(path.join(home, 'config.toml'), 'model = "x"\n');
-      eq([await engine.configFile({ create: true }), fs.readFileSync(path.join(home, 'config.toml'), 'utf8')],
+      eq([(({ warnings: _, ...rest }) => rest)(await engine.configFile({ create: true })), fs.readFileSync(path.join(home, 'config.toml'), 'utf8')],
         [{ path: path.join(home, 'config.toml'), exists: true, created: false }, 'model = "x"\n'], 'and one that is there is left as it is');
 
       eq((await engine.feedbackKinds()).map((k) => k.id), ['bug', 'bad-result', 'good-result', 'safety_check', 'research-failure', 'other'], 'the kinds of Codex\'s Share feedback');
@@ -251,8 +354,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       try { await engine.sendFeedback({ sessionId: conv.id, classification: 'bug', reason: '  ' }); } catch (e) { refused = e.message; }
       eq([refused.includes('details'), sent('feedback/upload').length], [true, 0], 'feedback without its details is not sent');
       const fb = await engine.sendFeedback({ sessionId: conv.id, classification: 'bad-result', reason: 'It went wrong', includeLogs: true });
-      eq([sent('feedback/upload').pop(), fb], [{ classification: 'bad-result', reason: 'It went wrong', threadId: conv.id, includeLogs: true }, { feedbackId: conv.id }],
-        'feedback goes as feedback/upload with the conversation\'s thread');
+      const version = require(path.join(root, 'package.json')).version;
+      eq([sent('feedback/upload').pop(), fb], [{ classification: 'bad-result', reason: 'It went wrong', threadId: conv.id, includeLogs: true, tags: { app_version: version } }, { feedbackId: conv.id }],
+        'feedback goes as feedback/upload with the conversation\'s thread and the extension\'s version as its app version, as Codex\'s page sends it');
       const zip = path.join(tmp('codex-settings-zip'), 'report.zip');
       const saved = await engine.saveFeedback({ sessionId: conv.id, classification: 'other', reason: 'Keep it here', savePath: zip });
       eq([saved.savedPath, fs.existsSync(zip), sent('feedback/save').pop().includeLogs], [zip, true, false], 'and kept on this machine with feedback/save');

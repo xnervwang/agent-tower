@@ -94,8 +94,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => lastOf('codexSpeeds') && lastOf('codexUpgrade') !== undefined, 'what the sign-in offers');
       eq(lastOf('codexSpeeds'), { type: 'codexSpeeds', available: true, selected: 'fast', tiers: [{ id: 'fast', name: 'Fast', description: '1.5x speed, increased usage' },
         { id: 'ultrafast', name: 'Ultrafast', description: 'The fastest available responses' }] }, 'the Speed rows get each speed, the one in use marked');
-      eq([commandsChanged > 0, names().filter((n) => ['fast', 'ultrafast', 'persistent'].includes(n))], [true, ['fast', 'ultrafast', 'persistent']],
-        'the page is given /fast, /ultrafast and /persistent once they are read');
+      eq([commandsChanged > 0, names().filter((n) => ['fast', 'ultrafast', 'persistent'].includes(n))], [true, ['fast', 'ultrafast']],
+        'the page is given /fast and /ultrafast once they are read, and no /persistent, which Codex\'s page gives a ChatGPT sign-in only when the backend shows that effort');
       eq(composer.pageCommands().find((c) => c.name === 'fast').description, 'Turn off Fast and return to standard speed', 'the speed in use says how to turn it off');
       const up = lastOf('codexUpgrade').upgrade;
       eq([up && up.modelName, up && up.replacement.displayName, up && up.hasRetired, up && up.retirementAt > T0], ['GPT Test', 'GPT Next', false, true],
@@ -111,22 +111,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => lastOf('codexSpeeds').selected === 'fast', 'the Speed row');
       eq(sent('config/batchWrite').pop().edits[0].value, 'fast', 'a Speed row sets its speed');
 
-      const asks = asked.length;
-      await composer.run('persistent');
-      eq([lastOf('codexPersistentModels') && lastOf('codexPersistentModels').models, conv.getModel().replace(/^codex\//, ''), asked.length - asks],
-        [[{ model: 'gpt-next', name: 'GPT Next' }], 'gpt-test', 0],
-        '/persistent on a model without the persistent effort lists the one that has it for the page, even alone, and asks nothing in VS Code');
-      composer.onMessage({ type: 'codexUsePersistent', model: 'gpt-next' });
-      await until(() => (conv.options().find((o) => o.id === 'effort') || {}).value === 'persistent', 'the model picked in the list');
+      await conv.usePersistent();
       eq([conv.getModel().replace(/^codex\//, ''), (conv.options().find((o) => o.id === 'effort') || {}).value], ['gpt-next', 'persistent'],
-        'the model picked puts the conversation on it, on the persistent effort');
-      eq(page.filter((m) => m.type === 'note' && /Persistent mode is on/.test(m.text)), [], 'and nothing is said once it is on');
+        'Persistent mode puts the conversation on the only model with the persistent effort, on that effort');
       await until(() => lastOf('codexUpgrade') && lastOf('codexUpgrade').upgrade === null, 'the banner read again for the new model');
       eq(lastOf('codexUpgrade').upgrade, null, 'and a model with no replacement has no banner');
-      await until(() => composer.pageCommands().some((c) => c.name === 'persistent'), 'Persistent mode read again for the new model');
-      const lists = page.filter((m) => m.type === 'codexPersistentModels').length;
-      await composer.run('persistent');
-      eq(page.filter((m) => m.type === 'codexPersistentModels').length, lists, '/persistent on a model with the persistent effort puts it on straight away, with no list');
     });
 
     await section('the retiring model\'s banner dismissed on one Codex page is not shown on another', async () => {
@@ -215,5 +204,40 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   } finally {
     if (conv) { try { conv.dispose(); } catch (_) { /* gone */ } }
     await engine.dispose();
+  }
+
+  /* Persistent mode's list, for a sign-in Codex's page offers /persistent to: an API key, with the same models. */
+  const keyLog = path.join(tmp('codex-chatgpt-ui-key-log'), 'log.jsonl');
+  const keyState = { ...state, account: { account: { type: 'apiKey' }, requiresOpenaiAuth: true, userId: null } };
+  const keyEngine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+    env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: keyLog, FAKE_CODEX_CHATGPT_STATE: JSON.stringify(keyState) } }], env: process.env });
+  let keyConv = null;
+  try {
+    keyConv = await keyEngine.createSession('/w');
+    const page = [];
+    const composer = composerPart.createCodexComposer({ conversation: keyConv, engine: () => keyEngine, post: (m) => page.push(m), vscode, onCommands: () => {} });
+    const lastOf = (type) => [...page].reverse().find((m) => m.type === type);
+    await section('Persistent mode\'s list on a Codex page signed in with an API key', async () => {
+      composer.onMessage({ type: 'codexReady' });
+      await until(() => composer.pageCommands().some((c) => c.name === 'persistent'), 'Persistent mode read for the sign-in');
+      const asks = asked.length;
+      await composer.run('persistent');
+      eq([lastOf('codexPersistentModels') && lastOf('codexPersistentModels').models, keyConv.getModel().replace(/^codex\//, ''), asked.length - asks],
+        [[{ model: 'gpt-next', name: 'GPT Next' }], 'gpt-test', 0],
+        '/persistent on a model without the persistent effort lists the one that has it for the page, even alone, and asks nothing in VS Code');
+      composer.onMessage({ type: 'codexUsePersistent', model: 'gpt-next' });
+      await until(() => (keyConv.options().find((o) => o.id === 'effort') || {}).value === 'persistent', 'the model picked in the list');
+      eq([keyConv.getModel().replace(/^codex\//, ''), (keyConv.options().find((o) => o.id === 'effort') || {}).value], ['gpt-next', 'persistent'],
+        'the model picked puts the conversation on it, on the persistent effort');
+      eq(page.filter((m) => m.type === 'note' && /Persistent mode is on/.test(m.text)), [], 'and nothing is said once it is on');
+      await until(() => composer.pageCommands().some((c) => c.name === 'persistent'), 'Persistent mode read again for the new model');
+      const lists = page.filter((m) => m.type === 'codexPersistentModels').length;
+      await composer.run('persistent');
+      eq(page.filter((m) => m.type === 'codexPersistentModels').length, lists, '/persistent on a model with the persistent effort puts it on straight away, with no list');
+    });
+    composer.dispose();
+  } finally {
+    if (keyConv) { try { keyConv.dispose(); } catch (_) { /* gone */ } }
+    await keyEngine.dispose();
   }
 };

@@ -27,7 +27,9 @@
  *                                With mode 'code' and `reapply: true` staging applies those changes again instead, as the
  *                                card's Reapply does once its Undo has been done (files and refusals in its words for that)
  *   rewindCheck(id, messageId, { mode, scope, reapply })   Promise of { ok, why, files }: whether staging would put the files
- *                                back, without doing it. `why` is '' or 'running' (a turn runs), 'notGitRepo',
+ *                                back, without doing it. `why` is '' or 'running' (a turn runs; never for the Undo of a
+ *                                card, mode 'code' with `scope: 'turn'`, which Codex's card offers while another turn
+ *                                runs, and whose staging goes on then too), 'notGitRepo',
  *                                'outsideRepo', 'tooLarge', 'unknownChange' (turn-patch.js planOf), 'noTurn'; `files` as
  *                                staging gives them, [] for nothing to put back
  * Conversation methods:
@@ -54,6 +56,8 @@ const patch = require('./turn-patch');
 
 const MODES = Object.freeze(['both', 'code', 'conversation']);
 const RUNNING = 'Stop the turn or wait for it to end before rewinding.';
+/* The Undo or Reapply of a turn's change card, which Codex's card offers whether or not a turn runs. */
+const cardUndo = (mode, o) => mode === 'code' && !!o && o.scope === 'turn';
 const FILE_REASONS = Object.freeze({ notGitRepo: 'notGitRepo', outsideRepo: 'outsideRepo', tooLarge: 'tooLarge', unknownChange: 'unknownChange' });
 
 /* Codex's panel numbers a fork "<title> (n)", n from 2, the whole at most TITLE_MAX characters. */
@@ -200,7 +204,7 @@ function create(api) {
           try { await turnOfMessage(await serverOf(id), id, messageId); } catch (e) { return noTurn(e); }
           return { ok: true, why: '', files: [] };
         }
-        if (busy(id)) return { ok: false, why: 'running', files: [] };
+        if (busy(id) && !cardUndo(mode, o)) return { ok: false, why: 'running', files: [] };
         let plan;
         try { plan = await filePlan(id, messageId, o.scope, !!o.reapply); } catch (e) { return noTurn(e); }
         return plan.why ? { ok: false, why: plan.why, files: [] } : { ok: true, why: '', files: plan.files };
@@ -214,7 +218,7 @@ function create(api) {
           staged.set(id, { before: String(turn.id), mode, root: '', patches: [] });
           return { messageId: String(messageId), tracked: false, files: [] };
         }
-        if (busy(id)) throw new Error(RUNNING);
+        if (busy(id) && !cardUndo(mode, o)) throw new Error(RUNNING);
         const again = !!o.reapply;
         const action = again ? 'reapply' : 'undo';
         const plan = await filePlan(id, messageId, o.scope, again);

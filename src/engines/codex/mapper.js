@@ -253,6 +253,15 @@ function imageOf(c) {
  * paste named by its start, or null for a text that does not begin with one of the headings, which is then the user's
  * words as they are.
  */
+/* The message Codex's page sends as the first turn of a conversation started with a goal: "/goal <objective>". */
+const GOAL_TURN = /^\/goal\s+(\S[\s\S]*)$/i;
+/* A user message's text and its goal mark: such a first turn is the objective marked as the goal, as Codex's page
+   shows it ("Sent as goal"); any other message is its own text. */
+function goalShown(text) {
+  const m = GOAL_TURN.exec(String(text == null ? '' : text).trim());
+  return m ? { text: m[1].trim(), goal: true } : { text: String(text == null ? '' : text) };
+}
+
 const FILES_HEAD = '# Files mentioned by the user:';
 const PASTES_HEAD = '# Files pasted by the user:';
 const REQUEST_HEAD = '## My request:';
@@ -649,7 +658,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         if (typeof userMessage === 'function') userMessage(u.text);
         if (typeof shownMessage === 'function' && !usersGiven.has(id) && !shownMessage(item)) {
           usersGiven.add(id);
-          emit({ type: 'userMessage', text: u.text, at, ...(u.attachments.length ? { attachments: u.attachments } : {}), messageId: id });
+          emit({ type: 'userMessage', ...goalShown(u.text), at, ...(u.attachments.length ? { attachments: u.attachments } : {}), messageId: id });
         }
         return;
       }
@@ -809,7 +818,7 @@ function historyEvents(thread) {
     switch (item.type) {
       case 'userMessage': {
         const u = userInputOf(item.content);
-        out.push({ type: 'userMessage', text: u.text, at: at || start, ...(u.attachments.length ? { attachments: u.attachments } : {}), messageId: String(item.id) });
+        out.push({ type: 'userMessage', ...goalShown(u.text), at: at || start, ...(u.attachments.length ? { attachments: u.attachments } : {}), messageId: String(item.id) });
         break;
       }
       case 'hookPrompt': {
@@ -992,5 +1001,5 @@ function sessionInfoOf(t) {
 
 module.exports = { filesHead, mentionsOf, requestOf, subagentEventsOf, agentNameOf, createReports, retryOf, firstLineOf, mcpDisplayOf,
   errorOf, stopReasonOf, patchTextOf, applyUnifiedDiff, diffOfChange, todosOf, userInputOf, toolCallOf, toolResultOf, reasoningTextOf, usageOf,
-  createLiveMapper, historyEvents, sessionInfoOf, secondsToMs,
+  createLiveMapper, historyEvents, sessionInfoOf, secondsToMs, goalShown,
 };
