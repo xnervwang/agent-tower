@@ -25,7 +25,17 @@
  *
  * The follower also keeps the conversation's `claude --bg` sessions for Account & usage: rows() gives the Detached
  * sessions row, their count and the cost of those that have ended.
+ *
+ * Work that stopped with another process. A conversation open in one window and taken over by another loses the
+ * background commands, monitors and subagents that ran inside the program of the window that let it go: they end with
+ * that program (background.js stopped()), and the program of the window that took it over never had them. The window
+ * that lets it go writes them with recordStopped() into STOPPED_DIR of the engine's storage folder, which every window
+ * of the machine shares; the follower of the window that takes the conversation up (`stoppedDir`) reads the ones of its
+ * conversation (takeStopped()) as it follows it and tells them like the rest, with Claude Code Plus's wording. Both
+ * sides do this only while the notices are on.
  */
+const fs = require('fs');
+const path = require('path');
 
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 const BATCH_QUIET_MS = 15000;
@@ -36,6 +46,17 @@ const NOTICE_TEXT = 300;
 const NOTICE_COMMAND = 200;
 const ENDED = new Set(['done', 'failed', 'stopped', 'died']);
 const STOP_CMD = /\bclaude\s+stop\s+([0-9a-f]{8})\b/g;
+/* Sessions named in the hover of the Detached sessions row; the rest are counted. */
+const MAX_LISTED = 10;
+const NOT_YET = 'no cost until its process ends';
+/* The folder of the stopped work's records, how long one is told after it was written, and how much of it is kept. */
+const STOPPED_DIR = 'stopped-work';
+const STOPPED_KEEP_MS = 30 * 60000;
+const MAX_STOPPED = 20;
+const STOPPED_TEXT = 200;
+const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* When, after follow(), the work that stopped with another window's process is looked for again. */
+const PICK_UP_MS = [3000, 15000, 60000, 180000];
 
 const clip = (s, n = NOTICE_TEXT) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 3)}...` : t; };
 const pad = (n) => String(n).padStart(2, '0');
@@ -71,11 +92,28 @@ function detachedLine(e) {
   return `- \`${cmd.length > NOTICE_COMMAND ? `${cmd.slice(0, NOTICE_COMMAND - 3)}...` : cmd}\` (${parts.join(', ')})`;
 }
 
-/* The notice for `ends`, oldest first: the `claude --bg` sessions' news, then the detached commands that stopped. */
+/* What stopped with another process of the conversation, as Claude Code Plus words it. */
+function stoppedPart(stops) {
+  const lines = [];
+  for (const s of stops) {
+    lines.push(`Process ${s.pid}${s.window ? ` in window "${clip(s.window, 80)}"` : ''}, stopped ${when(s.goneAt)}:`);
+    for (const w of s.work || []) {
+      const what = [w.description ? clip(w.description, STOPPED_TEXT) : '', w.command ? `\`${clip(w.command, STOPPED_TEXT)}\`` : ''].filter(Boolean).join(': ');
+      lines.push(`- ${w.type || 'task'} ${w.id}${what ? ` - ${what}` : ''}`);
+    }
+  }
+  return 'Another process was also running this conversation and has been stopped. The background work below was running in it and stopped with it; '
+    + `this process does not have it. Start again whatever is still needed.\n${lines.join('\n')}`;
+}
+
+/* The notice for `ends`, oldest first: the work that stopped with another process, the `claude --bg` sessions' news,
+   then the detached commands that stopped. */
 function noticeText(ends) {
   const list = ends.slice().sort((a, b) => a.goneAt - b.goneAt);
   const sessions = list.filter((e) => e.type === 'session'), cmds = list.filter((e) => e.type === 'detached');
+  const stops = list.filter((e) => e.type === 'stopped');
   const parts = [];
+  if (stops.length) parts.push(stoppedPart(stops));
   if (sessions.length) {
     const one = sessions.length === 1;
     parts.push(`News of ${one ? 'a `claude --bg` session' : '`claude --bg` sessions'} this conversation started.\n${sessions.map(sessionLine).join('\n')}\n`
@@ -89,11 +127,58 @@ function noticeText(ends) {
   return `${NOTICE_HEAD} ${parts.join('\n\n')}`;
 }
 
+/* The work in `work` (background.js stopped()), each entry kept as the notice reads it. */
+const workOf = (work) => (Array.isArray(work) ? work : []).filter((w) => w && typeof w.id === 'string' && w.id).slice(0, MAX_STOPPED)
+  .map((w) => ({ id: w.id.slice(0, 80), type: String(w.type || '').slice(0, 40), description: String(w.description || '').slice(0, 1000), command: String(w.command || '').slice(0, 2000) }));
+
+/*
+ * Keeps, for the window that takes conversation `session` up, the background work that stopped with this window's
+ * process `pid` of it: a file in `dir`/STOPPED_DIR. `window` names this window in the notice, `host` is this extension
+ * host's pid. Returns whether it was written; nothing is written without work.
+ */
+function recordStopped({ dir, session, pid, work, window = '', host = process.pid, now = Date.now() } = {}) {
+  const list = workOf(work);
+  if (!dir || !SESSION.test(String(session || '')) || !list.length) return false;
+  try {
+    fs.mkdirSync(path.join(dir, STOPPED_DIR), { recursive: true });
+    fs.writeFileSync(path.join(dir, STOPPED_DIR, `${String(session).toLowerCase()}.${Number(pid) || 0}-${now}.json`),
+      `${JSON.stringify({ session: String(session).toLowerCase(), pid: Number(pid) || 0, window: String(window || '').slice(0, 200), host: Number(host) || 0, work: list,
+        goneAt: now })}\n`, { flag: 'wx' });
+    return true;
+  } catch (_) { return false; }
+}
+
+/*
+ * The records of conversation `session` in `dir`/STOPPED_DIR, oldest first, each taken: its file is removed, so that it
+ * is told once. One older than STOPPED_KEEP_MS, or one extension host `host` wrote itself (it was for another window,
+ * which did not take it), is removed without being given.
+ */
+function takeStopped({ dir, session, host = process.pid, now = Date.now() } = {}) {
+  const sid = String(session || '').toLowerCase();
+  if (!dir || !SESSION.test(sid)) return [];
+  const folder = path.join(dir, STOPPED_DIR);
+  let names = [];
+  try { names = fs.readdirSync(folder).filter((n) => n.startsWith(`${sid}.`) && n.endsWith('.json')); } catch (_) { return []; }
+  const out = [];
+  for (const n of names) {
+    const file = path.join(folder, n);
+    let d = null;
+    try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { d = null; }
+    try { fs.unlinkSync(file); } catch (_) { continue; }
+    if (!d || d.session !== sid || !(Number(d.goneAt) > 0) || now - Number(d.goneAt) > STOPPED_KEEP_MS || (Number(d.host) > 0 && Number(d.host) === Number(host))) continue;
+    const work = workOf(d.work);
+    if (work.length) out.push({ pid: Number(d.pid) || 0, window: String(d.window || ''), work, goneAt: Number(d.goneAt) });
+  }
+  return out.sort((a, b) => a.goneAt - b.goneAt);
+}
+
 /*
  * One conversation's follower. follow(conv) listens to a Conversation (again after a chat tab let it go and another
- * took it up); `enabled()` says whether notices are on. `timers` and `now` are for the checks.
+ * took it up); `enabled()` says whether notices are on. `stoppedDir` is where the work that stopped with another
+ * window's process is kept (takeStopped()). `timers` and `now` are for the checks.
  */
-function createNotices({ enabled = () => true, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, log = () => {}, onRows = () => {} } = {}) {
+function createNotices({ enabled = () => true, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, log = () => {}, onRows = () => {}, stoppedDir = '',
+  host = process.pid } = {}) {
   const began = now();
   const sessions = new Map();
   const selfStopped = new Set();
@@ -105,6 +190,26 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
   let timer = null;
   let sending = false;
   const on = () => { try { return enabled() !== false; } catch (_) { return true; } };
+  /* The work that stopped with another window's process of the conversation. That process writes it as it exits, which
+     can be after this window took the conversation up, so it is looked for again a few times after follow(), and as
+     turns start and end. */
+  const pickUp = () => {
+    if (!stoppedDir || !conv || !conv.id || !on()) return;
+    let stops = [];
+    try { stops = takeStopped({ dir: stoppedDir, session: conv.id, host, now: now() }); } catch (_) { stops = []; }
+    for (const st of stops) record({ type: 'stopped', key: `stopped:${st.pid}:${st.goneAt}`, ...st });
+  };
+  let pickTimers = [];
+  const pickLater = () => {
+    for (const t of pickTimers) clearTimer(t);
+    pickTimers = [];
+    if (!stoppedDir) return;
+    for (const ms of PICK_UP_MS) {
+      const t = setTimer(pickUp, ms);
+      if (t && typeof t.unref === 'function') t.unref();
+      pickTimers.push(t);
+    }
+  };
 
   const record = (e) => {
     if (!on() || told.has(e.key)) return;
@@ -162,7 +267,8 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
       if (ev.status === 'running') { seenRunning.add(String(ev.id)); return; }
       if (ev.status !== 'done' || ev.ran !== true || !seenRunning.has(String(ev.id))) return;
       record({ type: 'detached', key: String(ev.id), pid: ev.pid, command: ev.command, startedAt: Number(ev.startedAt) || 0, stopped: ev.outcome === 'stopped', goneAt: now() });
-    } else if (ev.type === 'turnEnd') setTimer(() => tell(), 500);
+    } else if (ev.type === 'turnStart') pickUp();
+    else if (ev.type === 'turnEnd') { pickUp(); setTimer(() => tell(), 500); }
   };
 
   return {
@@ -171,6 +277,8 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
       conv = c;
       const o = c && typeof c.on === 'function' ? c.on(listener) : null;
       off = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
+      pickUp();
+      pickLater();
       schedule();
     },
     /* Tries to tell what waits, for a tab that took the conversation up again. */
@@ -181,14 +289,23 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
       if (!list.length) return [];
       const costs = list.filter((s) => s.ended && s.costUsd !== null);
       const total = costs.reduce((a, s) => a + s.costUsd, 0);
-      const value = `${list.length} · ${costs.length ? `${money(total)} so far` : 'no cost yet'}`;
-      const tooltip = list.map((s) => `${s.title}: ${s.costUsd !== null ? money(s.costUsd) : 'no cost until its process ends'}`).join('\n');
-      return [{ label: 'Detached sessions', value, tooltip }];
+      /* "so far" while some session has no cost yet; the hover names MAX_LISTED and counts the rest. */
+      const value = `${list.length} · ${costs.length ? `${money(total)}${costs.length < list.length ? ' so far' : ''}` : 'no cost yet'}`;
+      const lines = list.slice(0, MAX_LISTED).map((s) => `${s.title}: ${s.costUsd !== null ? money(s.costUsd) : NOT_YET}`);
+      if (list.length > MAX_LISTED) lines.push(`and ${list.length - MAX_LISTED} more`);
+      return [{ label: 'Detached sessions', value, tooltip: lines.join('\n') }];
     },
     /* What waits to be told, for the checks. */
     waiting: () => ends.slice(),
-    dispose() { if (off) { try { off(); } catch (_) { /* gone */ } off = null; } if (timer) { clearTimer(timer); timer = null; } conv = null; },
+    dispose() {
+      if (off) { try { off(); } catch (_) { /* gone */ } off = null; }
+      if (timer) { clearTimer(timer); timer = null; }
+      for (const t of pickTimers) clearTimer(t);
+      pickTimers = [];
+      conv = null;
+    },
   };
 }
 
-module.exports = { createNotices, noticeText, NOTICE_HEAD, BATCH_QUIET_MS, BATCH_MAX_MS, SEEN_SLACK_MS };
+module.exports = { createNotices, noticeText, recordStopped, takeStopped, NOTICE_HEAD, BATCH_QUIET_MS, BATCH_MAX_MS, SEEN_SLACK_MS, MAX_LISTED, STOPPED_DIR,
+  STOPPED_KEEP_MS };

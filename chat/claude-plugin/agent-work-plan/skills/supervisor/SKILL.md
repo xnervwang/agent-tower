@@ -677,9 +677,9 @@ as the user's own words"). As with any handoff, check the user's own words in th
 ## Notices
 
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
-conversation you lead starts waiting for the user or has a new question for the user. You also get a notice when the
-conversation finishes a turn you started with a message. The same applies if a row of your own plan named the
-conversation while the turn ran.
+conversation you lead starts waiting for the user, has a new question for the user, or has a `claude --bg` session or
+`claude -p` worker of its own that ended without finishing. You also get a notice when the conversation finishes a
+turn you started with a message. The same applies if a row of your own plan named the conversation while the turn ran.
 
 Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
 none; while its lead is not open, they wait for the next lead.
@@ -761,7 +761,16 @@ A "finished its turn." line can carry the same two lines: "Its plan says:" when 
 during the turn, and otherwise "Its reply began:". For a Codex or OpenCode conversation, "Its reply began:"
 shows the reply that agent wrote beside the plan.
 
+### A conversation closes plan rows on its own
 
+In "Conversations you manage changed:", the line `closed <N> top-level rows of its plan while woken by something other
+than you or the user, such as its background work or a subagent: <num> "<title>" (<done or dropped>); ...` refers to a
+Claude Code conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`.
+
+You get the notice after the turn ends, when the conversation is idle, has stopped with a reply the user has not read,
+or has only background work left running. Agent Tower reports each closed row once, retrying a little later if the
+notice does not reach you. For a turn you started, you still get the "finished its turn." line. `steward-peek.py` with
+the conversation's session id shows its latest reply.
 
 
 ## Handoffs
