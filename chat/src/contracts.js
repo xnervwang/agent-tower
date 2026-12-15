@@ -159,7 +159,8 @@
  *                    of the message, so rewinding and forking do not go by it.
  *   userMessageWithdrawn   the held message `messageId` will not be taken up, and its row goes: `reason` 'takenBack'
  *                    after takeBack(), 'discarded' when the agent dropped it (OpenCode's, when the user stops the turn
- *                    it waited behind), 'unsent' when the conversation was let go before it went.
+ *                    it waited behind), 'unsent' when the conversation was let go before it went. The page gives the
+ *                    words of a discarded or unsent one of the user's back to the message box.
  *   queue            `messageIds`, in the order sent, whenever that changes: the held messages takeBack() and
  *                    sendNow() can act on.
  *   text, reasoning  a replayed one may carry the `at` of its message.
