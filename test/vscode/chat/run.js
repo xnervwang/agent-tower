@@ -2233,6 +2233,8 @@ async function main() {
             // 3l. Rename from the chat tab's menu: the tab, the page, the Conversations list, Agent Tower and OpenCode all show the
             // new title.
             const NEW_TITLE = 'Renamed by the window test';
+            /* Its tab shows it shortened as Claude Code's panel shortens a title (agenttower-source.js tabTitle). */
+            const NEW_TAB = NEW_TITLE.length > 25 ? `${NEW_TITLE.slice(0, 24)}\u2026` : NEW_TITLE;
             const r = await viaUi('agentTower.chat.renameConversation', async () => renameFromTab((await tabOf(sessionId) || {}).label || '', NEW_TITLE, () => shot('13-tab-menu', { features: ['rename from the tab'], expect: 'The context menu of the chat tab is open; among its entries is "Rename Conversation".' })));
             const renamed = await until(async () => {
               const t = await tabOf(sessionId);
@@ -2242,7 +2244,7 @@ async function main() {
               const inOc = recorded();
               const out = { tab: t && t.label, pageTitle, list: (rows.find((x) => x.id === sessionId) || {}).title,
                 agentTower: (apRows.find((x) => x.sessionId === sessionId) || {}).title, opencode: inOc && inOc.title };
-              return Object.values(out).every((v) => v === NEW_TITLE) ? out : null;
+              return out.tab === NEW_TAB && Object.entries(out).every(([k, v]) => k === 'tab' || v === NEW_TITLE) ? out : null;
             }, 20000);
             check(r.renamed && !!renamed, "Rename in the chat tab's menu renames the conversation: the tab, the page, the Conversations list, Agent Tower's list and OpenCode's own record follow", { r, renamed });
             let titleRecord = null;
@@ -2320,7 +2322,7 @@ async function main() {
               "listAllConversations gives both conversations, and this window's file holds them for the other windows",
               { all: all.map((c) => c.sessionId), file: windowFile && windowFile.conversations.map((c) => c.sessionId) });
             await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId);
-            const seen = await until(async () => { const t = await tabOf(sessionId); return t && t.active && t.label === NEW_TITLE ? t : null; }, 15000);
+            const seen = await until(async () => { const t = await tabOf(sessionId); return t && t.active && t.label === NEW_TAB ? t : null; }, 15000);
             check(!!seen, 'once that tab comes to the front, the envelope is gone', seen || await tabOf(sessionId));
             await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg);
               await vscode.window.tabGroups.close(tabs); return true;`, secondId).catch(() => {});

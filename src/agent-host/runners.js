@@ -184,6 +184,12 @@ function wire(child, conn, { log, onGone, name }) {
  */
 function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {}, spawnProcess = childProcess.spawn }) {
   const live = new Map();
+  /* Called each time one of this host's runners is gone (onGone()). */
+  const goneListeners = new Set();
+  const left = (id) => {
+    if (!live.delete(id)) return;
+    for (const fn of [...goneListeners]) { try { fn(); } catch (_) { /* the next one is still told */ } }
+  };
   let script = '';
 
   function spawn(command, args = [], opts = {}) {
@@ -194,7 +200,7 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     child.checkpointFile = rd.checkpoint;
     const key = crypto.randomBytes(32).toString('hex');
     const fail = (e) => {
-      live.delete(id);
+      left(id);
       child.exitCode = child.exitCode === null ? -2 : child.exitCode;
       const err = e instanceof Error ? e : new Error(String(e));
       process.nextTick(() => { child.emit('error', err); child.stdout.end(); child.stderr.end(); child.emit('exit', child.exitCode, null); child.emit('close', child.exitCode, null); });
@@ -223,7 +229,7 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
       if (exitNow && !meta) { fail(new Error(`${path.basename(String(command))} did not start: ${String(exitNow.stderr || '').trim().split('\n').pop() || 'no reason given'}`)); return; }
       if (!meta || !meta.socket) { if (Date.now() > until) fail(new Error('the runner did not start')); else setTimeout(attempt, 50); return; }
       connectRunner(meta.socket, key).then((conn) => {
-        const follow = wire(child, conn, { log, onGone: () => live.delete(id), name: path.basename(String(command)) });
+        const follow = wire(child, conn, { log, onGone: () => left(id), name: path.basename(String(command)) });
         follow(0);
         for (const msg of child.queue.splice(0)) conn.send(msg);
         child.emit('spawn');
@@ -279,7 +285,7 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
       child.runnerId = name;
       child.checkpointFile = rd.checkpoint;
       child.kept = state;
-      const follow = wire(child, conn, { log, onGone: () => live.delete(name), name: String(meta.command || 'program') });
+      const follow = wire(child, conn, { log, onGone: () => left(name), name: String(meta.command || 'program') });
       child.following = false;
       child.follow = (from) => { child.following = true; follow(from); for (const msg of child.queue.splice(0)) conn.send(msg); };
       /* Stopping one that reads nothing yet: it reads from the end, so that its exit comes and it is released. */
@@ -306,6 +312,9 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     inventory,
     /* The runners this host started that still run. */
     count: () => live.size,
+    /* Calls fn each time one of them is gone, its program having exited or never started; returns a function that
+       stops calling it. */
+    onGone(fn) { goneListeners.add(fn); return () => { goneListeners.delete(fn); }; },
     list: () => [...live.values()].map((c) => ({ id: c.runnerId, pid: c.pid || 0 })),
     /* Asks the runner of each program this host started to stop it; resolves once each of those programs has exited,
        or after waitMs. Its exit releases the runner, so a host that waits for this before it exits leaves no runner

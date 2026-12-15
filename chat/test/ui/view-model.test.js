@@ -774,3 +774,16 @@ test('the working row writes the estimate as Claude Code\'s panel does', () => {
   assert.deepEqual([0, 5, 999, 1000, 1234, 12500].map(P.thinkingWords),
     ['thinking', 'thinking · 5 tokens', 'thinking · 999 tokens', 'thinking · 1k tokens', 'thinking · 1.2k tokens', 'thinking · 12.5k tokens']);
 });
+
+test('a thinking block without words gets its time on the turn\'s reasoning row, or a row of its own from 10 s on', () => {
+  const start = { type: 'turnStart', turnId: 't1', at: T0 };
+  let s = run([start, { type: 'reasoning', delta: 'Let me look.' }, { type: 'reasoning', delta: '', durationMs: 4000 }]);
+  assert.deepEqual(kinds(s), ['reasoning']);
+  assert.equal(s.items[0].durationMs, 4000, 'the row with words takes the time');
+  s = run([start, { type: 'reasoning', delta: '', durationMs: 12000 }]);
+  assert.deepEqual(kinds(s), ['reasoning']);
+  assert.equal(s.items[0].text, '');
+  assert.equal(s.items[0].durationMs, 12000);
+  assert.deepEqual(kinds(run([start, { type: 'reasoning', delta: '', durationMs: 3000 }])), [], 'a short one is not drawn');
+  assert.deepEqual(kinds(run([start, { type: 'reasoning', delta: '' }])), [], 'nor one without its time');
+});

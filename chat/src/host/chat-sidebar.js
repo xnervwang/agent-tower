@@ -17,10 +17,14 @@
  * conversation over from another window.
  *
  * The conversation shown is kept in the workspace state, so that the view opens it again after a reload or once the view
- * is shown again. With none, the view shows its home page, as Codex's sidebar does: Chats, the three conversations of
- * the history list (src/host/history-list.js) active last, which open in the view, and View all (N), which opens that
- * list; and a message box at the bottom whose message starts a conversation in the view, of the agent New Conversation
- * starts. Its send button with the box empty starts one with no message.
+ * is shown again. With none, while New Conversation starts Claude Code (deps.standby), the view shows a new
+ * conversation's page, as the Claude Code panel's sidebar does: one made for the view, whose program waits for the user
+ * (src/ui/chat-panel.js waitToStart), kept in the workspace state as well and shown again while it has had no message,
+ * which its first message makes the conversation shown. Until then the view has no Close button, and it waits on an empty
+ * page while the conversation is made. Otherwise the view shows its home page, as Codex's sidebar does: Chats, the three
+ * conversations of the history list (src/host/history-list.js) active last, which open in the view, and View all (N),
+ * which opens that list; and a message box at the bottom whose message starts a conversation in the view, of the agent
+ * New Conversation starts. Its send button with the box empty starts one with no message.
  *
  * While that agent is Codex (deps.home()), the home page has what Codex's own has around its message box, drawn by
  * media/codex-home.js, which the page embeds with codex-composer.js and codex-chrome.js: a settings button at the top
@@ -49,6 +53,10 @@ const NO_SECONDARY = 'agentTower.chat.noSecondarySidebar';
 /* True while the view holds a conversation, for its Close button. */
 const SHOWS = 'agentTower.chat.sidebarShows';
 const KEY = 'agentTower.chat.sidebarConversation';
+/* The new conversation made for the empty view (deps.standby), as its start() gave it: { id, key, at }. */
+const STANDBY_KEY = 'agentTower.chat.sidebarStandby';
+/* The empty page the view waits on while that conversation is made. */
+const WAITING = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';"></head><body></body></html>';
 /* The home page's words: the heading over the conversations active last, their link to the whole list, the message
    box's placeholder, and the send button's name. */
 const EMPTY = 'Chats';
@@ -501,9 +509,13 @@ function viewPanel(vscode, view, show) {
  *   ask(m)          optional: a Promise of the answer to the home page's homePlugins, homeFiles, homeIde, homeSound,
  *                   homeCopy, homeFeedback, homeMcp, homeStatus or homeInit, or of null
  *                   (src/host/codex-cmds.js homeAsk())
+ *   standby         optional: { key(), start(kept) } for the empty view while it is a new conversation's page: key()
+ *                   names the choices a conversation New Conversation starts is made with, '' while the view shows its
+ *                   home page instead; start(kept) resolves { id, key, at } of the conversation to show, `kept` the one
+ *                   it gave before or null, or null when the view shows its home page after all
  *   log(line)       optional
  */
-function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, log = () => {} }) {
+function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, log = () => {} }) {
   const secondary = hasSecondary(vscode.version, vscode.env && vscode.env.appName);
   const viewId = secondary ? VIEW_SECONDARY : VIEW;
   let view = null;
@@ -518,9 +530,19 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   /* Fired when the view is shown or hidden, or takes or lets go of a conversation. */
   const lookChanged = new vscode.EventEmitter();
 
+  /* Whether the view holds the conversation made for its empty view (standby) before its first message. */
+  let standing = false;
+  let standSub = null;
+  /* That conversation as standby.start() gave it last, kept for the view's empty page while it has had no message. */
+  let kept = memo && typeof memo.get === 'function' ? memo.get(STANDBY_KEY, null) : null;
+  if (!kept || typeof kept !== 'object' || typeof kept.id !== 'string') kept = null;
+  const keepStandby = (k) => {
+    kept = k;
+    if (memo && typeof memo.update === 'function') Promise.resolve(memo.update(STANDBY_KEY, k || undefined)).catch(() => {});
+  };
   const flag = () => {
     lookChanged.fire();
-    const on = !!holder;
+    const on = !!holder && !standing;
     if (on === flagged) return;
     flagged = on;
     Promise.resolve(vscode.commands.executeCommand('setContext', SHOWS, on)).catch(() => { flagged = null; });
@@ -534,10 +556,62 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     if (blankSub) { try { blankSub.dispose(); } catch (_) { /* gone */ } blankSub = null; }
     if (blankHistory) { try { blankHistory.dispose(); } catch (_) { /* gone */ } blankHistory = null; }
   };
+  /* The empty view: a new conversation's page while standby.key() names one, else the home page. */
   function blank() {
     if (!view) return;
     offBlank();
     view.description = '';
+    if (standbyKey()) { stand(); return; }
+    homePage();
+  }
+  const standbyKey = () => {
+    if (!standby || typeof standby.key !== 'function') return '';
+    try { return String(standby.key() || ''); } catch (e) { log(`the sidebar's new conversation: ${(e && e.message) || e}`); return ''; }
+  };
+  /* Shows the conversation standby.start() gives, the one kept while it still may be, on the empty page meanwhile;
+     the home page when none comes. */
+  let standSeq = 0;
+  let making = false;
+  function stand() {
+    const w = view.webview;
+    w.html = WAITING;
+    const n = ++standSeq;
+    making = true;
+    Promise.resolve().then(() => standby.start(kept)).catch((e) => { log(`starting the sidebar's new conversation: ${(e && e.message) || e}`); return null; }).then((k) => {
+      if (n !== standSeq) return;
+      making = false;
+      const made = !!k && typeof k.id === 'string' && !!k.id;
+      /* Kept also when the view went to another conversation meanwhile, for its empty page next time. */
+      if (made && k !== kept) keepStandby(k);
+      if (!view || view.webview !== w || holder) return;
+      if (!made) { homePage(); return; }
+      shown = k.id;
+      attach(k.id, true);
+    });
+  }
+  /* The conversation made for the empty view had its first message: it is the conversation shown from now on. */
+  function promote() {
+    if (!standing) return;
+    standing = false;
+    offStand();
+    keepStandby(null);
+    remember(shown);
+    flag();
+  }
+  const offStand = () => { if (standSub) { try { standSub.dispose(); } catch (_) { /* gone */ } standSub = null; } };
+  /* New conversations start another agent, model or folder: an empty view that shows a page for the earlier choices,
+     or the home page where a new conversation's page is wanted now, is drawn again. Not while one is being made, whose
+     start() reads the choices once it has looked for the agents' programs. */
+  function restand() {
+    if (!view || making) return;
+    if (standing) {
+      if (kept && kept.key === standbyKey()) return;
+      drop();
+      shown = '';
+      blank();
+    } else if (!holder && standbyKey()) blank();
+  }
+  function homePage() {
     let extra = null;
     try { extra = history ? history.parts(view.webview) : null; } catch (e) { log(`the sidebar's history list: ${(e && e.message) || e}`); extra = null; }
     view.webview.options = extra && extra.roots ? { enableScripts: true, localResourceRoots: extra.roots } : { enableScripts: true };
@@ -622,7 +696,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   }
   /* The agent of new conversations changed: the home page is Codex's, or no longer. */
   const confSub = vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function'
-    ? vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && ['engine', 'model'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) tellHome(); })
+    ? vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && ['engine', 'model'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) { restand(); tellHome(); } })
     : null;
   /* Shows the view, which builds it when it has not been: VS Code then calls resolveWebviewView. */
   function showView(preserveFocus = false) {
@@ -636,18 +710,28 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   function drop() {
     const p = holder;
     holder = null;
+    standing = false;
+    offStand();
     if (p) { try { p.dispose(); } catch (e) { log(`closing the sidebar's conversation: ${(e && e.message) || e}`); } }
     flag();
   }
-  function attach(id) {
+  /* `asStandby`: the conversation made for the empty view (stand()), before its first message. */
+  function attach(id, asStandby = false) {
     offBlank();
     const p = viewPanel(vscode, view, (keep) => { showView(keep); });
     holder = p;
+    standing = asStandby === true;
+    /* Its page's program waits for the user meanwhile (src/ui/chat-panel.js waitToStart), and its first message makes
+       it the conversation shown. */
+    p.waitsToStart = () => holder === p && standing;
+    if (standing) standSub = view.webview.onDidReceiveMessage((m) => { if (m && m.type === 'send' && holder === p) promote(); });
     flag();
-    /* Taken out from elsewhere, as by a takeover from another window: the view goes back to its empty page. */
+    /* Taken out from elsewhere, as by a takeover from another window: the view goes back to its empty page, which does
+       not show the empty view's conversation again. */
     p.onDidDispose(() => {
       if (holder !== p) return;
       holder = null;
+      if (standing) { standing = false; offStand(); keepStandby(null); }
       remember('');
       flag();
       blank();
@@ -666,8 +750,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         if (view !== v) return;
         view = null;
         offBlank();
-        /* The conversation leaves the view as with a closed tab, and opens again when the view is shown again. */
-        const keep = shown;
+        /* The conversation leaves the view as with a closed tab, and opens again when the view is shown again: the
+           empty view's own, as the empty view's. */
+        const keep = standing ? '' : shown;
         drop();
         shown = keep;
       })];
@@ -726,9 +811,14 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     },
     /* Draws the home page anew from home(), as after Codex was signed in on it. */
     refreshHome() { tellHome(); },
-    /* Closes the conversation the view holds. False when it holds none. */
+    /* The conversation made for the empty view while the view shows it before its first message, or ''. */
+    standbyOne: () => (holder && standing ? shown : ''),
+    /* The agent New Conversation starts may have changed, as once its programs were looked for: the empty view
+       follows it. */
+    newEngineChanged() { restand(); },
+    /* Closes the conversation the view holds. False when it holds none, or only the empty view's own. */
     close() {
-      if (!holder && !shown) return false;
+      if (standing || (!holder && !shown)) return false;
       drop();
       remember('');
       blank();
@@ -744,4 +834,4 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
 }
 
-module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };
+module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, KEY, STANDBY_KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };

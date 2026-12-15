@@ -270,17 +270,19 @@ function alive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return !!(e && e.code === 'EPERM'); }
 }
 
-/* The transcript of session `sessionId` in Claude Code folder `home`, or ''. */
+/* The transcript of session `sessionId` in Claude Code folder `home`, or '': of copies in several project folders, the
+   one the session goes on in (sessions.js liveCopy). */
 function transcriptIn(home, sessionId) {
   const sid = str(sessionId);
   if (!home || !/^[0-9a-f-]{36}$/i.test(sid)) return '';
+  const found = [];
   try {
     for (const p of fs.readdirSync(path.join(home, 'projects'))) {
       const f = path.join(home, 'projects', p, `${sid}.jsonl`);
-      if (fs.existsSync(f)) return f;
+      if (fs.existsSync(f)) found.push(f);
     }
   } catch (_) { /* no projects folder */ }
-  return '';
+  return found.length > 1 ? require('./sessions').liveCopy(found) : found[0] || '';
 }
 
 /* How much of a transcript's end is read for the `claude --bg` sessions it launched. */
@@ -948,5 +950,5 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   };
 }
 
-module.exports = { createWork, createJobs, launchesIn, durableJobs, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, EARLY_MS, STALE_MS,
+module.exports = { createWork, createJobs, launchesIn, durableJobs, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, EARLY_MS, STALE_MS,
   DEAD_AFTER_MS, ENDED_STATES };

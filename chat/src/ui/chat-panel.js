@@ -614,6 +614,12 @@ class ChatPanel {
     this.trustState = '';
     this.trustSub = this.trustGate && typeof this.trustGate.onTrusted === 'function'
       ? this.trustGate.onTrusted(() => { if (this.trustState === 'declined') this.afterTrust(this.folderTrusted()); }) : null;
+    /* `waitToStart` () => boolean, optional: true while the page is the one the sidebar shows in its empty view, a new
+       conversation's (src/host/chat-sidebar.js standby), whose program waits for the user rather than starting once the
+       page is up (waitsToStart): it starts once the user has typed in the box of a folder Claude Code trusts without
+       asking (startTyped), else with the first message, which asks about the folder as any message does. */
+    this.waitToStart = typeof opts.waitToStart === 'function' ? opts.waitToStart : null;
+    this.typedAsking = false;
     /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
@@ -937,6 +943,24 @@ ${hl}<script src="${media('kit.js')}"></script>
       if (!ok) { this.programStarted = false; return undefined; }
       return Promise.resolve(c.startProgram()).then(() => this.startedModel());
     }).catch((e) => { try { if (this.log) this.log(`starting Claude Code: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } });
+  }
+  /* Whether the program waits for the user (`waitToStart`): only until it has started and while the conversation has
+     had no message. */
+  waitsToStart() {
+    if (!this.waitToStart || this.programStarted) return false;
+    try { if (!this.waitToStart()) return false; } catch (_) { return false; }
+    return !(this.state && Array.isArray(this.state.items) && this.state.items.length);
+  }
+  /* The user typed in the box of a page whose program waits: it starts now where the folder is trusted without a box,
+     one that would otherwise come up under the user's keys; elsewhere it waits for the first message. */
+  startTyped() {
+    if (this.typedAsking || !this.waitsToStart()) return;
+    const gate = this.trustGate;
+    this.typedAsking = true;
+    Promise.resolve().then(() => (gate && typeof gate.known === 'function' ? gate.known(this.conversation) : 'trusted')).catch(() => 'ask').then((known) => {
+      this.typedAsking = false;
+      if (known === 'trusted' && !this.disposed && this.waitsToStart()) this.startProgram();
+    });
   }
 
   /* Whether the conversation's program may start in its folder: true without a trust gate and once the folder is
@@ -2226,6 +2250,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       case 'draftKept':
         this.keptDraft = typeof msg.text === 'string' ? msg.text : '';
+        if (this.keptDraft.trim()) this.startTyped();
         break;
       case 'bookmarks':
         this.pageMarks = pageMarksOf(msg.ids);
@@ -2255,7 +2280,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postParent();
         this.readClaudeQueue();
         this.postTrust();
-        this.startProgram();
+        if (!this.waitsToStart()) this.startProgram();
         if (this.conversation && this.conversation.historyFailed && this.reloadEvents) this.post({ type: 'historyFailed', failed: true, busy: this.reloadingHistory });
         break;
       /* Retry on the Couldn't load messages bar. */

@@ -863,6 +863,9 @@ const QUIET = /^\s*(?:[-\u2013\u2014\u00b7\u2022]|\[\[quiet\]\])?\s*$/;
 
 /* Text and reasoning deltas extend the last item when it is the same kind in the same turn, and for text the same
    `phase`. A text item that holds a quiet reply carries `quiet: true`, and the page hides it. */
+/* A thinking block without words shows as a row from this long on, as the Claude Code panel's new look draws one. */
+const THOUGHT_SHOWN_MS = 10000;
+
 function addDelta(s, kind, delta, at, phase = '') {
   if (!delta) return s;
   s = ensureTurn(s, at);
@@ -1856,6 +1859,17 @@ function reduce(s, ev, now) {
       return { ...s, thinkingTokens: Number.isInteger(ev.estimate) && ev.estimate >= 0 ? ev.estimate : null };
 
     case 'reasoning': {
+      /* A thinking block with no words to show (a signature alone) comes as an empty delta with how long it took: the
+         reasoning row of the turn still waiting for its time takes it, or else a row of its own without words, which
+         the Claude Code panel's new look draws as "Thought for Ns" only from THOUGHT_SHOWN_MS on. */
+      if (!ev.delta) {
+        const lastRow = s.items[s.items.length - 1];
+        if (!Number.isFinite(ev.durationMs) || ev.durationMs < 0) return s;
+        if (s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.durationMs == null) return replace(s, lastRow.id, { durationMs: ev.durationMs });
+        if (ev.durationMs < THOUGHT_SHOWN_MS) return s;
+        s = ensureTurn(s, at);
+        return append({ ...s, retry: null }, { kind: 'reasoning', turn: s.turn.id, at, text: '', durationMs: ev.durationMs, rowModel: rowModel(s) }).s;
+      }
       s = { ...addDelta(s, 'reasoning', ev.delta, at), retry: null };
       /* How long the model thought, where the engine says (Claude Code's thinking_duration_ms): the page writes
          "Thought for Ns" from it. */
