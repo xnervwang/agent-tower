@@ -454,6 +454,8 @@ function activate(context) {
     /* allConversations() as Agent Tower gives it, with 'none' where an entry has no supervises field. */
     everyone: () => core.allConversations().map((c) => ({ sourceId: c.sourceId, sessionId: c.sessionId, title: c.title,
       supervises: Object.prototype.hasOwnProperty.call(c, 'supervises') ? c.supervises : 'none' })),
+    /* The conversations of source `which` ('opencode' or the Claude Code one), as setOther() takes them. */
+    othersOf: (which) => [...(which === 'opencode' ? thirdList : otherList).values()].map((c) => Object.assign({}, c)),
     setOther(which, conversations) {
       const [m, ev] = which === 'opencode' ? [thirdList, thirdChanged] : [otherList, otherChanged];
       m.clear();

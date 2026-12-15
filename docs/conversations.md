@@ -109,7 +109,7 @@ Click a row or press Enter on a highlighted row to open its conversation. If it'
 | Open only in a terminal or another program | Nothing opens. A notification asks you to close it there first, so that two programs do not write the same conversation |
 | Not open | It opens in this window, where you last had it, else where its agent opens conversations first, usually a tab |
 
-To choose where to open a conversation, use `Open in Tab` or `Open in Sidebar` in the row's right-click menu, or, for a Claude Code or Codex conversation, `Open in Agent Tower Chat` ([chat pages](chat.md)). Opening an [archived conversation](archive-and-delete.md) leaves it in `Archived`.
+To choose where to open a conversation, use `Open in Tab` or `Open in Sidebar` in the row's right-click menu, or, for a Claude Code or Codex conversation, `Open in Agent Tower Chat` ([chat pages](chat.md)). Opening an [archived conversation](archive-and-delete.md) leaves it in `Archived`. In a trusted workspace, sending it a message from an Agent Tower tab or another program moves it to **Ungrouped**.
 
 ## Narrow the list
 

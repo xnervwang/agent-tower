@@ -8,10 +8,11 @@
  * section it goes in, what each filter keeps, and what may be archived or deleted. src/session-list.js gathers the
  * values; the page draws the result.
  *
- * A row here is { key, sourceId, sessionId, title, branch, lastActiveAt, lastReplyAt, viewedAt, activity, waitingFor,
- * asks, kind, agentUnseen, here, elsewhere, live, pinned, archived, archivedAt, group, seenAt, unreadMark, closedAt }: what
- * the source listed, what this window and the other windows show, and what the store keeps for it. `asks` is true when
- * the conversation's plan has a question newer than the user's last message.
+ * A row here is { key, sourceId, sessionId, title, branch, lastActiveAt, lastReplyAt, lastUserAt, viewedAt, activity,
+ * waitingFor, asks, kind, agentUnseen, here, elsewhere, live, pinned, archived, archivedAt, archiveSetAt, group, seenAt,
+ * unreadMark, closedAt }: what the source listed, what this window and the other windows show, and what the store keeps
+ * for it. `asks` is true when the conversation's plan has a question newer than the user's last message; `archiveSetAt`
+ * is when it was last archived or unarchived.
  */
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -154,15 +155,20 @@ function counts(rows) {
 
 /*
  * Whether the list archives this conversation on its own: inactive for `days` days, and not open anywhere, running or
- * waiting, asking a question, unread, in a group or pinned.
+ * waiting, asking a question, unread, in a group or pinned. One unarchived counts its inactivity from then
+ * (`archiveSetAt`), as Claude Code's panel does, so that the next pass does not archive it again at once.
  */
 function archiveDue(row, { days, now = Date.now(), groups = null } = {}) {
   if (!(days > 0) || !row || row.archived || row.pinned) return false;
   if (row.group && (!groups || groups.has(row.group))) return false;
   if (row.here || (row.elsewhere && row.elsewhere.length) || busy(row) || dotOf(row) || unread(row)) return false;
-  const last = +row.lastActiveAt || 0;
+  const last = Math.max(+row.lastActiveAt || 0, +row.archiveSetAt || 0);
   return last > 0 && now - last >= days * DAY_MS;
 }
+
+/* Whether the user has written in an archived conversation since it was archived (`archiveSetAt`), in this window or
+   anywhere else. The list then unarchives it, as Claude Code's panel does once the user sends a message in one. */
+const writtenSinceArchived = (row) => !!row && !!row.archived && +row.archiveSetAt > 0 && +row.lastUserAt > +row.archiveSetAt;
 
 /* Why a conversation cannot be deleted now, or '' when it can. */
 function deleteBlocker(row) {
@@ -216,6 +222,8 @@ function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
   const m = !d && !h ? Math.min(59, Math.max(0, Math.round(ms / 60e3))) : 0;
   const left = d ? `${d}d` : h ? `${h}h` : `${m}m`;
   const until = ms <= 0 ? 'now' : `in ${d ? plural(d, 'day') : h ? plural(h, 'hour') : m ? plural(m, 'minute') : 'less than a minute'}`;
+  /* One open or running is not deleted, so it shows no countdown, as one pinned does not. */
+  if (why) return { left: '', soon: false, hover: `Not deleted while ${why}\nDue on ${dayOf(at, now)} (${until}): ${rule}` };
   return { left, soon: !d || d * DAY_MS <= SOON_MS, hover: `Deleted on ${dayOf(at, now)} (${until}): ${rule}` };
 }
 
@@ -234,4 +242,4 @@ function matchesIds(query) {
 }
 
 module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
-  deleteBlocker, deleteDueAt, deleteDue, deletionOf, matches, matchesIds, DAY_MS, SOON_MS, DOTS, FILTERS };
+  writtenSinceArchived, deleteBlocker, deleteDueAt, deleteDue, deletionOf, matches, matchesIds, DAY_MS, SOON_MS, DOTS, FILTERS };

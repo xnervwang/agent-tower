@@ -49,7 +49,8 @@ module.exports = async ({ eq, tmp, root }) => {
     hover: `Deleted once it is closed or stops: it is open in this window\nDue on ${day(now0 - 2 * DAY)}: ${RULE}` },
   'past due but open: no countdown, and the hover says it goes once closed, then when it was due');
   eq(of(due(-2 * DAY, { activity: 'working' })).hover.split('\n')[0], 'Deleted once it is closed or stops: it is running', 'past due but running: the first line of the hover says it is running');
-  eq(of(due(2 * DAY, { here: true })).left, '2d', 'not yet due, an open conversation still counts down');
+  eq([of(due(2 * DAY, { here: true })).left, of(due(2 * DAY, { here: true })).hover.split('\n')[0]], ['', 'Not deleted while it is open in this window'],
+    'not yet due, an open conversation shows no countdown, since it is not deleted while open');
   eq([of({ archived: false, lastActiveAt: now0 }), of({ archived: true })], [null, null], 'nothing for a row that is not archived or has no time to count from');
 
   /* ── The Archived section ── */
