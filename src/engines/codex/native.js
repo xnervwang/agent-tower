@@ -81,7 +81,7 @@ const OWN_ANSWER_WORDS = 'No, and tell Codex what to do differently';
    options, isOther }]): { questions (those with an id), schema, message (the questions, a line each), own (a Map of a
    question's id to its own-answer box) }. A question's options, each with its description, as Codex's panel lists them;
    with isOther (Codex sets it by default) a box for an answer of the user's own as well, as that panel draws one under
-   the options. */
+   the options. No question is required: Codex's panel lets each one be skipped and sends the answers of the others. */
 function userInputFormOf(list) {
   const questions = (Array.isArray(list) ? list : []).filter((q) => q && q.id);
   const properties = {};
@@ -100,7 +100,7 @@ function userInputFormOf(list) {
     properties[box] = { type: 'string', title: properties[q.id].title, description: OWN_ANSWER_WORDS };
     own.set(q.id, box);
   }
-  const schema = { type: 'object', properties, required: questions.map((q) => String(q.id)) };
+  const schema = { type: 'object', properties };
   const message = questions.map((q) => q.question).filter(Boolean).join('\n');
   return { questions, schema, message, own };
 }

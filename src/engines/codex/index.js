@@ -49,7 +49,7 @@ const brand = require('../../../chat/src/brand');
    the parts' methods) a window may make there. */
 const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'resumable', 'memories']);
 const REMOTE_CALLS = Object.freeze(['stopBackground', 'stopAllBackground', 'implementPlan', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
-  'resumeInterrupted', 'resumeTurn', 'setMemories', 'setMemoryMode', 'dismissNudge']);
+  'resumeInterrupted', 'resumeTurn', 'setMemories', 'setMemoryMode', 'dismissNudge', 'retrySafetyBuffered', 'stopSubagents']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
    window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */
 const LOCAL_ONLY = Object.freeze(['accountInfo', 'onDidChangeAccountInfo', 'canTemporary', 'wakeupMessage', 'checkWakeups']);

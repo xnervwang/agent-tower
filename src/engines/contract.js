@@ -309,6 +309,9 @@
  *                              installed, enabled, version, source, ours, mention }], errors }: `mention`, { kind:
  *                              'plugin', name, path: 'plugin://<id>' }, for an installed plugin that loads, else null
  *     setPluginEnabled({ id, enabled, ...o })   { filePath, status }
+ *     appList(o)               { apps: [{ id, name, description, developer, mention }] }: the apps (connectors) the
+ *                              conversation can use, for `$` after the skills (app/list, those accessible and enabled);
+ *                              `mention` is { kind: 'app', name, path: 'app://<id>' }, which send() takes as the others
  *     personalization(o)       { instructions: { path, exists, contents, hasOverride, overridePath }, memories:
  *                              { available: false } | { available: true, enabled, featureEnabled, generate, use,
  *                              fromToolAssisted, consolidatedThreads, ready } }: <CODEX_HOME>/AGENTS.md and Codex's
@@ -656,7 +659,9 @@
  *                    Codex's live turnEnd also carries, when the turn has them, what Codex's panel lists beside the
  *                    reply: `autoReviewStats` { acceptedCount, rejectedCount, totalDurationMs, commands: [{ command,
  *                    decision: 'accepted' | 'rejected', durationMs, rationale }] }, `memoryCitations` [{ path, lineStart,
- *                    lineEnd, note }] and `skills` [{ name, path }] (the skills the turn used, by folder).
+ *                    lineEnd, note }] and `skills` [{ name, path }] (the skills the turn used, by folder). A replayed
+ *                    turnEnd carries the `memoryCitations` its replies keep, and the `autoReviewStats` of a turn this
+ *                    process saw end: Codex keeps no reviews in the history, so one from before has none.
  *                    A turn that ran names itself (`turnId`); the turnEnd a refused send resolves with has '', and only
  *                    the first is a turn's end to the conversation host's supervisor notices (src/supervisors/turn-ends.js).
  *                    Claude Code's turnEnd carries `effort`, the effort its reply ran at, when the program says it.
@@ -682,7 +687,8 @@
  *                    enums, arrays of enums, numbers, integers or booleans. A string may offer its answers as `oneOf`,
  *                    each { const, title, description? }, in place of `enum`. A property named `<key>_custom` is the
  *                    free answer of property `<key>` ("No, and tell Codex what to do differently" in Codex's): it is
- *                    not required, and the answer gives it only when none of `<key>`'s answers was picked. A question from a replay comes settled:
+ *                    not required, and the answer gives it only when none of `<key>`'s answers was picked. Codex's
+ *                    model's questions (requestUserInput) require none: each may be skipped, its answer left empty. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content. Codex's `blocking: false`
  *                    marks one the agent answers by itself when nobody does, after `autoResolveMs` when it says; the
  *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`. A
@@ -1023,6 +1029,16 @@
  *                    setMemories changes either, useMemories only before the first turn.
  *   dismissNudge     optional (Codex): the suggestion of Approve for me was answered; until then the turns the engine
  *                    starts on its own (wake-ups, notices) wait.
+ *   retrySafetyBuffered   optional (Codex): Retry of a reply Codex holds back for a safety check ({ turnId, model },
+ *                    model the row's detail.fasterModel): a running turn is stopped, taken back and sent again on
+ *                    `model` (turnTrigger safety_buffer_retry), one that ended only sets the next turn's model and
+ *                    effort; the effort is kept where `model` supports it, else 'low'. Promise as send()'s (null when
+ *                    only the settings changed); rejects when it cannot.
+ *   stopSubagents    optional (Codex): stops the turns its sub-agents still run, at any depth, as after a stop, and
+ *                    not its own. Promise; never rejects.
+ *   subagents        optional (Codex): Promise of its sub-agents' cards [{ id, title, dot, lastActiveMs, createdMs, role?,
+ *                    model?, linesAdded?, linesRemoved? }]: role (not 'default') and the model it was spawned with
+ *                    when known, and the lines its latest turn added and removed when there are some.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question' | 'plan' | 'choice', waitingInput?: string, turnRunning?: boolean,
@@ -1078,6 +1094,8 @@
  *   setMemories?(m: { useMemories?: boolean, generateMemories?: boolean }): Promise<boolean>,
  *   setMemoryMode?(mode: 'enabled' | 'disabled'): Promise<void>,
  *   dismissNudge?(): void,
+ *   retrySafetyBuffered?(o: { turnId: string, model: string }): Promise<AgentEvent | null>,
+ *   stopSubagents?(): Promise<void>,
  *   dispose(): void
  * }} Conversation
  */

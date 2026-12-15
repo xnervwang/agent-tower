@@ -63,7 +63,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         eq([colour.type, colour.options.map((o) => [o.label, o.description]), !!colour.otherKey, colour.otherLabel],
           ['choice', [['Red', 'Warm'], ['Blue', 'Cool'], ['Green', '']], true, 'No, and tell Codex what to do differently'],
           `the options are drawn with their descriptions, and a box for an answer of the user's own under them, as Codex's panel draws them (${where})`);
-        eq(fields.map((f) => [f.key, f.type, f.required]), [['colour', 'choice', true], ['name', 'text', true]],
+        eq(fields.map((f) => [f.key, f.type, f.required]), [['colour', 'choice', false], ['name', 'text', false]],
           `a question without options is a text box, and the own-answer box is no question of its own (${where})`);
         const { content, errors } = formContent(fields, { colour: '', [colour.otherKey]: 'Teal, please', name: 'Kit' });
         eq(errors, [], `an answer typed in the box answers the question (${where})`);

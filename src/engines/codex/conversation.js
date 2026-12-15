@@ -94,6 +94,7 @@ const firstTitle = require('./first-title');
 const { stopChild } = require('./subagent-stop');
 const { effortAfterPick } = require('./effort-pick');
 const { notLoaded } = require('./unstarted');
+const turnFigures = require('./turn-figures');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -454,7 +455,7 @@ function createConversation(opts) {
   const wordLimit = (ev) => (ev && ev.type === 'turnEnd' && ev.error && ev.error.kind === 'usageLimit' && typeof opts.usageLimitText === 'function'
     ? { ...ev, error: { ...ev.error, message: String(opts.usageLimitText() || ev.error.message) } } : ev);
   const replayOf = (t) => {
-    const r = markAsks(markNotices(historyEvents(t).map(wordLimit)));
+    const r = markAsks(markNotices(historyEvents(t).map(wordLimit).map((ev) => turnFigures.filled(id, ev))));
     if (!turnId && !starting) asksOpen = r.open;
     /* A turn read back that failed in a way Codex's panel resumes says so as it did when it ended, and the last one
        says whether the conversation can be resumed. */
@@ -612,6 +613,7 @@ function createConversation(opts) {
     if (ev.type === 'turnStart' && queuePaused) { queuePaused = false; Promise.resolve().then(() => emitQueue()); }
     if (ev.type === 'turnEnd') {
       ev = wordLimit(ev);
+      turnFigures.keep(id, ev);
       if (ev.turnId) endTurnId(ev.turnId);
       if (asksOpen) ev = { ...ev, waitingFor: 'question' };
       resumable = !!completed && completed.id === String(ev.turnId || '') && completed.resumable;
@@ -862,6 +864,9 @@ function createConversation(opts) {
     return server;
   }
 
+  /* The input and context of the turn this conversation last started, by its id: what Retry of a held reply sends again
+     (retrySafetyBuffered). */
+  let lastStart = null;
   /* `more` holds the fields of this message alone (contextOf); `clientId` is the clientUserMessageId it goes with. */
   async function startTurn(input, more = {}, clientId = '', { outsidePlan = false } = {}) {
     /* In plan mode the mode carries the model and effort, which then go nowhere else. A review runs outside it. */
@@ -882,6 +887,7 @@ function createConversation(opts) {
       persisted = true;
       const started = r && r.turn && r.turn.id ? String(r.turn.id) : '';
       if (started) answered(started);
+      if (started) lastStart = { id: started, input, more };
       if (started && !turnId && !ended.has(started)) { turnId = started; turnStatus = 'working'; }
       if (stopOnStart) { stopOnStart = false; if (started && !ended.has(started)) interruptTurn(started); }
     } catch (e) {
@@ -1224,6 +1230,80 @@ function createConversation(opts) {
     return startTurn([], { turnTrigger: trigger, ...contextOf({}) });
   }
   const resumeInterrupted = () => resumeTurn({ turnTrigger: 'resume_interrupted_task' });
+
+  /*
+   * Retry of turn `turnId`, whose reply Codex holds back for a safety check, with the faster model Codex named for it
+   * (model/safetyBuffering/updated's fasterModel), as Codex's panel's Retry does (its retrySafetyBufferedTurn). The
+   * effort is the conversation's when `model` supports it, else 'low', as model/list (hidden models too) says. While the
+   * turn runs it is stopped (turn/interrupt, and the turns its sub-agents run, as that panel stops them then), taken
+   * back while it is still the conversation's latest (thread/revert before it, thread/rollback of one turn where Codex
+   * has no revert), and its message goes again as a turn of trigger safety_buffer_retry with that model and effort,
+   * which the conversation keeps for the turns after it. Its rows stay on the page and its message is not given again.
+   * With the turn no longer running, only the model and effort of the next turn change. Resolves as send() does (null
+   * when only the settings changed); rejects, the page saying it could not retry, when any of that fails.
+   */
+  async function retrySafetyBuffered(o = {}) {
+    const tid = String((o && o.turnId) || '');
+    const want = modelIdOf(o && o.model);
+    if (disposed) throw new Error('The conversation is closed');
+    if (!tid || !want) throw new Error('Buffered turn not found.');
+    const s = await live();
+    const asked = effort || null;
+    let list = null;
+    try {
+      list = await s.request('model/list', { cursor: null, includeHidden: true, limit: 100, ...(thread.modelProvider ? { modelProvider: String(thread.modelProvider) } : {}) });
+    } catch (e) { log(`codex model/list for ${id}'s retry: ${e.message}`); }
+    const entry = (list && Array.isArray(list.data) ? list.data : []).find((m) => m && m.model === want);
+    const picked = entry && asked && (entry.supportedReasoningEfforts || []).some((e) => e && e.reasoningEffort === asked) ? asked : 'low';
+    if (tid !== turnId) {
+      if (settingsKept) {
+        try {
+          await s.request('thread/settings/update', { threadId: id, model: want, effort: picked });
+        } catch (e) {
+          if (!unknownMethod(e)) throw e;
+          settingsKept = false;
+        }
+      }
+      model = want; effort = picked;
+      emit({ type: 'options', options: options() });
+      return null;
+    }
+    const end = waitTurnEnd();
+    try {
+      await s.request('turn/interrupt', { threadId: id, turnId: tid });
+    } catch (e) {
+      waiters = waiters.filter((w) => w !== end.resolve);
+      throw e;
+    }
+    const stopped = await end.promise;
+    if (String((stopped && stopped.turnId) || '') !== tid) throw new Error('The buffered turn is no longer active.');
+    await stopSubagents();
+    if (turnId || starting) throw new Error('The buffered turn is no longer the latest turn.');
+    /* Its message as this conversation sent it, with its context; else as Codex keeps it, for one queued or sent
+       elsewhere. */
+    let input = lastStart && lastStart.id === tid ? lastStart.input : null;
+    const more = lastStart && lastStart.id === tid && lastStart.more && lastStart.more.additionalContext ? { additionalContext: lastStart.more.additionalContext } : {};
+    if (!input) {
+      const r = await s.request('thread/turns/list', { threadId: id, limit: 1, itemsView: 'full' });
+      const last = r && Array.isArray(r.data) ? r.data[0] : null;
+      if (!last || String(last.id || '') !== tid) throw new Error('The buffered turn is no longer the latest turn.');
+      const message = (Array.isArray(last.items) ? last.items : []).find((i) => i && i.type === 'userMessage');
+      input = message && Array.isArray(message.content) && message.content.length ? message.content : null;
+      if (!input) throw new Error('Buffered turn not found.');
+    }
+    try {
+      await s.request('thread/revert', { threadId: id, beforeTurnId: tid });
+    } catch (e) {
+      if (!unknownMethod(e)) throw e;
+      await s.request('thread/rollback', { threadId: id, numTurns: 1 });
+    }
+    replay = null;
+    model = want; effort = picked;
+    emit({ type: 'options', options: options() });
+    const clientId = randomUUID();
+    noteEchoed(clientId);
+    return startTurn(input, { turnTrigger: 'safety_buffer_retry', ...more }, clientId);
+  }
 
   /* Turns making memories from this conversation on or off (`mode` 'enabled' or 'disabled'), as Codex's /memories
      dialog's Generate memories does: Promise that rejects when Codex refuses. */
@@ -1833,6 +1913,9 @@ function createConversation(opts) {
     editMessage,
     resumeInterrupted,
     resumeTurn,
+    retrySafetyBuffered,
+    /* Stops the turns this conversation's sub-agents still run, without stopping its own: Promise, never rejects. */
+    stopSubagents: () => stopSubagents().catch((e) => log(`codex stop of ${id}'s sub-agents: ${e.message}`)),
     /* Whether the last turn was stopped, or failed in a way Codex's panel resumes, and no turn has run since. */
     resumable: () => resumable && !turnId && !starting,
     /* The memory switches of Codex's /memories dialog: { useMemories, generateMemories, started }, `started` once a
