@@ -446,10 +446,13 @@
   };
   /* The map the pill is drawn from: the host's, or, while the turn runs commands (`inTurn`) and the host has none
      because nothing else runs or is set, one with only the conversation's own row, named and dotted from the page's
-     `head` (its title, red while it waits for the user), so that the pill shows them. The map lists no row for them. */
+     `head` (its title, red while it waits for the user), so that the pill shows them. The map lists no row for them.
+     The host's own row is red too while the head says the conversation waits: the host may say no more than that work
+     runs, as after a turn's end while a subagent's request waits. */
   function pillMap(map, inTurn = 0, head = null) {
-    if ((map && map.shown === true) || !(inTurn > 0)) return map;
     const h = head && typeof head === 'object' ? head : {};
+    if (map && map.shown === true && h.status === 'waiting' && !(map.me && map.me.dot === 'waiting')) return { ...map, me: { ...(map.me || {}), dot: 'waiting' } };
+    if ((map && map.shown === true) || !(inTurn > 0)) return map;
     return { type: 'agentMap', shown: true, me: { title: typeof h.title === 'string' ? h.title : '', dot: h.status === 'waiting' ? 'waiting' : 'working' },
       background: [], detached: [], runs: [], subagents: [] };
   }
@@ -842,6 +845,16 @@
     return same.length === 1 ? same[0] : '';
   }
 
+  /* The model a Claude Code page's menu checks: the listed one the conversation runs (listedCurrent), else Default, as
+     the Claude Code panel checks it while no model was picked: the program then runs the model its settings name,
+     which its list may not have; '' when the list has no Default. */
+  function claudeCurrent(list, current) {
+    const listed = listedCurrent(list, current);
+    if (listed) return listed;
+    const d = (Array.isArray(list) ? list : []).find((m) => m && typeof m.id === 'string' && /\/default$/.test(m.id));
+    return d ? d.id : '';
+  }
+
   function filterModelFamilies(groups, query) {
     const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return groups;
@@ -853,5 +866,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork };
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork };
 }));
