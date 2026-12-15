@@ -8,7 +8,9 @@
  *
  * Messages other than control traffic (system, stream_event, assistant, user, result) go to `onMessage`. Requests sent
  * from here (`request`, such as initialize or interrupt) carry a request_id and are settled by the control_response
- * with that id: a `success` resolves with its `response`, an `error` rejects with its text and code. Requests the
+ * with that id: a `success` resolves with its `response`, an `error` rejects with its text and code. A request given a
+ * `signal` is withdrawn when the signal aborts, as the Agent SDK withdraws one: the program is sent a
+ * control_cancel_request with its id, and the request rejects with code 'cancelled'. Requests the
  * program sends (control_request, such as can_use_tool) go to the handler registered for their subtype, whose result
  * is sent back as the success response; a subtype with no handler, or a handler that throws, is answered with an error
  * so that the program does not wait for it. A control_cancel_request withdraws a request the program sent earlier; its
@@ -148,20 +150,37 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
       if (mcpServers.size) handlers.set('mcp_message', serveMcpMessage);
       return [...mcpServers.keys()];
     },
-    /* Sends a control request; a `timeout` of 0 waits for the answer without a limit. */
-    request(subtype, fields = {}, { timeout = timeoutMs } = {}) {
+    /*
+     * Sends a control request; a `timeout` of 0 waits for the answer without a limit. Aborting `signal` withdraws it
+     * (see above); the signal's reason, when it is an Error, gives the rejection its message.
+     */
+    request(subtype, fields = {}, { timeout = timeoutMs, signal } = {}) {
       if (closed) return Promise.reject(new ControlError('Claude Code is not running.', 'closed'));
+      const withdrawn = () => new ControlError(signal.reason instanceof Error && signal.reason.message ? signal.reason.message : `The ${subtype} request was withdrawn.`, 'cancelled');
+      if (signal && signal.aborted) return Promise.reject(withdrawn());
       if (subtype === 'initialize' && mcpServers.size && !(fields && fields.sdkMcpServers)) fields = { ...fields, sdkMcpServers: [...mcpServers.keys()] };
       const id = `req_${Date.now().toString(36)}_${++seq}`;
       return new Promise((resolve, reject) => {
+        let onAbort = null;
+        const unhook = () => { if (onAbort) signal.removeEventListener('abort', onAbort); };
         const timer = timeout > 0 ? setTimeout(() => {
-          if (pending.delete(id)) reject(new ControlError(`Claude Code did not answer the ${subtype} request in time.`, 'timeout'));
+          if (pending.delete(id)) { unhook(); reject(new ControlError(`Claude Code did not answer the ${subtype} request in time.`, 'timeout')); }
         }, timeout) : null;
-        pending.set(id, { resolve, reject, timer });
+        pending.set(id, { resolve: (v) => { unhook(); resolve(v); }, reject: (e) => { unhook(); reject(e); }, timer });
         if (!write({ type: 'control_request', request_id: id, request: { subtype, ...fields } })) {
           pending.delete(id);
           clearTimeout(timer);
           reject(new ControlError('Claude Code is not running.', 'closed'));
+          return;
+        }
+        if (signal) {
+          onAbort = () => {
+            if (!pending.delete(id)) return;
+            clearTimeout(timer);
+            write({ type: 'control_cancel_request', request_id: id });
+            reject(withdrawn());
+          };
+          signal.addEventListener('abort', onAbort, { once: true });
         }
       });
     },
