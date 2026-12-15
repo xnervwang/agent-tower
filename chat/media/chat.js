@@ -9425,8 +9425,9 @@
     if (!hostCommands.some((c) => c.name === 'plan')) button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
-    /* As Claude Code's panel lists them: Switch model with the model in use at its right, Focus view as a switch. */
-    if (AGENT === 'Claude Code') {
+    /* As Claude Code's panel lists them, on an OpenCode page too: Switch model with the model in use at its right, Focus
+       view as a switch. */
+    if (AGENT !== 'Codex') {
       const model = list.find((c) => c.name === 'model');
       if (model) model.trail = (modelSel.textContent || '').trim();
       const focus = list.find((c) => c.name === 'focus');
@@ -9460,10 +9461,10 @@
     if (!NEW_LOOK || q.length <= 2 || String(name || '').toLowerCase().includes(q)) return el('span', 'menu-desc', description || '');
     return matchName('', description, q, 'menu-desc');
   }
-  /* A row of a Claude Code conversation's command menu as its panel's new look lays it out (C.slashItems): its section's
-     name over the first of the section, with a line above it after another section; an action of the panel by its name,
-     with the words beside it, or what it shows at the right (the model in use), or its switch; a slash command by its
-     name and description; no icons. */
+  /* A row of a Claude Code or OpenCode conversation's command menu as Claude Code's panel's new look lays it out
+     (C.slashItems): its section's name over the first of the section, with a line above it after another section; an
+     action of the panel by its name, with the words beside it, or what it shows at the right (the model in use), or its
+     switch; a slash command by its name and description; no icons. */
   function panelRow(it, i) {
     const out = [];
     const prev = menu.items[i - 1];

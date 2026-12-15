@@ -40,10 +40,12 @@ test("new words let the highlight go; the arrow keys from no row light the first
   assert.match(PAGE_JS, /accept\(menu\.index >= 0 \? menu\.index : menu\.kind === 'slash' && first && typeof first\.toggle !== 'boolean' && !first\.action \? 0 : -1\);/);
 });
 
-test("in an OpenCode conversation the page's sections follow their best command, with This page again over the page's own commands after them", () => {
+test("in an OpenCode conversation the page's commands come under the sections of Claude Code's command menu, each section where its best command is", () => {
   const how = { agentName: 'OpenCode' };
-  assert.deepEqual(C.slashItems([], PAGE, 'th', how).map((c) => c.name), ['thinking', 'model', 'focus'], 'the Model switch is the best match');
-  assert.deepEqual(C.slashItems([], PAGE, '', how).map((c) => c.name), ['focus', 'model', 'thinking'], 'with no words the section comes last');
+  assert.deepEqual(C.slashItems([], PAGE, 'th', how).map((c) => c.name), ['thinking', 'model'], 'the Model switch is the best match');
+  assert.deepEqual(C.slashItems([], PAGE, '', how).map((c) => `${c.section}:${c.name}`), ['Model:model', 'Model:thinking', 'Settings:focus'],
+    'with no words the sections in their order');
+  /* The page's own headings, for a menu not laid out as Claude Code's panel lays it out. */
   assert.match(PAGE_JS, /else if \(menu\.kind === 'slash' && it\.page && !it\.section && i > 0 && menu\.items\[i - 1\]\.page && menu\.items\[i - 1\]\.section\) rows\.push\(el\('div', 'model-group-label', 'This page'\)\);/);
   assert.match(PAGE_JS, /&& !\(it\.page && it\.section\)\) rows\.push\(el\('div', 'model-group-label', it\.page \? 'This page' : AGENT\)\);/);
 });

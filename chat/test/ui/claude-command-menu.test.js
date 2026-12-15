@@ -56,10 +56,21 @@ test("the page draws the panel's rows: section names with a line between, no ico
   assert.match(PAGE_JS, /if \(focus\) Object\.assign\(focus, \{ toggle: !!view\.focus, label: 'Focus view' \}\);/);
 });
 
-test("OpenCode and Codex conversations keep their own menus", () => {
+test("an OpenCode conversation's menu is laid out as a Claude Code one's, in its own words for its AGENTS.md; a Codex one keeps its own", () => {
   const oc = C.slashItems(AGENT, PAGE, '', { agentName: 'OpenCode' });
-  assert.ok(oc.every((c) => !c.panel), 'no panel layout');
+  assert.ok(oc.length && oc.every((c) => c.panel), 'the panel layout');
+  assert.deepEqual(oc.map((c) => c.section), C.slashItems(AGENT, PAGE, '', how).map((c) => c.section), 'the same sections in the same order');
+  const page = PAGE.concat([{ name: 'instructions', description: "Open this folder's AGENTS.md, made empty if there is none" }]);
+  const note = (agentName) => C.slashItems(AGENT, page, 'instructions', { agentName }).map((c) => [c.section, c.label, c.note]);
+  assert.deepEqual(note('OpenCode'), [['Customize', 'Instructions', 'AGENTS.md files']]);
+  assert.deepEqual(note('Claude Code'), [['Customize', 'Instructions', 'CLAUDE.md files']]);
+  assert.deepEqual(C.slashItems(AGENT, page, 'agents.md', { agentName: 'OpenCode' }).map((c) => c.label), ['Instructions'], 'found by the words of its own');
+  const oc1 = (q) => C.slashItems(AGENT, PAGE, q, { agentName: 'OpenCode' });
+  assert.equal(oc1('history')[0].label, 'Resume session', "an OpenCode page's action is found by its command's name too, as its own menu found it");
+  assert.deepEqual(C.slashEnter({ items: oc1('history'), index: -1, query: 'history', moved: false }), { pick: 0 }, 'so /history and Enter opens the list');
   assert.ok(C.slashItems(AGENT, PAGE, '', { agentName: 'Codex' }).every((c) => !c.panel));
+  assert.match(PAGE_JS, /\/\* As Claude Code's panel lists them, on an OpenCode page too: [^*]*\*\/\n\s*if \(AGENT !== 'Codex'\) \{\n\s*const model = list\.find/,
+    'Switch model with the model at its right and Focus view as a switch on an OpenCode page too');
 });
 
 test("Mention file from this project comes under Context after Attach file, as on Claude Code's panel, and puts an @ at the start of the box", () => {
