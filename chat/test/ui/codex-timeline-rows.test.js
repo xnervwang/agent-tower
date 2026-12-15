@@ -163,10 +163,10 @@ test("a command that reads the date, a skill's script and a command without a li
 });
 
 test('a background terminal that the user stopped says so, and one without a line is a background terminal alone', () => {
-  const stopped = { stopped: true, stopAt: 4000, turnOver: true };
-  assert.equal(words(CT.callWords(cmd('sleep 60', { doneAt: 4500, display: { exitCode: 143, processId: 'p1' } }), stopped)), 'Background terminal stopped with sleep 60');
+  const stopped = { stopped: true, turnOver: true };
+  assert.equal(words(CT.callWords(cmd('sleep 60', { doneAt: 4500, display: { exitCode: 0, processId: 'p1' } }), stopped)), 'Ran sleep 60', 'one that ended after the stop is named by how it ended');
   assert.equal(words(CT.callWords(cmd('sleep 60', { state: 'aborted' }), { background: true, turnOver: true })), 'Background terminal stopped with sleep 60');
-  assert.equal(words(CT.callWords(cmd('', { doneAt: 4500, display: { exitCode: 143, processId: 'p1' } }), stopped)), 'Background terminal stopped');
+  assert.equal(words(CT.callWords(cmd('', { state: 'aborted' }), { background: true, turnOver: true })), 'Background terminal stopped');
   assert.equal(words(CT.callWords(cmd('sleep 60', { doneAt: 3500, display: { exitCode: 0, processId: 'p1' } }), stopped)), 'Ran sleep 60', 'one that ended before the stop just ran');
   assert.equal(words(CT.callWords(cmd('', { state: 'running' }), { background: true })), 'Started background terminal');
   assert.equal(words(CT.callWords(cmd('', { display: { exitCode: 0, processId: 'p1' } }), { turnOver: true })), 'Background terminal finished');

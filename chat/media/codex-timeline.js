@@ -513,16 +513,17 @@
    * How long a command ran follows it as Codex's page writes it (elapsedText, in `after`): Running <command> for 3s while
    * its turn runs, from its start to `now`, else from the time Codex measured (its result's `display.durationMs`): Ran
    * <command> in 2s, Stopped <command> after 2s; nothing under a second. `turnOver` is whether the command's turn has
-   * ended, `stopAt` when the user stopped it (0 when not). A command that has ended once its turn is over and that Codex
-   * ran in a terminal of its own (its `display.processId`, or one the head lists as a background terminal) is a
-   * background terminal, written without its time: Ran <command>, Background terminal finished, or, when the user's
-   * stop interrupted it, Background terminal stopped with <command>. A command still running after its turn is over is
+   * ended. A command that has ended once its turn is over and that Codex ran in a terminal of its own (its
+   * `display.processId`, or one the head lists as a background terminal) is a background terminal, written without its
+   * time: Ran <command>, Background terminal finished, or, where it was stopped part way (state aborted), Background
+   * terminal stopped with <command>; one that ended after the user stopped its turn is named by how it ended, as any
+   * other. A command still running after its turn is over is
    * one too: Started background terminal with <command>. A command that only reads the date and time says so (Checked
    * the current date and time), and one that runs a script of a skill names the script and the skill (Ran script run.py
    * from Fmt skill, Started background terminal running run.py from Fmt skill). A command without a line of its own is
    * named only as one: Ran command, Stopped command.
    */
-  function callWords(item, { background = false, stopped = false, now = Date.now(), exploring = false, prose = false, open = true, turnOver = false, stopAt = 0 } = {}) {
+  function callWords(item, { background = false, stopped = false, now = Date.now(), exploring = false, prose = false, open = true, turnOver = false } = {}) {
     const it = item && typeof item === 'object' ? item : {};
     const name = String(it.name || '');
     if (it.mcp && typeof it.mcp === 'object' && it.mcp.serverTitle) return null;
@@ -549,13 +550,12 @@
     const shown = (it.display && typeof it.display === 'object') ? it.display : {};
     const running = it.state === 'running';
     const pid = shown.processId != null && shown.processId !== '';
-    const exit = Number.isInteger(shown.exitCode) ? shown.exitCode : null;
-    /* Stopped part way: stopped where it ran, or still running when the user stopped its turn and ended since. */
-    const interrupted = it.state === 'aborted' || (!!stopped && !running && Number(stopAt) > 0 && Number(it.doneAt) > Number(stopAt));
-    /* A command still running once the user stopped its turn, or stopped with no exit code once it ran in a terminal of
-       its own, is a background terminal whose end Codex has not confirmed, which Codex's page names so, without the
-       command, until it ends. */
-    if ((running && stopped) || (interrupted && pid && exit == null && it.state !== 'aborted')) return { name: UNKNOWN_END, summary: '', icon: ICONS.stopped };
+    /* Stopped part way where it ran. One that ended after the user stopped its turn is named by how it ended, as
+       Codex's page names a command once Codex says it ended, whenever that was. */
+    const interrupted = it.state === 'aborted';
+    /* A command still running once the user stopped its turn is a background terminal whose end Codex has not
+       confirmed, which Codex's page names so, without the command, until it ends. */
+    if (running && stopped) return { name: UNKNOWN_END, summary: '', icon: ICONS.stopped };
     const bgRunning = running && (background || turnOver);
     /* In the everyday detail mode Codex's page tells no finished background terminal apart. */
     const bgDone = !prose && !running && turnOver && (pid || background);
@@ -1357,6 +1357,12 @@
   const HAND_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M5.4 8.4V4.3a.85.85 0 0 1 1.7 0v3.3M7.1 7.3V3.1a.85.85 0 0 1 1.7 0v4.2M8.8 7.3V3.7a.85.85 0 0 1 1.7 0v3.9"/>'
     + '<path d="M10.5 7.6V5.3a.85.85 0 0 1 1.7 0v4.6a4.2 4.2 0 0 1-4.2 4.2h-.4c-1.4 0-2.4-.6-3.2-1.8L2.9 9.8a.9.9 0 0 1 1.45-1.05L5.4 10"/></g></svg>';
+  /* The signal before a line of reconnects, as Codex's page draws it, which this page draws itself (no codicon is one):
+     a dot under three arcs widening upwards, in lines, on a 16px grid. */
+  const SIGNAL = 'cx-signal';
+  const SIGNAL_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round">'
+    + '<path d="M6.16 11.66A2.6 2.6 0 0 1 9.84 11.66M4.32 9.82A5.2 5.2 0 0 1 11.68 9.82M2.48 7.98A7.8 7.8 0 0 1 13.52 7.98"/>'
+    + '<circle cx="8" cy="13.5" r="0.9" fill="currentColor" stroke="none"/></g></svg>';
   function requestIcon(req, prose) {
     const heading = String((req && req.heading) || '').trim();
     if (heading === 'Terminal') return prose ? HAND : 'terminal';
@@ -1722,12 +1728,12 @@
    */
   function create(deps) {
     const { el } = deps;
-    /* A codicon by its name (deps.icon), and PHOTOS as this page draws it. */
+    /* A codicon by its name (deps.icon), and PHOTOS, HAND and SIGNAL as this page draws them. */
     const icon = (name) => {
-      if (name !== PHOTOS && name !== HAND) return deps.icon(name);
+      if (name !== PHOTOS && name !== HAND && name !== SIGNAL) return deps.icon(name);
       const s = el('span', name);
       s.setAttribute('aria-hidden', 'true');
-      s.innerHTML = name === HAND ? HAND_SVG : PHOTOS_SVG;
+      s.innerHTML = name === HAND ? HAND_SVG : name === SIGNAL ? SIGNAL_SVG : PHOTOS_SVG;
       return s;
     };
     const now = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
@@ -1753,13 +1759,13 @@
       return new Set((h && Array.isArray(h.background) ? h.background : []).filter((b) => b && b.kind === 'shell' && b.itemId).map((b) => b.itemId));
     };
     let bgRows = new Set();
-    /* The turns the user stopped, as the last drawing of the log found them (stoppedTurns), with the time each was
-       stopped; and the turns that have ended. */
+    /* The turns the user stopped, as the last drawing of the log found them (stoppedTurns); the turns that have ended;
+       and those that ended in error. */
     let stoppedNow = new Set();
-    let stopAtNow = new Map();
     let endedNow = new Set();
-    /* What callWords is told of a row's turn: stopped, when, and over. */
-    const turnOf = (it) => ({ stopped: stoppedNow.has(it.turn), stopAt: stopAtNow.get(it.turn) || 0, turnOver: endedNow.has(it.turn) });
+    let failedNow = new Set();
+    /* What callWords is told of a row's turn: stopped, and over. */
+    const turnOf = (it) => ({ stopped: stoppedNow.has(it.turn), turnOver: endedNow.has(it.turn) });
     /* The rows (calls or their parts) of reads, searches and listings still running in a group while their turn runs,
        as the last drawing of the log found them; they say the command they run (callWords' `exploring`). */
     let exploringNow = new Set();
@@ -3338,6 +3344,14 @@
       const limit = usageLimitNotice(item);
       entry.el.classList.toggle('cx-limit', limit);
       const words = String(item.text || '');
+      /* The error a turn failed with is a card across the log with an ⓘ before its words, as Codex's page draws it
+         (codex-timeline.css), not a red line. chat.js keeps its words as they are while they do not change. */
+      const card = !limit && item.turnError === true;
+      entry.el.classList.toggle('cx-error-card', card);
+      if (card) {
+        if (!entry.cxErrorIcon) { entry.cxErrorIcon = el('span', 'cx-error-icon'); entry.cxErrorIcon.setAttribute('aria-hidden', 'true'); entry.cxErrorIcon.append(icon('info')); }
+        if (entry.cxErrorIcon.parentNode !== entry.el || (entry.el.firstChild && entry.el.firstChild !== entry.cxErrorIcon)) entry.el.prepend(entry.cxErrorIcon);
+      } else if (entry.cxErrorIcon) entry.cxErrorIcon.remove();
       if (!limit) {
         if (entry.cxLimit) { entry.cxLimit = null; entry.el.textContent = words; }
         return;
@@ -3375,18 +3389,25 @@
       entry.cxRetry.hidden = false;
     }
     /*
-     * The lines a turn draws while Codex reconnects to the model (reconnectWords), from the head's retry: one for each
-     * run of reconnects, which the next reconnect takes over while nothing came after it; it stays once the turn goes
-     * on, after the row that was last when it came. One with details opens on them, as Codex's page has it.
+     * The lines a turn draws while Codex reconnects to the model (reconnectWords), from the head's retry, after the
+     * signal Codex's page puts before them: one for each run of reconnects, which the next reconnect takes over while
+     * nothing came after it; it stays once the turn goes on, after the row that was last when it came, as part of the
+     * turn's work (under its Worked for line, hidden while that is closed). The error a turn then failed with takes the
+     * place of its last line when nothing of the turn came between them, as Codex's page puts the error where the line
+     * was. One with details opens on them, as Codex's page has it.
      */
     let reconnects = [];
     let lastRetryAt = null;
+    /* The head's retry the log was last drawn for (paintTimeline), which tick compares with the head's. */
+    let paintedRetryAt = null;
     function reconnectRow() {
       const r = { el: el('div', 'cx-reconnect') };
       r.head = el('div', 'cx-reconnect-head');
+      r.mark = el('span', 'cx-row-icon');
+      r.mark.append(icon(SIGNAL));
       r.words = el('span', 'cx-reconnect-words');
       r.chev = el('span', 'chev');
-      r.head.append(r.words, r.chev);
+      r.head.append(r.mark, r.words, r.chev);
       r.details = el('div', 'cx-reconnect-details');
       r.el.append(r.head, r.details);
       const toggle = () => { if (!r.details.textContent) return; r.open = !r.open; r.el.classList.toggle('open', r.open); r.head.setAttribute('aria-expanded', r.open ? 'true' : 'false'); };
@@ -3394,7 +3415,8 @@
       r.head.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { if (typeof e.preventDefault === 'function') e.preventDefault(); toggle(); } });
       return r;
     }
-    function paintReconnects(entries, byId, retry, turn) {
+    /* `closed(turn)` is whether the turn's Worked for line is closed; `items` the log's items in order. */
+    function paintReconnects(entries, byId, retry, turn, { closed = () => false, items = [] } = {}) {
       const words = reconnectWords(retry);
       const lastEntry = [...entries].reverse().find((e) => e.el && e.el.parentNode) || null;
       if (words && retry.at !== lastRetryAt) {
@@ -3405,15 +3427,26 @@
         else if (lastEntry) reconnects.push({ turn, anchor: lastEntry.item.id, words, row: reconnectRow() });
       }
       reconnects = reconnects.filter((x) => { const a = byId.get(x.anchor); if (a && a.el.parentNode) return true; x.row.el.remove(); return false; });
+      const order = new Map(items.map((it, i) => [it.id, i]));
+      const lastOf = new Map(reconnects.map((x) => [x.turn, x]));
+      /* Whether the error of the turn `x` belongs to took its line's place: the turn failed, this is its last line, and
+         nothing but the turn's error and its end came after the row it follows. */
+      const replaced = (x) => x.turn != null && failedNow.has(x.turn) && lastOf.get(x.turn) === x
+        && !items.slice((order.has(x.anchor) ? order.get(x.anchor) : items.length) + 1).some((it) => it.turn === x.turn && it.kind !== 'notice' && it.kind !== 'figures');
       for (const x of reconnects) {
         const r = x.row;
+        if (replaced(x)) { r.el.remove(); continue; }
+        r.el.classList.toggle('cx-work-out', closed(x.turn));
         put(r.words, x.words.text);
         put(r.details, x.words.details);
         const more = !!x.words.details;
         r.chev.hidden = !more;
         r.el.classList.toggle('cx-reconnect-more', more);
         if (more) { r.head.setAttribute('role', 'button'); r.head.tabIndex = 0; r.head.setAttribute('aria-expanded', r.open ? 'true' : 'false'); } else { r.head.removeAttribute('role'); r.head.removeAttribute('aria-expanded'); }
-        const a = byId.get(x.anchor).el;
+        /* Under the turn's Worked for line where that follows the same row. */
+        let a = byId.get(x.anchor).el;
+        const w = workRows.get(x.turn);
+        if (w && a.nextElementSibling === w.el) a = w.el;
         if (a.nextElementSibling !== r.el) a.after(r.el);
       }
     }
@@ -3823,6 +3856,9 @@
     /* ---- the lines over the rows ---- */
 
     const workOpen = new Map();
+    /* Whether a turn's Worked for line is open: as the user left it, else closed, but for a turn that failed, whose work
+       Codex's page leaves open over its error. */
+    const workShown = (turn) => (workOpen.has(turn) ? workOpen.get(turn) === true : failedNow.has(turn));
     const groupOpen = new Map();
     const repOpen = new Map();
     const workRows = new Map();
@@ -4139,6 +4175,33 @@
       return true;
     }
 
+    /* The turns' work, the groups and the runs of calls as the log was last drawn (paintTimeline), for reveal. */
+    let shownLayout = { folds: new Map(), groups: [], reps: [] };
+    /*
+     * Opens what holds the row of the call `id` folded away: its turn's Worked for line, its group's line and its run of
+     * calls' line, as a click on each would, and draws the log again; true when one of them was closed. A row split into
+     * parts (a file of a change, a command of a line) is held by its parts' lines.
+     */
+    function reveal(id) {
+      if (!id) return false;
+      const holds = (ids) => ids.some((x) => x === id || String(x).startsWith(`${id}:`));
+      let opened = false;
+      for (const [turn, f] of shownLayout.folds) if (holds(f.ids) && !workShown(turn)) { workOpen.set(turn, true); opened = true; }
+      for (const g of shownLayout.groups) if (holds(g.ids) && groupOpen.get(g.key) !== true) { groupOpen.set(g.key, true); opened = true; }
+      for (const x of shownLayout.reps) if (holds(x.ids) && repOpen.get(x.key) !== true) { repOpen.set(x.key, true); opened = true; }
+      if (opened) paintTimeline();
+      return opened;
+    }
+    /* A card of the agent map that takes the user to the call that started its command or sub-agent (chat.js gives it the
+       call's row as data-item) first opens what holds that row folded, so that the row is in sight once the log scrolls
+       to it; this runs before chat.js's own click on the map, which scrolls. */
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('click', (e) => {
+        const card = e.target && e.target.closest ? e.target.closest('#background .map-card[data-item], #background .map-show[data-item]') : null;
+        if (card && card.dataset && card.dataset.item) reveal(card.dataset.item);
+      }, true);
+    }
+
     /* Draws the Worked for lines, the groups' lines and the MCP calls' lines, the lines between messages far apart in
        time, and the time under each turn's reply; hides what a closed line holds. */
     function paintTimeline() {
@@ -4148,7 +4211,7 @@
       bgRows = backgroundRows();
       const stoppedBefore = stoppedNow;
       stoppedNow = stoppedTurns(items);
-      stopAtNow = new Map(items.filter((it) => it.kind === 'figures' && it.turn != null && stoppedNow.has(it.turn)).map((it) => [it.turn, Number(it.at) || 0]));
+      failedNow = new Set(items.filter((it) => it.kind === 'figures' && it.turn != null && it.reason === 'error').map((it) => it.turn));
       const endedTurns = new Set(items.filter((it) => it.kind === 'figures' && it.turn != null).map((it) => it.turn));
       const endedBefore = endedNow;
       endedNow = endedTurns;
@@ -4166,6 +4229,19 @@
       const drawn = held.size ? items.filter((it) => !held.has(it.id)) : items;
       const groups = activityGroups(drawn, { live: liveTurn == null ? null : liveTurn, prose: prose() });
       const reps = repeatRuns(drawn, { prose: prose() });
+      /* A turn's reconnects are part of its work, as Codex's page lists them: they fold under its Worked for line, which a
+         turn that ended after reconnecting has even when nothing else of it folds. Where they came before the rest of
+         the turn's work, the line comes after the row they came after (`after`), and they under it. */
+      const order = new Map(items.map((it, i) => [it.id, i]));
+      const at = (id) => (order.has(id) ? order.get(id) : Infinity);
+      for (const x of reconnects) {
+        if (x.turn == null || !byId.has(x.anchor)) continue;
+        const f = folds.get(x.turn);
+        if (f) { if (!f.after && at(x.anchor) < at(f.before)) f.after = x.anchor; continue; }
+        const end = items.find((it) => it.kind === 'figures' && it.turn === x.turn && it.reason !== 'aborted');
+        if (end) folds.set(x.turn, { turn: x.turn, before: null, after: x.anchor, ids: [], durationMs: Math.max(0, Number(end.durationMs) || 0), denied: 0 });
+      }
+      shownLayout = { folds, groups, reps };
       const live = liveReasoning(items);
       const liveTitle = working ? liveHeading(tail) : '';
       const liveGroup = working ? groups.find((g) => g.live) || null : null;
@@ -4201,16 +4277,18 @@
       for (const e of entries) if (e.cxPart) paintPart(e.cxPart, e.item);
       const inWork = new Map();
       for (const f of folds.values()) for (const id of f.ids) inWork.set(id, f.turn);
-      const closedWork = (turn) => turn != null && folds.has(turn) && !(workOpen.has(turn) ? workOpen.get(turn) : false);
+      const closedWork = (turn) => turn != null && folds.has(turn) && !workShown(turn);
       const out = { work: new Set(), group: new Set(), rep: new Set() };
       const lead = new Map();
       const addLead = (id, node) => { const l = lead.get(id) || []; l.push(node); lead.set(id, l); };
+      /* Lines that go after a row rather than before one (a Worked for line after the row its reconnects came after). */
+      const trail = [];
 
       drop(workRows, folds);
       for (const [turn, f] of folds) {
         let r = workRows.get(turn);
         if (!r) { r = workRow(turn); workRows.set(turn, r); }
-        r.open = workOpen.has(turn) ? workOpen.get(turn) : false;
+        r.open = workShown(turn);
         const w = workedWords(f);
         r.el.className = `cx-work-line${r.open ? ' open' : ''}`;
         put(r.label, w.label);
@@ -4219,7 +4297,7 @@
         r.el.title = '';
         r.el.dataset.tip = w.tip || (r.open ? "Fold this turn's work" : "Show this turn's work");
         r.el.setAttribute('aria-expanded', r.open ? 'true' : 'false');
-        addLead(f.before, r.el);
+        if (f.after) trail.push([f.after, r.el]); else addLead(f.before, r.el);
         if (!r.open) for (const id of f.ids) out.work.add(id);
       }
 
@@ -4312,6 +4390,7 @@
       }
 
       for (const [id, nodes] of lead) { const e = byId.get(id); if (e && e.el.parentNode) placeBefore(e.el, nodes); }
+      for (const [id, node] of trail) { const e = byId.get(id); if (e && e.el.parentNode && e.el.nextElementSibling !== node) e.el.after(node); }
       /* The images a turn looked at are one gallery after the group they came in (imageGalleries), as on Codex's page:
          the first image's row says how many there are, and under it, open until a click on it folds it, the images side
          by side; the other images' rows are put away, their images moved into it (galleryRow). */
@@ -4346,23 +4425,30 @@
       const recount = [...counts].filter(([id, n]) => (galleryCounts.get(id) || 1) !== n).map(([id]) => id);
       galleryCounts = counts;
       for (const id of recount) { const e = byId.get(id); if (e && e.head) paintTool(e, e.item); }
-      paintReconnects(entries, byId, h && h.retry, liveTurn);
+      /* A reconnect that comes before anything else of its turn belongs to the turn of your message it came after. */
+      const retryTurn = liveTurn != null ? liveTurn : lastUser >= 0 ? items[lastUser].turn : null;
+      paintReconnects(entries, byId, h && h.retry, retryTurn, { closed: closedWork, items });
+      paintedRetryAt = h && h.retry ? h.retry.at : null;
       /* Retry stands under the busy server's error of the conversation's last turn, while nothing runs. */
       const lastTurn = ([...items].reverse().find((it) => it.turn != null) || {}).turn;
       const idle = !h || h.status === 'idle';
       for (const e of entries) if (busyNotice(e.item) || e.cxRetry) paintRetry(e, busyNotice(e.item) && idle && e.item.turn === lastTurn && !items.slice(items.indexOf(e.item) + 1).some((it) => it.kind === 'user'));
-      paintThink(entries, { thinking, liveTitle, first, firstAt, firstId: first && users[0] ? users[0].id : null, waiting });
+      /* While Codex reconnects, its line is what the running turn shows, as on Codex's page: no Thinking line under it. */
+      const reconnecting = working && !!(h && h.retry) && reconnects.some((x) => x.turn === retryTurn && x.row.el.parentNode);
+      const thinkNow = thinking && !reconnecting;
+      paintThink(entries, { thinking: thinkNow, liveTitle, first, firstAt, firstId: first && users[0] ? users[0].id : null, waiting });
       /* The summary of reasoning the live line says is not drawn as a row as well. */
-      const kept = (liveGroup || thinking) ? '' : live;
+      const kept = (liveGroup || thinkNow) ? '' : live;
       lastHead = liveGroup ? { key: liveGroup.key, text: (groupRows.get(liveGroup.key) || {}).shown || '' }
-        : thinking && thinkLine && !thinkLine.el.hidden ? { key: 'think', text: thinkLine.shown || '' } : null;
+        : thinkNow && thinkLine && !thinkLine.el.hidden ? { key: 'think', text: thinkLine.shown || '' } : null;
       const stopped = stoppedNow;
       for (const e of entries) {
         const id = e.item.id;
         /* A stopped turn's figures go only where no reply carries them (a row of their own). */
         const quiet = stopNote(e.item, stopped);
         if (e.item.kind === 'figures') {
-          if (e.row) e.row.classList.toggle('cx-unshown', quiet);
+          /* Nor does a turn that failed write them: Codex's page shows its Worked for line and the error alone. */
+          if (e.row) e.row.classList.toggle('cx-unshown', quiet || failedNow.has(e.item.turn));
           mark(e.el, 'cx-unshown', unshown(e.item, kept));
           /* The turn's time stands over its reply when no Worked for line says it, in the words of Codex's page. */
           const own = !folds.has(e.item.turn);
@@ -4452,6 +4538,11 @@
 
     /* Each second: the time on the rows of commands that run, and the words of a compaction that runs. */
     function tick() {
+      /* A reconnect changes the head alone, which draws no row of the log: the log is drawn again for its line, each
+         reconnect as it comes, as Codex's page counts them. */
+      const h = head();
+      const retry = h && h.retry && typeof h.retry === 'object' ? h.retry : null;
+      if (retry && retry.at !== paintedRetryAt) paintTimeline();
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
       for (const e of entries) if (e && e.item && e.item.kind === 'tool' && e.item.state === 'running' && e.head) paintTool(e, e.item);
       for (const e of entries) if (e && e.item && e.item.kind === 'compaction' && e.item.status === 'running' && e.el) paintCompaction(e, e.item);
@@ -4460,7 +4551,7 @@
       for (const rows of partRows.values()) for (const r of rows.values()) if (r.part && r.part.state === 'running') paintPart(r, r.part);
     }
 
-    return { paintTool, paintOther, paintReasoning, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail };
+    return { paintTool, paintOther, paintReasoning, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, reveal, clockName, setDetail, detail: () => detail };
   }
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, skillInfo, callWords, toolName, webCommand, rowIcon, PHOTOS, UNKNOWN_END, clockName, reasoningTitle,

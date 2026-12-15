@@ -1772,6 +1772,50 @@ body.cx-tl #log .tool.cx-explore > .tool-head .tool-copy {
 .cx-reconnect.open .cx-reconnect-details {
   display: block;
 }
+/* The signal before the line, drawn by the page (codex-timeline.js SIGNAL), filling the icon's cell. */
+.cx-reconnect-head > .cx-row-icon {
+  align-self: flex-start;
+  margin-top: 1px;
+}
+.cx-signal {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+.cx-signal > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The error a turn failed with, as Codex's page draws it (codex-timeline.js paintNotice): a card across the log on the
+   editor's background, a thin border and round corners, an ⓘ in the quiet colour 12px before its words, which are in
+   the text's colour; not a red line. Retry, under a busy server's, goes under the words. */
+body.cx-tl #log .notice.level-error.cx-error-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  margin: 8px 0;
+  padding: 16px 20px;
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: 20px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cx-error-icon {
+  flex: none;
+  display: inline-flex;
+  color: var(--muted);
+}
+.cx-error-icon .codicon {
+  font-size: 16px;
+}
+body.cx-tl #log .notice.cx-error-card > .cx-retry {
+  flex-basis: 100%;
+  margin-left: 28px;
+}
 /* Retry under a turn the busy server failed. */
 .cx-retry {
   display: block;
