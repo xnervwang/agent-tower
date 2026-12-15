@@ -6370,40 +6370,48 @@ body:not([data-agent="Codex"]) .tl[data-steps="last"]::after {
   bottom: auto;
   height: 15px;
 }
-/* A reply's words start at the column's edge, with no dot; Copy, Bookmark and the rest go under the turn's last one,
-   with its time and figures at the right end of that line. */
+/* A reply's words start at the column's edge, with no dot. Its time, and on the turn's last reply the turn's figures,
+   come first on its first line of words, as Claude Code Plus writes them; anything but a paragraph or a heading starts
+   under them. Copy and Bookmark go under the turn's last reply. */
 body:not([data-agent="Codex"]) .msg.reply.tl {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: center;
-  column-gap: 8px;
   padding: 10px 0 8px;
 }
 body:not([data-agent="Codex"]) .msg.reply.tl::before,
 body:not([data-agent="Codex"]) .msg.reply.tl::after {
   display: none;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl > * {
-  order: 1;
-  grid-column: 1 / -1;
-  min-width: 0;
-}
 body:not([data-agent="Codex"]) .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: none;
 }
+body:not([data-agent="Codex"]) .msg.reply.tl > .meta {
+  float: left;
+  display: block;
+  margin: var(--meta-drop, 0px) 6px 0 0;
+  line-height: 19.5px;
+}
+/* Beside a heading they come down onto the heading's baseline, by its larger type and line. */
+body:not([data-agent="Codex"]) .msg.reply.tl:has(> .md > h1:first-child) {
+  --meta-drop: 0.54em;
+}
+body:not([data-agent="Codex"]) .msg.reply.tl:has(> .md > h2:first-child) {
+  --meta-drop: 0.46em;
+}
+body:not([data-agent="Codex"]) .msg.reply.tl:has(> .md > h3:first-child) {
+  --meta-drop: 0.1em;
+}
+body:not([data-agent="Codex"]) .msg.reply.tl > .md > :first-child:not(p, h1, h2, h3, h4, h5, h6) {
+  clear: left;
+}
 body:not([data-agent="Codex"]) .msg.reply.tl > .reply-acts {
-  order: 2;
-  grid-column: 1;
+  clear: left;
   margin-top: 4px;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl > .meta {
-  order: 3;
-  grid-column: 2;
-  margin: 4px 0 0;
-  text-align: right;
-}
-body:not([data-agent="Codex"]) .msg.reply.tl:not(:has(> .reply-acts)) > .meta {
-  display: none;
+/* In a narrow log they take a line of their own, as the times of the other rows do. */
+@container (max-width: 600px) {
+  body:not([data-agent="Codex"]) .msg.reply.tl > .meta {
+    float: none;
+    margin: 0;
+  }
 }
 
 /* A call's row: its name in a quieter ink than what it works on, the count or the state at the right end before the
