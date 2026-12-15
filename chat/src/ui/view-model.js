@@ -2660,8 +2660,14 @@ function head(s) {
      the page chimes for a question in place of the turn's end. */
   const asking = openAsks(s);
   const asked = s.turn ? 0 : asking;
+  /* A message the page sent to a Claude Code conversation that runs no turn, before the conversation has it: the page is
+     busy from the moment it sends, as the Claude Code panel is, since the message can take a while to reach the
+     program (a conversation host busy listing, a program that starts). */
+  const sendingNow = s.status === 'idle' && !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
+  const sentAt = sendingNow ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : null;
   return {
-    status: s.status,
+    status: sendingNow ? 'working' : s.status,
+    sending: sendingNow,
     title: s.title,
     model: s.model ? { id: s.model.id, name: s.model.name, short: shortModel(s.model.id) } : null,
     contextUsed: s.contextUsed,
@@ -2683,7 +2689,7 @@ function head(s) {
     held: (s.held || []).map(({ full, ...row }) => row),
     heldActions: s.heldActions || null,
     retry: s.retry,
-    turnStartedAt: s.turn ? s.turn.startedAt : null,
+    turnStartedAt: s.turn ? s.turn.startedAt : sentAt,
     thinkingTokens: s.turn && s.thinkingTokens != null ? s.thinkingTokens : null,
     pending: waits.length + asked,
     /* How many of the questions an agent left in its reply still wait for the user's next message. */

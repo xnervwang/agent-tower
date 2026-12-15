@@ -108,6 +108,7 @@ function waitingWhy(conv) {
 
 /*
  * inner (host.js): records (Map of host key to record), open(id, cwd), create(cwd, opts), close(rec, opts), backend(),
+ * listSessions(opts) (optional: the backend's listing, in turn with the host's other listings, listings.js),
  * stateOf(rec), recordOut(rec), send(key, text, extra) (the host's send request), hand(key, text, extra) (the message
  * handed to the conversation with its receipt, src/delivery-receipt.js; null when the host does not have it open),
  * actions (window-actions.js), runsUnasked(engine) (null when that cannot be told), now(), log(line). A record's
@@ -141,7 +142,8 @@ function createModuleApi(inner) {
     if (listing) return listing;
     const b = inner.backend();
     if (!b || typeof b.listSessions !== 'function') return Promise.resolve();
-    listing = Promise.resolve().then(() => b.listSessions({ background: true })).then((rows) => {
+    const list = typeof inner.listSessions === 'function' ? inner.listSessions : (opts) => b.listSessions(opts);
+    listing = Promise.resolve().then(() => list({ background: true })).then((rows) => {
       listed = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string' && r.id);
       listedAt = now();
     }, (e) => { listedAt = now(); log(`the session list for the host's modules: ${(e && e.message) || e}`); }).finally(() => { listing = null; });

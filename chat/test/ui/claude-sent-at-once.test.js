@@ -71,3 +71,39 @@ test('the panel puts a Claude Code message in the conversation as it sends it, a
     assert.deepEqual(users(chat.state).map((u) => [u.text, u.sending, u.messageId]), [[TEXT, false, 'm-1']], 'once, as it came back');
   } finally { chat.dispose(); }
 });
+
+test('from the moment it sends, a Claude Code page is busy until the conversation has the message, as the Claude Code panel is', () => {
+  let s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'ui.sending', text: TEXT }], vm.initialState(), 1000);
+  assert.deepEqual([vm.head(s).status, vm.head(s).sending, vm.head(s).turnStartedAt], ['working', true, 1000],
+    'busy, its time counted from the send, while no turn has begun for it');
+  const started = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1500 }, 1500);
+  assert.deepEqual([vm.head(started).status, vm.head(started).sending], ['working', false], 'then the turn the conversation begins for it');
+  s = vm.reduce(s, { type: 'ui.unsent', text: TEXT }, 2000);
+  assert.deepEqual([vm.head(s).status, vm.head(s).sending, users(s)], ['idle', false, []],
+    'a message the conversation did not take goes from the conversation, and the page is idle');
+  const opencode = vm.reduceAll([{ type: 'ui.agent', engine: 'opencode' }, { type: 'ui.sending', text: TEXT }], vm.initialState(), 1000);
+  const codex = vm.reduceAll([{ type: 'ui.agent', engine: 'codex' }, { type: 'ui.sending', text: TEXT }], vm.initialState(), 1000);
+  assert.deepEqual([vm.head(opencode).status, vm.head(codex).status], ['idle', 'idle'], 'another agent\'s page goes by its engine, as before');
+});
+
+test('the panel shows a Claude Code page busy while the send waits on the conversation, and not once the send is over', async () => {
+  const conversation = createFakeConversation({ turns: [] });
+  conversation.engine = 'claude';
+  let finish = null;
+  conversation.send = () => new Promise((r) => { finish = r; });
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(path.join(__dirname, '..', '..')), conversation,
+    listModels: async () => [], respond: () => {}, model: { id: 'claude/default', name: 'Default', contextWindow: 200000 } });
+  try {
+    panel.fromPage({ type: 'ready' });
+    panel.fromPage({ type: 'send', text: TEXT });
+    while (!finish) await new Promise((r) => setImmediate(r));
+    assert.deepEqual([vm.head(chat.state).status, vm.head(chat.state).sending], ['working', true], 'busy while the conversation has not taken it');
+    finish(null);
+    while (vm.head(chat.state).sending) await new Promise((r) => setImmediate(r));
+    assert.deepEqual([vm.head(chat.state).status, users(chat.state)], ['idle', []],
+      'a send the conversation did not take leaves the page idle, the message gone from the conversation');
+    while (!panel.posted.some((m) => m.type === 'unsent')) await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(panel.posted.filter((m) => m.type === 'unsent').map((m) => m.texts), [[TEXT]], 'and its words go back to the box');
+  } finally { chat.dispose(); }
+});
