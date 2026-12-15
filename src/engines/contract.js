@@ -449,9 +449,11 @@
  *     signInApiKey({ ...o, apiKey })    {} once Codex keeps the key (in its CODEX_HOME's auth.json)
  *     onDidChangeSignIn(fn)    { dispose }; fn({ channel, loginId, success, error }) each time Codex says a sign-in ended
  *
- * Each Conversation has an `engine` field with its engine's id. Among its options() are { id: 'channel', name:
- * 'Channel', value, values } when the engine has more than one channel, and { id: 'effort', ... } when the model has
- * levels. Before the first message, setOption('channel', name) only changes where the program will run; after it, the
+ * Each Conversation has an `engine` field with its engine's id. A read-only `takenSignal` true (Claude Code's) says that
+ * a message that begins a turn has a userMessageTaken once its program takes it, and none when no program takes it
+ * (AgentEvents); the conversation host's view of one in a window says the same. Among its options() are { id:
+ * 'channel', name: 'Channel', value, values } when the engine has more than one channel, and { id: 'effort', ... } when
+ * the model has levels. Before the first message, setOption('channel', name) only changes where the program will run; after it, the
  * conversation goes on in the new channel's program, and setOption rejects when it cannot, for example while a turn
  * runs.
  *
@@ -701,6 +703,13 @@
  *                    held, with no event: the engine hands it to the next program under the same `messageId`. Its whole
  *                    history() (no `before`) ends with each message still held, as that held userMessage again (same
  *                    `messageId`, `at` and words), unless the transcript has it, then the `queue` as it stands.
+ *   userMessageTaken   (Claude Code, with the conversation's `takenSignal`) the program has taken the message
+ *                    `messageId` that began the turn in progress, given without `held` as it was written (its
+ *                    command_lifecycle 'started', its replay, the model request that names it, or its reply, whichever
+ *                    comes first), so that whoever handed the message on can tell it reached the program
+ *                    (src/delivery-receipt.js): once, after its userMessage, from the process that takes it; none when
+ *                    every process the engine wrote it to exited before taking it. A held message has its userMessage
+ *                    without `held` instead. The page draws nothing for it. Live only.
  *   userMessageWithdrawn   the message `messageId` will not be taken up, and its row goes, once for each: `reason`
  *                    'takenBack' after takeBack() (Remove from queue, and Edit, whose words the page puts back in the
  *                    message box) or when the program cancelled it, 'discarded' when the program dropped it after an
@@ -900,6 +909,7 @@
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string,
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string,
  *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, held?: true, goal?: true } |
+ *   { type: 'userMessageTaken', messageId: string } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
@@ -1206,7 +1216,7 @@
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question' | 'plan' | 'choice', waitingInput?: string, turnRunning?: boolean,
- *   lastUserAt: number, lastReplyAt: number,
+ *   lastUserAt: number, lastReplyAt: number, readonly takenSignal?: boolean,
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[],
  *     mentions?: Array<{ kind: 'skill' | 'plugin', name: string, path: string }>, followUp?: 'queue' | 'steer' }): Promise<AgentEvent | null>,

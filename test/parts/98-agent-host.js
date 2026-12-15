@@ -287,6 +287,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const closed5 = await until(() => !host.records.has(`opencode:${c5.id}`), 3000);
     eq(!!closed5, true, 'with nothing pending and no window showing it, a conversation that waits only for that answer is closed after the idle time');
   }
+  {
+    fake.engine.takenSignal = true;
+    const c7 = await w2.createSession(base, {});
+    fake.engine.takenSignal = false;
+    const c8 = await w2.createSession(base, {});
+    eq([c7.takenSignal, c8.takenSignal], [true, false], "a window reads the conversation's takenSignal as the engine's conversation has it");
+    c7.dispose();
+    c8.dispose();
+  }
 
   /* Stopping, from a window that does not use the host, starting none. */
   {

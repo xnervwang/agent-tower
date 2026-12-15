@@ -25,9 +25,15 @@
  *   held      a userMessage of the text marked `held`, from Claude Code or OpenCode: Claude Code's engine gives it as it
  *             writes the message to the program while a turn runs, and hands it to the next program when that one exits
  *             before taking it; OpenCode's as it queues a message behind the running turn
- *   written   a userMessage of the text not marked `held`, from Claude Code: its engine gives it as it writes a message
- *             that begins a turn to the program, writes it again to the next process when that one exits before taking
- *             it, and leaves it to the program when the host hands over
+ *   written   a userMessage of the text not marked `held`, from Claude Code without takenSignal: its engine gives it as it
+ *             writes a message that begins a turn to the program, writes it again to the next process when that one exits
+ *             before taking it, and leaves it to the program when the host hands over
+ *   taken     from a conversation whose takenSignal is true, a userMessageTaken of the messageId of the userMessage of
+ *             the text, not held: its engine gives the userMessage of a message that begins a turn as it writes it, and
+ *             userMessageTaken as the program takes it, from whichever process takes it; its userMessage given again
+ *             is not that
+ *   left      from such a conversation, send() ended with nothing after that userMessage and before userMessageTaken,
+ *             with nothing letting the conversation go: the host hands over, leaving the program to run the message
  *   steered   a userMessage of the text from a Codex conversation that was working when it was sent: Codex steers it
  *             into the running turn, and queues it where it cannot
  *   started   a userMessage of the text, then a turnStart, from a Codex conversation that was not working: Codex began
@@ -44,8 +50,9 @@
  *   handed    a Codex conversation let go of after it showed the message (cancel)
  * Not taken: send() ended with null or a turnEnd of reason 'error' or 'aborted' before it was taken (for Claude Code,
  * also in the same pass as the userMessage of the text when the turn's error says the program did not start: the
- * engine shows the message itself then; and for one `written`, any turnEnd of an error or a stop in that pass); a
- * userMessageWithdrawn of that message's messageId; a Claude Code
+ * engine shows the message itself then; and for one `written`, any turnEnd of an error or a stop in that pass; for
+ * one from a conversation with takenSignal, such a turnEnd before userMessageTaken, the programs having exited
+ * without taking it); a userMessageWithdrawn of that message's messageId; a Claude Code
  * conversation let go of before it gave the userMessage, and an OpenCode one let go of with nothing else known (cancel). Neither (`unsure`, the answer 'uncertain'): another conversation let go of
  * with nothing known by closeMs after, or a window's view of a conversation the conversation host runs (`unsure`),
  * unless its send() then ends in an error: one that ends with nothing then ended so as the window closed its connection,
@@ -80,6 +87,10 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
   /* An OpenCode conversation keeps a message sent while its turn runs in a queue of its own; its engine shows it held at
      once, and the grace answers for one that shows nothing of it until the turn that takes it begins. */
   const queuing = kind === 'opencode' && !!conv && conv.status === 'working';
+  /* The engine gives a userMessageTaken of a message that begins a turn as its program takes it. */
+  const signals = !!conv && conv.takenSignal === true;
+  /* Set, with `signals`, once that message was written and given the first time. */
+  let written = false;
   let decided = null;
   let ours = false;
   let messageId = '';
@@ -122,11 +133,20 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     });
   };
   const listsIt = (items) => Array.isArray(items) && items.some((q) => q && flat(q.text) === want);
+  /* Whether the conversation lists the message among those it never wrote to a program (unsent()). */
+  const unwritten = () => {
+    if (!conv || typeof conv.unsent !== 'function') return false;
+    try { return listsIt(conv.unsent()); } catch (_) { return false; }
+  };
 
   function onEvent(ev) {
     if (decided || !ev || typeof ev !== 'object') return;
     if (ev.type === 'userMessageWithdrawn') {
       if (messageId && ev.messageId === messageId) notTaken('the conversation was let go before it started on the message');
+      return;
+    }
+    if (ev.type === 'userMessageTaken') {
+      if (written && messageId && ev.messageId === messageId) taken('taken');
       return;
     }
     if (ev.type === 'userMessage' && ev.synthetic !== true && flat(ev.text) === want) {
@@ -135,6 +155,8 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
       if (typeof ev.messageId === 'string' && ev.messageId) messageId = ev.messageId;
       if (ev.held === true) { takenSoon('held'); return; }
       if (steering) { takenSoon('steered'); return; }
+      /* Written: the program's once the engine says it took it. */
+      if (signals) { written = true; return; }
       /* Claude Code's engine keeps a message that begins a turn for the program from the moment it writes it. */
       if (kind === 'claude') { takenSoon('written', true); return; }
       if (kind !== 'codex' && !grace) {
@@ -151,7 +173,7 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
       }
       return;
     }
-    if (!ours) return;
+    if (!ours || written) return;
     if (kind === 'codex' && ev.type === 'turnStart' && ev.unsolicited !== true) { takenSoon('started'); return; }
     if (AGENT.has(ev.type)) takenSoon('answered');
   }
@@ -178,6 +200,7 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     if (ev === undefined) { taken('sent'); return; }
     if (ev && ev.type === 'turnEnd' && ev.reason !== 'error' && ev.reason !== 'aborted') taken('ran');
     else if (ev === null && letGo !== null && elsewhere) decide({ taken: false, unsure: true, reason: letGo });
+    else if (ev === null && written && letGo === null) taken('left');
     else notTaken(letGo !== null ? letGo : reasonOf(ev));
   });
 
@@ -205,7 +228,8 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
      * and send() will not end here), what is known now decides. Otherwise the end of
      * send() decides, for at most closeMs; past that, an OpenCode conversation (whose stop drops what it had not given
      * OpenCode) did not take it, and one of another agent may still take it as its program finishes what it runs, or
-     * with `unsure` goes on elsewhere: unsure.
+     * with `unsure` goes on elsewhere: unsure. Let go of for the next host, one its conversation lists as never written
+     * to a program (unsent()), which goes to whoever sends it again, is not taken.
      */
     cancel(reason, { unsure = false, stopping = false, now = false } = {}) {
       if (decided || closeTimer) return;
@@ -217,6 +241,7 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
       if (kind === 'codex' && ours && !unsure && !stopping) { taken('handed'); return; }
       /* Claude Code's engine had not written it to the program, and withdraws it as the conversation goes. */
       if (kind === 'claude' && !ours && !unsure) { notTaken(letGo); return; }
+      if (now && !unsure && unwritten()) { notTaken(letGo); return; }
       /* What the conversation showed so far no longer counts on its own, and the answer waits for this. */
       for (const t of [grace, waitTimer]) if (t) clearTimeout(t);
       grace = null;

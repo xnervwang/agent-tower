@@ -418,6 +418,7 @@ function connectHost(options = {}) {
       get waitingInput() { return String(p.snap.waitingInput || ''); },
       /* As the engine's conversation has it; undefined where it has none. */
       get turnRunning() { return typeof p.snap.turnRunning === 'boolean' ? p.snap.turnRunning : undefined; },
+      get takenSignal() { return p.snap.takenSignal === true; },
       get lastUserAt() { return Number(p.snap.lastUserAt) || 0; },
       get lastReplyAt() { return Number(p.snap.lastReplyAt) || 0; },
       get lastActiveAt() { return Number(p.snap.lastActiveAt) || 0; },

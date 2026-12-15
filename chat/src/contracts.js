@@ -193,6 +193,7 @@
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true, origin?: Origin } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, origin?: Origin, from?: string, fromSession?: string, agentId?: string, wakeup?: string,
  *     attachments?: Attachment[], messageId?: string, held?: true, ownId?: true } |
+ *   { type: 'userMessageTaken', messageId: string } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
  *   { type: 'queue', messageIds: string[] } |
  *   { type: 'text', delta: string, at?: number } |

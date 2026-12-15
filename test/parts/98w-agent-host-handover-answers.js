@@ -9,6 +9,8 @@
  * and OpenCode's engines do) and does not tell the window they closed. Three hosts in turn on one set of folders, in
  * this process, and one window through remote.js:
  *
+ *   - the window's view of the conversation says, as the engine's does, that its engine says when its program takes a
+ *     message that begins a turn (takenSignal);
  *   - a message the conversation took and holds, whose send() the engine ends only once suspend() has returned: the
  *     host's answer reaches the window before the host closes its connection, so the window counts it as sent with no
  *     next host to ask;
@@ -37,6 +39,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const base = tmp('handover-answers');
   const d = dirs(base);
   const fake = createFakeEngine();
+  /* Its conversations have takenSignal, as Claude Code's have. */
+  fake.engine.takenSignal = true;
   /* A message of this text is held, as a program that runs a turn holds one sent meanwhile: the conversation gives it
      held, and its send() ends with nothing once the engine is suspended, on the pass after suspend() returned. */
   const HELD = 'hold this one';
@@ -80,6 +84,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     eq(await host.listen(), { listening: true }, 'the first host listens');
     const c = await w.createSession(base, {});
     await c.history();
+    eq(c.takenSignal, true, "the window's view of a conversation whose engine says when its program takes a message (takenSignal) says so too");
     eq((await c.send('warm')).type, 'turnEnd', 'a first message runs');
 
     /* ── The answer to a send the engine ends after suspend() ── */
