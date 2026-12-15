@@ -180,6 +180,12 @@ const PAGE_PARTS = Object.freeze(['timestamps', 'turnFigures', 'replyDuration', 
 const PAGE_AT_STEP_MS = 30000;
 /* The newest conversations a reply can link to on OpenCode 2, as many as listSessions() gives by default. */
 const LINK_ROWS = 200;
+/* When the messages closed windows kept go after the start: the tab in front builds its page at once and takes its own. */
+const UNSENT_AFTER_MS = 3000;
+/* How long, and how many of its events, a conversation opened in the window with no page keeps for the page that takes
+   it up. */
+const UNSHOWN_KEEP_MS = 12 * 60 * 60 * 1000;
+const UNSHOWN_KEEP_MAX = 50000;
 /* The name of this window in the locks it takes (src/host/locks.js windowToken). */
 const WINDOW_KEY = `${brand.prefix}.window`;
 const REWIND = 'Rewind';
@@ -1849,6 +1855,19 @@ function start(context, log, gate, channel, core) {
          is on the page from the start of its turn. */
       if (left.length) setImmediate(() => { if (manager.has(id)) resendUnsent(id, left); });
     },
+    /* A tab taking up a conversation this window opened with no page (openUnshown below) draws what it did since it
+       opened too. In the conversation host its history is read again, which the host keeps whole, and the events that
+       come from here until the page is made are kept for it: the events kept for a first page stop after a while
+       (src/host/late-events.js). In the window an engine gives again the history it opened with, so its events have
+       been kept since it opened. */
+    refresh: async (id, entry) => {
+      if (!backend.usesHost) return;
+      const conv = entry.conversation;
+      const { events, took } = await historyFrom(conv);
+      if (typeof conv.takeLate === 'function') conv.takeLate();
+      conv.saved = historyFor([...events, ...took()]);
+      require('./src/host/late-events').keepLate(conv);
+    },
     focus: (id) => { if (link) link.focus(id); },
     busy: (id) => takeOver(id),
     ownWindow: (id) => locks.ownWindow(id),
@@ -1907,6 +1926,15 @@ function start(context, log, gate, channel, core) {
   subs.push(codexCmds);
   gate.useView(sidebar.provider);
   const shownIn = (id) => (sidebar.current() === id ? 'sidebar' : 'tab');
+  /* A conversation opened here with no page (manager.openUnshown) whose chat tabs all close before one is shown is let
+     go of, as closing its last page would. */
+  subs.push(vscode.window.tabGroups.onDidChangeTabs((e) => {
+    for (const t of (e && e.closed) || []) {
+      if (!ap.isChatTab(t)) continue;
+      const id = ap.sessionOfUri(t.input.uri);
+      if (id && manager.unshown(id) && !chatTabs(id).length && sidebar.current() !== id) manager.letGo(id);
+    }
+  }));
   /* The chat tabs VS Code did not bring back when this window opened (src/host/tab-record.js) open again, a moment after
      the start so that the tabs it did restore are in place; the record of this window's chat tabs is written from then
      on. A window without a folder has no workspace storage and keeps no record. */
@@ -1940,6 +1968,37 @@ function start(context, log, gate, channel, core) {
     }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`)).finally(droppedReopened);
   }, 1000);
   subs.push({ dispose: () => clearTimeout(recordTimer) });
+  /* The messages a window that closed kept for a conversation (src/host/unsent.js) go a moment after the start, once the
+     tab in front has taken its own, without the tabs being shown: a conversation a chat tab of this window holds opens
+     here with no page (manager.openUnshown) and is sent them. In the conversation host it goes on there; in the window
+     it runs here until its tab is shown or closed, or the window closes. Taking the record sends each message once. */
+  async function sendUnsentOfTabs() {
+    const ids = [...new Set(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => ap.isChatTab(t)).map((t) => ap.sessionOfUri(t.input.uri)))]
+      .filter((id) => id && !manager.has(id) && unsent.has(id));
+    for (const id of ids) {
+      const r = await openUnshown(id);
+      if (!r.ok) { log(`${id} did not open for the messages a closed window kept: ${r.error || 'another window has it'}`); continue; }
+      const left = unsent.take(id);
+      if (left.length) resendUnsent(id, left);
+      else manager.letGo(id);
+    }
+    return ids.length;
+  }
+  /* Opens `id` here with no page (manager.openUnshown). In the window its events from then on are kept for the page
+     that takes it up (refresh above), up to UNSHOWN_KEEP_MAX of them. */
+  async function openUnshown(id) {
+    const r = await manager.openUnshown(id);
+    const conv = r.ok && manager.unshown(id) ? r.entry.conversation : null;
+    if (conv && !backend.usesHost && typeof conv.takeLate !== 'function') require('./src/host/late-events').keepLate(conv, { ms: UNSHOWN_KEEP_MS, max: UNSHOWN_KEEP_MAX });
+    return r;
+  }
+  /* Settles once those messages went, for the window tests (startTabs below). */
+  let unsentSent = null;
+  const unsentAtStart = new Promise((r) => { unsentSent = r; });
+  const unsentTimer = setTimeout(() => {
+    sendUnsentOfTabs().catch((e) => log(`sending the messages closed windows kept failed: ${(e && e.message) || e}`)).finally(unsentSent);
+  }, UNSENT_AFTER_MS);
+  subs.push({ dispose: () => clearTimeout(unsentTimer) });
   /* Closes the conversation's chat tabs, and the sidebar's when it shows the conversation. */
   const closeShown = async (id) => {
     const tabs = chatTabs(id);
@@ -2761,8 +2820,8 @@ function start(context, log, gate, channel, core) {
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
       /* Resolves true once what this window does to its chat tabs a moment after it starts is done: the tabs VS Code did
-         not restore are open again. */
-      startTabs: () => reopenedAtStart.then(() => true),
+         not restore are open again, and the messages closed windows kept for the conversations of its tabs went. */
+      startTabs: () => Promise.all([reopenedAtStart, unsentAtStart]).then(() => true),
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
       /* The same for the OpenCode source: Agent Tower's own window tests give its id to a stand-in OpenCode
          source. The plan bar, the links and the rest attached at the first registration stay attached. */

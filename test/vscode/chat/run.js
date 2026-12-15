@@ -2778,8 +2778,8 @@ async function main() {
         for (const [i, k] of kinds.entries()) {
           if (running) queued.push(await ext('return api.test.source.deliverAnswer(arg.id, arg.text, { deliveryId: arg.key });', { id: sessionId, text: k.head + k.asks, key: `window-test-reload-${i}` }, 20000));
         }
-        /* And one in the conversation of the tab behind the first: with loadRestoredTabs off, the reload loads that tab
-           without a click, for the message queued in it. */
+        /* And one in the conversation of the tab behind the first: after the reload that conversation is sent it without
+           the tab being shown, and the tab gets its page only once it is clicked. */
         const behind7 = reloadTabs[1] ? reloadTabs[1].id : '';
         const behindAsks = 'Reply with only the word delta.';
         let behindQueued = null;
@@ -2788,9 +2788,15 @@ async function main() {
           const busy = await until(async () => { const sn = await ext('return api.test.snapshot(arg);', behind7); return sn && sn.activity === 'working' ? true : null; }, 30000, 300);
           if (busy) behindQueued = await ext('return api.test.source.deliverAnswer(arg.id, arg.text, { deliveryId: "window-test-reload-behind" });', { id: behind7, text: `Sent by the supervisor "Window test" for the user:\n${behindAsks}` }, 20000);
         }
+        const reloadedAt = Date.now();
         await w.reload();
         await until(() => ext('return !!(api && api.test);'), 60000);
-        const behindLoaded = behindQueued ? await until(async () => (((await ext('return api.test.chatPages();')) || []).includes(behind7) || null), 40000, 500) : null;
+        /* Its turn ends with a reply after the reload, while no page of it is made. */
+        const behindDone = behindQueued ? await until(async () => {
+          const sn = await ext('return api.test.snapshot(arg);', behind7);
+          return sn && sn.activity === 'stopped' && sn.lastReplyAt > reloadedAt ? sn : null;
+        }, 60000, 500) : null;
+        const behindPaged = behindQueued ? ((await ext('return api.test.chatPages();')) || []).includes(behind7) : null;
         await until(async () => (await call(`const g = vscode.window.tabGroups.all.find((x) => x.viewColumn === 1); const t = g && g.activeTab;
           return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : null;`)) === sessionId || null, 10000, 300);
         page7 = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
@@ -2813,14 +2819,16 @@ async function main() {
           && Array.isArray(answered) && answered.length === want.length && want.every((x, i) => answered[i] === x || (!/^[>~] /.test(x) && answered[i].includes(x))),
         'messages delivered while a turn runs (a supervisor\'s, another conversation\'s, a hand-off) are each sent once after a reload stops that turn, in their order, the hand-off folded to a line naming who sent it, and each gets its answer', { running, queued, answered, want });
         if (behind7) {
-          const bp = behindLoaded ? await gapCi.pageOf(reloadCtx, { id: behind7, text: behindAsks }) : null;
+          check(!!behindQueued && behindQueued.outcome === 'submitted' && !!behindDone && behindPaged === false,
+            'a message queued in the conversation of a tab behind another is sent after a reload and answered, while that tab has no page',
+            { behindQueued, behindDone, behindPaged });
+          /* Clicked then, the tab draws the conversation as it is now: the message and its answer. */
+          const bp = behindDone ? await gapCi.pageOf(reloadCtx, { id: behind7, text: behindAsks }) : null;
           const behindAnswered = !!bp && await until(() => bp.evaluate((q) => {
             const log = document.getElementById('log').textContent;
             return document.body.dataset.status === 'idle' && log.includes(q) && /delta/.test(log.split(q).pop()) ? true : null;
-          }, behindAsks), 60000, 500);
-          check(!!behindQueued && behindQueued.outcome === 'submitted' && !!behindLoaded && !!behindAnswered,
-            'with agentTower.chat.loadRestoredTabs off, a tab behind another whose conversation had a message queued still loads after a reload without a click, and the message is sent and answered',
-            { behindQueued, behindLoaded: !!behindLoaded, behindAnswered });
+          }, behindAsks), 30000, 500);
+          check(!!behindAnswered, 'once that tab is clicked, its page shows the message sent after the reload and its answer', { behindAnswered });
         }
       }
       await gapCi.closeTabs(call, reloadTabs.slice(1));
