@@ -65,7 +65,8 @@ test("a call's input shows a command as typed and one-line arguments as name: va
 });
 
 test('a reply has Copy and Bookmark under it once its turn has ended, and a bookmarked reply is listed with your messages', () => {
-  assert.match(PAGE, /host\.copyBtn = actButton\('reply-copy', 'copy', 'Copy the reply'\);/);
+  assert.match(PAGE, /host\.copyBtn = actButton\('reply-copy', 'copy', REPLY_COPY\);/);
+  assert.match(PAGE, /const REPLY_COPY = AGENT === 'Codex' \? 'Copy' : 'Copy the reply';/);
   assert.match(PAGE, /host\.markBtn = actButton\('reply-mark', 'bookmark', 'Bookmark the reply'\);/);
   assert.match(PAGE, /keep\(\{ bookmarks: \[\.\.\.marked\]\.slice\(-200\) \}\);/, 'the page state keeps the bookmarks');
   const items = [{ id: 'i1', kind: 'user', text: 'hi', at: 1 }, { id: 'i2', kind: 'text', text: '## Why it failed\nThe float.', at: 2 },
@@ -174,4 +175,12 @@ test('a new Codex conversation\'s empty page asks what to build in its folder, i
   const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(PANEL, /<p>\$\{engine === 'codex' \? attr\(codexWelcome\(cwd\)\) : `Ask \$\{agent\} about this project, or tell it what to change\.`\}<\/p>/,
     'the other agents keep their words');
+});
+
+test('on Codex\'s page a reply\'s Copy says Copy, then Copied for two seconds, and its row shows under the pointer or the focus', () => {
+  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  assert.match(PAGE, /act\.setAttribute\('aria-label', 'Copied'\);\n\s+setTimeout\(\(\) => \{[^}]*act\.title = REPLY_COPY; act\.setAttribute\('aria-label', REPLY_COPY\); \}, AGENT === 'Codex' \? 2000 : 1500\);/);
+  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.reply > \.reply-acts \{\n\s+opacity: 0;\n\}/);
+  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.reply:is\(:hover, :focus-within\) > \.reply-acts,\nbody\[data-agent="Codex"\] \.msg\.reply > \.reply-acts:has\(\[aria-haspopup="menu"\]\[aria-expanded="true"\]\) \{\n\s+opacity: 1;/);
+  assert.match(CSS, /@media \(hover: none\) \{\n\s+body\[data-agent="Codex"\] \.msg\.reply > \.reply-acts \{\n\s+opacity: 1;/);
 });

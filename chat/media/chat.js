@@ -4015,10 +4015,12 @@
     b.append(icon(name));
     return b;
   }
+  /* The Copy button's words under a reply: Codex's page's own there. */
+  const REPLY_COPY = AGENT === 'Codex' ? 'Copy' : 'Copy the reply';
   function replyActions(host) {
     if (!host.acts) {
       host.acts = el('div', 'reply-acts');
-      host.copyBtn = actButton('reply-copy', 'copy', 'Copy the reply');
+      host.copyBtn = actButton('reply-copy', 'copy', REPLY_COPY);
       host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
       host.moreBtn.setAttribute('aria-haspopup', 'menu');
       host.moreBtn.setAttribute('aria-expanded', 'false');
@@ -8774,7 +8776,8 @@
         act.classList.add('copied');
         act.replaceChildren(icon('check'));
         act.title = 'Copied';
-        setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = 'Copy the reply'; }, 1500);
+        act.setAttribute('aria-label', 'Copied');
+        setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = REPLY_COPY; act.setAttribute('aria-label', REPLY_COPY); }, AGENT === 'Codex' ? 2000 : 1500);
       } else {
         if (marked.has(entry.item.id)) marked.delete(entry.item.id); else marked.add(entry.item.id);
         keep({ bookmarks: [...marked].slice(-200) });

@@ -1000,6 +1000,20 @@ body.vscode-high-contrast .md pre {
   gap: 4px;
   margin-top: 8px;
 }
+/* On Codex's page they show while the pointer or the focus is on the reply or a menu of theirs is open, as on Codex's
+   page, and always where nothing can hover. */
+body[data-agent="Codex"] .msg.reply > .reply-acts {
+  opacity: 0;
+}
+body[data-agent="Codex"] .msg.reply:is(:hover, :focus-within) > .reply-acts,
+body[data-agent="Codex"] .msg.reply > .reply-acts:has([aria-haspopup="menu"][aria-expanded="true"]) {
+  opacity: 1;
+}
+@media (hover: none) {
+  body[data-agent="Codex"] .msg.reply > .reply-acts {
+    opacity: 1;
+  }
+}
 .reply-act {
   display: inline-flex;
   align-items: center;
