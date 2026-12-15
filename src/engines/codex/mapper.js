@@ -16,6 +16,7 @@
 const TEXT_MAX = 200000;
 const { DEFAULT_TEXT: USAGE_LIMIT_TEXT } = require('./usage-limit');
 const { isBio } = require('./approvals');
+const { replyShown } = require('./async-answers');
 
 const clip = (s, n = TEXT_MAX) => (typeof s === 'string' && s.length > n ? `${s.slice(0, n)}…` : String(s == null ? '' : s));
 const ms = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
@@ -257,8 +258,11 @@ function imageOf(c) {
 /* The message Codex's page sends as the first turn of a conversation started with a goal: "/goal <objective>". */
 const GOAL_TURN = /^\/goal\s+(\S[\s\S]*)$/i;
 /* A user message's text and its goal mark: such a first turn is the objective marked as the goal, as Codex's page
-   shows it ("Sent as goal"); any other message is its own text. */
+   shows it ("Sent as goal"); the answers to the model's questions in a reply, as the questions and their answers
+   (src/engines/codex/async-answers.js); any other message is its own text. */
 function goalShown(text) {
+  const reply = replyShown(text);
+  if (reply) return reply;
   const m = GOAL_TURN.exec(String(text == null ? '' : text).trim());
   return m ? { text: m[1].trim(), goal: true } : { text: String(text == null ? '' : text) };
 }

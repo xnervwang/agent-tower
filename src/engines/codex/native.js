@@ -363,13 +363,14 @@ function createTracker() {
 
   /* An agent message's questions for the user, answered by writing the next message: `detail.questions` holds each
      one as { id, title, options }, `id` being its place (q0, q1…, as the page keys its answers) since Codex gives none,
-     and `options` [] for one answered in words alone. */
+     and `options` [] for one answered in words alone; `detail.itemId` is the message's, which their answers name
+     (async-answers.js). */
   function questions(it, at) {
     const qs = questionsOf(it);
     if (!qs.length) return [];
     const text = listingOf(qs);
     return [other('agentMessage', qs.length === 1 ? `Codex asks: ${qs[0].title}` : `Codex asks ${qs.length} questions`, at,
-      { id: `questions:${it.id}`, status: 'done', text, detail: { questions: qs.map((q, i) => ({ id: `q${i}`, title: q.title, options: q.options })) } })];
+      { id: `questions:${it.id}`, status: 'done', text, detail: { itemId: String(it.id), questions: qs.map((q, i) => ({ id: `q${i}`, title: q.title, options: q.options })) } })];
   }
 
   function onceFor(key, ev) {

@@ -49,7 +49,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const evs = watch(conv);
       const end = await conv.send('questions');
       const asked = asksOf(evs);
-      eq(asked.map((e) => e.detail), [ASKS], 'the questions Codex left in its reply come with an id, the title and the options of each one');
+      const plain = ({ itemId, ...rest }) => rest;
+      eq([asked.map((e) => plain(e.detail)), asked.map((e) => /^ask-turn-/.test(e.detail.itemId))], [[ASKS], [true]],
+        'the questions Codex left in its reply come with an id, the title and the options of each one, and the id of their message');
       eq(asked.map((e) => e.text), ['Which database?\n- Postgres\n- SQLite\n\nName the table.'], 'with the text that lists them');
       eq(texts(evs), 'I asked which database to use.', 'and only the reply proper is reply text: the questions are not given as text again');
       eq(end && end.waitingFor, 'question', 'the turn\'s end says the conversation waits for the answer to them');
@@ -84,7 +86,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     try {
       const conv = await engine.session(T1, { cwd: '/w' });
       const evs = await conv.history();
-      eq(asksOf(evs).map((e) => e.detail), [ASKS], 'a replay gives the questions with the same fields');
+      eq(asksOf(evs).map((e) => e.detail), [{ itemId: 'a-ta', ...ASKS }], 'a replay gives the questions with the same fields');
       eq(texts(evs), 'I asked which database to use.|Noted.', 'and does not give them as reply text');
       eq(evs.filter((e) => e.type === 'turnEnd').map((e) => e.waitingFor), ['question', 'question'],
         'each turn\'s end from the questions on says the conversation waits for the answer, a notice\'s turn too');

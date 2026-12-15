@@ -1,0 +1,206 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The model's questions in a reply on a Codex page (codex-ask.js). In the log they read as the reply's words: the
+   card chat.js draws for them gives way to the questions themselves and, while they wait with no card over the message
+   box, Answer question under them. */
+body.cx-tl .question.q-async:has(> .cx-ask-text) {
+  border: none;
+  background: none;
+  padding: 0;
+  box-shadow: none;
+}
+body.cx-tl .question.q-async:has(> .cx-ask-text) > .perm-title,
+body.cx-tl .question.q-async:has(> .cx-ask-text) > .perm-result,
+body.cx-tl .question.q-async:has(> .cx-ask-text) > .q-form,
+body.cx-tl .question.q-async:has(> .cx-ask-text) > .q-show-all,
+body.cx-tl .question.q-async:has(> .cx-ask-text) > .perm-actions,
+body.cx-tl .question.q-async:has(> .cx-ask-text) > .prompt-hint,
+body.cx-tl .question.q-async:has(> .cx-ask-text) > .q-self {
+  display: none !important;
+}
+.cx-ask-text > p {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cx-ask-text > p:last-child {
+  margin-bottom: 0;
+}
+.cx-ask-answer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.cx-ask-answer:hover, .cx-ask-answer:focus-visible {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}
+.cx-ask-answer[hidden] {
+  display: none;
+}
+
+/* The card over the message box, as Codex's page lays it out: "Question" with its icon at the top left, "1 of 2" and
+   its arrows and the × at the top right, the question's words, the options as numbered rows, and a last row with the
+   box for an answer of one's own, Skip in an outline and Send in the primary colour. Work locally gives way to it, as
+   Codex's composer folds while a question is open. */
+.cx-ask-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+#dock.cx-ask-open > .cx-where {
+  display: none;
+}
+.cx-ask-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+}
+.cx-ask-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+}
+.cx-ask-side, .cx-ask-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cx-ask-pages[hidden] {
+  display: none;
+}
+.cx-ask-page, .cx-ask-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.cx-ask-page:hover:not(:disabled), .cx-ask-x:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+  color: var(--vscode-foreground);
+}
+.cx-ask-page:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.cx-ask-title {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cx-ask-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cx-ask-options[hidden] {
+  display: none;
+}
+.cx-ask-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cx-ask-opt:hover:not(:disabled), .cx-ask-opt:focus-visible, .cx-ask-opt.picked {
+  background: var(--vscode-list-hoverBackground);
+}
+.cx-ask-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.cx-ask-opt.picked .cx-ask-num {
+  border-color: var(--vscode-focusBorder);
+  color: var(--vscode-foreground);
+}
+.cx-ask-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cx-ask-pen {
+  display: inline-flex;
+  color: var(--muted);
+}
+.cx-ask-own {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+}
+.cx-ask-own::placeholder {
+  color: var(--muted);
+}
+.cx-ask-skip, .cx-ask-send {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font: inherit;
+  cursor: pointer;
+}
+.cx-ask-skip {
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--vscode-foreground);
+}
+.cx-ask-send {
+  border: 1px solid transparent;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.cx-ask-send:disabled, .cx-ask-skip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cx-ask-send.busy {
+  opacity: 0.7;
+}
+.cx-ask-note {
+  color: var(--vscode-errorForeground);
+}
+.cx-ask-note[hidden] {
+  display: none;
+}
