@@ -445,6 +445,16 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.logOutOfClaude",
+        "title": "Log Out of Claude Code",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.openClaudeAccountUsage",
+        "title": "Claude Code Account and Usage",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.cycleCodexSpeed",
         "title": "Cycle Codex Speed",
         "category": "Agent Tower"
@@ -1051,6 +1061,14 @@
           "when": "isWorkspaceTrusted"
         },
         {
+          "command": "agentTower.chat.logOutOfClaude",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.openClaudeAccountUsage",
+          "when": "isWorkspaceTrusted"
+        },
+        {
           "command": "agentTower.chat.cycleCodexSpeed",
           "when": "isWorkspaceTrusted"
         }
@@ -1446,7 +1464,7 @@
         "agentTower.chat.escapeStops": {
           "type": "boolean",
           "default": true,
-          "description": "Press Esc to stop the agent while it works. When off, use the Stop button; Esc still closes menus and boxes."
+          "description": "Press Esc to stop the agent while it works. When off, use the Stop button. Either way, Esc closes menus and boxes, and declines permission requests and questions."
         },
         "agentTower.chat.respectGitIgnore": {
           "type": "boolean",

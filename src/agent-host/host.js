@@ -753,7 +753,9 @@ function createHost(deps) {
       const f = typeof rec.conv.respondPermission === 'function' ? rec.conv.respondPermission : rec.conv.respond;
       const input = p.input && typeof p.input === 'object' && !Array.isArray(p.input) ? p.input : null;
       const words = typeof p.message === 'string' ? p.message : undefined;
-      const more = input ? [{ ...(words !== undefined ? { message: words } : {}), input }] : words !== undefined ? [words] : [];
+      const destination = typeof p.destination === 'string' && p.destination ? p.destination.slice(0, 40) : '';
+      const more = input || destination ? [{ ...(words !== undefined ? { message: words } : {}), ...(input ? { input } : {}), ...(destination ? { destination } : {}) }]
+        : words !== undefined ? [words] : [];
       return typeof f === 'function' ? f.call(rec.conv, p.requestId, p.decision, ...more) === true : false;
     },
     async runInBackground(p) {

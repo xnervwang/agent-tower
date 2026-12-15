@@ -643,6 +643,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const shownAccounts = list.model().accounts.map((a) => a.info.rows[0].value);
     eq([acc.slice(-1)[0], shownAccounts], ['ses_aaaaaaaaaaaaaaaaaaaaaaaaaa', ['Bedrock']],
       'an agent\'s Account & usage part is asked about its conversation last in front, after another one comes to the front');
+    {
+      const listed = Array.from({ length: 10 }, (_, i) => `Background session number ${i + 1} of the release work: no cost until its process ends`);
+      const tip = [...listed, 'and 2 more'].join('\n');
+      const before = oc.accountInfo;
+      oc.accountInfo = () => ({ rows: [{ label: 'Detached sessions', value: '12 · no cost yet', tooltip: tip }] });
+      await list.refresh();
+      eq(list.model().accounts[0].info.rows[0].tooltip, tip, "a row's hover of ten lines and a count is kept whole, as Claude Code's Detached sessions row gives it");
+      oc.accountInfo = before;
+      await list.refresh();
+    }
     const syncAccount = oc.accountInfo, syncNotice = oc.sessionsNotice;
     oc.accountInfo = async () => ({ rows: [{ label: 'Provider', value: 'Bedrock' }] });
     oc.sessionsNotice = () => Promise.reject(new Error('later'));

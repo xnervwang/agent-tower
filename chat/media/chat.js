@@ -444,7 +444,7 @@
        says that text selected in the plan takes a comment. */
     if (typeof r.plan === 'string') {
       return { label: summary || 'Exit plan mode?', tool: '', summary: '', what: '', mono: false,
-        desc: r.plan.trim() ? 'Select text in the plan to add comments' : '', detail: '', headed: true };
+        desc: r.plan.trim() ? 'Select text in the plan to add comments' : 'No plan found', detail: '', headed: true };
     }
     const described = text(r.description).trim();
     /* A request that says what it asks in the agent's words (Codex's `heading` and `title`) is headed by them, and its
@@ -467,6 +467,29 @@
     const detail = text(r.detail).trim();
     if (!text(r.command) || !described || !detail || detail === described || detail === text(r.command) || detail === text(r.title).trim() || ANY_COMMAND_REASON.test(detail)) return '';
     return detail;
+  }
+
+  /* The question a Claude Code request asks in place of "Allow <tool>?", as the Claude Code panel asks it: the request's
+     `question` in the new look, and in the older look `questionClassic` where that one differs; '' for none. */
+  function askedQuestion(req, newLook) {
+    const r = req && typeof req === 'object' ? req : {};
+    const q = text(r.question).trim();
+    return newLook ? q : text(r.questionClassic).trim() || q;
+  }
+  /* What a Claude Code request is about besides a command or a file, as the Claude Code panel shows it under its
+     question: the address WebFetch fetches, the query WebSearch runs, the host SandboxNetworkAccess connects to, each a
+     box { label, text } named over it in the new look; `limits` the sites a search keeps to or keeps off ('' without
+     any). Null for a request with none of these. */
+  function askedBoxes(req, newLook) {
+    const r = req && typeof req === 'object' ? req : {};
+    const box = (label, value) => ({ boxes: [{ label: newLook ? label : '', text: value }], limits: '' });
+    if (r.tool === 'WebFetch' && text(r.url)) return box('Address', text(r.url));
+    if (r.tool === 'SandboxNetworkAccess' && text(r.host)) return box('Host', text(r.host));
+    if (r.tool !== 'WebSearch' || typeof r.query !== 'string') return null;
+    const sites = (v) => (Array.isArray(v) ? v : []).filter((d) => typeof d === 'string' && d.trim()).map((d) => d.trim());
+    const [only, not] = newLook ? ['Only on', 'Not on'] : ['Allowed:', 'Blocked:'];
+    const a = sites(r.allowedDomains), b = sites(r.blockedDomains);
+    return { ...box('Query', r.query), limits: [a.length ? `${only} ${a.join(', ')}` : '', b.length ? `${not} ${b.join(', ')}` : ''].filter(Boolean).join(' \u00b7 ') };
   }
 
   /* Where allowSession keeps what it grants, by the `destination` of a grant (Claude Code's settings files), in the
@@ -532,7 +555,9 @@
     }
     return out;
   }
-  function allowLabel(req, agent) {
+  /* `place`, one of the places the request offers (grantPlaces), says where the user has chosen to keep the grant:
+     the words name it in place of the one the request suggests, its tooltip in the words of Claude Code's panel. */
+  function allowLabel(req, agent, place) {
     const r = req && typeof req === 'object' ? req : {};
     /* Claude Code's request names its grant itself (`allowSession`, src/engines/contract.js): "Yes, allow" and its
        label, or "Yes, return to normal mode" for a switch back to it alone. */
@@ -541,8 +566,15 @@
       const rules = Array.isArray(g.rules) ? g.rules.filter((x) => typeof x === 'string') : [];
       const folders = Array.isArray(g.directories) ? g.directories.filter((x) => typeof x === 'string') : [];
       if (!rules.length && !folders.length && g.mode === 'default') return { text: 'Yes, return to normal mode', title: '' };
-      const label = typeof g.label === 'string' ? oneRow(g.label).trim() : '';
-      if (label) return { text: `Yes, allow ${cut(label, 120)}`, title: [...rules, ...folders, text(g.file) || text(g.where)].filter(Boolean).join('\n'), parts: grantParts(`Yes, allow ${label}`, rules, folders, text(g.where), text(g.file)) };
+      let label = typeof g.label === 'string' ? oneRow(g.label).trim() : '';
+      let where = text(g.where), file = text(g.file);
+      const chosen = place && CLAUDE_PLACES[place] && grantPlaces(r).includes(place) ? place : '';
+      if (chosen && where && label.includes(where)) {
+        label = label.replace(where, CLAUDE_PLACES[chosen]);
+        where = CLAUDE_PLACES[chosen];
+        file = PLACE_TIPS[chosen];
+      }
+      if (label) return { text: `Yes, allow ${cut(label, 120)}`, title: [...rules, ...folders, file || where].filter(Boolean).join('\n'), parts: grantParts(`Yes, allow ${label}`, rules, folders, where, file) };
     }
     const rules = (Array.isArray(r.allowRules) ? r.allowRules : []).filter((x) => x && typeof x === 'object' && text(x.tool));
     const dirs = (Array.isArray(r.allowDirectories) ? r.allowDirectories : []).filter((x) => x && typeof x === 'object' && text(x.path));
@@ -563,6 +595,41 @@
       return { text: `Yes, allow ${words} for ${place}${andEdits}`, title };
     }
     return { text: `Allow ${words} ${where}`, title };
+  }
+
+  /* What a place to keep a grant means, in the words of Claude Code's panel. */
+  const PLACE_TIPS = {
+    localSettings: 'Saves to .claude/settings.local.json (gitignored)',
+    userSettings: 'Saves to ~/.claude/settings.json',
+    projectSettings: 'Saves to .claude/settings.json (shared with team)',
+    session: 'Only for this session (not saved)',
+  };
+  /* The places Claude Code's request lets its second answer keep the grant in, in the order Left and Right go through
+     them (the request's `places`, each { destination, ... }, src/engines/contract.js); [] when it lets the user choose
+     none, or only one. */
+  function grantPlaces(req) {
+    const r = req && typeof req === 'object' ? req : null;
+    const g = r && r.allowSession && typeof r.allowSession === 'object' ? r.allowSession : null;
+    if (!g) return [];
+    const given = Array.isArray(r.places) ? r.places.map((p) => (p && typeof p === 'object' ? p.destination : p)) : Array.isArray(g.places) ? g.places : [];
+    const list = given.filter((p, i, a) => typeof p === 'string' && CLAUDE_PLACES[p] && a.indexOf(p) === i);
+    return list.length > 1 ? list : [];
+  }
+  /* Where a new request's grant goes first, as on Claude Code's panel: the place last chosen (`kept`) when the request
+     offers it, this session when it does not, and the place the request suggests when none was chosen yet. */
+  function firstPlace(places, kept, suggested) {
+    const list = Array.isArray(places) ? places : [];
+    if (!list.length) return '';
+    if (kept) return list.includes(kept) ? kept : list.includes('session') ? 'session' : list[0];
+    return list.includes(suggested) ? suggested : list.includes('session') ? 'session' : list[0];
+  }
+  /* The place `step` (1 or -1) away from `place` in `places`, round to the other end; the first for one not there. */
+  function stepPlace(place, step, places) {
+    const list = Array.isArray(places) ? places : [];
+    if (!list.length) return '';
+    const at = list.indexOf(place);
+    if (at < 0) return list[0];
+    return list[(at + step + list.length) % list.length];
   }
 
   /* The longest sentence a denial carries. */
@@ -1274,7 +1341,75 @@
   const WARNING_LEAD = /^(?:Couldn't \w+(?= ")|[^"\u201c\n]{1,64}?(?=[:;,.](?:\s|$)|[\uff1a\uff0c\u3002]| \u00b7| because |\s*$|\r?\n))/;
   const warningLead = (text) => (WARNING_LEAD.exec(String(text || '')) || [''])[0];
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, outcomeOf, codeSpans, inputField, compactShown, warningLead };
+  /* A text's control and format characters made visible, as the Claude Code panel shows a finding's words: a new line
+     and a tab kept, Esc as ␛, the other C0 controls as their pictures, DEL as ␡, and the rest as \u{XX}; emoji with their
+     joiners and variation selectors left whole. */
+  const HIDDEN_CHARS = /(^\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}|\u{E0073}\u{E0063}\u{E0074}|\u{E0077}\u{E006C}\u{E0073})\u{E007F}$|\p{Extended_Pictographic}(?:\uFE0E|[\uFE0F\u{1F3FB}-\u{1F3FF}]?(?:\u200D(?=\p{Extended_Pictographic}))?)|^[#*0-9]\uFE0F(?=\u20E3$))|[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/gu;
+  function visibleChars(text) {
+    const t = String(text);
+    if (!/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/u.test(t)) return t;
+    const swap = (part) => part.replace(HIDDEN_CHARS, (m, kept) => {
+      if (kept !== undefined || m === '\n' || m === '\t') return m;
+      const c = m.codePointAt(0) || 0;
+      if (c === 27) return '\u241B';
+      if (c < 32) return String.fromCodePoint(9216 + c);
+      if (c === 127) return '\u2421';
+      return `\\u{${c.toString(16).toUpperCase()}}`;
+    });
+    if (typeof Intl === 'undefined' || typeof Intl.Segmenter !== 'function') return swap(t);
+    let out = '';
+    for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)) out += swap(segment);
+    return out;
+  }
+  /* A ReportFindings call's findings as the Claude Code panel's Code review card words them: the count, how many of
+     each severity, then each finding numbered, most severe first, with its place and its failure scenario; "Code
+     review found no issues." for none; undefined when a finding is not one the panel reads (a file and a summary that
+     are text, a line that is a number, text or none, a failure scenario that is text or none). */
+  const REVIEW_SEVERITIES = Object.freeze(['important', 'pre_existing', 'nit']);
+  const REVIEW_LABELS = Object.freeze({ important: '\u{1F534} Important', pre_existing: '\u{1F7E3} Pre-existing', nit: '\u{1F7E1} Nit' });
+  function reviewFindingsText(findings) {
+    if (!Array.isArray(findings)) return undefined;
+    const list = [];
+    for (const f of findings) {
+      if (!f || typeof f !== 'object' || Array.isArray(f) || typeof f.file !== 'string' || typeof f.summary !== 'string') return undefined;
+      if (f.line != null && typeof f.line !== 'number' && typeof f.line !== 'string') return undefined;
+      if (f.failure_scenario != null && typeof f.failure_scenario !== 'string') return undefined;
+      const sev = typeof f.severity === 'string' ? f.severity.trim().toLowerCase().replace(/[-\s]+/g, '_') : '';
+      list.push({ file: f.file, line: f.line, summary: f.summary, failure: f.failure_scenario, severity: REVIEW_SEVERITIES.includes(sev) ? sev : '' });
+    }
+    if (!list.length) return 'Code review found no issues.';
+    const groups = [...REVIEW_SEVERITIES, ''].map((s) => list.filter((f) => f.severity === s));
+    const sorted = groups.flat();
+    const items = sorted.map((f, i) => {
+      const at = f.line ? `${f.file}:${f.line}` : f.file;
+      const lead = `${i + 1}. `;
+      const scenario = f.failure ? `\n\nFailure scenario: ${f.failure}` : '';
+      return visibleChars(`${lead}${f.severity ? `${REVIEW_LABELS[f.severity]} ` : ''}\`${at}\`: ${f.summary}${scenario}`).replace(/\n(?=[^\n])/g, `\n${' '.repeat(lead.length)}`);
+    });
+    const counts = groups.filter((g) => g.length).map((g) => `${g.length} ${g[0].severity ? REVIEW_LABELS[g[0].severity] : 'with no severity'}`);
+    const after = sorted.length === 1 ? '' : sorted.some((f) => f.severity) ? ` (${counts.join(', ')})` : ', most severe first';
+    return `${sorted.length} ${sorted.length === 1 ? 'finding' : 'findings'}${after}:\n\n${items.join('\n\n')}`;
+  }
+  /* What the program answers a ReportFindings call of `n` findings with. */
+  const reviewResult = (n) => `${n || 'No'} ${n === 1 ? 'finding' : 'findings'} reported.`;
+  /* A Claude Code ReportFindings call's row: { head, text }, the head "Code review" and `text` its findings in words
+     (reviewFindingsText) when the call ended with the program's answer for them and none of them says how it was dealt
+     with (a report after fixes), else null; null for another call. */
+  function codeReview(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    if (it.name !== 'ReportFindings') return null;
+    const head = { name: 'Code review', summary: '' };
+    if (it.state !== 'done') return { head, text: null };
+    let input = null;
+    try { input = typeof it.input === 'string' ? JSON.parse(it.input) : it.input; } catch (_) { input = null; }
+    const findings = input && typeof input === 'object' && Array.isArray(input.findings) ? input.findings : null;
+    if (!findings || findings.some((f) => f && typeof f === 'object' && f.outcome !== undefined)) return { head, text: null };
+    if (String(it.result == null ? '' : it.result).trim() !== reviewResult(findings.length)) return { head, text: null };
+    const text = reviewFindingsText(findings);
+    return { head, text: text === undefined ? null : text };
+  }
+
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX };
 }));
 
 (function () {
@@ -1497,7 +1632,16 @@
     dock, form, input, modelBtn: modelSel, now: () => hostNow(), mode: () => (optionSels.mode ? optionSels.mode.value : ''),
     openLink: (href) => api.postMessage({ type: 'openLink', href }), notice: (text) => showNote(text),
     userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at })),
-    rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }) }) : null;
+    rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }),
+    /* /tasks, /model and /effort, and /context, as the Claude Code panel opens them. */
+    openTasks: () => { if (bgEl.hidden) showNote(NO_TASKS); else bgEl.open = true; },
+    openModels: (page) => {
+      if (modelSel.hidden || modelSel.disabled) return;
+      if (modelMenu.hidden) openModels();
+      const step = page === 'effort' && !effortBox.hidden ? effortBox.querySelector('.effort-step.current') || effortBox.querySelector('button') : null;
+      if (step) step.focus();
+    },
+    openContext: () => { if (head) openCtxBox(true); } }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -2554,6 +2698,7 @@
     if (style === 'changes') { createChanges(entry); return; }
     if (style === 'forked') { createForked(entry); return; }
     if (style === 'cwd') { createCwd(entry); return; }
+    if (style === 'problems') { createProblems(entry); return; }
     /* The model the model box switched to between turns: the model's name between two wavy lines, as Claude Code's
        panel draws it. */
     if (style === 'switch') {
@@ -2630,6 +2775,7 @@
     if (entry.changes) { fillChanges(entry, item); return; }
     if (entry.forked) { fillForked(entry, item); return; }
     if (entry.cwd) { fillCwd(entry, item); return; }
+    if (entry.problems) { fillProblems(entry, item); return; }
     if (entry.line === 'switch') {
       const id = String(item.switchedTo || '');
       const known = models.list.find((x) => x && (x.id === id || String(x.id).endsWith(`/${id}`)));
@@ -2748,6 +2894,27 @@
       });
       return b;
     }));
+  }
+
+  /* The new problems the editor reported after Claude Code changed a file, as the Claude Code panel's Editor problems
+     line has them: Diagnostics, Editor problems, and "Found N new problems", which opens the list in the editor. */
+  function createProblems(entry) {
+    entry.problems = true;
+    entry.el = el('div', 'tool other tl other-bare ide-problems');
+    const { meta, time } = metaRow();
+    entry.time = time;
+    const head = el('div', 'tool-head');
+    entry.found = el('button', 'problems-found');
+    entry.found.type = 'button';
+    entry.found.addEventListener('click', () => { if (entry.item && entry.item.id) api.postMessage({ type: 'openProblems', itemId: entry.item.id }); });
+    head.append(el('span', 'tool-name', 'Diagnostics'), el('span', 'tool-summary', 'Editor problems'), entry.found);
+    entry.el.append(meta, head);
+  }
+  function fillProblems(entry, item) {
+    stampIn(entry.time, item);
+    const n = Number(item.problemCount) || 0;
+    put(entry.found, n ? `Found ${n} new problem${n === 1 ? '' : 's'}` : String(item.title || 'Found new problems'));
+    entry.found.title = 'Open the list in the editor';
   }
 
   /* The line a forked conversation starts with: Continued from chat and the other conversation's title, a link to it. */
@@ -3704,7 +3871,10 @@
         entry.endWords = el('span', null, 'Success');
         entry.endLine.append(icon('check'), entry.endWords);
         entry.endLine.hidden = true;
-        entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.inBox, entry.outBox, entry.endLine);
+        /* A Claude Code ReportFindings call's findings in words, in place of its input and result (P.codeReview). */
+        entry.reviewBox = el('div', 'md code-review');
+        entry.reviewBox.hidden = true;
+        entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.inBox, entry.outBox, entry.reviewBox, entry.endLine);
         /* An image the call made shows under its row whether or not the row is open, as a reply's image shows. */
         entry.madeBox = el('div', 'md tool-image');
         entry.madeBox.hidden = true;
@@ -3722,6 +3892,9 @@
         entry.desc = el('div', 'perm-desc');
         entry.detail = el('pre', 'perm-detail');
         entry.path = el('div', 'perm-path');
+        /* What a Claude Code request is about besides a command or a file (P.askedBoxes). */
+        entry.boxes = el('div', 'perm-boxes');
+        entry.boxes.hidden = true;
         /* An edit's change shows in the request itself, as the Claude Code panel shows it in its question. */
         entry.cardDiff = el('div', 'tool-diff perm-diff');
         entry.cardDiff.hidden = true;
@@ -3768,7 +3941,7 @@
         entry.hint = el('div', 'prompt-hint', 'Press 1, 2 or 3 to answer · Esc stops the turn');
         entry.result = el('div', 'perm-result');
         entry.reason = el('div', 'perm-reason');
-        entry.el.append(meta, entry.heading, entry.what, entry.desc, entry.reason, entry.detail, entry.path, entry.cardDiff, entry.actions, entry.hint, entry.result);
+        entry.el.append(meta, entry.heading, entry.what, entry.boxes, entry.desc, entry.reason, entry.detail, entry.path, entry.cardDiff, entry.actions, entry.hint, entry.result);
         break;
       }
       case 'question': {
@@ -4127,11 +4300,46 @@
     if (view.pin) schedulePin();
   }
 
+  /* Words for a screen reader alone, in a status region of the page made the first time. */
+  let liveSay = null;
+  function sayToReader(words) {
+    if (!liveSay) {
+      liveSay = el('div', 'live-say');
+      liveSay.setAttribute('role', 'status');
+      liveSay.setAttribute('aria-live', 'polite');
+      document.body.append(liveSay);
+    }
+    liveSay.textContent = '';
+    setTimeout(() => { liveSay.textContent = words; }, 50);
+  }
+
+  /* The boxes of what a Claude Code request is about (P.askedBoxes: an address, a query, a host), each with its name over
+     it, and the sites a search keeps to under them; none for a request without them. */
+  function paintAskedBoxes(entry, got) {
+    if (!entry.boxes) return;
+    const key = got ? JSON.stringify(got) : '';
+    if (entry.boxesKey === key) return;
+    entry.boxesKey = key;
+    const parts = [];
+    for (const b of got ? got.boxes : []) {
+      const box = el('div', 'perm-box');
+      if (b.label) box.append(el('div', 'perm-box-label', b.label));
+      box.append(el('div', 'perm-box-text', b.text));
+      parts.push(box);
+    }
+    if (got && got.limits) parts.push(el('div', 'perm-limits', got.limits));
+    entry.boxes.replaceChildren(...parts);
+    entry.boxes.hidden = !parts.length;
+  }
+
   /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts), and at its
      end an arrow that opens the list of each rule and folder in full under it. */
+  /* Where the request offers more than one place to keep the grant (entry.places), a click on the underlined place
+     and Left or Right on the answer change it, as on Claude Code's panel; the place chosen is kept for the next request. */
   function putGrant(entry, grant) {
     const b = entry.decide[1];
-    const key = JSON.stringify(grant.parts);
+    const places = entry.places || [];
+    const key = JSON.stringify([grant.parts, places.length > 1]);
     if (b.partsKey === key) return;
     b.partsKey = key;
     const more = el('span', 'perm-more');
@@ -4139,11 +4347,29 @@
     const words = el('span', 'perm-words');
     words.append(...grant.parts.map((p) => {
       if (!p.k) return document.createTextNode(p.t);
-      const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? 'perm-place' : '', p.t);
-      if (p.title) s.title = p.title;
+      const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : '', p.t);
+      if (p.title) s.title = p.k === 'u' && places.length > 1 ? `${p.title}\n${PLACE_KEYS}` : p.title;
+      if (p.k === 'u' && places.length > 1) {
+        s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); turnPlace(entry, 1); });
+      }
       return s;
     }));
     b.replaceChildren(words, more);
+    if (places.length > 1) b.setAttribute('aria-description', PLACE_KEYS);
+    else b.removeAttribute('aria-description');
+  }
+  const PLACE_KEYS = 'Left or Right arrow changes where this is saved';
+  const PLACE_KEY = 'agent-tower-claude-permission-destination';
+  /* The place last chosen for a grant, shared with the permission rules box (claude-extras.js). */
+  function keptPlace() {
+    try { return window.localStorage.getItem(PLACE_KEY) || ''; } catch (_) { return ''; }
+  }
+  /* Moves the grant of open request `entry` to the place `step` away and keeps the choice for the next request. */
+  function turnPlace(entry, step) {
+    if (!entry || !entry.item || entry.item.decision || entry.sent || !(entry.places || []).length) return;
+    entry.place = P.stepPlace(entry.place, step, entry.places);
+    try { window.localStorage.setItem(PLACE_KEY, entry.place); } catch (_) { /* no storage */ }
+    fill(entry, entry.item);
   }
   function paintGrant(entry) {
     const b = entry.decide[1];
@@ -4255,7 +4481,9 @@
         const viewed = O.viewedImage(AGENT, item.name, item.file);
         /* Claude Code's call of the editor's problems is drawn as Claude Code's panel draws it (O.diagnosticsView). */
         const problems = O.diagnosticsView(item);
-        const named = own || (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
+        /* A ReportFindings call is the Claude Code panel's Code review card (P.codeReview). */
+        const review = AGENT === 'Claude Code' ? P.codeReview(item) : null;
+        const named = own || (review && review.head) || (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
         entry.name.textContent = asking ? 'Question' : named ? named.name : item.name;
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
         const said = inFolder((named ? named.summary : item.summary) || '');
@@ -4318,7 +4546,12 @@
         /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
         /* One Codex read as reading or searching files is a line, as on Codex's own page. */
         if (!shut && P.isShell(item.name) && !named && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
-        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered);
+        /* The findings in words show at once, without the call's input and result. */
+        const reviewed = !!(review && review.text);
+        if (reviewed && entry.reviewText !== review.text) { entry.reviewText = review.text; renderMarkdown(entry.reviewBox, review.text); }
+        entry.reviewBox.hidden = !reviewed;
+        if (reviewed && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
+        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         if (entry.bgBtn) {
           entry.bgBtn.hidden = !(item.movable && item.state === 'running');
@@ -4328,7 +4561,7 @@
         /* On a Claude Code or OpenCode page a change that went through shows only its lines, as the Claude Code panel's
            new look draws an edit, without the sentence the call told the model. */
         entry.outBox.hidden = !(result || feedback || ended.noOutput) || (!!todos && item.state !== 'error') || silent || (NEW_LOOK && !!change && item.state === 'done')
-          || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label) || (!!own && !!own.entered && item.state === 'done');
+          || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label) || (!!own && !!own.entered && item.state === 'done') || reviewed;
         entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
         entry.outBox.classList.toggle('no-output', ended.noOutput);
         const footer = O.commandFooter(AGENT, P.isShell(item.name), item.state, item.display);
@@ -4389,6 +4622,10 @@
       case 'permission': {
         const req = item.request || {};
         const decided = !!item.decision;
+        /* Keeping on planning brought the conversation back to plan mode: a screen reader hears it once, as on the Claude
+           Code panel, for a request this page showed open. */
+        if (!decided) entry.askedOpen = true;
+        else if (item.backToPlan === true && entry.askedOpen && !entry.saidBack) { entry.saidBack = true; sayToReader('Back in plan mode'); }
         if (decided) stampIn(entry.time, item);
         else entry.time.textContent = stamp(item.at);
         const from = el('span', 'from-sub');
@@ -4401,7 +4638,16 @@
           if (/^(Bash|PowerShell)$/.test(tool) && req.command) Object.assign(lines, { label: `Allow this ${tool === 'Bash' ? 'bash' : 'PowerShell'} command?`, tool: '' });
           else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: 'Make this edit to', tool: `${P.pathParts(req.path).name}?` });
         }
+        /* A Claude Code request the panel asks about in words of its own is headed by them ("Allow fetching this URL?",
+           "Run outside sandbox?"), and what it is about shows in boxes of its own in place of its summary and input. */
+        const question = AGENT === 'Claude Code' && !decided && !lines.headed ? P.askedQuestion(req, NEW_LOOK) : '';
+        if (question) Object.assign(lines, { label: question, tool: '' });
+        const boxes = AGENT === 'Claude Code' && !decided ? P.askedBoxes(req, NEW_LOOK) : null;
+        if (boxes) Object.assign(lines, { what: '', detail: '' });
         entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
+        /* A command to run outside the sandbox has a warning beside its question, as on the Claude Code panel. */
+        entry.heading.querySelector('.perm-label').classList.toggle('warns', AGENT === 'Claude Code' && !decided && req.outsideSandbox === true);
+        paintAskedBoxes(entry, boxes);
         if (decided && foldedAsks.includes(item.requestId)) setFolded(item.requestId, false);
         const folded = !decided && foldedAsks.includes(item.requestId);
         entry.fold.hidden = decided;
@@ -4438,7 +4684,11 @@
         /* allowSession says what it grants when the request names it: `npm test *`, a folder, or all edits. The answers
            an agent lists itself (paintChoices) keep their own words. */
         if (!entry.choiceKey) {
-          const grant = decided ? null : P.allowLabel(req, AGENT);
+          entry.places = !decided && NEW_LOOK && AGENT === 'Claude Code' ? P.grantPlaces(req) : [];
+          if (entry.places.length && !entry.places.includes(entry.place)) {
+            entry.place = P.firstPlace(entry.places, keptPlace(), req.allowSession && req.allowSession.destination);
+          }
+          const grant = decided ? null : P.allowLabel(req, AGENT, entry.places.length ? entry.place : '');
           const words = grant ? grant.text : AGENT === 'Claude Code' ? CLAUDE_ALWAYS : 'Allow in this project';
           if (NEW_LOOK && grant && grant.parts) putGrant(entry, grant);
           else { entry.decide[1].partsKey = ''; put(entry.decide[1], words); }
@@ -6048,6 +6298,8 @@
   const MAP_TICK_MS = 1000;
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
+  /* What /tasks says while the map has nothing to show. */
+  const NO_TASKS = 'Nothing is running in the background in this session.';
   const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec' };
   /* The kinds of a Claude Code conversation's background tasks (the map's `taskKind`, a shell when it gives none). */
   const TASK_WORDS = { shell: 'shell', monitor: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' };
@@ -6215,7 +6467,8 @@
     const named = e.kind === 'run' && !!e.title;
     const title = cutTo(named ? e.title : C.commandTitle(cmd), CMD_SHOWN) || '(command line not read)';
     const row = e.kind === 'command' ? rowOf(e) : '';
-    const notes = [cutTo(cmd, CMD_HOVER)];
+    /* A background command the engine names by its description (Claude Code's) has its command line on its hover. */
+    const notes = [cutTo(e.kind === 'command' && e.commandLine ? String(e.commandLine) : cmd, CMD_HOVER)];
     if (e.kind === 'run') notes.push(e.sessionId ? `Session ${e.sessionId}. Once the run is over, open it from the Conversations list.` : 'Its session is not known yet.');
     if (row) notes.push('Click to show it in the conversation.');
     /* A Claude Code conversation's background task is named by its kind, as the Claude Code panel names it. */
@@ -6926,7 +7179,8 @@
     planNotes.delete(entry.item.requestId);
     if (document.activeElement === entry.denyBox) entry.denyBox.blur();
     entry.denyBox.disabled = true;
-    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}) });
+    const place = decision === 'allowSession' && (entry.places || []).includes(entry.place) ? entry.place : '';
+    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}), ...(place ? { destination: place } : {}) });
     noteAsks();
   }
   /* The deny box of an open request, for an agent that takes words with a denial. */
@@ -6935,9 +7189,10 @@
     entry.denyBox.hidden = !open || !caps.denyMessage;
     entry.denyBox.disabled = !open || !!entry.sent;
     if (entry.denyRow) entry.denyRow.hidden = entry.denyBox.hidden;
-    /* The new look writes the key that leaves the request at the right of No, where Esc stops the turn. */
+    /* The new look writes the key that leaves the request at the right of No: Esc declines it whether or not it also
+       stops the turn. */
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny');
-    if (no && NEW_LOOK) no.dataset.esc = escHint() ? 'Esc' : '';
+    if (no && NEW_LOOK) no.dataset.esc = 'Esc';
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
      left waiting for an answer, answered here or elsewhere; not while the focus is in another text field, a list or
@@ -6961,22 +7216,36 @@
     }, 100);
   }
 
-  /* Esc closes the open box or list, and otherwise stops the turn; 1, 2 and 3 answer a permission request; , and .
+  /* Esc closes the open box or list, and otherwise declines the request or cancels the question waiting for an answer
+     or stops the turn (C.escapeAction); 1, 2 and 3 answer a permission request; , and .
      go to your message before or after the one at the top, as the rail's arrows do. */
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
-      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle', stops: composerSet.escapeStops !== false });
+      const waiting = openPermission();
+      const asked = waiting ? null : dockedAsk();
+      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle', stops: composerSet.escapeStops !== false,
+        request: !!waiting, ask: !!asked });
       /* In a subagent's details Esc goes back to the map's list first, as on the Claude Code panel. */
       if (act === 'closeBox' && bgEl.open && mapDetail) { e.preventDefault(); showDetail(''); }
       else if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
       else if (act === 'abort') { e.preventDefault(); stopTurn(); }
+      else if (act === 'deny') { e.preventDefault(); answer(waiting, 'deny'); }
+      else if (act === 'cancelAsk') { e.preventDefault(); answerAsk(asked, false); }
       return;
     }
     /* The agent map covers the page, so the keys of what is under it do nothing while it is open. */
     if (bgEl.open) return;
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      const at = openPermission();
+      if (at && (at.places || []).length && document.activeElement === at.decide[1]) {
+        e.preventDefault();
+        if (!e.repeat) turnPlace(at, e.key === 'ArrowRight' ? 1 : -1);
+        return;
+      }
+    }
     const step = P.stepKey(e, document.activeElement);
     if (step) { e.preventDefault(); stepTo(step); return; }
     /* Enter sends the answer picked on Claude Code's question card, as the card's line says once one is picked, while
@@ -7509,6 +7778,7 @@
   function modeList() {
     return [...modeSelect.options].filter((o) => !o.disabled).map((o) => ({ value: o.value, name: o.textContent, description: o.title || '' }));
   }
+  const modeOption = () => lastOptions.find((o) => o && o.id === 'mode') || null;
   /* The pill's icon is the mode's, and its tooltip the mode's line and the key that moves on from it. */
   function paintModePill() {
     if (!ownModeMenu()) return;
@@ -7538,6 +7808,22 @@
       row.append(modeIcon(m.value), words, ...(m.value === modeSelect.value ? [icon('check')] : []));
       return row;
     });
+    /* A mode Claude Code cannot switch to here stays listed, greyed with the reason, before Bypass permissions, as its
+       panel's menu lists auto mode turned off. */
+    const off = AGENT === 'Claude Code' ? C.offModes(modeOption()) : [];
+    for (const m of off) {
+      const row = el('button', 'menu-item mode-row off');
+      row.type = 'button';
+      row.setAttribute('role', 'menuitemradio');
+      row.setAttribute('aria-checked', 'false');
+      row.setAttribute('aria-disabled', 'true');
+      row.dataset.mode = m.value;
+      const words = el('span', 'mode-row-words');
+      words.append(el('span', 'menu-name', m.name), ...(m.description ? [el('span', 'menu-desc', m.description)] : []));
+      row.append(modeIcon(m.value), words);
+      const at = rows.findIndex((r) => r.dataset.mode === 'bypassPermissions');
+      rows.splice(at < 0 ? rows.length : at, 0, row);
+    }
     modeMenu.replaceChildren(head, ...rows);
   }
   function openModeMenu() {
@@ -7576,9 +7862,11 @@
   modeMenu.addEventListener('mousedown', (e) => e.preventDefault());
   modeMenu.addEventListener('click', (e) => {
     const row = e.target.closest('.mode-row');
-    if (!row) return;
+    if (!row || row.classList.contains('off')) return;
     closeModeMenu(true);
     if (row.dataset.mode === modeSelect.value) return;
+    /* Claude Code's "Switch to bypass permissions?" comes first while it has that question (claude-extras.js). */
+    if (row.dataset.mode === 'bypassPermissions' && CL && CL.askBypassSwitch(false)) return;
     modeSelect.value = row.dataset.mode;
     modeSelect.dispatchEvent(new Event('change'));
   });
@@ -7910,7 +8198,8 @@
     button('attach', 'Attach files or images', 'attach', attachBtn);
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     button('focus', view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', 'eye', focusBtn);
-    button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
+    /* The host's /plan, where it gives one, is Claude Code's own: it turns plan mode on and sends or shows the plan. */
+    if (!hostCommands.some((c) => c.name === 'plan')) button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
     /* As Claude Code's panel lists them: Switch model with the model in use at its right, Focus view as a switch. */
@@ -8323,6 +8612,7 @@
     if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)) {
       const sel = optionSels.mode;
       const next = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
+      if (next === 'bypassPermissions' && CL && CL.askBypassSwitch(true)) { e.preventDefault(); return; }
       if (next) {
         e.preventDefault();
         sel.value = next;

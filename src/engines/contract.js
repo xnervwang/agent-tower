@@ -504,11 +504,19 @@
  *     label: string, rules: string[], directories: string[], mode?: string,
  *     destination: string, where: string, file: string
  *   },
+ *   places?: Array<{ destination: string, where: string, file: string, hint: string, label: string }>,
  *   choices?: Array<{ id: string, label: string, description?: string }>,
  *   plan?: string,
  *   heading?: string,
  *   title?: string,
- *   url?: string
+ *   url?: string,
+ *   question?: string,
+ *   questionClassic?: string,
+ *   query?: string,
+ *   allowedDomains?: string[],
+ *   blockedDomains?: string[],
+ *   host?: string,
+ *   outsideSandbox?: true
  * }} PermissionRequest
  * `other` is any permission outside the four, such as fetching a web page or starting a subagent: `summary` names it and
  * `detail` carries its input.
@@ -516,8 +524,11 @@
  * "Bash(npm test *) for this project (just you)", for a button that reads "Allow <label>"; `rules` each rule as the
  * settings file writes it, `directories` the folders it opens, `mode` a permission mode it switches to; `destination`
  * the program's name for where it is kept (localSettings, projectSettings, userSettings, session), `where` that place in
- * words and `file` the settings file ('' for the session). Without it the program offered nothing a page can name, and
- * a page may leave that choice out.
+ * words and `file` the settings file ('' for the session). Without it the program offered nothing a page can name, and a
+ * page may leave that choice out. `places`, from Claude Code, when the grant names rules or folders the user may keep
+ * elsewhere: each place by the same names, in the order a page goes through them (Claude Code's own: localSettings,
+ * userSettings, projectSettings, session), with `where` and `file` as above, `hint` the line Claude Code's prompt shows
+ * for it and `label` allowSession's label were it kept there.
  * `cwd`, from Codex, is the folder of the command it asks about. Codex's `tool` is the name its hooks give the tool:
  * Bash or write_stdin for a command, request_permissions for permissions, mcp__<server>__<tool> for an MCP tool.
  * `choices`, from Codex, are the answers it offers, in its order, for a page to draw in place of the three decisions:
@@ -531,6 +542,13 @@
  * `heading` and `title`, from Codex, are what its own panel shows: `heading` the card's top line (Terminal, Internet
  * access, Edit files, Permissions), `title` the question the card asks, which a page shows in place of its own "Allow
  * <tool>?". A command's `title` is the reason Codex gave for it when it gave one, and is then the same as `detail`.
+ * `question`, from Claude Code, is the question its panel's new look asks in place of "Allow <tool>?" ("Allow fetching
+ * this URL?", "Allow this web search?", "Allow network connection to this host?", "Run outside sandbox?", "Enter plan
+ * mode?"), and `questionClassic` the one its older look asks where that differs. What such a request is about comes in
+ * fields of its own, which `detail` then carries in place of the call's whole input: `url` the address WebFetch fetches,
+ * which a page shows and does not open; `query` what WebSearch searches for, with `allowedDomains` the only sites it
+ * searches and `blockedDomains` those it leaves out; `host` the host SandboxNetworkAccess connects to. `outsideSandbox`
+ * marks a command the model asks to run outside the sandbox.
  * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
  * in the browser before it answers with the choice that opens it.
  * `plan`, from Claude Code, marks a request to accept a plan (an ExitPlanMode call): the plan's Markdown, '' when the
@@ -553,7 +571,8 @@
  *                    a turn that has to start the program comes once the program has said both, or after a short
  *                    wait without them. Claude Code's unsolicited turn says what began it, when the program says, as
  *                    `origin`: 'task-notification' (a background task ended), 'subagent-report', 'peer' (another
- *                    conversation's message) or 'scheduled' (a scheduled prompt), the `origin` of the synthetic
+ *                    conversation's message), 'scheduled' (a scheduled prompt) or 'event' (an event from outside
+ *                    the conversation: a channel's message, a timer, a check-in), the `origin` of the synthetic
  *                    userMessage that follows.
  *   userMessage      `synthetic: true` says a plugin added the text for the model: a work-plan line, a turn-end
  *                    note. `attachments` names what was sent with the text. A replayed one carries `messageId`, the
@@ -575,6 +594,8 @@
  *                    without `at`, a replayed event takes the time of the one before it.
  *   permission       `toolId` names the call that asked. `permissionSettled.choice` is the id of the request's choice
  *                    it was answered with, when it was one, and `decision` then the decision closest to it.
+ *                    `permissionSettled.backToPlan`, from Claude Code, says that a plan the user kept planning on
+ *                    brought the conversation back to plan mode, which a page may tell a screen reader.
  *   usage            when the agent reports `contextWindow`, the share in use can be shown before the model list knows
  *                    the window. Codex also gives `reasoning`, the part of the last call's output spent reasoning;
  *                    `totals`, the conversation's tokens so far; and `compactAt`, the tokens in context at which the
@@ -587,6 +608,8 @@
  *                    has none. `model`, where the agent gives it, is the model the call came from (Claude Code's with its
  *                    [1m] mark, named as turnStart's `modelId`). A Claude Code usage may also come outside any turn,
  *                    with the newest reply's context and the window learned after that reply, which gives it its share.
+ *                    Claude Code's `fast` is true when the reply was made in fast mode, and absent otherwise or when it
+ *                    is not known.
  *   toolCall         Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
@@ -614,6 +637,7 @@
  *                    long the turn took as Codex measured it, for the time a "Worked for" line says, when Codex gives it.
  *                    A turn that ran names itself (`turnId`); the turnEnd a refused send resolves with has '', and only
  *                    the first is a turn's end to the conversation host's supervisor notices (src/supervisors/turn-ends.js).
+ *                    Claude Code's turnEnd carries `effort`, the effort its reply ran at, when the program says it.
  *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
@@ -704,7 +728,7 @@
  *                    `detail` { reason, prompt }, `prompt` the message as it was sent, for a page to give back.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true,
- *     origin?: 'task-notification' | 'subagent-report' | 'peer' | 'scheduled' } |
+ *     origin?: 'task-notification' | 'subagent-report' | 'peer' | 'scheduled' | 'event' } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string, goal?: true } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
@@ -714,7 +738,7 @@
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,
  *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
- *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string } |
+ *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string, backToPlan?: true } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string }, server?: string, serverTitle?: string,
  *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |
@@ -722,8 +746,8 @@
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
  *     compactAt?: number, compactSource?: 'limit' | 'window',
- *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string }, model?: string } |
- *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number } |
+ *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string }, model?: string, fast?: true } |
+ *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number, effort?: string } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |
@@ -831,7 +855,8 @@
  *                    instead"); without it a denial stops the turn. It also takes, as `opts`, { message, input }: with an
  *                    allowing decision `input` changes the call's input before it runs, its fields over the call's own
  *                    (a part of an edit accepted: Write's content, Edit's old_string and new_string, MultiEdit's
- *                    edits). Codex's takes, in place of the decision, the `id`
+ *                    edits); with allowSession, `destination`, one of the request's `places`, keeps the
+ *                    grant there in place of the place it suggests. Codex's takes, in place of the decision, the `id`
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
  *   respondQuestion  answers a `question` event; false when that request is no longer open.
@@ -964,7 +989,7 @@
  *   setOption(id: string, value: string): Promise<void>,
  *   commands(): Array<{ name: string, description: string }>,
  *   attachments(): { images: boolean, files: boolean, selection: boolean },
- *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object }): boolean,
+ *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string }): boolean,
  *   respondQuestion(requestId: string, answer: { action: 'accept', content: object } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,

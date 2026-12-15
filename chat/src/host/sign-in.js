@@ -16,6 +16,7 @@
  *   vscode
  *   engines()   the engines that can sign in: { id, label, channels(), program(), loginArgs }
  *   log(line)   optional
+ *   onClosed(engineId)   optional: hears when a sign-in's terminal closes, for the account to be read again
  */
 const noticeTime = require('../shared/notice-time');
 const { pick: pickChannel, launchOf } = require('../../../src/engines/channels');
@@ -23,7 +24,7 @@ const { pick: pickChannel, launchOf } = require('../../../src/engines/channels')
 const LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex' });
 const named = (v) => (typeof v === 'string' ? v.trim() : '');
 
-function createSignIn({ vscode, engines, log = () => {} }) {
+function createSignIn({ vscode, engines, log = () => {}, onClosed = null }) {
   const warn = (text) => { Promise.resolve(noticeTime.warning(vscode, text)).catch(() => {}); return false; };
   return async function signIn(engineId, channelName) {
     const list = (engines() || []).filter((x) => x && x.id !== 'opencode');
@@ -53,6 +54,13 @@ function createSignIn({ vscode, engines, log = () => {} }) {
     if (!l) return warn(`${e.label} was not found. Set the program of the channel in the settings.`);
     const t = vscode.window.createTerminal({ name: `${e.label}: Sign In (${c.name})`, shellPath: l.command, shellArgs: l.args, env: l.env, isTransient: true });
     t.show(false);
+    if (typeof onClosed === 'function' && vscode.window.onDidCloseTerminal) {
+      const sub = vscode.window.onDidCloseTerminal((closed) => {
+        if (closed !== t) return;
+        sub.dispose();
+        try { onClosed(e.id); } catch (err) { log(`after signing in to ${e.label}: ${(err && err.message) || err}`); }
+      });
+    }
     log(`sign-in for ${e.label} on ${c.name}: ${l.command} ${l.args.join(' ')}`);
     return true;
   };

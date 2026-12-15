@@ -57,11 +57,11 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
         a(true);
         return true;
       },
-      respondPermission(requestId, decision) {
+      respondPermission(requestId, decision, opts) {
         const a = asks.get(requestId);
         if (!a) return false;
         asks.delete(requestId);
-        answers.push({ id, requestId, decision });
+        answers.push({ id, requestId, decision, ...(opts && typeof opts === 'object' ? { opts } : {}) });
         emit({ type: 'permissionSettled', requestId, decision });
         a(true);
         return true;

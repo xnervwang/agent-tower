@@ -13,8 +13,9 @@
  * Messages from another conversation, the notices and hand-offs a supervisor gets (src/notices.js), and the message a
  * Codex wake-up sends are not the user's: each leaves lastUserAt alone, and a turn that had such a message and none
  * from the user ends with lastTurnByUser false in the snapshot. A turn the agent starts on its own, with no message or
- * with Claude Code's message that a background task ended, counts as the user's; one a scheduled prompt or another
- * session's message started (a synthetic message with that `origin`) does not. A message that comes before its
+ * with Claude Code's message that a background task ended, counts as the user's; one a scheduled prompt, another
+ * session's message or an event from outside the conversation started (a synthetic message with that `origin`) does
+ * not. A message that comes before its
  * turnStart, as Codex sends it, counts in that turn. A turn that answered with quiet replies only (a dash or [[quiet]],
  * with no tool call) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
  */
@@ -32,6 +33,8 @@ const MAX_ENDED = 20;
 /* How many subagents that ended a conversation remembers, so that a late step of one does not start it again. */
 const MAX_OVER = 200;
 const MAX_TEXT = 4000;
+/* The most of a background command's command line kept, as the engine gives it. */
+const MAX_COMMAND = 2000;
 /* The message a Codex wake-up sends (src/engines/codex/wakeup.js): its timer's, not the user's. */
 const WAKEUP_HEAD = '[Wake-up set in this conversation:';
 
@@ -113,14 +116,17 @@ const failureOf = (err) => {
 };
 
 /* What the agent map shows of a background event of `kind` beyond its title and pid: a detached command's command line
-   and the worker that left it, a worker's command line, session and state, a claude --bg session's state, what it is
+   and the worker that left it, a worker's command line, session and state, a background command's command line when
+   the engine gives it (Claude Code's, whose title is the call's description), a claude --bg session's state, what it is
    doing or waits for, its tokens, task, result and cost, or `costPending` while the engine still waits for the cost. */
 function detailsOf(kind, ev) {
   if (kind === 'detached') return { command: text(ev.command), ...(text(ev.byWorker, 200) ? { byWorker: text(ev.byWorker, 200) } : {}) };
   if (kind === 'worker') return { command: text(ev.command), sessionId: text(ev.sessionId, 200), state: text(ev.state, 40) };
   /* A background task other than a shell command (Claude Code's Monitor or workflow) keeps its kind, which the agent
      map names. */
-  if (kind === 'command') return text(ev.kind, 40) && !SHELL_KINDS.has(ev.kind) ? { taskKind: text(ev.kind, 40) } : {};
+  if (kind === 'command') {
+    return { ...(text(ev.kind, 40) && !SHELL_KINDS.has(ev.kind) ? { taskKind: text(ev.kind, 40) } : {}), ...(text(ev.command, MAX_COMMAND) ? { command: text(ev.command, MAX_COMMAND) } : {}) };
+  }
   if (kind !== 'session') return {};
   const out = { state: text(ev.state, 40) };
   for (const k of ['detail', 'needs']) if (text(ev[k])) out[k] = text(ev[k]);
@@ -273,7 +279,7 @@ function createSessionManager(deps) {
         break;
       case 'userMessage': {
         if (ev.synthetic === true) {
-          if (ev.origin === 'scheduled' || ev.origin === 'peer') e.turnPeer = true;
+          if (ev.origin === 'scheduled' || ev.origin === 'peer' || ev.origin === 'event') e.turnPeer = true;
           return;
         }
         endWaitAfterTurn(e);
@@ -312,8 +318,15 @@ function createSessionManager(deps) {
         e.asking.set(ev.requestId, { tool, kind: approval ? 'permission' : 'question' });
         e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = approval ? 'permission' : 'question'; break;
       }
+      /* A box the agent's interface shows and waits on (Claude Code's auto mode Continue / Stop, Session paused, an MCP
+         server's form) waits for the user's choice until it is settled. */
+      case 'dialog':
+        if (!ev.requestId) break;
+        e.asking.set(ev.requestId, { tool: '', kind: 'choice' });
+        e.state = 'waiting'; e.waitingTool = ''; e.waitingKind = 'choice'; break;
       case 'permissionSettled':
       case 'questionSettled':
+      case 'dialogSettled':
         e.asking.delete(ev.requestId);
         stillAsking(e);
         break;

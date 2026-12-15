@@ -177,6 +177,8 @@ const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
+/* The tab Editor problems' list opens in. */
+const PROBLEMS_TITLE = 'Diagnostics: editor problems';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
 /* The right sides of the diffs whose changes can be accepted or rejected one at a time (diff-review.js). */
 const REVIEW_DIFFS_KEY = 'agentTower.chat.reviewDiffs';
@@ -199,6 +201,8 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
    word, so a sentence for either would be dropped. */
 const DENY_MESSAGE_ENGINES = new Set(['claude']);
 const MAX_DENY_MESSAGE = 4000;
+/* The places a page may ask an allowSession grant to be kept in (PermissionRequest.allowSession.places). */
+const GRANT_PLACES = Object.freeze(['localSettings', 'userSettings', 'projectSettings', 'session']);
 /* Each agent's mark on the empty page, as Agent Tower draws it beside the agent's conversations (images/sidebar.svg and
    images/marks/), in the page's text colour. */
 const AGENT_MARKS = Object.freeze({
@@ -2177,6 +2181,15 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (item) codexTimeline.openPlan(this.vscode, fetchedText(item)).catch((err) => this.showError(err));
         break;
       }
+      /* Editor problems' Found N new problems: the list, in an editor titled as the Claude Code panel titles it. */
+      case 'openProblems': {
+        const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'other' && it.otherKind === 'ideDiagnostics');
+        if (!item || !item.text || !this.vscode.window || typeof this.vscode.window.showTextDocument !== 'function') break;
+        const uri = this.vscode.Uri.from({ scheme: DIFF_SCHEME, path: `/${item.id}/${PROBLEMS_TITLE}` });
+        putDiffDoc(uri, item.text);
+        Promise.resolve(this.vscode.window.showTextDocument(uri, { preview: true })).catch((err) => this.showError(err));
+        break;
+      }
       case 'openChanges': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'other');
         if (item) codexTimeline.openChanges(this.vscode, { diff: item.text, cwd: (this.conversation && this.conversation.cwd) || '' }).catch((err) => this.showError(err));
@@ -2355,8 +2368,10 @@ ${hl}<script src="${media('kit.js')}"></script>
           /* An allow of a diff some of whose changes were rejected makes the change its right side shows. */
           const input = msg.decision === 'deny' ? null : reviewedInput(this, requestId);
           if (input) this.showReviewed(requestId);
-          Promise.resolve().then(() => (message ? this.respond(requestId, msg.decision, { message })
-            : input ? this.respond(requestId, msg.decision, { input }) : this.respond(requestId, msg.decision)))
+          /* Where the page's second answer keeps its grant, when the user changed it (allowSession.places). */
+          const destination = msg.decision === 'allowSession' && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
+          const opts = message ? { message } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}) };
+          Promise.resolve().then(() => (Object.keys(opts).length ? this.respond(requestId, msg.decision, opts) : this.respond(requestId, msg.decision)))
             .catch((err) => this.showError(err));
         }
         break;

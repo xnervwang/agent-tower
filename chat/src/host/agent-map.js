@@ -40,7 +40,8 @@
  *              `tokens` when the engine counted them; a running one has its `tokens` so far when the engine counts them;
  *              either has `transcript`, the file of its own transcript, when the engine names it, and `model`, the
  *              model it runs on, when the engine names that
- *   background a task other than a shell command (a Monitor, a workflow) also has `taskKind`, the engine's kind for it
+ *   background a task other than a shell command (a Monitor, a workflow) also has `taskKind`, the engine's kind for it;
+ *              one whose `command` is its description has `commandLine`, the command it runs, when the engine gives it
  *
  * A Codex conversation's subagents come from the conversation (src/engines/codex/subagents.js, `subagents` given to
  * mapOf) when it lists them: every one Codex has not archived, finished ones too, each with `dot` (working, waiting,
@@ -79,6 +80,8 @@ const SESSION_STATES = Object.freeze(['working', 'blocked', 'done', 'failed', 's
 const MAX_REPORT = 4000;
 const GOAL_ACTIONS = Object.freeze(['pause', 'resume', 'clear']);
 const MAX_COMMAND = 300;
+/* The most of a background command's own command line its card's hover shows (`commandLine`). */
+const MAX_LINE = 2000;
 const MAX_NAME = 200;
 /* A goal's objective and a wake-up's prompt, which the dialog shows whole when its card is opened. */
 const MAX_TEXT = 10000;
@@ -177,7 +180,8 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
   const ended = objects(snapshot.ended);
   const scan = Array.isArray(found) ? { detached: found } : found && typeof found === 'object' ? found : {};
   const background = own.filter((b) => b.kind === 'command')
-    .map((b) => ({ ...entryOf('command', { id: b.id, pid: b.pid, command: b.title, startMs: b.since }, stops), ...(str(b.taskKind, 40) ? { taskKind: str(b.taskKind, 40) } : {}) }))
+    .map((b) => ({ ...entryOf('command', { id: b.id, pid: b.pid, command: b.title, startMs: b.since }, stops), ...(str(b.taskKind, 40) ? { taskKind: str(b.taskKind, 40) } : {}),
+      ...(str(b.command, MAX_LINE) ? { commandLine: str(b.command, MAX_LINE) } : {}) }))
     .sort(order);
   /* A Codex conversation that lists its subagents gives them all, the finished ones too; otherwise those that run, and
      the background subagents that ended with a report. */

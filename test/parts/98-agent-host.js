@@ -150,6 +150,19 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     offP();
   }
 
+  /* Allowing in the project with a place chosen for the grant takes that place to the engine's conversation. */
+  {
+    const seenG = [];
+    const offG = c2.on((ev) => seenG.push(ev));
+    const granted = c2.send('ask');
+    const asking = await until(() => seenG.find((e) => e.type === 'permission'));
+    c2.respondPermission(asking.requestId, 'allowSession', { destination: 'userSettings' });
+    await granted;
+    const last = fake.answers[fake.answers.length - 1];
+    eq([last && last.decision, last && last.opts], ['allowSession', { destination: 'userSettings' }], 'the place a grant is kept in goes through the host with the answer');
+    offG();
+  }
+
   /* The connection drops in the middle of a reply: the window connects again and gets the rest, nothing twice. */
   {
     const seen = [];

@@ -834,7 +834,9 @@ function start(context, log, gate, channel, core) {
     /* A Claude Code page's session changes, prompt cache, /status, /sandbox, /skills and /plugin dialogs and auto mode
        cards (src/host/claude-extras.js). */
     const clExtras = conv.engine === 'claude' ? require('./src/host/claude-extras').createClaudeExtras({ vscode, conversation: conv,
-      engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log }) : null;
+      engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log,
+      /* /plan <description> and the words a command hands to the program go out as this tab's message box sends one. */
+      send: (text) => deliverHere(entry.id, text), passesWords: true }) : null;
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
@@ -887,7 +889,7 @@ function start(context, log, gate, channel, core) {
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
         if (name === 'mcp') return showMcp(entry.id);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
-        if (clExtras && clExtras.runs(name)) return clExtras.run(name);
+        if (clExtras && clExtras.runs(name)) return clExtras.run(name, text);
         if (cxComposer && name === 'settings') return vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: entry.id });
         if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
         if (name === 'extension-settings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension ? context.extension.id : 'xnervwang.agent-tower'}`);
@@ -1535,7 +1537,15 @@ function start(context, log, gate, channel, core) {
      second, much less than signing in, so it is read while the terminal starts. */
   let credsAtStart = null;
   /* Sign In to Claude Code or Codex, optionally for the engine and channel a link names (src/host/sign-in.js). */
-  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log });
+  /* Claude Code's account read again after it signed in or out: the engine's (src/engines/claude/index.js
+     accountChanged), which the conversation host passes on, then Account & usage's parts. */
+  const claudeAccountChanged = () => {
+    let e = null;
+    try { e = backend.engine('claude'); } catch (_) { e = null; }
+    if (e && typeof e.accountChanged === 'function') Promise.resolve().then(() => e.accountChanged()).catch((err) => log(`Claude Code's account could not be read again: ${(err && err.message) || err}`));
+    if (engineSources && typeof engineSources.accountChanged === 'function') engineSources.accountChanged();
+  };
+  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => { if (engineId === 'claude') claudeAccountChanged(); } });
 
   const connectProvider = () => {
     logins.opened++;
@@ -1577,6 +1587,10 @@ function start(context, log, gate, channel, core) {
     const panels = e ? [...e.panels] : [];
     quietClose.add(id);
     setTimeout(() => quietClose.delete(id), 3000);
+    /* The conversation's engine notes that its program ends because another window took it over, so that the window
+       taking it over hears of the background work that ends with it (Claude Code's handOver()). */
+    const conv = e && e.conversation;
+    if (conv && typeof conv.handOver === 'function') { try { conv.handOver(); } catch (err) { log(`handing ${id} over: ${(err && err.message) || err}`); } }
     manager.close(id);
     for (const p of panels) { try { p.dispose(); } catch (_) { /* gone */ } }
     tell('This conversation was taken over by another VS Code window.');
@@ -2344,6 +2358,29 @@ function start(context, log, gate, channel, core) {
   const codexCommands = createCodexCommands({ vscode, backend, conversation: (id) => { const e = manager.get(id); return e ? e.conversation : null; },
     front: () => conversationOf(undefined) || frontId, folder: () => folderPaths()[0] || '', extensionUri: context.extensionUri, log, tell });
   subs.push(...codexCommands.register());
+
+  /* Account and usage for Claude Code conversation `id`: its chat page in front, with the dialog open there. */
+  async function openClaudeUsage(id) {
+    const chatOf = () => { const e = manager.get(id); return e ? [...chats].find((c) => !c.disposed && c.conversation === e.conversation) : null; };
+    if (!chatOf() && !(await openSession(id))) return false;
+    for (let i = 0; i < 50; i++) {
+      const c = chatOf();
+      if (c && c.ready) {
+        const p = manager.panelOf(id);
+        if (p && typeof p.reveal === 'function') p.reveal(p.viewColumn);
+        c.post({ type: 'claudeOpenDialog', kind: 'usage' });
+        return true;
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return false;
+  }
+  /* The View details and Log out links of Claude Code's part of Account & usage (src/host/claude-account.js). */
+  const claudeAccount = require('./src/host/claude-account').createClaudeAccount({ vscode, log, engines: () => backend.engines(),
+    openUsage: (id) => openClaudeUsage(id), showLogs: () => vscode.commands.executeCommand(`${brand.prefix}.showLogs`),
+    front: () => { const e = frontId ? manager.get(frontId) : null; return e && e.conversation && e.conversation.engine === 'claude' ? frontId : ''; },
+    accountChanged: () => claudeAccountChanged() });
+  subs.push(...claudeAccount.register());
 
   /* `opencode mcp list` in an output channel of its own; servers are added and removed in OpenCode's configuration. For a
      Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js); for a Claude

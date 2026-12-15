@@ -18,7 +18,7 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 test('going into plan mode is "Plan mode" and then "Entered", with nothing to open', () => {
   assert.match(PAGE, /if \(item\.name === 'EnterPlanMode'\) return \{ name: 'Plan mode', summary: '', entered: true \};/);
   assert.match(PAGE, /else if \(own && own\.entered && item\.state === 'done'\) entry\.state\.textContent = 'Entered';/);
-  assert.match(PAGE, /\|\| \(!!own && !!own\.entered && item\.state === 'done'\);\n\s*entry\.el\.classList\.toggle\('bare-row', !!own && !!own\.entered && item\.state === 'done'\);/, 'no output box');
+  assert.match(PAGE, /\|\| \(!!own && !!own\.entered && item\.state === 'done'\) \|\| reviewed;\n\s*entry\.el\.classList\.toggle\('bare-row', !!own && !!own\.entered && item\.state === 'done'\);/, 'no output box');
   assert.match(CSS, /\.tool\.bare-row > \.tool-head \.chev \{\n\s*display: none;/, 'and no arrow');
 });
 

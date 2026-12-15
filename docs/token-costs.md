@@ -49,7 +49,7 @@ After an upgrade from a version without token modes, Agent Tower selects **Custo
 
 In other modes, per-feature settings have no effect. Switching modes keeps your values for the next time you choose **Custom**.
 
-If you change a per-feature setting outside **Custom**, its extension shows a notice such as `Agent Tower: the token mode is All features, so agentTower.chat.codex.wakeUps has no effect until the mode is Custom.` Select **Switch to Custom** to make the setting apply.
+If you change a per-feature setting outside **Custom**, its extension shows a notice such as `The token mode is All features, so agentTower.chat.codex.wakeUps has no effect until the mode is Custom.` Select **Switch to Custom** to make the setting apply.
 
 In **Custom**, the work plan plugin stays loaded even with every per-feature setting off, and the image and supervisor notes, which have no setting, stay on. In OpenCode conversations, the work plan tells a supervised conversation which conversation leads it, so turning off `agentTower.chat.workPlan` in **Custom** leaves out that part of the supervisor note. **Interface features** turns the plugin off, as in the table above, and both notes with it.
 

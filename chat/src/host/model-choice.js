@@ -137,8 +137,9 @@ function withModelChoice(inner, deps) {
      approving one for a retry, and the effort Codex runs it with; Claude Code's session changes, prompt cache, Status,
      MCP status, Sandbox, Skills, Hooks, Permission rules and Memory dialogs with their edits, its MCP servers read on
      their own, the Marketplaces tab's adding and removing, restarting its program, auto mode's offer and cards, the
-     messages from other sessions it holds, turning an MCP server on, off or connecting it again, and the switch back
-     to Bypass permissions (src/engines/claude/extras.js); its taking a queued message back or sending it at once; OpenCode's stopping one
+     messages from other sessions it holds, turning an MCP server on, off or connecting it again, the switch back to
+     Bypass permissions, its plan, spend tags and output styles, Report a problem (src/engines/claude/extras.js), and
+     handing it over to the window that takes it over; its taking a queued message back or sending it at once; OpenCode's stopping one
      subagent. Absent when the engine's conversation has none. Every call and field an engine's conversation names for
      the conversation host (its remoteCalls and remoteFields) is here: test/parts/97j-forwarded-calls.js fails on one
      left out. */

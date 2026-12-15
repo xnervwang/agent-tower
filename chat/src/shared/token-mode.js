@@ -120,7 +120,7 @@ function warnOutsideCustom(vscode, keys, { who = '', log = () => {} } = {}) {
     for (const key of keys) {
       if (told.has(key) || !e.affectsConfiguration(key)) continue;
       told.add(key);
-      const text = `${who ? `${who}: ` : ''}the token mode is ${labelOf(mode)}, so ${key} has no effect until the mode is Custom.`;
+      const text = `${who ? `${who}: the` : 'The'} token mode is ${labelOf(mode)}, so ${key} has no effect until the mode is Custom.`;
       Promise.resolve(noticeTime.info(vscode, text, SWITCH_BUTTON)).then((pick) => {
         if (pick !== SWITCH_BUTTON) return undefined;
         return vscode.workspace.getConfiguration(SECTION).update(NAME, CUSTOM, vscode.ConfigurationTarget.Global);

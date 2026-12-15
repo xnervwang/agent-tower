@@ -51,7 +51,6 @@ const fs = require('fs');
 const path = require('path');
 const plan = require('../claude-workplan');
 const tokenMode = require('../shared/token-mode');
-const brand = require('../brand');
 const claudeSettings = require('./claude-settings');
 const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
@@ -293,7 +292,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e)) writeSettings();
     if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (trusted()) followMode().catch(() => {}); }
   }));
-  subs.push(tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { who: brand.displayName, log }));
+  subs.push(tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { log }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
   /* An extension that keeps another copy installed or uninstalled here: the next pass need not wait ten minutes. */
   if (vscode.extensions && typeof vscode.extensions.onDidChange === 'function') subs.push(vscode.extensions.onDidChange(passSoon));
