@@ -52,7 +52,8 @@
  * supervise_list and supervise_relay, Agent Tower in the window takes the request and confirms it with the chat, and
  * the other conversation shows it as a message its supervisor sent for the user (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
  * the call is confirmed; resumeConversation() then reopens the idle one with a message, and the conversation replies
- * (lib/conversation-actions.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
+ * (lib/conversation-actions.js). After each reload that finds the extension host too busy to resolve a chat tab at
+ * first, a message typed into the tab is answered (lib/slow-reload.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
  * Command Palette's commands no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
  * bar (lib/diff-answers.js), and a conversation in the chat page in the side bar (lib/sidebar.js).
@@ -3357,6 +3358,7 @@ async function main() {
       };
       await require('./lib/restored-reveal').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, own });
     }
+    if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
