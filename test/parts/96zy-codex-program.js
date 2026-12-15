@@ -43,6 +43,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const onPath = launcher(path.join(tmp('codex-program-path'), 'bin'), OLD);
   const emptyPath = tmp('codex-program-empty-path');
   eq([codexExtension(withExt), bundledCodex(ext), codexExtension(noExt)], [ext, shipped, ''], 'the stand-in extension is the one found, with its codex');
+  /* Codex's darwin-arm64 package ships its codex in bin/macos-aarch64/, whatever system runs this check. */
+  const mac = path.join(tmp('codex-program-mac'), 'openai.chatgpt-26.1209.41427-darwin-arm64');
+  const macArm = launcher(path.join(mac, 'bin', 'macos-aarch64'), CHECKED_BUILD);
+  eq([bundledCodex(mac, { platform: 'darwin', arch: 'arm64' }), bundledCodex(mac, { platform: 'linux', arch: 'arm64' })], [macArm, ''],
+    'on an Apple silicon Mac the codex in bin/macos-aarch64 of Codex\'s extension is the one found, and on Linux it is not');
 
   /* The program each engine runs, and the log's lines about the build. */
   const run = async (home, PATH, program = '') => {

@@ -10,7 +10,8 @@
 #
 # Each platform's results folder is kept as an artifact, passed or not: a screenshot of each step, of any step that
 # failed, VS Code's logs, and for a failed step the window's HTML and text at that point (its state/ folder; the chat
-# job's failures/ folder).
+# job's failures/ folder). The FAIL lines, and the step a run that never reached its summary stopped in, also become the
+# job's annotations (test/vscode/annotate.js), which anyone can read without signing in.
 #
 # A full run happens daily, and by hand on main before a release is tagged. Pushes to main run check.yml instead.
 name: vscode
@@ -84,14 +85,25 @@ jobs:
       - name: Install the test runner
         shell: bash
         run: npm install --no-save --no-package-lock @vscode/test-electron@3 playwright-core@1
+      # The output is kept in core.txt as well, for the annotations below.
       - name: Run in VS Code
         if: runner.os == 'Linux'
         shell: bash
-        run: xvfb-run -a -s '-screen 0 1600x1000x24' node test/vscode/run.js core.vsix --out vscode-results
+        run: |
+          set -o pipefail
+          xvfb-run -a -s '-screen 0 1600x1000x24' node test/vscode/run.js core.vsix --out vscode-results 2>&1 | tee core.txt
       - name: Run in VS Code
         if: runner.os != 'Linux'
         shell: bash
-        run: node test/vscode/run.js core.vsix --out vscode-results
+        run: |
+          set -o pipefail
+          node test/vscode/run.js core.vsix --out vscode-results 2>&1 | tee core.txt
+      # Anyone can read a job's annotations without signing in, but not its log or its results: the first FAIL lines, and
+      # the step the test was in when it stopped short of its summary, as when the job's timeout ends it.
+      - name: Annotate the failures
+        if: always()
+        shell: bash
+        run: node test/vscode/annotate.js core.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -136,11 +148,20 @@ jobs:
       # On Linux the chat's run.js starts VS Code under xvfb-run itself.
       - name: Run the chat pages with the fake backend
         shell: bash
-        run: node test/vscode/chat/run.js --vsix core.vsix --out vscode-results/fake
+        run: |
+          set -o pipefail
+          node test/vscode/chat/run.js --vsix core.vsix --out vscode-results/fake 2>&1 | tee chat.txt
       - name: Run the chat pages in Restricted Mode
         if: ${{ !cancelled() }}
         shell: bash
-        run: node test/vscode/chat/run.js --restricted --vsix core.vsix --out vscode-results/restricted
+        run: |
+          set -o pipefail
+          node test/vscode/chat/run.js --restricted --vsix core.vsix --out vscode-results/restricted 2>&1 | tee chat-restricted.txt
+      # As in the run job.
+      - name: Annotate the failures
+        if: always()
+        shell: bash
+        run: node test/vscode/annotate.js chat.txt chat-restricted.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
