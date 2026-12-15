@@ -44,6 +44,7 @@ const brand = require('../brand');
 const { isMessage } = require('../shared/message-line');
 const ownId = require('./source-id');
 const { reasonOf } = require('../../../src/wait-reason');
+const { outcomeOf } = require('../../../src/delivery-receipt');
 
 const PROTOCOL = 1;
 const CORE_ID = 'xnervwang.agent-tower';
@@ -137,8 +138,9 @@ function emitter() {
 /*
  * deps:
  *   manager            src/host/session-manager.js
- *   deliver(sessionId, text)  optional: used instead of manager.send; it also has the conversation's pages show the
- *                      message queued while a turn runs
+ *   deliver(sessionId, text)  optional: used instead of manager.send, returning what it returns (whether the
+ *                      conversation took the message); it also has the conversation's pages show the message queued
+ *                      while a turn runs
  *   planDir()          the plans folder (src/workplan planDir)
  *   stoppedWithPlans() optional: Promise of [{ sessionId, title, cwd, lastActiveAt }], conversations not open here whose
  *                      plan file exists, from the list already read
@@ -250,13 +252,14 @@ function createAgentTowerSource(deps) {
        so the user decides whether to send it; Claude Code holds such a message the same way when a session bypasses
        permission prompts. */
     if (messages && isMessage(String(text)) && bypasses(sessionId)) { await paged(sessionId); return draft(sessionId, String(text)); }
+    let taking;
     try {
-      if (typeof deps.deliver === 'function') deps.deliver(sessionId, String(text));
-      else deps.manager.send(sessionId, String(text));
-      return { outcome: 'submitted' };
+      taking = typeof deps.deliver === 'function' ? deps.deliver(sessionId, String(text)) : deps.manager.send(sessionId, String(text));
     } catch (e) {
       return { outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) };
     }
+    /* Submitted once the conversation took it (src/delivery-receipt.js); without a receipt, as soon as it is sent. */
+    return outcomeOf(await Promise.resolve(taking).catch(() => null));
   }
 
   const briefOn = () => { try { return deps.brief ? deps.brief() === true : false; } catch (_) { return false; } };

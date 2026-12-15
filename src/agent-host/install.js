@@ -25,6 +25,8 @@ const COPIED = Object.freeze([
   'src/folders.js',
   'src/notice-time.js',
   'src/token-mode.js',
+  /* Whether a conversation took a message handed to it (host.js hand). */
+  'src/delivery-receipt.js',
   'chat/src/opencode',
   'chat/src/workplan',
   'chat/src/shared',

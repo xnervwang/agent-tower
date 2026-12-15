@@ -124,6 +124,7 @@ const { KINDS: WAIT_KINDS } = require('../wait-reason');
 const { familyToLetGo } = require('./unshown');
 const { historyFrom } = require('../../chat/src/host/history-from');
 const { createTurnOwner } = require('../../chat/src/host/turn-owner');
+const { receive } = require('../delivery-receipt');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -131,6 +132,8 @@ const HELLO_MS = 10000;
 const LOCK_WAIT_MS = 10000;
 const LOCK_STALE_MS = 30000;
 const OPS_KEPT = 100;
+/* How many of the messages handed to a conversation lately a record keeps with their receipts. */
+const HANDED_KEPT = 20;
 /* How many ended claude --bg sessions and subagents with a report a record keeps for the windows that attach. */
 const MAX_ENDED_WORK = 20;
 /* How many subagents that ended a record remembers, so that a late step of one does not count it as running again. */
@@ -246,7 +249,7 @@ function createHost(deps) {
   const handoff = createHandoff({
     log,
     now,
-    quiet: () => !closing && !inflight && !opening.size && ![...records.values()].some((r) => stateOf(r) !== 'stopped'),
+    quiet: () => !closing && !inflight && !opening.size && ![...records.values()].some((r) => stateOf(r) !== 'stopped' || r.receipts.size),
     leave: () => { setImmediate(() => { close({ handoff: true }); }); },
   });
   const actions = createWindowActions({ send: (c, msg) => send(c, msg), conns: () => authed(), actionMs: deps.actionMs, log: (l) => log(l) });
@@ -366,7 +369,7 @@ function createHost(deps) {
 
   /* Whether the conditions to close `rec` hold now, apart from the time since a window last attached. */
   function mayClose(rec) {
-    return !rec.clients.size && reportsPending(rec) && Array.isArray(rec.pending) && !rec.pending.length && turnOver(rec.conv);
+    return !rec.clients.size && !rec.receipts.size && reportsPending(rec) && Array.isArray(rec.pending) && !rec.pending.length && turnOver(rec.conv);
   }
   function review(rec) {
     const may = records.get(rec.key) === rec && mayClose(rec);
@@ -468,7 +471,7 @@ function createHost(deps) {
       writer = journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
     }
     const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(), over: new Set(),
-      pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {}, owner: createTurnOwner() };
+      pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {}, owner: createTurnOwner(), receipts: new Set(), handed: [], handedSeq: 0 };
     /* Whose its latest turn is, from its history and the events an earlier host took, as a chat page tells it. */
     for (const ev of base) rec.owner.event(ev);
     if (saved) for (const x of saved.events) rec.owner.event(x.ev);
@@ -489,11 +492,32 @@ function createHost(deps) {
     return rec;
   }
 
+  /* Hands `text` to the conversation of `rec` as its user's next message (conv.send), with a receipt
+     (src/delivery-receipt.js) that says whether the conversation took it; the record keeps the receipt until that is
+     known, and is not closed for being idle meanwhile. */
+  function hand(rec, text, extra) {
+    const got = receive(rec.conv, () => (extra ? rec.conv.send(text, extra) : rec.conv.send(text)), { engine: rec.engine, text, log: (l) => log(`${rec.key}: ${l}`) });
+    rec.receipts.add(got);
+    /* The latest ones, for deliver() to find what a window handed on through this host (module-api.js). */
+    rec.handed.push({ seq: ++rec.handedSeq, text, got });
+    while (rec.handed.length > HANDED_KEPT) rec.handed.shift();
+    got.done.then((r) => {
+      rec.receipts.delete(got);
+      if (r && r.taken === false) log(`${rec.key} did not take a message: ${r.reason}`);
+      if (records.get(rec.key) === rec) review(rec);
+    });
+    return got;
+  }
+  /* Why a message a record had not taken yet when it closed was not: the host is stopping, or lets go of it. */
+  const STOPPING = 'the conversation host stopped before the conversation started on it';
+
   /* With `keep` the conversation goes on in its program for the next host: its object is let go of, not disposed, and
-     its journal stays. */
-  function closeRecord(rec, { abort = false, keep = false } = {}) {
+     its journal stays. A message handed to it that it has not taken counts as not taken: the host is stopping, or lets
+     go of the conversation (`why`). */
+  function closeRecord(rec, { abort = false, keep = false, why = '' } = {}) {
     if (records.get(rec.key) !== rec) return;
     records.delete(rec.key);
+    for (const r of [...rec.receipts]) r.cancel(why || 'the conversation host let go of the conversation before it started on it', { stopping: why === STOPPING, now: keep });
     if (rec.idleTimer) { clearTimeout(rec.idleTimer); rec.idleTimer = null; }
     if (rec.sideAsking) { rec.sideAsking.abort(); rec.sideAsking = null; }
     if (abort && !keep && busy(rec)) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } }
@@ -702,7 +726,7 @@ function createHost(deps) {
         throw new HostError('unsupported', `The ${String((p && p.engine) || '')} engine has no ${name}() for windows.`);
       }
       /* A temporary conversation no window shows any more is let go of before it is deleted (unshown.js). */
-      if (name === 'deleteTemporary') for (const rec of familyToLetGo(records, String(p.engine || ''), (Array.isArray(p.args) ? p.args : [])[0], busy)) { log(`closing ${rec.key}: it is being deleted and no window shows it`); closeRecord(rec); }
+      if (name === 'deleteTemporary') for (const rec of familyToLetGo(records, String(p.engine || ''), (Array.isArray(p.args) ? p.args : [])[0], busy)) { log(`closing ${rec.key}: it is being deleted and no window shows it`); closeRecord(rec, { why: 'the conversation was deleted' }); }
       const r = await e[name](...(Array.isArray(p.args) ? p.args : []));
       return r === undefined ? null : r;
     },
@@ -747,10 +771,16 @@ function createHost(deps) {
       if (op && rec.ops.has(op)) return rec.ops.get(op);
       /* A message an earlier host took: answered with the end of the turn that runs, if one does, not sent again. */
       if (op && rec.journal.hasOp(op)) return turnOver(rec.conv) ? { end: null } : new Promise((resolve) => rec.endWaiters.push((end) => resolve({ end: end || null })));
-      if (op) rec.journal.noteOp(op);
       const extra = p.extra && typeof p.extra === 'object' && Object.keys(p.extra).length ? p.extra : undefined;
       rec.lastActiveAt = now();
-      const r = Promise.resolve(extra ? rec.conv.send(String(p.text || ''), extra) : rec.conv.send(String(p.text || ''))).then((end) => ({ end: end || null }), () => ({ end: null }));
+      /* The message counts as this host's once the conversation took it, or may have (src/delivery-receipt.js), so
+         that a window sends it again to the next host when this one stopped before the conversation took it; such a
+         message is answered as `stopping`. */
+      const got = hand(rec, String(p.text || ''), extra);
+      got.done.then((x) => { if ((x.taken || x.unsure) && op) rec.journal.noteOp(op); });
+      const never = new Promise(() => {});
+      const r = Promise.race([got.end.then((end) => ({ end: end || null })),
+        got.done.then((x) => (!x.taken && !x.unsure && x.reason === STOPPING ? Promise.reject(new HostError('stopping', 'the conversation host is stopping')) : never))]);
       if (op) {
         rec.ops.set(op, r);
         while (rec.ops.size > OPS_KEPT) rec.ops.delete(rec.ops.keys().next().value);
@@ -863,7 +893,7 @@ function createHost(deps) {
       const args = Array.isArray(p.args) ? p.args : [];
       if (name === 'deleteSession') {
         const id = String(args[0] || '');
-        for (const rec of [...records.values()]) if (rec.id === id) closeRecord(rec, { abort: true });
+        for (const rec of [...records.values()]) if (rec.id === id) closeRecord(rec, { abort: true, why: 'the conversation was deleted' });
       }
       if (typeof b[name] !== 'function') throw new HostError('unsupported', `The agent backend has no ${name}().`);
       const r = await b[name](...args);
@@ -1036,7 +1066,8 @@ function createHost(deps) {
   function parts() {
     if (!moduleParts) {
       moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, recordOut,
-        send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log });
+        send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log,
+        hand: (key, text, extra) => { const rec = records.get(String(key || '')); return rec ? hand(rec, String(text || ''), extra && Object.keys(extra).length ? extra : undefined) : null; } });
     }
     return moduleParts;
   }
@@ -1205,7 +1236,7 @@ function createHost(deps) {
           try { await e.suspend(); suspended.add(x.id); } catch (err) { log(`${x.id} could not leave its programs running: ${(err && err.message) || err}`); }
         }
       }
-      for (const rec of [...records.values()]) closeRecord(rec, { abort: true, keep: suspended.has(rec.engine) });
+      for (const rec of [...records.values()]) closeRecord(rec, { abort: true, keep: suspended.has(rec.engine), why: STOPPING });
       try { if (backendSub) backendSub.dispose(); } catch (_) { /* gone */ }
       if (backend && suspended.size) {
         for (const x of backend.engines()) {
