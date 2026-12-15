@@ -258,7 +258,9 @@ function create(api) {
   let scanTimer = null;
   const scanAgain = () => {
     if (scanTimer || stopped || Date.now() - listedAt > LIST_IDLE_MS) return;
-    scanTimer = setTimeout(async () => {
+    /* A background read (quietly): it keeps no app-server running and starts none. */
+    const run = typeof api.quietly === 'function' ? api.quietly : (fn) => fn();
+    scanTimer = setTimeout(() => run(async () => {
       scanTimer = null;
       const part = leftPart();
       if (part) await Promise.resolve().then(() => part.renewReading()).catch(() => {});
@@ -273,7 +275,7 @@ function create(api) {
         api.fireSessions({ sessionId: id });
       }
       scanAgain();
-    }, Number.isFinite(ctx.listScanMs) ? ctx.listScanMs : LIST_SCAN_MS);
+    }), Number.isFinite(ctx.listScanMs) ? ctx.listScanMs : LIST_SCAN_MS);
     if (scanTimer.unref) scanTimer.unref();
   };
 

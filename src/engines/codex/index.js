@@ -26,6 +26,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { AsyncLocalStorage } = require('async_hooks');
 const { startAppServer } = require('./app-server');
 const programCheck = require('./program-check');
 const { createConversation, MODE_SETTINGS } = require('./conversation');
@@ -98,6 +99,10 @@ const ROW_FIELDS_WAIT_MS = 1500;
    of the same folders asked for while one runs share it, and one that ended less than LIST_REUSE_MS ago is given again
    while the engine has said nothing changed since (onDidChangeSessions). */
 const LIST_REUSE_MS = 3000;
+/* A channel's app-server is stopped once no conversation of that channel is open and nothing but background reads
+   (listSessions with opts.background, the conversation host's own parts, and the engine's own scans) has used it for
+   this long: a conversation host no window is attached to then has no program left running for Codex, and can end. */
+const SERVER_IDLE_MS = 2 * 60 * 1000;
 const LISTINGS_KEPT = 20;
 
 /* The codex program that Codex's VS Code extension ships under bin/<platform>/ in `extensionPath`. */
@@ -244,8 +249,8 @@ function modelInfoOf(m) {
  * reader's time zone, which each message tells Codex (tellTimeZone is for the work plan plugin's own sentence,
  * plugin.js). For tests also spawn, proc (the /proc folder), hostPid (in place of this
  * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of
- * LEAVING_WAIT_MS), moveWaitMs (in place of MOVE_WAIT_MS), initTimeoutMs (how long an app-server has to answer
- * initialize: app-server.js), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
+ * LEAVING_WAIT_MS), moveWaitMs (in place of MOVE_WAIT_MS), serverIdleMs (in place of SERVER_IDLE_MS), initTimeoutMs (how long
+ * an app-server has to answer initialize: app-server.js), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
  * process.platform and process.arch, for finding the program; platform also for whether /proc is read for commands
  * left running, src/engines/codex/background.js).
  */
@@ -263,6 +268,28 @@ function createEngine(ctx = {}) {
   const servers = new Map();
   /* Set by dispose(): an engine closed starts no app-server again, which nothing would stop. */
   let disposed = false;
+  /* Background reads run in this context (quietly): server() then neither counts as a use nor starts an app-server. */
+  const quiet = new AsyncLocalStorage();
+  const quietly = (fn) => quiet.run(true, fn);
+  const serverIdleMs = Number.isFinite(ctx.serverIdleMs) ? ctx.serverIdleMs : SERVER_IDLE_MS;
+  let idleTimer = null;
+  /* Stops each app-server no open conversation runs on and nothing has used for serverIdleMs (SERVER_IDLE_MS). */
+  function stopIdle() {
+    const at = Date.now();
+    for (const [key, entry] of [...servers]) {
+      if (!entry.handle || entry.handle.exited || at - entry.usedAt < serverIdleMs) continue;
+      if ([...open.values()].some((c) => c._channel === key)) continue;
+      servers.delete(key);
+      log(`stopped the app-server of channel ${key}: no conversation of it is open and nothing used it for ${Math.round(serverIdleMs / 1000)} s`);
+      Promise.resolve(entry.handle.stop()).catch(() => {});
+    }
+    if (!servers.size && idleTimer) { clearInterval(idleTimer); idleTimer = null; }
+  }
+  const watchIdle = () => {
+    if (idleTimer || serverIdleMs <= 0) return;
+    idleTimer = setInterval(stopIdle, Math.max(50, Math.min(30000, Math.round(serverIdleMs / 4))));
+    if (typeof idleTimer.unref === 'function') idleTimer.unref();
+  };
   const open = new Map();
   const sessionListeners = new Set();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
@@ -285,6 +312,12 @@ function createEngine(ctx = {}) {
   /* key -> { changes, running, rows, at, next }: the listing of those folders running or last ended (listShared). */
   const listings = new Map();
   const rowsCopy = (rows) => rows.map((r) => ({ ...r }));
+  /* The rows the last listing of the same folders gave, else the newest listing's, else none. */
+  const lastListed = (opts) => {
+    const k = listings.get(JSON.stringify(opts || {}));
+    const any = k && k.rows ? k : [...listings.values()].reverse().find((x) => x.rows);
+    return any && any.rows ? rowsCopy(any.rows) : [];
+  };
   async function listShared(opts, listNow) {
     const key = JSON.stringify(opts || {});
     const k = listings.get(key);
@@ -400,13 +433,19 @@ function createEngine(ctx = {}) {
     throw { code: -32601, message: `${method} is for a thread that is not open in this window` };
   }
 
-  /* The app-server of channel `name`, started when needed. */
+  /* The app-server of channel `name`, started when needed; quietly, one already running only. */
   function server(name) {
     const channel = pick(name);
     const key = channel.name;
-    if (servers.has(key)) return servers.get(key).ready;
+    const background = quiet.getStore() === true;
+    if (servers.has(key)) {
+      const kept = servers.get(key);
+      if (!background) kept.usedAt = Date.now();
+      return kept.ready;
+    }
     if (disposed) return Promise.reject(new EngineError('unsupported', 'The Codex engine has been closed'));
-    const entry = { channel, ready: null, handle: null };
+    if (background) return Promise.reject(new EngineError('unsupported', `No app-server of channel ${key} runs, and a background read starts none`));
+    const entry = { channel, ready: null, handle: null, usedAt: Date.now() };
     entry.ready = (async () => {
       const launch = launchOf(channel, { program: channel.program ? '' : await program(), args: ['app-server'], baseEnv });
       if (!launch) throw new EngineError('notFound', `Codex is not installed: no codex program on PATH or in Codex's VS Code extension. ${programCheck.INSTALL}`);
@@ -442,6 +481,7 @@ function createEngine(ctx = {}) {
     })();
     entry.ready.catch(() => { if (servers.get(key) === entry) servers.delete(key); });
     servers.set(key, entry);
+    watchIdle();
     return entry.ready;
   }
 
@@ -953,7 +993,18 @@ function createEngine(ctx = {}) {
     },
     /* The conversations of the window's folders opts.folders, read by the session list's part of the engine
        (src/engines/codex/session-list.js), each with the fields the other parts add and the channel it last ran on. */
-    listSessions(opts = {}) { return listShared(opts, listNow); },
+    /* opts.background: a listing for the conversation host's own parts, which starts no app-server (with none
+       running, the rows the last listing gave) and does not keep one running (SERVER_IDLE_MS). */
+    listSessions(opts = {}) {
+      const { background, ...o } = opts && typeof opts === 'object' ? opts : {};
+      const entry = servers.get(pick().name);
+      if (background !== true) {
+        if (entry) entry.usedAt = Date.now();
+        return listShared(o, listNow);
+      }
+      if (!entry) return Promise.resolve(lastListed(o));
+      return quietly(() => listShared(o, listNow));
+    },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
     /* With no folder, as when the window has none open, the conversation is one whose messages are refused, as Codex's
        panel refuses them ("Please open a folder or workspace to continue"), and no thread is started for it: Codex
@@ -1171,6 +1222,7 @@ function createEngine(ctx = {}) {
     },
     async dispose() {
       disposed = true;
+      if (idleTimer) { clearInterval(idleTimer); idleTimer = null; }
       each('dispose');
       for (const c of [...open.values()]) c.dispose();
       const all = [...servers.values()];
@@ -1178,7 +1230,7 @@ function createEngine(ctx = {}) {
       await Promise.all(all.map((e) => e.ready.then((h) => h.stop(), () => {})));
     },
   };
-  const api = { ctx, log, server, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork };
+  const api = { ctx, log, server, quietly, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork };
   features = FEATURES.map((m) => {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });
