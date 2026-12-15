@@ -203,8 +203,7 @@ class ChatEditorProvider {
       /* A Claude Code conversation without a title yet is "Claude Code" on its tab, as the Claude Code panel's is. */
       const untitled = !s.named && s.title === NO_TITLE;
       const titled = (codex && untitled) || sub ? { ...s, title: CODEX_NO_TITLE } : engine === 'claude' && untitled ? { ...s, title: CLAUDE_NO_TITLE } : s;
-      /* A Codex tab keeps its whole title, as Codex's own does (agenttower-source.js tabTitle). */
-      const named = codex ? titled : { ...titled, title: tabTitle(titled.title) };
+      const named = { ...titled, title: tabTitle(titled.title) };
       let label = named.title;
       try { if (this.deps.label) label = this.deps.label(named) || named.title; } catch (_) { label = named.title; }
       if (label && panel.title !== label) panel.title = label;
