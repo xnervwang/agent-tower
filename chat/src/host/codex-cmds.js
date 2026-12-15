@@ -299,15 +299,17 @@ function createCodexCmds(deps) {
    * sent `text` once it is open. From the home page also: `mode`, the approval mode, and `plan`, plan mode, set before the
    * message; `files`, absolute paths that go with it, which send it with no text. `source`, as Codex names what started a
    * conversation (implement_todo), is the conversation's threadSource and its first turn's turnTrigger. From the page of
-   * the sidebar's conversation that waited for this one's first message: `channel`, the channel picked there, and
+   * the sidebar's conversation that waited for this one's first message: `channel`, the channel picked there,
    * `extra`, what goes with the message as that page made it (images, files, mentions, the IDE's state), in place of
-   * `files`, `mentions` and `ide`.
+   * `files`, `mentions` and `ide`, and `name`, the name it was given there, which this one has from the start: its
+   * title from when it opens, and the name its first message gives it (the message's extra.threadName).
    */
   async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [], model = '', effort = '', goal = false, ide = null, mentions = [], source = '',
-    channel = '', extra: given = null } = {}) {
+    channel = '', extra: given = null, name = '' } = {}) {
     const asked = typeof model === 'string' && /^codex\/\S+$/.test(model) ? { model, ...(typeof effort === 'string' && effort ? { effort } : {}) } : {};
+    const calledAs = typeof name === 'string' ? name.trim() : '';
     const id = await deps.newConversationId({ engine, where: 'sidebar', ...(folder ? { folder } : {}), ...asked, ...(source ? { threadSource: source } : {}),
-      ...(typeof channel === 'string' && channel ? { channel } : {}) });
+      ...(typeof channel === 'string' && channel ? { channel } : {}), ...(calledAs ? { title: calledAs } : {}) });
     if (!id) return '';
     const words = String(text || '');
     const paths = (Array.isArray(files) ? files : []).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);
@@ -326,6 +328,7 @@ function createCodexCmds(deps) {
     const context = !made && ide === true ? ideText(folder) : '';
     if (context) extra.ideContext = context;
     if (source) extra.turnTrigger = source;
+    if (calledAs) extra.threadName = calledAs;
     const said = asGoal ? `/goal ${words.trim()}` : words;
     try { if (Object.keys(extra).length) deps.deliver(id, said, extra); else deps.deliver(id, said); } catch (e) { log(`codex commands: sending to ${id} failed: ${(e && e.message) || e}`); }
     if (asGoal) {

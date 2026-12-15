@@ -121,6 +121,24 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await engine.dispose(); }
   });
 
+  await section('a first message given a name the conversation had before its thread could keep one', async () => {
+    const engine = engineWith();
+    try {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      const evs = watch(conv);
+      await conv.send('Add a budget check to the report.', { threadName: '  Budget\n work  ' });
+      const first = (type) => evs.findIndex((e) => e.type === type && !e.synthetic);
+      eq([(evs.find((e) => e.type === 'title') || {}).title, first('title') >= 0 && first('title') < first('userMessage')], ['Budget work', true],
+        'the name, made one line, is the conversation\'s title before the message shows');
+      eq(sent('thread/name/set'), [{ threadId: conv.id, name: 'Budget work' }], 'and the name Codex is asked to keep, in place of the message\'s words');
+      eq([conv.title, ((sent('turn/start')[0] || {}).input || [])[0]], ['Budget work', { type: 'text', text: 'Add a budget check to the report.', text_elements: [] }],
+        'the message goes as it was typed');
+      await conv.send('And the totals?', { threadName: 'Other work' });
+      eq([sent('thread/name/set').length, evs.filter((e) => e.type === 'title').every((e) => e.title === 'Budget work')], [1, true], 'a later message names nothing, given a name or not');
+      conv.dispose();
+    } finally { await engine.dispose(); }
+  });
+
   await section('a conversation that had messages before, opened again', async () => {
     fs.writeFileSync(state, JSON.stringify({ [OLD]: { model: 'gpt-test', effort: 'medium', createdAt: 1797000000, queue: [], turns: [{ id: 'turn-1', model: 'gpt-test',
       items: [{ type: 'userMessage', id: 'u-turn-1', clientId: null, content: [{ type: 'text', text: TEXT, text_elements: [] }] },
