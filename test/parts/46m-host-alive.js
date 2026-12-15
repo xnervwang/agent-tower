@@ -156,6 +156,44 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.close();
   }
 
+  /* ── A supervisor's message to one whose agent goes on in the host with no window opens its tab here first ── */
+  {
+    const crypto = require('crypto');
+    const until = async (fn) => { for (let i = 0; i < 150 && !fn(); i++) await wait(20); };
+    let views = null;
+    const SUP = '01a20000-0000-7000-8000-0000aaaa0020';
+    const h = withHost(row('opencode', OC, 'stopped'), { 'agentTower.notifications.enabled': false },
+      { views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
+        viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 } });
+    const order = [];
+    h.b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
+      listConversations: async () => [{ sessionId: SUP, title: 'Codex supervisor', cwd: '/w', lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' }],
+      shows: (x) => x === SUP, canDeliver: () => false, deliverAnswer: async () => ({ outcome: 'notReceived' }), madeRequest: () => true });
+    h.b.api.registerSource({ protocol: 1, id: 'opencode', label: 'OpenCode', features: ['openHere', 'messages'], listConversations: async () => [],
+      openHere: async (x) => { order.push(['openHere', x]); return true; }, canDeliver: (x) => x === OC,
+      deliverAnswer: async (x, text) => { order.push(['deliver', x, text.split('\n').pop()]); return { outcome: 'submitted' }; }, madeRequest: () => false });
+    const listen = h.b.api.onDidChangeAllConversations(() => {});
+    await until(() => views && views._parts.supervisors().service() && views._parts.supervisors().service().sessions().filter((c) => c.sessionId === OC || c.sessionId === SUP).length === 2);
+    const sup = views._parts.supervisors();
+    const svc = sup.service();
+    const f = views._parts.focus;
+    f.sourceId = 'codex'; f.sessionId = SUP;
+    const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
+    const target = keys.keyOf('opencode', OC);
+    await sup.view().act({ type: 'tick', key: target, on: true });
+    const id = crypto.randomUUID();
+    fs.writeFileSync(path.join(svc.dir, 'relay', `${id}.v4.json`), JSON.stringify({ id, action: 'send', to: target, text: 'Run the tests.', at: Date.now(), seq: 1,
+      steward: `codex:${SUP}`, term: svc.state().leads[target].term, caller: `codex:${SUP}`, via: 'tool',
+      call: { tool: 'supervise_relay', text: 'Run the tests.', to: target, action: 'send', asked: false } }));
+    await svc.take();
+    await until(() => fs.existsSync(path.join(svc.dir, 'relay', `${id}.result.json`)));
+    const answer = JSON.parse(fs.readFileSync(path.join(svc.dir, 'relay', `${id}.result.json`), 'utf8'));
+    eq([answer.outcome, order.map((o) => o.slice(0, 2))], ['submitted', [['openHere', OC], ['deliver', OC]]],
+      "a supervisor's message, carried out in a window, to a conversation whose agent goes on in the host with no window opens its tab here first, then goes to it");
+    listen.dispose();
+    h.close();
+  }
+
   /* ── The chat pages' Claude Code and Codex sources open one this window never listed, as the host has it ── */
   {
     const { createEngineSource, AGENTS } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
