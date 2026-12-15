@@ -1160,8 +1160,9 @@ function createOpenCode(opts = {}) {
         const attachments = [];
         for (const img of Array.isArray(x.images) ? x.images : []) {
           if (!img || typeof img.data !== 'string' || !img.data) continue;
-          prompt.push({ type: 'image', mimeType: img.mediaType || img.mimeType || 'image/png', data: img.data });
-          attachments.push({ kind: 'image', name: typeof img.name === 'string' && img.name ? img.name : 'image' });
+          const mediaType = img.mediaType || img.mimeType || 'image/png';
+          prompt.push({ type: 'image', mimeType: mediaType, data: img.data });
+          attachments.push(mapper.imageAttachment(typeof img.name === 'string' && img.name ? img.name : 'image', mediaType, img.data));
         }
         const files = fileBlocks(x.files, promptCaps.embeddedContext === true);
         prompt.push(...files.prompt);

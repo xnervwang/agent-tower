@@ -224,10 +224,23 @@ function splitSelections(text) {
   return { text: t.slice(0, found[0].index), shown };
 }
 
+/* The base64 above which an image attachment goes without its data, as the Claude Code engine's does; the page then
+   draws a placeholder of the same size. */
+const IMAGE_DATA_MAX = 2 * 1024 * 1024;
+
+/* An image attachment as the chat page draws it: { kind, name, mediaType, data }, the data left out when it is missing
+   or too long. */
+function imageAttachment(name, mediaType, data) {
+  const a = { kind: 'image', name: String(name || 'image') };
+  if (typeof mediaType === 'string' && mediaType) a.mediaType = mediaType;
+  if (typeof data === 'string' && data && data.length <= IMAGE_DATA_MAX) a.data = data;
+  return a;
+}
+
 /* A user message's attachment as the chat page names it, from a replayed chunk. */
 function attachmentOf(content) {
   if (!content || typeof content !== 'object') return null;
-  if (content.type === 'image') return { kind: 'image', name: 'image' };
+  if (content.type === 'image') return imageAttachment('image', content.mimeType, content.data);
   if (content.type === 'resource_link' && typeof content.uri === 'string') {
     const p = pathOfUri(content.uri);
     return { kind: 'file', name: String(content.name || (p ? p.split(/[\\/]/).pop() : content.uri)), path: p };
@@ -614,5 +627,5 @@ function createMapper({ now = Date.now } = {}) {
 
 module.exports = {
   createMapper, permissionRequest, toolNameOf, modelsFromConfig, toProviderError, normalizeTitle, contentText, retryEvent, pathOfUri,
-  questionSchema, questionContent, settledQuestion, STOP, RETRY_META, QUESTION_DISMISSED: DISMISSED,
+  questionSchema, questionContent, settledQuestion, imageAttachment, STOP, RETRY_META, QUESTION_DISMISSED: DISMISSED,
 };
