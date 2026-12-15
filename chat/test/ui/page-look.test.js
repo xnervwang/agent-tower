@@ -162,3 +162,16 @@ test('a history button by the info button runs the host\'s /history, shown while
   assert.match(PAGE, /\|\| \(s && !s\.sessionId \? 'another Claude Code session' : ''\);/);
   assert.equal(P.senderWords('en', 'another Claude Code session', false).full, 'Message from another Claude Code session');
 });
+
+test('a new Codex conversation\'s empty page asks what to build in its folder, in Codex\'s words', () => {
+  const { codexWelcome } = require('../../src/ui/chat-panel');
+  const repo = new Set(['/w/expense-tracker/.git']);
+  const exists = (p) => repo.has(p);
+  assert.equal(codexWelcome('/w/expense-tracker', { exists }), 'What should we build in expense-tracker?', 'a git repository');
+  assert.equal(codexWelcome('/w/expense-tracker/src/app', { exists }), 'What should we build in app?', 'a folder inside one');
+  assert.equal(codexWelcome('/w/notes', { exists }), 'What should we work on in notes?', 'another folder');
+  assert.equal(codexWelcome('', { exists }), 'What should we build?', 'none');
+  const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
+  assert.match(PANEL, /<p>\$\{engine === 'codex' \? attr\(codexWelcome\(cwd\)\) : `Ask \$\{agent\} about this project, or tell it what to change\.`\}<\/p>/,
+    'the other agents keep their words');
+});
