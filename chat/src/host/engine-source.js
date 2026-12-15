@@ -261,12 +261,17 @@ function procsOf(v) {
   return out;
 }
 
-/* A row's leftRunning as counts, or null without any. */
+/* The kinds of work a row not open here can have left running: commands it detached, Codex's `codex exec` runs, and
+   Claude Code's `claude -p` workers and `claude --bg` sessions. */
+const LEFT_KINDS = Object.freeze(['detached', 'codexExec', 'workers', 'sessions']);
+const leftTotal = (left) => LEFT_KINDS.reduce((sum, k) => sum + left[k], 0);
+
+/* A row's leftRunning as counts, one for each of LEFT_KINDS, or null without any. */
 function leftOf(v) {
   if (!v || typeof v !== 'object') return null;
   const n = (x) => Math.max(0, Math.floor(Number(x) || 0));
-  const out = { detached: n(v.detached), codexExec: n(v.codexExec) };
-  return out.detached + out.codexExec > 0 ? out : null;
+  const out = Object.fromEntries(LEFT_KINDS.map((k) => [k, n(v[k])]));
+  return leftTotal(out) > 0 ? out : null;
 }
 
 /* `goal`, when given, is the goal the conversation open here knows, newer than the row's; `fork` puts Fork
@@ -330,7 +335,7 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     if (row.waitingFor && row.waitingFor.kind) {
       out.waitingFor = reasonOf(row.waitingFor) || { kind: 'permission' };
     }
-  } else if (left && left.detached + left.codexExec > 0) {
+  } else if (left && leftTotal(left) > 0) {
     /* No turn runs, but something it started still does: the list draws the green ring. */
     out.activity = 'background';
   } else {
