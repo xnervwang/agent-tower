@@ -109,3 +109,8 @@ test("a running call on a Claude Code or OpenCode page has no word, Run in backg
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tool-head \.tool-act\.tool-bg \{\n\s*order: 9;\n\s*padding: 0 4px;\n\s*font-size: 12px;\n\s*color: var\(--vscode-textLink-foreground\);\n\s*border: none;\n\}/);
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.tool\.tl\.state-running:not\(\.waiting, \.asking\)::before \{\n\s*background: #d97757;\n\s*box-shadow: 0 0 0 2\.5px rgb\(217 119 87 \/ 0\.35\);/);
 });
+
+test("a command's box on a Claude Code or OpenCode page parts the command from its output with a line, and your next message starts 37px under an open box", () => {
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tool\.cc-shell \.tool-row \+ \.tool-row \{\n\s*padding-top: 4px;\n\s*border-top: 1px solid var\(--at-box-border\);\n\}/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tool\.tl\.open \+ \.msg\.user \{\n\s*margin-top: 32px;\n\}/, 'with the row\'s own 5px');
+});
