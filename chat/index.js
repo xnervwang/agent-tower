@@ -1394,10 +1394,19 @@ function start(context, log, gate, channel, core) {
     /* As Claude Code's panel's /fork, a conversation with nothing in it yet, and one whose engine says a turn of it is
        still running (code 'busy'), are told so by a line in the conversation; other failures are errors. */
     if (nothingToFork(id)) { lineIn(id, NOTHING_TO_FORK); return null; }
+    /* Codex's panel says Branching chat… while the copy is made, and Failed to branch chat when that fails. */
+    const words = require('./src/host/fork-words').forkWords(backend.engineOf(id));
     let f;
-    try { f = await backend.forkSession(id); } catch (e) {
+    try {
+      const making = backend.forkSession(id);
+      if (words.during && typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
+        const quiet = Promise.resolve(making).catch(() => {});
+        Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: words.during }, () => quiet)).catch(() => {});
+      }
+      f = await making;
+    } catch (e) {
       if (e && e.code === 'busy') { lineIn(id, String(e.message || STILL_WORKING)); return null; }
-      fail('The conversation could not be forked', e);
+      fail(words.failed, e);
       return null;
     }
     copyMade(id, f);
