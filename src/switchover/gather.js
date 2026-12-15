@@ -812,6 +812,9 @@ function takeLock(c, run) {
 }
 
 const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z(-\d+)?$/;
+/* Where a backup's files/ folder `base` holds absolute path `abs`: under it as it is, a Windows drive without its colon
+   (C:\Users as C\Users), so that it is a path there as well. */
+const heldPath = (base, abs) => path.join(base, String(abs).replace(/^([A-Za-z]):/, '$1'));
 const stamps = (c) => namesIn(c.mig).filter((n) => STAMP.test(n));
 
 function newStampDir(c) {
@@ -833,7 +836,7 @@ function previousIndex(c, stampDir) {
   const dir = path.join(c.mig, older[older.length - 1]);
   const m = readJson(path.join(dir, 'manifest.json'));
   for (const r of (m && m.roots) || []) {
-    for (const e of r.entries || []) if (e.type === 'file') out.set(`${r.path}\0${e.rel}`, { ...e, file: join(path.join(dir, 'files', r.path), e.rel) });
+    for (const e of r.entries || []) if (e.type === 'file') out.set(`${r.path}\0${e.rel}`, { ...e, file: join(heldPath(path.join(dir, 'files'), r.path), e.rel) });
   }
   return out;
 }
@@ -844,7 +847,7 @@ function previousIndex(c, stampDir) {
  * with mode, times, size and sha256. Sockets and other special files are listed as skipped. Each copy is read back
  * and checked against its source's sha256. With c.live a file is read up to COPY_TRIES times while it changes and then
  * held as last read (listed in the root's `unsettled`), and one that goes meanwhile is left out (in `vanished`);
- * without it either stops the backup.
+ * without it either stops the backup. Each root's copy is at heldPath(files/, its path).
  */
 const COPY_TRIES = 3;
 function backup(c, run, roots) {
@@ -861,7 +864,7 @@ function backup(c, run, roots) {
     const first = st.isDirectory() ? 'dir' : st.isFile() ? 'file' : st.isSymbolicLink() ? 'link' : 'special';
     entry.kind = first;
     const items = [{ rel: '', type: first, st, target: first === 'link' ? readlinkOr(root) : undefined }, ...(first === 'dir' ? walk(root) : [])];
-    const into = path.join(filesDir, root);
+    const into = heldPath(filesDir, root);
     for (const it of items) {
       if (it.type === 'special') { entry.skipped.push(it.rel); continue; }
       const from = join(root, it.rel), to = join(into, it.rel);
@@ -869,7 +872,10 @@ function backup(c, run, roots) {
       if (it.type === 'dir') fs.mkdirSync(to, { recursive: true, mode: 0o700 });
       else if (it.type === 'link') {
         if (it.target === null) continue;
-        fs.mkdirSync(path.dirname(to), { recursive: true }); rec.target = it.target; fs.symlinkSync(it.target, to);
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        rec.target = it.target;
+        /* Where links cannot be made (Windows without the right), a live backup keeps the target in the manifest only. */
+        try { fs.symlinkSync(it.target, to); } catch (e) { if (!c.live) throw e; (entry.unlinked = entry.unlinked || []).push(it.rel); }
       } else {
         fs.mkdirSync(path.dirname(to), { recursive: true });
         let held = null;
@@ -992,7 +998,12 @@ function mergeFiles(run, target, sources, skip = () => false) {
     if (run.apply) {
       try {
         if (e.type === 'link') { fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.symlinkSync(e.target, dst); } else copyKeep(e.file, dst, e.st);
-      } catch (err) { if (!vanishedError(err) || lstatOr(e.file)) throw err; chosen.delete(rel); continue; }
+      } catch (err) {
+        const unlinkable = e.type === 'link' && run.c.live && err && err.code === 'EPERM';
+        if (!unlinkable && (!vanishedError(err) || lstatOr(e.file))) throw err;
+        chosen.delete(rel);
+        continue;
+      }
       run.written.add(dst);
     }
     copied.push(rel);
@@ -1716,7 +1727,7 @@ async function gatherAll(run, { shared = false } = {}) {
 module.exports = {
   TOWER_ID, OLD_ID, OLD_EXTENSIONS, PLUGIN, TOWER_DATA, CLAUDE_OLD, CODEX_OLD, RESCUE, CHOICES, PLUS_STORAGE, ORPHAN_MARK, SYNC_KEYS,
   Blocked, makeRun, discover, oldPlaces, gatherAll, doGather, gatherSteps, gatherPaths, lastGather, missingOf, goneClaudePlans,
-  backupRoots, backup, heldAsIs, putBack, takeLock, stamps, towerPlaces, storagePairs, rescues, isTempWrite, syncState, sshDefaults,
+  backupRoots, backup, heldAsIs, putBack, heldPath, takeLock, stamps, towerPlaces, storagePairs, rescues, isTempWrite, syncState, sshDefaults,
   homeForms, rewritePath, rewriteText, parseJsonc, plainOf, parseLoose, stringValues, applyEdits, removeMember, settingsObject,
   groupOf, moveInto, moveAside, walk, sha256, writeAtomic, aliveHere, readChoices, switchState, recordsIn, mergeTables, plural, listOf, relList,
   lstatOr, statOr, isDir, isFile, real, readJson, readText, namesIn, subdirs, join, msgOf,

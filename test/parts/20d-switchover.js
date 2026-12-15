@@ -163,6 +163,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([G.isTempWrite(`${SID(1)}.skills-seen.4321.tmp`), G.isTempWrite(`${SID(1)}.json.4321.3141592653.tmp`), G.isTempWrite('a.json.4321.ab12cd34.tmp'),
     G.isTempWrite(`x.json.migrate-4321-ab12cd34.tmp`), G.isTempWrite(`${SID(1)}.json`), G.isTempWrite('notes.tmp')], [true, true, true, true, false, false],
   'an atomic write\'s temporary file is one named <name>.<pid>[.<n>].tmp or the gather\'s own .migrate-<pid>-<hex>.tmp');
+  eq([G.heldPath(path.join('/b', 'files'), '/home/u/.agent-plus'), G.heldPath('files', 'C:\\Users\\u').includes(':')], [path.join('/b', 'files', 'home', 'u', '.agent-plus'), false],
+    'a backup holds a path under files/ as it is, and a Windows drive without its colon');
   eq(G.missingOf({ kind: 'files', target: tmp('empty-target'), items: [`${SID(1)}.skills-seen.4321.tmp`, `${SID(1)}.json`] }), [`${SID(1)}.json`],
     'a temporary file a record lists is never missing');
 
