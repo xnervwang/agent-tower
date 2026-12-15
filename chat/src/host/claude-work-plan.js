@@ -96,7 +96,12 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   let timer = null;
   let problem = null;
   const trusted = () => vscode.workspace.isTrusted !== false;
-  const program = () => (claude !== undefined ? claude : findProgram({ env }));
+  /* The program a channel naming none starts: first the one inside Claude Code's extension as this window runs it. */
+  const program = () => {
+    if (claude !== undefined) return claude;
+    const dir = claudeSettings.extensionPath(vscode);
+    return findProgram({ env, given: dir ? [dir] : [] });
+  };
   const isInstalled = installed || ((id) => {
     try { if (vscode.extensions && vscode.extensions.getExtension(id)) return true; } catch (_) { /* asked below */ }
     return plan.installedHere(id);
