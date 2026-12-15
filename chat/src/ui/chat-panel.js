@@ -732,10 +732,18 @@ class ChatPanel {
     this.previewDirs = { mdDir, hlDir, iconDir };
     /* The history list draws its rows with the session list's row (src/page/session-row.js), beside the chat pages. */
     this.rowsDir = vscode.Uri.joinPath(this.extensionUri, '..', 'src', 'page');
-    webview.options = {
-      enableScripts: true,
-      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), mdDir, iconDir, hlDir, this.rowsDir],
-    };
+    /* `adoptsPage` { text } on the panel: its webview already has the chat page of the conversation this one was started
+       in place of, for that one's first message `text` (src/host/chat-sidebar.js inPlaceOf), as the sidebar's Codex
+       conversation that waited has: the page is kept as it is, as a Claude Code conversation's page stays with its
+       first message, told the conversation it shows now ('adopt'), and loads nothing again. */
+    const adopt = this.panel && this.panel.adoptsPage && typeof this.panel.adoptsPage === 'object' ? this.panel.adoptsPage : null;
+    if (adopt) this.panel.adoptsPage = null;
+    if (!adopt) {
+      webview.options = {
+        enableScripts: true,
+        localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), mdDir, iconDir, hlDir, this.rowsDir],
+      };
+    }
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
     const log = typeof opts.log === 'function' ? opts.log : null;
     this.logLine = (line) => { try { if (log) log(line); } catch (_) { /* not logged */ } };
@@ -754,7 +762,15 @@ class ChatPanel {
     });
     /* When the page was last built, which chat/index.js retitleTab compares with the conversation's last message and reply. */
     this.builtAt = this.now();
-    webview.html = build();
+    if (!adopt) webview.html = build();
+    else {
+      /* The first message shows as it sends, as it did on the page, until the conversation gives it back. */
+      if (adopt.text.trim()) this.state = vm.reduce(this.state, { type: 'ui.sending', text: adopt.text });
+      const cwd = (this.conversation && this.conversation.cwd) || '';
+      let real = '';
+      try { real = cwd ? fs.realpathSync(cwd) : ''; } catch (_) { real = ''; }
+      Promise.resolve(webview.postMessage({ type: 'adopt', conversation: String(this.conversation.id || ''), cwd: [...new Set([cwd, real].filter(Boolean))].join('\n') })).catch(() => {});
+    }
 
     acquireDiffProvider(vscode);
     diffKeyVscode = vscode;

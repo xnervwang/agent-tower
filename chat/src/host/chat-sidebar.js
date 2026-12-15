@@ -22,7 +22,10 @@
  * (src/ui/chat-panel.js waitToStart), kept in the workspace state as well and shown again while it has had no message,
  * which its first message makes the conversation shown. A Codex one has no thread (its standsBy()): its first message
  * starts another conversation in its place, which open() then shows, and it is never the conversation shown
- * (`startsAnew`). Until then the view has no Close button, and it waits on an empty page while the conversation is made.
+ * (`startsAnew`). That one takes over the page the view has (inPlaceOf()), as a Claude Code one's first message leaves
+ * its page where it is: its page is not loaded again (src/ui/chat-panel.js adoptsPage). What was picked on such a page
+ * (noteStandbyPicks()) is kept with it, for the one made for the empty view after a reload. Until then the view has no
+ * Close button, and it waits on an empty page while the conversation is made.
  * Otherwise (OpenCode, Codex wanting a sign-in, none made) the view shows its home page, as Codex's sidebar does: Chats,
  * the three conversations of the history list (src/host/history-list.js) active last, which open in the view, and View
  * all (N), which opens that list; and a message box at the bottom whose message starts a conversation in the view, of
@@ -55,7 +58,8 @@ const NO_SECONDARY = 'agentTower.chat.noSecondarySidebar';
 /* True while the view holds a conversation, for its Close button. */
 const SHOWS = 'agentTower.chat.sidebarShows';
 const KEY = 'agentTower.chat.sidebarConversation';
-/* The new conversation made for the empty view (deps.standby), as its start() gave it: { id, key, at }. */
+/* The new conversation made for the empty view (deps.standby), as its start() gave it: { id, key, at, startsAnew?,
+   picks? }, `picks` what was picked on its page (noteStandbyPicks()). */
 const STANDBY_KEY = 'agentTower.chat.sidebarStandby';
 /* The empty page the view waits on while that conversation is made. */
 const WAITING = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';"></head><body></body></html>';
@@ -515,7 +519,8 @@ function viewPanel(vscode, view, show) {
  *                   names the choices a conversation New Conversation starts is made with, '' while the view shows its
  *                   home page instead; start(kept) resolves { id, key, at, startsAnew? } of the conversation to show,
  *                   `kept` the one it gave before or null, or null when the view shows its home page after all;
- *                   startsAnew true for one whose first message starts another conversation in its place
+ *                   startsAnew true for one whose first message starts another conversation in its place; `kept`
+ *                   has the picks noted for it since (noteStandbyPicks())
  *   log(line)       optional
  */
 function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, log = () => {} }) {
@@ -533,8 +538,12 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   /* Fired when the view is shown or hidden, or takes or lets go of a conversation. */
   const lookChanged = new vscode.EventEmitter();
 
-  /* Whether the view holds the conversation made for its empty view (standby) before its first message. */
+  /* Whether the view holds the conversation made for its empty view (standby) before its first message; `standAnew`
+     while that one's first message starts another in its place; `heir` { from, text } while one is being started for
+     the first message of conversation `from` (inPlaceOf()). */
   let standing = false;
+  let standAnew = false;
+  let heir = null;
   let standSub = null;
   /* That conversation as standby.start() gave it last, kept for the view's empty page while it has had no message. */
   let kept = memo && typeof memo.get === 'function' ? memo.get(STANDBY_KEY, null) : null;
@@ -714,17 +723,22 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     const p = holder;
     holder = null;
     standing = false;
+    standAnew = false;
     offStand();
     if (p) { try { p.dispose(); } catch (e) { log(`closing the sidebar's conversation: ${(e && e.message) || e}`); } }
     flag();
   }
   /* `asStandby`: the conversation made for the empty view (stand()), before its first message; `anew`: one whose first
-     message starts another conversation in its place (standby.start()'s `startsAnew`). */
-  function attach(id, asStandby = false, anew = false) {
+     message starts another conversation in its place (standby.start()'s `startsAnew`); `adopt` { text }: the page the
+     view has is that one's, which this conversation takes over as it is, its first message `text` shown on it as it
+     sends (src/ui/chat-panel.js adoptsPage). */
+  function attach(id, asStandby = false, anew = false, adopt = null) {
     offBlank();
     const p = viewPanel(vscode, view, (keep) => { showView(keep); });
+    if (adopt) p.adoptsPage = { text: String(adopt.text || '') };
     holder = p;
     standing = asStandby === true;
+    standAnew = standing && anew === true;
     /* Its page's program waits for the user meanwhile (src/ui/chat-panel.js waitToStart), and its first message makes
        it the conversation shown; or, `anew`, the conversation started for that message is opened in the view (open()),
        and this one is never kept as the one shown. */
@@ -736,7 +750,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     p.onDidDispose(() => {
       if (holder !== p) return;
       holder = null;
-      if (standing) { standing = false; offStand(); keepStandby(null); }
+      if (standing) { standing = false; standAnew = false; offStand(); keepStandby(null); }
       remember('');
       flag();
       blank();
@@ -800,11 +814,29 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       const tab = tabOf(id);
       if (tab && tab !== holder) { tab.reveal(tab.viewColumn); return true; }
       if (holder && shown === id) { await showView(); return true; }
+      /* The one started for the first message of the empty view's conversation that starts another (inPlaceOf()):
+         it takes over that one's page, which is not kept for the empty view any more. */
+      const heirOf = heir && holder && standAnew && shown === heir.from && view ? heir : null;
+      heir = null;
       drop();
+      if (heirOf) keepStandby(null);
       remember(id);
-      if (view) attach(id);
+      if (view) attach(id, false, false, heirOf);
       await showView();
       return true;
+    },
+    /* The next conversation open() shows is the one started for the first message `text` of conversation `from`, the
+       empty view's one whose first message starts another in its place: it takes over that one's page. null when none
+       is being started any more. */
+    inPlaceOf(from, { text = '' } = {}) {
+      heir = typeof from === 'string' && from ? { from, text: String(text || '') } : null;
+    },
+    /* What was picked on the page of conversation `id`, the empty view's one kept for it (standby.start()'s), kept with
+       it for the next start(kept), as after a reload: { model?, effort?, plan?, channel? }. */
+    noteStandbyPicks(id, picks) {
+      if (!kept || kept.id !== id || !picks || typeof picks !== 'object') return;
+      if (JSON.stringify(kept.picks || null) === JSON.stringify(picks)) return;
+      keepStandby({ ...kept, picks: { ...picks } });
     },
     /* Posts `msg` to Codex's home page while the view shows it, as IDE context turned on another chat page
        ({ type: 'homeIdeState', on }) or the chimes muted there ({ type: 'homeTools', info, sound }); false when it

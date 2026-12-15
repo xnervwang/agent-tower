@@ -11205,6 +11205,20 @@
       /* A turn's end brings its hooks' warnings; the next turn's first row takes them away. */
       if ((m.items || []).some((it) => it && (it.kind === 'figures' || it.kind === 'user'))) paintHookWarning();
       markLines();
+    } else if (m.type === 'adopt') {
+      /* The page now shows `conversation`, started for the first message of the one it was made for, which gave way to
+         it (src/ui/chat-panel.js adoptsPage): it names that one, and its parts say they are there as on loading, for
+         that one's parts to answer; the view comes whole with the 'reset' that answers 'ready'. The earlier one's
+         bookmarks are not this one's. */
+      if (typeof m.conversation === 'string' && m.conversation) document.body.dataset.conversation = m.conversation;
+      if (typeof m.cwd === 'string' && m.cwd) document.body.dataset.cwd = m.cwd;
+      marked = new Set();
+      for (const [part, type] of [[CT, 'cxTimelineReady'], [CX, 'codexReady'], [CC, 'codexCmdsReady'], [CL, 'claudeReady'], [window.ChatHistory, 'historyReady']]) {
+        if (part) api.postMessage({ type });
+      }
+      let zone = '';
+      try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { zone = ''; }
+      api.postMessage({ type: 'ready', tz: zone, bookmarks: [...marked] });
     } else if (m.type === 'earlier') {
       earlierAsk = { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
       paintEarlier();
