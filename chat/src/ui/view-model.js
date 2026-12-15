@@ -2115,6 +2115,20 @@ function reduce(s, ev, now) {
         ...(figures.callFacts ? { unwindowed: true } : {}) } };
     }
 
+    case 'toolOutput': {
+      /* What a call prints while it runs goes into its result as it comes, up to what a result shows; the call's
+         toolResult then gives the whole. A call the user stopped (aborted) still takes it: its process may go on. */
+      if (typeof ev.delta !== 'string' || !ev.delta || (s.turn && s.turn.hidden && s.turn.hidden[ev.id])) return s;
+      const itemId = (s.turn && s.turn.tools[ev.id]) || (lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id) || {}).id;
+      const call = itemId ? s.items[indexOf(itemId)] : null;
+      if (!call || (call.state !== 'running' && call.state !== 'aborted')) return s;
+      const before = call.streamed || 0;
+      const head = before > MAX_SHOWN ? call.result.slice(0, MAX_SHOWN) : call.result;
+      const streamed = before + ev.delta.length;
+      const shown = (head + ev.delta).slice(0, MAX_SHOWN);
+      return replace(s, itemId, { result: streamed > MAX_SHOWN ? `${shown}\n… (${streamed - MAX_SHOWN} more characters)` : shown, streamed });
+    }
+
     case 'toolResult': {
       if (s.turn && s.turn.hidden && s.turn.hidden[ev.id]) return s;
       const call = s.turn && s.turn.tools[ev.id] ? s.items[indexOf(s.turn.tools[ev.id])] : lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
