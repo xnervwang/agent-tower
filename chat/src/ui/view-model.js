@@ -885,7 +885,8 @@ function endTurn(s, ev, at) {
     /* The model the reply came from, as Claude Code Plus names it, where the agent says; else the one the turn started with. */
     model: shortModel(turn.replyModel || turn.modelId),
     modelId: turn.replyModel || turn.modelId,
-    effort: turn.effort || '',
+    /* The effort the reply ran at, where the engine says (Claude Code's turnEnd `effort`); else the one the turn started with. */
+    effort: (typeof ev.effort === 'string' && ev.effort.trim() ? oneLine(ev.effort.trim(), 40) : '') || turn.effort || '',
     reason: ev.reason || 'endTurn',
   };
   figures.text = figuresText(figures, s.engine);
@@ -1487,6 +1488,8 @@ function onOther(s, ev, at) {
      Claude Code's panel draws as a line across the log naming the model (`switchedTo`); a /model typed in a message
      stays its turn's line. */
   const run = ev.detail && typeof ev.detail === 'object' ? ev.detail : null;
+  /* The new problems the editor reported after Claude Code changed a file (its Editor problems line): how many. */
+  if (otherKind === 'ideDiagnostics' && run && Array.isArray(run.problems)) patch.problemCount = run.problems.length;
   if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
     patch.switchedTo = oneLine(run.args.trim(), 200);
   }

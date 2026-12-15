@@ -601,6 +601,8 @@
  *                    has none. `model`, where the agent gives it, is the model the call came from (Claude Code's with its
  *                    [1m] mark, named as turnStart's `modelId`). A Claude Code usage may also come outside any turn,
  *                    with the newest reply's context and the window learned after that reply, which gives it its share.
+ *                    Claude Code's `fast` is true when the reply was made in fast mode, and absent otherwise or when it
+ *                    is not known.
  *   toolCall         Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
@@ -628,6 +630,7 @@
  *                    long the turn took as Codex measured it, for the time a "Worked for" line says, when Codex gives it.
  *                    A turn that ran names itself (`turnId`); the turnEnd a refused send resolves with has '', and only
  *                    the first is a turn's end to the conversation host's supervisor notices (src/supervisors/turn-ends.js).
+ *                    Claude Code's turnEnd carries `effort`, the effort its reply ran at, when the program says it.
  *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
@@ -736,8 +739,8 @@
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
  *     compactAt?: number, compactSource?: 'limit' | 'window',
- *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string }, model?: string } |
- *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number } |
+ *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string }, model?: string, fast?: true } |
+ *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number, effort?: string } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |

@@ -4877,6 +4877,15 @@ button.ctx-compact {
   border-top: 0.5px solid var(--box-edge);
 }
 
+/* ---------- a Claude Code ReportFindings call's findings (the Code review card) ---------- */
+
+.md.code-review {
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+}
+.md.code-review > :first-child { margin-top: 0; }
+.md.code-review > :last-child { margin-bottom: 0; }
+
 /* ---------- a todowrite call's list ---------- */
 
 .todo-list {
@@ -5199,6 +5208,18 @@ body.outline-open .user-actions {
 .cwd-text {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* Claude Code's Editor problems line: its count opens the list. */
+.ide-problems .tool-head {
+  gap: 6px;
+}
+button.problems-found {
+  padding: 0 4px;
+  color: var(--vscode-textLink-foreground);
+  border-radius: 6px;
+}
+button.problems-found:hover {
+  background: var(--pill);
 }
 button.cwd-path {
   padding: 0 4px;

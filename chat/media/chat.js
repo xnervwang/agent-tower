@@ -1295,7 +1295,75 @@
   const WARNING_LEAD = /^(?:Couldn't \w+(?= ")|[^"\u201c\n]{1,64}?(?=[:;,.](?:\s|$)|[\uff1a\uff0c\u3002]| \u00b7| because |\s*$|\r?\n))/;
   const warningLead = (text) => (WARNING_LEAD.exec(String(text || '')) || [''])[0];
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, compactShown, warningLead };
+  /* A text's control and format characters made visible, as the Claude Code panel shows a finding's words: a new line
+     and a tab kept, Esc as ␛, the other C0 controls as their pictures, DEL as ␡, and the rest as \u{XX}; emoji with their
+     joiners and variation selectors left whole. */
+  const HIDDEN_CHARS = /(^\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}|\u{E0073}\u{E0063}\u{E0074}|\u{E0077}\u{E006C}\u{E0073})\u{E007F}$|\p{Extended_Pictographic}(?:\uFE0E|[\uFE0F\u{1F3FB}-\u{1F3FF}]?(?:\u200D(?=\p{Extended_Pictographic}))?)|^[#*0-9]\uFE0F(?=\u20E3$))|[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/gu;
+  function visibleChars(text) {
+    const t = String(text);
+    if (!/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/u.test(t)) return t;
+    const swap = (part) => part.replace(HIDDEN_CHARS, (m, kept) => {
+      if (kept !== undefined || m === '\n' || m === '\t') return m;
+      const c = m.codePointAt(0) || 0;
+      if (c === 27) return '\u241B';
+      if (c < 32) return String.fromCodePoint(9216 + c);
+      if (c === 127) return '\u2421';
+      return `\\u{${c.toString(16).toUpperCase()}}`;
+    });
+    if (typeof Intl === 'undefined' || typeof Intl.Segmenter !== 'function') return swap(t);
+    let out = '';
+    for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)) out += swap(segment);
+    return out;
+  }
+  /* A ReportFindings call's findings as the Claude Code panel's Code review card words them: the count, how many of
+     each severity, then each finding numbered, most severe first, with its place and its failure scenario; "Code
+     review found no issues." for none; undefined when a finding is not one the panel reads (a file and a summary that
+     are text, a line that is a number, text or none, a failure scenario that is text or none). */
+  const REVIEW_SEVERITIES = Object.freeze(['important', 'pre_existing', 'nit']);
+  const REVIEW_LABELS = Object.freeze({ important: '\u{1F534} Important', pre_existing: '\u{1F7E3} Pre-existing', nit: '\u{1F7E1} Nit' });
+  function reviewFindingsText(findings) {
+    if (!Array.isArray(findings)) return undefined;
+    const list = [];
+    for (const f of findings) {
+      if (!f || typeof f !== 'object' || Array.isArray(f) || typeof f.file !== 'string' || typeof f.summary !== 'string') return undefined;
+      if (f.line != null && typeof f.line !== 'number' && typeof f.line !== 'string') return undefined;
+      if (f.failure_scenario != null && typeof f.failure_scenario !== 'string') return undefined;
+      const sev = typeof f.severity === 'string' ? f.severity.trim().toLowerCase().replace(/[-\s]+/g, '_') : '';
+      list.push({ file: f.file, line: f.line, summary: f.summary, failure: f.failure_scenario, severity: REVIEW_SEVERITIES.includes(sev) ? sev : '' });
+    }
+    if (!list.length) return 'Code review found no issues.';
+    const groups = [...REVIEW_SEVERITIES, ''].map((s) => list.filter((f) => f.severity === s));
+    const sorted = groups.flat();
+    const items = sorted.map((f, i) => {
+      const at = f.line ? `${f.file}:${f.line}` : f.file;
+      const lead = `${i + 1}. `;
+      const scenario = f.failure ? `\n\nFailure scenario: ${f.failure}` : '';
+      return visibleChars(`${lead}${f.severity ? `${REVIEW_LABELS[f.severity]} ` : ''}\`${at}\`: ${f.summary}${scenario}`).replace(/\n(?=[^\n])/g, `\n${' '.repeat(lead.length)}`);
+    });
+    const counts = groups.filter((g) => g.length).map((g) => `${g.length} ${g[0].severity ? REVIEW_LABELS[g[0].severity] : 'with no severity'}`);
+    const after = sorted.length === 1 ? '' : sorted.some((f) => f.severity) ? ` (${counts.join(', ')})` : ', most severe first';
+    return `${sorted.length} ${sorted.length === 1 ? 'finding' : 'findings'}${after}:\n\n${items.join('\n\n')}`;
+  }
+  /* What the program answers a ReportFindings call of `n` findings with. */
+  const reviewResult = (n) => `${n || 'No'} ${n === 1 ? 'finding' : 'findings'} reported.`;
+  /* A Claude Code ReportFindings call's row: { head, text }, the head "Code review" and `text` its findings in words
+     (reviewFindingsText) when the call ended with the program's answer for them and none of them says how it was dealt
+     with (a report after fixes), else null; null for another call. */
+  function codeReview(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    if (it.name !== 'ReportFindings') return null;
+    const head = { name: 'Code review', summary: '' };
+    if (it.state !== 'done') return { head, text: null };
+    let input = null;
+    try { input = typeof it.input === 'string' ? JSON.parse(it.input) : it.input; } catch (_) { input = null; }
+    const findings = input && typeof input === 'object' && Array.isArray(input.findings) ? input.findings : null;
+    if (!findings || findings.some((f) => f && typeof f === 'object' && f.outcome !== undefined)) return { head, text: null };
+    if (String(it.result == null ? '' : it.result).trim() !== reviewResult(findings.length)) return { head, text: null };
+    const text = reviewFindingsText(findings);
+    return { head, text: text === undefined ? null : text };
+  }
+
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview };
 }));
 
 (function () {
@@ -2529,6 +2597,7 @@
     if (style === 'changes') { createChanges(entry); return; }
     if (style === 'forked') { createForked(entry); return; }
     if (style === 'cwd') { createCwd(entry); return; }
+    if (style === 'problems') { createProblems(entry); return; }
     /* The model the model box switched to between turns: the model's name between two wavy lines, as Claude Code's
        panel draws it. */
     if (style === 'switch') {
@@ -2604,6 +2673,7 @@
     if (entry.changes) { fillChanges(entry, item); return; }
     if (entry.forked) { fillForked(entry, item); return; }
     if (entry.cwd) { fillCwd(entry, item); return; }
+    if (entry.problems) { fillProblems(entry, item); return; }
     if (entry.line === 'switch') {
       const id = String(item.switchedTo || '');
       const known = models.list.find((x) => x && (x.id === id || String(x.id).endsWith(`/${id}`)));
@@ -2722,6 +2792,27 @@
       });
       return b;
     }));
+  }
+
+  /* The new problems the editor reported after Claude Code changed a file, as the Claude Code panel's Editor problems
+     line has them: Diagnostics, Editor problems, and "Found N new problems", which opens the list in the editor. */
+  function createProblems(entry) {
+    entry.problems = true;
+    entry.el = el('div', 'tool other tl other-bare ide-problems');
+    const { meta, time } = metaRow();
+    entry.time = time;
+    const head = el('div', 'tool-head');
+    entry.found = el('button', 'problems-found');
+    entry.found.type = 'button';
+    entry.found.addEventListener('click', () => { if (entry.item && entry.item.id) api.postMessage({ type: 'openProblems', itemId: entry.item.id }); });
+    head.append(el('span', 'tool-name', 'Diagnostics'), el('span', 'tool-summary', 'Editor problems'), entry.found);
+    entry.el.append(meta, head);
+  }
+  function fillProblems(entry, item) {
+    stampIn(entry.time, item);
+    const n = Number(item.problemCount) || 0;
+    put(entry.found, n ? `Found ${n} new problem${n === 1 ? '' : 's'}` : String(item.title || 'Found new problems'));
+    entry.found.title = 'Open the list in the editor';
   }
 
   /* The line a forked conversation starts with: Continued from chat and the other conversation's title, a link to it. */
@@ -3630,7 +3721,10 @@
         entry.endWords = el('span', null, 'Success');
         entry.endLine.append(icon('check'), entry.endWords);
         entry.endLine.hidden = true;
-        entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.inBox, entry.outBox, entry.endLine);
+        /* A Claude Code ReportFindings call's findings in words, in place of its input and result (P.codeReview). */
+        entry.reviewBox = el('div', 'md code-review');
+        entry.reviewBox.hidden = true;
+        entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.inBox, entry.outBox, entry.reviewBox, entry.endLine);
         /* An image the call made shows under its row whether or not the row is open, as a reply's image shows. */
         entry.madeBox = el('div', 'md tool-image');
         entry.madeBox.hidden = true;
@@ -4237,7 +4331,9 @@
         const viewed = O.viewedImage(AGENT, item.name, item.file);
         /* Claude Code's call of the editor's problems is drawn as Claude Code's panel draws it (O.diagnosticsView). */
         const problems = O.diagnosticsView(item);
-        const named = own || (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
+        /* A ReportFindings call is the Claude Code panel's Code review card (P.codeReview). */
+        const review = AGENT === 'Claude Code' ? P.codeReview(item) : null;
+        const named = own || (review && review.head) || (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
         entry.name.textContent = asking ? 'Question' : named ? named.name : item.name;
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
         const said = inFolder((named ? named.summary : item.summary) || '');
@@ -4294,7 +4390,12 @@
         /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
         /* One Codex read as reading or searching files is a line, as on Codex's own page. */
         if (!shut && P.isShell(item.name) && !named && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
-        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered);
+        /* The findings in words show at once, without the call's input and result. */
+        const reviewed = !!(review && review.text);
+        if (reviewed && entry.reviewText !== review.text) { entry.reviewText = review.text; renderMarkdown(entry.reviewBox, review.text); }
+        entry.reviewBox.hidden = !reviewed;
+        if (reviewed && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
+        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         if (entry.bgBtn) {
           entry.bgBtn.hidden = !(item.movable && item.state === 'running');
@@ -4304,7 +4405,7 @@
         /* On a Claude Code or OpenCode page a change that went through shows only its lines, as the Claude Code panel's
            new look draws an edit, without the sentence the call told the model. */
         entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error') || silent || (NEW_LOOK && !!change && item.state === 'done')
-          || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label) || (!!own && !!own.entered && item.state === 'done');
+          || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label) || (!!own && !!own.entered && item.state === 'done') || reviewed;
         entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
         entry.outBox.classList.toggle('no-output', ended.noOutput);
         const footer = O.commandFooter(AGENT, P.isShell(item.name), item.state, item.display);
@@ -6207,7 +6308,8 @@
     const named = e.kind === 'run' && !!e.title;
     const title = cutTo(named ? e.title : C.commandTitle(cmd), CMD_SHOWN) || '(command line not read)';
     const row = e.kind === 'command' ? rowOf(e) : '';
-    const notes = [cutTo(cmd, CMD_HOVER)];
+    /* A background command the engine names by its description (Claude Code's) has its command line on its hover. */
+    const notes = [cutTo(e.kind === 'command' && e.commandLine ? String(e.commandLine) : cmd, CMD_HOVER)];
     if (e.kind === 'run') notes.push(e.sessionId ? `Session ${e.sessionId}. Once the run is over, open it from the Conversations list.` : 'Its session is not known yet.');
     if (row) notes.push('Click to show it in the conversation.');
     /* A Claude Code conversation's background task is named by its kind, as the Claude Code panel names it. */

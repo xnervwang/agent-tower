@@ -91,6 +91,7 @@
   const otherStyle = (item) => (item && item.otherKind === 'turn/diff/updated' && Array.isArray(item.files) && item.files.length ? 'changes'
     : item && item.otherKind === 'localCommand' && item.switchedTo ? 'switch'
     : item && item.otherKind === 'forkedFrom' ? 'forked'
+      : item && item.otherKind === 'ideDiagnostics' ? 'problems'
       : item && item.otherKind === 'cwdMissing' ? 'cwd'
       : STYLES[String((item && item.otherKind) || '')] || 'row');
 

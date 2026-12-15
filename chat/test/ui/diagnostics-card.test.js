@@ -81,7 +81,7 @@ test('the view model keeps what the row needs from a Claude Code call and its re
 
 test('the page draws the row with it: the head, the label and the problems in the OUT box, each severity in its colour', () => {
   assert.match(PAGE, /const problems = O\.diagnosticsView\(item\);/);
-  assert.match(PAGE, /const named = own \|\| \(problems && problems\.head\) \|\| O\.callHead\(item\)/);
+  assert.match(PAGE, /const named = own \|\| \(review && review\.head\) \|\| \(problems && problems\.head\) \|\| O\.callHead\(item\)/);
   assert.match(PAGE, /const label = problems && problems\.label \? problems\.label :/);
   assert.match(PAGE, /if \(problems && problems\.rows\.length\) showProblems\(entry, problems\);\s+else showOutput\(entry, result\);/);
   assert.match(PAGE, /function showProblems\(entry, problems\) \{/);
@@ -90,7 +90,7 @@ test('the page draws the row with it: the head, the label and the problems in th
 
 test("the box is open from the start and has no IN, as on Claude Code's card; without problems the label is all", () => {
   assert.match(PAGE, /if \(problems && !entry\.shownOnce\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'open from the start');
-  assert.match(PAGE, /entry\.inBox\.hidden = prompt != null \? !prompt : !item\.input \|\| item\.input === '\{\}' \|\| !!change \|\| !!todos \|\| !!problems \|\| !!\(own && own\.entered\);/, 'no IN');
+  assert.match(PAGE, /entry\.inBox\.hidden = prompt != null \? !prompt : !item\.input \|\| item\.input === '\{\}' \|\| !!change \|\| !!todos \|\| !!problems \|\| !!\(own && own\.entered\) \|\| reviewed;/, 'no IN');
   assert.match(PAGE, /\|\| \(!!problems && item\.state === 'done' && !problems\.rows\.length && !!problems\.label\) \|\|/,
     '"No problems reported" at the end of the row, and no box of the JSON under it');
 });
