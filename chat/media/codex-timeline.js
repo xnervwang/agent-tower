@@ -3566,7 +3566,7 @@
         own(entry.moreBtn, () => { entry.cxPlanOpen = true; });
       }
       entry.cxOpen.hidden = !!(entry.item && entry.item.state === 'running');
-      for (const b of [entry.saveBtn, entry.copyBtn]) if (b) tip(b, b.getAttribute('title') || b.dataset.tip || '');
+      for (const b of [entry.saveBtn, entry.copyBtn]) if (b) liveTip(b);
       const open = !!entry.cxPlanOpen;
       entry.el.classList.add('cx-plan');
       entry.el.classList.toggle('cx-plan-shut', !open);
@@ -3579,6 +3579,20 @@
         tip(entry.foldBtn, w.tip);
       }
       if (entry.moreBtn) put(entry.moreBtn, 'Expand plan');
+    }
+    /* A plan's Download and Copy keep their words in their title, which chat.js changes as Codex's page changes them
+       (Copy, then Copied for two seconds after a click): the button's tip is the title it has now, taken each time it
+       changes, and a tip showing for it says the new words at once. */
+    function liveTip(b) {
+      tip(b, b.getAttribute('title') || b.dataset.tip || '');
+      if (b.cxTitleWatch || typeof MutationObserver !== 'function') return;
+      b.cxTitleWatch = new MutationObserver(() => {
+        const now = b.getAttribute('title');
+        if (now === null) return;
+        tip(b, now);
+        if (tipBox && !tipBox.hidden && tipBox.cxFor === b && now) showTip(b);
+      });
+      b.cxTitleWatch.observe(b, { attributes: true, attributeFilter: ['title'] });
     }
     /* Once its turn has ended, a proposed plan goes after the turn's reply, and after the turn's change card when that
        follows the reply, as Codex's page puts it. */
@@ -3773,6 +3787,7 @@
       const mono = node.dataset.tipMono === 'true';
       tipBox.classList.toggle('cx-tip-mono', mono);
       tipBox.textContent = node.dataset.tip;
+      tipBox.cxFor = node;
       tipBox.hidden = false;
       const at = node.getBoundingClientRect();
       const w = tipBox.offsetWidth;
@@ -4158,8 +4173,10 @@
       const shownInTail = tail.some((it) => it.id !== live && !unshown(it, live) && it.hidden !== true
         && (it.kind === 'tool' || (it.kind === 'other' && it.otherKind !== 'reasoning') || (it.kind === 'text' && it.phase !== 'commentary')));
       /* The conversation's first message, sent and waiting for its turn to start: the last row of the log, in no turn
-         yet, the conversation not running, nothing ended before it. */
-      const users = items.filter((it) => it.kind === 'user');
+         yet, the conversation not running, nothing ended before it. The row the page draws as it sends a new
+         conversation's first message (view-model ui.sending) is that message, from that moment: Codex's giving it back
+         keeps its row and its time. One the page could not send (ui.unsent) is hidden and is none. */
+      const users = items.filter((it) => it.kind === 'user' && it.hidden !== true);
       const lastItem = items[items.length - 1];
       const waiting = !working && (!h || h.status === 'idle') && users.length === 1 && !!lastItem && lastItem === users[0] && lastItem.turn == null
         && !items.some((it) => it.kind === 'figures') && !(typeof lastItem.at === 'number' && now() - lastItem.at >= WAIT_MAX_MS);

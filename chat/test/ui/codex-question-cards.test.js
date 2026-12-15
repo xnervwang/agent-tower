@@ -267,6 +267,42 @@ test("a proposed plan's Open says Open in new window, shows only once the plan i
   assert.deepEqual(posted.filter((m) => m.type === 'cxShowPlan'), [{ type: 'cxShowPlan', text: '# Plan' }]);
 });
 
+test("a proposed plan's Copy and Download hover the words their title has now: Copied after a click, Copy again after it, as Codex's page", () => {
+  const saved = global.MutationObserver;
+  let made = 0;
+  /* A stand-in that tells each change of an observed attribute at once, as the page's would by the next microtask. */
+  global.MutationObserver = class {
+    constructor(fn) { this.fn = fn; made += 1; }
+    observe(node, opts) {
+      const told = (k) => !opts.attributeFilter || opts.attributeFilter.includes(k);
+      const set = node.setAttribute.bind(node), rm = node.removeAttribute.bind(node);
+      node.setAttribute = (k, v) => { set(k, v); if (told(k)) this.fn([{ type: 'attributes', attributeName: k }]); };
+      node.removeAttribute = (k) => { rm(k); if (told(k)) this.fn([{ type: 'attributes', attributeName: k }]); };
+    }
+    disconnect() {}
+  };
+  try {
+    const entry = { plan: true, el: el('div', 'plan-card tl'), copyBtn: el('button', 'plan-act plan-copy'), foldBtn: el('button', 'plan-act plan-fold'), saveBtn: el('button', 'plan-act plan-save'),
+      moreBtn: el('button', 'plan-more'), body: el('div', 'md plan-md') };
+    entry.copyBtn.setAttribute('title', 'Copy');
+    entry.saveBtn.setAttribute('title', 'Download plan');
+    const top = el('div', 'plan-head');
+    top.append(entry.saveBtn, entry.copyBtn, entry.foldBtn);
+    entry.el.append(top, entry.body, entry.moreBtn);
+    entry.item = { id: 'pl1', kind: 'other', otherKind: 'plan', text: '# Plan', state: 'done' };
+    const pg = page([entry]);
+    pg.paintTimeline();
+    assert.deepEqual([entry.copyBtn.dataset.tip, entry.copyBtn.getAttribute('title'), entry.saveBtn.dataset.tip, entry.saveBtn.getAttribute('title')], ['Copy', null, 'Download plan', null],
+      'their words in the page\'s own tips, no native ones');
+    entry.copyBtn.setAttribute('title', 'Copied');
+    assert.deepEqual([entry.copyBtn.dataset.tip, entry.copyBtn.getAttribute('title')], ['Copied', null], 'Copied as soon as chat.js says so, the timeline not drawn again');
+    entry.copyBtn.setAttribute('title', 'Copy');
+    assert.deepEqual([entry.copyBtn.dataset.tip, entry.copyBtn.getAttribute('title')], ['Copy', null], 'and Copy once it says that again');
+    pg.paintTimeline();
+    assert.equal(made, 2, 'one watch for each button, however often it is drawn');
+  } finally { global.MutationObserver = saved; }
+});
+
 test("a proposed plan starts folded to 320px with Expand plan over a fade, its chevron folding and opening it, as Codex's page draws it", () => {
   const entry = { plan: true, el: el('div', 'plan-card tl'), copyBtn: el('button', 'plan-act plan-copy'), foldBtn: el('button', 'plan-act plan-fold'), saveBtn: el('button', 'plan-act plan-save'),
     moreBtn: el('button', 'plan-more'), body: el('div', 'md plan-md') };

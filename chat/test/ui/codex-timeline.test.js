@@ -1199,6 +1199,38 @@ test("a conversation's first message says Starting chat the moment it shows, unt
     'while it waits, it looks again once Starting chat would give way, in case the turn started with nothing drawn since');
 });
 
+test("a new conversation's first message drawn as it is sent says Starting chat from that moment, Codex giving it back keeping the time; one that did not go says nothing", () => {
+  let t = 1000;
+  let evs = [{ type: 'ui.sending', text: 'First.', at: 1000 }];
+  const state = () => vm.reduceAll(evs, codex(), t);
+  const f = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
+  const label = (log) => { const l = log.line(/\bcx-think-line\b/); return l ? findIn(l, /cx-line-label/).textContent : null; };
+  f.paint();
+  assert.deepEqual(state().items.filter((it) => it.kind === 'user').map((it) => [it.text, it.sending]), [['First.', true]], 'the page shows it as it sends it');
+  assert.equal(label(f), 'Starting chat', 'with it, before Codex gives it back');
+  t = 1100;
+  evs = [...evs, { type: 'userMessage', text: 'First.', at: 1100 }];
+  f.paint();
+  assert.deepEqual(state().items.filter((it) => it.kind === 'user').map((it) => [it.text, !!it.sending, it.at]), [['First.', false, 1000]], 'given back in its row, at its time');
+  assert.equal(label(f), 'Starting chat');
+  t = 1300;
+  evs = [...evs, { type: 'turnStart', turnId: 't1', at: 1150 }];
+  f.paint();
+  const again = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
+  again.paint();
+  assert.deepEqual([label(f), label(again)], ['Starting chat', 'Starting chat'], 'its turn started, 300 ms from the sending');
+  t = 1430;
+  f.paint();
+  again.paint();
+  assert.deepEqual([label(f), label(again)], ['Thinking', 'Thinking'], '425 ms from when it was sent, not from when Codex gave it back');
+  /* One the page could not send goes back to the box, its row hidden: nothing waits. */
+  t = 2000;
+  const unsent = [{ type: 'ui.sending', text: 'First.', at: 2000 }, { type: 'ui.unsent', text: 'First.', at: 2010 }];
+  const u = fakeLog(() => vm.reduceAll(unsent, codex(), t).items, { head: () => vm.head(vm.reduceAll(unsent, codex(), t)), now: () => t });
+  u.paint();
+  assert.equal(label(u), null, 'no Starting chat for a message that did not go');
+});
+
 test("a row of images looked at has Codex's page's icon, a photo over a tilted card, for one image and several alike, drawn by this page", () => {
   const start = { type: 'turnStart', turnId: 't', at: 1 };
   const view = (id, file, at) => [{ type: 'toolCall', id, name: 'read', input: { path: file }, at }, done(id, at + 1)];
