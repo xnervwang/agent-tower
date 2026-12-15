@@ -233,8 +233,8 @@ async function figuresPart({ eq, ok, bad, tmp }) {
   sub.emit({ type: 'options', options: [] });
   await tick();
   info = a.accountInfo(ID);
-  eq([info.rows[0].value, info.rows[0].tooltip], ['claude.ai', 'Reported by this conversation\'s Claude Code process (pid 4321, version 2.1.346): claude.ai. Plan: pro.'],
-    'figures: a claude.ai account, with its plan');
+  eq([info.rows, info.details.signIn], [[], { method: 'claudeAi', label: 'claude.ai', plan: 'pro' }],
+    'figures: a claude.ai account has no Sign-in row; the details have it, with its plan');
   eq(labels(info.conversation.rows), ['Total duration (API): 1m 1s', 'Total duration (wall): 2m 5s', 'Total code changes: 4 lines added, 0 lines removed'],
     'figures: a claude.ai subscription has no estimated cost');
 

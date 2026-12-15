@@ -10,12 +10,15 @@
  *   install       claude plugin install [--scope <scope>] --json -- <id>
  *   enable        claude plugin enable|disable [--scope <scope>] --json -- <id>
  *   uninstall     claude plugin uninstall --scope <scope> [--keep-data] -- <id>
+ *   update        claude plugin update [--scope <scope>] --json -- <id> (to its marketplace's latest version)
+ *   options       claude plugin configure --json -- <id>, and with --values-stdin the values to save on its input
  *   marketplaces  claude plugin marketplace add [--from-link] [--json] -- <source>,
  *                 claude plugin marketplace remove --json -- <name>, and
  *                 claude plugin marketplace update --json -- <name> (the Marketplaces tab's refresh)
  *
  * `scope` is user (the user settings), project (.claude/settings.json, which a team shares) or local
- * (.claude/settings.local.json, the user's own in that folder). With --json the program ends its output with one line
+ * (.claude/settings.local.json, the user's own in that folder); an update may also name managed, a plugin the
+ * organization's settings install. With --json the program ends its output with one line
  * of JSON, { command, plugin, outcome: 'ok' | 'failed', failureCode, installedScope, governingScope, dependencies,
  * reverseDependents, disableFirst, nonce }; CLAUDE_CODE_RESULT_NONCE, new for each run, tells that line from anything
  * a plugin's own command prints (a marketplace's command is named marketplace-add, marketplace-remove or
@@ -202,8 +205,11 @@ function wordsOf(verb, f, run, enabled) {
   if (market) { const w = marketWords(verb.slice('marketplace-'.length), f.failureCode); if (w) return w; }
   if (!run) return ["Claude Code couldn't be started.", 'Try again, or copy the error to see what happened.'];
   const doing = verb === 'install' ? 'installing this plugin' : verb === 'uninstall' ? 'uninstalling this plugin' : verb === 'marketplace-add' ? 'adding this marketplace'
-    : verb === 'marketplace-remove' ? 'removing this marketplace' : verb === 'marketplace-update' ? 'refreshing this marketplace' : `turning this plugin ${enabled ? 'on' : 'off'}`;
+    : verb === 'marketplace-remove' ? 'removing this marketplace' : verb === 'marketplace-update' ? 'refreshing this marketplace' : verb === 'update' ? 'updating this plugin'
+      : verb === 'configure' ? "reading this plugin's options" : verb === 'configure-save' ? "saving this plugin's options" : `turning this plugin ${enabled ? 'on' : 'off'}`;
   if (run.timedOut) return [`${doing.charAt(0).toUpperCase()}${doing.slice(1)} took too long.`, 'It was stopped. Try again, or copy the error to see what happened.'];
+  if (verb === 'configure') return ["This plugin's options couldn't be loaded.", 'Try again, or copy the error to see what happened.'];
+  if (verb === 'configure-save') return ["This plugin's options weren't saved.", 'Try again, or copy the error to see what happened.'];
   if (verb === 'uninstall') return ["This plugin wasn't uninstalled.", 'Try again, or copy the error to see what happened.'];
   if (verb === 'marketplace-add' && !fromLinkOf(run)) return [`Something went wrong while ${doing}.`, 'Check the source, then try again, or copy the error to see what happened.'];
   return [`Something went wrong while ${doing}.`, 'Try again, or copy the error to see what happened.'];
@@ -287,6 +293,75 @@ async function refreshMarketplace({ launch, run, cwd, name }) {
   return pluginCommand({ launch, run, cwd, verb: 'marketplace-update', id: checkId(name, 'Not a marketplace name.') });
 }
 
+/* The scopes an update may name, and the panel's names for the reasons the program gives for skipping one. */
+const UPDATE_SCOPES = Object.freeze([...SCOPES, 'managed']);
+const SKIPPED_BECAUSE = Object.freeze({ pinner_blocked: 'pinned', snapshot_file_refused: 'version_unreadable', engine_range: 'claude_code_version' });
+
+/*
+ * Updates plugin `id` to its marketplace's latest version, for `scope`, or where the program finds it when none is
+ * given. Resolves, as the panel reads the result line, to { needsRestart: true } when the plugin changed (or the
+ * program said nothing of it), else to { needsRestart: false, updateOutcome: 'up_to_date' | 'skipped', skippedBecause?:
+ * 'pinned' | 'version_unreadable' | 'claude_code_version', refreshFailed?, tagListingFailed? }: the marketplace or the
+ * plugin's released versions could not be checked.
+ */
+async function updatePlugin({ launch, run, cwd, id, scope }) {
+  const named = scope !== undefined && scope !== null && scope !== '';
+  if (named && !UPDATE_SCOPES.includes(scope)) throw refused('Unsupported plugin scope', 'invalid');
+  const r = await pluginCommand({ launch, run, cwd, verb: 'update', id: checkId(id), flags: named ? ['--scope', scope] : [], timeout: INSTALL_MS });
+  const outcome = r && typeof r.updateOutcome === 'string' ? r.updateOutcome : '';
+  if (outcome !== 'up_to_date' && outcome !== 'skipped') return { needsRestart: true, ...(outcome ? { updateOutcome: outcome } : {}) };
+  const because = outcome === 'skipped' ? SKIPPED_BECAUSE[r.skipReason] : undefined;
+  return { needsRestart: false, updateOutcome: outcome, ...(because ? { skippedBecause: because } : {}),
+    ...(r.refreshFailed === true ? { refreshFailed: true } : {}), ...(r.tagListingFailed === true ? { tagListingFailed: true } : {}) };
+}
+
+/*
+ * Runs `claude plugin configure --json [flags] -- <id>` with `stdin`; resolves to the JSON it prints, rejects with
+ * failureOf(verb). A save the program refuses says which option and why, { option, message }, in the error's `refused`.
+ */
+async function configureCommand({ launch, run = runCommand, cwd, id, flags = [], stdin, verb }) {
+  let r;
+  try {
+    const l = launch(['plugin', 'configure', '--json', ...flags, '--', id]);
+    if (!l) throw Object.assign(new Error('No Claude Code program was found.'), { code: 'ENOENT' });
+    r = await run(l.command, l.args, { cwd, env: l.env, timeout: NETWORK_MS, stdin });
+  } catch (e) { throw failureOf(verb, { spawnError: e, timeout: NETWORK_MS }); }
+  let data = null;
+  try { data = JSON.parse(text(r.stdout).trim()); } catch (_) { data = null; }
+  const ok = !!data && typeof data === 'object' && !Array.isArray(data);
+  if (r.code === 0 && !r.timedOut && !r.tooLarge && ok && !data.refused) return data;
+  /* What the program printed instead of its JSON says why, when its error output is empty. */
+  const e = failureOf(verb, { result: null, run: (text(r.stderr).trim() || ok) ? r : { ...r, stderr: r.stdout }, timeout: NETWORK_MS });
+  const why = ok && data.refused && typeof data.refused === 'object' && typeof data.refused.message === 'string' ? data.refused : null;
+  if (why) e.refused = { ...(typeof why.option === 'string' ? { option: why.option } : {}), message: said(why.message) };
+  throw e;
+}
+
+/* The options plugin `id` declares, their values and the ones left unset, as the program gives them. */
+async function pluginOptions({ launch, run, cwd, id }) {
+  return configureCommand({ launch, run, cwd, id: checkId(id), verb: 'configure' });
+}
+
+/* The most options, and the longest value, a save gives the program. */
+const OPTIONS_MAX = 200;
+const VALUE_MAX = 10000;
+/*
+ * Saves `values`, { option: value } with each value a string of one line, for plugin `id`; the options left out keep
+ * theirs. Resolves to { saved, needsRestart }: the options the program changed, which a program that runs takes once
+ * restarted.
+ */
+async function savePluginOptions({ launch, run, cwd, id, values }) {
+  const pid = checkId(id);
+  if (!values || typeof values !== 'object' || Array.isArray(values)) throw refused('Not a set of plugin options.', 'invalid');
+  const entries = Object.entries(values);
+  if (entries.length > OPTIONS_MAX || entries.some(([k, v]) => !k || k.length > 500 || typeof v !== 'string' || v.length > VALUE_MAX || /[\r\n]/.test(v))) {
+    throw refused('Each option takes one line of text.', 'invalid');
+  }
+  const r = await configureCommand({ launch, run, cwd, id: pid, flags: ['--values-stdin'], stdin: JSON.stringify(Object.fromEntries(entries)), verb: 'configure-save' });
+  const saved = strings(r && r.saved);
+  return { saved, needsRestart: saved.length > 0 };
+}
+
 /*
  * Has a running program load its plugins again: get_settings, so that it reads the settings files the command line
  * changed, then reload_plugins. `request(subtype, fields, { timeout })` is its control channel's. Resolves to
@@ -298,4 +373,4 @@ async function reloadProgram(request, { timeout = RELOAD_MS } = {}) {
   return { plugins: (r && Array.isArray(r.plugins) ? r.plugins : []).map((p) => text(p && (p.source || p.name))).filter(Boolean), errors: Number(r && r.error_count) || 0 };
 }
 
-module.exports = { installPlugin, setPluginEnabled, uninstallPlugin, addMarketplace, removeMarketplace, refreshMarketplace, reloadProgram, pluginCommand, runCommand, resultOf, failureOf, toggleWords, refused, said, SCOPES, WORK_PLAN, WORK_PLAN_MARKET, NONCE_VAR, RELOAD_MS };
+module.exports = { installPlugin, setPluginEnabled, uninstallPlugin, updatePlugin, pluginOptions, savePluginOptions, addMarketplace, removeMarketplace, refreshMarketplace, reloadProgram, pluginCommand, runCommand, resultOf, failureOf, toggleWords, refused, said, SCOPES, WORK_PLAN, WORK_PLAN_MARKET, NONCE_VAR, RELOAD_MS };

@@ -52,10 +52,15 @@
  * still has work of its own running in the background waits for that second notice, and a subagent started again after
  * it ended runs again (a `subagent` event, under its title) until it ends again.
  *
- * Detached commands and `claude -p` workers (left-running.js, Linux). Once the program has started (scheduled(), whose
+ * Detached commands and `claude -p` workers (left-running.js). Once the program has started (scheduled(), whose
  * list durableJobs() gives with the conversation's id and folder) the work follows what the conversation started that
- * runs outside Claude Code's processes: /proc is read soon after each Bash call and every RECHECK_MS while anything is
- * listed, and each becomes a `background` event (kind 'detached' or 'worker') and a PendingItem.
+ * runs outside Claude Code's processes: on Linux /proc is read soon after each Bash call and every RECHECK_MS while
+ * anything is listed; elsewhere the workers whose session ids the conversation's Bash commands gave (workerIdsIn())
+ * are looked for in the session records. Each becomes a `background` event (kind 'detached' or 'worker') and a
+ * PendingItem.
+ *
+ * A background command's or monitor's `background` event has the name of the call that started it in full
+ * (wholeName()) and its `command`.
  *
  * The `claude --bg` sessions a conversation started in an earlier process are found again in its transcript as it
  * starts: a Bash call whose command ran `--bg` and whose result has the program's launch line or hints.
@@ -85,6 +90,7 @@ const MAX_SUMMARY = 4000;
 const MAX_OUTPUT_BYTES = 1 << 20;
 const TAIL_BYTES = 256 * 1024;
 const AGENT_TYPES = /agent/;
+/* The job states after which a `claude --bg` session's work is over, though its process may stay. */
 const ENDED_STATES = new Set(['done', 'failed', 'stopped']);
 const AUTONOMOUS = /^<<autonomous-loop(?:-dynamic)?>>$/;
 /* What is kept of a tool call's input, and how many calls and ended tasks are kept. */
@@ -98,6 +104,47 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const str = (v) => (typeof v === 'string' ? v : '');
 const firstLine = (s) => String(s || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
 const clip = (s, n = MAX_LABEL) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+
+/*
+ * The name of a background command or monitor in full. The program names such a task by the start of the description
+ * its call was given, ending in "...", while the call has the whole description and the command. The call's
+ * description, else its command, replaces a name that is the start of it; a name that is not, or that is all of it, is
+ * kept (''). As Claude Code Plus names these tasks in its agent map.
+ */
+const ELLIPSIS = /\s*(?:\.\.\.|…)$/;
+function wholeName(shown, input) {
+  if (!input || typeof input !== 'object') return '';
+  const cut = flat(shown), stem = cut.replace(ELLIPSIS, '');
+  for (const pick of [input.description, input.command]) {
+    if (typeof pick !== 'string' || !pick.trim()) continue;
+    const whole = flat(pick);
+    if (whole === cut) return '';
+    if (!cut || (stem && whole.length > stem.length && whole.startsWith(stem))) return whole;
+  }
+  return '';
+}
+
+/*
+ * The session ids of the `claude -p` workers a Bash command started: the id after --resume or --session-id in the
+ * command, and the session_id of the stream-json lines it printed. A command that runs `--bg` starts a session, not a
+ * worker. The conversation's detached work on Linux finds its workers in /proc without these (left-running.js); on
+ * the other systems they are how a worker is found at all.
+ */
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const WORKER_CMD = /\bclaude\b[^\n|;&]*?\s(?:-p|--print)(?=[\s"']|$)/;
+const WORKER_IDS = new RegExp(`(?:--resume|--session-id)[ =]+["']?(${UUID})`, 'gi');
+const INIT_ID = new RegExp(`"session_id"\\s*:\\s*"(${UUID})"`, 'gi');
+const MAX_WORKER_IDS = 50;
+const isWorkerCommand = (command) => !/--bg\b/.test(String(command || '')) && WORKER_CMD.test(String(command || ''));
+function workerIdsIn(command, text = '') {
+  if (!isWorkerCommand(command)) return [];
+  const out = new Set();
+  for (const m of String(command).matchAll(WORKER_IDS)) out.add(m[1].toLowerCase());
+  for (const m of String(text || '').matchAll(INIT_ID)) { out.add(m[1].toLowerCase()); if (out.size >= MAX_WORKER_IDS) break; }
+  return [...out];
+}
+
 /* A report or a result keeps its lines. */
 const cut = (s, n = MAX_SUMMARY) => { const t = String(s || '').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const time = (v) => { const t = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : 0; };
@@ -507,11 +554,25 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   const taskOf = (id) => {
     let t = tasks.get(id);
     if (!t) {
-      t = { taskId: id, toolId: '', tool: '', output: '', type: '', title: '', parent: '', listed: false, background: false, started: false, ended: false, status: '',
-        held: null, order: ++order };
+      t = { taskId: id, toolId: '', tool: '', output: '', type: '', title: '', command: '', parent: '', listed: false, background: false, started: false, ended: false,
+        status: '', held: null, order: ++order };
       tasks.set(id, t);
     }
     return t;
+  };
+  /* A background command's or monitor's name and command from the call that started it (wholeName()). */
+  const fill = (t) => {
+    const call = t.toolId ? calls.get(t.toolId) : null;
+    if (!call || (call.name !== 'Bash' && call.name !== 'Monitor') || kindOf(t) === 'agent') return;
+    const whole = wholeName(t.title, call.input);
+    if (whole) t.title = clip(whole);
+    if (typeof call.input.command === 'string' && call.input.command.trim()) t.command = call.input.command;
+  };
+  /* The `background` event of task `t`, with its command when its call gave one. */
+  const taskEvent = (t, status) => {
+    const ev = { type: 'background', id: t.toolId || t.taskId, kind: kindOf(t), title: t.title, status, at: now(), taskId: t.taskId };
+    if (t.command) ev.command = t.command;
+    return ev;
   };
   const byTool = (toolId) => [...tasks.values()].find((t) => t.toolId === toolId) || null;
   /* Whether background subagent `t` still has a command of its own running in the background. */
@@ -530,7 +591,8 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     if (t.started || t.ended) return;
     t.started = true;
     if (kindOf(t) === 'agent') return;
-    out.push({ type: 'background', id: t.toolId || t.taskId, kind: kindOf(t), title: t.title, status: 'running', at: now(), taskId: t.taskId });
+    fill(t);
+    out.push(taskEvent(t, 'running'));
   };
   const end = (t, status, summary, out, { force = false } = {}) => {
     if (t.ended) return;
@@ -552,8 +614,9 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       out.push({ type: 'subagentEnd', toolId: t.toolId || t.taskId, title: t.title, status: outcome === 'completed' ? 'done' : outcome === 'failed' ? 'failed' : 'stopped', summary: cut(summary) });
       return;
     }
-    if (!was) { t.started = true; out.push({ type: 'background', id: t.toolId || t.taskId, kind: kindOf(t), title: t.title, status: 'running', at: now(), taskId: t.taskId }); }
-    const ev = { type: 'background', id: t.toolId || t.taskId, kind: kindOf(t), title: t.title, status: 'done', at: now(), taskId: t.taskId, outcome };
+    fill(t);
+    if (!was) { t.started = true; out.push(taskEvent(t, 'running')); }
+    const ev = { ...taskEvent(t, 'done'), outcome };
     const s = cut(summary);
     if (s && s !== t.title) ev.summary = s;
     const code = /\(exit code (-?\d+)\)/.exec(String(summary || ''));
@@ -598,6 +661,21 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     if (!jobs) return;
     for (const id of launchesIn(text, { known: jobs.known })) { const ev = jobs.add(id, { toolId }); if (ev) out.push(ev); }
   };
+  /* The workers a Bash command started, for the follower of the conversation's detached work where it goes by their
+     session ids (left-running.js createTracker named()). */
+  const wantsNames = () => !!left && typeof left.named === 'function' && left.needsNames === true;
+  const nameWorkers = (ids) => { if (ids.length && wantsNames()) left.named(ids); };
+  /* What a background command printed so far: a `claude --bg` launch's line, or a worker's session id, read until one
+     is found. */
+  const readTask = (t, out) => {
+    if (!t.worker) { launches(readOutput(t.output), t.toolId, out); return; }
+    if (t.workerNamed || !wantsNames()) return;
+    const call = calls.get(t.toolId);
+    const ids = workerIdsIn(call ? str(call.input.command) : '', readOutput(t.output));
+    if (ids.length) { t.workerNamed = true; nameWorkers(ids); }
+  };
+  /* The background work the last ended() stopped: [{ id, type, description, command }]. */
+  let lost = [];
   const readOutput = (file) => {
     try {
       const st = fs.statSync(file);
@@ -623,6 +701,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       const call = calls.get(String(id || ''));
       /* A command may have left something running outside the program, finished or not. */
       if (call && call.name === 'Bash' && left) left.kick();
+      if (call && call.name === 'Bash') nameWorkers(workerIdsIn(str(call.input.command), text));
       if (!call || isError) return out;
       const r = meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {};
       const input = call.input;
@@ -645,12 +724,17 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
            show a launch line too (an old output printed again, another conversation's launch echoed). */
         launches(text, String(id), out);
         if (typeof r.backgroundOutputPath === 'string') call.output = r.backgroundOutputPath;
+      } else if (call.name === 'Bash' && isWorkerCommand(str(input.command)) && typeof r.backgroundOutputPath === 'string' && wantsNames()) {
+        /* A worker started in the background prints its stream-json lines, with its session id, into its own file. */
+        call.output = r.backgroundOutputPath;
+        call.worker = true;
       }
       if (typeof r.backgroundTaskId === 'string' || typeof r.taskId === 'string') {
         const t = taskOf(r.backgroundTaskId || r.taskId);
         if (!t.toolId) t.toolId = String(id);
         t.tool = t.tool || call.name;
-        t.output = t.output || call.output;
+        if (!t.output && call.output) { t.output = call.output; t.worker = call.worker === true; }
+        fill(t);
       }
       return out;
     },
@@ -666,9 +750,10 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
         reopen(t, out);
         t.toolId = str(msg.tool_use_id) || t.toolId;
         const call = calls.get(t.toolId);
-        if (call) { t.tool = t.tool || call.name; t.output = t.output || call.output; }
+        if (call) { t.tool = t.tool || call.name; if (!t.output && call.output) { t.output = call.output; t.worker = call.worker === true; } }
         t.type = str(msg.task_type) || t.type;
         t.title = clip(msg.description) || t.title;
+        fill(t);
         if (msg.is_backgrounded === true) t.background = true;
         if (t.background || t.listed) start(t, out);
       } else if (s === 'task_updated' && typeof msg.task_id === 'string') {
@@ -680,7 +765,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
         const t = tasks.get(msg.task_id) || (msg.tool_use_id ? byTool(String(msg.tool_use_id)) : null);
         if (t) {
           if (!t.toolId && msg.tool_use_id) t.toolId = String(msg.tool_use_id);
-          if (t.output) launches(readOutput(t.output), t.toolId, out);
+          if (t.output) readTask(t, out);
           end(t, str(msg.status) || t.status, str(msg.summary), out);
         }
       } else if (s === 'background_tasks_changed' && Array.isArray(msg.tasks)) {
@@ -763,21 +848,36 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     },
 
     /* The process has exited: its tasks and its prompts other than durable ones are gone. What runs outside it, its
-       detached commands and workers, goes on. */
+       detached commands and workers, goes on. The background commands, monitors and subagents that were still running
+       are kept for stopped(). */
     ended() {
       const out = [];
       running = false;
-      for (const t of tasks.values()) if (!t.ended) end(t, 'stopped', '', out, { force: true });
+      const gone = [];
+      for (const t of [...tasks.values()].sort((a, b) => a.order - b.order)) {
+        if (t.ended) continue;
+        if (t.started || t.listed) {
+          const k = kindOf(t);
+          gone.push({ id: t.taskId, type: k === 'agent' ? 'subagent' : k === 'monitor' ? 'monitor' : 'command', description: t.title, command: t.command });
+        }
+        end(t, 'stopped', '', out, { force: true });
+      }
+      lost = gone;
       for (const [k, t] of timers) if (!t.durable) timers.delete(k);
       return out;
     },
+
+    /* The background commands, monitors and subagents that were still running when the process last exited, oldest
+       first: [{ id (the task's id), type ('command', 'monitor' or 'subagent'), description, command }]. They ended with
+       the process; another process that takes the conversation up does not have them (notices.js recordStopped()). */
+    stopped: () => lost.map((w) => ({ ...w })),
 
     /* The `claude --bg` sessions' changes, launches written to the output of a background command since, a subagent
        left waiting on its own command after that command ended without the subagent being started again, and the
        detached commands and workers that started or ended. */
     check() {
       const out = queued.splice(0);
-      for (const t of tasks.values()) if (!t.ended && t.output) launches(readOutput(t.output), t.toolId, out);
+      for (const t of tasks.values()) if (!t.ended && t.output) readTask(t, out);
       for (const t of tasks.values()) {
         if (!t.held || t.ended) continue;
         if (waitsOnOwn(t)) { t.held.freeAt = 0; continue; }
@@ -825,4 +925,5 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   };
 }
 
-module.exports = { createWork, createJobs, launchesIn, durableJobs, lockHeld, parseCron, nextCron, prevCron, costOf, EARLY_MS, STALE_MS, DEAD_AFTER_MS };
+module.exports = { createWork, createJobs, launchesIn, durableJobs, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, EARLY_MS, STALE_MS,
+  DEAD_AFTER_MS, ENDED_STATES };

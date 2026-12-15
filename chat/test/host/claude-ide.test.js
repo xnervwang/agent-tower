@@ -65,8 +65,8 @@ test('only the conversations this window shows are answered; another tool or a f
   assert.deepEqual(e.answers, [], 'a conversation another window shows is left to that window');
   await e.ask({ id: 'r2', sessionId: 'here', tool: 'getDiagnostics', input: { uri: '/w/a.json' } });
   assert.deepEqual(e.answers.map(([id, a]) => [id, a.diagnostics[0].diagnostics[0].message]), [['r2', 'Trailing comma']]);
-  await e.ask({ id: 'r3', sessionId: 'here', tool: 'executeCode', input: {} });
-  assert.deepEqual(e.answers[1], ['r3', { error: 'This window has no executeCode tool.' }]);
+  await e.ask({ id: 'r3', sessionId: 'here', tool: 'openDiff', input: {} });
+  assert.deepEqual(e.answers[1], ['r3', { error: 'This window has no openDiff tool.' }]);
   const broken = fakeVscode({ broken: true });
   const e2 = fakeEngine();
   const r2 = answerEditorRequests({ vscode: broken.vscode, engine: () => e2, shows: () => true });
