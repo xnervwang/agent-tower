@@ -30,6 +30,18 @@
 :root[data-place="tab"]:has(> body:not([data-agent="Codex"])) {
   --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
 }
+/* The boxes in the log that take the editor's background to stand out from the side bar's (a call's output, the
+   changes, a subagent, an answered form, a code block) would not stand out from it there: in a tab they take the faint
+   fill the Claude Code panel's boxes have on the editor's background, and keep their frames. */
+:root[data-place="tab"] {
+  --tab-well: rgb(255 255 255 / 0.043);
+}
+:root[data-place="tab"]:has(> body.vscode-light) {
+  --tab-well: rgb(0 0 0 / 0.031);
+}
+:root[data-place="tab"] body:not([data-agent="Codex"]):not(.vscode-high-contrast) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form, .md pre) {
+  background: var(--tab-well);
+}
 /* In a light theme grey text keeps descriptionForeground, which can be the text's own colour, as Claude Code draws a
    tool's arguments and a choice's description; the times, the effort, a thinking row and how a subagent ended are a
    step lighter. */

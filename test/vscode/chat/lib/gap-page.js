@@ -446,9 +446,9 @@ async function run(t) {
       const pre = document.querySelector('#log .md pre');
       return pre && document.body.classList.contains('vscode-light') ? { block: getComputedStyle(pre).backgroundColor, page: getComputedStyle(document.body).backgroundColor } : null;
     }), 10000);
-    check(!!blocks && blocks.block !== blocks.page, "in the light theme a code block is filled with the editor's white, as the call boxes are, not the page's grey", blocks);
+    check(!!blocks && blocks.block !== blocks.page, "in the light theme a code block's fill stands out from the page's: in a tab a faint grey on the editor's white, as the call boxes are", blocks);
     await picture('g01-code-light', { features: ['code highlighting'], part: EDITOR,
-      expect: 'The light theme. The code blocks of the first reply stand out from the light grey page on a white fill with a thin frame, and use the theme\'s colours: keywords dark blue, strings dark red, numbers dark green, comments green and italic, the names in function definitions purple, all readable.' });
+      expect: 'The light theme. The code blocks of the first reply stand out from the white page on a faint grey fill with a thin frame, and use the theme\'s colours: keywords dark blue, strings dark red, numbers dark green, comments green and italic, the names in function definitions purple, all readable.' });
     await toUser(2);
     await picture('g02-edit-light', { features: ['edit diff in the tool row'], part: EDITOR,
       expect: 'The light theme. The edit row is open and shows its change: removed lines on a pale red background with "-", added ones on a pale green background with "+", readable dark text; its row shows a green "+n" and a red "-n".' });
