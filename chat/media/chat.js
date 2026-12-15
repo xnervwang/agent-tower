@@ -5752,6 +5752,8 @@
       const ago = it.at && KIT && typeof KIT.age === 'function' ? KIT.age(it.at, hostNow()) : '';
       const meta = el('span', 'recent-meta', [it.agent, ago ? (ago === 'now' ? 'just now' : ago) : it.at ? stamp(it.at) : ''].filter(Boolean).join(' · '));
       if (it.at) meta.title = stamp(it.at);
+      /* One that waits for you says so, as the Claude Code panel's list does. */
+      if (it.waiting === true) meta.append(' · ', el('b', 'recent-needs', 'Needs input'));
       b.append(el('span', 'recent-title', String(it.title || '(untitled)')), meta);
       b.addEventListener('click', () => api.postMessage({ type: 'openRecent', id: String(it.id || '') }));
       box.append(b);
@@ -9105,6 +9107,20 @@
       input.focus();
     } else if (m.type === 'recent') {
       paintRecent(Array.isArray(m.items) ? m.items : []);
+    } else if (m.type === 'worktree') {
+      const bar = $('worktreeBar');
+      if (bar) {
+        bar.replaceChildren();
+        bar.hidden = typeof m.name !== 'string' || !m.name;
+        if (!bar.hidden) {
+          const open = el('button', 'worktree-open', 'Open');
+          open.type = 'button';
+          open.title = `Open ${m.name} in a new window`;
+          open.setAttribute('aria-label', 'Open worktree');
+          open.addEventListener('click', () => api.postMessage({ type: 'openWorktree' }));
+          bar.append(icon('repo-forked'), el('span', 'worktree-words', 'In worktree'), el('span', 'worktree-name', m.name), open);
+        }
+      }
     } else if (m.type === 'attachPicked') {
       for (const img of Array.isArray(m.images) ? m.images.slice(0, MAX_IMAGES) : []) addPickedImage(img);
     } else if (m.type === 'reviewBranches') {

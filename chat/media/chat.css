@@ -866,7 +866,12 @@ body.vscode-high-contrast .md pre {
   border-left: 3px solid var(--vscode-textBlockQuote-border);
   background: var(--vscode-textBlockQuote-background);
 }
+/* A table wider than the reply scrolls by itself, as on Claude Code's panel, rather than widening the whole log. */
 .md table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
   margin: 0 0 8px;
 }
@@ -5414,6 +5419,41 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   gap: 6px;
   margin-top: 6px;
   color: var(--muted);
+}
+
+/* The bar of a conversation in another working tree of the window folder's repository (chat.js 'worktree'). */
+#worktreeBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  font-size: var(--small);
+  color: var(--muted);
+}
+#worktreeBar[hidden] {
+  display: none;
+}
+#worktreeBar .worktree-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-foreground);
+  font-weight: 600;
+}
+#worktreeBar .worktree-open {
+  margin-left: auto;
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+#recent .recent-needs {
+  color: var(--vscode-foreground);
 }
 
 /* The empty page's latest conversations. #welcome lets the pointer through; this list takes clicks. */

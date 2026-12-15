@@ -24,6 +24,8 @@
  *   selection  the editor's selection, to send with a message
  *   planBar    Agent Tower's summary of the conversation's work plan (src/host/plan-bar.js), drawn above the input box
  *              by Agent Tower's fragment (media/plan-bar.js); a null summary hides the bar
+ *   worktreeOf (cwd) => { name, dir } | null (or a Promise of it): the other working tree of the window folder's
+ *              repository the conversation's folder `cwd` is in, which the page names in a bar at its top
  *   pageCommands  () => [{ name, description, icon, aliases? }]: slash commands the host runs for this tab, listed in the page's
  *              slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name } to
  *              runPageCommand(name). One with `args: true` takes the words typed after it, sent as 'pageCommand'
@@ -577,6 +579,7 @@ class ChatPanel {
     /* modelsChanged(): the agent's model list changed (its modelsChanged event), for the other tabs to list it again. */
     this.modelsChanged = typeof opts.modelsChanged === 'function' ? opts.modelsChanged : null;
     this.pageCommands = typeof opts.pageCommands === 'function' ? opts.pageCommands : null;
+    this.worktreeOf = typeof opts.worktreeOf === 'function' ? opts.worktreeOf : null;
     this.runPageCommand = typeof opts.runPageCommand === 'function' ? opts.runPageCommand : null;
     this.addFiles = typeof opts.addFiles === 'function' ? opts.addFiles : null;
     this.selection = opts.selection || null;
@@ -779,6 +782,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
+<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>Ask ${agent} about this project, or tell it what to change.</p><div id="recent" hidden></div><div id="learn" hidden></div></div>
@@ -2017,6 +2021,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.sendReset();
         for (const requestId of this.planNotes.keys()) this.postPlanNotes(requestId);
         this.postRecent();
+        this.postWorktree();
         this.postReadOnly();
         this.postParent();
         this.readClaudeQueue();
@@ -2266,6 +2271,9 @@ ${hl}<script src="${media('kit.js')}"></script>
           (err) => this.post({ type: 'files', seq, query, items: [], error: (err && err.message) || String(err) }));
         break;
       }
+      case 'openWorktree':
+        if (this.worktree) Promise.resolve(this.vscode.commands.executeCommand('vscode.openFolder', this.vscode.Uri.file(this.worktree.dir), { forceNewWindow: true })).catch((err) => this.showError(err));
+        break;
       case 'attachPick':
         this.pickAttachments().catch((err) => this.showError(err));
         break;
@@ -2655,6 +2663,17 @@ ${hl}<script src="${media('kit.js')}"></script>
     /* Focus from a webview leaves its editor group the active one, and VS Code draws editor actions only in the
        active group: the diff's group is made the active one. */
     if (focus) await focusGroupOf(this.vscode, right);
+  }
+
+  /* The bar a conversation in another working tree of the window folder's repository has at the top of its page, as
+     Claude Code's panel's: its name, and Open, which opens it in a new window (worktreeOf gives { name, dir } or null). */
+  postWorktree() {
+    if (!this.worktreeOf) return;
+    Promise.resolve().then(() => this.worktreeOf(this.conversation && this.conversation.cwd)).then((w) => {
+      if (this.disposed) return;
+      this.worktree = w && typeof w.name === 'string' && typeof w.dir === 'string' && path.isAbsolute(w.dir) ? { name: w.name, dir: w.dir } : null;
+      this.post({ type: 'worktree', ...(this.worktree ? { name: this.worktree.name } : {}) });
+    }, () => {});
   }
 
   postRecent() {

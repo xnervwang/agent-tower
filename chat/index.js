@@ -831,6 +831,7 @@ function start(context, log, gate, channel, core) {
       trustGate: conv.engine === 'claude' ? folderTrust : null,
       commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
       recent: () => recentConversations(conv.id),
+      worktreeOf: (cwd) => worktreeOf(cwd),
       openRecent: (id) => openSession(id),
       /* The agent's model list changed under this tab: its other tabs list the models again too. */
       modelsChanged: () => {
@@ -1794,9 +1795,31 @@ function start(context, log, gate, channel, core) {
     const rows = await backend.listSessions();
     return rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
       .sort((a, b) => (b.lastActiveAt || 0) - (a.lastActiveAt || 0))
-      .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: AGENTS[r.engine] || AGENTS.opencode, at: r.lastActiveAt || 0 }));
+      .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: AGENTS[r.engine] || AGENTS.opencode, at: r.lastActiveAt || 0,
+        ...(r.status === 'waiting' ? { waiting: true } : {}) }));
   }
-  const recentConversations = (except) => folderConversations().then((l) => l.filter((r) => r.id !== except).slice(0, 5)).catch(() => []);
+  /* The recent conversations of the empty page, each marked while it waits for the user, as Claude Code's panel marks it
+     Needs input: a question or permission in this window, or one the engine lists as waiting. */
+  const recentConversations = (except) => folderConversations().then((l) => {
+    const here = new Map(manager.list().map((s) => [s.sessionId, s]));
+    return l.filter((r) => r.id !== except).slice(0, 5).map((r) => {
+      const s = here.get(r.id);
+      return (s ? asking(s) : r.waiting) ? { ...r, waiting: true } : { ...r, waiting: undefined };
+    });
+  }).catch(() => []);
+  /* The linked working tree of the window folder's repository that holds `cwd`, { name, dir }, or null for a folder of
+     the window's own tree. */
+  const worktreeGit = createGitInfo();
+  async function worktreeOf(cwd) {
+    const home = folder();
+    if (!cwd || !home) return null;
+    const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
+    const at = real(cwd);
+    const own = real(home);
+    if (at === own || at.startsWith(own + path.sep)) return null;
+    const trees = await worktreeGit.worktreesOf(home);
+    return trees.find((t) => at === t.dir || at.startsWith(t.dir + path.sep)) || null;
+  }
 
   /* The Command Palette's Open Conversation; with `where` 'sidebar', the conversation picked opens in the sidebar. */
   async function pickConversation(where = 'tab') {
