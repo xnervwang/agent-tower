@@ -122,6 +122,7 @@ test('the line of reconnects is drawn as each reconnect comes, with the signal b
   assert.equal(findIn(lines()[0], /\bcx-reconnect-words\b/).textContent, 'Reconnecting 1/5');
   assert.ok(findIn(lines()[0], /\bcx-signal\b/), 'the signal before its words');
   assert.equal(u.el.nextElementSibling, lines()[0], 'after your message');
+  assert.equal(allIn(log, /\bcx-think-line\b/).filter((x) => !x.hidden).length, 0, 'no Thinking line under it');
   head = { status: 'working', retry: { attempt: 2, maxAttempts: 5, message: 'Reconnecting... 2/5', at: 3000 } };
   p.tick();
   assert.equal(lines().length, 1);

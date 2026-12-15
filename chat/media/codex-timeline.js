@@ -4416,11 +4416,14 @@
       const lastTurn = ([...items].reverse().find((it) => it.turn != null) || {}).turn;
       const idle = !h || h.status === 'idle';
       for (const e of entries) if (busyNotice(e.item) || e.cxRetry) paintRetry(e, busyNotice(e.item) && idle && e.item.turn === lastTurn && !items.slice(items.indexOf(e.item) + 1).some((it) => it.kind === 'user'));
-      paintThink(entries, { thinking, liveTitle, first, firstAt, firstId: first && users[0] ? users[0].id : null, waiting });
+      /* While Codex reconnects, its line is what the running turn shows, as on Codex's page: no Thinking line under it. */
+      const reconnecting = working && !!(h && h.retry) && reconnects.some((x) => x.turn === retryTurn && x.row.el.parentNode);
+      const thinkNow = thinking && !reconnecting;
+      paintThink(entries, { thinking: thinkNow, liveTitle, first, firstAt, firstId: first && users[0] ? users[0].id : null, waiting });
       /* The summary of reasoning the live line says is not drawn as a row as well. */
-      const kept = (liveGroup || thinking) ? '' : live;
+      const kept = (liveGroup || thinkNow) ? '' : live;
       lastHead = liveGroup ? { key: liveGroup.key, text: (groupRows.get(liveGroup.key) || {}).shown || '' }
-        : thinking && thinkLine && !thinkLine.el.hidden ? { key: 'think', text: thinkLine.shown || '' } : null;
+        : thinkNow && thinkLine && !thinkLine.el.hidden ? { key: 'think', text: thinkLine.shown || '' } : null;
       const stopped = stoppedNow;
       for (const e of entries) {
         const id = e.item.id;
