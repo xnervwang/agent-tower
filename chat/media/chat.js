@@ -7050,9 +7050,10 @@
       const mark = el('span', 'peer-mark', P.speakerInitial(title));
       mark.setAttribute('aria-hidden', 'true');
       markSender(row, q.sender);
+      /* Queued at the top right of the box, which comes under the sender's line. */
       clip.append(el('div', 'bubble', C.queuedText(q)));
-      box.append(clip);
-      row.append(mark, meta, box, el('span', 'queued-state', 'Queued'));
+      box.append(clip, el('span', 'queued-state', 'Queued'));
+      row.append(mark, meta, box);
       return row;
     }
     clip.append(meta, el('div', 'bubble', C.queuedText(q)));

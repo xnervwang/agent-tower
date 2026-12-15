@@ -142,12 +142,12 @@ test('on a Claude Code or OpenCode page the queue is the log\'s last row, each m
     "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) keepQueuedLast();",
     '      staged.replaceChildren();\n      keepQueuedLast();', '(QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q))',
     "const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);", "const by = el('div', 'relay-by queued-from', w.full);", "row.append(el('span', 'queued-state', 'Queued'));",
-    "row.append(mark, meta, box, el('span', 'queued-state', 'Queued'));",
+    "box.append(clip, el('span', 'queued-state', 'Queued'));",
     "clip.append(meta, el('div', 'bubble', C.queuedText(q)));", "time.textContent = q.at ? stamp(q.at) : '';"]) {
     assert.ok(PAGE.includes(words), words);
   }
   assert.match(CSS, /#log > #queued \.msg\.user\.queued-msg \{\n\s*margin: 16px 0 8px;/, 'spaced as your messages are');
   assert.match(CSS, /#log:not\(:empty\):not\(:has\(> #queued:only-child:empty\)\) ~ #welcome \{\n\s*display: none;/, 'the empty queue leaves the empty page its mark and hint');
-  assert.match(CSS, /#log > #queued \.msg\.user\.peer\.queued-msg \.user-box \{\n\s*width: auto;\n\s*padding-right: 64px;\n\s*border: 1px dashed var\(--muted\);/,
+  assert.match(CSS, /#log > #queued \.msg\.user\.peer\.queued-msg \.user-box \{\n\s*position: relative;\n\s*width: auto;\n\s*padding-right: 64px;\n\s*border: 1px dashed var\(--muted\);/,
     "another conversation's in its own look with the queue's dashed edge");
 });

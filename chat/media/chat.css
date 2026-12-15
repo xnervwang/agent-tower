@@ -3117,6 +3117,7 @@ body[data-agent="Codex"] #outline {
 /* One from another conversation keeps that conversation's look (#log .msg.user.peer) with the queue's dashed edge, as
    wide as the log so that Queued sits at its top right. */
 #log > #queued .msg.user.peer.queued-msg .user-box {
+  position: relative;
   width: auto;
   padding-right: 64px;
   border: 1px dashed var(--muted);
