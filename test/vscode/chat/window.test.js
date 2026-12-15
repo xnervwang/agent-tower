@@ -3,10 +3,11 @@
 // All rights reserved.
 
 'use strict';
-/* Checks how the chat window test finds a chat page's frame (lib/window.js frameWith), against stand-in frames. */
+/* Checks how the chat window test finds a chat page's frame (lib/window.js frameWith), against stand-in frames, and the
+   zoom level it gives a window of a given size (fitZoom). */
 const test = require('node:test');
 const assert = require('node:assert');
-const { frameWith } = require('./lib/window');
+const { frameWith, fitZoom } = require('./lib/window');
 
 /* A stand-in for a top-level frame holding the chat page of `conversation`, which has its message box from `readyAt`
    on. It answers '#input' and the body[data-conversation=...] selector, as a chat page's body carries it. */
@@ -42,4 +43,21 @@ test('with no conversation given, the one chat page on screen is found', async (
   const only = chatFrame('only', 'ses_only', Date.now());
   const got = await frameWith(pageOf([only]), '#input', 2000);
   assert.strictEqual(got && got.name, 'only');
+});
+
+test('a window of 1440 by 900 CSS pixels, or larger, keeps its zoom', () => {
+  assert.strictEqual(fitZoom(1440, 900), 0);
+  assert.strictEqual(fitZoom(2073, 1296), 0);
+  assert.strictEqual(fitZoom(1600, 900), 0);
+});
+
+test('a smaller window is zoomed out to the level nearest to 1440 by 900: two levels for a macOS runner\'s 1024 by 677', () => {
+  assert.strictEqual(fitZoom(1024, 677), -2);
+  assert.strictEqual(fitZoom(1280, 800), -1);
+  assert.strictEqual(fitZoom(1400, 880), 0);
+});
+
+test('a size that is not a window size leaves the zoom as it is', () => {
+  assert.strictEqual(fitZoom(0, 0), 0);
+  assert.strictEqual(fitZoom(NaN, 900), 0);
 });

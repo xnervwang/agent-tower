@@ -18,6 +18,10 @@ The project is identified by the saved workspace file or, if there isn't one, by
 
 If an agent takes too long to respond, its previous rows stay in the list with `<Agent> did not list its conversations in time` above them. An empty list shows `No conversations yet`. An agent's extension can show a note above the list with up to three buttons. For example, the note `Codex was not found on this machine.` has an **Install Codex** button.
 
+If Agent Tower can't find OpenCode, you see a note only after you start or open an OpenCode conversation in the current VS Code window. The note reads `OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli and reload the window, or download it with the button here.` and has **Download OpenCode** and **Show Logs** buttons. This keeps the missing-OpenCode note out of windows where you don't use OpenCode. If no download is published for your machine, the note ends with `or set the path of the one you have in agentTower.chat.opencode.path.` and shows only **Show Logs**.
+
+If Agent Tower finds OpenCode older than 1.19.6, a note says it is too old and tells you how to update it even if you haven't used OpenCode in the window; it includes **Download OpenCode** if `agentTower.chat.opencode.path` is empty and a download is published for your machine.
+
 [Temporary conversations](temporary-conversations.md) stay out of the list. By default, the list also hides [background runs, sub-agents and empty conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations).
 
 ## Start a conversation
@@ -132,6 +136,8 @@ Run **Agent Tower: Find Conversation by Title or ID...** and pick a conversation
 You can choose from up to 200 conversations, with open conversations first, followed by the newest. The command's list marks archived conversations and leaves out temporary and hidden background conversations.
 
 This command uses the same search rules as the search box. If you enter part of a session ID, the list highlights that text in each matching ID.
+
+In the Command Palette, **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** open the conversation after or before the one in front, following the Conversations sidebar's group order and then **Ungrouped**, wrapping between the last and first conversations and skipping **Recently closed** and **Archived**. If none of those conversations is in front, **Agent Tower: Next Conversation** opens the first and **Agent Tower: Previous Conversation** opens the last.
 
 ![Find Conversation by Title or ID with "budget" typed](../images/shots/conversations-find.png)
 

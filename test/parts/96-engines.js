@@ -70,6 +70,18 @@ module.exports = async ({ eq, ok, bad, root }) => {
     eq((await b.listModels()).map((m) => m.id), ['amazon-bedrock/m', 'claude/m', 'codex/m'], "listModels() puts every engine's models together");
   }
   {
+    const asked = [];
+    const slow = (id) => fakeEngine(id, { listModels: async () => { asked.push(`list ${id}`); return [{ id: `${id}/m` }]; } });
+    const { b } = make({ opencode: fakeEngine('opencode', { listModels: async () => { asked.push('list opencode'); return [{ id: 'amazon-bedrock/m' }]; },
+      refreshModels: async () => { asked.push('refresh opencode'); return [{ id: 'amazon-bedrock/m' }, { id: 'amazon-bedrock/n' }]; } }), claude: slow('claude'), codex: slow('codex') });
+    eq([(await b.listModels('opencode')).map((m) => m.id), asked.splice(0)], [['amazon-bedrock/m'], ['list opencode']],
+      "listModels('opencode') asks OpenCode alone");
+    eq([(await b.refreshModels('opencode')).map((m) => m.id), asked.splice(0)], [['amazon-bedrock/m', 'amazon-bedrock/n'], ['refresh opencode']],
+      "refreshModels('opencode') lists OpenCode's anew and asks no other engine");
+    eq([(await b.refreshModels()).map((m) => m.id), asked.splice(0)], [['amazon-bedrock/m', 'amazon-bedrock/n', 'claude/m', 'codex/m'], ['refresh opencode', 'list claude', 'list codex']],
+      'without one, every engine is asked');
+  }
+  {
     const { b, opencode } = make();
     eq((await b.session('codex-zz', {})).engine, 'codex', 'an id not seen yet goes to the engine that owns it');
     await b.renameSession('ses_x', 'T');

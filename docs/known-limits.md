@@ -47,6 +47,14 @@ If VS Code disables the agent's extension in an untrusted window, Agent Tower sh
 
 You need VS Code 1.96 or later to use Agent Tower. The [request limit](request-limit.md) is in VS Code's files in version 1.130 and later.
 
+## OpenCode next to OpenCode Agent Plus
+
+Agent Tower intentionally handles OpenCode restarts and version selection differently from OpenCode Agent Plus.
+
+If you change a setting that OpenCode starts with, Agent Tower waits until no OpenCode conversation is running a turn before it restarts OpenCode. Examples include `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment`, `agentTower.chat.todoList`, `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region`, and the stored Bedrock API key. This lets running turns finish. Messages you send while it waits go to the running OpenCode. OpenCode Agent Plus restarts OpenCode at once, so a running turn ends with an error.
+
+If `agentTower.chat.opencode.path` is empty, Agent Tower skips copies older than 1.19.6 on `PATH` or in an installer's folder and keeps looking, including for a copy installed with **Download OpenCode 2.4.1**. It uses an old copy only if it finds nothing else. OpenCode Agent Plus uses the first copy it finds and reports it if it is too old, so an old copy on `PATH` can block the conversation list and keep you from starting conversations even when a working copy is installed. If you set `agentTower.chat.opencode.path`, both extensions use the copy you specify, even if it is too old.
+
 ## Limits in other chapters
 
 - The envelope in the Conversations panel is hidden while `explorer.decorations.badges` is off: [Conversations panel](conversations-panel.md#limits).

@@ -393,7 +393,7 @@ test('the message box takes the focus back once nothing waits for an answer, and
   assert.match(note, /if \(!was \|\| asksWaiting\) return;/, 'only when the count falls to none');
   assert.match(note, /setTimeout\(\(\) => \{[\s\S]*?if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*\}, 100\);/,
     'a moment later, and not out of another text field, an open list or box, or a page without the focus');
-  assert.match(PAGE, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\) \}\);\n\s*noteAsks\(\);/, 'a click or a number key');
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\) \}\);\n\s*noteAsks\(\);/, 'a click or a number key');
   assert.match(PAGE, /action: accepting \? 'accept' : 'cancel', values \}\);\n\s*entry\.sent = true;\n\s*noteAsks\(\);/, 'Submit or Cancel of a question');
   assert.match(PAGE, /entry\.cancel\.disabled = false;\n\s*entry\.sent = false;\n\s*\}\n\s*noteAsks\(\);/, 'a question sent back with errors waits again');
   assert.match(PAGE, /if \(m\.head\) applyHead\(m\.head\);\n\s*noteAsks\(\);\n\s*const at = reading/, 'a page drawn again from scratch');
@@ -420,7 +420,7 @@ test('the page gets the commands and what a message may carry; files and selecti
   assert.deepEqual(posted(panel, 'commands')[0].commands.map((c) => c.name), ['compact', 'review']);
   assert.deepEqual(posted(panel, 'caps').pop(), { type: 'caps', images: true, files: false, selection: false, rewind: false, info: false, replyImages: false,
     connect: false, forkFrom: false, rewindModes: [], codeRewind: '', detached: false, denyMessage: false, earlier: false, compact: false, implementPlan: false, savePlan: true, branch: false,
-    cwd: false, queue: false, editMessage: false, goal: false, reviewBranches: false, contextUsage: false, sendBlock: null, now: posted(panel, 'caps').pop().now });
+    cwd: false, queue: false, editMessage: false, goal: false, reviewBranches: false, contextUsage: false, sideQuestion: false, sendBlock: null, now: posted(panel, 'caps').pop().now });
   conv.fire({ type: 'commands', commands: [{ name: 'init', description: '' }] });
   assert.deepEqual(posted(panel, 'commands').pop().commands, [{ name: 'init', description: '' }]);
   assert.equal(chat.state.items.length, 0, 'a commands event draws nothing in the log');

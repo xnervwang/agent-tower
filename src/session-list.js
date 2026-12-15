@@ -1145,6 +1145,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       { name: 'renameGroup', title: 'Rename Group', group: '2_group', when: 'group && made' },
       { name: 'moveGroupUp', title: 'Move Up', group: '2_group', when: 'group && made && !first' },
       { name: 'moveGroupDown', title: 'Move Down', group: '2_group', when: 'group && made && !last' },
+      /* As the Claude Code panel's group menu: the group's conversations the list shows, or while a search is on those
+         it matches. The page sends them as an archive of those rows (session-list-page.js openGroupMenu). */
+      { name: 'archiveGroup', title: 'Archive Conversations', group: '8_archive', when: 'group && archivable && !searching' },
+      { name: 'archiveMatching', title: 'Archive Matching Conversations', group: '8_archive', when: 'group && archivable && searching' },
       { name: 'deleteGroup', title: 'Delete Group', group: '9_delete', when: 'group && made' },
     ];
   }
@@ -1275,8 +1279,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     try { return settled(fn({ sessionId: lastFront.get(e.id) || '' })); } catch (_) { return null; }
   }
 
+  /* How much of a row's hover the part keeps: enough for a list of a few lines, such as Claude Code's Detached sessions
+     row naming ten sessions and counting the rest. */
+  const ROW_TIP_MAX = 1200;
   function accountOf(info) {
-    const rowsOf = (v) => (Array.isArray(v) ? v : []).slice(0, 12).map((r) => ({ label: str(sources.get(r, 'label'), 60), value: str(String(sources.get(r, 'value') ?? ''), 120), tooltip: str(sources.get(r, 'tooltip'), 300) })).filter((r) => r.label);
+    const rowsOf = (v) => (Array.isArray(v) ? v : []).slice(0, 12).map((r) => ({ label: str(sources.get(r, 'label'), 60), value: str(String(sources.get(r, 'value') ?? ''), 120), tooltip: str(sources.get(r, 'tooltip'), ROW_TIP_MAX) })).filter((r) => r.label);
     return {
       rows: rowsOf(sources.get(info, 'rows')),
       bars: (Array.isArray(sources.get(info, 'bars')) ? sources.get(info, 'bars') : []).slice(0, 4).map((b) => ({ label: str(sources.get(b, 'label'), 60),

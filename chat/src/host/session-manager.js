@@ -13,8 +13,9 @@
  * Messages from another conversation, the notices and hand-offs a supervisor gets (src/notices.js), and the message a
  * Codex wake-up sends are not the user's: each leaves lastUserAt alone, and a turn that had such a message and none
  * from the user ends with lastTurnByUser false in the snapshot. A turn the agent starts on its own, with no message or
- * with Claude Code's message that a background task ended, counts as the user's; one a scheduled prompt or another
- * session's message started (a synthetic message with that `origin`) does not. A message that comes before its
+ * with Claude Code's message that a background task ended, counts as the user's; one a scheduled prompt, another
+ * session's message or an event from outside the conversation started (a synthetic message with that `origin`) does
+ * not. A message that comes before its
  * turnStart, as Codex sends it, counts in that turn. A turn that answered with quiet replies only (a dash or [[quiet]],
  * with no tool call) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
  */
@@ -32,6 +33,8 @@ const MAX_ENDED = 20;
 /* How many subagents that ended a conversation remembers, so that a late step of one does not start it again. */
 const MAX_OVER = 200;
 const MAX_TEXT = 4000;
+/* The most of a background command's command line kept, as the engine gives it. */
+const MAX_COMMAND = 2000;
 /* The message a Codex wake-up sends (src/engines/codex/wakeup.js): its timer's, not the user's. */
 const WAKEUP_HEAD = '[Wake-up set in this conversation:';
 
@@ -45,6 +48,9 @@ const num = (v) => {
 
 /* The longest reply text a turn's quiet check keeps; a longer one is not quiet. */
 const QUIET_MAX = 64;
+/* How long a conversation opened with no page (openUnshown) and given no message stays open: a message for it is
+   handed over well within this. */
+const UNSHOWN_MS = 20000;
 
 /* Same shape as vscode.Event, so the module needs no vscode. */
 function emitter() {
@@ -110,14 +116,17 @@ const failureOf = (err) => {
 };
 
 /* What the agent map shows of a background event of `kind` beyond its title and pid: a detached command's command line
-   and the worker that left it, a worker's command line, session and state, a claude --bg session's state, what it is
+   and the worker that left it, a worker's command line, session and state, a background command's command line when
+   the engine gives it (Claude Code's, whose title is the call's description), a claude --bg session's state, what it is
    doing or waits for, its tokens, task, result and cost, or `costPending` while the engine still waits for the cost. */
 function detailsOf(kind, ev) {
   if (kind === 'detached') return { command: text(ev.command), ...(text(ev.byWorker, 200) ? { byWorker: text(ev.byWorker, 200) } : {}) };
   if (kind === 'worker') return { command: text(ev.command), sessionId: text(ev.sessionId, 200), state: text(ev.state, 40) };
   /* A background task other than a shell command (Claude Code's Monitor or workflow) keeps its kind, which the agent
      map names. */
-  if (kind === 'command') return text(ev.kind, 40) && !SHELL_KINDS.has(ev.kind) ? { taskKind: text(ev.kind, 40) } : {};
+  if (kind === 'command') {
+    return { ...(text(ev.kind, 40) && !SHELL_KINDS.has(ev.kind) ? { taskKind: text(ev.kind, 40) } : {}), ...(text(ev.command, MAX_COMMAND) ? { command: text(ev.command, MAX_COMMAND) } : {}) };
+  }
   if (kind !== 'session') return {};
   const out = { state: text(ev.state, 40) };
   for (const k of ['detail', 'needs']) if (text(ev[k])) out[k] = text(ev[k]);
@@ -173,6 +182,8 @@ function scheduledOf(items) {
  *   goesOn(id)                    optional: whether the conversation goes on with no page of it in this window, as
  *                                 one in the conversation host does. Its last page closing then lets go of it here and
  *                                 leaves a running turn running; without it, that turn is stopped
+ *   unshownMs                     optional: how long a conversation opened with no page (openUnshown) and given no
+ *                                 message stays open here when it goes on without a page; UNSHOWN_MS by default
  *   now(), log(line)              optional
  */
 function createSessionManager(deps) {
@@ -183,6 +194,8 @@ function createSessionManager(deps) {
   const opening = new Map();
   const changed = emitter();
   const fire = (id) => changed.fire({ sessionId: id });
+  const unshownMs = deps.unshownMs > 0 ? deps.unshownMs : UNSHOWN_MS;
+  const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
   const looking = (id) => { try { return deps.isLooking ? deps.isLooking(id) === true : false; } catch (_) { return false; } };
   const wasUnseen = (id) => { try { return typeof deps.unseen === 'function' && deps.unseen(id) === true; } catch (_) { return false; } };
 
@@ -266,7 +279,7 @@ function createSessionManager(deps) {
         break;
       case 'userMessage': {
         if (ev.synthetic === true) {
-          if (ev.origin === 'scheduled' || ev.origin === 'peer') e.turnPeer = true;
+          if (ev.origin === 'scheduled' || ev.origin === 'peer' || ev.origin === 'event') e.turnPeer = true;
           return;
         }
         endWaitAfterTurn(e);
@@ -305,8 +318,15 @@ function createSessionManager(deps) {
         e.asking.set(ev.requestId, { tool, kind: approval ? 'permission' : 'question' });
         e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = approval ? 'permission' : 'question'; break;
       }
+      /* A box the agent's interface shows and waits on (Claude Code's auto mode Continue / Stop, Session paused, an MCP
+         server's form) waits for the user's choice until it is settled. */
+      case 'dialog':
+        if (!ev.requestId) break;
+        e.asking.set(ev.requestId, { tool: '', kind: 'choice' });
+        e.state = 'waiting'; e.waitingTool = ''; e.waitingKind = 'choice'; break;
       case 'permissionSettled':
       case 'questionSettled':
+      case 'dialogSettled':
         e.asking.delete(ev.requestId);
         stillAsking(e);
         break;
@@ -481,6 +501,7 @@ function createSessionManager(deps) {
     const e = entries.get(id);
     if (!e) return;
     entries.delete(id);
+    if (e.letGoTimer) { clearTimeout(e.letGoTimer); e.letGoTimer = null; }
     e.unsub();
     if (abort && e.state !== 'stopped' && !e.afterTurn) {
       if (keepInterrupted && typeof deps.keepInterrupted === 'function') { try { deps.keepInterrupted(id); } catch (_) { /* best effort */ } }
@@ -505,8 +526,39 @@ function createSessionManager(deps) {
     }
   }
 
+  /* Lets go here of a conversation opened with no page that no page has taken up since: one that goes on without a
+     page (deps.goesOn) keeps running where it runs, and one that does not is stopped, as when its last page closes. */
+  function letGo(id) {
+    const e = entries.get(id);
+    if (!e || !e.unshown || e.panels.size) return false;
+    close(id, { abort: !outlives(id) });
+    log(`let go of ${id}, opened here with no page`);
+    return true;
+  }
+  const letGoLater = (e, ms) => {
+    if (e.letGoTimer) clearTimeout(e.letGoTimer);
+    e.letGoTimer = setTimeout(() => { e.letGoTimer = null; if (entries.get(e.id) === e) letGo(e.id); }, ms);
+    if (e.letGoTimer && typeof e.letGoTimer.unref === 'function') e.letGoTimer.unref();
+  };
+
   return {
     open,
+    /* Opens `id` here with no page of it, for a message the window hands it, as open() does; the entry counts as
+       unshown until a page attaches. One that goes on without a page (deps.goesOn) is let go of here again once a
+       message has gone to it, or after unshownMs when none does: where it runs, it goes on. */
+    async openUnshown(id) {
+      const r = await open(id);
+      const e = r.ok ? r.entry : null;
+      if (e && entries.get(id) === e && !e.panels.size) {
+        e.unshown = true;
+        if (outlives(id)) letGoLater(e, unshownMs);
+      }
+      return r;
+    },
+    /* Whether `id` is open here with no page since it was opened that way: a page that takes it up draws it from its
+       history read again, which has what it did meanwhile. */
+    unshown: (id) => { const e = entries.get(id); return !!(e && e.unshown); },
+    letGo,
     close,
     update,
     get: (id) => entries.get(id) || null,
@@ -514,7 +566,13 @@ function createSessionManager(deps) {
     ids: () => [...entries.keys()],
     list: () => [...entries.values()].map(snapshot),
     snapshot: (id) => (entries.has(id) ? snapshot(entries.get(id)) : null),
-    attach(id, panel) { const e = entries.get(id); if (e) e.panels.add(panel); },
+    attach(id, panel) {
+      const e = entries.get(id);
+      if (!e) return;
+      e.panels.add(panel);
+      e.unshown = false;
+      if (e.letGoTimer) { clearTimeout(e.letGoTimer); e.letGoTimer = null; }
+    },
     /* The last panel to go closes the conversation here. A tab is only a view of a conversation that goes on without
        it (deps.goesOn), so its running turn goes on too; otherwise closing the conversation here would end it, and the
        turn is stopped. */
@@ -548,6 +606,9 @@ function createSessionManager(deps) {
       if (!e) throw new Error('the conversation is not open in this window');
       const r = extra && Object.keys(extra).length ? e.conversation.send(text, extra) : e.conversation.send(text);
       if (r && typeof r.catch === 'function') r.catch((err) => log(`send to ${id} failed: ${(err && err.message) || err}`));
+      /* The message is on its way to where the conversation runs, which takes it from here; the messages sent in the
+         same pass go with it. */
+      if (e.unshown && outlives(id)) letGoLater(e, 0);
     },
     /* For the window's shutdown: closes every conversation, aborting running turns when `abort` is set. `abort` is
        true, false, or a function of the conversation's id that answers for that conversation. A running turn whose
@@ -573,4 +634,4 @@ function createSessionManager(deps) {
   };
 }
 
-module.exports = { createSessionManager, subscribe, historyFrom, validId, emitter, stateOfInfo, SESSION_ID };
+module.exports = { createSessionManager, subscribe, historyFrom, validId, emitter, stateOfInfo, SESSION_ID, UNSHOWN_MS };

@@ -474,7 +474,9 @@ function connectHost(options = {}) {
         const words = typeof said === 'string' && said.trim() ? { message: said } : {};
         const given = message && typeof message === 'object' ? message.input : null;
         const input = given && typeof given === 'object' && !Array.isArray(given) ? { input: plain(given) } : {};
-        c.request('respondPermission', { key: p.key, requestId, decision, ...words, ...input }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        /* Where allowSession keeps the grant, when the page chose a place (src/engines/contract.js respondPermission). */
+        const place = message && typeof message === 'object' && typeof message.destination === 'string' && message.destination ? { destination: message.destination.slice(0, 40) } : {};
+        c.request('respondPermission', { key: p.key, requestId, decision, ...words, ...input, ...place }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },
       /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */
@@ -488,6 +490,25 @@ function connectHost(options = {}) {
         try { await p.live(true); } catch (e) { if (e && e.code === 'notRunning') return null; throw e; }
         return c.request('contextUsage', { key: p.key, estimate: !!(o && o.estimate) }).catch(() => null);
       },
+      /* A side question, where its engine's conversation answers them (the snap's `asksAside`): `o.signal` aborted
+         withdraws it in the host. Resolves, never rejects, as the conversation's does. */
+      ...(p.snap.asksAside ? { async sideQuestion(question, o = {}) {
+        try { await p.live(); } catch (e) { return { error: (e && e.message) || 'The conversation host is not running.', code: 'notStarted' }; }
+        const sig = o && o.signal && typeof o.signal.addEventListener === 'function' ? o.signal : null;
+        const cancel = () => { c.request('cancelSideQuestion', { key: p.key }).catch(() => {}); };
+        if (sig) { if (sig.aborted) return { error: 'Side question cancelled', code: 'cancelled' }; sig.addEventListener('abort', cancel, { once: true }); }
+        try {
+          const history = o && Array.isArray(o.history) ? plain(o.history) : [];
+          const r = await c.request('sideQuestion', { key: p.key, question: String(question || ''), history });
+          return r && typeof r === 'object' ? r : { error: 'No answer came.', code: 'failed' };
+        } catch (e) {
+          return { error: (e && e.message) || 'No answer came.', code: 'failed' };
+        } finally { if (sig) sig.removeEventListener('abort', cancel); }
+      } } : {}),
+      /* Pauses or resumes its prompt suggestions, where its engine's conversation makes them (the snap's `suggests`). */
+      ...(p.snap.suggests ? { pauseSuggestions(paused) {
+        c.request('pauseSuggestions', { key: p.key, paused: paused === true }).catch(() => {});
+      } } : {}),
       /* Starts the conversation's program before its first message, where its engine's conversation can (the snap's
          `starts`). */
       ...(p.snap.starts ? { async start() { await p.live(); await c.request('start', { key: p.key }); } } : {}),

@@ -10,7 +10,8 @@ const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
 const cw = require('../../src/claude-workplan');
-const { createClaudeWorkPlan, KEYS } = require('../../src/host/claude-work-plan');
+const { createClaudeWorkPlan, KEYS, OWN_SWITCHES } = require('../../src/host/claude-work-plan');
+const { KEYS: WORK_PLAN_KEYS } = require('../../src/host/work-plan');
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-claude-wp-')));
 const PY = async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' });
@@ -313,5 +314,20 @@ test('another extension registering its copy beside this one has this one disabl
   fs.writeFileSync(path.join(t.config, 'plugins', 'known_marketplaces.json'), JSON.stringify({ 'kept-market': { source: { source: 'directory', path: storageOf('pub.beside') } } }));
   assert.ok(await until(() => !cw.enabledIn(t.config, cw.REF)), 'disabled once the record of installed plugins changed');
   assert.ok(t.calls().includes(`plugin disable ${cw.REF}`));
+  t.plan.dispose();
+});
+
+test('outside Custom, a switch only Claude Code conversations have says once that it has no effect, with Switch to Custom; the shared ones are left to the OpenCode work plan', async () => {
+  assert.deepEqual(OWN_SWITCHES, ['agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.claude.detachedEndNotices']);
+  assert.deepEqual(OWN_SWITCHES.filter((k) => Object.values(WORK_PLAN_KEYS).includes(k)), [], 'none of them is one src/host/work-plan.js tells about');
+  const t = make({ config: { 'agentTower.tokenMode': 'all' } });
+  t.control.state.answers.push(['agentTower.chat.claude.detachedEndNotices', 'Switch to Custom']);
+  for (const key of [...OWN_SWITCHES, KEYS.workPlan, KEYS.conversationBrief]) { t.control.setConfig(key, false); t.control.setConfig(key, true); }
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  const told = t.control.state.said.filter((s) => s.message.includes('has no effect until the mode is Custom'));
+  assert.deepEqual(told.map((s) => [s.message, s.buttons]),
+    OWN_SWITCHES.map((k) => [`The token mode is All features, so ${k} has no effect until the mode is Custom.`, ['Switch to Custom']]));
+  assert.deepEqual(t.control.state.configWrites.filter((w) => w[0] === 'agentTower.tokenMode').map((w) => w[1]), ['custom'], 'the button switches the mode to Custom');
   t.plan.dispose();
 });

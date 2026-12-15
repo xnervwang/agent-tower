@@ -177,6 +177,8 @@ const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
+/* The tab Editor problems' list opens in. */
+const PROBLEMS_TITLE = 'Diagnostics: editor problems';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
 /* The right sides of the diffs whose changes can be accepted or rejected one at a time (diff-review.js). */
 const REVIEW_DIFFS_KEY = 'agentTower.chat.reviewDiffs';
@@ -199,6 +201,8 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
    word, so a sentence for either would be dropped. */
 const DENY_MESSAGE_ENGINES = new Set(['claude']);
 const MAX_DENY_MESSAGE = 4000;
+/* The places a page may ask an allowSession grant to be kept in (PermissionRequest.allowSession.places). */
+const GRANT_PLACES = Object.freeze(['localSettings', 'userSettings', 'projectSettings', 'session']);
 /* Each agent's mark on the empty page, as Agent Tower draws it beside the agent's conversations (images/sidebar.svg and
    images/marks/), in the page's text colour. */
 const AGENT_MARKS = Object.freeze({
@@ -263,6 +267,8 @@ const codexMentions = require('../host/codex-composer').mentionsOf;
 const codexFiles = require('../host/codex-files');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
+const { openContent } = require('../host/open-content');
+const brand = require('../brand');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
@@ -703,6 +709,7 @@ class ChatPanel {
       toOff(webview.onDidReceiveMessage((msg) => this.onMessage(msg))),
       toOff(this.panel.onDidChangeViewState(() => {
         if (this.panel.visible) this.schedule();
+        this.pauseSuggestions(false);
       })),
       toOff(this.panel.onDidDispose(() => this.dispose())),
     ];
@@ -844,6 +851,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('codex-timeline.js')}"></script>
 <script src="${media('claude-extras.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
+<script src="${media('side-question.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
 <script src="${media('view-state.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
@@ -995,6 +1003,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
     /* Claude Code's program says which messages it keeps queued: the page reads them (readClaudeQueue). */
     if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.readClaudeQueue(); return; }
+    /* Claude Code's prompt suggestion, the message it expects next, which the page shows in the empty message box; ''
+       takes one back, and a message or a turn that starts ends it. It is no item of the conversation. */
+    if (ev && ev.type === 'promptSuggestion') { this.suggest(typeof ev.suggestion === 'string' ? ev.suggestion : ''); return; }
+    if (ev && (ev.type === 'turnStart' || ev.type === 'userMessage') && this.suggestion) this.suggest('');
     /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it. A paused one is not asked
        about, here or when the page opens: Codex's panel leaves it paused, with Resume on its bar. */
     if (ev && ev.type === 'goal') {
@@ -1604,6 +1616,14 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.ready) this.post({ type: 'focus' }); else this.waiting.push({ type: 'focus' });
   }
 
+  /* A key of the page's that a command gives it: { type: 'step', dir } for Go to Next or Previous Prompt, { type:
+     'focusLast' } for Focus Last Message. */
+  pageKey(msg) {
+    if (this.disposed || !msg || (msg.type !== 'step' && msg.type !== 'focusLast')) return;
+    const m = msg.type === 'step' ? { type: 'step', dir: msg.dir < 0 ? -1 : 1 } : { type: 'focusLast' };
+    if (this.ready) this.post(m); else this.waiting.push(m);
+  }
+
   /* Looks for detached commands `ms` from now, once. */
   lookForDetached(ms) {
     if (!this.detached || this.disposed) return;
@@ -1680,6 +1700,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
       editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
       reviewBranches: this.conversation.engine === 'codex', contextUsage: typeof this.conversation.contextUsage === 'function',
+      sideQuestion: typeof this.conversation.sideQuestion === 'function',
       sendBlock: sendBlocked.blockOf(this.conversation) });
     this.postIdeContext();
   }
@@ -1702,12 +1723,18 @@ ${hl}<script src="${media('kit.js')}"></script>
     const last = this.contextAnswered;
     if (last && last.size === size && this.now() - last.at < CONTEXT_FRESH_MS) return;
     this.contextAsking = true;
+    this.post({ type: 'contextUsage', state: 'loading' });
     Promise.resolve().then(() => this.conversation.contextUsage({ estimate: true })).then((u) => {
       this.contextAsking = false;
       this.contextAnswered = { size, at: this.now() };
       const ev = contextEventOf(u);
-      if (ev && !this.disposed) this.dispatch(ev);
-    }, () => { this.contextAsking = false; });
+      if (this.disposed) return;
+      if (ev) this.dispatch(ev);
+      this.post(ev ? { type: 'contextUsage', state: 'done' } : { type: 'contextUsage', state: 'failed', reason: 'the agent gave no breakdown' });
+    }, (err) => {
+      this.contextAsking = false;
+      if (!this.disposed) this.post({ type: 'contextUsage', state: 'failed', reason: String((err && err.message) || err || 'no answer came').slice(0, 300) });
+    });
   }
 
   /* Whether the page draws a reply's images: it can read them, and agentTower.chat.replyImages is on. */
@@ -1869,6 +1896,30 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Quote Reply Text from the page's right-click menu: the words go into the message box as a quote. */
   quote(text) {
     if (typeof text === 'string' && text.trim()) this.post({ type: 'quote', text: text.slice(0, 20000) });
+  }
+
+  /* The prompt suggestion the page shows, '' for none. */
+  suggest(text) {
+    const t = String(text || '').slice(0, 2000);
+    if (t === (this.suggestion || '')) return;
+    this.suggestion = t;
+    if (this.ready) this.post({ type: 'suggestion', text: t });
+  }
+
+  /* Claude Code makes no prompt suggestions while its tab cannot be seen, as its panel has it (pauseSuggestions):
+     told when that changes, and with `again` when agentTower.chat.promptSuggestions changed, which the program reads
+     then. */
+  pauseSuggestions(again) {
+    if (this.disposed || typeof this.conversation.pauseSuggestions !== 'function') return;
+    const paused = !this.panel.visible;
+    if (!again && this.suggestionsPaused === paused) return;
+    this.suggestionsPaused = paused;
+    try { this.conversation.pauseSuggestions(paused); } catch (_) { /* the program keeps making them */ }
+  }
+
+  /* Ask Side Question About Reply Text: the side question box opens with `text` quoted in it. */
+  askAbout(text) {
+    if (typeof text === 'string' && text.trim()) this.post({ type: 'askAbout', text: text.slice(0, 20000) });
   }
 
   async openFile(ref, line, col) {
@@ -2055,6 +2106,8 @@ ${hl}<script src="${media('kit.js')}"></script>
           try { this.onTimeZone(msg.tz); } catch (_) { /* the caller's */ }
         }
         this.sendReset();
+        if (this.suggestion) this.post({ type: 'suggestion', text: this.suggestion });
+        this.pauseSuggestions(false);
         for (const requestId of this.planNotes.keys()) this.postPlanNotes(requestId);
         this.postRecent();
         this.postReadOnly();
@@ -2171,10 +2224,27 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'openPlan':
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
+      /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js). */
+      case 'openToolPart': {
+        const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
+        const part = msg.part === 'output' ? 'output' : 'input';
+        const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
+        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part === 'input' ? 'IN' : 'OUT'}`, text, command: part === 'input' && /^\s*\{\s*"command"/.test(text) }).catch((err) => this.showError(err));
+        break;
+      }
       /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, in an editor of its own. */
       case 'openFetched': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool' && it.fetched === true);
         if (item) codexTimeline.openPlan(this.vscode, fetchedText(item)).catch((err) => this.showError(err));
+        break;
+      }
+      /* Editor problems' Found N new problems: the list, in an editor titled as the Claude Code panel titles it. */
+      case 'openProblems': {
+        const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'other' && it.otherKind === 'ideDiagnostics');
+        if (!item || !item.text || !this.vscode.window || typeof this.vscode.window.showTextDocument !== 'function') break;
+        const uri = this.vscode.Uri.from({ scheme: DIFF_SCHEME, path: `/${item.id}/${PROBLEMS_TITLE}` });
+        putDiffDoc(uri, item.text);
+        Promise.resolve(this.vscode.window.showTextDocument(uri, { preview: true })).catch((err) => this.showError(err));
         break;
       }
       case 'openChanges': {
@@ -2216,6 +2286,26 @@ ${hl}<script src="${media('kit.js')}"></script>
       /* What fills the context window, for the box over the context ring when it opens. */
       case 'contextUsage':
         this.askContextUsage();
+        break;
+      /* A side question (media/side-question.js): one at a time, the one before withdrawn; its answer goes back with its
+         id, whatever it is. */
+      case 'sideQuestion': {
+        if (typeof this.conversation.sideQuestion !== 'function') break;
+        const id = String(msg.id || '').slice(0, 40);
+        if (this.sideAsking) this.sideAsking.ctl.abort();
+        const ctl = new AbortController();
+        this.sideAsking = { id, ctl };
+        const history = Array.isArray(msg.history) ? msg.history.slice(-50) : [];
+        Promise.resolve().then(() => this.conversation.sideQuestion(String(msg.question || '').slice(0, 20000), { history, signal: ctl.signal }))
+          .catch((e) => ({ error: (e && e.message) || String(e), code: 'failed' }))
+          .then((r) => {
+            if (this.sideAsking && this.sideAsking.ctl === ctl) this.sideAsking = null;
+            if (!this.disposed) this.post({ type: 'sideAnswer', id, ...(r && typeof r === 'object' ? r : {}) });
+          });
+        break;
+      }
+      case 'cancelSideQuestion':
+        if (this.sideAsking && this.sideAsking.id === String(msg.id || '')) this.sideAsking.ctl.abort();
         break;
       /* The work plan's line of the information box, for the box over the context ring. */
       case 'meterInfo':
@@ -2355,8 +2445,10 @@ ${hl}<script src="${media('kit.js')}"></script>
           /* An allow of a diff some of whose changes were rejected makes the change its right side shows. */
           const input = msg.decision === 'deny' ? null : reviewedInput(this, requestId);
           if (input) this.showReviewed(requestId);
-          Promise.resolve().then(() => (message ? this.respond(requestId, msg.decision, { message })
-            : input ? this.respond(requestId, msg.decision, { input }) : this.respond(requestId, msg.decision)))
+          /* Where the page's second answer keeps its grant, when the user changed it (allowSession.places). */
+          const destination = msg.decision === 'allowSession' && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
+          const opts = message ? { message } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}) };
+          Promise.resolve().then(() => (Object.keys(opts).length ? this.respond(requestId, msg.decision, opts) : this.respond(requestId, msg.decision)))
             .catch((err) => this.showError(err));
         }
         break;
@@ -2422,6 +2514,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       case 'copy':
         Promise.resolve(this.vscode.env.clipboard.writeText(String(msg.text || ''))).catch(() => {});
+        break;
+      /* Show Logs under a turn that failed: Agent Tower's log, as the command of that name shows it. */
+      case 'showLogs':
+        Promise.resolve(this.vscode.commands.executeCommand(`${brand.prefix}.showLogs`)).catch(() => {});
         break;
       /* Copy working directory, from the Copy menu under a reply. */
       case 'copyCwd': {
@@ -2736,6 +2832,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.detachedTimer) clearTimeout(this.detachedTimer);
     this.detachedTimer = null;
     this.waiting = [];
+    /* A side question still waiting is withdrawn with its tab. */
+    if (this.sideAsking) { this.sideAsking.ctl.abort(); this.sideAsking = null; }
     for (const done of [...this.prefills.values()]) done(false);
     if (this.planPreview) { this.planPreview.dispose(); this.planPreview = null; }
     if (this.held) { this.held = false; try { if (this.onHeld) this.onHeld(false); } catch (_) { /* nobody listening */ } }

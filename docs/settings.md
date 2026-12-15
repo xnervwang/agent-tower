@@ -92,9 +92,10 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.chime` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chimeButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.reopenDroppedTabs` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.enableNewConversationShortcut` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.promptSuggestions` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.commentCodeLens` | `true` | [Chat pages](chat.md#settings) |
-| `agentTower.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.runInBackground` | `true` | [Chat pages](chat.md#conversations-in-the-background) |
 | `agentTower.chat.pinPrompt` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | [Chat pages](chat.md#settings) |
@@ -130,10 +131,12 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Agent Tower: New Group** | yes | The Conversations sidebar's `...` menu | [Organize conversations](organize-conversations.md#group-conversations) |
 | **Agent Tower: Reopen Closed Conversation** | yes | The Conversations sidebar's `...` menu; Ctrl+Shift+T (Cmd+Shift+T on macOS) when the last thing closed in the window was a conversation | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | **Agent Tower: Find Conversation by Title or ID...** | yes | The Conversations sidebar's `...` menu | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
+| **Agent Tower: Next Conversation** | yes | | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
+| **Agent Tower: Previous Conversation** | yes | | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Tower: New Temporary Conversation** | yes | | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
 | **New Conversation** | yes | | [Chat pages](chat.md#commands) |
-| **Agent Tower: New Conversation** | no | The button with the OpenCode mark in an editor's title bar | [Chat pages](chat.md#commands) |
-| **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, in a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
+| **Agent Tower: Open** | no | The button with the OpenCode mark in an editor's title bar; **Agent Tower** at the right of the status bar | [Chat pages](chat.md#commands) |
+| **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, anywhere, the terminal included, opening a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Codex Conversation** | yes | The button with the Codex mark in an editor's title bar, once Codex's program has been found | [Chat pages](chat.md#commands) |
@@ -144,17 +147,20 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Implement with Codex** | no | The link above a TODO comment in a file | [Chat pages](chat.md#commands) |
 | **Show Conversation History** | yes | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Open in New Window** | yes | | [Chat pages](chat.md#commands) |
+| **Open in Primary Editor** | yes | | [Chat pages](chat.md#commands) |
 | **Open the Chat Sidebar** | yes | The button in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
 | **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation | The close button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Open Conversation** | yes | `Open in Agent Tower Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
-| **Rename Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Rename Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Fork Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
-| **Mark as Unread** | no | A chat tab's right-click menu; the chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Mark as Unread** | yes, with a chat tab in front | A chat tab's right-click menu; the chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Add to Group...** | yes, with a chat tab in front | The chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Copy Link** | no | The chat page's right-click menu on a link | [Chat pages](chat.md#commands) |
 | **Open in Integrated Browser** | no | The chat page's right-click menu on a web link | [Chat pages](chat.md#commands) |
 | **Reveal in Explorer View** | no | The chat page's right-click menu on a link to a file | [Chat pages](chat.md#commands) |
 | **Quote Reply Text** | no | The chat page's right-click menu on words selected in a reply | [Chat pages](chat.md#commands) |
+| **Ask Side Question About Reply Text** | no | The chat page's right-click menu on words selected in a reply, in a Claude Code conversation | [Chat pages](chat.md#commands) |
 | **Archive Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; `/archive` on the chat page | [Chat pages](chat.md#commands) |
 | **Set Goal...** | yes, with a chat tab in front | `/goal <objective>` in a Codex conversation | [Chat pages](chat.md#commands) |
 | **Pause Goal** | yes, with a chat tab in front | A Codex conversation's row in the session list | [Chat pages](chat.md#commands) |
@@ -182,9 +188,14 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Codex Settings** | yes | `/settings` in a Codex conversation; **Settings** in Codex's part of Account & usage in the session list | [Chat pages](chat.md#commands) |
 | **Open Codex config.toml** | yes | **Open config.toml** in Codex Settings | [Chat pages](chat.md#commands) |
 | **Log Out of Codex** | yes | **Log out** in Codex's part of Account & usage, while Codex is signed in | [Chat pages](chat.md#commands) |
+| **Log Out of Claude Code** | yes | **Log out** in Claude Code's part of Account & usage, with a claude.ai account or a Console account | [Chat pages](chat.md#commands) |
+| **Claude Code Account and Usage** | yes | **View details** in Claude Code's part of Account & usage; `/usage` in a Claude Code conversation | [Chat pages](chat.md#commands) |
 | **Cycle Codex Speed** | yes | The **Speed** rows of a Codex conversation's model list; `/fast` and the other speeds in a Codex conversation | [Chat pages](chat.md#commands) |
-| **Focus the Message Box** | yes | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in an editor | [Chat pages](chat.md#commands) |
-| **Back to the Editor** | no | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in a chat tab | [Chat pages](chat.md#commands) |
+| **Focus the Message Box** | yes | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in an editor (with its selected lines as an @-reference), the welcome page, an empty editor group, a list, a text box or the terminal | [Chat pages](chat.md#commands) |
+| **Back to the Editor** | no | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Go to Next Prompt** | yes | Ctrl+Alt+Down (Cmd+Alt+Down on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Go to Previous Prompt** | yes | Ctrl+Alt+Up (Cmd+Alt+Up on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Focus Last Message** | yes | | [Chat pages](chat.md#commands) |
 | **Insert @-Mention Reference** | yes, with an editor open | Alt+K in an editor | [Chat pages](chat.md#commands) |
 | **Add to Conversation** | no | The right-click menus of the editor, of a file or folder in the Explorer and of a changed file in the Source Control view | [Chat pages](chat.md#commands) |
 | **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning; a failed test's message | [Chat pages](chat.md#commands) |

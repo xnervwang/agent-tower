@@ -164,6 +164,14 @@
         "icon": "$(search-fuzzy)"
       },
       {
+        "command": "agentTower.nextConversation",
+        "title": "Agent Tower: Next Conversation"
+      },
+      {
+        "command": "agentTower.previousConversation",
+        "title": "Agent Tower: Previous Conversation"
+      },
+      {
         "command": "agentTower.newTemporaryConversation",
         "title": "Agent Tower: New Temporary Conversation"
       },
@@ -174,8 +182,8 @@
         "icon": "$(add)"
       },
       {
-        "command": "agentTower.chat.newConversationInEditor",
-        "title": "Agent Tower: New Conversation",
+        "command": "agentTower.chat.openLastConversation",
+        "title": "Agent Tower: Open",
         "icon": {
           "light": "chat/images/editor-title-light.svg",
           "dark": "chat/images/editor-title-dark.svg"
@@ -241,6 +249,31 @@
         "icon": "$(add)"
       },
       {
+        "command": "agentTower.chat.nextPrompt",
+        "title": "Go to Next Prompt",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.previousPrompt",
+        "title": "Go to Previous Prompt",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.focusLastMessage",
+        "title": "Focus Last Message",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.newConversationInNewWindow",
+        "title": "Open in New Window",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.newConversationInPrimaryEditor",
+        "title": "Open in Primary Editor",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.openSidebar",
         "title": "Open the Chat Sidebar",
         "category": "Agent Tower",
@@ -296,6 +329,11 @@
       {
         "command": "agentTower.chat.quoteSelection",
         "title": "Quote Reply Text",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.askAboutSelection",
+        "title": "Ask Side Question About Reply Text",
         "category": "Agent Tower"
       },
       {
@@ -442,6 +480,16 @@
       {
         "command": "agentTower.chat.logOutOfCodex",
         "title": "Log Out of Codex",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.logOutOfClaude",
+        "title": "Log Out of Claude Code",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.openClaudeAccountUsage",
+        "title": "Claude Code Account and Usage",
         "category": "Agent Tower"
       },
       {
@@ -743,6 +791,10 @@
           "when": "false"
         },
         {
+          "command": "agentTower.chat.askAboutSelection",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.newConversationFromPage",
           "when": "false"
         },
@@ -815,7 +867,7 @@
           "when": "false"
         },
         {
-          "command": "agentTower.chat.newConversationInEditor",
+          "command": "agentTower.chat.openLastConversation",
           "when": "false"
         },
         {
@@ -824,7 +876,7 @@
         },
         {
           "command": "agentTower.chat.renameConversation",
-          "when": "false"
+          "when": "activeCustomEditorId == agentTower.chat.chat && agentTower.chat.canRename && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.forkConversation",
@@ -832,7 +884,7 @@
         },
         {
           "command": "agentTower.chat.markUnread",
-          "when": "false"
+          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.pauseGoal",
@@ -896,6 +948,26 @@
         },
         {
           "command": "agentTower.chat.newConversationInSidebar",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.newConversationInNewWindow",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.nextPrompt",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.previousPrompt",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.focusLastMessage",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.newConversationInPrimaryEditor",
           "when": "isWorkspaceTrusted"
         },
         {
@@ -1051,6 +1123,14 @@
           "when": "isWorkspaceTrusted"
         },
         {
+          "command": "agentTower.chat.logOutOfClaude",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.openClaudeAccountUsage",
+          "when": "isWorkspaceTrusted"
+        },
+        {
           "command": "agentTower.chat.cycleCodexSpeed",
           "when": "isWorkspaceTrusted"
         }
@@ -1124,7 +1204,7 @@
           "group": "1_agentTower.chat@3"
         },
         {
-          "command": "agentTower.chat.newConversationInEditor",
+          "command": "agentTower.chat.openLastConversation",
           "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'sidebar' && config.agentTower.chat.tabBarButton != 'off'",
           "group": "navigation@0.5"
         },
@@ -1164,6 +1244,11 @@
           "command": "agentTower.chat.quoteSelection",
           "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected",
           "group": "2_reply@1"
+        },
+        {
+          "command": "agentTower.chat.askAboutSelection",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected && agentTowerChatSideQuestion",
+          "group": "2_reply@2"
         },
         {
           "command": "agentTower.chat.addToGroup",
@@ -1446,7 +1531,7 @@
         "agentTower.chat.escapeStops": {
           "type": "boolean",
           "default": true,
-          "description": "Press Esc to stop the agent while it works. When off, use the Stop button; Esc still closes menus and boxes."
+          "description": "Press Esc to stop the agent while it works. When off, use the Stop button. Either way, Esc closes menus and boxes, and declines permission requests and questions."
         },
         "agentTower.chat.respectGitIgnore": {
           "type": "boolean",
@@ -1725,7 +1810,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Keep a work plan in each Claude Code conversation, and in each conversation on OpenCode 2: the plan goes with every message, and the model gets the means to change it. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "Keep a work plan in each Claude Code and Codex conversation, and in each conversation on OpenCode 2: the plan goes with every message, and the model gets the means to change it. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.planBar": {
           "type": "boolean",
@@ -1772,7 +1857,7 @@
         "agentTower.chat.tabBarButton": {
           "type": "string",
           "enum": ["tab", "sidebar", "off"],
-          "enumDescriptions": ["A new conversation in a tab.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation button either."],
+          "enumDescriptions": ["The chat tab used last, or a new conversation in a tab when none is open.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation button either."],
           "default": "tab",
           "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's mark shows where Codex's program was found: New Codex Conversation, in a tab, except while the Agent Tower button starts Codex too; with `sidebar`, Open Codex Sidebar, which shows the Codex conversation the sidebar holds, or starts one there."
         },
@@ -1954,6 +2039,16 @@
           "default": true,
           "markdownDescription": "Reopen the chat tabs that were open when the window closed but that VS Code did not restore, as can happen after the window lost its remote connection; the status bar says how many for ten seconds. Tabs you closed stay closed."
         },
+        "agentTower.chat.promptSuggestions": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "In a Claude Code conversation, suggest your next message in the message box after Claude replies; Tab takes it. Suggestions add a little to your usage, and Claude Code makes none with some providers."
+        },
+        "agentTower.chat.enableNewConversationShortcut": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view starts a conversation with the agent shown there. Off, the key is VS Code's New File there too."
+        },
         "agentTower.chat.reopenClosedSessionShortcut": {
           "type": "boolean",
           "default": true,
@@ -1963,11 +2058,6 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Show **Implement with Codex** above each TODO comment in a file, while Codex's program is found: it starts a Codex conversation in the chat sidebar that implements the comment and removes it."
-        },
-        "agentTower.chat.loadRestoredTabs": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "After a reload, or when the window opens, load the conversations in background chat tabs too, instead of each one when you first click its tab. Each tab comes to the front for a moment, then the tab you had in front comes back. Off, a background tab still loads when its conversation has messages queued from before the reload."
         },
         "agentTower.chat.pinPrompt": {
           "type": "boolean",
@@ -1979,25 +2069,25 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Have the model keep a short summary and status of each Claude Code conversation, and of each conversation on OpenCode 2, in its plan, shown by Agent Tower when the conversation is clicked. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "Have the model keep a short summary and status of each Claude Code and Codex conversation, and of each conversation on OpenCode 2, in its plan, shown by Agent Tower when the conversation is clicked. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.tellOpenCodeYourTimeZone": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Tell the model your time zone when it differs from that of the machine OpenCode runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "Agent Tower tells the model your time zone when it differs from the zone on the machine running OpenCode, as it can over Remote-SSH. It sends the note (about 90 tokens) with your first message, after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.tellClaudeYourTimeZone": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Tell Claude Code your time zone when it differs from that of the machine Claude Code runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "Agent Tower tells Claude the time and time zone where you read the chat page so Claude gives you times in your zone. Takes effect from your next message, without a reload. It skips the note when your zone matches the zone on the machine running Claude Code, as it usually does when VS Code and Claude Code run on the same machine. Agent Tower sends the note (about 90 tokens) when a conversation starts, after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.tellCodexYourTimeZone": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Tell Codex your time zone when it differs from that of the machine Codex runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "While this setting is on, Agent Tower's Codex chat page sends Codex the time zone where you read the chat with each message, as Codex's own page does. Once a page has sent your zone in a conversation, Agent Tower skips the extra note. In `codex exec`, the terminal client, and sub-agents, no page sends your zone, so Agent Tower tells Codex your zone when it differs from the zone on the machine running Codex, so you get times in your zone. The note takes about 90 tokens and repeats after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
         }
       }
     },
@@ -2017,21 +2107,32 @@
         "mac": "cmd+shift+escape",
         "linux": "ctrl+shift+escape",
         "win": "shift+alt+y",
-        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat'"
+        "when": "isWorkspaceTrusted && (activeCustomEditorId == 'agentTower.chat.chat' || !agentTower.chat.otherChatLast)"
+      },
+      {
+        "command": "runCommands",
+        "args": {
+          "commands": [{ "command": "agentTower.chat.newConversationFromPage", "args": { "where": "tab" } }]
+        },
+        "key": "cmd+shift+escape",
+        "mac": "cmd+shift+escape",
+        "linux": "ctrl+shift+escape",
+        "win": "shift+alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && terminalFocus && !isMac"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",
         "key": "ctrl+n",
         "mac": "cmd+n",
         "args": { "where": "tab" },
-        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus && !agentTower.chat.codexTabInFront"
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.codexTabInFront"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",
         "key": "ctrl+n",
         "mac": "cmd+n",
         "args": { "where": "sidebar" },
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && !agentTower.chat.sidebarCodex"
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex"
       },
       {
         "command": "agentTower.chat.newCodexConversationInSidebar",
@@ -2040,12 +2141,39 @@
         "when": "isWorkspaceTrusted && agentTower.chat.codexComposerFocus && activeCustomEditorId == 'agentTower.chat.chat' && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
       },
       {
+        "command": "agentTower.chat.nextPrompt",
+        "key": "ctrl+alt+down",
+        "mac": "cmd+alt+down",
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.nextPrompt",
+        "args": { "where": "sidebar" },
+        "key": "ctrl+alt+down",
+        "mac": "cmd+alt+down",
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+      },
+      {
+        "command": "agentTower.chat.previousPrompt",
+        "key": "ctrl+alt+up",
+        "mac": "cmd+alt+up",
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.previousPrompt",
+        "args": { "where": "sidebar" },
+        "key": "ctrl+alt+up",
+        "mac": "cmd+alt+up",
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+      },
+      {
         "command": "agentTower.chat.toggleFocusView",
         "key": "ctrl+alt+f",
         "when": "activeCustomEditorId == 'agentTower.chat.chat'"
       },
       {
         "command": "agentTower.chat.focusInput",
+        "args": "editor",
         "key": "cmd+escape",
         "mac": "cmd+escape",
         "linux": "ctrl+escape",
@@ -2059,6 +2187,41 @@
         "linux": "ctrl+escape",
         "win": "alt+y",
         "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.blurInput",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+      },
+      {
+        "command": "agentTower.chat.focusInput",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && (inWelcome || editorAreaFocus && activeEditorGroupEmpty)"
+      },
+      {
+        "command": "agentTower.chat.focusInput",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && !editorFocus && !inChat && (listFocus || textInputFocus || inputBoxFocus)"
+      },
+      {
+        "command": "runCommands",
+        "args": {
+          "commands": ["agentTower.chat.focusInput"]
+        },
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && terminalFocus"
       },
       {
         "command": "agentTower.chat.insertAtMention",

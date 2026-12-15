@@ -8,7 +8,26 @@ You can use three agents on the Agent Tower chat page, each in a separate progra
 
 For Claude Code, Agent Tower first uses the `claude` program in Claude Code's VS Code extension, the same program Claude Code's panel runs. Without that extension, Agent Tower uses the first `claude` on `PATH`. If it finds none, it checks the locations where Claude Code's installers put the program. For Codex, Agent Tower uses the first `codex` on `PATH`. If it finds none, it uses the `codex` in Codex's VS Code extension. You can [choose another program for a channel](#choose-how-each-program-starts).
 
-Agent Tower does not install Claude Code or Codex. If it cannot find `claude`, a new Claude Code conversation shows an error. Agent Tower looks for OpenCode on `PATH` and in the folders OpenCode's installers use, or uses the path you set in `agentTower.chat.opencode.path`. You can download OpenCode with **Download OpenCode 2.4.1**.
+Agent Tower does not install Claude Code or Codex. If it cannot find `claude`, a new Claude Code conversation shows an error. You can install OpenCode yourself or download it through Agent Tower; see [Install OpenCode](#install-opencode).
+
+## Install OpenCode
+
+To install OpenCode 2 yourself, run `npm install -g @opencode/cli`. You can also download OpenCode 2.4.1 from GitHub with **Download OpenCode 2.4.1**. OpenCode 1 also works for chatting. To install it, run `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
+
+When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` in this order:
+
+1. Each folder on `PATH`.
+2. `~/.opencode/bin`, `~/.local/bin`, `~/.bun/bin`, `~/.npm-global/bin`, `~/.volta/bin` and `~/.local/share/pnpm`.
+3. On Windows, `%APPDATA%\npm` and `%LOCALAPPDATA%\opencode\bin`. On Linux and macOS, `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin`.
+4. The copy downloaded with **Download OpenCode 2.4.1**.
+
+Agent Tower skips a copy older than 1.19.6 and keeps looking. It uses that copy only if it finds nothing else ([why](known-limits.md#opencode-next-to-opencode-agent-plus)). A copy you install yourself takes precedence over the download if it meets the version requirement.
+
+If OpenCode is somewhere else, set `agentTower.chat.opencode.path` to its path in your User settings. In a Remote-SSH window, set it in the remote machine's settings. Agent Tower uses the copy you specify even if it is older than 1.19.6.
+
+The first time you start or open an OpenCode conversation in a window, Agent Tower asks whether to download OpenCode 2.4.1 from GitHub if it cannot find OpenCode. The notification shows the download size and has a **Download OpenCode** button. Agent Tower asks only once in that window. You get no prompt if you never open an OpenCode conversation there, or if `agentTower.chat.opencode.path` points to a file that is not a program.
+
+If Agent Tower finds a version older than 1.19.6, the Conversations sidebar shows this message above the list: `OpenCode <version> is too old: Agent Tower needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest and reload the window.` If `agentTower.chat.opencode.path` is empty and a download is available for your machine, the message adds `Or download it with the button here.` and a **Download OpenCode** button.
 
 ## Start a conversation
 
@@ -61,7 +80,8 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - A message you send while a Claude Code turn runs waits above the message box, marked Queued. Hover over it for **Remove from queue**, **Edit**, which puts its words back in the message box, and on the last one **Send now** (**Send all now** for more than one), which has Claude stop what it is doing and start on it.
 - The history button under the message box, or `/history`, opens the list of your conversations above the message box, with the ones running and the ones waiting for you marked.
 - `/instructions` opens the folder's `AGENTS.md`, made empty if there is none; in a Claude Code conversation it opens the Memory dialog at its `CLAUDE.md` files. `/extension-settings` opens Agent Tower's settings, and `/docs` this help. `/copy` copies the latest reply, `/copy 2` the one before it. `/export` saves the conversation as Markdown, to the file you name after it or one you pick.
-- Click an image in a reply that is shown smaller than its size to see it larger. Esc or a click closes it.
+- Click any image shown in a reply, even one already at full size, to open it over the chat page as large as the panel allows, with its alt text underneath. Use **Download image** to save it to a file you choose, or use **Zoom out** and **Zoom in** to change the zoom percentage shown between them; press 0 to fit the image to the panel again.
+- If the reply has several images, use **Previous image** and **Next image** or the Left and Right arrow keys to move between them; press Esc or click anywhere except on a button to close the view.
 - A very long Claude Code transcript opens with its latest turns. **Load earlier messages** at the top reads the turns before them.
 - The subagent filter under the message box shows all rows, only the main agent's (**Main**), or one subagent's.
 - Hover over or focus the context ring under the message box to see how much of the context window is in use and how much is left before the agent compacts on its own. **Compact now** compacts the conversation when its agent has a compact command.
@@ -69,6 +89,30 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - A Claude Code conversation's Agent map has a section for each kind of work it left: **Background tasks**, **Detached commands** (Linux only), **Scheduled prompts**, `claude -p` sessions and `claude --bg` sessions. A `claude --bg` session stays after it ends; click its card for what it waits for, its result, its task, and the `claude attach` and `claude logs` commands. A background subagent that handed back its report stays too; click its card to read the report.
 - When `claude --bg` or `claude -p` stops because Claude Code hasn't trusted the folder, a notification offers **Trust Folder**. Trusting it records the answer in Claude Code's `.claude.json`, as answering Claude Code's own question does, and tells the conversation it can start the command again.
 - Right-click a web link in a reply and choose **Open in Integrated Browser** to open it in VS Code's integrated browser (or its Simple Browser if your version has no integrated browser). For a file link, choose **Reveal in Explorer View** to show the file in the Explorer, or use **Copy Link** on either kind of link to copy it. To quote words from a reply, select them, right-click the selection, and choose **Quote Reply Text** to put them in the message box with `> ` before each line. Right-click elsewhere on the page and choose **Add to Group...** to add an unarchived conversation to a group in the Conversations sidebar: pick an existing group or choose **New Group...** and type a name.
+- On a Claude Code or OpenCode page, each thinking row reads "Thinking…" while the model thinks, then shows how long it took, for example "Thought for 12s"; if you reopen the conversation from its record, the row reads "Thought". Click a row to read the reasoning. When focus is outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they're all open.
+- If a tool call's **IN** or **OUT** box cuts off text at the bottom, contains a line wider than the box, or folds long command output, click the box to open the full text in a read-only editor tab. The editor wraps lines when you open a single line or a command.
+- If a turn ends in an error, you see **Copy error**, **Try again** and **Show Logs** under the error. Use **Try again** to resend the turn's message when the conversation is idle.
+- In a Claude Code conversation, `/model` opens the model list and `/effort` opens the same list with the effort options underneath. If you add words after either command, the page sends it to Claude Code. Use `/context` to open the context usage box under the context ring; the box tells you while it's reading what fills the context window and shows the reason if it fails.
+- Use `/focus` to toggle Focus view, or `/focus on` and `/focus off` to set it. These commands work whether or not `agentTower.chat.focusViewButton` shows the button under the message box.
+- Select words in a reply to see a small bar beside them. Click **Quote** to put the selection in the message box with `> ` before each line. In a Claude Code conversation, the bar also has **Side question**.
+- In a Claude Code conversation, use `/btw <question>`, click **Side question** on the selection bar, or choose **Ask Side Question About Reply Text** from the right-click menu to open the Side question box above the message box. Claude answers there beside the conversation without interrupting a running turn; you can ask one question at a time, and a new question replaces one that's waiting. Answers already in the box go with your next question unless you empty the box with its clear button.
+- After Claude replies in a Claude Code conversation, the empty message box can show the message Claude Code expects you to send next. Press Tab to put the suggestion in the box. Claude Code makes suggestions only while the tab is visible and `agentTower.chat.promptSuggestions` is on.
+
+## Images in replies
+
+You can see a local PNG, JPEG, GIF, WebP or SVG image in a reply if it uses an absolute path or a `file://` URL. A relative path doesn't identify which folder the reply means, so the page can't resolve it. The limit per image is 8 MB in OpenCode and Claude Code conversations and 32 MB in Codex conversations.
+
+Over Remote-SSH, Agent Tower reads the file on the remote machine where the agent wrote it. If it can't read the file, you see the reason and the path in place of the image, or a grey block in a Codex conversation.
+
+The page doesn't load images from `http` or `https` addresses. You see a link with the image's alt text, or its address if it has no alt text. Hover over the link to see "Web images are not loaded here. Click to open in the browser." Click it to open the address in your browser.
+
+The work plan plugin tells the agent to save images it wants to show you in the conversation's own folder:
+
+- OpenCode: `~/.agent-tower-chat/scratch/<session id>/`
+- Claude Code: `~/.claude/scratch/<project folder>/<session id>/`, where `<project folder>` is the folder under `~/.claude/projects/` that holds the conversation's transcript
+- Codex: `$CODEX_HOME/scratch/<folder>/<session id>/`, where `<folder>` is the conversation's folder with each character other than a letter or digit replaced by `-`
+
+The plugin sends the note once per conversation and again after context compaction. `agentTower.chat.replyImages` is on by default. If you turn it off, you see each reply image's alt text and path instead of the image, and the plugin stops telling the agent where to save images. Images you send yourself still appear.
 
 ## Conversations in the background
 
@@ -88,7 +132,11 @@ If the process stops unexpectedly, the next window that needs it starts another.
 
 Without Node.js 20 or later on `PATH`, the process uses VS Code's executable. On Windows, stop it with the command before updating VS Code.
 
-If you turn the setting off, select **Reload Window** in the notification to apply the change. The three agents' conversations then run in the VS Code window, and closing or reloading the window stops a running OpenCode or Codex turn. For Claude Code, closing or reloading the window closes the input that Agent Tower sends to `claude`, so `claude` finishes its turn and exits; when you reopen the conversation, the reply is there, or if the turn is still in progress, the tab waits for `claude` to exit before continuing the conversation.
+### With the setting off
+
+If you turn `agentTower.chat.runInBackground` off, select **Reload Window** in the notification to apply the change. The three agents' conversations then run in the VS Code window, and closing or reloading the window stops a running OpenCode or Codex turn.
+
+For Claude Code, closing or reloading the window closes the input that Agent Tower sends to `claude`, so `claude` finishes its turn and exits; when you reopen the conversation, the reply is there, or if the turn is still in progress, the tab waits for `claude` to exit before continuing the conversation. For all three agents, if you close a conversation's chat tab or close the conversation in the sidebar view, you stop its running turn.
 
 ## What a Claude Code conversation shows
 
@@ -118,6 +166,17 @@ A Claude Code conversation also shows what Claude Code's panel shows beside the 
 | A red clock beside the permission mode | The prompt cache has gone cold. Hover over it for how long the session has been idle and how many tokens the next message writes to the cache again. While the cache is warm, the model button's tooltip says how many minutes it has left |
 | `/status`, `/sandbox`, `/skills`, `/plugin` | Claude Code's Status, Sandbox, Skills and Plugins dialogs, read from `claude`: its version, session, provider, model, MCP servers and settings errors; the sandbox's mode, fallback, excluded commands and restrictions; each skill's source, size and state; the installed, built-in and available plugins and the marketplaces. An available plugin shows how many times it was installed and links to its source; an installed one says why it could not be loaded, with a box of what you can do about it, what of it is not running, and the state of each of its MCP servers. Changes are made as in Claude Code's panel and written to Claude Code's own settings: install a plugin for you, for this project or locally, turn it on or off, or uninstall it (keeping or deleting its saved data); pick the sandbox's mode, allow or refuse the unsandboxed fallback, and exclude a command; set a skill to On, Name only, User only or Off; add a marketplace from a GitHub repository, a URL or a path, refresh one to get its latest list of plugins, or remove one after it names the installed plugins that go with it. A setting that is locked, or a change Claude Code refuses, says why. Agent Tower's work plan plugin can be turned off but not uninstalled, nor its marketplace removed, as either would delete your plans. When the running session cannot load the changed plugins, **Reload plugins** offers to try again or to restart Claude |
 | `/hooks`, `/permissions`, `/memory` | Claude Code's Hooks, Permission rules and Memory dialogs, read from `claude` and changed as in Claude Code's panel. Hooks lists each event's hooks and where each comes from: add, edit or remove one in your user, project or local settings; a hook from a plugin, from managed settings or from the session can only be read. Permission rules lists the Allow, Ask and Deny rules by the settings file each comes from, and the folders Claude can work in: add a rule for this project (just you), all projects or this project (shared), or remove one. Memory turns auto-memory on or off and lists what Claude remembers about this project, where a memory can be read, edited or deleted. Its **Instructions** page, which `/instructions` also opens, opens a `CLAUDE.md` file in the editor; **Restart Claude** in the note that follows saves the file and restarts Claude, so the session reads what you wrote |
+| `/tags`, `/output-style` | Claude Code's Tags and Output styles dialogs. Tags picks this session's spend tags, when Claude Code offers them. Output styles picks a style, or builds a custom one and saves it for this project or for you |
+| **Update** and **Configure options** in a plugin's **⋯** menu | Updates the plugin, or edits the options it asks for. Turning off a plugin your team turned on asks whether to turn it off for you or for everyone |
+| `/usage`, **View details** in Account & usage | Claude Code's Account and usage dialog for the conversation: how you are signed in and, as Claude Code reports them, your plan's limits or this session's cost, time, changed lines and usage by model |
+| `/feedback`, `/bug` | Claude Code's Report a problem box, when Claude Code offers it. With a sign-in whose reports stay on this computer, such as Amazon Bedrock, it saves the report there and **Show folder** shows it |
+| `/plan`, `/tasks` | `/plan` turns plan mode on, then sends the words after it or shows the plan. `/tasks` opens the map of the session's background work |
+| **Sign in to Claude Code** over the message box | Claude Code found no sign-in, or a turn ended for want of one. **Sign in** runs Claude Code's sign-in in a terminal |
+| **Held message from another session** over the message box | A message from another session that Claude Code holds for your review. **Deliver** sends it to the conversation and **Deny** drops it. The two **Always deliver** answers stop holding such messages, in this session or in every session on this computer |
+| **Session paused**, or an MCP server's form or link | Cards Claude Code asks you to answer in the conversation: switch models or edit your message and try again; fill in what an MCP server asks for, or open its link and continue |
+| **Switch to bypass permissions?** | Asked when you choose Bypass permissions after Claude Code started in auto mode in its place |
+| A **Code review** row | The findings of a ReportFindings call, most severe first, each with its file and line |
+| **Diagnostics · Editor problems** on a row | The new problems VS Code reported after the conversation changed a file. Click **Found N new problems** to read them |
 | **Make auto mode your default permission mode?** over the message box | Claude Code's offer, when it makes one. **Yes** switches the conversation to auto mode and makes auto mode the default in your user settings. After either answer the offer does not come back |
 | A card with **Continue** and **Stop** | Auto mode runs on Claude Code's built-in classifier and asks whether to go on. **Stop** ends the turn |
 | `Auto mode: …` on a call's row | The reason auto mode's classifier gave for refusing that call |
@@ -170,6 +229,30 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 
 If `agentTower.chat.runInBackground` is on and every conversation on this machine belongs to one of Agent Tower's own chat pages, the background process handles supervisors' requests, sends notices and passes messages even with all windows closed. Otherwise VS Code windows do this. If another conversation messages one that runs tools without asking, the message stays unsent in its message box in a VS Code window that shows it. You decide whether to send it. Without such a window, the message is not delivered. See [Supervisor panel](supervisor.md#supervisors-in-the-background).
 
+## Coming from OpenCode Agent Plus
+
+In Agent Tower, your OpenCode and Claude Code conversations use the same chat page, with controls and rows where you see them in Claude Code's own panel. That's why your OpenCode conversation looks different from one in OpenCode Agent Plus. Some controls are in different places.
+
+| In OpenCode Agent Plus | In Agent Tower |
+| --- | --- |
+| The selection chip under the message box shows the file and lines, such as `extension.js:12-20` | It shows `N lines selected`; hover over it for the file and lines |
+| A sent message lists its attachments as `Image`, `Selection <file>:<lines>` or a file name | Each attachment is a card: an image with its thumbnail, a selection as `<file>#12-20` with the file's type, and a file you can click to open |
+| The effort is a drop-down of its own beside the model | The model pill shows `<model> · <effort>`. Click it to open the model list, whose bottom row sets the effort: click a level, or click `Effort (<level>)` for the next one |
+| The model list is as wide as the message box | The list is titled `Model` and lines up with the model pill; its filter works the same |
+| The mode is a drop-down | The mode pill opens a menu titled `Mode`, with each mode's description and the current one checked. Shift+Tab in the message box moves to the next mode |
+| A permission request names the file to edit | An edit request shows the whole change in the card. A path shows as the file's name with its folder in grey, without the conversation's folder |
+| Each answered permission request leaves a line such as `Allowed once` | Answered requests leave no line: the tool's row shows what ran. A denied request keeps its line only when its call has no row of its own |
+| An answered question shows the whole form | It shows only what you chose; **Show all options** and **Show only the answer** switch between the two |
+| Hover over your message for **Rewind to here** and **Fork from here** | Hover over it for one **Fork or rewind** button, whose menu has **Fork session from here** and **Rewind to here**, while no turn runs. Each reply also has **Fork from here**, which forks the conversation with everything up to that reply |
+| A rewind asks for confirmation in a VS Code dialog | It asks at the top of the chat page and quotes the message; a VS Code dialog asks only when the page cannot |
+| Clicking a subagent's card in the Agent map scrolls to the call that started it | Clicking it opens the subagent's details. The card shows the subagent's latest step (`Working` before its first), how long it has run and its tokens, updated every second. The conversation's own card reads `Main agent · <model> · <tokens> tokens in context`. A background command's card still scrolls to its call |
+| The copy of your current message pinned at the top folds to `agentTower.chat.foldedMessageLines` | It shows two lines; **Show more of the message** unfolds it to that height |
+| A dot marks each line of a reply, with a line from the first dot to the last | Reply text has no dot; a line joins only tool calls and requests that follow one another |
+| A date line sits above the first message of each day | There is none above the conversation's first message, only where the day changes |
+| A finished edit row is folded, and unfolds into red and green lines in one column | It starts unfolded, and a change that deletes lines shows the two versions side by side |
+| A compaction shows `Compacting the conversation…` | It shows `Compacting conversation` |
+| A `Summary` row under the compaction line shows the summary | Click the compaction line itself |
+
 ## Choose how each program starts
 
 `agentTower.chat.claude.channels` and `agentTower.chat.codex.channels` list the ways to start each program. Set `name` to the channel name and `program` to the program to start, or leave `program` empty to let Agent Tower find it. Use `args` for arguments that go before Agent Tower's own and `env` for environment variables. New conversations use the first channel in the list.
@@ -189,6 +272,74 @@ Every Claude Code channel gets the variables set in the official Claude Code ext
 ## Sign in
 
 **Sign In to Claude Code or Codex** asks you to choose an agent or channel wherever you have more than one choice. It runs the program's own sign-in (`claude auth login`, `codex login`) in a terminal with the channel's program, arguments and environment. The program stores your account in its usual location without sharing its tokens with Agent Tower.
+
+## Connect OpenCode to a model provider
+
+In a chat tab, open the model list under the message box and choose `Connect a provider…`, or run **Connect a Model Provider**. Agent Tower runs `opencode auth login` in a VS Code terminal, where you choose a provider and enter its credentials. In a Remote-SSH window, the terminal runs on the remote machine and OpenCode saves the credentials there.
+
+When you close the terminal, OpenCode restarts and each chat tab reloads its model list. If any OpenCode turns are still running, you see `OpenCode will restart for the new provider when the OpenCode turns running in this window have ended.` A notification then tells you whether sign-in connected a provider, saved new credentials for a provider already connected, or saved nothing.
+
+### Amazon Bedrock
+
+OpenCode connects to Amazon Bedrock through the AWS credential chain. Bedrock models appear under the `amazon-bedrock` provider.
+
+To configure Bedrock through Agent Tower, set your profile and Region in User settings, or in Remote settings in a Remote-SSH window. Agent Tower passes only the values you set.
+
+| Setting or command | What OpenCode gets |
+|---|---|
+| `agentTower.chat.bedrock.profile` | `AWS_PROFILE` |
+| `agentTower.chat.bedrock.region` | `AWS_REGION` |
+| **Set Amazon Bedrock API Key** | `AWS_BEARER_TOKEN_BEDROCK` |
+
+Agent Tower keeps the key in VS Code's secret storage on your computer. In a Remote-SSH window, Agent Tower reads the key from your computer and passes it to OpenCode on the remote machine. **Clear Amazon Bedrock API Key** removes the key. Changing the profile, Region or key restarts OpenCode once no OpenCode conversation is running a turn.
+
+You can also configure Bedrock in `~/.config/opencode/opencode.json`. Add the example for your OpenCode version, replacing `<profile>` with your profile and `us-east-1` with your Region.
+
+OpenCode 2:
+
+```json
+{
+  "providers": {
+    "amazon-bedrock": {
+      "settings": {
+        "profile": "<profile>",
+        "region": "us-east-1"
+      }
+    }
+  }
+}
+```
+
+OpenCode 1:
+
+```json
+{
+  "provider": {
+    "amazon-bedrock": {
+      "options": {
+        "profile": "<profile>",
+        "region": "us-east-1"
+      }
+    }
+  }
+}
+```
+
+You can also set variables in the environment VS Code starts with. Use `AWS_PROFILE` and `AWS_REGION` for your profile and Region, `AWS_BEARER_TOKEN_BEDROCK` for a Bedrock API key, or `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for access keys.
+
+OpenCode reads that environment only when it starts. If `agentTower.chat.runInBackground` is off, reload the window. With the default setting on, OpenCode runs in Agent Tower's background process, so reloading the window does not restart it. Run **Stop Background Conversations**, then open the conversation again to start OpenCode with the new environment.
+
+### Other providers
+
+Run **Connect a Model Provider**, or run `opencode auth login` on the machine where OpenCode runs. Agent Tower's profile, Region and key settings apply only to Amazon Bedrock.
+
+To add environment variables to the OpenCode process that Agent Tower starts, set `agentTower.chat.opencode.environment` in User or Remote settings, for example `{ "OPENAI_BASE_URL": "https://…" }`. You cannot set it in Workspace settings. The Bedrock profile, Region and stored key take precedence over `AWS_PROFILE`, `AWS_REGION` and `AWS_BEARER_TOKEN_BEDROCK` set there. Permission rules you set there in `OPENCODE_CONFIG_CONTENT` replace Agent Tower's permission rules.
+
+### Check the connection
+
+Run **Test OpenCode Connection** to count the models OpenCode lists. For example, you might see `OpenCode 2.4.1 is connected: 120 models, 40 of them on Amazon Bedrock.` Until you open a conversation, you see `OpenCode <version> is installed. Its models show up once you open a conversation.`
+
+If OpenCode lists no Bedrock models, you see `OpenCode <version> lists N models, none on Amazon Bedrock.` If Bedrock refuses your credentials, you see `Amazon Bedrock refused the credentials: <error>`. Both messages have a **How to fix** button that lists the ways to set up Bedrock credentials.
 
 ## Settings
 
@@ -219,14 +370,14 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. Off, add it by clicking the pill that shows the file name in the row under the message box, or with Alt+K |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | Sends with Ctrl+Enter (Cmd+Enter on macOS), and Enter starts a new line |
 | `agentTower.chat.contextUsageThreshold` | `0` | The context meter shows once more than this percentage of the context window is in use; `0` shows it from the first reply |
-| `agentTower.chat.escapeStops` | `true` | Esc stops the turn while the agent works. Off, only the Stop button stops it; Esc still closes menus and boxes |
+| `agentTower.chat.escapeStops` | `true` | Esc stops the turn while the agent works. Off, only the Stop button stops it. Either way, Esc closes menus and boxes, and declines a permission request or question waiting for an answer |
 | `agentTower.chat.respectGitIgnore` | `true` | Leaves the files git ignores out of the @ list. Files git tracks are listed either way |
 | `agentTower.chat.showFixActions` | `true` | Shows **Fix with Agent Tower** among the quick fixes on an error or a warning |
 | `agentTower.chat.foldedMessageLines` | `8` | How many lines of your messages, and of those a [supervisor](supervisor.md) sends for you, show before the rest folds behind **Show more** |
 | `agentTower.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply |
 | `agentTower.chat.focusView` | `false` | Shows only your messages, the last reply of each turn and one line for each turn's hidden tool calls. The **Focus** button under the message box and Ctrl+Alt+F turn it on and off |
 | `agentTower.chat.userMessageColor` | empty | Colours the words of your own messages: a CSS colour such as `#4fc1ff`, or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's text colour |
-| `agentTower.chat.tabBarButton` | `tab` | What the button with the OpenCode mark in an editor's title bar opens: `tab`, a new conversation in a tab; `sidebar`, the chat sidebar with the conversation it holds; `off`, neither that button nor the one with Codex's mark. With `tab`, the Codex button is left out while the first one starts Codex as well; with `sidebar`, the Codex button is **Open Codex Sidebar**. **Open Codex** follows it too |
+| `agentTower.chat.tabBarButton` | `tab` | What the button with the OpenCode mark in an editor's title bar opens: `tab`, the chat tab you used last, or a new conversation in a tab when none is open; `sidebar`, the chat sidebar with the conversation it holds; `off`, neither that button nor the one with Codex's mark. With `tab`, the Codex button is left out while the first one starts Codex as well; with `sidebar`, the Codex button is **Open Codex Sidebar**. **Open Codex** follows it too |
 | `agentTower.chat.openOnStartup` | `false` | Shows the chat sidebar once the window has started |
 | `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and each block of a reply |
 | `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model. Each tool call's row shows the context share, cost and model at that call |
@@ -251,8 +402,9 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. A turn that a scheduled prompt or another conversation's message started, or that answered with only a quiet reply (a dash or `[[quiet]]`, which the page hides), finishes without one. The note button in the toolbar sets it |
 | `agentTower.chat.chimeButton` | `true` | Shows the note button in the same places as the information button. The two note buttons turn the same chimes on and off by changing `agentTower.chat.chime` |
 | `agentTower.chat.reopenDroppedTabs` | `true` | Reopens the chat tabs VS Code did not restore when the window opened again, as [Open a conversation](#open-a-conversation) describes, and says in the status bar how many. Off, they stay closed |
+| `agentTower.chat.promptSuggestions` | `true` | In a Claude Code conversation, the message Claude Code expects you to send next shows in the empty message box after it replies; Tab takes it. Suggestions add a little to your usage, and Claude Code makes none with some providers |
+| `agentTower.chat.enableNewConversationShortcut` | `true` | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view starts a conversation with the agent shown there, as Codex's panel always does. Off, the key is VS Code's New File there too, as it is by default on Claude Code's panel |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | Ctrl+Shift+T (Cmd+Shift+T on macOS) reopens the conversation closed last. Off, the key is VS Code's Reopen Closed Editor |
-| `agentTower.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab. Tabs with a message not yet sent or a reply you have not read are loaded either way, so that the reply keeps its envelope |
 | `agentTower.chat.runInBackground` | `true` | Runs OpenCode, Claude Code and Codex conversations in a background process, so that they go on when the window reloads or closes: [Conversations in the background](#conversations-in-the-background) |
 | `agentTower.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |
 | `agentTower.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
@@ -264,11 +416,11 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.bedrock.profile` | empty | The AWS profile OpenCode uses for Amazon Bedrock, as `AWS_PROFILE` |
 | `agentTower.chat.bedrock.region` | empty | The AWS Region OpenCode uses for Amazon Bedrock, as `AWS_REGION` |
 | `agentTower.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn |
-| `agentTower.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each Claude Code conversation and each OpenCode 2 conversation. Applies only in the Custom [token mode](token-costs.md) |
+| `agentTower.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each Claude Code and Codex conversation and each OpenCode 2 conversation. Applies only in the Custom [token mode](token-costs.md) |
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | How many messages you must have sent before a conversation without a work plan is offered one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |
 | `agentTower.chat.workPlanQuietWhenReplyMatches` | empty | A regular expression (Python syntax): when the latest reply matches it, the work plan's reminders around a compaction stay silent |
-| `agentTower.chat.conversationBrief` | `true` | Has the model of a Claude Code or OpenCode conversation keep its [brief](conversations-panel.md#see-where-a-conversation-stands). Applies only in the Custom token mode |
+| `agentTower.chat.conversationBrief` | `true` | Has the model of a Claude Code, Codex or OpenCode conversation keep its [brief](conversations-panel.md#see-where-a-conversation-stands). Applies only in the Custom token mode |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | Tells OpenCode's model your time zone when it differs from that of the machine OpenCode runs on. Applies only in the Custom token mode |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | Tells Claude Code your time zone when it differs from that of the machine Claude Code runs on. Applies only in the Custom token mode |
 
@@ -280,9 +432,12 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 
 | Command | What it does |
 | --- | --- |
-| **New Conversation** (also the button with the OpenCode mark in an editor's title bar) | Starts a conversation with the agent [Start a conversation](#start-a-conversation) describes |
+| **New Conversation** | Starts a conversation with the agent [Start a conversation](#start-a-conversation) describes |
+| **Open** (the button with the OpenCode mark in an editor's title bar, and **Agent Tower** at the right of the status bar) | Brings the chat tab you used last to the front, or starts a conversation as **New Conversation** does when no chat tab is open |
 | **New OpenCode Conversation**, **New Claude Code Conversation**, **New Codex Conversation** (also the button with the Codex mark in an editor's title bar, once Codex's program has been found) | Starts a conversation with that agent |
-| **New Conversation with the Agent Shown** (Ctrl+N, Cmd+N on macOS, in a chat tab or the Agent Tower Chat view, but for Codex's; Ctrl+Shift+Esc, Cmd+Shift+Esc on macOS, Shift+Alt+Y on Windows, in a chat tab) | Starts a conversation with the agent of the one shown: in a new tab from a tab, in the view from the view. An empty view starts the agent **New Conversation** would |
+| **New Conversation with the Agent Shown** (Ctrl+N, Cmd+N on macOS, in a chat tab or the Agent Tower Chat view, but for Codex's; Ctrl+Shift+Esc, Cmd+Shift+Esc on macOS, Shift+Alt+Y on Windows, anywhere, the terminal included) | Starts a conversation with the agent of the one shown: in a new tab from a tab, in the view from the view. An empty view starts the agent **New Conversation** would |
+| **Open in New Window** | Starts a conversation as **New Conversation** does, in a tab moved into a VS Code window of its own |
+| **Open in Primary Editor** | Starts a conversation as **New Conversation** does, in the editor group of chat tabs or else the active one, without adding or locking a group |
 | **New Conversation in the Sidebar** (also the plus button in the title bar of the Agent Tower Chat view) | Starts a conversation in the [sidebar](#open-a-conversation-in-the-sidebar) with the agent [Start a conversation](#start-a-conversation) describes |
 | **Open the Chat Sidebar** (also the button with the OpenCode mark in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`) | Shows the [sidebar](#open-a-conversation-in-the-sidebar) with the conversation it holds |
 | **New Chat in ChatGPT Sidebar** (also Ctrl+N, Cmd+N on macOS, in the message box of a Codex chat tab) | Starts a Codex conversation in the sidebar; the tab stays as it is. In a Codex tab outside its message box, and in the sidebar showing a Codex conversation, Ctrl+N is VS Code's |
@@ -300,6 +455,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Open in Integrated Browser** | Opens that web link in VS Code's integrated browser, or its Simple Browser in a VS Code without one |
 | **Reveal in Explorer View** | Shows the file that link names in the Explorer |
 | **Quote Reply Text** | Puts the words selected in a reply into the message box as a quote, each line after `> ` |
+| **Ask Side Question About Reply Text** | In a Claude Code conversation, opens the side question box above the message box with the words selected in a reply quoted in it |
 | **Archive Conversation** | Archives the conversation of the active chat tab, as Archive on its row in the session list does; the tab stays open |
 | **Set Goal...** | Gives the Codex conversation in the active chat tab a goal to work toward on its own |
 | **Pause Goal** | Pauses the goal of the Codex conversation in the active chat tab, or of the row it is chosen on |
@@ -328,6 +484,8 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Restart Background Host** | Restarts the background process with the newest Agent Tower installed, while OpenCode keeps running: [Conversations in the background](#conversations-in-the-background) |
 | **Toggle Focus View** | Turns `agentTower.chat.focusView` on or off |
 | **Focus the Message Box**, **Back to the Editor** | Moves between the editor and the message box of the chat tab you used last |
+| **Go to Next Prompt**, **Go to Previous Prompt** (Ctrl+Alt+Down and Ctrl+Alt+Up, Cmd+Alt on macOS, in a chat tab or the Agent Tower Chat view) | Goes to your next or previous message in the conversation, as the arrows beside the conversation do |
+| **Focus Last Message** | Puts the keyboard's focus on the last message of the chat tab in front, for a screen reader to read it |
 | **Insert @-Mention Reference**, **Add to Conversation** | Inserts a reference to the file in the editor, with the lines you selected, in the message box of the chat tab you used last. **Add to Conversation** in the Explorer does the same for the files you right-click |
 | **Fix with Agent Tower** | Adds the file, the line and the problem to the message box of the chat tab you used last. On a failed test in the Test Results or the editor, adds the test's lines, the failure and what was expected and given |
 | **Add Cell to Conversation** | In a notebook cell's title bar: adds the cell's number, its notebook, its source and what it printed to the message box; for a cell that failed, asks to fix it |
@@ -343,10 +501,12 @@ When a chat tab's full title does not fit in the tab bar, VS Code cuts off the e
 
 ### OpenCode
 
-- With OpenCode 1, a conversation has no work plan, and you cannot rename it, rewind it (take the conversation and the files it changed back to before one of your messages) or fork it from a message; Agent Tower tells you once that the work plan needs OpenCode 2.
+- With OpenCode 1, a conversation has no work plan or plan bar, conversation brief, time-zone note, subagent progress, todo list, notices while OpenCode retries a request, messages to and from other conversations, supervising or skill search, and you cannot rename it, rewind it (take the conversation and the files it changed back to before one of your messages) or fork it from a message; Agent Tower tells you once that the work plan needs OpenCode 2.
+- The work plan also needs Python 3.7 or later on the machine where OpenCode runs.
 - Agent Tower can list OpenCode conversations starting with OpenCode 1.19.6. Starting with OpenCode 2.4.1, the model can ask you questions, which appear as forms. If your version is too old for a feature you need, update OpenCode.
 - **Download OpenCode 2.4.1** downloads only that version and is available only for macOS, Linux and Windows on x64 or arm64.
 - OpenCode marks its rewind interface as experimental, so rewinding a conversation may stop working after an OpenCode update. The confirmation says "Rewinding is experimental in OpenCode."
+- If you close the window while a rewind waits for your confirmation, the rewind OpenCode has staged stays pending in OpenCode; Agent Tower does not clear it.
 - On Windows, start OpenCode's terminal interface with the project folder's full path on the command line. Without the full path, a chat tab opens the conversation even while the terminal interface has it open.
 - On Windows, conversations started by `opencode run` appear in the **Conversations** sidebar even when `agentTower.sessions.hideBackground` is on. On Linux and macOS, that setting hides them along with other [background runs](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations).
 - With OpenCode 2, connecting Amazon Bedrock adds OpenCode's full Bedrock catalog to the model list, including models your account or Region cannot call. Choose one you have access to in your selected Region.

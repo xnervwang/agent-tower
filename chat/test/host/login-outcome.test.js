@@ -65,3 +65,12 @@ test('credentials() runs auth list on OpenCode 2, and returns null on OpenCode 1
   assert.equal(await run({ major: 2, minor: 4, patch: 1, text: '2.4.1' }, [new Error('no'), '']).oc.credentials(), null);
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+test('Connect a Model Provider and Test OpenCode Connection count OpenCode\'s models alone, and a sign-in waits only for OpenCode conversations\' turns', () => {
+  const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
+  assert.match(INDEX, /const before = await backend\.listModels\('opencode'\)\.catch\(\(\) => \[\]\);/, 'the models before the sign-in are OpenCode\'s');
+  assert.match(INDEX, /list = await backend\.refreshModels\('opencode'\);/, 'and those after it, listed without the other engines');
+  assert.match(INDEX, /const idleHere = \(\) => manager\.list\(\)\.filter\(ofOpenCode\)\.every\(/, 'the restart waits for OpenCode conversations\' turns only');
+  assert.match(INDEX, /const ofOpenCode = \(s\) => \{ const e = manager\.get\(s\.sessionId\); const en = e && e\.conversation \? e\.conversation\.engine : ''; return !en \|\| en === 'opencode'; \};/);
+  assert.match(INDEX, /const \[list, status\] = await Promise\.all\(\[backend\.listModels\('opencode'\), backend\.bedrockStatus\(\)\]\);/, 'the connection test counts OpenCode\'s models');
+});

@@ -1,6 +1,8 @@
 # Token costs
 
-Some features use tokens because the work plan plugin that Agent Tower's chat pages set up for OpenCode, Claude Code and Codex conversations adds text to your agent's context. You choose which features run in the extensions and on the chat pages with one Agent Tower setting, the token mode; nothing the extensions show in VS Code uses tokens.
+Agent Tower's chat pages set up the work plan plugin for OpenCode, Claude Code and Codex conversations. Some features use tokens because the plugin adds text to your agent's context. You choose which features run in the extensions and on the chat pages with one Agent Tower setting: the token mode.
+
+What Agent Tower displays in VS Code uses no tokens, but some actions send text to a conversation or start the agent's own model calls. Agent Tower sends supervisor notices and handoffs to a supervisor conversation; an idle supervisor then starts a turn. Depending on the token mode (see the table below), Agent Tower sends a wake-up prompt when it's due in Codex and notifies a Codex or Claude Code conversation when a command it left running detached or a background session it left running stops. **Compact now** on the context ring under the message box compacts the conversation, and **Resume Goal** in a Codex conversation lets the goal start turns.
 
 ![The list of token modes, with All features current](../images/shots/token-mode.png)
 
@@ -47,9 +49,17 @@ After an upgrade from a version without token modes, Agent Tower selects **Custo
 
 In other modes, per-feature settings have no effect. Switching modes keeps your values for the next time you choose **Custom**.
 
-If you change a per-feature setting outside **Custom**, its extension shows a notice such as `Agent Tower: the token mode is All features, so agentTower.chat.codex.wakeUps has no effect until the mode is Custom.` Select **Switch to Custom** to make the setting apply.
+If you change a per-feature setting outside **Custom**, its extension shows a notice such as `The token mode is All features, so agentTower.chat.codex.wakeUps has no effect until the mode is Custom.` Select **Switch to Custom** to make the setting apply.
 
-In **Custom**, the work plan plugin stays loaded even with every per-feature setting off, and the image and supervisor notes, which have no setting, stay on. In OpenCode conversations, the work plan tells a supervised conversation which conversation leads it, so turning off `agentTower.chat.workPlan` in **Custom** leaves out that part of the supervisor note. **Interface features** turns the plugin off, as in the table above, and both notes with it.
+In **Custom**, the work plan plugin stays loaded even with every per-feature setting off, and the supervisor note, which has no setting, stays on. In OpenCode conversations, the work plan tells a supervised conversation which conversation leads it, so turning off `agentTower.chat.workPlan` in **Custom** leaves out that part of the supervisor note. **Interface features** turns the plugin off, as in the table above, and the image and supervisor notes with it.
+
+## How additions stay in the context
+
+The agent sends a tool's description with each request to the model, including each step of a turn that calls tools. Text added to a message stays with that message. The agent sends it again with each later request until compaction replaces the message with a summary. End-of-turn reminders stay in the context the same way.
+
+With the work plan on and the plan unchanged, the plugin adds the same line of plan text (about 350 characters) to each message. After 100 such messages, the context carries about 35,000 characters of plan text, close to 9,000 tokens.
+
+On OpenCode 1, the plugin adds nothing.
 
 ## What each feature adds
 
@@ -63,10 +73,42 @@ Sizes are in characters of English text, measured from the plugin code with a sm
 | Wake-ups (Codex conversations) | A prompt the model scheduled, sent to its conversation when it is due | The prompt | Off | Off | On | `agentTower.chat.codex.wakeUps` |
 | Detached-command notices (Codex conversations) | A notice to the conversation that left a command running detached, once the command is no longer running | One short notice | Off | Off | On | `agentTower.chat.codex.detachedEndNotices` |
 | Background-work notices (Claude Code conversations) | A notice to the conversation that left a command running detached or started a `claude -p` worker, once it is no longer running, and when a `claude --bg` session it started ends or waits for an answer | One short notice | Off | Off | On | `agentTower.chat.claude.detachedEndNotices` |
-| Image note | Where to save an image so that the extension's conversation page shows it in a reply: once in a conversation and after compaction, while the extension shows images in replies | 440 | Off | On | On | No setting: on |
+| Image note | Where to save an image so that the extension's conversation page shows it in a reply: once in a conversation and after compaction, while the extension shows images in replies | 440 | Off | `agentTower.chat.replyImages` | `agentTower.chat.replyImages` | `agentTower.chat.replyImages` |
 | Supervisor note | In a supervisor, the conversations it looks after and what changed; in a supervised conversation, which conversation leads it. Only while supervisors are in use | 300, plus 160 for each conversation managed; 1,200 the first time in a supervised conversation, then 320 | Off | On | On | No setting: on |
 | Note on a message from another conversation | Who sent the message, and that it is not your request; only on a turn that brings one | 450 | Off | On | On | No setting: on |
 | [Skill search](skill-search.md) | A note with the command that searches the skills the extension lists for the conversation: once in a conversation, after compaction, and when search turns on. The `skill-search` skill's entry in the agent's list of skills: in Claude Code and Codex whenever the plugin is loaded (by default Codex lists it without its description), in OpenCode only while search is on. The results of each search the model runs | 420 for the note; 235 for the skill's description; 1,000 to 2,000 for each search | Off | `agentTower.skillSearch` | `agentTower.skillSearch` | `agentTower.skillSearch` |
+
+## Tool descriptions, guides and notices
+
+Besides the features above, these go to the model too. Sizes are in characters, measured the same way.
+
+| Addition | When it goes | About how much | How to leave it out |
+| --- | --- | --- | --- |
+| Tool descriptions (OpenCode conversations) | With every request: `set_title`; the plan tools `add_row` and `set_row`; the brief tools `set_summary` and `set_status` while the brief is on; `steward_handoff` while a conversation in the window has a lead; `list_conversations` and `message_conversation` while Agent Tower takes messages on the machine; the six `supervise_*` tools while a conversation in the window supervises. OpenCode's own `todowrite` comes with OpenCode's todo list | `set_title` 4,700; plan tools 3,000; brief tools 1,400; `steward_handoff` 860; message tools 6,300; supervisor tools 4,300 | **Interface features**; in **Custom**, turning off the work plan leaves out the plan, brief and `steward_handoff` tools. See [Turn additions off](#turn-additions-off) for the todo list |
+| Tool descriptions (Codex conversations) | With every request while Codex loads the plugin: the plan, brief and wake-up tools, `set_title`, `list_conversations` and `message_conversation`, and the seven `supervise_*` tools | 19,700 in all: plan tools 3,800, brief tools 2,400, wake-up tools 2,400, `set_title` 1,700, message tools 1,700, supervisor tools 7,800 | **Interface features**, in which Codex stops loading the plugin |
+| Supervisor guide (OpenCode conversations) | The supervisor skill's text, in a conversation that supervises: on its first turn as a supervisor, after each compaction, and when the guide changes | 43,800 | **Interface features** |
+| Plan in the compaction request (OpenCode conversations) | The plan file, in the request that writes the compaction's summary | Up to 6,000 | **Interface features**, or the work plan off in **Custom** |
+| Supervisor notice | Sent by Agent Tower to a supervisor when a conversation it manages changes, such as when it starts waiting for you or finishes a turn. An idle supervisor starts a turn. The token mode does not change it | About 260, plus about 100 for each conversation it names, more for one that waits for you or asks a question | Untick the conversations it manages in the [Supervisor panel](supervisor.md) |
+| Handoff | Sent by Agent Tower to the lead supervisor when a conversation passes on a message that belongs elsewhere. The token mode does not change it | About 390 with a 40-character title, plus the text it passes on | Untick that conversation in the [Supervisor panel](supervisor.md) |
+
+## Turn additions off
+
+| What | How |
+| --- | --- |
+| Everything the work plan plugin adds | Choose **Interface features** |
+| Work plan | Choose **Custom** and turn off `agentTower.chat.workPlan`; the conversation brief goes with it |
+| Conversation brief | Choose **Custom** and turn off `agentTower.chat.conversationBrief` |
+| Time-zone note | Choose **Custom** and turn off `agentTower.chat.tellOpenCodeYourTimeZone`, `agentTower.chat.tellClaudeYourTimeZone` or `agentTower.chat.tellCodexYourTimeZone` |
+| Wake-ups (Codex conversations) | Choose **Custom** and turn off `agentTower.chat.codex.wakeUps` |
+| Detached-command and background-work notices | Choose **Custom** and turn off `agentTower.chat.codex.detachedEndNotices` or `agentTower.chat.claude.detachedEndNotices` |
+| Skill search | Leave `agentTower.skillSearch` at `auto`, or set it to `off` |
+| Image note | Turn off `agentTower.chat.replyImages`, which also stops the chat pages from showing a reply's images, or choose **Interface features** |
+| `set_title`, the message tools, the supervisor note and the note on a message from another conversation | Choose **Interface features**; they have no switch of their own |
+| OpenCode's todo list tool | Turn off `agentTower.chat.todoList`, in any token mode |
+| Sending the open file and the selected lines | Turn off `agentTower.chat.attachOpenFile` and `agentTower.chat.attachSelection` |
+| Supervisor notices and handoffs | Untick the conversations a supervisor manages in the [Supervisor panel](supervisor.md) |
+
+The chat page, the plan bar, conversation links and chimes send nothing to the model, so you can use them in every mode.
 
 ## When a change applies
 

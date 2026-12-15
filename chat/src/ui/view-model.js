@@ -174,12 +174,14 @@ const ORIGIN_NOTES = Object.freeze({
   'subagent-report': (agent) => `${agent} started this turn on its own: a subagent handed back its report.`,
   peer: (agent) => `${agent} started this turn on its own, for a message from another conversation.`,
   scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
+  event: (agent) => `${agent} started this turn on its own, for an event from outside the conversation.`,
 });
 /* The origins of a turn the agent began that end without a chime, as Claude Code Plus plays none for them: a scheduled
-   prompt, another conversation's message, a subagent's report and a notice Agent Tower sent ('notice', NOTICE_HEAD),
-   whose turn has no line of its own: the notice's folded row says what began it. One a background task's end began
-   chimes. */
-const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report', 'notice']);
+   prompt, another conversation's message, a subagent's report, an event from outside the conversation (a channel's
+   message, a timer or a check-in Claude Code tells the model of) and a notice Agent Tower sent ('notice',
+   NOTICE_HEAD), whose turn has no line of its own: the notice's folded row says what began it. One a background task's
+   end began chimes. */
+const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report', 'event', 'notice']);
 const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
   : Object.prototype.hasOwnProperty.call(OWN_TURN_NOTES, engine) ? OWN_TURN_NOTES[engine] : OWN_TURN_NOTES.opencode);
 /* What fired a scheduled prompt, by its `wakeup`, in the Claude Code panel's words: the wake-up a ScheduleWakeup call
@@ -462,7 +464,8 @@ function contextPct(used, window) {
    without usage are left out; they would show as 0s and ctx 0%. */
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
    replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
-   geography after it, then the effort level as the agent gives it, "opus-5-5 medium". */
+   geography after it, then the effort level as the agent gives it and `fast` when the reply came in fast mode,
+   "opus-5-5 medium fast". */
 function figuresText(f, engine) {
   const cc = engine === 'claude';
   const parts = [f.durationMs >= 1000 ? fmtDuration(f.durationMs) : ''];
@@ -470,7 +473,7 @@ function figuresText(f, engine) {
   else if (f.contextUsed > 0) parts.push(`ctx ${fmtTokens(f.contextUsed)}`);
   if (f.costUsd != null) parts.push(`cost ${cc && f.costUsd > 0 && f.costUsd < 1 ? `$${f.costUsd.toFixed(3)}` : fmtCost(f.costUsd)}`);
   const model = cc ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
-  if (model) parts.push(f.effort ? `${model} ${f.effort}` : model);
+  if (model) parts.push([model, f.effort, f.fast === true ? 'fast' : ''].filter(Boolean).join(' '));
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -487,7 +490,7 @@ function callFigures(s) {
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const facts = {
     durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, turn.contextWindow), costUsd: s.costKnown && own ? s.costUsd : null,
-    model: shortModel(turn.replyModel || turn.modelId), effort: turn.effort || '',
+    model: shortModel(turn.replyModel || turn.modelId), effort: turn.effort || '', fast: turn.fast === true,
   };
   const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
   return { callFigures: figuresText(waits ? { ...facts, contextUsed: 0 } : facts, s.engine), callFacts: waits ? facts : null };
@@ -861,9 +864,10 @@ function endTurn(s, ev, at) {
   for (const m of s.sending || []) s = replace(s, m.id, { sending: false });
   if (s.sending && s.sending.length) s = { ...s, sending: [] };
   if (ev.reason === 'error') {
-    /* Codex's page tells of its usage limit as information, not as an error. */
+    /* Codex's page tells of its usage limit as information, not as an error. `turnError`: an error's notice has Copy
+       error, Try again and Show Logs drawn under it, as the Claude Code panel does. */
     const limit = !!ev.error && ev.error.kind === 'usageLimit';
-    s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error), ...(limit ? { errorKind: 'usageLimit' } : {}) }).s;
+    s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error), ...(limit ? { errorKind: 'usageLimit' } : { turnError: true }) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
@@ -883,7 +887,9 @@ function endTurn(s, ev, at) {
     /* The model the reply came from, as Claude Code Plus names it, where the agent says; else the one the turn started with. */
     model: shortModel(turn.replyModel || turn.modelId),
     modelId: turn.replyModel || turn.modelId,
-    effort: turn.effort || '',
+    /* The effort the reply ran at, where the engine says (Claude Code's turnEnd `effort`); else the one the turn started with. */
+    effort: (typeof ev.effort === 'string' && ev.effort.trim() ? oneLine(ev.effort.trim(), 40) : '') || turn.effort || '',
+    ...(turn.fast === true ? { fast: true } : {}),
     reason: ev.reason || 'endTurn',
   };
   figures.text = figuresText(figures, s.engine);
@@ -1485,6 +1491,8 @@ function onOther(s, ev, at) {
      Claude Code's panel draws as a line across the log naming the model (`switchedTo`); a /model typed in a message
      stays its turn's line. */
   const run = ev.detail && typeof ev.detail === 'object' ? ev.detail : null;
+  /* The new problems the editor reported after Claude Code changed a file (its Editor problems line): how many. */
+  if (otherKind === 'ideDiagnostics' && run && Array.isArray(run.problems)) patch.problemCount = run.problems.length;
   if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
     patch.switchedTo = oneLine(run.args.trim(), 200);
   }
@@ -1538,6 +1546,12 @@ function originMessage(s, ev, at) {
     return addTaskRows(s, task, line, at, keptBy);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
+  /* An event from outside the conversation: its words fold under a line that says what it is. */
+  if (ev.origin === 'event') {
+    const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label: 'Event from outside the conversation', text: clip(text.trim()), origin: ev.origin });
+    if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
+    return placed(r, keptBy === 'user' ? 'user' : 'message');
+  }
   if (ev.origin === 'subagent-report') {
     const label = from ? `Report from “${from}”` : 'Report from a subagent';
     const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label, text: clip(text.trim()), origin: ev.origin });
@@ -1646,8 +1660,14 @@ function reduce(s, ev, now) {
     case 'text':
       return { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev)), retry: null };
 
-    case 'reasoning':
-      return { ...addDelta(s, 'reasoning', ev.delta, at), retry: null };
+    case 'reasoning': {
+      s = { ...addDelta(s, 'reasoning', ev.delta, at), retry: null };
+      /* How long the model thought, where the engine says (Claude Code's thinking_duration_ms): the page writes
+         "Thought for Ns" from it. */
+      const last = s.items[s.items.length - 1];
+      if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
+      return s;
+    }
 
     case 'toolCall': {
       s = ensureTurn(s, at);
@@ -1786,16 +1806,24 @@ function reduce(s, ev, now) {
     }
 
     /* A question of Claude Code's to the user that is not a tool's (request_user_dialog), drawn as a card of choices:
-       auto mode's Continue / Stop. dialogSettled names the choice taken, or '' when the program took the question
-       back. */
+       auto mode's Continue / Stop, Session paused, which can also be closed (`closable`) and puts the messages the program
+       took back (`retractedMessageIds`) in the message box to edit, and an MCP server's form (`schema`, its fields) or
+       link (`link`), with the server's `serverName` and `message`. dialogSettled names the choice taken, or '' when the
+       program took the question back. */
     case 'dialog': {
       s = ensureTurn(s, at);
       const choices = (Array.isArray(ev.choices) ? ev.choices : []).filter((c) => c && typeof c.id === 'string' && c.id)
         .map((c) => ({ id: c.id, label: String(c.label || c.id), ...(c.declines === true ? { declines: true } : {}) }));
+      const schema = ev.schema && typeof ev.schema === 'object' && ev.schema.properties && typeof ev.schema.properties === 'object' && !Array.isArray(ev.schema.properties)
+        ? { properties: ev.schema.properties, required: (Array.isArray(ev.schema.required) ? ev.schema.required : []).filter((x) => typeof x === 'string') } : null;
       const r = append(s, {
         kind: 'dialog', turn: s.turn.id, at, requestId: String(ev.requestId || ''), dialogKind: String(ev.kind || ''), title: String(ev.title || ''),
         paragraphs: (Array.isArray(ev.paragraphs) ? ev.paragraphs : []).filter((p) => typeof p === 'string'),
         ...(typeof ev.helpUrl === 'string' && ev.helpUrl ? { helpUrl: ev.helpUrl } : {}), choices, decision: null,
+        ...(ev.closable === true ? { closable: true } : {}),
+        ...(Array.isArray(ev.retractedMessageIds) ? { retractedMessageIds: ev.retractedMessageIds.filter((x) => typeof x === 'string') } : {}),
+        ...(typeof ev.serverName === 'string' ? { serverName: ev.serverName } : {}), ...(typeof ev.message === 'string' ? { message: ev.message } : {}),
+        ...(typeof ev.link === 'string' && /^https?:\/\//i.test(ev.link) ? { link: ev.link } : {}), ...(schema ? { schema } : {}),
       });
       return settle({ ...r.s, pending: { ...r.s.pending, [ev.requestId]: r.id } });
     }
@@ -1873,7 +1901,9 @@ function reduce(s, ev, now) {
       const pending = { ...s.pending };
       delete pending[ev.requestId];
       const choice = typeof ev.choice === 'string' && ev.choice ? { choice: ev.choice } : {};
-      return settle({ ...replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice }), pending });
+      /* A plan the user kept planning on that brought the conversation back to plan mode (Claude Code). */
+      const back = ev.backToPlan === true ? { backToPlan: true } : {};
+      return settle({ ...replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice, ...back }), pending });
     }
 
     case 'other':
@@ -1916,6 +1946,8 @@ function reduce(s, ev, now) {
             costUsd: s.turn.costUsd + (cost || 0),
             costKnown: s.turn.costKnown || cost != null,
             ...(replied ? { replyModel: replied } : {}),
+            /* Whether the reply came in fast mode, as the Claude engine says on its usage (`fast`). */
+            fast: ev.fast === true,
           },
         };
         /* The calls made since the last usage came from the reply this usage is of, and take its figures. */

@@ -215,4 +215,15 @@ async function focusDiffGroup(call) {
   return true;
 }
 
-module.exports = { open, until, sleep, frameWith, modelChoices, pickModel, helpers, focusDiffGroup, CHAT };
+/* The steps are written for the window VS Code opens on Linux, 1440 by 900 CSS pixels, its size for a new window on
+   any screen there. fitZoom(width, height) is the zoom level, 0 or below, that brings a window of that many CSS pixels
+   nearest to that size, each level down showing 1.2 times as many: 0 for a window of 1440 by 900 or larger, -2 for the
+   1024 by 677 a macOS runner gives VS Code. */
+const FIT = [1440, 900];
+function fitZoom(width, height) {
+  const short = Math.max(FIT[0] / width, FIT[1] / height);
+  if (!(short > 1) || !Number.isFinite(short)) return 0;
+  return -Math.round(Math.log(short) / Math.log(1.2)) || 0;
+}
+
+module.exports = { open, until, sleep, frameWith, modelChoices, pickModel, helpers, focusDiffGroup, fitZoom, CHAT };

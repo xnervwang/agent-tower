@@ -93,6 +93,44 @@
   color: var(--muted);
   line-height: 1.45;
 }
+/* A message another session sent that the program holds for review, on the offer's card; its text in a box of its own
+   that scrolls past a few lines. */
+.cl-held .cl-offer-head {
+  margin-bottom: 2px;
+}
+.cl-held-note {
+  margin: 4px 0;
+  color: var(--muted);
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.cl-held-note.warn {
+  color: var(--vscode-errorForeground);
+}
+.cl-held-text {
+  max-height: 9em;
+  margin: 6px 0;
+  padding: 6px 8px;
+  overflow: auto;
+  border: 1px solid var(--vscode-panel-border, var(--vscode-widget-border, transparent));
+  border-radius: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--vscode-editor-font-family);
+}
+.cl-held .perm-actions {
+  flex-wrap: wrap;
+}
+/* "Always deliver is on", a line over the message box. */
+.cl-always {
+  align-self: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--dock);
+  margin-bottom: 6px;
+  color: var(--muted);
+  line-height: 1.45;
+}
 .cl-link {
   color: var(--vscode-textLink-foreground);
   text-decoration: none;
@@ -117,6 +155,42 @@
 }
 .cl-dialog.settled .cl-dialog-body {
   display: none;
+}
+/* Session paused: its title with the close button on one line. */
+.cl-paused-title {
+  font-weight: 600;
+}
+/* An MCP server's form and link. */
+.cl-mcp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0;
+}
+.cl-mcp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cl-mcp-label {
+  font-weight: 600;
+}
+.cl-mcp-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.cl-mcp-check .cl-help {
+  display: block;
+}
+.cl-mcp-problem {
+  color: var(--vscode-errorForeground);
+}
+.cl-mcp-capped {
+  overflow-wrap: anywhere;
 }
 
 /* The Status, Sandbox, Skills and Plugins dialogs, over the whole page near its top, as in the Claude Code panel's new
@@ -184,6 +258,20 @@
   margin: 0;
   line-height: 1.5;
 }
+/* "Switch to bypass permissions?": a narrow box, its answers one under another, the one in focus lit. */
+.cl-dialog-box.cl-switch-box {
+  width: min(400px, calc(100vw - 32px));
+}
+.cl-switch-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+.cl-switch-choices button {
+  justify-content: flex-start;
+  text-align: left;
+}
 .cl-read-only {
   margin: 0 0 10px;
   font-size: var(--small);
@@ -219,6 +307,79 @@
 .cl-value {
   margin: 0;
   overflow-wrap: anywhere;
+}
+/* The Status dialog's buttons beside an MCP server. */
+.cl-mcp-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+/* Account and usage: a plan's usage bars, and this session's figures by model. */
+.cl-usage-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 10px;
+}
+.cl-usage-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cl-usage-pct {
+  color: var(--muted);
+}
+.cl-usage-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--rule);
+  overflow: hidden;
+}
+.cl-usage-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--vscode-progressBar-background, var(--vscode-focusBorder));
+}
+.cl-usage-bar.full .cl-usage-fill {
+  background: var(--vscode-editorWarning-foreground, var(--vscode-progressBar-background));
+}
+.cl-usage-reset {
+  font-size: var(--small);
+  color: var(--muted);
+}
+.cl-usage-sub {
+  margin: 0 0 6px;
+  font-size: 1em;
+  font-weight: 600;
+}
+.cl-usage-models {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.cl-usage-model {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 12px;
+}
+.cl-usage-model .cl-help {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+/* Report a problem: the words, then Cancel and Send at the right. */
+.cl-feedback-text {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+}
+.cl-feedback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
 }
 .cl-lock {
   margin: 0 0 10px;
@@ -921,6 +1082,115 @@ button.cl-skill-state:hover:not(:disabled) {
   font-size: var(--small);
   color: var(--at-ink-quiet);
   white-space: nowrap;
+}
+/* /tags: each key's values as a list of rows, the one picked checked; /output-style: the styles as rows, the current
+   one checked, Build a custom style below them, and its form a step at a time. */
+.cl-tag-key {
+  margin: 8px 0;
+}
+.cl-tag-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cl-tag-title {
+  margin: 0 0 2px;
+  font-size: var(--small);
+  font-weight: 600;
+  color: var(--muted);
+}
+.cl-tag-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cl-tag-row, .cl-style-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-read);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.cl-tag-row:hover, .cl-style-row:hover:not(:disabled) {
+  background: var(--at-fill-hover);
+}
+.cl-tag-row:focus-visible, .cl-style-row:focus-visible {
+  border-color: var(--vscode-focusBorder);
+  outline: none;
+}
+.cl-tag-value, .cl-style-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cl-style-head, .cl-style-step {
+  margin: 0 0 4px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.cl-style-build {
+  margin-top: 4px;
+  border-top-color: var(--at-float-border);
+  border-radius: 0 0 6px 6px;
+}
+.cl-style-field, .cl-option-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+.cl-style-label {
+  font-weight: 600;
+}
+.cl-style-input.multi {
+  min-height: 7.5em;
+  resize: vertical;
+}
+.cl-style-problem {
+  margin: 2px 0;
+}
+.cl-style-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cl-check-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 2px;
+}
+.cl-style-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.cl-required {
+  margin-left: 2px;
+  color: var(--vscode-errorForeground);
+}
+.cl-menu-item.after-line {
+  margin-top: 4px;
+  border-top: 1px solid var(--at-float-border);
+  border-radius: 0 0 4px 4px;
+}
+.cl-hidden-status:empty {
+  display: none;
+}
+.cl-hidden-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
 }
 
 /* The Hooks, Permission rules and Memory dialogs (claude-extras.js drawHooks, drawPermissions, drawMemory), as wide as

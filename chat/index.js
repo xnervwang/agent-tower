@@ -64,7 +64,7 @@ const { createLocks, windowToken } = require('./src/host/locks');
 const { createSessionManager, historyFrom } = require('./src/host/session-manager');
 const { newFolder } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
-const { placeChat, lockChatGroup: lockGroupOf } = require('./src/host/chat-group');
+const { placeChat, lockChatGroup: lockGroupOf, primaryColumn } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
@@ -141,7 +141,6 @@ const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-act
 const autoEditing = require('./src/host/auto-edit');
 const detaching = require('./src/host/detached');
 const agentStop = require('./src/host/agent-stop');
-const loadTabs = require('./src/shared/load-tabs');
 const fs = require('fs');
 const childProcess = require('child_process');
 const { createSessionIndex } = require('./src/opencode/session-index');
@@ -182,6 +181,12 @@ const PAGE_PARTS = Object.freeze(['timestamps', 'turnFigures', 'replyDuration', 
 const PAGE_AT_STEP_MS = 30000;
 /* The newest conversations a reply can link to on OpenCode 2, as many as listSessions() gives by default. */
 const LINK_ROWS = 200;
+/* When the messages closed windows kept go after the start: the tab in front builds its page at once and takes its own. */
+const UNSENT_AFTER_MS = 3000;
+/* How long, and how many of its events, a conversation opened in the window with no page keeps for the page that takes
+   it up. */
+const UNSHOWN_KEEP_MS = 12 * 60 * 60 * 1000;
+const UNSHOWN_KEEP_MAX = 50000;
 /* The name of this window in the locks it takes (src/host/locks.js windowToken). */
 const WINDOW_KEY = `${brand.prefix}.window`;
 const REWIND = 'Rewind';
@@ -673,6 +678,8 @@ function start(context, log, gate, channel, core) {
     },
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.chime`)) for (const c of chats) c.postSound(); }));
+  /* agentTower.chat.promptSuggestions changed: each Claude Code conversation's program is told again (chat-panel.js pauseSuggestions). */
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.promptSuggestions`)) for (const c of chats) c.pauseSuggestions(true); }));
 
   /* Focus view, the pinned prompt and the colour of your own messages (agentTower.chat.focusView, .pinPrompt,
      .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning. */
@@ -829,7 +836,9 @@ function start(context, log, gate, channel, core) {
     /* A Claude Code page's session changes, prompt cache, /status, /sandbox, /skills and /plugin dialogs and auto mode
        cards (src/host/claude-extras.js). */
     const clExtras = conv.engine === 'claude' ? require('./src/host/claude-extras').createClaudeExtras({ vscode, conversation: conv,
-      engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log }) : null;
+      engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log,
+      /* /plan <description> and the words a command hands to the program go out as this tab's message box sends one. */
+      send: (text) => deliverHere(entry.id, text), passesWords: true }) : null;
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
@@ -882,7 +891,7 @@ function start(context, log, gate, channel, core) {
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
         if (name === 'mcp') return showMcp(entry.id);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
-        if (clExtras && clExtras.runs(name)) return clExtras.run(name);
+        if (clExtras && clExtras.runs(name)) return clExtras.run(name, text);
         if (cxComposer && name === 'settings') return vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: entry.id });
         if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
         if (name === 'extension-settings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension ? context.extension.id : 'xnervwang.agent-tower'}`);
@@ -1067,6 +1076,28 @@ function start(context, log, gate, channel, core) {
     const list = [...chats];
     return list.find((c) => c.conversation && c.conversation.id === frontId) || list[list.length - 1] || null;
   };
+  /* The chat page a key or the Command Palette means: the chat sidebar's when the key was pressed there (`where`
+     'sidebar'), else the active chat tab's, else the chat tab used last. */
+  const pageMeant = (arg) => {
+    const list = [...chats];
+    const side = list.find((c) => sidebar.isSidebar(c.panel)) || null;
+    if (arg && arg.where === 'sidebar' && side) return side;
+    const tab = activeTab();
+    const id = ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) : '';
+    return (id && list.find((c) => c.conversation && c.conversation.id === id && c !== side)) || frontChat();
+  };
+  /* At the right of the status bar, as the Claude Code panel's ✻ Claude Code: back to the conversation used last. */
+  if (typeof vscode.window.createStatusBarItem === 'function') {
+    const openItem = vscode.window.createStatusBarItem(`${brand.prefix}.open`, vscode.StatusBarAlignment ? vscode.StatusBarAlignment.Right : 2, 0);
+    openItem.name = `${brand.displayName} Chat`;
+    openItem.text = `$(comment-discussion) ${brand.displayName}`;
+    openItem.tooltip = `Open ${brand.displayName} Chat`;
+    openItem.command = `${brand.prefix}.openLastConversation`;
+    const paintOpenItem = () => { if (vscode.workspace.isTrusted !== false) openItem.show(); else openItem.hide(); };
+    paintOpenItem();
+    subs.push(openItem);
+    if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(paintOpenItem));
+  }
   /* Runs `fn` on the chat tab in front after bringing it forward and focusing it, or on a new conversation's tab when no
      chat tab is open. */
   async function toFrontChat(fn) {
@@ -1483,13 +1514,15 @@ function start(context, log, gate, channel, core) {
     ];
   }
 
-  /* Connect a Model Provider. OpenCode is restarted only when no turn in this window is running, since a restart would
-     end the turn. */
+  /* Connect a Model Provider. OpenCode is restarted only when no turn of an OpenCode conversation in this window is
+     running, since a restart would end the turn; Claude Code's and Codex's run in programs of their own. The models it
+     counts are OpenCode's, listed without waiting for the other engines. */
   /* Restarting OpenCode stops the background commands and subagents that run in it, but not a detached command. */
   /* A message held in the page's box is not in OpenCode, so a restart does not wait for it. */
   /* Nor does the wait for the answer to a question a reply left: no turn runs for it (afterTurn). */
   const asking = (s) => s.activity === 'waiting' && !(s.waitingFor && (s.waitingFor.kind === 'heldMessage' || s.waitingFor.afterTurn === true));
-  const idleHere = () => manager.list().every((s) => s.activity !== 'working' && !asking(s) && !(s.background && s.background.length));
+  const ofOpenCode = (s) => { const e = manager.get(s.sessionId); const en = e && e.conversation ? e.conversation.engine : ''; return !en || en === 'opencode'; };
+  const idleHere = () => manager.list().filter(ofOpenCode).every((s) => s.activity !== 'working' && !asking(s) && !(s.background && s.background.length));
   const whenIdle = () => new Promise((resolve) => {
     if (idleHere()) { resolve(); return; }
     const d = manager.onDidChange(() => { if (idleHere()) { d.dispose(); resolve(); } });
@@ -1504,21 +1537,21 @@ function start(context, log, gate, channel, core) {
       return loginLaunch({ found: loginProgram ? { ...found, path: loginProgram } : found, env: plan.launch(settings.options()).env, authMethods: info && info.authMethods });
     },
     done: async () => {
-      const before = await models.list().catch(() => []);
+      const before = await backend.listModels('opencode').catch(() => []);
       const credsBefore = await (credsAtStart || Promise.resolve(null));
       credsAtStart = null;
       if (!idleHere()) {
-        tell('OpenCode will restart for the new provider when the turns running in this window have ended.');
+        tell('OpenCode will restart for the new provider when the OpenCode turns running in this window have ended.');
         await whenIdle();
       }
       await backend.restart(plan.launch(settings.options()));
       let list = [];
-      try { list = await backend.refreshModels(); } catch (e) { log(`listing the models after the sign-in failed: ${(e && e.message) || e}`); }
+      try { list = await backend.refreshModels('opencode'); } catch (e) { log(`listing the models after the sign-in failed: ${(e && e.message) || e}`); }
+      const said = loginOutcome({ before: credsBefore, after: await backend.credentials(), had: before, now: list });
+      tell(manager.ids().length ? said : `${said} Open a conversation to see the updated model list.`);
       await models.list().catch(() => null);
       for (const c of chats) c.reloadModels();
       logins.refreshed++;
-      const said = loginOutcome({ before: credsBefore, after: await backend.credentials(), had: before, now: list });
-      tell(manager.ids().length ? said : `${said} Open a conversation to see the updated model list.`);
     },
     fail,
     log,
@@ -1528,7 +1561,15 @@ function start(context, log, gate, channel, core) {
      second, much less than signing in, so it is read while the terminal starts. */
   let credsAtStart = null;
   /* Sign In to Claude Code or Codex, optionally for the engine and channel a link names (src/host/sign-in.js). */
-  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log });
+  /* Claude Code's account read again after it signed in or out: the engine's (src/engines/claude/index.js
+     accountChanged), which the conversation host passes on, then Account & usage's parts. */
+  const claudeAccountChanged = () => {
+    let e = null;
+    try { e = backend.engine('claude'); } catch (_) { e = null; }
+    if (e && typeof e.accountChanged === 'function') Promise.resolve().then(() => e.accountChanged()).catch((err) => log(`Claude Code's account could not be read again: ${(err && err.message) || err}`));
+    if (engineSources && typeof engineSources.accountChanged === 'function') engineSources.accountChanged();
+  };
+  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => { if (engineId === 'claude') claudeAccountChanged(); } });
 
   const connectProvider = () => {
     logins.opened++;
@@ -1570,6 +1611,10 @@ function start(context, log, gate, channel, core) {
     const panels = e ? [...e.panels] : [];
     quietClose.add(id);
     setTimeout(() => quietClose.delete(id), 3000);
+    /* The conversation's engine notes that its program ends because another window took it over, so that the window
+       taking it over hears of the background work that ends with it (Claude Code's handOver()). */
+    const conv = e && e.conversation;
+    if (conv && typeof conv.handOver === 'function') { try { conv.handOver(); } catch (err) { log(`handing ${id} over: ${(err && err.message) || err}`); } }
     manager.close(id);
     for (const p of panels) { try { p.dispose(); } catch (_) { /* gone */ } }
     tell('This conversation was taken over by another VS Code window.');
@@ -1592,6 +1637,19 @@ function start(context, log, gate, channel, core) {
        that tab is brought to the front rather than a second one opened beside it. */
     const tab = chatTabs(id)[0];
     const cfg = vscode.workspace.getConfiguration(brand.prefix);
+    /* Open in Primary Editor (`primary`) puts the tab in a group of chat tabs or the active one, nothing locked; Open in
+       New Window (`window`) moves it to a window of its own, as the Claude Code panel's do, its group locked there as
+       agentTower.chat.lockEditorGroups says. */
+    if (!tab && (where === 'primary' || where === 'window')) {
+      await vscode.commands.executeCommand('vscode.openWith', ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
+        { preview: false, viewColumn: where === 'primary' ? primaryColumn(vscode, ap.isChatTab) : vscode.ViewColumn.Active });
+      if (where === 'window') {
+        await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
+        if (cfg.get('lockEditorGroups', true) !== false) await lockChatGroup(id);
+      }
+      editor.reopen(id);
+      return true;
+    }
     const place = tab ? null : placeChat(vscode, ap.isChatTab, { lock: cfg.get('lockEditorGroups', true) !== false, fromList,
       inActiveGroup: cfg.get('openSessionsInActiveGroup', false) === true });
     await vscode.commands.executeCommand('vscode.openWith', tab ? tab.input.uri : ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
@@ -1640,7 +1698,6 @@ function start(context, log, gate, channel, core) {
    * where they check it, since it replaces the page the other steps hold.
    */
   let retitling = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
-  let loadingTabs = false;
   const renaming = new Set();
   const tabsShowPanelTitles = () => {
     const [major, minor] = String(vscode.version || '').split('.').map(Number);
@@ -1650,7 +1707,7 @@ function start(context, log, gate, channel, core) {
     const title = titleOf(id);
     const tab = chatTabs(id).find((t) => t.isActive && t.group.isActive);
     const s = manager.snapshot(id);
-    if (!retitling || loadingTabs || renaming.has(id) || !title || !tab || !s || s.activity === 'working' || s.activity === 'waiting') return;
+    if (!retitling || renaming.has(id) || !title || !tab || !s || s.activity === 'working' || s.activity === 'waiting') return;
     if (ap.nameOfUri(tab.input.uri) === ap.tabName(title)) return;
     const chat = [...chats].find((c) => c.conversation && c.conversation.id === id);
     if (chat && tabsShowPanelTitles() && Math.max(s.lastUserAt || 0, s.lastReplyAt || 0) >= (chat.builtAt || 0)) return;
@@ -1674,41 +1731,6 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.window.tabGroups.onDidChangeTabs((e) => {
     for (const t of (e && e.changed) || []) if (ap.isChatTab(t) && t.isActive) retitleSoon(ap.sessionOfUri(t.input.uri));
   }));
-
-  /*
-   * agentTower.chat.loadRestoredTabs: each chat tab VS Code restored behind another is shown for a moment, which
-   * builds its page and opens its conversation (src/shared/load-tabs.js), a few seconds after the start so that the
-   * window has settled. The tabs are not opened again under their titles meanwhile: that would move them under the
-   * positions the loading goes through. With the setting off, only the tabs whose conversations have messages kept
-   * from a window that closed (src/host/unsent.js) are loaded: those messages go once the page is built, and would
-   * otherwise wait for a click, and after ten minutes not go at all.
-   */
-  async function loadRestored() {
-    const all = vscode.workspace.getConfiguration(brand.prefix).get('loadRestoredTabs', false) === true;
-    /* Also those with a reply nobody had looked at, so that their tabs carry the envelope again. */
-    const waiting = (t) => ap.isChatTab(t) && (unsent.has(ap.sessionOfUri(t.input.uri)) || unseenRecord.has(ap.sessionOfUri(t.input.uri)));
-    if (!all && !vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => !t.isActive && waiting(t)))) return 0;
-    loadingTabs = true;
-    let n = 0;
-    try {
-      n = await loadTabs.loadAll({ groups: vscode.window.tabGroups.all, front: vscode.window.tabGroups.activeTabGroup, isTab: all ? ap.isChatTab : waiting,
-        exec: (...a) => vscode.commands.executeCommand(...a), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) });
-    } finally {
-      loadingTabs = false;
-    }
-    /* While the tabs were brought forward none counted as seen; the one in front now is. */
-    const front = activeTab();
-    if (n && ap.isChatTab(front) && vscode.window.state.focused) manager.seen(ap.sessionOfUri(front.input.uri));
-    if (n) log(`loaded ${n} restored chat tab(s) that were behind another tab${all ? '' : ', for the messages queued in them or a reply not yet read'}`);
-    return n;
-  }
-  /* Settles once that loading has run, for the window tests (startTabs below). */
-  let restoredLoaded = null;
-  const loadedAtStart = new Promise((r) => { restoredLoaded = r; });
-  const loadTimer = setTimeout(() => {
-    loadRestored().catch((e) => log(`loading the restored chat tabs failed: ${(e && e.message) || e}`)).finally(restoredLoaded);
-  }, 8000);
-  subs.push({ dispose: () => clearTimeout(loadTimer) });
 
   /*
    * Replaces a tab restored after a reload whose conversation its program never kept (an engine's notKept error, which
@@ -1896,9 +1918,20 @@ function start(context, log, gate, channel, core) {
          is on the page from the start of its turn. */
       if (left.length) setImmediate(() => { if (manager.has(id)) resendUnsent(id, left); });
     },
+    /* A tab taking up a conversation this window opened with no page (openUnshown below) draws what it did since it
+       opened too. In the conversation host its history is read again, which the host keeps whole, and the events that
+       come from here until the page is made are kept for it: the events kept for a first page stop after a while
+       (src/host/late-events.js). In the window an engine gives again the history it opened with, so its events have
+       been kept since it opened. */
+    refresh: async (id, entry) => {
+      if (!backend.usesHost) return;
+      const conv = entry.conversation;
+      const { events, took } = await historyFrom(conv);
+      if (typeof conv.takeLate === 'function') conv.takeLate();
+      conv.saved = historyFor([...events, ...took()]);
+      require('./src/host/late-events').keepLate(conv);
+    },
     focus: (id) => { if (link) link.focus(id); },
-    /* A tab the loading of restored tabs brings forward for a moment is not looked at. */
-    loading: () => loadingTabs,
     busy: (id) => takeOver(id),
     ownWindow: (id) => locks.ownWindow(id),
     heldPage: (panel, held) => showHeld(panel, held),
@@ -1956,6 +1989,17 @@ function start(context, log, gate, channel, core) {
   subs.push(codexCmds);
   gate.useView(sidebar.provider);
   const shownIn = (id) => (sidebar.current() === id ? 'sidebar' : 'tab');
+  /* A conversation opened here with no page (manager.openUnshown) whose chat tabs all close before one is shown is let
+     go of, as closing its last page would. */
+  subs.push(vscode.window.tabGroups.onDidChangeTabs((e) => {
+    for (const t of (e && e.closed) || []) {
+      if (!ap.isChatTab(t)) continue;
+      const id = ap.sessionOfUri(t.input.uri);
+      if (id && manager.unshown(id) && !chatTabs(id).length && sidebar.current() !== id) manager.letGo(id);
+    }
+  }));
+  /* A conversation's agent as this window knows it, '' before it does. */
+  const engineKnown = (id) => { try { return String(backend.engineOf(id) || ''); } catch (_) { return ''; } };
   /* The chat tabs VS Code did not bring back when this window opened (src/host/tab-record.js) open again, a moment after
      the start so that the tabs it did restore are in place; the record of this window's chat tabs is written from then
      on. A window without a folder has no workspace storage and keeps no record. */
@@ -1964,7 +2008,8 @@ function start(context, log, gate, channel, core) {
     tabs: () => vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => ap.isChatTab(t))
       /* By the conversation's title where this window knows it: a tab keeps the resource it opened with once its page has
          had a turn (retitleTab), which names a new conversation New conversation. */
-      .map((t) => ({ sessionId: ap.sessionOfUri(t.input.uri), title: titleOf(ap.sessionOfUri(t.input.uri)) || ap.nameOfUri(t.input.uri), viewColumn: g.viewColumn, active: t.isActive }))),
+      .map((t) => ({ sessionId: ap.sessionOfUri(t.input.uri), title: titleOf(ap.sessionOfUri(t.input.uri)) || ap.nameOfUri(t.input.uri), viewColumn: g.viewColumn, active: t.isActive,
+        engine: engineKnown(ap.sessionOfUri(t.input.uri)) }))),
     shown: (id) => sidebar.current() === id,
     elsewhere: (id) => !!locks.holder(id) && !locks.ownWindow(id),
     skip: (id) => temps.is(id),
@@ -1987,10 +2032,43 @@ function start(context, log, gate, channel, core) {
   const recordTimer = setTimeout(() => {
     if (vscode.workspace.isTrusted === false) { droppedReopened(); return; }
     tabRecord.restore({ reopen: vscode.workspace.getConfiguration(brand.prefix).get('reopenDroppedTabs') !== false }).then((opened) => {
-      if (opened.length && typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(droppedNote(opened.length), 10000);
+      /* The words name the tabs by their agent, as the record has it for each (src/host/tab-record.js). */
+      const engines = opened.map((id) => (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || engineKnown(id));
+      if (opened.length && typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(droppedNote(opened.length, engines), 10000);
     }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`)).finally(droppedReopened);
   }, 1000);
   subs.push({ dispose: () => clearTimeout(recordTimer) });
+  /* The messages a window that closed kept for a conversation (src/host/unsent.js) go a moment after the start, once the
+     tab in front has taken its own, without the tabs being shown: a conversation a chat tab of this window holds opens
+     here with no page (manager.openUnshown) and is sent them. In the conversation host it goes on there; in the window
+     it runs here until its tab is shown or closed, or the window closes. Taking the record sends each message once. */
+  async function sendUnsentOfTabs() {
+    const ids = [...new Set(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => ap.isChatTab(t)).map((t) => ap.sessionOfUri(t.input.uri)))]
+      .filter((id) => id && !manager.has(id) && unsent.has(id));
+    for (const id of ids) {
+      const r = await openUnshown(id);
+      if (!r.ok) { log(`${id} did not open for the messages a closed window kept: ${r.error || 'another window has it'}`); continue; }
+      const left = unsent.take(id);
+      if (left.length) resendUnsent(id, left);
+      else manager.letGo(id);
+    }
+    return ids.length;
+  }
+  /* Opens `id` here with no page (manager.openUnshown). In the window its events from then on are kept for the page
+     that takes it up (refresh above), up to UNSHOWN_KEEP_MAX of them. */
+  async function openUnshown(id) {
+    const r = await manager.openUnshown(id);
+    const conv = r.ok && manager.unshown(id) ? r.entry.conversation : null;
+    if (conv && !backend.usesHost && typeof conv.takeLate !== 'function') require('./src/host/late-events').keepLate(conv, { ms: UNSHOWN_KEEP_MS, max: UNSHOWN_KEEP_MAX });
+    return r;
+  }
+  /* Settles once those messages went, for the window tests (startTabs below). */
+  let unsentSent = null;
+  const unsentAtStart = new Promise((r) => { unsentSent = r; });
+  const unsentTimer = setTimeout(() => {
+    sendUnsentOfTabs().catch((e) => log(`sending the messages closed windows kept failed: ${(e && e.message) || e}`)).finally(unsentSent);
+  }, UNSENT_AFTER_MS);
+  subs.push({ dispose: () => clearTimeout(unsentTimer) });
   /* Closes the conversation's chat tabs, and the sidebar's when it shows the conversation. */
   const closeShown = async (id) => {
     const tabs = chatTabs(id);
@@ -2031,12 +2109,21 @@ function start(context, log, gate, channel, core) {
 
   subs.push(
     vscode.commands.registerCommand(`${brand.prefix}.newConversation`, () => newConversation()),
-    /* The same command with the OpenCode mark, for the editor title bar, where the view's plus sign would read as "new file". */
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInEditor`, () => newConversation()),
+    /* The editor title bar's button and the status bar's item, as the Claude Code panel's Open: back to the chat tab
+       used last, else to a chat tab restored and not loaded yet, else a new conversation. */
+    vscode.commands.registerCommand(`${brand.prefix}.openLastConversation`, async () => {
+      const chat = frontChat();
+      if (chat) { chat.panel.reveal(chat.panel.viewColumn, false); return true; }
+      const tab = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((t) => ap.isChatTab(t));
+      if (tab) { await vscode.commands.executeCommand('vscode.openWith', tab.input.uri, ap.VIEW_TYPE, { preview: false, viewColumn: tab.group.viewColumn }); return true; }
+      return newConversation();
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar' }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window' }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary' }).then((id) => !!id)),
     /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new
        conversation with the agent of the one shown, in a new tab from a tab and in the sidebar from the sidebar. An empty
        sidebar starts the agent New Conversation would. */
@@ -2113,6 +2200,12 @@ function start(context, log, gate, channel, core) {
       const panel = ctx && typeof ctx.agentTowerChatSession === 'string' ? manager.panelOf(ctx.agentTowerChatSession) : null;
       if (!panel || typeof ctx.text !== 'string') return false;
       panel.quote(ctx.text);
+      return true;
+    }),
+    vscode.commands.registerCommand(`${brand.prefix}.askAboutSelection`, (ctx) => {
+      const panel = ctx && typeof ctx.agentTowerChatSession === 'string' ? manager.panelOf(ctx.agentTowerChatSession) : null;
+      if (!panel || typeof ctx.text !== 'string') return false;
+      panel.askAbout(ctx.text);
       return true;
     }),
     /* Add to Group from the page's own menu or the Command Palette: the conversation goes into a group of the
@@ -2195,10 +2288,29 @@ function start(context, log, gate, channel, core) {
         return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.RESTART)).then((pick) => pick === background.RESTART, () => false); },
       tell, log, askHost: (method, params) => require('../src/agent-host/remote').askHost(method, { log, params }),
     })),
+    /* Go to Next and Previous Prompt (Ctrl+Alt+Down and Up, Cmd+Alt on macOS), as the Claude Code panel's: the page goes
+       to your next or previous message, as its rail's arrows do. */
+    vscode.commands.registerCommand(`${brand.prefix}.nextPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: 1 }); return !!c; }),
+    vscode.commands.registerCommand(`${brand.prefix}.previousPrompt`, (arg) => { const c = pageMeant(arg); if (c) c.pageKey({ type: 'step', dir: -1 }); return !!c; }),
+    /* Focus Last Message, as the Claude Code panel's: the keyboard's focus on the conversation's last message. */
+    vscode.commands.registerCommand(`${brand.prefix}.focusLastMessage`, (arg) => {
+      const c = pageMeant(arg);
+      if (!c) { tell('No open conversation to focus.'); return false; }
+      c.panel.reveal(c.panel.viewColumn, false);
+      c.pageKey({ type: 'focusLast' });
+      return true;
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, () => Promise.resolve(view.setFocus(!view.focus())).then(() => view.focus())),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName) => signIn(engineId, channelName)),
-    vscode.commands.registerCommand(`${brand.prefix}.focusInput`, () => toFrontChat((c) => c.focusInput())),
+    /* Cmd+Esc from an editor (`from` 'editor') takes the lines selected there along as an @ reference, as Claude Code's
+       panel does; from the welcome page, an empty editor group, a list, a text box or the terminal it only moves the
+       focus (package.json keybindings), opening a conversation when no chat tab is open. */
+    vscode.commands.registerCommand(`${brand.prefix}.focusInput`, (from) => {
+      const ed = from === 'editor' ? vscode.window.activeTextEditor : null;
+      const ref = ed && ed.document && ed.document.uri.scheme === 'file' && ed.selection && !ed.selection.isEmpty ? refOf(ed.document.uri.fsPath, ed) : null;
+      return toFrontChat((c) => { if (ref) c.compose({ refs: [ref] }); c.focusInput(); });
+    }),
     /* Back from the chat tab to the file editor last in front. */
     /* src/host/blur-target.js: a file editor or tab, else the first editor group, as Claude Code's panel goes there. */
     vscode.commands.registerCommand(`${brand.prefix}.blurInput`, async () => {
@@ -2309,7 +2421,7 @@ function start(context, log, gate, channel, core) {
       try { found = await backend.detect(); } catch (e) { return settings.show(settings.describe({ error: e })); }
       plan.checkVersion(found.version);
       try {
-        const [list, status] = await Promise.all([models.list(), backend.bedrockStatus()]);
+        const [list, status] = await Promise.all([backend.listModels('opencode'), backend.bedrockStatus()]);
         return settings.show(settings.describe({ status, models: list, found }));
       } catch (e) { return fail('The connection test failed', e); }
     }),
@@ -2323,14 +2435,46 @@ function start(context, log, gate, channel, core) {
     front: () => conversationOf(undefined) || frontId, folder: () => folderPaths()[0] || '', extensionUri: context.extensionUri, log, tell });
   subs.push(...codexCommands.register());
 
+  /* Account and usage for Claude Code conversation `id`: its chat page in front, with the dialog open there. */
+  async function openClaudeUsage(id) {
+    const chatOf = () => { const e = manager.get(id); return e ? [...chats].find((c) => !c.disposed && c.conversation === e.conversation) : null; };
+    if (!chatOf() && !(await openSession(id))) return false;
+    for (let i = 0; i < 50; i++) {
+      const c = chatOf();
+      if (c && c.ready) {
+        const p = manager.panelOf(id);
+        if (p && typeof p.reveal === 'function') p.reveal(p.viewColumn);
+        c.post({ type: 'claudeOpenDialog', kind: 'usage' });
+        return true;
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return false;
+  }
+  /* The View details and Log out links of Claude Code's part of Account & usage (src/host/claude-account.js). */
+  const claudeAccount = require('./src/host/claude-account').createClaudeAccount({ vscode, log, engines: () => backend.engines(),
+    openUsage: (id) => openClaudeUsage(id), showLogs: () => vscode.commands.executeCommand(`${brand.prefix}.showLogs`),
+    front: () => { const e = frontId ? manager.get(frontId) : null; return e && e.conversation && e.conversation.engine === 'claude' ? frontId : ''; },
+    accountChanged: () => claudeAccountChanged() });
+  subs.push(...claudeAccount.register());
+
   /* `opencode mcp list` in an output channel of its own; servers are added and removed in OpenCode's configuration. For a
-     Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js). */
+     Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js); for a Claude
+     Code conversation, its program's (src/host/claude-extras.js mcpText). */
   let mcpChannel = null;
   async function showMcp(sessionId) {
     if (!mcpChannel) { mcpChannel = vscode.window.createOutputChannel(`${brand.displayName}: MCP Servers`); subs.push(mcpChannel); }
     const of = typeof sessionId === 'string' && sessionId ? sessionId : (conversationOf(undefined) || frontId);
     if (of && backend.engineOf(of) === 'codex') {
       const listed = await codexCommands.mcpText(of);
+      mcpChannel.clear();
+      mcpChannel.appendLine(listed);
+      mcpChannel.show(true);
+      return listed;
+    }
+    if (of && backend.engineOf(of) === 'claude') {
+      const e = manager.get(of);
+      const listed = await require('./src/host/claude-extras').mcpText(e && e.conversation, { title: String((e && e.conversation && e.conversation.title) || '') });
       mcpChannel.clear();
       mcpChannel.appendLine(listed);
       mcpChannel.show(true);
@@ -2811,10 +2955,9 @@ function start(context, log, gate, channel, core) {
       /* For tests: the program the sign-in terminal runs in place of the OpenCode found ('' to run that one), and how many
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
-      loadRestored: () => loadRestored(),
-      /* Resolves true once the two things this window does to its chat tabs a moment after it starts are done: the tabs
-         VS Code did not restore are open again, and the restored tabs that wait for a load were loaded. */
-      startTabs: () => Promise.all([reopenedAtStart, loadedAtStart]).then(() => true),
+      /* Resolves true once what this window does to its chat tabs a moment after it starts is done: the tabs VS Code did
+         not restore are open again, and the messages closed windows kept for the conversations of its tabs went. */
+      startTabs: () => Promise.all([reopenedAtStart, unsentAtStart]).then(() => true),
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
       /* The same for the OpenCode source: Agent Tower's own window tests give its id to a stand-in OpenCode
          source. The plan bar, the links and the rest attached at the first registration stay attached. */
@@ -2843,6 +2986,8 @@ function start(context, log, gate, channel, core) {
         return !!c;
       },
       sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId }),
+      /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
+      keptDraft: (id) => draftRecord.get(String(id || '')),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
       /* Tells the session list's source that what it reads changed, as a DB change or another window would. */
       sessionsChanged: () => { sessionSource.changed(); return true; },

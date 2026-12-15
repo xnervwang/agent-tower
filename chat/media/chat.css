@@ -1182,6 +1182,9 @@ body.vscode-high-contrast .exit-code {
   font-size: var(--small);
   line-height: 1.5;
 }
+.tool-row.opens pre {
+  cursor: pointer;
+}
 .tool-out pre {
   background: var(--vscode-textCodeBlock-background);
 }
@@ -1408,6 +1411,50 @@ body.cx-tl #log .tool.cx-shell .tool-row pre {
   margin-top: 2px;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+/* What a Claude Code request is about besides a command or a file (an address, a query, a host), each in a box with its
+   name over it in the new look, and the sites a search keeps to under them, as on the Claude Code panel's request. */
+.perm-boxes {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.perm-box-label {
+  margin-bottom: 2px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.perm-box-text {
+  padding: 7px 10px;
+  font-family: var(--mono);
+  border-radius: 6px;
+  background: var(--at-well, var(--vscode-textCodeBlock-background));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.perm-limits {
+  font-size: var(--small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+/* Words for a screen reader alone (sayToReader). */
+.live-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The warning beside the question of a command to run outside the sandbox. */
+.perm-label.warns::before {
+  content: '\ea6c';
+  font-family: codicon;
+  font-weight: 400;
+  margin-right: 5px;
+  vertical-align: -2px;
+  color: var(--vscode-editorWarning-foreground);
 }
 /* Why the agent asks, under the command's description, when it says more than that the command needs approval. */
 .perm-reason {
@@ -1960,6 +2007,15 @@ body.cx-tl #log .permission.settled {
 }
 /* Its inline code (chat.js codeSpans), as a reply's. */
 .notice.level-local code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--vscode-textPreformat-foreground);
+  background: var(--vscode-textPreformat-background, var(--vscode-textCodeBlock-background));
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+/* So is the inline code of another notice (chat.js noticeInto), such as the one that says the program is too old. */
+.notice:not(.level-local) > code {
   font-family: var(--mono);
   font-size: 0.9em;
   color: var(--vscode-textPreformat-foreground);
@@ -2754,7 +2810,7 @@ button.iv-ctl[hidden] {
   font-size: 0.92em;
   line-height: 1.5;
   border: 1px dashed var(--vscode-input-border, var(--rule));
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--vscode-textCodeBlock-background);
   overflow-wrap: anywhere;
 }
@@ -3742,6 +3798,14 @@ body.vscode-high-contrast .effort-step.current {
 .mode-menu .mode-row.current .menu-name {
   font-weight: normal;
 }
+/* A mode that cannot be chosen here, greyed, its line saying why. */
+.mode-row.off {
+  cursor: default;
+  opacity: 0.55;
+}
+.mode-menu .mode-row.off:hover {
+  background: transparent;
+}
 
 /* The model list as the Claude Code panel's new look has it, on a Claude Code or OpenCode page: a narrow box over the
    model pill (chat.js openModels places it), "Model" over the list, and the effort as a slider whose levels up to the
@@ -4302,6 +4366,12 @@ button.ctx-compact {
 .ctx-kinds, .ctx-cost {
   margin-top: 4px;
 }
+/* The breakdown being read, or why it could not be. */
+.ctx-status {
+  margin-top: 4px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 /* The categories in the theme's chart colours, one after another in the order the agent lists them. */
 .sw-0 {
   background: var(--vscode-charts-purple);
@@ -4856,6 +4926,15 @@ button.ctx-compact {
   border-top: 0.5px solid var(--box-edge);
 }
 
+/* ---------- a Claude Code ReportFindings call's findings (the Code review card) ---------- */
+
+.md.code-review {
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+}
+.md.code-review > :first-child { margin-top: 0; }
+.md.code-review > :last-child { margin-bottom: 0; }
+
 /* ---------- a todowrite call's list ---------- */
 
 .todo-list {
@@ -5178,6 +5257,18 @@ body.outline-open .user-actions {
 .cwd-text {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* Claude Code's Editor problems line: its count opens the list. */
+.ide-problems .tool-head {
+  gap: 6px;
+}
+button.problems-found {
+  padding: 0 4px;
+  color: var(--vscode-textLink-foreground);
+  border-radius: 6px;
+}
+button.problems-found:hover {
+  background: var(--pill);
 }
 button.cwd-path {
   padding: 0 4px;
@@ -6010,9 +6101,6 @@ body:not([data-agent="Codex"]) .tool.bare-row > .tool-head .chev {
 body:not([data-agent="Codex"]) .tool-head .tool-act {
   order: 7;
 }
-body[data-agent="Claude Code"] details.reasoning.tl {
-  display: none;
-}
 /* An edit side by side (chat.js splitRows): what went on the left, what came on the right, a thin line between. */
 body:not([data-agent="Codex"]) .diff-split {
   display: grid;
@@ -6117,6 +6205,10 @@ body:not([data-agent="Codex"]) .perm-actions button .perm-words {
 body:not([data-agent="Codex"]) .perm-actions button .perm-place {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
+}
+/* A place the user may change: a click goes to the next one. */
+body:not([data-agent="Codex"]) .perm-actions button .perm-place.turns {
+  cursor: pointer;
 }
 body:not([data-agent="Codex"]) .perm-actions button .perm-more {
   margin-left: auto;
@@ -6461,4 +6553,114 @@ body.vscode-high-contrast .page-ask .ask-choice.picked {
 }
 body.vscode-high-contrast .page-ask {
   box-shadow: none;
+}
+
+/* ---------- a Claude Code page's side question box (side-question.js) and the bar beside selected reply text ---------- */
+
+.side-q {
+  margin: 0 0 6px;
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-input-background);
+  display: flex;
+  flex-direction: column;
+  max-height: 45vh;
+}
+.side-q-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--small);
+}
+.side-q-title {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+.side-q-thread {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 6px 10px;
+  min-height: 2.5em;
+}
+.side-q-msg {
+  margin: 2px 0;
+  color: var(--muted);
+}
+.side-q-msg.error {
+  color: var(--vscode-errorForeground);
+}
+.side-q-exchange + .side-q-exchange {
+  margin-top: 8px;
+}
+.side-q-question {
+  font-weight: 600;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 4.5em;
+  overflow: hidden;
+}
+.side-q-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--rule);
+}
+.side-q-input {
+  flex: 1 1 auto;
+  resize: none;
+  min-height: 2.6em;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: transparent;
+  border: none;
+  outline: none;
+}
+.sel-bar {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+}
+.sel-act {
+  padding: 2px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+.sel-act:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}
+
+/* Copy error, Try again and Show Logs under a turn that failed (chat.js errorActions). */
+.error-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.error-act {
+  padding: 1px 8px;
+  border: 1px solid var(--vscode-button-secondaryBackground, var(--rule));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: var(--small);
+  font-style: normal;
+  cursor: pointer;
+}
+.error-act:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
 }

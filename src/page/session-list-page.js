@@ -824,15 +824,20 @@ function dimShare(fg, bg, least) {
     });
     return true;
   }
+  /* The keys of the rows of section `se` that the list shows now and that can be archived. */
+  const shownArchivable = (se) => [...se._p.rows.values()].filter((r) => r._shown !== false && r._row && r._row.archivable).map((r) => r._row.key);
   function openGroupMenu(head, e) {
     if (!model || !head._ctx || head.querySelector('.sl-editing')) return false;
-    const items = itemsFor(head._ctx, []);
+    const se = [...sectionEls.values()].find((x) => x._p.head === head);
+    const archive = se ? shownArchivable(se) : [];
+    const items = itemsFor({ ...head._ctx, archivable: archive.length > 0, searching: !!term() }, []);
     if (!items.length) return false;
     const at = rectOf(head);
     const pointer = !!e && typeof e.clientX === 'number' && !!(e.clientX || e.clientY);
     const groupId = head._groupId;
     openCtx(pointer ? e.clientX : at.left + 8, pointer ? e.clientY : at.bottom, items, (it, pick) => {
       if (it.name === 'renameGroup') startRenameGroup(groupId);
+      else if (it.name === 'archiveGroup' || it.name === 'archiveMatching') send({ kind: 'act', name: 'archive', keys: archive });
       else send({ kind: 'groupAct', name: it.name, groupId, pick });
     });
     return true;

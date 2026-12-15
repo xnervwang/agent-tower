@@ -235,7 +235,7 @@ test('the panel hands the part its page\'s messages and the conversation\'s even
 test('the extension makes the part for a Claude Code page, lists its commands, and registers the two commands and the window\'s dialog kinds', () => {
   assert.match(INDEX, /const clExtras = conv\.engine === 'claude' \? require\('\.\/src\/host\/claude-extras'\)\.createClaudeExtras\(/);
   assert.match(INDEX, /if \(clExtras\) list\.push\(\.\.\.clExtras\.pageCommands\(\)\);/);
-  assert.match(INDEX, /if \(clExtras && clExtras\.runs\(name\)\) return clExtras\.run\(name\);/);
+  assert.match(INDEX, /if \(clExtras && clExtras\.runs\(name\)\) return clExtras\.run\(name, text\);/);
   assert.match(INDEX, /claudeExtras: clExtras \|\| undefined,/);
   assert.match(INDEX, /if \(clExtras\) clExtras\.dispose\(\);/);
   assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.refreshSessionChanges`/);
@@ -515,4 +515,28 @@ test('the window\'s conversation, behind the model choice, has the settings dial
   for (const n of [...DIALOG_CALLS, 'mcpStatus']) c[n] = async () => n;
   const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
   assert.deepEqual([...DIALOG_CALLS, 'mcpStatus'].filter((n) => typeof f[n] !== 'function'), []);
+});
+
+test('Show MCP Servers lists a Claude Code conversation\'s own servers, worded as its Status dialog words them', async () => {
+  assert.match(INDEX, /if \(of && backend\.engineOf\(of\) === 'claude'\) \{\n\s*const e = manager\.get\(of\);\n\s*const listed = await require\('\.\/src\/host\/claude-extras'\)\.mcpText\(e && e\.conversation,/,
+    'a Claude Code conversation in front, or the one named, gets its own list, not OpenCode\'s');
+  const calls = [];
+  const running = {
+    mcpStatus: async () => { calls.push('mcpStatus'); return { mcpServers: [{ name: 'github', status: 'connected', scope: 'user', tools: 3 }, { name: 'db', status: 'failed', error: 'spawn ENOENT' }] }; },
+    statusInfo: async () => { calls.push('statusInfo'); return { mcpServers: [] }; },
+  };
+  assert.equal(await X.mcpText(running, { title: 'Fix the build', now: 0 }), [
+    `Claude Code MCP servers (Fix the build), ${new Date(0).toLocaleString()}`, '',
+    '  github  Connected · user · 3 tools', '  db  Failed · spawn ENOENT', '',
+    'Add a server with `claude mcp add` in a terminal, or in the project\'s .mcp.json.'].join('\n'));
+  assert.deepEqual(calls, ['mcpStatus'], 'a running program\'s list is read without Status');
+  calls.length = 0;
+  const idle = { mcpStatus: async () => { calls.push('mcpStatus'); return { mcpServers: [] }; },
+    statusInfo: async () => { calls.push('statusInfo'); return { sections: [], mcpServers: [{ name: 'docs', status: 'pending' }] }; } };
+  assert.match(await X.mcpText(idle, { now: 0 }), /^Claude Code MCP servers, .*\n\n {2}docs {2}Connecting…\n/);
+  assert.deepEqual(calls, ['mcpStatus', 'statusInfo'], 'with no program running, Status reads them');
+  assert.match(await X.mcpText({ mcpStatus: async () => ({ mcpServers: [] }), statusInfo: async () => ({ sections: [], mcpServers: [] }) }, { now: 0 }), /\n\n {2}\(none\)\n\nAdd a server/);
+  assert.equal(await X.mcpText({ statusInfo: async () => ({ error: 'Claude Code is not running.' }) }), 'Claude Code could not list its MCP servers: Claude Code is not running.');
+  assert.equal(await X.mcpText({ mcpStatus: async () => { throw new Error('timed out'); } }), 'Claude Code could not list its MCP servers: timed out');
+  assert.match(await X.mcpText(null, { title: 'x', now: 0 }), /\n\nClaude Code has not started in this window\.$/);
 });

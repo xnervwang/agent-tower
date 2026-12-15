@@ -66,4 +66,16 @@ async function lockChatGroup(vscode, isChatTab, isTabOf, { log } = {}) {
   }
 }
 
-module.exports = { chatColumn, placeChat, lockChatGroup };
+/*
+ * primaryColumn(): the group Open in Primary Editor opens a conversation in, as the Claude Code panel's does: one that
+ * holds chat tabs alone, else the active group; no group is added and none is locked.
+ */
+function primaryColumn(vscode, isChatTab) {
+  const groups = groupsOf(vscode, isChatTab);
+  const own = (groups.find((g) => g.isActive && g.chats > 0 && g.other === 0) || groups.find((g) => g.chats > 0 && g.other === 0) || {}).viewColumn;
+  if (own) return own;
+  const active = vscode.window.tabGroups.activeTabGroup;
+  return active && typeof active.viewColumn === 'number' ? active.viewColumn : vscode.ViewColumn.Active;
+}
+
+module.exports = { chatColumn, placeChat, lockChatGroup, primaryColumn };

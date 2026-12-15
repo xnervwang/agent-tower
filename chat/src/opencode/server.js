@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * Finds the opencode executable and starts `opencode acp` for this window. ACP runs over the child's stdin/stdout, so
- * every window has its own process; all conversations open in the window share it.
+ * Finds the opencode executable and starts `opencode acp` for the process this module runs in: a VS Code window, or,
+ * with agentTower.chat.runInBackground on, the conversation host (src/agent-host/) that a machine's windows share. ACP
+ * runs over the child's stdin/stdout, so each of those processes has its own; all the conversations it holds share it.
  *
  * OpenCode 1.x serves an HTTP API from inside `acp` as well, on 127.0.0.1 and without a password unless
  * OPENCODE_SERVER_PASSWORD is set, which would let any local user run tools as us; so a random one is always set.

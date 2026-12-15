@@ -173,7 +173,7 @@ test('the deny box: Enter denies with its words, Escape only leaves it, and its 
   const answer = /function answer\(entry, decision\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(answer, /const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(entry\.denyBox\.value, notes\) : '';/);
   assert.match(answer, /if \(document\.activeElement === entry\.denyBox\) entry\.denyBox\.blur\(\);/, 'so that the message box takes the focus back');
-  assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\) \}\);/);
+  assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\) \}\);/);
   assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;/, 'only where the agent passes the words on');
   assert.match(PAGE, /denyMessage: m\.denyMessage === true(?:, compact: m\.compact === true)?[^}\n]* \};\n\s*for \(const e of nodes\.values\(\)\) if \(e\.item && e\.item\.kind === 'permission'\) paintDeny\(e\);/, 'a card drawn before the caps came gets its box');
   assert.match(CSS, /\.perm-deny \{[^}]*border-radius: 6px;/);
@@ -270,7 +270,7 @@ test('the allowSession button names what it grants, as Claude Code does, and kee
   for (const req of [null, {}, { allowRules: [] }, { allowRules: [null, { content: 'x' }, 'Bash'] }, { allowMode: { mode: 'plan', destination: 'session' } }, { allowDirectories: [{ path: '' }] }]) {
     assert.equal(label(req), null, JSON.stringify(req));
   }
-  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT\);\n\s*const words = grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project';\n\s*if \(NEW_LOOK && grant && grant\.parts\) putGrant\(entry, grant\);\n\s*else \{ entry\.decide\[1\]\.partsKey = ''; put\(entry\.decide\[1\], words\); \}\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
+  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT, entry\.places\.length \? entry\.place : ''\);\n\s*const words = grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project';\n\s*if \(NEW_LOOK && grant && grant\.parts\) putGrant\(entry, grant\);\n\s*else \{ entry\.decide\[1\]\.partsKey = ''; put\(entry\.decide\[1\], words\); \}\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
     'drawn on the second answer, with the words it has had without a grant');
   assert.match(PAGE, /button\('allowSession', ccWords \? CLAUDE_ALWAYS : 'Allow in this project', ''\),/);
 });
@@ -288,7 +288,7 @@ test("a plan to review is headed by its card's question, keeps the deny box unde
   const open = P.requestLines({ kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan\n\nStep one' }, false);
   assert.deepEqual([open.label, open.tool, open.what, open.desc, open.headed], ['Accept this plan?', '', '', 'Select text in the plan to add comments', true]);
   const empty = P.requestLines({ kind: 'other', tool: 'ExitPlanMode', summary: 'Exit plan mode?', plan: '' }, false);
-  assert.deepEqual([empty.label, empty.desc], ['Exit plan mode?', '']);
+  assert.deepEqual([empty.label, empty.desc], ['Exit plan mode?', 'No plan found']);
   assert.equal(P.requestLines({ kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan' }, true).label, 'Permission', 'an answered one is a row as any other');
 
   const notes = [{ selectedText: 'Step one', comment: 'Do it last' }, { selectedText: 'the cache', comment: ' Keep it ' }, { selectedText: 'x', comment: '  ' }];
@@ -345,4 +345,50 @@ test("a Claude Code request's second answer names the grant the engine gives wit
     'Yes, allow Bash(npm test *) for this project (just you)');
   assert.deepEqual(cc({ label: 'switching back to normal mode', rules: [], directories: [], mode: 'default', destination: 'session' }), { text: 'Yes, return to normal mode', title: '' });
   assert.equal(P.allowLabel({ allowSession: { label: 'x' } }), null, 'other agents read their own fields');
+});
+
+test("a Claude Code request's second answer keeps its grant where the user picks, among the places the request offers", async () => {
+  const g = { label: 'Bash(npm test:*) for this project (just you)', rules: ['Bash(npm test:*)'], directories: [], destination: 'localSettings',
+    where: 'this project (just you)', file: '.claude/settings.local.json', places: ['localSettings', 'userSettings', 'projectSettings', 'session'] };
+  const req = { kind: 'bash', tool: 'Bash', allowSession: g };
+  assert.deepEqual(P.grantPlaces(req), g.places);
+  assert.deepEqual(P.grantPlaces({ allowSession: { ...g, places: ['session'] } }), [], 'one place is no choice');
+  assert.deepEqual(P.grantPlaces({ allowSession: { ...g, places: undefined } }), [], 'an engine that does not offer the choice');
+  assert.deepEqual(P.grantPlaces({ allowSession: { ...g, places: ['userSettings', 'x', 'session', 'session'] } }), ['userSettings', 'session']);
+  assert.equal(P.firstPlace(g.places, '', 'localSettings'), 'localSettings', 'the place suggested before any is chosen');
+  assert.equal(P.firstPlace(g.places, 'projectSettings', 'localSettings'), 'projectSettings', 'then the place last chosen');
+  assert.equal(P.firstPlace(['userSettings', 'session'], 'projectSettings', 'userSettings'), 'session', 'this session when the last one is not offered');
+  assert.deepEqual([1, 1, 1, 1].reduce((at, step, i, a) => (a[i] = P.stepPlace(at, step, g.places)), 'localSettings'), 'localSettings', 'right goes round');
+  assert.equal(P.stepPlace('localSettings', -1, g.places), 'session', 'left goes back past the first');
+  assert.equal(P.stepPlace('localSettings', 1, g.places), 'userSettings', "in Claude Code's order");
+  const moved = P.allowLabel(req, 'Claude Code', 'userSettings');
+  assert.equal(moved.text, 'Yes, allow Bash(npm test:*) for all projects');
+  assert.deepEqual(moved.parts.find((x) => x.k === 'u'), { t: 'all projects', k: 'u', title: 'Saves to ~/.claude/settings.json' });
+  assert.equal(P.allowLabel(req, 'Claude Code', 'cliArg').text, 'Yes, allow Bash(npm test:*) for this project (just you)', 'a place not offered changes nothing');
+  assert.equal(P.allowLabel({ ...req, allowSession: { ...g, places: undefined } }, 'Claude Code', 'userSettings').text,
+    'Yes, allow Bash(npm test:*) for this project (just you)', 'nor a request that offers no choice');
+  assert.match(PAGE, /if \(p\.k === 'u' && places\.length > 1\) \{\n\s*s\.addEventListener\('click', \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); turnPlace\(entry, 1\); \}\);/, 'a click on the place turns it');
+  assert.match(PAGE, /if \(at && \(at\.places \|\| \[\]\)\.length && document\.activeElement === at\.decide\[1\]\) \{\n\s*e\.preventDefault\(\);\n\s*if \(!e\.repeat\) turnPlace\(at, e\.key === 'ArrowRight' \? 1 : -1\);/, 'so do Left and Right on the answer');
+  assert.match(PAGE, /try \{ window\.localStorage\.setItem\(PLACE_KEY, entry\.place\); \}/, 'and the choice is kept for the next request');
+  assert.match(PAGE, /const PLACE_KEY = 'agent-tower-claude-permission-destination';/, "with the rules box's, as on Claude Code's panel");
+  assert.match(PAGE, /\.\.\.\(place \? \{ destination: place \} : \{\}\) \}\);/, 'the answer names it');
+  const { panel, chat, answers } = setup('claude');
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  panel.fromPage({ type: 'permission', requestId: 'p1', decision: 'allowSession', destination: 'userSettings' });
+  panel.fromPage({ type: 'permission', requestId: 'p2', decision: 'allowSession', destination: 'nowhere' });
+  panel.fromPage({ type: 'permission', requestId: 'p3', decision: 'allowOnce', destination: 'userSettings' });
+  await settle();
+  assert.deepEqual(answers, [['p1', 'allowSession', { destination: 'userSettings' }], ['p2', 'allowSession'], ['p3', 'allowOnce']],
+    'the panel passes a place it knows with allowSession only');
+  chat.dispose();
+});
+
+test("the places come as the Claude Code engine gives them: on the request, each with its destination", () => {
+  const allowSession = { label: 'Bash(npm test *) for this project (just you)', rules: ['Bash(npm test *)'], directories: [], destination: 'localSettings',
+    where: 'this project (just you)', file: '.claude/settings.local.json' };
+  const places = ['localSettings', 'userSettings', 'projectSettings', 'session'].map((d) => ({ destination: d, where: d, file: '', hint: '', label: d }));
+  assert.deepEqual(P.grantPlaces({ allowSession, places }), ['localSettings', 'userSettings', 'projectSettings', 'session']);
+  assert.deepEqual(P.grantPlaces({ places }), [], 'no grant to keep anywhere');
+  assert.deepEqual(P.grantPlaces({ allowSession, places: [places[3]] }), [], 'one place is no choice');
 });

@@ -149,7 +149,7 @@ function pageTime(text, near) {
 }
 
 const need = (name) => require(DEPS ? path.join(DEPS, 'node_modules', name) : name);
-const { open, until, sleep, frameWith, pickModel, helpers, focusDiffGroup, CHAT } = require('./lib/window');
+const { open, until, sleep, frameWith, pickModel, helpers, focusDiffGroup, fitZoom, CHAT } = require('./lib/window');
 const restricted = require('./lib/restricted');
 const stewarding = require('./lib/steward');
 const titleOrder = require('./lib/title-order');
@@ -192,7 +192,9 @@ function awsHome(home, { profile, region }) {
    given stands on Windows for the profile folders too, which Node's os.homedir() and the AppData lookups read there. */
 function cleanEnv(home, extra) {
   const env = { ...process.env };
-  for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_)/.test(k) || k === 'LD_LIBRARY_PATH') delete env[k];
+  /* AGENT_WORK_PLAN_HOME and the like would point the window's work plan folders, its supervisors among them, at the
+     ones of the shell this runs in, as test/vscode/run.js keeps them out too. */
+  for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_|AGENT_WORK_PLAN_)/.test(k) || k === 'LD_LIBRARY_PATH') delete env[k];
   /* With a home of its own the window keeps Claude Code's folder in it too. */
   if (home) delete env.CLAUDE_CONFIG_DIR;
   const homes = !home ? {} : process.platform === 'win32'
@@ -216,6 +218,9 @@ function cliOf(exe) {
   };
 }
 
+/* The zoom level of this run's windows on macOS (lib/window.js fitZoom), from the first window's size. */
+const ZOOM = { level: 0 };
+
 function writeSettings(user, extra) {
   fs.mkdirSync(path.join(user, 'User'), { recursive: true });
   fs.writeFileSync(path.join(user, 'User', 'settings.json'), JSON.stringify({
@@ -227,9 +232,7 @@ function writeSettings(user, extra) {
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
     'window.menuStyle': 'custom',
-    /* macOS runners give VS Code a 1024 by 677 window, where the chat page drops its outline column. Two steps of zoom
-       out give the page about the 1440 by 900 it has on Linux. */
-    ...(process.platform === 'darwin' && process.env.CI === 'true' ? { 'window.zoomLevel': -2 } : {}),
+    ...(ZOOM.level ? { 'window.zoomLevel': ZOOM.level } : {}),
     ...extra,
   }, null, 2));
 }
@@ -407,6 +410,19 @@ async function main() {
     return { ...two, ext: ext2 };
   };
   const { setting, exec, viaUi } = helpers(call);
+  /* A macOS runner gives VS Code a smaller window than the 1440 by 900 the steps are written for, 1024 by 677, where the
+     chat page drops its outline column, and a Mac's own screen may give it another size: there the window is zoomed out
+     to the level that brings it nearest to that size, measured on the window itself, and the windows opened after it
+     take the same level. A window of that size keeps its zoom. */
+  if (process.platform === 'darwin') {
+    const at = await page.evaluate(() => [window.innerWidth, window.innerHeight]).catch(() => null);
+    ZOOM.level = at ? fitZoom(at[0], at[1]) : 0;
+    if (ZOOM.level) {
+      console.log(`  note  the window is ${at[0]} by ${at[1]}; it is zoomed to level ${ZOOM.level}`);
+      await setting('window.zoomLevel', ZOOM.level);
+      await until(async () => ((await page.evaluate(() => window.innerWidth).catch(() => 0)) > at[0] ? true : null), 15000);
+    }
+  }
   /* Clears VS Code's notice that its Agent Host did not start. On Linux with a glibc older than 2.28 the Agent Host's
      native module cannot load, and from VS Code 1.150 the notice comes after every start and reload, over the right end
      of the chat. VS Code has no setting that keeps the Agent Host from starting. notifications.clearAll would also
@@ -850,7 +866,7 @@ async function main() {
           && /^ctx 14% · cost \$0\.01 · \S/.test(callLine.figures || '') && callLine.aboveHead && callLine.turnFigures === 0,
           "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), as Claude Code Plus writes them over each tool call, not counted as a turn's figures", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
-          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line and no time above it. Below it a "Thinking" row with a dot and no time, then the reply "I\'ll look at the test first." with no dot, then a read_file row (green dot, "2 lines" at the right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, "Edit sum.js" on the line below it, the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with "Esc" at the right of that row, and under them a small grey "View diff" with no fill.',
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line and no time above it. Below it a thinking row that reads "Thought for" and a number of seconds, with a dot and no time, then the reply "I\'ll look at the test first." with no dot, then a read_file row (green dot, "2 lines" at the right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, "Edit sum.js" on the line below it, the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with "Esc" at the right of that row, and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {
@@ -937,7 +953,7 @@ async function main() {
           && replyLine.replyLines.every((d) => d === 'none'),
           "the line down the reply's steps runs from the first one's dot to the last one's dot, not to the bottom of the last row, and its words have none, as in the Claude Code panel's new look", replyLine);
         await shot('04-reply', { features: ['reply', 'reply figures'],
-          expect: 'Below your message\'s box a "Thinking" row with a dot, the reply "I\'ll look at the test first." with no dot, then the read_file and edit_file rows, each with a dot, the two dots joined by a short line that stops at the second dot. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, "Fixed: sum subtracted instead of adding." with a code block, and under it, on one line, small Copy, More, Bookmark and Fork icons at the left and the time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) at the right.',
+          expect: 'Below your message\'s box a thinking row that reads "Thought for" and a number of seconds, with a dot, the reply "I\'ll look at the test first." with no dot, then the read_file and edit_file rows, each with a dot, the two dots joined by a short line that stops at the second dot. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, "Fixed: sum subtracted instead of adding." with a code block, and under it, on one line, small Copy, More, Bookmark and Fork icons at the left and the time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) at the right.',
           part: '#workbench\\.parts\\.editor' });
 
         // 4z. Rename from the chat tab's menu: the tab, the page and the list show the new title.
@@ -2717,6 +2733,11 @@ async function main() {
       const behind = (labelsAfter || []).filter((t) => !t.active);
       check(behind.length > 0 && behind.every((t) => { const b = (labelsBefore || []).find((x) => x.id === t.id); return !!b && t.label === b.label && !t.label.includes(t.id); }),
         "after a reload a chat tab behind another keeps its conversation's title, not its id, before it is shown", { before: labelsBefore, after: labelsAfter });
+      /* Nor is it brought to the front by itself: well after the start, the tabs behind another still have no page. */
+      await sleep(10000);
+      const pagesLater = (await ext('return api.test.chatPages();')) || [];
+      check(behind.length > 0 && behind.every((t) => !pagesLater.includes(t.id)),
+        'ten seconds after a reload a chat tab behind another still has no page: it builds one once it is clicked', { behind: behind.map((t) => t.id), pages: pagesLater });
       const back = await until(() => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").map((t) => "agenttowerchat-session:/" + t.input.uri.path.split("/")[1]);`), 30000);
       check(Array.isArray(back) && back.includes(`agenttowerchat-session:/${sessionId}`), 'after a reload the chat tab is back for the same conversation', back);
       const again = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
@@ -2764,27 +2785,6 @@ async function main() {
       await shot('07-after-reload', { features: ['reload', 'restored history'],
         expect: 'After the reload the editor area is split in two again. On the left, two chat tabs; the one in front shows the same conversation as before: its messages, the tool rows on the line down the left and its last reply. A question answered before the reload, where it is in view, is the same card as before: "Question" with the question in grey, "Answered: …" and its framed form with the choice checked, and no plain "question" tool row. On the right, a third chat tab with "Reply with only the word charlie." and the reply "charlie".',
         part: '#workbench\\.parts\\.editor' });
-      /* With agentTower.chat.loadRestoredTabs on, a reload also loads the chat tab behind the first one, a few seconds
-         after the start, and the first is in front again afterwards. */
-      if (reloadTabs[1]) {
-        const setLoad = (v) => setting('agentTower.chat.loadRestoredTabs', v);
-        const behindId = reloadTabs[1].id;
-        await setLoad(true);
-        await w.reload();
-        await until(() => ext('return !!(api && api.test);'), 60000);
-        const early = ((await ext('return api.test.chatPages();')) || []).includes(behindId);
-        const loaded = await until(async () => { const l = (await ext('return api.test.chatPages();')) || []; return l.includes(behindId) ? l : null; }, 40000, 500);
-        /* The tab's page is built when the tab comes to the front, before loadRestoredTabs brings the first tab back. */
-        let front = null;
-        await until(async () => {
-          front = await call(`const g = vscode.window.tabGroups.all.find((x) => x.viewColumn === 1); const t = g && g.activeTab;
-            return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : null;`);
-          return front === sessionId || null;
-        }, 10000, 300);
-        check(!!loaded && front === sessionId,
-          'with agentTower.chat.loadRestoredTabs on, a reload loads the chat tab behind another without a click, and the first tab is back in front', { early, loaded, front });
-        await setLoad(false);
-      }
       // 7b. Messages delivered while a turn runs wait behind it: a supervisor's for the user, one from another
       // conversation and a hand-off. A reload stops the turn; once the window is back, each is sent once, in the order
       // delivered, and gets its own answer. Fake backend only: its turn runs until it is stopped.
@@ -2801,8 +2801,8 @@ async function main() {
         for (const [i, k] of kinds.entries()) {
           if (running) queued.push(await ext('return api.test.source.deliverAnswer(arg.id, arg.text, { deliveryId: arg.key });', { id: sessionId, text: k.head + k.asks, key: `window-test-reload-${i}` }, 20000));
         }
-        /* And one in the conversation of the tab behind the first: with loadRestoredTabs off, the reload loads that tab
-           without a click, for the message queued in it. */
+        /* And one in the conversation of the tab behind the first: after the reload that conversation is sent it without
+           the tab being shown, and the tab gets its page only once it is clicked. */
         const behind7 = reloadTabs[1] ? reloadTabs[1].id : '';
         const behindAsks = 'Reply with only the word delta.';
         let behindQueued = null;
@@ -2811,9 +2811,15 @@ async function main() {
           const busy = await until(async () => { const sn = await ext('return api.test.snapshot(arg);', behind7); return sn && sn.activity === 'working' ? true : null; }, 30000, 300);
           if (busy) behindQueued = await ext('return api.test.source.deliverAnswer(arg.id, arg.text, { deliveryId: "window-test-reload-behind" });', { id: behind7, text: `Sent by the supervisor "Window test" for the user:\n${behindAsks}` }, 20000);
         }
+        const reloadedAt = Date.now();
         await w.reload();
         await until(() => ext('return !!(api && api.test);'), 60000);
-        const behindLoaded = behindQueued ? await until(async () => (((await ext('return api.test.chatPages();')) || []).includes(behind7) || null), 40000, 500) : null;
+        /* Its turn ends with a reply after the reload, while no page of it is made. */
+        const behindDone = behindQueued ? await until(async () => {
+          const sn = await ext('return api.test.snapshot(arg);', behind7);
+          return sn && sn.activity === 'stopped' && sn.lastReplyAt > reloadedAt ? sn : null;
+        }, 60000, 500) : null;
+        const behindPaged = behindQueued ? ((await ext('return api.test.chatPages();')) || []).includes(behind7) : null;
         await until(async () => (await call(`const g = vscode.window.tabGroups.all.find((x) => x.viewColumn === 1); const t = g && g.activeTab;
           return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : null;`)) === sessionId || null, 10000, 300);
         page7 = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
@@ -2836,14 +2842,16 @@ async function main() {
           && Array.isArray(answered) && answered.length === want.length && want.every((x, i) => answered[i] === x || (!/^[>~] /.test(x) && answered[i].includes(x))),
         'messages delivered while a turn runs (a supervisor\'s, another conversation\'s, a hand-off) are each sent once after a reload stops that turn, in their order, the hand-off folded to a line naming who sent it, and each gets its answer', { running, queued, answered, want });
         if (behind7) {
-          const bp = behindLoaded ? await gapCi.pageOf(reloadCtx, { id: behind7, text: behindAsks }) : null;
+          check(!!behindQueued && behindQueued.outcome === 'submitted' && !!behindDone && behindPaged === false,
+            'a message queued in the conversation of a tab behind another is sent after a reload and answered, while that tab has no page',
+            { behindQueued, behindDone, behindPaged });
+          /* Clicked then, the tab draws the conversation as it is now: the message and its answer. */
+          const bp = behindDone ? await gapCi.pageOf(reloadCtx, { id: behind7, text: behindAsks }) : null;
           const behindAnswered = !!bp && await until(() => bp.evaluate((q) => {
             const log = document.getElementById('log').textContent;
             return document.body.dataset.status === 'idle' && log.includes(q) && /delta/.test(log.split(q).pop()) ? true : null;
-          }, behindAsks), 60000, 500);
-          check(!!behindQueued && behindQueued.outcome === 'submitted' && !!behindLoaded && !!behindAnswered,
-            'with agentTower.chat.loadRestoredTabs off, a tab behind another whose conversation had a message queued still loads after a reload without a click, and the message is sent and answered',
-            { behindQueued, behindLoaded: !!behindLoaded, behindAnswered });
+          }, behindAsks), 30000, 500);
+          check(!!behindAnswered, 'once that tab is clicked, its page shows the message sent after the reload and its answer', { behindAnswered });
         }
       }
       await gapCi.closeTabs(call, reloadTabs.slice(1));
@@ -2876,27 +2884,34 @@ async function main() {
     }
 
     if (step('title-mark')) {
-      // 7. Every editor's title bar has the OpenCode mark, which starts another conversation.
-      const markAt = '.editor-actions [aria-label^="Agent Tower: New Conversation"]';
+      // 7. Every editor's title bar has the OpenCode mark, which brings back the chat tab used last, as the Claude Code
+      //    panel's Open does.
+      const markAt = '.editor-actions [aria-label="Agent Tower: Open"]';
       const mark = await page.waitForSelector(markAt, { timeout: 15000 }).catch(() => null);
-      check(!!mark, 'the editor title bar has the OpenCode mark that starts a new conversation');
+      check(!!mark, 'the editor title bar has the OpenCode mark that opens the chat tab used last');
       await page.mouse.move(800, 600);
-      await shot('07b-editor-title-mark-dark', { features: ['new conversation from the editor title bar'],
+      await shot('07b-editor-title-mark-dark', { features: ['the last conversation from the editor title bar'],
         expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey OpenCode mark (an upright rectangular frame with the lower two thirds of its inside filled faintly), the same size and tone as the buttons next to it.',
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Light Modern', 'vs'), 'the window switches to the light theme for the title bar shots');
       await page.mouse.move(800, 600);
-      await shot('07c-editor-title-mark-light', { features: ['new conversation from the editor title bar'],
+      await shot('07c-editor-title-mark-light', { features: ['the last conversation from the editor title bar'],
         expect: 'The same title bar in the light theme: the OpenCode mark is dark grey like the buttons beside it and readable on the light bar.',
         unchanged: 'The buttons and their order, apart from the colours of the theme.',
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Dark Modern', 'vs-dark'), 'the window switches back to the dark theme');
       if (mark) {
-        await viaUi('agentTower.chat.newConversationInEditor', () => page.locator(markAt).first().click());
-        const other = await until(() => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab;
+        /* A file in front: the mark brings this conversation's tab back rather than starting another. */
+        await call(`const d = await vscode.workspace.openTextDocument({ content: "" }); await vscode.window.showTextDocument(d, { preview: false }); return true;`);
+        await page.waitForSelector(markAt, { timeout: 15000 }).catch(() => null);
+        const chatTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").length;`);
+        const before = await chatTabs();
+        await viaUi('agentTower.chat.openLastConversation', () => page.locator(markAt).first().click());
+        const back = await until(() => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab;
           return t && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat" ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;`)
-          .then((u) => (u && u !== `agenttowerchat-session:/${sessionId}` ? u : null)), 30000);
-        check(!!other, 'clicking the mark opens a new conversation in its own tab', other);
+          .then((u) => (u === `agenttowerchat-session:/${sessionId}` ? u : null)), 30000);
+        const after = await chatTabs();
+        check(!!back && after === before, 'clicking the mark brings the chat tab used last back to the front, with no new conversation', { back, before, after });
       }
     }
 
@@ -3188,6 +3203,7 @@ async function main() {
     if (!real && step('palette')) await require('./lib/palette').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front, second });
+    if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
     if (!real && step('host-detach')) {
       /* A window of its own on the same home for lib/host-detach.js, which quits it and opens it again on the same
          folders: extensions, user data and control folders of its own, Agent Tower installed in it as in this one. */

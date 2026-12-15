@@ -270,13 +270,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       control.changeConfig(['agentTower.chat.claude.detachedEndNotices']);
       await wait(5);
       const said = control.state.said.filter((m) => /has no effect until the mode is Custom/.test(m.message));
-      eq(said.map((m) => [m.message.replace(/^.*?the token mode/, 'the token mode'), m.buttons]), [
-        ['the token mode is Essential features, so agentTower.chat.claude.detachedEndNotices has no effect until the mode is Custom.', ['Switch to Custom']],
-        ['the token mode is Essential features, so agentTower.chat.tellClaudeYourTimeZone has no effect until the mode is Custom.', ['Switch to Custom']]],
+      eq(said.map((m) => [m.message, m.buttons]), [
+        ['The token mode is Essential features, so agentTower.chat.claude.detachedEndNotices has no effect until the mode is Custom.', ['Switch to Custom']],
+        ['The token mode is Essential features, so agentTower.chat.tellClaudeYourTimeZone has no effect until the mode is Custom.', ['Switch to Custom']]],
       'outside Custom, changing either Claude Code switch says once that it has no effect, with Switch to Custom');
-      /* The words before "the token mode" are token-mode.js's, as the other subscriptions give them; 99-notice-times.js
-         looks at the notices of the chat pages' own wording. */
-      for (const m of said) { const i = fake.prefixed.indexOf(m.message); if (i >= 0) fake.prefixed.splice(i, 1); }
 
       const essential = await plan.load();
       control.state.config['agentTower.tokenMode'] = 'interface';

@@ -8,6 +8,8 @@
  * line of the text sent to them, so that a message with lines of its own before it still scripts the turn:
  *
  *   "ask"          asks for a permission and ends the turn once it is answered
+ *   "askplan"      asks to approve a plan (Claude Code's ExitPlanMode), the same way
+ *   "askform"      asks a question with a form, answered through respondQuestion(), and ends the turn then
  *   "stream <n>"   sends n text deltas 20 ms apart
  *   "pend"         ends with a `pending` event of one timer; "unpend" with an empty one
  *   "leave"        leaves a detached command running, and a background command that ends in the same turn; "unleave"
@@ -46,11 +48,20 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
       getModel: () => 'fake/model', options: () => [], commands: () => [], attachments: () => ({ images: false, files: true, selection: true }),
       setModel: async () => {}, checkBackground() {}, started: 0, start: async () => { c.started++; },
       abort() { for (const a of asks.values()) a(false); asks.clear(); },
-      respondPermission(requestId, decision) {
+      respondQuestion(requestId, answer) {
         const a = asks.get(requestId);
         if (!a) return false;
         asks.delete(requestId);
-        answers.push({ id, requestId, decision });
+        answers.push({ id, requestId, answer });
+        emit({ type: 'questionSettled', requestId, action: 'accept', answer: answer && typeof answer === 'object' ? answer : {} });
+        a(true);
+        return true;
+      },
+      respondPermission(requestId, decision, opts) {
+        const a = asks.get(requestId);
+        if (!a) return false;
+        asks.delete(requestId);
+        answers.push({ id, requestId, decision, ...(opts && typeof opts === 'object' ? { opts } : {}) });
         emit({ type: 'permissionSettled', requestId, decision });
         a(true);
         return true;
@@ -78,6 +89,15 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
             const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan' } }); });
             c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
             emit({ type: 'text', delta: ok ? 'accepted' : 'kept planning' });
+          } else if (cmd === 'askform') {
+            const requestId = `q${n}`;
+            c.status = 'waiting'; c.waitingTool = 'question'; c.waitingKind = 'question';
+            const ok = await new Promise((resolve) => {
+              asks.set(requestId, resolve);
+              emit({ type: 'question', requestId, message: 'Which database?', schema: { type: 'object', properties: { db: { type: 'string', enum: ['postgres', 'sqlite'] } }, required: ['db'] } });
+            });
+            c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
+            emit({ type: 'text', delta: ok ? 'answered' : 'stopped' });
           } else if (m) {
             for (let i = 0; i < Number(m[1]); i++) { emit({ type: 'text', delta: `${i},` }); await new Promise((r) => setTimeout(r, 20)); }
           } else if (cmd === 'pend') {

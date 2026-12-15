@@ -76,3 +76,18 @@ test('arguments that are not names, as a context menu passes, are left out', asy
   assert.equal(await s.signIn({ path: '/x' }, 42), true);
   assert.deepEqual(s.control.state.picks.map((p) => p.opts.title), ['Sign in to Codex: choose a channel']);
 });
+
+test("the sign-in's terminal closing is heard, for the account to be read again", async () => {
+  const { vscode } = fake.create();
+  const closers = [];
+  vscode.window.onDidCloseTerminal = (fn) => { closers.push(fn); return { dispose() { closers.splice(closers.indexOf(fn), 1); } }; };
+  const made = [];
+  vscode.window.createTerminal = (o) => { const t = { ...o, show() {} }; made.push(t); return t; };
+  const heard = [];
+  const signIn = createSignIn({ vscode, engines: () => [CLAUDE], onClosed: (id) => heard.push(id) });
+  assert.equal(await signIn('claude'), true);
+  for (const fn of closers.slice()) fn({ name: 'another terminal' });
+  assert.deepEqual(heard, [], 'another terminal closing is not it');
+  for (const fn of closers.slice()) fn(made[0]);
+  assert.deepEqual([heard, closers.length], [['claude'], 0], 'heard once, and no longer listened for');
+});

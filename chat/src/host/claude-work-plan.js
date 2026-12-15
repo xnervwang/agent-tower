@@ -51,19 +51,19 @@ const fs = require('fs');
 const path = require('path');
 const plan = require('../claude-workplan');
 const tokenMode = require('../shared/token-mode');
+const claudeSettings = require('./claude-settings');
 const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
 const runtime = require('../shared/python-runtime');
 const noticeTime = require('../shared/notice-time');
 const { findProgram } = require('../../../src/engines/claude/launch');
-const claudeSettings = require('./claude-settings');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
   timeZone: 'agentTower.chat.tellClaudeYourTimeZone' });
+/* The token mode switches only Claude Code conversations have. */
+const OWN_SWITCHES = Object.freeze([KEYS.timeZone, claudeSettings.KEYS.detachedEndNotices]);
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Claude it can show one. */
 const REPLY_IMAGES = 'agentTower.chat.replyImages';
-/* The Claude Code switches only the Custom token mode reads. */
-const OWN_SWITCHES = Object.freeze([KEYS.timeZone, claudeSettings.KEYS.detachedEndNotices]);
 const EVERY_MS = 10 * 60 * 1000;
 /* How long after an extension is installed or uninstalled, or the record of installed plugins changes, a pass runs. */
 const SOON_MS = 3000;
@@ -291,7 +291,8 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e)) writeSettings();
     if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (trusted()) followMode().catch(() => {}); }
-  }), tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { who: 'Agent Tower', log }));
+  }));
+  subs.push(tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { log }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
   /* An extension that keeps another copy installed or uninstalled here: the next pass need not wait ten minutes. */
   if (vscode.extensions && typeof vscode.extensions.onDidChange === 'function') subs.push(vscode.extensions.onDidChange(passSoon));

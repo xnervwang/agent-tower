@@ -71,7 +71,7 @@ test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, 
 
   /* Every command is there, and says what to do instead of doing it. */
   for (const id of COMMANDS) assert.ok(control.state.handlers[id], `${id} answers`);
-  control.state.answers.push(['does nothing in Restricted Mode', 'Manage Workspace Trust']);
+  control.state.answers.push(['do nothing in Restricted Mode', 'Manage Workspace Trust']);
   for (const id of ['agentTower.chat.newConversation', 'agentTower.chat.testConnection', 'agentTower.chat.chooseModel', 'agentTower.chat.showMcpServers']) {
     const before = control.state.said.length;
     assert.strictEqual(await control.state.handlers[id](), false, id);
@@ -98,7 +98,7 @@ test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, 
   assert.deepStrictEqual(editor.opts.webviewOptions, { retainContextWhenHidden: true, enableFindWidget: true }, 'Ctrl+F finds words in a chat tab, as in Claude Code\'s panel');
   panel = control.panel();
   await editor.provider.resolveCustomEditor(editor.provider.openCustomDocument(chatUri(SESSION)), panel);
-  assert.match(panel.webview.html, /does nothing in Restricted Mode\. It starts when you trust this workspace\./);
+  assert.match(panel.webview.html, /Agent Tower's chat pages and their commands do nothing in Restricted Mode\. They start when you trust this workspace\./);
   assert.match(panel.webview.html, /<button id="manage" type="button">Manage Workspace Trust<\/button>/);
   const nonce = /script-src 'nonce-([^']+)'/.exec(panel.webview.html);
   assert.ok(nonce, 'scripts only with the nonce');
@@ -190,10 +190,10 @@ test('package.json: the settings that decide how an agent is started are read fr
 
 test('package.json: the commands are hidden in Restricted Mode', () => {
   const c = PKG.contributes;
-  const titleButton = c.menus['editor/title'].find((m) => m.command === 'agentTower.chat.newConversationInEditor');
-  assert.deepStrictEqual(titleButton, { command: 'agentTower.chat.newConversationInEditor',
+  const titleButton = c.menus['editor/title'].find((m) => m.command === 'agentTower.chat.openLastConversation');
+  assert.deepStrictEqual(titleButton, { command: 'agentTower.chat.openLastConversation',
     when: "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'sidebar' && config.agentTower.chat.tabBarButton != 'off'", group: 'navigation@0.5' },
-  'every editor has the New Conversation button once the workspace is trusted, unless agentTower.chat.tabBarButton gives the button to the sidebar or turns it off');
+  'every editor has the Open button once the workspace is trusted, unless agentTower.chat.tabBarButton gives the button to the sidebar or turns it off');
   const sidebarButton = c.menus['editor/title'].find((m) => m.command === 'agentTower.chat.openSidebar');
   assert.deepStrictEqual(sidebarButton, { command: 'agentTower.chat.openSidebar', when: "isWorkspaceTrusted && config.agentTower.chat.tabBarButton == 'sidebar'", group: 'navigation@0.5' },
     'with the setting at sidebar the same place has the button that opens the chat sidebar');

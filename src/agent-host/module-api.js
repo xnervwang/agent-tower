@@ -70,14 +70,14 @@ function planOf(engine, id) {
 }
 
 /* Why a conversation does not take a message now: it waits for an approval, an answer or a review; '' when it takes
-   one. */
+   one. In the words a window gives (chat/src/host/engine-source.js busyReason), which are Claude Code Plus's. */
 function waitingWhy(conv) {
   if (!conv || conv.status !== 'waiting') return '';
-  if (conv.waitingKind === 'question') return 'it is waiting for the user to answer a question';
-  if (conv.waitingKind === 'plan') return 'it is waiting for the user to review its plan';
-  if (conv.waitingKind === 'choice') return 'it is waiting for the user to choose';
+  if (conv.waitingKind === 'question') return 'it is waiting in its window for the user to answer its question';
+  if (conv.waitingKind === 'plan') return 'it is waiting in its window for the user to review its plan';
+  if (conv.waitingKind === 'choice') return 'it is waiting in its window for the user to choose';
   const tool = String(conv.waitingTool || '').slice(0, 80);
-  return tool ? `it is waiting for the user to approve ${tool}` : 'it is waiting for the user to approve a tool';
+  return `it is waiting in its window for the user to approve ${tool || 'a tool'}`;
 }
 
 /*
