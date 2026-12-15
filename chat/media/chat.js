@@ -694,6 +694,11 @@
   }
   /* The hover of an image a reply names by a web address, which the page does not fetch: a link to open it. */
   const WEB_IMAGE_TIP = 'Web images are not loaded here. Click to open in the browser.';
+  /* 'on' or 'off' for /focus on or /focus off, as the Claude Code panel takes them; '' for anything else. */
+  function focusArg(text) {
+    const m = /^\/focus\s+(on|off)$/i.exec(String(text == null ? '' : text).trim());
+    return m ? m[1].toLowerCase() : '';
+  }
   /* Whether Tab takes the prompt suggestion: there is one, and the box is empty. */
   const takesSuggestion = (value, suggestion) => !!suggestion && !String(value || '');
   /* The page command `text` names bare ("/model"), of those in `page` that stand in for the agent's (`over`); null for
@@ -1265,7 +1270,7 @@
   }
 
   return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
-    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, partCut, takesSuggestion };
+    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, partCut, takesSuggestion, focusArg };
 }));
 
 (function () {
@@ -5381,6 +5386,16 @@
       : view.focus ? 'Focus view is on: it shows only your messages and the last reply of each turn. Click to show everything (Ctrl+Alt+F).'
         : 'Focus view: show only your messages and the last reply of each turn (Ctrl+Alt+F)';
   }
+  /* Focus view on or off, as the button under the box turns it, the calls opened in it folded again. */
+  function setFocusView(on) {
+    focusOpen.clear();
+    if (view.focus === on) { renderSide(); paintFocus(); return; }
+    view = { ...view, focus: on };
+    paintFocus();
+    renderSide();
+    renderStatus();
+    api.postMessage({ type: 'setFocusView', on: view.focus });
+  }
   focusBtn.addEventListener('click', () => {
     if (view.focus && focusOpen.size) {
       focusOpen.clear();
@@ -7883,7 +7898,10 @@
     }
     button('attach', 'Attach files or images', 'attach', attachBtn);
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
-    button('focus', view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', 'eye', focusBtn);
+    /* /focus, and /focus on or off typed, as on the Claude Code panel: Focus view as the button under the box sets it,
+       whether or not agentTower.chat.focusViewButton shows that button. */
+    own({ name: 'focus', description: view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', icon: 'eye', over: true,
+      run: () => setFocusView(!view.focus) });
     button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
@@ -8197,6 +8215,16 @@
       closeMenu();
       saveDraft();
       paintSend();
+      return;
+    }
+    /* /focus on and /focus off set Focus view, as on the Claude Code panel. */
+    const focusTo = P.focusArg(text);
+    if (focusTo) {
+      input.value = '';
+      closeMenu();
+      saveDraft();
+      paintSend();
+      setFocusView(focusTo === 'on');
       return;
     }
     /* /btw <question> asks it beside the conversation, in the side question box, as on the Claude Code panel. */
