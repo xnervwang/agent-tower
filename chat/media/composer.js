@@ -497,12 +497,95 @@
     return m ? { mediaType: m[1], data: m[2], bytes: Math.floor(m[2].length * 3 / 4) } : null;
   }
 
+  /* What a file attached from the computer is, as Claude Code's panel (2.1.347) tells by its type and name: 'image' for
+     the four image types it sends as images, 'pdf', 'text' for a text type, one of the code and configuration types in
+     TEXT_TYPES, an extension in TEXT_EXTENSIONS or a name in TEXT_NAMES (a README, a Makefile), and 'unsupported' for
+     any other, which the page then reads the start of (readsAsText). */
+  const ATTACH_IMAGE_TYPES = Object.freeze(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
+  const TEXT_TYPES = Object.freeze(['application/json', 'application/xml', 'application/javascript', 'application/typescript',
+    'application/x-javascript', 'application/x-typescript', 'application/x-yaml', 'application/yaml', 'application/x-sh',
+    'application/x-shellscript', 'application/sql', 'application/graphql', 'application/toml', 'application/x-toml']);
+  const TEXT_EXTENSIONS = new Set(['json', 'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'config', 'env', 'properties', 'js',
+    'jsx', 'ts', 'tsx', 'mjs', 'cjs', 'mts', 'cts', 'py', 'pyw', 'rb', 'go', 'rs', 'java', 'kt', 'kts', 'scala', 'c', 'h', 'cpp',
+    'hpp', 'cc', 'cxx', 'cs', 'fs', 'fsx', 'swift', 'php', 'pl', 'pm', 'lua', 'r', 'jl', 'ex', 'exs', 'erl', 'hrl', 'clj', 'cljs',
+    'cljc', 'elm', 'hs', 'ml', 'mli', 'v', 'sv', 'vhd', 'vhdl', 'asm', 's', 'html', 'htm', 'xhtml', 'xml', 'svg', 'css', 'scss',
+    'sass', 'less', 'vue', 'svelte', 'astro', 'sh', 'bash', 'zsh', 'fish', 'ps1', 'psm1', 'psd1', 'bat', 'cmd', 'csv', 'tsv',
+    'sql', 'graphql', 'gql', 'prisma', 'md', 'mdx', 'markdown', 'rst', 'txt', 'text', 'rtf', 'tex', 'latex', 'org', 'adoc',
+    'asciidoc', 'makefile', 'cmake', 'gradle', 'dockerfile', 'containerfile', 'vagrantfile', 'rakefile', 'gemfile', 'podfile',
+    'fastfile', 'brewfile', 'procfile', 'lock', 'sum', 'log', 'diff', 'patch', 'gitignore', 'gitattributes', 'editorconfig',
+    'prettierrc', 'eslintrc', 'babelrc', 'npmrc', 'nvmrc', 'yarnrc']);
+  const TEXT_NAMES = Object.freeze(['license', 'readme', 'changelog', 'authors', 'contributors', 'copying']);
+  function attachKind(type, name) {
+    const t = String(type || '').toLowerCase();
+    const n = String(name || '').toLowerCase();
+    if (ATTACH_IMAGE_TYPES.includes(t)) return 'image';
+    if (t === 'application/pdf') return 'pdf';
+    if (t.startsWith('text/') || TEXT_TYPES.includes(t)) return 'text';
+    const ext = n.split('.').pop();
+    if ((ext && TEXT_EXTENSIONS.has(ext)) || TEXT_NAMES.includes(n)) return 'text';
+    return 'unsupported';
+  }
+  /* How much of a file of another type the page reads to tell whether it is text, as Claude Code's panel does. */
+  const SNIFF_BYTES = 65536;
+  /* Whether `bytes`, the start of a file, is text as Claude Code's panel tells it: decoded as UTF-16 by its byte order
+     mark, else as UTF-8, with no byte that does not decode, at least one character and no NUL. */
+  function readsAsText(bytes) {
+    const b = bytes instanceof Uint8Array ? bytes.subarray(0, SNIFF_BYTES) : new Uint8Array(0);
+    const code = b[0] === 0xfe && b[1] === 0xff ? 'utf-16be' : b[0] === 0xff && b[1] === 0xfe ? 'utf-16le' : 'utf-8';
+    try {
+      const s = new TextDecoder(code, { fatal: true }).decode(b, { stream: true });
+      return s !== '' && !s.includes('\0');
+    } catch (_) { return false; }
+  }
+
+  /* The PDF and text files a message may carry (src/engines/contract.js DocumentAttachment): how many, how large each,
+     and how large together, in bytes. */
+  const MAX_DOCUMENTS = 8;
+  const MAX_DOCUMENT_BYTES = 32 * 1024 * 1024;
+  const MAX_DOCUMENTS_BYTES = 64 * 1024 * 1024;
+  /* The names a note about files gives, as Claude Code's panel writes them: up to three, then how many more. */
+  function namesShown(names) {
+    const list = (Array.isArray(names) ? names : []).map((n) => String(n || 'a file'));
+    return list.length <= 3 ? list.join(', ') : `${list.slice(0, 3).join(', ')} and ${list.length - 3} more`;
+  }
+  /* The note under the message box for files the page did not attach, '' for none. `empty` and `unsupported` are
+     said as Claude Code's panel says them, its list of the files that work keeping only those this agent takes
+     (`takes`: { images, pdf, text, files }, files meaning the agent reads files named with an @); `tooMany`, `tooLarge`
+     and `overTotal` are the documents past the limits above. */
+  function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [] } = {}, takes = {}) {
+    const they = (list) => (list.length === 1 ? 'it’s' : 'they’re');
+    const docs = takes.pdf && takes.text ? 'PDF and text files' : takes.pdf ? 'PDF files' : 'text files';
+    const works = [...(takes.images ? ['PNG', 'JPG', 'GIF', 'WebP'] : []), ...(takes.pdf ? ['PDF'] : []), ...(takes.text ? ['common text files'] : [])];
+    if (works.length && !takes.text) works[works.length - 1] += ' files';
+    const listed = works.length < 3 ? works.join(' and ') : `${works.slice(0, -1).join(', ')}, and ${works[works.length - 1]}`;
+    const notes = [];
+    if (empty.length) notes.push(`Couldn’t attach ${namesShown(empty)} because ${they(empty)} empty. Add content and try again.`);
+    if (unsupported.length) {
+      const only = works.length ? ` Only ${listed} work.` : ' This agent takes no files from your computer.';
+      notes.push(`Couldn’t attach ${namesShown(unsupported)}.${only} You can ${takes.files ? 'use @ for a file in this project, or ' : ''}type its full path.`);
+    }
+    if (tooMany.length) notes.push(`Couldn’t attach ${namesShown(tooMany)} because a message can have at most ${MAX_DOCUMENTS} ${docs}.`);
+    if (tooLarge.length) notes.push(`Couldn’t attach ${namesShown(tooLarge)} because ${they(tooLarge)} larger than ${MAX_DOCUMENT_BYTES / 1048576} MB.`);
+    if (overTotal.length) notes.push(`Couldn’t attach ${namesShown(overTotal)} because the ${docs} of a message can be at most ${MAX_DOCUMENTS_BYTES / 1048576} MB together.`);
+    return notes.join(' ');
+  }
+  /* Whether a document of `size` bytes fits beside `held`, the sizes of those the message has: 'tooMany', 'tooLarge',
+     'overTotal' or '' when it fits. */
+  function documentFits(size, held) {
+    const list = Array.isArray(held) ? held : [];
+    if (list.length >= MAX_DOCUMENTS) return 'tooMany';
+    if (Number(size) > MAX_DOCUMENT_BYTES) return 'tooLarge';
+    if (list.reduce((s, n) => s + (Number(n) || 0), 0) + Number(size) > MAX_DOCUMENTS_BYTES) return 'overTotal';
+    return '';
+  }
+
   /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer, an
-     image as an image and any other file by its path, and Mention file, which starts an @ in the box, where the agent
-     reads files. Browse the web is left out: it needs Claude in Chrome, which Agent Tower does not connect. */
-  function addMenu({ images = false, files = false } = {}) {
+     image as an image, a PDF or a text file as one (where the agent takes them) and any other file by its path, and
+     Mention file, which starts an @ in the box, where the agent reads files. Browse the web is left out: it needs Claude
+     in Chrome, which Agent Tower does not connect. */
+  function addMenu({ images = false, files = false, pdf = false, text = false } = {}) {
     const out = [];
-    if (images || files) out.push({ id: 'upload', name: 'Attach file', hint: 'From your computer', title: 'Attach files from your computer', icon: 'cloud-upload' });
+    if (images || files || pdf || text) out.push({ id: 'upload', name: 'Attach file', hint: 'From your computer', title: 'Attach files from your computer', icon: 'cloud-upload' });
     if (files) out.push({ id: 'files', name: 'Mention file', hint: 'From this project', title: 'Add files or folders to your message', icon: 'mention' });
     return out;
   }
@@ -1030,7 +1113,7 @@
     if (text) return text;
     if (q && Array.isArray(q.attachments) && q.attachments.length) return q.attachments.map((a) => String((a && a.name) || '')).filter(Boolean).join(', ');
     const n = (k, one) => { const c = Math.max(0, Math.floor(Number(q && q[k]) || 0)); return c ? `${c} ${one}${c === 1 ? '' : 's'}` : ''; };
-    return [n('images', 'image'), n('selections', 'selection')].filter(Boolean).join(' and ');
+    return [n('images', 'image'), n('documents', 'file'), n('selections', 'selection')].filter(Boolean).join(' and ');
   }
 
   function prefillText(value, text) {
@@ -1129,5 +1212,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, documentFits, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
 }));

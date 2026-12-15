@@ -4523,12 +4523,13 @@ body.vscode-high-contrast .menu-item.active {
 }
 /* What goes with the message sits 11px under the box's top edge, in line with the text, and an image is a small chip
    as Claude Code's panel's new look draws it, on every agent's page: a thumbnail 24px by 18px, its name in small type
-   and × at the right end, on a light fill. */
+   and × at the right end, on a light fill. A PDF or a text file is the same chip with a file's icon for the thumbnail. */
 #attachments {
   gap: 4px;
   padding: 11px 14px 5px;
 }
-.att-chip.att-image {
+.att-chip.att-image,
+.att-chip.att-document {
   box-sizing: border-box;
   height: 24px;
   gap: 4px;
@@ -4537,7 +4538,8 @@ body.vscode-high-contrast .menu-item.active {
   border-radius: 4px;
   background: var(--at-fill-control);
 }
-.att-chip.att-image:hover {
+.att-chip.att-image:hover,
+.att-chip.att-document:hover {
   background: var(--at-fill-hover);
 }
 .att-chip.att-image img {
@@ -4548,10 +4550,17 @@ body.vscode-high-contrast .menu-item.active {
   outline: 1px solid var(--at-hairline-strong);
   outline-offset: -1px;
 }
-.att-chip.att-image .att-name {
+.att-chip.att-image .att-name,
+.att-chip.att-document .att-name {
   font-size: 11px;
 }
-.att-chip.att-image .att-remove {
+.att-chip.att-document .codicon {
+  padding-left: 3px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.att-chip.att-image .att-remove,
+.att-chip.att-document .att-remove {
   display: inline-flex;
   align-items: center;
   justify-content: center;

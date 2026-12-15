@@ -624,10 +624,13 @@ test('dropPaths reads the paths of the files VS Code drags from its URI list or 
   assert.equal(P.uriPath('vscode-remote://ssh-remote%2Bhost'), null, 'a remote with no path');
 });
 
-test('a note names the dropped files that are not images, and points to @ where the page offers it', () => {
-  assert.equal(P.dropRefused(['a.txt'], true), 'Could not attach a.txt. Only images can be attached; use @ for a file in this project.');
-  assert.equal(P.dropRefused(['a', 'b', 'c', 'd', 'e'], false), 'Could not attach a, b, c and 2 more. Only images can be attached.');
-  assert.equal(P.dropRefused([], true), '');
+test('a note names the dropped files the page cannot attach, and points to @ where the page offers it', () => {
+  const C = require('../../media/composer.js');
+  assert.equal(C.attachRefusal({ unsupported: ['a.bin'] }, { images: true, files: true }),
+    'Couldn’t attach a.bin. Only PNG, JPG, GIF, and WebP files work. You can use @ for a file in this project, or type its full path.');
+  assert.equal(C.attachRefusal({ unsupported: ['a', 'b', 'c', 'd', 'e'] }, { images: true }),
+    'Couldn’t attach a, b, c and 2 more. Only PNG, JPG, GIF, and WebP files work. You can type its full path.');
+  assert.equal(C.attachRefusal({}, { images: true, files: true }), '');
 });
 
 test('files dropped anywhere on the page go with the message, and a cover shows while VS Code lets the page have the drag', () => {
@@ -635,10 +638,11 @@ test('files dropped anywhere on the page go with the message, and a cover shows 
   assert.doesNotMatch(PAGE, /overBar|onBar/, 'not only on the bottom bar');
   assert.match(PAGE, /document\.addEventListener\('dragover', \(e\) => \{\n\s*if \(takesDrag\(e\.dataTransfer\)\) e\.preventDefault\(\);/);
   assert.match(PAGE, /document\.addEventListener\('drop', \(e\) => \{\n\s*const dt = e\.dataTransfer;/, 'the document takes the drop wherever it lands');
-  assert.match(PAGE, /return \(k\.files && caps\.images\) \|\| \(k\.resources && caps\.files\);/, 'files from the system if the page takes images, and VS Code\'s files if it takes @ files');
+  assert.match(PAGE, /return \(k\.files && \(caps\.images \|\| caps\.pdf \|\| caps\.text\)\) \|\| \(k\.resources && caps\.files\);/,
+    'files from the system if the page takes images, PDF or text files, and VS Code\'s files if it takes @ files');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'dropFiles', paths \}\);/, 'VS Code\'s files go to the extension, which makes their @ references');
-  assert.match(PAGE, /files\.filter\(isImage\)\.forEach\(addImageFile\);/);
-  assert.match(PAGE, /if \(others\.length\) showNote\(P\.dropRefused\(others\.map\(\(f\) => f\.name\), caps\.files\)\);/);
+  assert.match(PAGE, /const files = \[\.\.\.\(dt\.files \|\| \[\]\)\];\n\s*if \(!files\.length\) return;\n\s*e\.preventDefault\(\);\n\s*addFiles\(files\);/,
+    'files from the system are told apart as a pasted or picked one is (addFiles)');
   /* VS Code gives a page in an editor tab the drag only while Shift is held. */
   assert.match(PAGE, /const dragMoves = \(e\) => \{ if \(takesDrag\(e\.dataTransfer\)\) setCover\(e\.shiftKey === true\); \};/);
   assert.match(PAGE, /document\.addEventListener\('dragenter', dragMoves, true\);\n\s*document\.addEventListener\('dragover', dragMoves, true\);/);

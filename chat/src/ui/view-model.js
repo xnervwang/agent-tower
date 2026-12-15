@@ -17,7 +17,7 @@
  *   { type: 'ui.agent', engine }  the conversation's agent ('opencode', the default, 'claude' or 'codex'), which names
  *                     it in the line on a turn it started by itself
  *   { type: 'ui.model', model }   the model now in use (ModelInfo, or { id, contextWindow } when not in the list)
- *   { type: 'ui.queued', text, images?, selections? }   a message sent while a turn runs (the counts say what went with
+ *   { type: 'ui.queued', text, images?, documents?, selections? }   a message sent while a turn runs (the counts say what went with
  *                     one without text); it leaves the queue when its userMessage arrives, or when the user stops the
  *                     turn of an agent that then drops it (DROPS_QUEUE_ON_STOP). A Codex conversation keeps none:
  *                     Codex's own queue comes in `queue` events, { items: [{ id, text, attachments?, mine }], paused? },
@@ -1130,7 +1130,8 @@ function leftRunning(s, id, status, at) {
 /* What went with a message, with the file's path when the agent gives it, so that its card can open the file or show
    the image, and an image's `url` (Codex's): the image itself as a data: URL, which its card draws, or the web address
    it was sent as, which its card links. An image the agent gives as its `mediaType` and base64 `data` (Claude's) is
-   kept as such a data: URL too. A selection's `startLine` and `endLine` are kept when the agent gives them
+   kept as such a data: URL too. A PDF or text file sent with the message (a 'document') is named Document when the
+   agent gives it no name. A selection's `startLine` and `endLine` are kept when the agent gives them
    (Claude's, whose card names them as name#from-to), and `opened` for what went with the message from the editor by
    itself. */
 const ATTACHMENT_DATA_MAX = 12e6;
@@ -1147,7 +1148,7 @@ function urlOf(a) {
 function attachmentsOf(list) {
   return (Array.isArray(list) ? list : []).filter((a) => a && typeof a.kind === 'string')
     .map((a) => ({ a, url: urlOf(a) }))
-    .map(({ a, url }) => ({ kind: a.kind, name: String(a.name || a.kind),
+    .map(({ a, url }) => ({ kind: a.kind, name: String(a.name || (a.kind === 'document' ? 'Document' : a.kind)),
       ...(typeof a.path === 'string' && a.path && a.path.length <= 1024 && !/[\0\n]/.test(a.path) ? { path: a.path } : {}),
       ...(url ? { url } : {}),
       ...(a.kind === 'selection' && lineOf(a.startLine) ? { startLine: lineOf(a.startLine), endLine: Math.max(lineOf(a.startLine), lineOf(a.endLine)) } : {}),
@@ -2488,7 +2489,8 @@ function reduce(s, ev, now) {
       const text = String(ev.text || '');
       const images = Math.max(0, Math.floor(Number(ev.images) || 0));
       const selections = Math.max(0, Math.floor(Number(ev.selections) || 0));
-      if (!text.trim() && !images && !selections) return s;
+      const documents = Math.max(0, Math.floor(Number(ev.documents) || 0));
+      if (!text.trim() && !images && !selections && !documents) return s;
       const qseq = s.qseq + 1;
       const from = supervisorOf(text);
       const peer = from ? null : senderOf(text);
@@ -2497,6 +2499,7 @@ function reduce(s, ev, now) {
         : peer ? { id: `q${qseq}`, text: peer.body, sent: text, sender: { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title }, at }
           : { id: `q${qseq}`, text, at };
       if (images) q.images = images;
+      if (documents) q.documents = documents;
       if (selections) q.selections = selections;
       return { ...s, qseq, queued: [...s.queued, q] };
     }

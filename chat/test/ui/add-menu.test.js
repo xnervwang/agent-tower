@@ -5,7 +5,8 @@
 'use strict';
 /*
  * "+" of the message box on a page other than Codex's, as on Claude Code's panel: a menu of Attach file (VS Code's open
- * dialog; an image goes as an image, any other file as its @ reference) and Mention file (an @ in the box).
+ * dialog; an image goes as an image, a PDF or a text file as one where the agent takes them, any other file as its @
+ * reference) and Mention file (an @ in the box).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,18 +23,21 @@ const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 /* Waits until `done()` holds, at most 3 s: the picked files are read on a loaded machine too. */
 const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await settle(30); };
 
-test('the menu has Attach file where the agent takes images or files, and Mention file where it reads files', () => {
+test('the menu has Attach file where the agent takes images, PDF or text files, or files, and Mention file where it reads files', () => {
   assert.deepEqual(C.addMenu({ images: true, files: true }).map((i) => [i.id, i.name, i.hint]),
     [['upload', 'Attach file', 'From your computer'], ['files', 'Mention file', 'From this project']]);
   assert.deepEqual(C.addMenu({ images: true }).map((i) => i.id), ['upload']);
   assert.deepEqual(C.addMenu({ files: true }).map((i) => i.id), ['upload', 'files']);
+  assert.deepEqual(C.addMenu({ pdf: true }).map((i) => i.id), ['upload'], 'an agent that takes PDF files only');
+  assert.deepEqual(C.addMenu({ text: true }).map((i) => i.id), ['upload'], 'an agent that takes text files only');
   assert.deepEqual(C.addMenu({}), [], 'nothing to add: the button is hidden');
   assert.equal(C.addMenu({ images: true, files: true })[1].title, 'Add files or folders to your message');
 });
 
 test('on the page "+" opens that menu; Attach file asks the extension, Mention file puts an @ in the box', () => {
   assert.match(PAGE, /if \(!CX\) \{\n\s*if \(menu && menu\.kind === 'add'\) closeMenu\(\); else openAdd\(\);\n\s*return;\n\s*\}/);
-  assert.match(PAGE, /attachBtn\.hidden = CX \? !caps\.images : !C\.addMenu\(\{ images: caps\.images, files: caps\.files \}\)\.length;/);
+  assert.match(PAGE, /attachBtn\.hidden = CX \? !caps\.images : !C\.addMenu\(takes\(\)\)\.length;/);
+  assert.match(PAGE, /const takes = \(\) => \(\{ images: caps\.images, files: caps\.files, pdf: caps\.pdf, text: caps\.text \}\);/);
   assert.match(PAGE, /if \(menu\.kind === 'add'\) \{\n\s*closeMenu\(\);\n\s*if \(it\.id === 'upload'\) api\.postMessage\(\{ type: 'attachPick' \}\);\n\s*else startMention\(\);/);
   assert.match(PAGE, /input\.setRangeText\(`\$\{before && !\/\\s\$\/\.test\(before\) \? ' ' : ''\}@`, at, input\.selectionEnd, 'end'\);/);
   assert.match(PAGE, /\} else if \(m\.type === 'attachPicked'\) \{\n\s*for \(const img of Array\.isArray\(m\.images\) \? m\.images\.slice\(0, MAX_IMAGES\) : \[\]\) addPickedImage\(img\);/);
