@@ -65,6 +65,8 @@
  *                           conversation host does (src/host/session-manager.js)
  *   onDidChangeHost(fn)     optional: { dispose }; fn() when the conversation host's conversations change
  *                           (src/host/host-states.js watchHost), for one that runs with no page of it here
+ *   hostEngine(id)          optional: the engine of conversation `id` as the conversation host has it open
+ *                           (src/agent-host/alive.js engineOf), or '', for one the backend has not listed
  *   hosted(engine)          optional: Promise of what the conversation host says of that engine's conversations,
  *                           [{ id, state, waitingFor, lastReplyAt }] (src/host/host-states.js hostConversations). A row
  *                           no page of this window shows takes its state from there: the engine's list says only whether
@@ -419,7 +421,16 @@ function createEngineSource(agent, deps) {
   const focused = emitter(), conversationsChanged = emitter(), sessionsChanged = emitter();
   const subs = [];
 
-  const mine = (id) => { try { return !!id && deps.backend.engineOf(id) === agent.engine; } catch (_) { return false; } };
+  /* A conversation of this engine: as the backend knows it from the lists it read and the conversations it opened, or,
+     for one it knows nothing of, as the conversation host has it open (deps.hostEngine), such as one of another
+     window's folders whose tab closed while its agent goes on. */
+  const mine = (id) => {
+    if (!id) return false;
+    let e = '';
+    try { e = String(deps.backend.engineOf(id) || ''); } catch (_) { e = ''; }
+    if (!e && typeof deps.hostEngine === 'function') { try { e = String(deps.hostEngine(id) || ''); } catch (_) { e = ''; } }
+    return e === agent.engine;
+  };
   const snapshotOf = (id) => { try { return deps.manager.has(id) ? deps.manager.snapshot(id) : null; } catch (_) { return null; } };
   /* Closing its page ends nothing of a conversation that goes on without it. */
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };

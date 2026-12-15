@@ -37,6 +37,8 @@ const brand = require('../../chat/src/brand');
 const CONTEXT = 'agentTower.supervisorsKept';
 /* The id of this extension, which the sources of its own chat pages give as theirs. */
 const SELF = `${brand.publisher}.${brand.packageName}`;
+/* The agents' names, for a conversation only the conversation host's state file names. */
+const HOST_LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' });
 const STEP_MS = 30000;
 const PASS_MS = 3000;
 const READY_MS = 60000;
@@ -93,6 +95,9 @@ function create(deps) {
       if (!plan) { try { plan = (api() && api().planPathOf(sourceId, sessionId)) || ''; } catch (_) { plan = ''; } }
       const here = deps.showsHere(sourceId, sessionId) === true;
       const shownElsewhere = (() => { try { return typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId); } catch (_) { return false; } })();
+      /* Its agent goes on in the conversation host with no page of it: open as one a window shows (src/host.js
+         openAnywhere). */
+      const alive = (() => { try { return typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true; } catch (_) { return false; } })();
       out.set(key, Object.assign(had, {
         key, sourceId, sessionId, label: (c && c.label) || (it && it.source) || had.label || keys.labelOf(key),
         title: (c && c.title) || (it && it.title) || had.title || '', cwd: (c && c.cwd) || (it && it.cwd) || had.cwd || '',
@@ -103,13 +108,23 @@ function create(deps) {
         /* When its latest turn ended, as the windows report its source's lastReplyAt, for a turn that ran between two passes
            (notices.js). */
         endedAt: Math.max(Number(had.endedAt) || 0, Number(it && it.lastReplyAt) || 0),
-        plan, open: here || shownElsewhere || !!(it && it.here) || had.open === true, here: here || had.here === true,
+        plan, open: here || shownElsewhere || alive || !!(it && it.here) || had.open === true, here: here || had.here === true,
         supervises: (c && c.supervises === true) || had.supervises === true, unseen: (c && c.unseen === true) || had.unseen === true,
         procs: had.procs || procsOf(sourceId, sessionId),
       }));
     };
     for (const c of all) if (c && typeof c.sourceId === 'string' && typeof c.sessionId === 'string') add(c.sourceId, c.sessionId, c, merged.get(attention.keyOf(c.sourceId, c.sessionId)));
     for (const it of merged.values()) add(it.sourceId, it.sessionId, null, it);
+    /* A conversation whose agent goes on in the conversation host with no page of it is in no window's list: the host's
+       state file names it, with what it does. */
+    let hosted = [];
+    try { hosted = typeof host.hostAliveList === 'function' ? host.hostAliveList() || [] : []; } catch (_) { hosted = []; }
+    for (const h of hosted) {
+      const key = keys.keyOf(h.sourceId, h.sessionId);
+      if (!key || out.has(key)) continue;
+      add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: HOST_LABELS[h.engine] || '' },
+        { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, lastActiveAt: h.lastActiveAt });
+    }
     return [...out.values()];
   };
 

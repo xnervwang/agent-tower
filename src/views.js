@@ -556,6 +556,10 @@ function create(host, opts = {}) {
       return end(sent.outcome, sent.reason, true);
     } catch (e) { return end('failed', String((e && e.message) || e), false); }
   };
+  /* Whether a conversation's agent goes on in the conversation host while no VS Code window shows it (src/host.js). */
+  const aliveUnshown = (sourceId, sessionId) => {
+    try { return typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true && !(typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId)); } catch (_) { return false; }
+  };
   /* Opens a conversation from wherever the user is: through the source's own open() when it has one, else in this
      window or the window that shows it. When no window has it, it opens here if its source can (openHere), as a link
      to a conversation does in Claude Code Plus; otherwise, or when that fails, it says so. */
@@ -563,12 +567,17 @@ function create(host, opts = {}) {
     const source = registry.get(target.sourceId);
     if (!source) return 'nowhere';
     const row = { title: String(target.title || ''), cwd: String(target.cwd || '') };
+    const openHere = sources.optional(source, 'openHere');
+    /* Its agent goes on in the conversation host with no page of it in any window (src/host.js openAnywhere): its tab
+       opens again here at once, without first asking the other windows, none of which shows it. */
+    if (openHere && !showsHere(target.sourceId, target.sessionId) && aliveUnshown(target.sourceId, target.sessionId)) {
+      try { if ((await openHere(target.sessionId, row)) === true) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }
+    }
     let r;
     if (typeof sources.get(source, 'open') === 'function') {
       try { r = await sources.call(source, 'open', [target.sessionId, row], 'nowhere'); } catch (_) { r = 'nowhere'; }
     } else r = await opener.open(Object.assign({}, target, row));
     if (r !== 'nowhere') return r;
-    const openHere = sources.optional(source, 'openHere');
     if (openHere) {
       try { if ((await openHere(target.sessionId, row)) === true) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }
     }

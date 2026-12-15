@@ -312,6 +312,16 @@ function start(context, log, gate, channel, core) {
      conversation goes on when this window reloads or closes. Changing it takes effect at the next reload. */
   const inHost = vscode.workspace.getConfiguration(brand.prefix).get('runInBackground', true) !== false;
   if (inHost) log('conversations run in the background conversation host');
+  /* The conversations the conversation host has open, read from its state file (src/agent-host/alive.js): one whose tab
+     closed while its agent goes on counts as open, and its engine is known from there when this window has not listed
+     it. Nothing while the conversations run in this window. */
+  let aliveReader = null;
+  const hostAlive = () => {
+    if (!inHost) return null;
+    if (!aliveReader) aliveReader = require('../src/agent-host/alive').createAlive({ instancesDir: require('../src/agent-host/dirs').dirs().instances });
+    return aliveReader;
+  };
+  const hostEngine = (id) => { try { const a = hostAlive(); return a ? a.engineOf(id) : ''; } catch (_) { return ''; } };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (!e.affectsConfiguration(`${brand.prefix}.runInBackground`)) return;
     ask('Reload the window to change where conversations run.', 'Reload Window')
@@ -2447,7 +2457,7 @@ function start(context, log, gate, channel, core) {
   const sessionSource = createSessionSource({
     index: sessionIndex, elsewhere, manager, git: createGitInfo(),
     ours: (id) => manager.has(id),
-    isOpenCode: (id) => { const e = backend.engineOf(id); return !e || e === 'opencode'; },
+    isOpenCode: (id) => { const e = backend.engineOf(id) || hostEngine(id); return !e || e === 'opencode'; },
     holder: (id) => locks.holder(id),
     locked: () => locks.locked(),
     otherWindows: () => windows.readAll(),
@@ -2521,7 +2531,7 @@ function start(context, log, gate, channel, core) {
     restored: (id) => restoredTab(id),
     load: (id) => loadTab(id),
     sidebarFront: () => sidebar.visibleOne(),
-    isOwn: (id) => { const e = backend.engineOf(id); return !e || e === 'opencode'; },
+    isOwn: (id) => { const e = backend.engineOf(id) || hostEngine(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
     planDir: () => workplan.planDir(),
     planPath: (id) => workplan.planPath(id),
@@ -2699,7 +2709,7 @@ function start(context, log, gate, channel, core) {
           Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {});
           if (codexFoundNow !== (found === true)) { codexFoundNow = found === true; codexCmds.foundChanged(); }
         },
-        restored: (id) => restoredTab(id), load: (id) => loadTab(id),
+        restored: (id) => restoredTab(id), load: (id) => loadTab(id), hostEngine,
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
