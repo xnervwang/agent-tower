@@ -1418,11 +1418,15 @@
     reviewBtn.type = 'button';
     reviewBtn.hidden = true;
     reviewBtn.addEventListener('click', () => post({ type: 'claudeReview' }));
-    /* The prompt cache's clock, shown once the cache has gone cold. */
+    /* The prompt cache's clock, as the Claude Code panel's new look shows it: while the cache is warm, with the minutes it
+       has left, once a reply has come in on this page (before that the panel does not trust its record); once it has
+       gone cold, alone in the error colour. */
     const clock = el('span', 'cl-cache');
     clock.hidden = true;
     clock.setAttribute('role', 'status');
-    clock.append(icon('watch'));
+    const clockLeft = el('span', 'cl-cache-left');
+    clockLeft.hidden = true;
+    clock.append(icon('watch'), clockLeft);
     const clockTip = el('div', 'cl-cache-tip');
     clockTip.setAttribute('role', 'tooltip');
     clockTip.hidden = true;
@@ -1448,10 +1452,16 @@
     let record = null;
     let cacheTimer = 0;
     let noted = false;
+    /* Whether a record has come since the page opened, that is after a reply here, rather than with the page. */
+    let served = false;
     function paintCache() {
       const w = cacheWindow(record, at());
       const cold = w.kind === 'cold';
-      clock.hidden = !cold;
+      const left = w.kind === 'warm' && served;
+      clock.hidden = !cold && !left;
+      clock.classList.toggle('cold', cold);
+      clockLeft.hidden = !left;
+      clockLeft.textContent = left ? `${w.minutesLeft}m` : '';
       const tip = cacheTip(w);
       const hint = cacheHint(w);
       clock.dataset.cacheWindow = w.kind;
@@ -1468,7 +1478,7 @@
     }
     /* The model pill's tooltip as chat.js wrote it (data-tip), with the cache's line while it is warm. */
     function modelTip() {
-      return cacheTimeLeft(cacheWindow(record, at()));
+      return served ? cacheTimeLeft(cacheWindow(record, at())) : '';
     }
     function paintModel() {
       const b = deps.modelBtn;
@@ -4179,6 +4189,7 @@
         if (m.type === 'claudeChanges') paintChanges(m);
         else if (m.type === 'claudeCache') {
           record = m.record && typeof m.record === 'object' ? m.record : null;
+          if (m.opened !== true && record) served = true;
           paintCache();
           /* As Claude Code's panel opens a conversation: a cold cache with much to write again says so once. */
           if (!noted && m.opened === true && typeof deps.notice === 'function') {
