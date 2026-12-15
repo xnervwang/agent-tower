@@ -10775,7 +10775,7 @@
   /* scrollEnd's own scroll event comes a frame later, maybe after a message added rows and before scheduleEnd scrolls
      to them, when atBottom can be false. A log still at endTop has not moved since scrollEnd, so it keeps following
      its end. */
-  /* Jump to the latest message: shown when scrolled away from the end of a long log. */
+  /* Jump to the latest message: shown once the log leaves its end, as the Claude Code panel's new look shows it. */
   const toBottom = $('toBottom');
   /* Named as the Claude Code panel's new look names its button. */
   if (toBottom && NEW_LOOK) { toBottom.title = 'Jump to bottom'; toBottom.setAttribute('aria-label', 'Jump to bottom'); }
@@ -10789,13 +10789,27 @@
     for (let i = 0; i < 3; i++) dots.appendChild(el('span', 'tb-dot'));
     toBottom.appendChild(dots);
   }
+  /* Rows that came in while the log was away from its end mark the button with a dot (chat.css), as the Claude Code
+     panel's new look marks it; the mark goes once the log is back at its end. */
+  let newBelow = false;
   const paintToBottom = () => {
     if (!toBottom) return;
     toBottom.hidden = AGENT === 'Codex' ? log.scrollHeight - log.scrollTop - log.clientHeight <= CX_TO_BOTTOM
-      : atBottom() || log.scrollHeight <= log.clientHeight * 1.5;
+      : atBottom();
+    if (atBottom()) newBelow = false;
+    toBottom.classList.toggle('has-new', AGENT !== 'Codex' && newBelow && !toBottom.hidden);
+  };
+  const noteBelow = () => {
+    if (AGENT === 'Codex' || stick) return;
+    newBelow = true;
+    paintToBottom();
   };
   if (toBottom) toBottom.addEventListener('click', () => { scrollEnd(); stick = true; paintToBottom(); });
   log.addEventListener('scroll', () => paintToBottom(), { passive: true });
+  /* A row opened or closed moves the log away from its end, or back to it, with no scroll: a details row's toggle, a
+     call's row opened by a click. */
+  log.addEventListener('toggle', () => paintToBottom(), true);
+  log.addEventListener('click', () => requestAnimationFrame(paintToBottom));
   log.addEventListener('scroll', () => {
     if (stick && log.scrollTop === endTop) return;
     /* A log following its end that the browser moved down, keeping a row in place as the rows at the end changed (the
@@ -10818,6 +10832,9 @@
     const b = bottom.getBoundingClientRect();
     const f = form.getBoundingClientRect();
     if (b.height && f.height) document.body.style.setProperty('--box-h', `${Math.round(b.bottom - f.top)}px`);
+    /* How far under the page's top the log's part of the page starts, which the rail is centred on the panel with. */
+    const mid = $('middle');
+    if (mid) document.body.style.setProperty('--mid-top', `${mid.offsetTop}px`);
   };
   floatH();
   /* When the log is resized, the bottom bar grows (a list, attachments, a status line) or the working line at the log's
@@ -11075,6 +11092,7 @@
       for (const item of m.items || []) upsert(item);
       if (m.head) applyHead(m.head);
       if (wasAtBottom) scheduleEnd();
+      else if ((m.items || []).length) noteBelow();
       if ((m.items || []).some((it) => it && (it.kind === 'permission' || it.kind === 'question'))) noteAsks();
       /* A turn's end brings its hooks' warnings; the next turn's first row takes them away. */
       if ((m.items || []).some((it) => it && (it.kind === 'figures' || it.kind === 'user'))) paintHookWarning();

@@ -2260,7 +2260,7 @@ async function main() {
               check(gapAfterPanel !== null, 'a log at its end stays there when the bottom panel opens under the chat', { gapBeforePanel, now: await logGap() });
             }
             await shot('13b-renamed', { features: ['renamed conversation'],
-              expect: `The chat tab reads "${NEW_TITLE}"; the panel below shows Agent Tower's Conversations view with a row of that title.` });
+              expect: `The chat tab reads "${NEW_TAB}"; the panel below shows Agent Tower's Conversations view with a row "${NEW_TITLE}".` });
             await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
 
             // 3m. While it waits for an approval, a delivery through the source is refused with the reason; when the turn
@@ -2313,7 +2313,7 @@ async function main() {
             check(!!secondId && !!delivered && delivered.outcome === 'submitted' && !!unread && !unread.active && !!apUnseen && apUnseen.unseen === true,
               'a reply in a tab not in front puts an envelope after its title, and Agent Tower hears it is unseen', { secondId, delivered, unread, apUnseen });
             await shot('15-unread-envelope', { features: ['unread envelope', 'tab state dot'],
-              expect: `Two chat tabs, each with the OpenCode mark as its icon and no dot (neither conversation is working or waiting): the one in front is a new, empty conversation; the other reads "${NEW_TITLE} 📩", the envelope after its title. The mark is an upright rectangular frame, fainter in the lower half inside.`,
+              expect: `Two chat tabs, each with the OpenCode mark as its icon and no dot (neither conversation is working or waiting): the one in front is a new, empty conversation; the other reads "${NEW_TAB} 📩", the envelope after its title. The mark is an upright rectangular frame, fainter in the lower half inside.`,
               part: '#workbench\\.parts\\.editor' });
             const all = (await ext('return api.test.source.listAllConversations();')) || [];
             let windowFile = null;
@@ -2329,7 +2329,7 @@ async function main() {
             await sleep(1000);
             chat = await frameWith(page, '#input', 30000);
             await shot('15b-envelope-gone', { features: ['unread envelope'],
-              expect: `One chat tab, "${NEW_TITLE}", in front with no envelope; its page ends with the reply "five".`,
+              expect: `One chat tab, "${NEW_TAB}", in front with no envelope; its page ends with the reply "five".`,
               part: '#workbench\\.parts\\.editor' });
           }
 

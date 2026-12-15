@@ -44,7 +44,7 @@ test('a Claude Code or OpenCode page takes the background of where it is: the ed
   assert.match(CSS, /\n {2}--at-bg: var\(--page-bg\);/, 'such as the surface of menus and dialogs');
   assert.match(CSS, /:root\[data-place="tab"\] \{\n {2}--tab-well: rgb\(255 255 255 \/ 0\.043\);\n\}\n:root\[data-place="tab"\]:has\(> body\.vscode-light\) \{\n {2}--tab-well: rgb\(0 0 0 \/ 0\.031\);\n\}/,
     'the faint fill of the Claude Code panel\'s boxes on the editor\'s background');
-  assert.match(CSS, /:root\[data-place="tab"\] body:not\(\[data-agent="Codex"\]\):not\(\.vscode-high-contrast\) :is\(\.tool-body, \.changes-box, \.child:not\(\.tool\.has-prompt > \.child\), \.question\.settled \.q-form, \.md pre\) \{\n {2}background: var\(--tab-well\);\n\}/,
+  assert.match(CSS, /:root\[data-place="tab"\] body:not\(\[data-agent="Codex"\]\):not\(\.vscode-high-contrast\) :is\(\.tool-body, \.changes-box, \.child:not\(\.tool\.has-prompt > \.child\), \.question\.settled \.q-form, \.plan-box, \.md pre\) \{\n {2}background: var\(--tab-well\);\n\}/,
     'in a tab the boxes that take the editor\'s background elsewhere take that fill, so that they stand out from the page');
 });
 
@@ -96,5 +96,35 @@ test('the header is 34px over a hairline, its title in bold from the column\'s l
   assert.match(rule('#pageHead .page-acts'), /gap: 6px;\n {2}margin-right: -6px;/, '24px buttons, their icons 30px apart');
   assert.match(rule('#pageHead .head-btn'), /width: 24px;\n {2}height: 24px;/);
   assert.match(rule('body:has(> #pageHead) #tools #historyBtn'), /display: none;/, 'no history button under the message box then, as the Claude Code panel has none there');
+  assert.match(CSS, /\n#pinned::before \{[^}]*top: -9px;\s*height: 8px;/, 'the strip over the pinned message is laid out for its 1px top border');
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #pinned \{\n {2}border-top-width: 0;\n {2}border-right-width: 0;\n {2}border-bottom-width: 0;/, 'which a Claude Code or OpenCode page takes away');
+  assert.match(rule('body:not([data-agent="Codex"]) #pinned::before'), /top: -8px;/, 'so there it starts at the box\'s edge, under the header\'s hairline');
+  assert.match(rule('body:not([data-agent="Codex"]) #pinned::after'), /top: 100%;/);
   assert.match(CSS, /\nbody #log \{\n {2}padding-left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);/, 'the column\'s left edge, as the header\'s padding');
+});
+
+test('the button back to the end shows once the log leaves its end, round over the middle of the message box, with a dot while rows came in below', () => {
+  const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
+  const b = rule('body:not([data-agent="Codex"]) #toBottom');
+  for (const decl of ['right: auto;', 'left: 50%;', 'bottom: calc(var(--float-h, var(--fade)) - var(--fade) + 8px);', 'width: 28px;', 'height: 28px;', 'transform: translateX(-50%);',
+    'background: var(--at-raised);']) assert.ok(b.includes(decl), decl);
+  const dot = rule('body:not([data-agent="Codex"]) #toBottom.has-new::after');
+  for (const decl of ['width: 7px;', 'height: 7px;', 'border-radius: 50%;', 'background: #d97757;']) assert.ok(dot.includes(decl), decl);
+  assert.match(PAGE, /toBottom\.hidden = AGENT === 'Codex' \? log\.scrollHeight - log\.scrollTop - log\.clientHeight <= CX_TO_BOTTOM\n {6}: atBottom\(\);/,
+    'away from the end however short the log, not only from a log half a page taller than the panel');
+  assert.match(PAGE, /if \(atBottom\(\)\) newBelow = false;\n {4}toBottom\.classList\.toggle\('has-new', AGENT !== 'Codex' && newBelow && !toBottom\.hidden\);/);
+  assert.match(PAGE, /const noteBelow = \(\) => \{\n {4}if \(AGENT === 'Codex' \|\| stick\) return;\n {4}newBelow = true;/, 'not on a Codex page, whose button is Codex\'s');
+  assert.match(PAGE, /if \(wasAtBottom\) scheduleEnd\(\);\n {6}else if \(\(m\.items \|\| \[\]\)\.length\) noteBelow\(\);/, 'rows of an update that came while the log did not follow its end');
+  assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => paintToBottom\(\), true\);\n {2}log\.addEventListener\('click', \(\) => requestAnimationFrame\(paintToBottom\)\);/,
+    'and again when a row opened or closed moves the log off its end with no scroll');
+});
+
+test('the rail of a Claude Code or OpenCode page is in the middle of the whole panel, clear of the bottom bar and the log\'s top', () => {
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #rail \{\n {2}top: max\(calc\(var\(--rail-h\) \/ 2 \+ 4px\), min\(calc\(50% - var\(--mid-top, 0px\) \/ 2\),\n {4}calc\(100% - var\(--float-h, var\(--fade\)\) \+ var\(--fade\) - 4px - var\(--rail-h\) \/ 2\)\)\);\n\}/);
+  assert.match(PAGE, /if \(mid\) document\.body\.style\.setProperty\('--mid-top', `\$\{mid\.offsetTop\}px`\);/, 'how far under the page\'s top the log\'s part starts');
+  /* The rule's top in #middle, for a panel of `page` under a header of `head`, a bottom bar of `float`, its fade 24px. */
+  const top = (page, head, float) => Math.max(166 / 2 + 4, Math.min((page - head) / 2 - head / 2, page - head - float + 24 - 4 - 166 / 2));
+  assert.equal(top(799, 35, 120) + 35, 799 / 2, 'the middle of a panel 799px high, where Claude Code Plus puts it');
+  assert.equal(top(400, 35, 140), 400 - 35 - 140 + 24 - 4 - 83, 'in a short panel it keeps 4px over the bottom bar');
+  assert.equal(top(250, 35, 140), 87, 'and in one too short for both, 4px under the log\'s top');
 });
