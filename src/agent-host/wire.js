@@ -36,23 +36,32 @@
  * past BUFFER_MAX: the window connects again and catches up (host.js attach).
  */
 
-const FRAME_MAX = 8 * 1024 * 1024;
+const { StringDecoder } = require('string_decoder');
+
+/* A message a page sends with its images and its PDF and text files at the page's limits (8 images of 5 MB, files of
+   64 MB together) is about 139 MB in base64. */
+const FRAME_MAX = 160 * 1024 * 1024;
 const BUFFER_MAX = 64 * 1024 * 1024;
 /* What a window reads in one line: an answer with a conversation's whole history can be long. */
 const WINDOW_FRAME_MAX = 512 * 1024 * 1024;
 
 /* Calls onMessage(object) for each line written to the returned function; onBad(reason) for a line that is not a JSON
-   object, or one longer than `max`, after which nothing more is read. */
+   object, or one longer than `max`, after which nothing more is read. A long line comes in many chunks: only each new
+   chunk is searched for its end, and a character split between two chunks is put together again. */
 function lineReader(onMessage, onBad = () => {}, max = FRAME_MAX) {
-  let buf = '';
+  const text = new StringDecoder('utf8');
+  let parts = [];
+  let size = 0;
   let dead = false;
   return (chunk) => {
     if (dead) return;
-    buf += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+    let rest = typeof chunk === 'string' ? chunk : text.write(chunk);
     let nl;
-    while ((nl = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, nl);
-      buf = buf.slice(nl + 1);
+    while ((nl = rest.indexOf('\n')) >= 0) {
+      const line = parts.length ? parts.join('') + rest.slice(0, nl) : rest.slice(0, nl);
+      parts = [];
+      size = 0;
+      rest = rest.slice(nl + 1);
       if (line.length > max) { dead = true; onBad('a line too long'); return; }
       if (!line.trim()) continue;
       let msg;
@@ -61,7 +70,8 @@ function lineReader(onMessage, onBad = () => {}, max = FRAME_MAX) {
       onMessage(msg);
       if (dead) return;
     }
-    if (buf.length > max) { dead = true; onBad('a line too long'); }
+    if (rest) { parts.push(rest); size += rest.length; }
+    if (size > max) { dead = true; onBad('a line too long'); }
   };
 }
 
