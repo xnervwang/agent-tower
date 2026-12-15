@@ -51,7 +51,7 @@ When you reopen a window, VS Code restores its chat tabs only if Agent Tower was
 
 ## Open a conversation in the sidebar
 
-The Agent Tower Chat view shows one OpenCode, Claude Code or Codex conversation at a time, using the same chat page as a chat tab. In VS Code 1.106 and later, you'll find the view in the secondary side bar; in earlier versions, it has its own activity bar container named Agent Tower Chat. The view's title bar shows the conversation's title after the view's name.
+The Agent Tower Chat view shows one OpenCode, Claude Code or Codex conversation at a time, using the same chat page as a chat tab. In VS Code 1.106 and later, you'll find the view in the secondary side bar; in earlier versions, and in Cursor, it has its own activity bar container named Agent Tower Chat. The view's title bar shows the conversation's title after the view's name.
 
 - To start a conversation from the [Conversations sidebar](conversations.md), click `New in sidebar` on the New bar.
 - To open an existing conversation, right-click its row in the Conversations sidebar and select `Open in Sidebar`.

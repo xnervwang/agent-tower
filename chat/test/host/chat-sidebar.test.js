@@ -71,6 +71,8 @@ test('secondary side bar: Cursor gets the view in its own container whatever its
   assert.strictEqual(sidebarMod.hasSecondary('1.106.0', 'Windsurf'), true);
   assert.strictEqual(make({ version: '1.107.0', appName: 'Cursor' }).s.viewId, 'agentTower.chat.sidebar');
   assert.strictEqual(make({ version: '1.107.0', appName: 'Visual Studio Code' }).s.viewId, 'agentTower.chat.sidebarSecondary');
+  const handbook = fs.readFileSync(path.join(ROOT, '..', 'docs', 'chat.md'), 'utf8');
+  assert.match(handbook, /in earlier versions, and in Cursor, it has its own activity bar container/, 'and the handbook says where the view is in Cursor');
 });
 
 test('opening a conversation builds the view and hands it to the chat editor in a panel-shaped wrapper', async () => {
