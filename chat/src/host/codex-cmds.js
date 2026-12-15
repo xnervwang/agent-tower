@@ -7,7 +7,7 @@
  * The commands, keys and settings Codex's own VS Code extension has around its panel, for the chat pages' Codex
  * conversations (the page's side is media/codex-cmds.js):
  *
- *   New Codex Conversation in the Sidebar   a new Codex conversation in the chat sidebar, whatever agent New
+ *   New Chat in ChatGPT Sidebar             a new Codex conversation in the chat sidebar, whatever agent New
  *                                           Conversation starts
  *   Open Codex                              a new Codex conversation where agentTower.chat.tabBarButton opens one: in the
  *                                           sidebar with `sidebar`, else in a tab. It never brings forward one already

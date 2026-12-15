@@ -22,8 +22,9 @@
  * the app-server does not give, is left out.
  */
 
+const { catalog } = require('./model-catalog');
+
 const PERSISTENT = 'persistent';
-const PAGES = 5;
 const str = (v) => (typeof v === 'string' ? v : '');
 const effortsOf = (m) => (m && Array.isArray(m.supportedReasoningEfforts) ? m.supportedReasoningEfforts.map((e) => str(e && e.reasoningEffort)).filter(Boolean) : []);
 const takesPersistent = (m) => effortsOf(m).includes(PERSISTENT);
@@ -68,17 +69,8 @@ function create(api) {
     return { s: await api.server(ch.name), model: str(o && o.model) };
   }
 
-  async function models(s) {
-    const out = [];
-    let cursor = null;
-    for (let i = 0; i < PAGES; i++) {
-      const r = await s.request('model/list', { includeHidden: true, cursor, limit: 100 });
-      out.push(...((r && Array.isArray(r.data)) ? r.data.filter((m) => m && typeof m === 'object') : []));
-      cursor = (r && r.nextCursor) || null;
-      if (!cursor) break;
-    }
-    return out;
-  }
+  /* The hidden ones among them, read as the rest of the engine reads them (model-catalog.js). */
+  const models = (s) => catalog(s);
 
   return {
     engine: {
