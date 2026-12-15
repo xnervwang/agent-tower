@@ -1333,6 +1333,11 @@
       ],
       "editor/context": [
         {
+          "command": "agentTower.chat.addToConversation",
+          "when": "isWorkspaceTrusted && (resourceScheme == file || resourceScheme == vscode-remote) && !agentTower.chat.codexChatLast",
+          "group": "5_chat@3"
+        },
+        {
           "command": "agentTower.chat.addToCodexChat",
           "when": "isWorkspaceTrusted && (resourceScheme == file || resourceScheme == vscode-remote) && agentTower.chat.codexChatLast",
           "group": "codex"

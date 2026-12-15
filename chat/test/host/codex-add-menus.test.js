@@ -6,10 +6,10 @@
 /*
  * Where the editor's entries that add to a conversation are offered, as the Claude Code panel and Codex's own extension
  * offer theirs. Add to Conversation, the Claude Code panel's Add to Chat, is on a file or folder in the Explorer and on
- * a changed file in the Source Control view for every agent, and not in the editor, where Alt+K adds the file with the
- * lines selected or the whole file. The editor's Add to Codex Chat and a file tab's Add File to Codex Chat are Codex's
- * own, offered while the chat page the editor's commands add to (the one used last) is a Codex conversation's
- * (agentTower.chat.codexChatLast); Add to Codex Chat adds the lines selected, or the cursor's line, as Codex's command.
+ * a changed file in the Source Control view for every agent, and in the editor's right-click menu as the Claude Code
+ * panel's setup has it there, unless the chat page the editor's commands add to (the one used last) is a Codex
+ * conversation's (agentTower.chat.codexChatLast). Then Codex's own take the editor's and a file tab's places: Add to
+ * Codex Chat, which adds the lines selected or the cursor's line as Codex's command does, and Add File to Codex Chat.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -35,7 +35,8 @@ test('package.json offers Add to Conversation where the Claude Code panel offers
   const title = (command) => (c.commands.find((x) => x.command === command) || {}).title;
   assert.deepEqual([title('agentTower.chat.addToConversation'), title('agentTower.chat.addToCodexChat'), title('agentTower.chat.addFileToConversation')],
     ['Add to Conversation', 'Add to Codex Chat', 'Add File to Codex Chat']);
-  assert.equal(menu('editor/context', 'agentTower.chat.addToConversation').length, 0, 'not in the editor, as on the Claude Code panel');
+  assert.deepEqual(menu('editor/context', 'agentTower.chat.addToConversation').map((m) => [m.group, /!agentTower\.chat\.codexChatLast/.test(m.when)]), [['5_chat@3', true]],
+    "in the editor, as the Claude Code panel's setup has it, while the chat page used last is not a Codex conversation's");
   assert.deepEqual(menu('editor/context', 'agentTower.chat.addToCodexChat').map((m) => [m.group, /agentTower\.chat\.codexChatLast/.test(m.when)]), [['codex', true]]);
   assert.deepEqual(menu('editor/title/context', 'agentTower.chat.addFileToConversation').map((m) => [m.group, /agentTower\.chat\.codexChatLast/.test(m.when)]), [['2_chat@2', true]]);
   for (const where of ['explorer/context', 'scm/resourceState/context']) {
