@@ -21,6 +21,9 @@
  * `domain` is the machine and pid namespace whose pids the entry's are (machine.js pidDomain), `at` when it was
  * written: machines sharing a home share this file. Only this machine's entries, and those written before entries had a
  * domain, are checked here; another machine's are kept as they are, up to FOREIGN_MS after they were written.
+ *
+ * The `claude --bg` sessions the conversations started are kept the same way, in a file of their own (createLaunches),
+ * and runningJob() says whether one's work goes on.
  */
 const fs = require('fs');
 const path = require('path');
@@ -246,4 +249,70 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
   };
 }
 
-module.exports = { createProcesses, argsOf, startOf, parentOf, descendsFrom, sameStart, isAlive, FILE, SETTLE_MS, START_SLACK_S, FOREIGN_MS };
+/*
+ * The `claude --bg` sessions the conversations of this engine started, by job id, kept in a file of its storage folder
+ * so that a conversation no window has open is known to have started them: neither the session's process nor its job
+ * record names the conversation that started it, and only that conversation's transcript does, which a list does not
+ * read. An entry is { [job id]: { session, at } }, `session` the id of the conversation that started it and `at` when
+ * the entry was written; only the newest LAUNCH_MAX are kept. The windows of one VS Code share the folder, so a change
+ * reads the file again and replaces it whole; a read is kept while the file keeps its size and modification time.
+ */
+const LAUNCH_FILE = 'claude-bg-launches.json';
+const LAUNCH_MAX = 1000;
+const JOB_ID = /^[0-9a-f]{8}$/;
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function createLaunches({ dir = '', now = Date.now, log = () => {} } = {}) {
+  const file = dir ? path.join(dir, LAUNCH_FILE) : '';
+  let kept = null;
+  const read = () => {
+    if (!file) return {};
+    let st = null;
+    try { st = fs.statSync(file); } catch (_) { kept = null; return {}; }
+    if (kept && kept.size === st.size && kept.mtimeMs === st.mtimeMs) return kept.data;
+    let d = {};
+    try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { d = {}; }
+    const data = d && typeof d === 'object' && !Array.isArray(d) ? d : {};
+    kept = { size: st.size, mtimeMs: st.mtimeMs, data };
+    return data;
+  };
+  return {
+    /* Notes that conversation `sessionId` started job `jobId`; returns whether that changed the file. */
+    add(jobId, sessionId) {
+      const job = String(jobId || ''), session = String(sessionId || '').toLowerCase();
+      if (!file || !JOB_ID.test(job) || !SESSION_ID.test(session)) return false;
+      const all = { ...read() };
+      if (all[job] && all[job].session === session) return false;
+      all[job] = { session, at: now() };
+      const list = Object.entries(all).filter(([k, e]) => JOB_ID.test(k) && e && typeof e === 'object' && SESSION_ID.test(String(e.session || '')))
+        .sort((a, b) => (Number(b[1].at) || 0) - (Number(a[1].at) || 0)).slice(0, LAUNCH_MAX);
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+        writeAtomic(file, JSON.stringify(Object.fromEntries(list)));
+      } catch (e) { log(`the claude --bg sessions a conversation started could not be kept: ${e.message}`); return false; }
+      kept = null;
+      return true;
+    },
+    /* The conversation that started job `jobId`, in lower case, or ''. */
+    starterOf(jobId) {
+      const e = read()[String(jobId || '')];
+      return e && typeof e === 'object' && SESSION_ID.test(String(e.session || '')) ? String(e.session) : '';
+    },
+    /* Whether any job is noted. */
+    any: () => Object.keys(read()).length > 0,
+  };
+}
+
+/* The job states after which a `claude --bg` session's work is over, though its process may stay (background.js). */
+const JOB_ENDED = new Set(['done', 'failed', 'stopped']);
+/* { name } of `claude --bg` job `jobId` in the Claude Code folder `config` while its record says its work goes on
+   (<config>/jobs/<id>/state.json), else null: no record, or a state of JOB_ENDED. */
+function runningJob(config, jobId) {
+  if (!config || !JOB_ID.test(String(jobId || ''))) return null;
+  let d = null;
+  try { d = JSON.parse(fs.readFileSync(path.join(config, 'jobs', String(jobId), 'state.json'), 'utf8')); } catch (_) { return null; }
+  if (!d || typeof d !== 'object' || JOB_ENDED.has(String(d.state || ''))) return null;
+  return { name: typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 80) : '' };
+}
+
+module.exports = { createProcesses, createLaunches, runningJob, argsOf, startOf, parentOf, descendsFrom, sameStart, isAlive, FILE, SETTLE_MS, START_SLACK_S, FOREIGN_MS,
+  LAUNCH_FILE, LAUNCH_MAX, JOB_ENDED };
