@@ -6724,16 +6724,17 @@ body.vscode-high-contrast[data-off~="userMessageEdge"] .msg.user .user-box {
 .tool-head .tool-bg {
   border-color: var(--vscode-widget-border, var(--muted));
 }
-/* On a Claude Code or OpenCode page Run in background is words in the link colour at the row's right end, as the Claude
-   Code panel's new look writes it, and a running call's dot on a Claude Code page is Claude's orange with a faint ring. */
-body:not([data-agent="Codex"]) .tool-head .tool-act.tool-bg {
+/* Run in background is words in the link colour at the row's right end, as the Claude Code panel's new look writes it,
+   on every agent's page that offers it, and a running call's dot on a Claude Code page is Claude's orange with a faint
+   ring. */
+body .tool-head .tool-act.tool-bg {
   order: 9;
   padding: 0 4px;
   font-size: 12px;
   color: var(--vscode-textLink-foreground);
   border: none;
 }
-body:not([data-agent="Codex"]) .tool-head .tool-act.tool-bg:hover, body:not([data-agent="Codex"]) .tool-head .tool-act.tool-bg:focus-visible {
+body .tool-head .tool-act.tool-bg:hover, body .tool-head .tool-act.tool-bg:focus-visible {
   color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
   background: var(--at-fill-hover);
 }

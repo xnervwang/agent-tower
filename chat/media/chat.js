@@ -5559,9 +5559,9 @@
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
         else if (typeof item.fetched === 'boolean' && item.state === 'done') entry.state.textContent = item.fetched ? 'Fetched' : 'Not fetched';
         else if (own && own.entered && item.state === 'done') entry.state.textContent = 'Entered';
-        /* A call that runs has no word on a Claude Code or OpenCode page, as the Claude Code panel's new look draws one:
-           its dot says it. */
-        else if (item.state === 'running' && AGENT !== 'Codex') entry.state.textContent = '';
+        /* A call that runs has no word on any agent's page, as the Claude Code panel's new look draws one: its dot says
+           it. */
+        else if (item.state === 'running') entry.state.textContent = '';
         /* A call that ended says what its result is called, where it has a name for it; the new look's rows do not count
            its lines. */
         else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label : '');

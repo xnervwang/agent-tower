@@ -122,10 +122,11 @@ test("a message waiting in the queue on every agent's page, Codex's own queue to
   assert.match(PAGE, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/);
 });
 
-test("a running call on a Claude Code or OpenCode page has no word, Run in background is link-coloured words at the row's end, and on a Claude Code page the dot is orange", () => {
-  assert.match(PAGE, /else if \(item\.state === 'running' && AGENT !== 'Codex'\) entry\.state\.textContent = '';/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tool-head \.tool-act\.tool-bg \{\n\s*order: 9;\n\s*padding: 0 4px;\n\s*font-size: 12px;\n\s*color: var\(--vscode-textLink-foreground\);\n\s*border: none;\n\}/);
-  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.tool\.tl\.state-running:not\(\.waiting, \.asking\)::before \{\n\s*background: #d97757;\n\s*box-shadow: 0 0 0 2\.5px rgb\(217 119 87 \/ 0\.35\);/);
+test("a running call on every agent's page has no word and Run in background is link-coloured words at the row's end; only on a Claude Code page is the dot orange", () => {
+  assert.match(PAGE, /else if \(item\.state === 'running'\) entry\.state\.textContent = '';/);
+  assert.doesNotMatch(PAGE, /item\.state === 'running' && AGENT !== 'Codex'/, 'a Codex page\'s too');
+  assert.match(CSS, /\nbody \.tool-head \.tool-act\.tool-bg \{\n\s*order: 9;\n\s*padding: 0 4px;\n\s*font-size: 12px;\n\s*color: var\(--vscode-textLink-foreground\);\n\s*border: none;\n\}/);
+  assert.match(CSS, /\nbody\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.tool\.tl\.state-running:not\(\.waiting, \.asking\)::before \{\n\s*background: #d97757;\n\s*box-shadow: 0 0 0 2\.5px rgb\(217 119 87 \/ 0\.35\);/);
 });
 
 test("a command's box on every agent's page parts the command from its output with a line, and your next message starts 37px under an open box", () => {
