@@ -36,15 +36,18 @@ const until = async (fn, ms = 10000) => {
 const memento = (m = new Map()) => ({ m, get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { if (v === undefined) m.delete(k); else m.set(k, v); } });
 
 /* A sidebar with a stand-in chat editor that records each panel it is given. */
-function make({ memo = memento(), tabs = new Map(), version } = {}) {
+function make({ memo = memento(), tabs = new Map(), version, appName } = {}) {
   const opened = [];
   const started = [];
   const editor = { resolveCustomEditor: async (doc, panel) => { opened.push({ uri: doc.uri, panel }); } };
   const was = vscode.version;
+  const wasApp = vscode.env.appName;
   if (version !== undefined) vscode.version = version;
+  if (appName !== undefined) vscode.env.appName = appName;
   const s = sidebarMod.createChatSidebar({ vscode, editor, uriOf: (id) => vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}` }),
     tabOf: (id) => tabs.get(id) || null, memo, start: () => { started.push(true); }, log: () => {} });
   vscode.version = was;
+  vscode.env.appName = wasApp;
   /* VS Code builds the view when it is first shown. */
   const view = control.view();
   control.state.handlers[`${s.viewId}.focus`] = () => { if (!s.built) { s.built = true; s.provider.resolveWebviewView(view); } view.show(); };
@@ -59,6 +62,15 @@ test('secondary side bar: 1.106 and later have one, earlier ones get the view in
   assert.strictEqual(sidebarMod.hasSecondary(''), false);
   assert.strictEqual(make({ version: '1.107.0' }).s.viewId, 'agentTower.chat.sidebarSecondary');
   assert.strictEqual(make({ version: '1.96.2' }).s.viewId, 'agentTower.chat.sidebar');
+});
+
+test('secondary side bar: Cursor gets the view in its own container whatever its version, as Codex\'s extension does', () => {
+  assert.strictEqual(sidebarMod.hasSecondary('1.106.0', 'Cursor'), false);
+  assert.strictEqual(sidebarMod.hasSecondary('1.110.2', 'Cursor Nightly'), false);
+  assert.strictEqual(sidebarMod.hasSecondary('1.106.0', 'Visual Studio Code'), true);
+  assert.strictEqual(sidebarMod.hasSecondary('1.106.0', 'Windsurf'), true);
+  assert.strictEqual(make({ version: '1.107.0', appName: 'Cursor' }).s.viewId, 'agentTower.chat.sidebar');
+  assert.strictEqual(make({ version: '1.107.0', appName: 'Visual Studio Code' }).s.viewId, 'agentTower.chat.sidebarSecondary');
 });
 
 test('opening a conversation builds the view and hands it to the chat editor in a panel-shaped wrapper', async () => {

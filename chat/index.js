@@ -207,7 +207,7 @@ function activate(context, { core = null } = {}) {
   const gate = createTrustGate({ vscode, viewType: ap.VIEW_TYPE, views: chatSidebar.VIEWS, commands: COMMANDS, log });
   context.subscriptions.push(gate);
   /* Where VS Code has no secondary side bar, the sidebar's view is in an activity bar container of its own. */
-  if (!chatSidebar.hasSecondary(vscode.version)) Promise.resolve(vscode.commands.executeCommand('setContext', chatSidebar.NO_SECONDARY, true)).catch(() => {});
+  if (!chatSidebar.hasSecondary(vscode.version, vscode.env && vscode.env.appName)) Promise.resolve(vscode.commands.executeCommand('setContext', chatSidebar.NO_SECONDARY, true)).catch(() => {});
   /* The window tests' handle; its other members come with start(). */
   const api = process.env.AGENT_TOWER_CHAT_TEST_CONTROL ? { test: { restricted: () => !gate.started, waitingTabs: () => gate.waiting() } } : undefined;
   gate.whenTrusted(() => {
