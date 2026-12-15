@@ -7,7 +7,8 @@
  * The name a Codex conversation gets with its first message, as Codex's own page gives it (thread/name/set) when the
  * message starts a conversation: the message's text as it goes to Codex, with the start of each long paste it goes
  * with after it (pasted.js excerptOf), taken from the last "## My request:" on, so that the user's words come first and
- * the pastes after them, and the files' list before them is left out; cut to its first 2000 characters, made one line
+ * the pastes after them, and the files' list before them is left out, and without the line that names who sent a message
+ * another conversation or a supervisor sent (mapper.js wordsOf); cut to its first 2000 characters, made one line
  * of plain words (oneLine), and cut to 60 characters, the last of them "…". A message with no words and no paste gives
  * no name.
  *
@@ -20,7 +21,7 @@
  *   titleOf(text, excerpts)        the name, '' for none
  *   nameFirst(request, id, name)   asks Codex to keep `name`; resolves whether it did
  */
-const { requestOf } = require('./mapper');
+const { requestOf, wordsOf } = require('./mapper');
 
 const MAX_CHARS = 60;
 const TEXT_CHARS = 2000;
@@ -92,7 +93,7 @@ function cut(text, max) {
 
 function titleOf(text, excerpts = []) {
   const all = [String(text == null ? '' : text), ...(Array.isArray(excerpts) ? excerpts : [])].join('\n\n').trim();
-  const words = requestOf(all).trim();
+  const words = wordsOf(requestOf(all)).trim();
   return words ? cut(oneLine(words.slice(0, TEXT_CHARS)), MAX_CHARS) : '';
 }
 

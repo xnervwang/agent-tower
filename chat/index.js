@@ -990,10 +990,12 @@ function start(context, log, gate, channel, core) {
         const engine = conv.engine || 'opencode';
         const codex = engine === 'codex';
         /* A Codex conversation's /new and /goal are worded as Codex's own, and it has no /rename, /archive or
-           /extension-settings, which Codex's own page does not have either. */
+           /extension-settings, which Codex's own page does not have either: Codex's Rename is in its header. The
+           sidebar's Codex conversation that waits for its first message has /rename, as Claude Code's new conversation
+           page has, for its page draws no header (nameStandby). */
         const list = [{ name: 'new', description: codex ? 'Start a blank chat in the same workspace' : `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
           { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
-        if (!codex && canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
+        if ((!codex || standsByHere(entry.id)) && canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
         /* As the Claude Code panel words its /fork; the words typed after it are sent in the copy. */
         if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Continue this session in a copy of it', icon: 'repo-forked', args: true });
         if (!codex && archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
@@ -2248,10 +2250,12 @@ function start(context, log, gate, channel, core) {
      servers of config.toml for each thread it starts: its first message starts a conversation of its own, which takes the
      view (startFromStandby). key() names the agent, model and folder it starts with, so that one made with other choices
      is not shown again; '' while the view draws its home page instead, OpenCode's, as OpenCode makes a conversation only
-     by starting its program and lists it from then on. start(kept) resolves { id, key, at, startsAnew? }: for Claude
-     Code `kept` itself while it was made with the choices of now and the engine still keeps it as made
-     (STANDBY_KEEP_MS), else a new one; for Codex always a new one, as one let go of has nothing to open again; null when
-     none starts, and for Codex while it wants a sign-in, for the home page, which is Codex's sign-in page then. */
+     by starting its program and lists it from then on. start(kept) resolves { id, key, at, startsAnew?, picks? }: for
+     Claude Code `kept` itself while it was made with the choices of now and the engine still keeps it as made
+     (STANDBY_KEEP_MS), else a new one; for Codex always a new one, as one let go of has nothing to open again, which
+     while `kept` was made with the choices of now takes over what was picked on its page and the draft left in its box
+     (codexStandby), as a Claude Code one has them after a reload; null when none starts, and for Codex while it wants
+     a sign-in, for the home page, which is Codex's sign-in page then. */
   const STANDBY_KEEP_MS = require('../src/engines/unsent-ids').MAX_AGE_MS / 2;
   const standbyEngines = ['claude', 'codex'];
   const sidebarStandby = {
@@ -2263,27 +2267,88 @@ function start(context, log, gate, channel, core) {
       await lookAuto();
       const key = sidebarStandby.key();
       if (!key) return null;
-      if (newEngine() === 'codex') return codexStandby(key);
-      if (kept && kept.key === key && typeof kept.id === 'string' && kept.id && Date.now() - Number(kept.at || 0) < STANDBY_KEEP_MS) return kept;
+      const recent = !!kept && kept.key === key && typeof kept.id === 'string' && !!kept.id && Date.now() - Number(kept.at || 0) < STANDBY_KEEP_MS;
+      if (newEngine() === 'codex') return codexStandby(key, recent && kept.startsAnew === true ? kept : null);
+      if (recent) return kept;
       const id = await newConversationId({ engine: 'claude', where: 'none' });
       return id ? { id, key, at: Date.now() } : null;
     },
   };
   /* The Codex conversation of the sidebar's empty view, made as New Conversation would make one, with nothing said in
-     the status bar; null while Codex wants a sign-in, or when none could be made. */
-  async function codexStandby(key) {
+     the status bar; null while Codex wants a sign-in, or when none could be made. With `was`, the one made for the
+     view before (as before a reload), it takes the model, effort, plan mode and channel picked on that one's page
+     (the sidebar's noteStandbyPicks, which hears each pick on this one's page) and the draft its box held (the record
+     of drafts, src/host/kept-drafts.js, which its page then gets as any page does). */
+  async function codexStandby(key, was = null) {
     const e = backend.engine('codex');
     try {
       if (e && typeof e.signInState === 'function' && (await e.signInState({})).needed === true) return null;
     } catch (err) { log(`whether Codex is signed in, for the sidebar's new conversation: ${(err && err.message) || err}`); }
-    const id = await newConversationId({ engine: 'codex', where: 'none', standby: true });
-    return id ? { id, key, at: Date.now(), startsAnew: true } : null;
+    const picks = was && was.picks && typeof was.picks === 'object' ? was.picks : {};
+    const given = typeof picks.model === 'string' && /^codex\/\S+$/.test(picks.model)
+      ? { model: picks.model, ...(typeof picks.effort === 'string' && picks.effort ? { effort: picks.effort } : {}) } : {};
+    const id = await newConversationId({ engine: 'codex', where: 'none', standby: true, ...given,
+      ...(typeof picks.channel === 'string' && picks.channel ? { channel: picks.channel } : {}) });
+    if (!id) return null;
+    const conv = made.get(id);
+    if (typeof picks.name === 'string' && plainTitle(picks.name).trim()) { standbyNames.set(id, plainTitle(picks.name)); titles.set(id, plainTitle(picks.name)); }
+    if (conv && picks.plan === true && typeof conv.setOption === 'function') {
+      await Promise.resolve(conv.setOption('collaborationMode', 'plan')).catch((err) => log(`plan mode for the sidebar's new conversation: ${(err && err.message) || err}`));
+    }
+    if (was && was.id !== id) {
+      const draft = draftRecord.get(was.id);
+      if (draft) { draftRecord.set(id, draft); draftRecord.set(was.id, ''); }
+    }
+    if (conv && typeof conv.on === 'function') {
+      conv.on((ev) => { if (ev && ev.type === 'options') sidebar.noteStandbyPicks(id, standbyPicks(conv)); });
+    }
+    const now = conv ? standbyPicks(conv) : {};
+    return { id, key, at: Date.now(), startsAnew: true, ...(Object.keys(now).length ? { picks: now } : {}) };
+  }
+  /* The names given to the sidebar's Codex conversations that wait (nameStandby), by id. */
+  const standbyNames = new Map();
+  /* Whether conversation `id` is the sidebar's Codex one that waits for its first message, which has no thread. */
+  const standsByHere = (id) => {
+    const e = manager.get(id);
+    const c = e && e.conversation;
+    try { return !!c && typeof c.standsBy === 'function' && c.standsBy() === true; } catch (_) { return false; }
+  };
+  /* Renames the sidebar's Codex conversation that waits, as Claude Code's /rename names the conversation of its new
+     conversation page and says so in a line: the view's title takes the name, which is kept with it for the view after
+     a reload, and the one its first message starts is given it (startFromStandby). */
+  function nameStandby(id, title) {
+    const plain = plainTitle(title);
+    if (!plain.trim()) return;
+    standbyNames.set(id, plain);
+    titles.set(id, plain);
+    const p = manager.panelOf(id);
+    if (p) { try { p.title = plain; } catch (_) { /* closed */ } }
+    lineIn(id, `Chat renamed to: ${plain}`);
+    const e = manager.get(id);
+    if (e && e.conversation) sidebar.noteStandbyPicks(id, standbyPicks(e.conversation));
+  }
+  /* What is picked on the page of the sidebar's Codex conversation that waits: { model?, effort?, plan?, channel?,
+     name? }, `name` the one it was given (nameStandby). */
+  function standbyPicks(conv) {
+    let options = [];
+    try { options = conv.options() || []; } catch (_) { options = []; }
+    const value = (k) => { const o = options.find((x) => x && x.id === k); return o ? String(o.value || '') : ''; };
+    let model = '';
+    try { model = String(conv.getModel() || ''); } catch (_) { model = ''; }
+    const out = {};
+    if (model) out.model = model;
+    if (value('effort')) out.effort = value('effort');
+    if (value('collaborationMode') === 'plan') out.plan = true;
+    if (value('channel')) out.channel = value('channel');
+    if (standbyNames.has(conv.id)) out.name = standbyNames.get(conv.id);
+    return out;
   }
   /* The first message of the sidebar's Codex conversation that waits (codexStandby), or a goal set on its page: a
      conversation of its own is started in the sidebar in its place, in its folder and channel, with the model, effort,
      approval mode and plan mode picked on its page (the engine keeps an approval mode and memory switches picked there
      for the next new conversation too), and is sent the message with what goes with it, or given the goal; it takes the
-     view, which lets the one that waited go. Resolves whether it started. */
+     view, and over the page the view has (the sidebar's inPlaceOf), which lets the one that waited go. Resolves whether
+     it started. */
   async function startFromStandby(id, { text = '', extra = {}, goal = false } = {}) {
     const e = manager.get(id);
     const conv = e && e.conversation;
@@ -2293,8 +2358,21 @@ function start(context, log, gate, channel, core) {
     const value = (k) => { const o = options.find((x) => x && x.id === k); return o ? String(o.value || '') : ''; };
     let model = '';
     try { model = String(conv.getModel() || ''); } catch (_) { model = ''; }
-    const next = await codexCmds.startInSidebar({ engine: 'codex', text, folder: conv.cwd || '', model, effort: value('effort'), mode: value('mode'),
-      plan: value('collaborationMode') === 'plan', channel: value('channel'), goal: goal === true, extra: extra && typeof extra === 'object' ? extra : {} });
+    /* A goal's words are not shown as a message: the goal is. */
+    sidebar.inPlaceOf(id, { text: goal === true ? '' : text });
+    let next = '';
+    try {
+      next = await codexCmds.startInSidebar({ engine: 'codex', text, folder: conv.cwd || '', model, effort: value('effort'), mode: value('mode'),
+        plan: value('collaborationMode') === 'plan', channel: value('channel'), goal: goal === true, extra: extra && typeof extra === 'object' ? extra : {} });
+    } finally {
+      sidebar.inPlaceOf(null);
+    }
+    /* The name it was given on its page, which the one started for it takes, as the user's. */
+    const name = standbyNames.get(id) || '';
+    if (next && name) {
+      standbyNames.delete(id);
+      try { await titleRecords.rename(next, name, { by: 'user' }, renameConversation); } catch (err) { log(`naming ${next} as its page asked: ${(err && err.message) || err}`); }
+    }
     return !!next;
   }
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
@@ -2502,6 +2580,9 @@ function start(context, log, gate, channel, core) {
       const title = await vscode.window.showInputBox({ prompt, value: plainTitle((s && s.named && s.title) || titleOf(id)),
         validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
       if (title === undefined || !plainTitle(title).trim()) return false;
+      /* The sidebar's Codex conversation that waits has no thread to hold a name: the name is kept for the one its first
+         message starts. */
+      if (standsByHere(id)) { nameStandby(id, cleanTitle(title)); return true; }
       /* Codex refusing says why in Codex Plus's words. */
       try { await titleRecords.rename(id, cleanTitle(title), { by: 'user' }, renameConversation); } catch (e) {
         fail(backend.engineOf(id) === 'codex' ? 'Codex could not rename it' : "Couldn't rename the conversation", e); return false;

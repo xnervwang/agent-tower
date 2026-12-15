@@ -254,7 +254,8 @@ test('the precaution banner takes the message box\'s place, with Start new chat'
 
 test('chat.js gives the part its log and asks it to paint it with the log\'s other marks', () => {
   assert.match(PAGE, /entries: \(\) => ordered, hasCommand: \(name\) => hostCommands\.some\(\(c\) => c\.name === name\)/);
-  assert.match(PAGE, /markLines\(\);\n {4}if \(CX\) CX\.paintTimeline\(\);\n {4}schedulePin\(\);/);
+  assert.match(PAGE, /if \(CX\) CX\.paintTimeline\(\);\n {4}schedulePin\(\);\n {4}if \(CT\) CT\.paintTimeline\(\);\n(?: {4}\/\*.*\*\/\n)? {4}markLines\(\);\n {2}\}/,
+    'the line drawn after the parts put their rows away');
 });
 
 const DENIALS = [{ reviewId: 'rv-2', action: "/bin/bash -lc 'rm -rf /var/tmp/ledger-cache'", rationale: 'Deleting files outside the workspace was not asked for.', riskLevel: 'high', at: 2 },

@@ -16,9 +16,10 @@
  *                              explanation, at, index }], `index` the count of `ids` before the update. A replay puts
  *                              each update after the last of those that it has, as it came live. Each turn also has
  *                              `asks`, its request_user_input calls, which those leave out as well: [{ callId,
- *                              questions, answers, at, index }], `questions` as the model asked them, Codex's default
- *                              isOther filled in, and `answers` what Codex gave the model back ({ <question id>:
- *                              { answers: [text] } }, {} when the call has no output).
+ *                              questions, answers, at, answeredAt, index }], `questions` as the model asked them,
+ *                              Codex's default isOther filled in, `answers` what Codex gave the model back
+ *                              ({ <question id>: { answers: [text] } }, {} when the call has no output), and
+ *                              `answeredAt` when it did (0 when the call has no output).
  *   turnChangesOf(items, cwd)  the files a turn's applied file changes touched, as the live turn/diff/updated row gives
  *                              them: { files: [{ path, kind, added, removed }], diff }, or null for a turn that changed
  *                              nothing. `path` is relative to the conversation's folder when the file is in it.
@@ -149,7 +150,7 @@ function planUpdatesOf(file) {
         try { args = typeof p.arguments === 'string' ? JSON.parse(p.arguments) : p.arguments; } catch (_) { args = null; }
         if (!args || !Array.isArray(args.questions)) continue;
         const turn = of(t);
-        const ask = { callId: String(p.call_id || p.id || turn.asks.length), at: Date.parse(row.timestamp) || 0, index: turn.ids.length, answers: {},
+        const ask = { callId: String(p.call_id || p.id || turn.asks.length), at: Date.parse(row.timestamp) || 0, answeredAt: 0, index: turn.ids.length, answers: {},
           questions: args.questions.filter((q) => q && typeof q === 'object').map((q) => ({ ...q, isOther: q.isOther !== false })) };
         turn.asks.push(ask);
         asked.set(ask.callId, ask);
@@ -158,7 +159,9 @@ function planUpdatesOf(file) {
       if (p.type === 'function_call_output' && asked.has(String(p.call_id || ''))) {
         let out = null;
         try { out = typeof p.output === 'string' ? JSON.parse(p.output) : p.output; } catch (_) { out = null; }
-        if (out && out.answers && typeof out.answers === 'object') asked.get(String(p.call_id)).answers = out.answers;
+        const ask = asked.get(String(p.call_id));
+        if (out && out.answers && typeof out.answers === 'object') ask.answers = out.answers;
+        ask.answeredAt = Date.parse(row.timestamp) || 0;
         continue;
       }
       const id = p.call_id || p.id;

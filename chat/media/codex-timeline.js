@@ -653,7 +653,7 @@
         else if (e.item.kind === 'compaction') paintCompaction(e, e.item);
         else if (e.item.kind === 'permission') paintRequest(e, e.item);
       }
-      paintTimeline();
+      repaint();
       return true;
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -1985,7 +1985,7 @@
           if (!first.el.classList.contains('cx-gallery')) return;
           ev.stopPropagation();
           galleryOpen.set(first.cxGallery, !(galleryOpen.has(first.cxGallery) ? galleryOpen.get(first.cxGallery) : true));
-          paintTimeline();
+          repaint();
         }, true);
       }
       const strip = first.cxStrip;
@@ -2036,6 +2036,11 @@
     /* Draws what only a Codex page has over the rows chat.js draws: the galleries of the images a turn looked at, the
        reconnects to the model, Retry under a turn the busy server failed, the cards a turn proposes or changes, the
        lines of forms that wait, and the time under each turn's reply; hides the rows Codex's page does not draw. */
+    /* A repaint of its own (the detail mode, a click, the seconds), after which the page draws its line again over the rows put away. */
+    function repaint() {
+      paintTimeline();
+      if (typeof deps.lines === 'function') deps.lines();
+    }
     function paintTimeline() {
       const entries = (typeof deps.entries === 'function' ? deps.entries() : []).filter((e) => e && e.item && e.el);
       const items = entries.map((e) => e.item);
@@ -2145,7 +2150,7 @@
          reconnect as it comes, as Codex's page counts them. */
       const h = head();
       const retry = h && h.retry && typeof h.retry === 'object' ? h.retry : null;
-      if (retry && retry.at !== paintedRetryAt) paintTimeline();
+      if (retry && retry.at !== paintedRetryAt) repaint();
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
       for (const e of entries) if (e && e.item && e.item.kind === 'compaction' && e.item.status === 'running' && e.el) paintCompaction(e, e.item);
       /* The seconds left on a question Codex answers by itself. */

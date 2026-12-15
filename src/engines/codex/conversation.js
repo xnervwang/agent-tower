@@ -86,7 +86,7 @@ const { mcpApprovalOf, urlRequestOf, createNudge, settingsAskOf } = require('./a
 const review = require('./review-init');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
-const { filesHead, mentionsOf, requestOf, goalShown } = require('./mapper');
+const { filesHead, mentionsOf, requestOf, wordsOf, goalShown } = require('./mapper');
 const { refusal: folderRefusal } = require('./no-folder');
 /* What send() answers a conversation made for a page that waits for its first message (opts.standby), whose window
    starts a conversation of its own for that message: nothing reaches Codex. */
@@ -419,7 +419,7 @@ function createConversation(opts) {
   const collabOf = (m) => ({ mode: m, settings: { model: model || String(thread.model || ''), reasoning_effort: effort || null, developer_instructions: null } });
   let channel = String(opts.channel || '');
   const readFile = opts.readFile || readSmall;
-  let title = String(thread.name || requestOf(review.previewTitle(thread.preview)) || '').split('\n')[0];
+  let title = String(thread.name || wordsOf(requestOf(review.previewTitle(thread.preview))).trim() || '').split('\n')[0];
   /* Whether a turn runs ('working', or 'waiting' on a request of it) or none ('idle'); `status` is the same but for
      questions Codex left in a reply (asksOpen). */
   let turnStatus = 'idle';
@@ -595,8 +595,9 @@ function createConversation(opts) {
   const emit = (ev) => {
     if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = now();
     /* A conversation Codex has not named is titled with its first message's first line, which is the preview Codex
-       gives it when it is opened again. */
-    if (ev.type === 'userMessage' && !ev.synthetic && !title && typeof ev.text === 'string') title = ev.text.trim().split('\n')[0].trim();
+       gives it when it is opened again; of a message another conversation or a supervisor sent, the first line of its
+       words, as a Claude Code conversation is titled (mapper.js wordsOf). */
+    if (ev.type === 'userMessage' && !ev.synthetic && !title && typeof ev.text === 'string') title = wordsOf(ev.text).trim().split('\n')[0].trim();
     if (ev.type === 'subagent' && ev.childId) children.set(String(ev.childId), String(ev.title || children.get(String(ev.childId)) || ''));
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
   };
@@ -805,7 +806,7 @@ function createConversation(opts) {
       if (p.timer) clearTimeout(p.timer);
       const a = !stop ? action : p.kind === 'permission' ? 'deny' : 'decline';
       p.resolve(p.answerFor(a));
-      emit(p.kind === 'permission' ? { type: 'permissionSettled', requestId, decision: 'deny' } : { type: 'questionSettled', requestId, action: a });
+      emit(p.kind === 'permission' ? { type: 'permissionSettled', requestId, decision: 'deny' } : { type: 'questionSettled', requestId, action: a, at: now() });
     }
     refreshWaiting();
     return count;
@@ -1592,7 +1593,7 @@ function createConversation(opts) {
             if (picked.length) answers[q.id] = { answers: picked };
           }
           return { answers };
-        } }, { type: 'question', requestId: key, message, schema, source: 'requestUserInput', ...(p.itemId ? { toolId: String(p.itemId) } : {}), ...questionFields(wait) });
+        } }, { type: 'question', requestId: key, message, schema, source: 'requestUserInput', at: now(), ...(p.itemId ? { toolId: String(p.itemId) } : {}), ...questionFields(wait) });
         return;
       }
       if (method === 'mcpServer/elicitation/request') {
@@ -1618,7 +1619,7 @@ function createConversation(opts) {
         const wait = questionWaitOf(method, p);
         add({ kind: 'question', tool: (wait.approval && wait.approval.tool) || String(p.serverName || 'mcp'), source: 'elicitation', ...waitOf(wait), ...(wait.timeout ? { timeout: wait.timeout } : {}),
           answerFor: (action, content) => ({ action, content: action === 'accept' && form ? (content || {}) : null, _meta: null }) },
-        { type: 'question', requestId: key, message, schema, source: 'elicitation', ...questionFields(wait), ...(suggestionOf(p._meta) ? { suggestion: suggestionOf(p._meta) } : {}),
+        { type: 'question', requestId: key, message, schema, source: 'elicitation', at: now(), ...questionFields(wait), ...(suggestionOf(p._meta) ? { suggestion: suggestionOf(p._meta) } : {}),
           ...(form && p.serverName ? { server: String(p.serverName), ...(mcpServerTitleOf(p.serverName) ? { serverTitle: mcpServerTitleOf(p.serverName) } : {}) } : {}) });
         return;
       }
@@ -1655,7 +1656,7 @@ function createConversation(opts) {
     refreshWaiting();
     if (p.kind === 'permission') { emit({ type: 'permissionSettled', requestId: key, decision: 'deny', timedOut: true }); return; }
     const words = answerWordsOf(p, p.timeout.answer);
-    emit({ type: 'questionSettled', requestId: key, action: p.timeout.action, timedOut: true, ...(words ? { answer: words } : {}) });
+    emit({ type: 'questionSettled', requestId: key, action: p.timeout.action, timedOut: true, at: now(), ...(words ? { answer: words } : {}) });
   }
 
   /* What the model's questions (request_user_input) were answered with, as the page writes it again for the conversation
@@ -1681,7 +1682,7 @@ function createConversation(opts) {
     p.resolve(given);
     refreshWaiting();
     const words = answerWordsOf(p, given);
-    emit({ type: 'questionSettled', requestId: String(requestId), action, ...(words ? { answer: words } : {}) });
+    emit({ type: 'questionSettled', requestId: String(requestId), action, at: now(), ...(words ? { answer: words } : {}) });
     if (action === 'cancel' && p.source === 'requestUserInput' && p.blocking !== false && !p.waitKind && turnId) abort();
     return true;
   }
@@ -1711,7 +1712,7 @@ function createConversation(opts) {
         if (entry.timer) clearTimeout(entry.timer);
         entry.resolve(entry.answerFor('cancel'));
         refreshWaiting();
-        emit(entry.kind === 'permission' ? { type: 'permissionSettled', requestId: key, decision: 'deny' } : { type: 'questionSettled', requestId: key, action: 'cancel' });
+        emit(entry.kind === 'permission' ? { type: 'permissionSettled', requestId: key, decision: 'deny' } : { type: 'questionSettled', requestId: key, action: 'cancel', at: now() });
       }
       return;
     }
