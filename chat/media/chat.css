@@ -3252,7 +3252,8 @@ body[data-agent="Codex"] #outline {
   border-right: 1px dashed var(--muted);
   border-bottom: 1px dashed var(--muted);
 }
-.queued-msg .bubble {
+/* Five lines at most, cut on the box of the time and the words together, so that the words still wrap under the time. */
+.queued-msg .fold-clip {
   max-height: 7.5em;
   overflow: hidden;
 }
