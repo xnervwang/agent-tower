@@ -179,7 +179,8 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *   dir                  the folder of the supervisors' table
  *   pid                  this window's extension host
  *   showsKey(key)        whether this window shows conversation `key`
- *   shownAnywhere(key)   whether any VS Code window on this machine shows it
+ *   shownAnywhere(key)   whether it is open: a VS Code window on this machine shows it, or its agent goes on in the
+ *                        conversation host with no window showing it
  *   gone(key)            'dead' or 'archived' for a supervisor that is gone, else false (the table's liveness)
  *   confirm(sourceId, sessionId, kind, text, details) -> Promise<boolean>, the core's confirmRequest()
  *   userAt(key)          when the user last typed in that conversation, as its source reports it, or 0
@@ -355,7 +356,8 @@ function create(deps) {
       const e = L[key];
       if (e && e.pending && e.pending.to === to) L[key] = Object.assign({}, e, { pending: Object.assign({}, e.pending, { sending: now() }) });
     });
-    const r = deps.shownAnywhere(key) ? await deps.deliver(key, signed) : { outcome: 'notReceived', reason: 'no VS Code window shows it' };
+    const open = deps.shownAnywhere(key);
+    const r = open ? await deps.deliver(key, signed) : { outcome: 'notReceived', reason: 'no VS Code window shows it' };
     const told = !!r && r.outcome === 'submitted';
     let made = false;
     update(({ table: t, leads: L }) => {
@@ -369,7 +371,10 @@ function create(deps) {
     if (!made) return { outcome: told ? 'uncertain' : 'refused', reason: told ? 'the note was sent, but the hand-over had been cancelled meanwhile' : 'the hand-over had been cancelled meanwhile' };
     const lead = { lead: to, leadTitle: (deps.titleOf && deps.titleOf(to)) || '' };
     if (told) return Object.assign({}, r, lead);
-    if (keys.isClaude(key)) return Object.assign({ outcome: 'kept', reason: 'the conversation is not open in a window, so it reads the note at its next turn' }, lead);
+    if (keys.isClaude(key)) {
+      return Object.assign({ outcome: 'kept', reason: open ? `the note did not reach it (${(r && r.reason) || 'no answer'}), so it reads the note at its next turn`
+        : 'the conversation is not open, so it reads the note at its next turn' }, lead);
+    }
     return Object.assign({ outcome: 'kept', reason: `the note did not reach it (${(r && r.reason) || 'no answer'}), and it is told who leads it at its next turn` }, lead);
   };
 
