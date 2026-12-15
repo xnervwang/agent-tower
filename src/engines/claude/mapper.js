@@ -57,6 +57,14 @@
  * Such a turn begins when the program says it starts (a command_lifecycle, init or status message while no turn runs),
  * not when its first content comes, so that its length is the program's.
  *
+ * Each thinking block is a reasoning event, one of a signature and no words (as Amazon Bedrock gives them) too, whose
+ * event has no words. How long the model thought, where the program says (thoughtOf()), is its `durationMs`: on the
+ * event of a block that came whole, and for a block whose words streamed, on a reasoning event without words after
+ * them. A redacted thinking block is none, as Claude Code's panel shows none. The reply the program makes up for a
+ * model call that failed (failedCall(), an API error message) is held back: a turn that ends in an error has its words
+ * as the turn's error, so that they show once, and a turn the model goes on in, or that ends otherwise, has it as a
+ * reply where it came.
+ *
  * `notice` is an extra event for a message the program showed the user (a model the organization does not allow, and
  * the model it used instead), which the conversation logs. One that Claude Code's panel shows carries `line`, the line
  * a chat page draws for it (noticeLine()), with `onStart` when the program gave it as it started on a message, and
@@ -518,6 +526,26 @@ function noticeText(msg, task) {
 /* A prompt's first line with its spaces as one, as background.js labels a scheduled prompt. */
 const promptLine = (s) => (String(s || '').split('\n').map((l) => l.trim()).find(Boolean) || '').replace(/\s+/g, ' ');
 
+/*
+ * How long a model call thought, as the program says on the message of a thinking block (thinking_duration_ms, and
+ * thinkingDurationMs in a transcript), as a reasoning event's `durationMs`; {} when it says nothing. The program sends
+ * each block of a model call as a message of its own, and the time is that block's only when the message holds that
+ * block alone, as Claude Code's panel reads it.
+ */
+function thoughtOf(ms, content) {
+  return Array.isArray(content) && content.length === 1 && Number.isSafeInteger(ms) && ms > 0 ? { durationMs: ms } : {};
+}
+
+/* Whether assistant message `msg` is the reply the program makes up for a model call that failed (an API error
+   message): is_api_error_message in its stream-json, isApiErrorMessage in a transcript, or a reply of the <synthetic>
+   model that names the failure (`error`, such as model_not_found). */
+function failedCall(msg) {
+  if (!msg || msg.type !== 'assistant') return false;
+  if (msg.is_api_error_message === true || msg.isApiErrorMessage === true) return true;
+  const m = msg.message || {};
+  return m.model === '<synthetic>' && typeof msg.error === 'string' && msg.error !== '';
+}
+
 /* A ProviderError for a failed turn, from the HTTP status of the model call and the program's error text. */
 function errorOf(result) {
   const words = Array.isArray(result.errors) && result.errors.length ? result.errors.join('\n')
@@ -794,6 +822,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (sub) { ended.delete(id); ended.set(id, { title: sub.title, status }); if (ended.size > ENDED_TITLES) ended.delete(ended.keys().next().value); }
     subagents.delete(id);
   };
+  /* The reply the program made up for a model call of the turn that failed (failedCall()), held back as { ev, text }:
+     a turn that ends in an error says its words as its error, so they show once; when the model goes on after it, or
+     the turn ends otherwise, it is a reply where it came. null for none. */
+  let failure = null;
+  const letGo = (out) => { if (failure) { out.push(failure.ev); failure = null; } };
+  /* Whether message `msg` carries the turn on past a failed call: the main thread's next model call, its next block,
+     or a tool's result. */
+  const goesOn = (msg) => !msg.parent_tool_use_id && (msg.type === 'assistant' || msg.type === 'user'
+    || (msg.type === 'stream_event' && !!msg.event && /^(?:message_start|content_block_start|content_block_delta)$/.test(String(msg.event.type))));
   /* The context size of the conversation's last model call; the result message's usage covers the whole turn and
      does not give it. */
   let lastContext = 0;
@@ -933,9 +970,18 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         prompts.push({ kind: wake ? 'wake' : 'cron', prompt: b.input.prompt, label: (wake && String(b.input.reason || '').replace(/\s+/g, ' ').trim()) || promptLine(b.input.prompt) });
         if (prompts.length > 50) prompts.shift();
       }
-      if (b.type === 'text' && b.text && !streamed.has(key)) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(b.text)), at })); }
-      else if (b.type === 'thinking' && b.thinking && !streamed.has(key)) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'reasoning', delta: String(b.thinking), at })); }
-      else if (b.type === 'tool_use') {
+      if (b.type === 'text' && b.text && !streamed.has(key)) {
+        beginFor(msg, out, at);
+        const ev = wrap(msg, { type: 'text', delta: textOf(msg, key, String(b.text)), at });
+        if (!msg.parent_tool_use_id && failedCall(msg)) { letGo(out); failure = { ev, text: String(b.text) }; } else out.push(ev);
+      } else if (b.type === 'thinking') {
+        /* A block of a signature and no words (Amazon Bedrock's) is a reasoning event without words; one whose words
+           streamed has had them, and gets here how long the model thought when the program says. */
+        const words = typeof b.thinking === 'string' ? b.thinking : '';
+        const took = thoughtOf(msg.thinking_duration_ms, m.content);
+        const delta = words && !streamed.has(key) ? words : '';
+        if (delta || !words || took.durationMs) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'reasoning', delta, at, ...took })); }
+      } else if (b.type === 'tool_use') {
         beginFor(msg, out, at);
         lastText.delete(msg.parent_tool_use_id || '');
         const input = b.input && typeof b.input === 'object' ? b.input : {};
@@ -1093,12 +1139,17 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const total = num(msg.total_cost_usd);
     const cost = state.costSoFar === null || total < state.costSoFar ? total : total - state.costSoFar;
     state.costSoFar = total;
-    out.push({ type: 'usage', ...usageOf(msg.usage || {}), contextUsed: lastContext, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), costUsd: cost, ...(callModel ? { model: callModel } : {}) });
     const aborted = turn.interrupted || /^aborted/.test(String(msg.terminal_reason || ''));
     let reason, error;
     if (aborted) reason = 'aborted';
-    else if (msg.is_error || msg.subtype !== 'success') { reason = 'error'; error = errorOf(msg); }
-    else reason = STOP[msg.stop_reason] || 'endTurn';
+    else if (msg.is_error || msg.subtype !== 'success') {
+      reason = 'error';
+      const said = (Array.isArray(msg.errors) && msg.errors.length) || (typeof msg.result === 'string' && msg.result);
+      error = errorOf(said || !failure ? msg : { ...msg, result: failure.text });
+    } else reason = STOP[msg.stop_reason] || 'endTurn';
+    /* The words of a failed call are the error of a turn that ends in one, and a reply of any other. */
+    if (reason === 'error') failure = null; else letGo(out);
+    out.push({ type: 'usage', ...usageOf(msg.usage || {}), contextUsed: lastContext, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), costUsd: cost, ...(callModel ? { model: callModel } : {}) });
     const ev = { type: 'turnEnd', turnId: turn.id, reason, at };
     if (error) ev.error = error;
     out.push(ev);
@@ -1215,7 +1266,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   return {
     state,
     /* Sets the id of a turn the conversation began with a message, or '' when none runs. */
-    startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; callModel = ''; lastText.clear(); },
+    startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; callModel = ''; lastText.clear(); failure = null; },
+    /* The reply held back for a failed call of the turn that runs (failure), as events: the conversation gives it
+       before it ends a turn the program stopped in, whose result never came. */
+    heldReplies() { const out = []; letGo(out); return out; },
     /* Marks the turn as stopped from here, so that its end is reported as aborted whatever the program says. */
     interrupted() { if (turn) turn.interrupted = true; },
     /* The program runs `model` from its next turn on (a set_model request, a /model message): a turn it begins before
@@ -1242,6 +1296,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         out.push(ev);
         if (summary !== null) return out;
       }
+      if (failure && goesOn(msg)) letGo(out);
       if (msg.type === 'stream_event') {
         onStream(msg, out, at);
         const u = msg.event && msg.event.type === 'message_delta' && !msg.parent_tool_use_id && msg.event.usage;
@@ -1274,6 +1329,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones. */
     processEnded() {
       const out = [];
+      letGo(out);
       if (compacted) { out.push(compacted); compacted = null; }
       take(work.ended(), out);
       for (const [id, sub] of [...subagents]) if (sub.background) { out.push({ type: 'subagent', childId: id, title: sub.title, status: 'stopped', toolId: id }); subagents.delete(id); }
@@ -1308,4 +1364,4 @@ function commandsOf(list) {
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  PLACES, PLACE_HINTS };
+  thoughtOf, failedCall, PLACES, PLACE_HINTS };
