@@ -233,15 +233,14 @@
     return {
       handles: (type) => type === 'codexEnter' || type === 'codexPlace' || type === 'codexResumeOffer' || type === 'codexResumeEnd',
       onMessage(m) {
-        if (!m) return;
-        if (m.type === 'codexEnter') {
+        if (m && m.type === 'codexEnter') {
           behavior = BEHAVIORS.includes(m.behavior) ? m.behavior : '';
           followUp = m.followUp === 'steer' ? 'steer' : 'queue';
           if (deps.repaint) deps.repaint();
         }
-        if (m.type === 'codexResumeOffer') { resumeOffered = m.on === true; if (deps.repaint) deps.repaint(); }
-        if (m.type === 'codexResumeEnd') { resuming = false; paintButton(); }
-        if (m.type === 'codexPlace' && typeof document === 'object' && document && document.body) document.body.dataset.cxPlace = placeOf(m.where);
+        if (m && m.type === 'codexResumeOffer') { resumeOffered = m.on === true; if (deps.repaint) deps.repaint(); }
+        if (m && m.type === 'codexResumeEnd') { resuming = false; paintButton(); }
+        if (m && m.type === 'codexPlace' && typeof document === 'object' && document && document.body) document.body.dataset.cxPlace = placeOf(m.where);
       },
       sendCtrl: (base, text) => sendsWithCtrl(behavior, text, base),
       reverseShift: (base) => reverseWithShift(behavior, base),
