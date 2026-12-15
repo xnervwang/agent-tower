@@ -9,11 +9,11 @@
  * changed at once, with no question, says "Changes reverted" in a toast at the top of the page and turns into Reapply,
  * which can be pressed at once, applies them again and says "Changes reapplied". The button is greyed while the host
  * has not said it can be pressed (rewindCheck: the folder is not in a git repository, a file lies outside it, the
- * changes are too large; asked again once a turn ends while the answer was that a turn runs) and while one press is
- * under way, with a spinner in place of its icon. A refusal is shown as the panel's dialog: its title, the line under
- * it, the files in each group (its heading in the group's colour, each file opening it, its link mark on hover) and
- * Close; any other failure as the panel's red toast "Failed to revert changes", whose time is held while the pointer
- * is on it. Toasts stay TOAST_MS.
+ * changes are too large; the engine answers the same whether or not a turn runs, as Codex's card waits on none) and
+ * while one press is under way, with a spinner in place of its icon. A refusal is shown as the panel's dialog: its
+ * title, the line under it, the files in each group (its heading in the group's colour, each file opening it, its link
+ * mark on hover) and Close; any other failure as the panel's red toast "Failed to revert changes", whose time is held
+ * while the pointer is on it. Toasts stay TOAST_MS.
  *
  * Logic and drawing for chat/media/codex-composer.js, which makes it with its own deps (api, el, icon) and
  * passes the card entries of chat.js's createChanges on; the tests require the logic. Loaded as window.CodexUndo before
@@ -131,12 +131,6 @@
        there. */
     const paintTurn = (turn) => { for (const e of cards) if (e.undoTurn === turn) paint(e); };
     const paintAll = () => { for (const e of cards) paint(e); };
-    /* A turn has ended: the cards the host said could not be undone while a turn ran are asked about again. */
-    function afterTurn() {
-      let any = false;
-      for (const s of states.values()) if (s.check && !s.check.ok && s.check.why === 'running') { s.check = null; s.asked = ''; any = true; }
-      if (any) paintAll();
-    }
 
     let dialog = null;
     function closeDialog() { if (dialog) dialog.remove(); dialog = null; }
@@ -223,19 +217,9 @@
         if (entry.undoTurn && isEnded) ended.add(entry.undoTurn);
         paint(entry);
       },
-      ended(turn) {
-        if (typeof turn !== 'string' || !turn) return;
-        const fresh = !ended.has(turn);
-        ended.add(turn);
-        paintTurn(turn);
-        if (fresh) afterTurn();
-      },
+      ended(turn) { if (typeof turn === 'string' && turn) { ended.add(turn); paintTurn(turn); } },
       /* The turns that have ended, as chat.js keeps them: the cards of those it had not heard of are painted. */
-      turns(all) {
-        let fresh = false;
-        for (const t of all || []) if (typeof t === 'string' && t && !ended.has(t)) { ended.add(t); paintTurn(t); fresh = true; }
-        if (fresh) afterTurn();
-      },
+      turns(all) { for (const t of all || []) if (typeof t === 'string' && t && !ended.has(t)) { ended.add(t); paintTurn(t); } },
       onMessage(m) {
         if (!m) return false;
         if (m.type === 'codexUndoOn') { on = m.on === true; paintAll(); return true; }

@@ -320,23 +320,15 @@ test('the refusal\'s groups are told apart as on Codex\'s dialog: each its kind,
   assert.match(css, /\.cx-undo-path:hover \.codicon-link-external,\n\.cx-undo-path:focus-visible \.codicon-link-external \{\n\s+display: inline-block;/);
 });
 
-test('a card whose turn could not be undone while another ran is asked about again once a turn ends', () => {
+test('a turn\'s end asks the cards nothing again: the engine answers a card\'s check the same whether or not a turn runs', () => {
   const { u, entry, sent } = pageWith();
   u.onMessage({ type: 'codexUndoOn', on: true });
   u.fill(entry, { turn: 't1' }, true);
-  u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'undo', ok: false, why: 'running' });
-  assert.equal(entry.undoBtn.disabled, true);
+  assert.deepEqual(sent, [{ type: 'codexUndoCheck', turnId: 't1', action: 'undo' }], 'asked once');
+  u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'undo', ok: false, why: 'notGitRepo' });
   sent.length = 0;
   u.ended('t2');
-  assert.deepEqual(sent, [{ type: 'codexUndoCheck', turnId: 't1', action: 'undo' }], 'asked again as the turn running ends');
-  u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'undo', ok: true, why: '' });
-  assert.equal(entry.undoBtn.disabled, false);
-  u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'undo', ok: false, why: 'running' });
-  sent.length = 0;
   u.turns(new Set(['t1', 't2', 't3']));
-  assert.deepEqual(sent, [{ type: 'codexUndoCheck', turnId: 't1', action: 'undo' }], 'and when the page hears of turns that ended');
-  sent.length = 0;
-  u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'undo', ok: false, why: 'notGitRepo' });
-  u.ended('t4');
-  assert.deepEqual(sent, [], 'not one greyed for another reason');
+  assert.deepEqual(sent, [], 'not asked again as other turns end');
+  assert.equal(entry.undoBtn.disabled, true);
 });

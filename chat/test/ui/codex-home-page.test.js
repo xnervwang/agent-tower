@@ -348,3 +348,27 @@ test('the Share feedback dialog\'s sent box copies its ID and opens its links th
   assert.match(own, /copy: \(text\) => api\.postMessage\(\{ type: 'homeCopy', text: String\(text\) \}\),\n\s+open: \(url\) => api\.postMessage\(\{ type: 'homeSignIn', how: 'open', url: String\(url\) \}\),/);
   assert.doesNotMatch(own, /m\.said/, 'the host says nothing of its own once it is sent');
 });
+
+test('the information and chime buttons give up the row once a pill leaves less than ROW_KEEP between the groups, as Codex\'s composer', () => {
+  const p = homePage();
+  let width = 520;
+  const tools = p.$('homeTools');
+  const info = p.$('homeInfo');
+  /* The gap the row has: the page's width less the other buttons, and less the two while they are in it; the slots no
+     room of their own. */
+  p.doc.sizer = (el) => {
+    if (el.classList.contains('home-tools-gap')) return { width: width - 300 - (info.parentElement === tools ? 61 : 0), height: 1 };
+    if (el.classList.contains('home-fit-slot')) return { width: 1, height: 28 };
+    if (el.id === 'homeInfo' || el.id === 'homeSound') return { width: 28, height: 28 };
+    return null;
+  };
+  p.codex();
+  const where = () => info.parentElement.id;
+  assert.equal(where(), 'homeTools');
+  width = 300 + 61 + HOME.ROW_KEEP - 2;
+  p.win.fire('resize');
+  assert.equal(where(), 'homeToolsLine', 'ROW_KEEP - 2 of real room, which room() counts with TOOLS_GAP over it, is not enough');
+  width = 520;
+  p.win.fire('resize');
+  assert.equal(where(), 'homeTools', 'and back with room');
+});

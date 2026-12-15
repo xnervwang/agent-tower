@@ -107,7 +107,7 @@ test('the two buttons stay in the toolbar\'s row only while it has room for them
   assert.match(html, /#home\.codex\.home-two-lines #start \{ bottom: 35px; \}/, 'the send button staying on the row');
   assert.deepEqual([HOME.ROW_KEEP, HOME.ROW_AGAIN], [8, 16], 'the room Codex\'s composer keeps for them, and the more it wants to bring them back');
   const own = read('media', 'codex-home.js');
-  assert.match(own, /if \(toolsAt === 'row'\) \{\n\s+intoRow\(\);\n\s+const left = room\(\);\n\s+if \(left >= ROW_KEEP\) return;/, 'in the row while ROW_KEEP is left before the model');
+  assert.match(own, /if \(toolsAt === 'row'\) \{\n\s+intoRow\(\);\n\s+const left = room\(\);\n(\s+\/\*[^]*?\*\/\n)?\s+if \(left >= ROW_KEEP \+ TOOLS_GAP\) return;/, 'in the row while ROW_KEEP is left before the model');
   assert.match(own, /if \(free < 0 \|\| \(toolsNeed >= 0 && free < toolsNeed \+ ROW_KEEP \+ ROW_AGAIN\)\) return;/, 'back only with the room they took and ROW_AGAIN more, and not while the model shows only its icon');
   assert.match(own, /if \(w < 1\) return -1;/, 'no room once the model or IDE context shows only its icon');
   assert.match(own, /chips\.hidden = !list\.length;\n\s+placeTools\(\);/, 'placed again each time the toolbar is drawn');

@@ -456,14 +456,14 @@
 }
 .cx-fa-cap-title {
   color: var(--vscode-foreground);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 1.42857;
   font-weight: 600;
 }
 .cx-fa-cap-desc {
   color: var(--vscode-descriptionForeground);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 11px;
+  line-height: 1.33333;
 }
 .cx-fa-learn {
   margin: 0;
@@ -479,6 +479,7 @@
 }
 .cx-fa-foot {
   gap: 8px;
+  margin-top: 0;
 }
 .cx-fa-cancel,
 .cx-fa-confirm {
@@ -488,11 +489,12 @@
   box-sizing: border-box;
   height: 36px;
   margin: 0;
-  padding: 0 16px;
+  padding: 0 20px;
   border: 0;
   border-radius: 9999px;
   font: inherit;
   font-size: 14px;
+  line-height: 18px;
   cursor: pointer;
 }
 .cx-fa-cancel {
@@ -504,6 +506,10 @@
 }
 .cx-fa-confirm {
   background: color-mix(in srgb, var(--vscode-errorForeground) 16%, transparent);
+  color: color-mix(in srgb, var(--vscode-errorForeground) 25%, white);
+}
+body.vscode-light .cx-fa-confirm,
+body.vscode-high-contrast-light .cx-fa-confirm {
   color: var(--vscode-errorForeground);
 }
 .cx-fa-confirm:hover {

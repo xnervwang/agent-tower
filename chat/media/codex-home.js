@@ -425,7 +425,9 @@
       if (toolsAt === 'row') {
         intoRow();
         const left = room();
-        if (left >= ROW_KEEP) return;
+        /* Staying wants ROW_KEEP of the room the row really has, which room() counts TOOLS_GAP over while they are in
+           it: as Codex's composer gives up the row once a pill (Plan, Goal) leaves less than that. */
+        if (left >= ROW_KEEP + TOOLS_GAP) return;
         intoLine();
         toolsAt = 'line';
         const out = room();
