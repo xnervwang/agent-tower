@@ -21,6 +21,11 @@
  *     file (type 'create') no file. The transcript leaves the text out of a large file; the live message has it.
  * The earliest record of a file decides; one whose text is not known leaves the file's state 'unknown'.
  *
+ * A transcript is read on from where the count before stopped, CHUNK bytes at a time and without blocking, so that a
+ * transcript of any size costs a piece and its longest record, not its size: only the lines that hold a call's
+ * result or a checkpoint record are parsed, and the part of a last line not yet written whole waits for the next count.
+ * A count and a file's sides asked for at once read each transcript once between them.
+ *
  * count() compares each file with what it was: 'created', 'modified', 'deleted' or 'unchanged', with the lines added
  * and removed (line-diff.js). A file larger than MAX_BYTES, or one that is not text, is 'tooLarge' or 'binary'. The
  * summary lists the files that are not unchanged, sorted by path:
@@ -37,6 +42,10 @@ const PATH_KEYS = Object.freeze(['filePath', 'file_path', 'notebook_path', 'note
 const BEFORE_KEYS = Object.freeze(['originalFile', 'original_file', 'originalFileContents']);
 /* How long a burst of changes waits before the files are compared. */
 const SETTLE_MS = 300;
+/* How much of a transcript is read at a time. */
+const CHUNK = 4 << 20;
+/* What a line holds when it is parsed: a call's result, or a checkpoint record. */
+const WANTED = Object.freeze(['"toolUseResult"', '"file-history-']);
 
 /* The path and the text before of a call's result `r` (the program's account of an Edit, Write, MultiEdit or
    NotebookEdit): { path, before } with `before` a string, null for a new file, or undefined when it does not say;
@@ -87,8 +96,11 @@ function createSessionChanges(opts) {
   /* What each file was before, by path: { kind: 'text', text } | { kind: 'none' } | { kind: 'backup', file } |
      { kind: 'unknown' }, with `at` the time of its record and `version` for a checkpoint. */
   const known = new Map();
-  /* How far each transcript was read, by file, and the part of a last line not yet written whole. */
+  /* How far each transcript was read, by file: { at, rest }, `at` the bytes taken and `rest` the pieces of a last line
+     not yet written whole. */
   const read = new Map();
+  /* The read of each transcript going on, by file, which another read of it waits for. */
+  const reading = new Map();
   let last = null;
   /* The summary of no files is not heard: a conversation that changed nothing has nothing to say. */
   let lastKey = JSON.stringify([[], 0, 0]);
@@ -139,37 +151,53 @@ function createSessionChanges(opts) {
       }
     }
   };
-  /* Reads what was added to `file` since it was last read. */
-  const readOn = (file) => {
-    let st;
-    try { st = fs.statSync(file); } catch (_) { return; }
-    const r = read.get(file) || { at: 0, rest: '' };
-    if (st.size < r.at) { r.at = 0; r.rest = ''; }
-    if (st.size === r.at) return;
-    let fd;
-    try {
-      fd = fs.openSync(file, 'r');
-      const buf = Buffer.alloc(st.size - r.at);
-      const n = fs.readSync(fd, buf, 0, buf.length, r.at);
-      const text = r.rest + buf.toString('utf8', 0, n);
-      const lines = text.split('\n');
-      r.rest = lines.pop();
-      r.at += n;
-      for (const l of lines) {
-        if (!l.includes('"toolUseResult"') && !l.includes('"file-history-')) continue;
-        try { take(JSON.parse(l)); } catch (_) { /* not a record */ }
-      }
-    } catch (_) { /* read again next time */ } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
-    read.set(file, r);
+  /* A whole line of a transcript, a Buffer: the record it holds, when it may tell of a change. */
+  const takeLine = (line) => {
+    if (!WANTED.some((w) => line.indexOf(w) >= 0)) return;
+    try { take(JSON.parse(line.toString('utf8'))); } catch (_) { /* not a record */ }
   };
-  const readTranscripts = () => {
+  /* Reads what was added to `file` since it was last read, CHUNK bytes at a time; a read that fails leaves the rest
+     to the next count. */
+  const readFrom = async (file) => {
+    let size;
+    try { size = (await fs.promises.stat(file)).size; } catch (_) { return; }
+    const r = read.get(file) || { at: 0, rest: [] };
+    read.set(file, r);
+    if (size < r.at) { r.at = 0; r.rest = []; }
+    if (size === r.at) return;
+    let fh;
+    try {
+      fh = await fs.promises.open(file, 'r');
+      const buf = Buffer.allocUnsafe(Math.min(CHUNK, size - r.at));
+      while (r.at < size) {
+        const { bytesRead } = await fh.read(buf, 0, Math.min(buf.length, size - r.at), r.at);
+        if (!bytesRead) break;
+        const data = buf.subarray(0, bytesRead);
+        let from = 0, nl;
+        while ((nl = data.indexOf(0x0a, from)) >= 0) {
+          const part = data.subarray(from, nl);
+          if (r.rest.length) { takeLine(Buffer.concat([...r.rest, part])); r.rest = []; } else if (part.length) takeLine(part);
+          from = nl + 1;
+        }
+        /* The buffer is read into again: the start of a line it ends with is kept as a copy. */
+        if (from < bytesRead) r.rest.push(Buffer.from(data.subarray(from)));
+        r.at += bytesRead;
+      }
+    } catch (_) { /* read on from here next time */ } finally { if (fh) await fh.close().catch(() => {}); }
+  };
+  const readOn = (file) => {
+    const next = (reading.get(file) || Promise.resolve()).then(() => readFrom(file));
+    reading.set(file, next);
+    return next.finally(() => { if (reading.get(file) === next) reading.delete(file); });
+  };
+  const readTranscripts = async () => {
     const file = transcript();
     if (!file) return;
-    readOn(file);
+    await readOn(file);
     const subs = path.join(file.replace(/\.jsonl$/, ''), 'subagents');
     let names = [];
     try { names = fs.readdirSync(subs).filter((n) => n.endsWith('.jsonl')); } catch (_) { names = []; }
-    for (const n of names) readOn(path.join(subs, n));
+    for (const n of names) await readOn(path.join(subs, n));
   };
   /* The checkpoints of files no snapshot record names, found by their names. */
   const findBackups = () => {
@@ -226,8 +254,8 @@ function createSessionChanges(opts) {
 
   const count = () => {
     if (running) return running;
-    running = Promise.resolve().then(() => {
-      readTranscripts();
+    running = Promise.resolve().then(async () => {
+      await readTranscripts();
       findBackups();
       const files = [];
       for (const [file, b] of known) { const row = compareOne(file, b); if (row.state !== 'unchanged') files.push(row); }
@@ -264,7 +292,7 @@ function createSessionChanges(opts) {
     /* A file's two sides for a diff: { path, state, before, now }, `before` null for a file that did not exist or
        whose text is not known, `now` null for one that is gone; null for a file the conversation did not change. */
     async text(file) {
-      readTranscripts();
+      await readTranscripts();
       findBackups();
       const b = known.get(String(file || ''));
       if (!b) return null;
