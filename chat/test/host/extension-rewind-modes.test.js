@@ -176,5 +176,22 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
     'the engine\'s line on the file it left alone is a warning');
   await until(() => /skipped/.test(codeLines().pop() || ''));
   assert.match(codeLines().pop(), /^Code rewind completed, but 1 file was skipped/, 'and the line this conversation gets');
+
+  /* A file whose backup failed: said before the counts, neither listed nor put back. */
+  await say('Say: sixth');
+  const kept = path.join(work, 'kept.txt');
+  const db6 = readDb();
+  const sixth = db6.sessions[id].events.filter((e) => e.type === 'userMessage' && e.text === 'Say: sixth').pop().messageId;
+  db6.sessions[id].writes = [{ msg: sixth, file, before: 'old\n' }, { msg: sixth, file: kept, before: null, backupFailed: true }];
+  fs.writeFileSync(DB, JSON.stringify(db6));
+  fs.writeFileSync(file, 'new\n');
+  fs.writeFileSync(kept, 'kept\n');
+  control.state.answers = [['Rewind code', 'Rewind']];
+  const lines6 = codeLines().length;
+  panel.fromPage({ type: 'rewind', itemId: chatItems().find((u) => u.text === 'Say: sixth').id, mode: 'code' });
+  await until(() => codeLines().length > lines6);
+  assert.match(said().options.detail, /^1 file won’t be restored or deleted, because a backup failed\.\n1 line will be removed and 1 line will be added across 1 file:\n {2}rewound\/a\.txt\n/,
+    "the file whose backup failed is said first, in the Claude Code panel's words, and not listed");
+  assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), fs.readFileSync(kept, 'utf8')], ['old\n', 'kept\n'], 'the other file is back and that one left as it is');
   extension.deactivate();
 });

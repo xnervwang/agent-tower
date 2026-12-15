@@ -100,17 +100,24 @@ function shownPath(file, cwd) {
 }
 const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 
+/* The Claude Code panel's line on the files a rewind neither restores nor deletes because their backup failed (the
+   staging's `skippedForFailedBackup`), as a list of one line or none. */
+function backupLines(staged) {
+  const n = staged ? Math.floor(Number(staged.skippedForFailedBackup)) || 0 : 0;
+  return n > 0 ? [`${n} ${n === 1 ? 'file' : 'files'} won\u2019t be restored or deleted, because a backup failed.`] : [];
+}
+
 /* The lines a staging that puts files back is described with, as Claude Code's panel writes them under its choices:
    the staging's own totals when it gives them (the lines of the files it changes), else the files' lines added up. A
-   file it lists but leaves as it is says why after its path. */
+   file it lists but leaves as it is says why after its path. The files whose backup failed are said first. */
 function fileLines(staged, cwd) {
   const files = staged && Array.isArray(staged.files) ? staged.files : [];
-  if (!files.length) return ['No edits can be undone from here.', 'Changes by commands and agents aren\u2019t undone.'];
+  if (!files.length) return [...backupLines(staged), 'No edits can be undone from here.', 'Changes by commands and agents aren\u2019t undone.'];
   const total = (key, per) => (Number.isFinite(staged[key]) ? staged[key]
     : files.reduce((n, f) => n + (UNCHANGED.has(f.status) ? 0 : Number(f[per]) || 0), 0));
   const removed = total('deletions', 'deletions');
   const added = total('insertions', 'additions');
-  const lines = [`${plural(removed, 'line')} will be removed and ${plural(added, 'line')} will be added across ${plural(files.length, 'file')}:`];
+  const lines = [...backupLines(staged), `${plural(removed, 'line')} will be removed and ${plural(added, 'line')} will be added across ${plural(files.length, 'file')}:`];
   for (const f of files.slice(0, 20)) lines.push(`  ${shownPath(f.file, cwd)}${UNCHANGED.has(f.status) ? ` (${STATUS[f.status]})` : ''}`);
   if (files.length > 20) lines.push(`  and ${files.length - 20} more`);
   lines.push(`${files.length === 1 ? 'This file is' : 'These files are'} replaced or deleted, losing any later edits. Command and agent edits elsewhere stay.`);
@@ -143,6 +150,7 @@ function choiceConfirmation({ modes, staged = null, error = '', cwd = '', subjec
   const why = error || (staged && typeof staged.error === 'string' ? staged.error : '');
   if (why) lines.push('', why);
   if (codeOk) lines.push('', ...fileLines(staged, cwd));
+  else if (backupLines(staged).length) lines.push('', ...backupLines(staged));
   return { message: 'Rewind', detail: lines.join('\n'), buttons: choices.map((c) => ({ mode: c.mode, label: c.label, description: c.description })) };
 }
 
@@ -165,7 +173,7 @@ function codeConfirmation(staged, { fork = false, cwd = '', subject = '' } = {})
   if (subject) lines.push(subject.length > 200 ? `${subject.slice(0, 199)}\u2026` : subject, '');
   if (fork) lines.push('A new forked session will be created after rewinding.', '');
   /* Where the program says why it cannot, its words alone, as the Claude Code panel has them. */
-  if (staged && typeof staged.error === 'string' && staged.error) lines.push(staged.error);
+  if (staged && typeof staged.error === 'string' && staged.error) lines.push(staged.error, ...backupLines(staged));
   else lines.push(...fileLines(staged, cwd));
   const can = !!staged && staged.tracked !== false && (fork || putsBack(staged));
   return { message: fork ? 'Fork and rewind' : 'Rewind code', detail: lines.join('\n'), button: can ? (fork ? 'Fork and rewind' : 'Rewind') : '' };
@@ -192,11 +200,11 @@ function choicePage({ modes, staged = null, error = '', cwd = '', first = false,
   const forks = !!(staged && staged.forks);
   if (ask.buttons.length === 1 && ask.buttons[0].mode === 'conversation' && forks) {
     const goesOn = first ? 'a new session.' : held ? 'a fork of this session.' : `this session. ${FORKED}`;
-    return { title: 'Rewind', detail: `${ONLY_CONVERSATION} ${goesOn}`, note, choices: [], buttons: [{ label: 'Rewind' }], only: 'conversation' };
+    return { title: 'Rewind', detail: [`${ONLY_CONVERSATION} ${goesOn}`, ...backupLines(staged)].join('\n'), note, choices: [], buttons: [{ label: 'Rewind' }], only: 'conversation' };
   }
   const picked = (ask.buttons.find((b) => b.mode === 'both') || ask.buttons.find((b) => b.mode === 'conversation') || ask.buttons[0] || {}).mode;
   const choices = ask.buttons.map((b) => ({ label: b.label, description: b.description, code: touchesCode(b.mode), picked: b.mode === picked }));
-  return { title: 'Rewind', detail: putsBack(staged) ? fileLines(staged, cwd).join('\n') : '', note, choices, buttons: [{ label: 'Rewind' }] };
+  return { title: 'Rewind', detail: (putsBack(staged) ? fileLines(staged, cwd) : backupLines(staged)).join('\n'), note, choices, buttons: [{ label: 'Rewind' }] };
 }
 /* codePage: Rewind code to here (`fork` false) or Fork session and rewind code (`fork` true). Where the program cannot
    put the files back, only its words, in a red box, and the button greyed out. */
@@ -204,7 +212,7 @@ function codePage(staged, { fork = false, cwd = '' } = {}) {
   const label = fork ? 'Fork and rewind' : 'Rewind';
   const title = fork ? 'Fork and rewind' : 'Rewind code';
   const said = staged && typeof staged.error === 'string' ? staged.error : '';
-  if (said) return { title, detail: fork ? 'A new forked session will be created after rewinding.' : '', note: { kind: 'error', text: said }, choices: [], buttons: [{ label, disabled: true }] };
+  if (said) return { title, detail: [...(fork ? ['A new forked session will be created after rewinding.'] : []), ...backupLines(staged)].join('\n'), note: { kind: 'error', text: said }, choices: [], buttons: [{ label, disabled: true }] };
   const can = !!staged && staged.tracked !== false && (fork || putsBack(staged));
   const lines = [...(fork ? ['A new forked session will be created after rewinding.', ''] : []), ...fileLines(staged, cwd)];
   return { title, detail: lines.join('\n'), note: null, choices: [], buttons: [{ label, ...(can ? {} : { disabled: true }) }] };
@@ -213,4 +221,4 @@ function codePage(staged, { fork = false, cwd = '' } = {}) {
 /* What Claude Code's panel shows while it works out which files a rewind puts back. */
 const CHECKING = 'Checking code changes\u2026';
 
-module.exports = { messageOf, confirmation, choicesOf, choiceConfirmation, withoutChoices, codeConfirmation, choicePage, codePage, fileLines, shownPath, touchesCode, putsBack, CHOICES, CHECKING, STATUS };
+module.exports = { messageOf, confirmation, choicesOf, choiceConfirmation, withoutChoices, codeConfirmation, choicePage, codePage, fileLines, backupLines, shownPath, touchesCode, putsBack, CHOICES, CHECKING, STATUS };
