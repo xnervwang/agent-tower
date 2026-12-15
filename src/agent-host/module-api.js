@@ -128,7 +128,9 @@ function createModuleApi(inner) {
     if (!conv || conv.status !== 'waiting') return null;
     if (conv.waitingKind !== 'permission' && WAIT_KINDS.includes(conv.waitingKind)) return { kind: conv.waitingKind };
     const tool = String(conv.waitingTool || '').slice(0, 80);
-    return tool ? { kind: 'permission', tool } : { kind: 'permission' };
+    /* What the call is about, as the engine says it (its callSubject): the command, file or address. */
+    const input = typeof conv.waitingInput === 'string' ? conv.waitingInput.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+    return Object.assign({ kind: 'permission' }, tool ? { tool } : {}, input ? { input } : {});
   }
 
   function sessions() {

@@ -139,9 +139,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
 
   /* ── A wait notice ── */
-  const text = table.noticeText([{ id: CL, what: 'waiting' }], { [CL]: 'Charlie' }, { [CL]: { state: 'waiting for the user', doing: [], asks: [], waitingOn: 'approval to run Bash', held: [] } });
-  eq(/Waiting on approval to run Bash in its chat tab; only the user can answer it there, and a message from you does not reach it meanwhile/.test(text), true,
-    'a wait notice says only the user can answer it and that a message does not reach it meanwhile');
+  const other = 'the user to approve Bash in its window; only the user can answer it there, and a message from you does not reach it meanwhile';
+  const text = table.noticeText([{ id: CL, what: 'waiting' }], { [CL]: 'Charlie' }, { [CL]: { state: 'waiting for the user', doing: [], asks: [], waitingOn: other, held: [] } });
+  eq(text.includes(`  Waiting on ${other}`), true,
+    'a wait notice gives what the conversation waits on as worked out for its agent: for another agent\'s, that only the user can answer it there and that a message does not reach it meanwhile');
 
   /* ── The Answer view's courier records what it hands over ── */
   {

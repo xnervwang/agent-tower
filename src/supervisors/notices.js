@@ -64,6 +64,8 @@ const MAX_ROWS = 5;
 const MAX_ASK = 300;
 const REPLY_LINES = 3;
 const MAX_SAID = 200;
+/* How much of the command, file or question a waiting conversation names a notice quotes, as Claude Code Plus quotes it. */
+const MAX_WAIT_WORDS = 200;
 const BUSY = new Set(['working', 'background']);
 const STATE_WORDS = { working: 'working', background: 'its turn ended; background work runs', waiting: 'waiting for the user', stopped: 'idle' };
 
@@ -123,6 +125,25 @@ function typedOf(file, since, after) {
   const text = last && typeof last.text === 'string' ? last.text : '';
   if (!text.trim() || supervisorLine.senderOf(text) || !(Number(last.at) > after)) return null;
   return { text, at: Number(last.at) };
+}
+
+const oneLine = (v, n = MAX_WAIT_WORDS) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+/* What a notice says conversation `key` waits on, in Claude Code Plus's words (its steward-watch.js waitingOn and
+   steward-view.js otherWait): for a Claude Code conversation the call it asks to approve with its command, file or
+   address, the question it asked or its plan; for another agent's, what the user answers in its window, where a message
+   does not reach it meanwhile. '' when it says nothing. */
+function waitingWords(key, w) {
+  if (!w || !w.kind || w.kind === 'heldMessage') return '';
+  if (keys.isClaude(key)) {
+    if (w.kind === 'permission') return `the user's answer to a permission prompt for ${w.tool || 'a tool'}${w.input ? `: ${oneLine(w.input)}` : ''}`;
+    if (w.kind === 'question') return `an answer to a question it asked the user${w.text ? `: ${oneLine(w.text)}` : ''}`;
+    if (w.kind === 'plan') return 'the user\'s approval of its plan';
+    if (w.kind === 'choice') return 'the user\'s answer to a dialog';
+    return '';
+  }
+  const what = w.kind === 'permission' ? `the user to approve ${w.tool || 'a tool'} in its window`
+    : w.kind === 'question' ? 'the user\'s answer to a question in its window' : 'the user in its window';
+  return `${what}; only the user can answer it there, and a message from you does not reach it meanwhile`;
 }
 
 function create(deps) {
@@ -274,9 +295,7 @@ function create(deps) {
         });
         let waitingOn = '';
         if (after.get(c.id) === 'waiting') {
-          const w = conv.waitingFor || {};
-          waitingOn = w.kind === 'permission' ? (w.tool ? `approval to run ${w.tool}` : 'an approval') : w.kind === 'question' ? 'an answer to its question'
-            : w.kind === 'plan' ? 'a review of its plan' : w.kind ? 'the user\'s choice' : '';
+          waitingOn = waitingWords(c.id, conv.waitingFor || {});
           if (waitingOn) {
             const h = holder('wait\n' + waitingOn);
             if (h) { held.push({ text: 'it waits on ' + waitingOn, steward: h, title: (t[h] && t[h].title) || '' }); waitingOn = ''; } else giving.push([c.id, 'wait\n' + waitingOn]);
@@ -311,4 +330,4 @@ function create(deps) {
 
 const STATE = new Set(['done', 'typed', 'waiting', 'unwoken']);
 
-module.exports = { create, planOf, replyOf, typedOf, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
+module.exports = { create, planOf, replyOf, typedOf, waitingWords, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
