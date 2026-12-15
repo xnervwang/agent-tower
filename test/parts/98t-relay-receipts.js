@@ -33,7 +33,7 @@ module.exports = async ({ eq, root, wait }) => {
   const hand = (c, text = 'From the lead: go on.', o = {}) => receive(c, () => c.send(text), { engine: c.engine, text, ...T, ...o });
   const msg = (text = 'From the lead: go on.', extra = {}) => ({ type: 'userMessage', text, at: 1, ...extra });
 
-  /* ── Claude Code ── */
+  /* ── Claude Code, whose engine does not say when its program takes a message (no takenSignal) ── */
   {
     const c = scripted('claude', { status: 'working' });
     const r = hand(c);
@@ -115,6 +115,64 @@ module.exports = async ({ eq, root, wait }) => {
     const r = hand(c);
     c.fire({ type: 'queue', messageIds: ['q1', 'q2'] });
     eq(await r.result, { taken: true, how: 'queued' }, 'a queue its program keeps that lists the message (read through queued()) says it was taken');
+  }
+
+  /* ── Claude Code, whose engine says when its program takes a message that begins a turn (takenSignal) ── */
+  {
+    const pass = () => new Promise((resolve) => setImmediate(resolve));
+    const signalling = () => { const c = scripted('claude'); c.takenSignal = true; return c; };
+    {
+      const c = signalling();
+      const r = hand(c);
+      c.fire(msg('From the lead: go on.', { messageId: 'm1', at: 5 }));
+      await pass();
+      const before = r.decided;
+      c.fire(msg('From the lead: go on.', { messageId: 'm1', at: 5 }));
+      eq([before, await r.result], [null, { taken: true, how: 'taken' }],
+        'a message that begins a turn is not taken as it is written, but when the engine gives its userMessage again, as the program takes it');
+    }
+    {
+      const c = signalling();
+      const r = hand(c);
+      c.fire(msg('From the lead: go on.', { messageId: 'm1' }));
+      await pass();
+      c.end({ type: 'turnEnd', turnId: 't1', reason: 'error', at: 2, error: { kind: 'exited', message: 'Claude Code exited with code 1.' } });
+      eq(await r.result, { taken: false, reason: 'the conversation could not start on it: Claude Code exited with code 1.' },
+        'one whose turn ends in an error before that (two processes in a row exited without taking it) is not taken, and the error is the reason');
+    }
+    {
+      const c = signalling();
+      const r = hand(c);
+      c.fire(msg('From the lead: go on.', { messageId: 'm1' }));
+      await pass();
+      c.end({ type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 2 });
+      eq(await r.result, { taken: false, reason: 'the conversation was stopped before it started on the message' }, 'as is one whose turn was stopped before that');
+    }
+    {
+      const c = signalling();
+      const r = hand(c);
+      c.fire(msg('From the lead: go on.', { messageId: 'm1' }));
+      await pass();
+      c.end(null);
+      eq(await r.result, { taken: true, how: 'left' },
+        'one whose send() ends with nothing before that, as when the host hands over and leaves the program to run it, is taken');
+    }
+    {
+      const c = signalling();
+      const r = hand(c);
+      c.fire(msg('From the lead: go on.', { messageId: 'm1' }));
+      r.cancel('the window closed', { unsure: true });
+      c.end(null);
+      eq(await r.result, { taken: false, unsure: true, reason: 'the window closed' },
+        'and a window that let go of a view of it before that does not know, its send() ending with nothing or not');
+    }
+    {
+      const c = signalling();
+      c.status = 'working';
+      const r = hand(c);
+      c.fire(msg('From the lead: go on.', { messageId: 'm2', held: true }));
+      eq(await r.result, { taken: true, how: 'held' }, 'one written during a turn is taken as it is written, held, as before');
+    }
   }
 
   /* ── Codex ── */
