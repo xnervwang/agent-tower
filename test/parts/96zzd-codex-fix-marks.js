@@ -61,7 +61,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     mark(old, clock - 25 * 3600e3, 't', 'Bash');
     const listed = [auto, running, next, other, packed].map((x, i) => ({ id: x, path: [autoRollout, runningRollout, nextRollout, otherRollout, packedRollout][i] }));
     const channel = { name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, CODEX_HOME: codexHome, FAKE_CODEX_MARKS: JSON.stringify(listed) } };
-    const e = createEngine({ channels: () => [channel], env: process.env, waitingPollMs: 0, now: () => clock });
+    const e = createEngine({ listReuseMs: 0,  channels: () => [channel], env: process.env, waitingPollMs: 0, now: () => clock });
     const waitingOf = async () => {
       const rows = await e.listSessions({ folders: ['/marks-project'] });
       const of = (x) => { const r = rows.find((row) => row.id === x); return r ? (r.status === 'waiting' ? r.waitingFor : null) : 'not listed'; };

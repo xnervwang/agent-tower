@@ -33,7 +33,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); }
   };
   const watch = (conv) => { const evs = []; conv.on((ev) => evs.push(ev)); return evs; };
-  const engineWith = (opts = {}) => createEngine({ storageDir: opts.storageDir, codexSettings: opts.settings ? () => opts.settings : undefined, pendingCheckMs: 50,
+  const engineWith = (opts = {}) => createEngine({ listReuseMs: 0,  storageDir: opts.storageDir, codexSettings: opts.settings ? () => opts.settings : undefined, pendingCheckMs: 50,
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_MODES_STATE: state, FAKE_PAGEHELP_FILE: file } }],
     env: process.env });
   const ASKS = { questions: [{ id: 'q0', title: 'Which database?', options: ['Postgres', 'SQLite'] }, { id: 'q1', title: 'Name the table.', options: [] }] };

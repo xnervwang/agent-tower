@@ -49,7 +49,7 @@ module.exports = async ({ eq, tmp, root }) => {
   save();
   const fileOf = (id) => path.join(plans, `${id}.reply.json`);
   const read = (id) => { try { return JSON.parse(fs.readFileSync(fileOf(id), 'utf8')); } catch (_) { return null; } };
-  const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+  const engine = createEngine({ listReuseMs: 0,  channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
     env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_REPLY_THREADS: threadsFile, CODEX_HOME: codexHome } }], env: process.env });
   try {
     const open = await engine.session(OPEN, { cwd: proj });

@@ -170,15 +170,17 @@ function folderProjects(folder, { env = process.env, platform = process.platform
   let entries;
   try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch (_) { return []; }
   const out = [];
+  /* The folders taken so far, by name: a home's .claude folder holds thousands of projects below it. */
+  const taken = new Set();
   for (const form of aliasesOf(folder, realpath)) {
     const name = fold(projectName(form), platform);
     if (!name || /^-+$/.test(name)) continue;
     const head = name.slice(0, NAME_MAX);
     for (const e of entries) {
-      if (!e.isDirectory() && !e.isSymbolicLink()) continue;
+      if (taken.has(e.name) || (!e.isDirectory() && !e.isSymbolicLink())) continue;
       const n = fold(e.name, platform);
       const match = name.length <= NAME_MAX ? n === name || n.startsWith(name + '-') : n.startsWith(head + '-');
-      if (match && !out.some((x) => x.dir === path.join(root, e.name))) out.push({ dir: path.join(root, e.name), folder: form });
+      if (match) { taken.add(e.name); out.push({ dir: path.join(root, e.name), folder: form }); }
     }
   }
   return out;

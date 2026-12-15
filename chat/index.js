@@ -86,6 +86,11 @@ const { logoFiles, tabIcons } = require('./src/host/logo');
 const marks = require('./src/shared/title-marks');
 const envelope = require('./src/shared/envelope');
 const ap = require('./src/host/agenttower-source');
+const officialTabs = require('./src/host/official-tabs');
+/* How long after the start the offer to move Claude Code's and Codex's open tabs waits, so that the window's tabs and
+   Agent Tower's conversation list are in; and how many half seconds opening one waits for the list to know it. */
+const OFFICIAL_TABS_MS = 4000;
+const OFFICIAL_TABS_KNOWN_TRIES = 40;
 const ownId = require('./src/host/source-id');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
@@ -1767,7 +1772,7 @@ function start(context, log, gate, channel, core) {
      with `where` 'sidebar', in the sidebar. A tab or sidebar there that shows only why the conversation did not open
      tries to open it again. Returns false when another window has it open and does not let go. A new tab goes where
      placeChat() puts it, `fromList` for a conversation picked in a list. */
-  async function openSession(id, where = 'tab', { fromList = false } = {}) {
+  async function openSession(id, where = 'tab', { fromList = false, viewColumn = 0 } = {}) {
     const panel = manager.panelOf(id);
     if (panel) { panel.reveal(panel.viewColumn); return true; }
     if (locks.holder(id) && !(await takeOver(id))) return false;
@@ -1793,7 +1798,8 @@ function start(context, log, gate, channel, core) {
       editor.reopen(id);
       return true;
     }
-    const place = tab ? null : placeChat(vscode, ap.isChatTab, { lock: cfg.get('lockEditorGroups', true) !== false, fromList,
+    /* A group named by the caller (src/host/official-tabs.js) takes the tab as it is, nothing locked. */
+    const place = tab ? null : viewColumn ? { viewColumn, lock: false } : placeChat(vscode, ap.isChatTab, { lock: cfg.get('lockEditorGroups', true) !== false, fromList,
       inActiveGroup: cfg.get('openSessionsInActiveGroup', false) === true });
     await vscode.commands.executeCommand('vscode.openWith', tab ? tab.input.uri : ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
       { preview: false, viewColumn: tab ? tab.group.viewColumn : place.viewColumn });
@@ -2043,6 +2049,30 @@ function start(context, log, gate, channel, core) {
   };
   const chatTabs = (id) => vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .filter((t) => ap.isChatTab(t) && ap.sessionOfUri(t.input.uri) === id);
+  let offerOfficialTabs = () => Promise.resolve(null);
+  /* Conversations VS Code reopened in Claude Code's panel or Codex's page, offered once to be moved here
+     (src/host/official-tabs.js). Claude Code's panel processes are those of this extension host it started. */
+  {
+    const claudeSessions = require('../src/engines/claude/sessions');
+    const claudeProcs = require('../src/engines/claude/processes');
+    const panelProcesses = () => {
+      const out = [];
+      for (const [sessionId, list] of claudeSessions.openProcesses()) {
+        for (const p of list) {
+          if (p.entrypoint === 'claude-vscode' && !p.machine && claudeProcs.descendsFrom(p.pid, [process.pid])) out.push({ sessionId, pid: p.pid, busy: p.status === 'busy' });
+        }
+      }
+      return out;
+    };
+    const known = async (id) => { for (let i = 0; i < OFFICIAL_TABS_KNOWN_TRIES && !backend.engineOf(id); i++) await new Promise((r) => setTimeout(r, 500)); };
+    const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);
+    offerOfficialTabs = (force = false) => officialTabs.offer({ vscode, state: context.workspaceState, log, panelProcesses, alive: claudeProcs.isAlive,
+      end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
+      chatTabs, force, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); } })
+      .catch((e) => { log(`official tabs: ${(e && e.message) || e}`); return null; });
+    const timer = setTimeout(() => offerOfficialTabs(), OFFICIAL_TABS_MS);
+    subs.push({ dispose: () => clearTimeout(timer) });
+  }
   /* The conversations marked unread from their tab or page (src/host/unread-marks.js). */
   const unreadMarks = unreading.createUnreadMarks({ front: () => { const tab = activeTab(); return ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) || '' : ''; } });
   subs.push(unreadMarks, vscode.window.tabGroups.onDidChangeTabs(() => unreadMarks.tabsChanged()),
@@ -3218,6 +3248,8 @@ function start(context, log, gate, channel, core) {
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
       /* Tells the session list's source that what it reads changed, as a DB change or another window would. */
       sessionsChanged: () => { sessionSource.changed(); return true; },
+      /* Asks to move Claude Code's and Codex's open conversation tabs here now, asked before or not (src/host/official-tabs.js). */
+      moveOfficialTabs: () => offerOfficialTabs(true),
       retitleTabs: (on) => {
         retitling = on !== false;
         if (retitling) for (const t of vscode.window.tabGroups.all.flatMap((g) => g.tabs)) if (ap.isChatTab(t) && t.isActive) retitleSoon(ap.sessionOfUri(t.input.uri));
