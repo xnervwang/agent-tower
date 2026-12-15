@@ -33,3 +33,11 @@ test('a wake-up\'s message and a synthetic one another session sent are not the 
   assert.equal(messageOwner({ text: 'plain words' }), 'user');
   assert.equal(run(createTurnOwner(), [{ type: 'turnStart' }, { type: 'turnEnd' }]), true);
 });
+
+test('a message held behind the running turn counts only in the turn that takes it up', () => {
+  const o = createTurnOwner();
+  assert.equal(run(o, [{ type: 'turnStart' }, { type: 'userMessage', text: peer }, { type: 'userMessage', text: 'mine', held: true, messageId: 'u1' }, { type: 'turnEnd' }]), false,
+    'held, it does not make the running turn the user\'s');
+  assert.equal(o.event({ type: 'userMessage', text: 'mine', held: true }), '');
+  assert.equal(run(o, [{ type: 'turnStart' }, { type: 'userMessage', text: 'mine', messageId: 'u1' }, { type: 'turnEnd' }]), true);
+});

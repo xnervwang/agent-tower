@@ -30,11 +30,17 @@
  *   { type: 'ui.unsent', text }   that message did not go after all (the page puts its words back in the box)
  *   { type: 'ui.reviewed', requestId, after }   request `requestId` was allowed with some of its diff's changes
  *                     rejected (chat-panel.js): the request and its call's row show the change `after` makes
- *   { type: 'ui.claudeQueue', items, sendNow? }   the messages Claude Code's program keeps queued, [{ id, text,
- *                     attachments? }] as the panel reads them (queued()) at each of its `queue` events; head().claudeQueue
- *                     carries them as { items: [{ id, text, typed, at, attachments? }], sendNow }, `typed` false for a
- *                     supervisor's or another conversation's message, or null while there are none. Each one leaves the
- *                     page's own queue, which then no longer shows it
+ *   { type: 'ui.heldActions', messageIds, sendNow? }   at each `queue` event that names `messageIds`, the held
+ *                     messages the conversation can now take back (takeBack()), and whether sendNow() works now;
+ *                     head().heldActions carries them as { ids, sendNow }, or null while none can be
+ *
+ * A message sent while a turn runs that the agent holds for a turn to take up (a userMessage with `held` and its
+ * `messageId`, src/contracts.js) is no item: head().held lists them in the order sent, [{ messageId, text, typed, at,
+ * attachments?, supervisor?, sender? }], `typed` false for a supervisor's or another conversation's message, and the
+ * page draws them after the log's last row. Each takes the place of the page's own copy of it (ui.queued). The
+ * userMessage that gives the message again without `held`, once a turn takes it up, adds its user item at the end of
+ * the log, where its held row was drawn, and the row goes; a userMessageWithdrawn takes the row away. Any other
+ * userMessage with the `messageId` of a user item already shown (not Codex's) takes that item's place.
  *
  * A subagent's progress is drawn on the tool card of the call that started it (`child` of that item), or on a card
  * of its own (kind 'subagent') when no such call is known. Only its last CHILD_ENTRIES steps are kept. A question
@@ -224,7 +230,9 @@ function initialState() {
     /* The rows of messages sent from the page that the agent has not given back yet (ui.sending): [{ id, text }]. */
     sending: [],
     agentQueue: null,
-    claudeQueue: null,
+    /* The messages the agent holds for a turn to take up (userMessage `held`), and what can be done to them. */
+    held: [],
+    heldActions: null,
     retry: null,
     lastAt: 0,
     compaction: null,
@@ -1678,6 +1686,54 @@ function queuedIndex(queued, text) {
   return queued.findIndex((q) => { const o = own(q); return !!o && t.startsWith(o) && /^\r?\n/.test(t.slice(o.length)); });
 }
 
+/* The `messageId` a userMessage names, '' for none. */
+const messageIdOf = (ev) => (typeof ev.messageId === 'string' && ev.messageId ? ev.messageId.slice(0, 200) : '');
+const MAX_HELD = 50;
+
+/* A message the agent holds for a turn to take up (userMessage `held`): a row of head().held, in the place of the
+   page's own copy of it, or of the held row it gave before under the same id. `full` keeps the words as sent, which
+   Edit gives back; head() leaves it out. */
+function holdMessage(s, ev, messageId, at) {
+  const text = String(ev.text || '');
+  const held = s.held || [];
+  const known = held.findIndex((x) => x.messageId === messageId);
+  const qi = queuedIndex(s.queued, text);
+  const queued = qi >= 0 ? [...s.queued.slice(0, qi), ...s.queued.slice(qi + 1)] : s.queued;
+  const from = supervisorOf(text);
+  const peer = from ? null : senderOf(text);
+  const row = { messageId, text: clip(from ? from.body : peer ? peer.body : text, 4000), typed: !from && !peer,
+    at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || at, full: text.slice(0, MAX_SHOWN * 10) };
+  if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
+  if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
+  const shown = attachmentsOf(ev.attachments);
+  if (shown.length) row.attachments = shown;
+  const next = known >= 0 ? held.map((x, i) => (i === known ? row : x)) : [...held, row].slice(-MAX_HELD);
+  return { ...s, queued, held: next };
+}
+
+/* What a userMessageWithdrawn takes away: the held row it names, or, for a message the agent did not give at all
+   ('unsent': its program did not start, or the message could not be written), the earliest of the page's own rows of
+   the messages it sent, as it showed one sent while idle (ui.sending) or queued (ui.queued). { kind: 'held' | 'sending'
+   | 'queued', id, text, typed, queued } with the words as sent, or null for none. */
+function withdrawnOf(s, ev) {
+  const messageId = messageIdOf(ev || {});
+  const held = messageId ? (s.held || []).find((x) => x.messageId === messageId) : null;
+  if (held) return { kind: 'held', id: messageId, text: held.full, typed: held.typed, queued: true };
+  if (!ev || ev.reason !== 'unsent') return null;
+  const sending = (s.sending || [])[0];
+  const page = (s.queued || [])[0];
+  const sentAt = sending ? (s.items[indexOf(sending.id)] || {}).at || 0 : 0;
+  if (sending && (!page || sentAt <= (page.at || 0))) return { kind: 'sending', id: sending.id, text: sending.text, typed: true, queued: false };
+  if (page) return { kind: 'queued', id: page.id, text: page.sent != null ? page.sent : page.text, typed: !page.supervisor && !page.sender, queued: true };
+  return null;
+}
+
+/* The held row `messageId` leaves head().held. */
+function unhold(s, messageId) {
+  const i = messageId ? (s.held || []).findIndex((x) => x.messageId === messageId) : -1;
+  return i < 0 ? s : { ...s, held: [...s.held.slice(0, i), ...s.held.slice(i + 1)] };
+}
+
 const OTHER_LEVELS = ['notice', 'warning', 'error'];
 function onOther(s, ev, at) {
   const otherKind = String(ev.kind || '');
@@ -1830,6 +1886,11 @@ function reduce(s, ev, now) {
         if (String(ev.text || '').startsWith(NOTICE_HEAD)) return agentTowerNotice(noticeBegan(s), String(ev.text), at);
         return addAside(s, asideOf(ev), at);
       }
+      const mid = messageIdOf(ev);
+      if (ev.held === true && mid) return holdMessage(s, ev, mid, at);
+      /* A held message taken up: its item comes at the end of the log, where its row was drawn. */
+      const wasHeld = !!mid && (s.held || []).some((x) => x.messageId === mid);
+      if (wasHeld) s = unhold(s, mid);
       const text = String(ev.text || '');
       let queued = s.queued;
       const qi = queuedIndex(queued, text);
@@ -1847,7 +1908,8 @@ function reduce(s, ev, now) {
       if (woke) item.wakeup = true;
       if (from) item.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
       if (peer) item.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
-      if (typeof ev.messageId === 'string' && ev.messageId) item.messageId = ev.messageId;
+      /* An id of the agent core's own (`ownId`) only paired the held row with this message. */
+      if (typeof ev.messageId === 'string' && ev.messageId && ev.ownId !== true) item.messageId = ev.messageId;
       /* Codex's request for a code review (/review), which its page marks. */
       if (ev.review === true) item.review = true;
       /* The objective of a Codex goal the user set, which Codex's page marks "Sent as goal". */
@@ -1868,8 +1930,14 @@ function reduce(s, ev, now) {
       const row = notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text), system: true, raw: clip(text),
         /* Codex's own page folds a notice to all of its lines. */
         ...(s.engine === 'codex' ? { line: clip(notice.line) } : {}) } : item;
+      /* A user item shown already under this id takes the message in its place, in its turn and at its time. */
+      const shownAt = item.messageId && !wasHeld && s.engine !== 'codex' ? s.items.findIndex((it) => it.kind === 'user' && it.messageId === item.messageId && !it.hidden) : -1;
+      if (shownAt >= 0) {
+        const kept = s.items[shownAt];
+        return replace({ ...s, queued, lastAt: at }, kept.id, { ...row, turn: kept.turn, at: kept.at });
+      }
       /* The message the page showed as it sent it (ui.sending) comes back in that row's place, in its turn. */
-      const si = queuedIndex(s.sending || [], text);
+      const si = wasHeld ? -1 : queuedIndex(s.sending || [], text);
       if (si >= 0) {
         const kept = s.sending[si];
         const held = s.items[indexOf(kept.id)];
@@ -2287,22 +2355,18 @@ function reduce(s, ev, now) {
       return next;
     }
 
-    case 'ui.claudeQueue': {
-      const given = (Array.isArray(ev.items) ? ev.items : []).filter((q) => q && typeof q.id === 'string' && q.id).slice(0, 50);
-      let queued = s.queued;
-      const before = new Map((s.claudeQueue ? s.claudeQueue.items : []).map((x) => [x.id, x]));
-      const items = given.map((q) => {
-        const text = String(q.text == null ? '' : q.text);
-        const i = queuedIndex(queued, text);
-        /* When it was sent: as the page's own copy has it, or as an earlier read had it. */
-        const sent = (i >= 0 && queued[i].at) || (before.get(q.id) || {}).at || at;
-        if (i >= 0) queued = [...queued.slice(0, i), ...queued.slice(i + 1)];
-        const from = supervisorOf(text);
-        const peer = from ? null : senderOf(text);
-        return { id: q.id.slice(0, 200), text: clip(from ? from.body : peer ? peer.body : text, 4000), typed: !from && !peer, at: sent,
-          ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) };
-      });
-      return { ...s, queued, claudeQueue: items.length ? { items, sendNow: ev.sendNow === true } : null };
+    /* A message that no turn will take up: its row goes. */
+    case 'userMessageWithdrawn': {
+      const w = withdrawnOf(s, ev);
+      if (!w) return s;
+      if (w.kind === 'held') return unhold(s, w.id);
+      if (w.kind === 'queued') return { ...s, queued: s.queued.filter((q) => q.id !== w.id) };
+      return replace({ ...s, sending: s.sending.filter((x) => x.id !== w.id) }, w.id, { sending: false, hidden: true });
+    }
+
+    case 'ui.heldActions': {
+      const ids = (Array.isArray(ev.messageIds) ? ev.messageIds : []).filter((x) => typeof x === 'string' && x).map((x) => x.slice(0, 200)).slice(0, MAX_HELD);
+      return { ...s, heldActions: ids.length ? { ids, sendNow: ev.sendNow === true } : null };
     }
 
     case 'ui.sending': {
@@ -2501,7 +2565,8 @@ function head(s) {
     costText: s.costKnown ? fmtCost(s.costUsd) : '',
     queued: s.queued,
     agentQueue: s.agentQueue || null,
-    claudeQueue: s.claudeQueue || null,
+    held: (s.held || []).map(({ full, ...row }) => row),
+    heldActions: s.heldActions || null,
     retry: s.retry,
     turnStartedAt: s.turn ? s.turn.startedAt : null,
     thinkingTokens: s.turn && s.thinkingTokens != null ? s.thinkingTokens : null,
@@ -2558,6 +2623,7 @@ module.exports = {
   reduceAll,
   fromRecords,
   head,
+  withdrawnOf,
   toView,
   changedItems,
   statusOf,

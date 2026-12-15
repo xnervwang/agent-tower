@@ -287,11 +287,11 @@ module.exports = async ({ eq, tmp, root }) => {
       const evs = [];
       c.on((ev) => evs.push(ev));
       const end = await withTimeout(c.send('anyone there?'), 20000, 'the start of a program that is not there');
-      const shape = evs.filter((ev) => ['turnStart', 'userMessage', 'turnEnd'].includes(ev.type)).map((ev) => ev.type);
-      eq([end.reason, shape, evs.filter((ev) => ev.type === 'userMessage').map((ev) => ev.text), end.error.message.includes(missing), /does not exist/.test(end.error.message),
+      const shape = evs.filter((ev) => ['turnStart', 'userMessage', 'userMessageWithdrawn', 'turnEnd'].includes(ev.type)).map((ev) => (ev.type === 'userMessageWithdrawn' ? `withdrawn ${ev.reason}` : ev.type));
+      eq([end.reason, shape, end.error.message.includes(missing), /does not exist/.test(end.error.message),
         /"program" in the Gone channel of the agentTower\.chat\.claude\.channels setting/.test(end.error.message)],
-      ['error', ['turnStart', 'userMessage', 'turnEnd'], ['anyone there?'], true, true, true],
-      'a channel whose program is not there ends the turn before a start, naming the path and the setting to change, and the message stays shown above it');
+      ['error', ['turnStart', 'withdrawn unsent', 'turnEnd'], true, true, true],
+      'a channel whose program is not there ends the turn before a start, naming the path and the setting to change; the message, which no program got, is withdrawn as unsent');
 
       const n = records().length;
       const d = await e2.createSession(cwd, { channel: 'Fake' });

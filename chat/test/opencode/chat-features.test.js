@@ -137,7 +137,11 @@ test('messages sent during a turn each go as their own prompt, in the order sent
   const { oc, agents } = setup(t, 'v2-attach.jsonl');
   const s = await oc.createSession(CWD, { model: HAIKU });
   const order = [];
-  s.on((ev) => { if (ev.type === 'userMessage' || ev.type === 'turnEnd') order.push(ev.type === 'userMessage' ? ev.text : 'end'); });
+  const ids = [];
+  s.on((ev) => {
+    if (ev.type === 'userMessage' || ev.type === 'turnEnd') order.push(ev.type === 'userMessage' ? `${ev.held ? 'held: ' : ''}${ev.text}` : 'end');
+    if (ev.type === 'userMessage' && ev.messageId) ids.push([ev.held === true, ev.messageId, ev.ownId === true]);
+  });
   const first = s.send('Sent by the supervisor "Night" for the user:\nFirst message.');
   const second = s.send('Sent by the supervisor "Docs" for the user:\nSecond message.');
   const third = s.send('Third message, typed by the user.', { files: [{ path: abs('/work/project/notes.txt') }] });
@@ -154,10 +158,15 @@ test('messages sent during a turn each go as their own prompt, in the order sent
     ['Third message, typed by the user.'],
   ]);
   assert.deepEqual(order, [
-    'Sent by the supervisor "Night" for the user:\nFirst message.', 'end',
+    'Sent by the supervisor "Night" for the user:\nFirst message.',
+    'held: Sent by the supervisor "Docs" for the user:\nSecond message.', 'held: Third message, typed by the user.', 'end',
     'Sent by the supervisor "Docs" for the user:\nSecond message.', 'end',
     'Third message, typed by the user.', 'end',
-  ], 'each starts once the one before it has ended');
+  ], 'each starts once the one before it has ended, held from when it was sent');
+  assert.equal(ids.length, 4);
+  assert.deepEqual(ids.map(([held, , own]) => [held, own]), [[true, true], [true, true], [false, true], [false, true]]);
+  assert.deepEqual([ids[2][1], ids[3][1]], [ids[0][1], ids[1][1]], 'each taken up under the id it was held by');
+  assert.notEqual(ids[0][1], ids[1][1]);
 });
 
 test('a selection goes as text when OpenCode takes no embedded context; a file link names its type', () => {

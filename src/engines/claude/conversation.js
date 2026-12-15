@@ -16,15 +16,28 @@
  * Code's own panel is not started here, since two processes would write one transcript.
  *
  * A message sent while a turn runs goes to the program at once, as Claude Code's own panel sends it. The program
- * replays a message (--replay-user-messages) when it takes it, and that replay is the message's userMessage event.
- * It takes one that comes while it waits for a tool or a permission into the same turn, after that tool's result; one
- * that comes while the model writes waits for the turn's end, and the program then begins the next turn with it, and
- * with every other message that waited, as one message to the model. It keeps messages that waited across an
- * interrupted turn and across the end of its input, and runs them before it exits. Each message is sent with an id of
- * its own (uuid), which the program's replay and its transcript keep; a replay of several messages that waited carries
- * the id of the last, and each message still shows as it was sent. send() resolves when the turn that took the message
- * ends. A message the program had not taken when it exited is sent again to the next process, unless the conversation
- * was let go (dispose()). The file open in the editor, or the lines selected in it, that a message takes by itself (a
+ * replays a message (--replay-user-messages) when it takes it. It takes one that comes while it waits for a tool or a
+ * permission into the same turn, after that tool's result; one that comes while the model writes waits for the turn's
+ * end, and the program then begins the next turn with it, and with every other message that waited, as one message to
+ * the model. It keeps messages that waited across an interrupted turn and across the end of its input, and runs them
+ * before it exits. Each message is sent with an id of its own (uuid), which the program's replay and its transcript
+ * keep; a replay of several messages that waited carries the id of the last, and each message still shows as it was
+ * sent. send() resolves when the turn that took the message ends.
+ *
+ * Each message sent gives its userMessage (messageId its uuid) as it is written to the program, and not before: one
+ * that begins a turn once, then; one written while a turn runs, or while the program has messages it has not taken
+ * yet, `held`, and again, with the same messageId and no `held`, once the program takes it up: at its command_lifecycle
+ * `started` or its replay, whichever comes first, together with every message written before it that still waited, in
+ * the order written, and at the time the replay gives when the replay comes first (takeUp()); the program's word that
+ * it completed or refused one it had not started takes it up too. A message that does not reach the model is withdrawn
+ * instead (userMessageWithdrawn, withdraw()): `takenBack` when the program cancels it (takeBack(), or its own
+ * command_lifecycle `cancelled`), `discarded` when the program drops it (after an interrupt), `unsent` when it was never
+ * written (the program could not start, or the conversation was let go first) or the conversation was let go before the
+ * program took it. An interrupt or the program's exit gives nothing for the messages that wait: the program runs them
+ * next, and a message the program had not taken when it exited is written again to the next process, unless the
+ * conversation was let go (dispose()).
+ *
+ * The file open in the editor, or the lines selected in it, that a message takes by itself (a
  * file marked `opened`) goes as Claude Code's own panel sends it: a block saying where it is, only when it differs from
  * the one sent last, and not with a slash command (contentOf()). A file the words of a message name with @ goes with the
  * words alone, as in that panel, since the program reads it from the mention.
@@ -61,8 +74,8 @@
  * (planRequest()), and the conversation waits for a 'plan' meanwhile; an accepting choice switches the program's mode
  * before the call is allowed. The mode option follows the mode the program says it runs in; before the program starts
  * it shows the mode the settings start it in, and a mode chosen here that the started program does not run in is sent
- * to it again. A slash command shows as the program starts on it, before what it says. sendNotice() sends a notice of the
- * engine's own as a turn the user did not ask for.
+ * to it again. A slash command shows as it is written, as any message does, before what the program says of it.
+ * sendNotice() sends a notice of the engine's own as a turn the user did not ask for.
  *
  * A new conversation asks the program for a title (generate_session_title) with the user's first typed message, and with
  * the next ones until it has one, TITLE_ASKS times at most, as Claude Code's own panel does; the program keeps it in the
@@ -77,8 +90,9 @@
  *
  * A message the program keeps waiting while a turn runs is queued, as its command_lifecycle says (`queued`, from a
  * program whose init names lifecycle_idle_v1): a `queue` event lists the ids (uuid) of the messages queued, in the order
- * sent, whenever that changes, and queued() gives them with their text. takeBack(id) takes one back before the program
- * starts on it (cancel_async_message), as Claude Code's own Remove from queue and Edit do: its send() resolves with null.
+ * sent, whenever that changes, after the userMessage or userMessageWithdrawn that changes it, and queued() gives them
+ * with their text. takeBack(id) takes one back before the program starts on it (cancel_async_message), as Claude Code's
+ * own Remove from queue and Edit do: it is withdrawn, and its send() resolves with null.
  * sendNow(id) has the program stop what it does and start on it (interrupt with send_now), where its init names
  * interrupt_send_now_v1. Each resolves to whether the program did it.
  *
@@ -695,9 +709,11 @@ function createConversation(opts) {
   let ranLaunch = '';
   let relaunch = false;
   /* The messages written to the program and not yet in a turn that ended, by their uuid, in the order written:
-     { uuid, blocks, text, attachments, finish, taken, shown }, `text` the words as a page shows them (contentOf()'s
-     `shown`). */
+     { uuid, blocks, text, attachments, finish, taken, shown, held, withdrawn }, `text` the words as a page shows them
+     (contentOf()'s `shown`), `shown` once its userMessage without `held` was given, `held` once its held one was. */
   const inbox = new Map();
+  /* The messages sent and not written to the program yet: let go with the conversation, they are withdrawn. */
+  const unwritten = new Set();
   let disposed = false;
   /* While a `claude --bg` session the conversation started has not ended, its records are read again every JOB_CHECK_MS. */
   let jobTimer = null;
@@ -807,7 +823,7 @@ function createConversation(opts) {
     if (ev.type === 'userMessage' && !ev.synthetic && !conv.title && typeof ev.text === 'string' && ev.text.trim()) conv.title = ev.text.trim().split('\n')[0].slice(0, 80);
     if (ev.type === 'text') conv.lastReplyAt = ev.at || now();
     /* The program has taken the first message after a rewind: the transcript goes on from there by itself. */
-    if (ev.type === 'userMessage' && ev.synthetic !== true && goesOnFromRewind && rewound) { goesOnFromRewind = false; keepRewound(null); }
+    if (ev.type === 'userMessage' && ev.synthetic !== true && !ev.held && goesOnFromRewind && rewound) { goesOnFromRewind = false; keepRewound(null); }
     if (ev.type === 'turnStart') {
       /* The effort the turn runs with, for the line under its reply: the one chosen here, else the program's own. */
       if (effortNow() && !ev.effort) ev.effort = effortNow();
@@ -884,13 +900,27 @@ function createConversation(opts) {
     emit({ type: 'turnStart', turnId, at: now(), modelId: conv.getModel() || undefined, effort: effortNow() || undefined, ...(e.notice ? { unsolicited: true } : {}) });
   };
 
-  /* The userMessage of message `e` sent here, shown once. */
-  const shownMessage = (e, at) => {
-    e.shown = true;
+  /* The userMessage of message `e` sent here, shown once; `held` while the program has it and has not taken it into a
+     turn, which is given once too. */
+  const shownMessage = (e, at, held = false) => {
+    if (held) e.held = true; else e.shown = true;
     const ev = { type: 'userMessage', text: e.text, at: at || now(), messageId: e.uuid };
     if (e.attachments.length) ev.attachments = e.attachments;
     if (e.notice) ev.synthetic = true;
+    if (held) ev.held = true;
     return ev;
+  };
+  /* Message `e` does not reach the model (`reason`, as userMessageWithdrawn says it): withdrawn once, then the queue
+     without it; its send() resolves with nothing, unless `finish` is false (the turn begun for it ends it). */
+  const withdraw = (e, reason, finish = true) => {
+    if (!e || e.withdrawn) return;
+    e.withdrawn = true;
+    unwritten.delete(e);
+    if (inbox.get(e.uuid) === e) inbox.delete(e.uuid);
+    ideLost(e);
+    emit({ type: 'userMessageWithdrawn', messageId: e.uuid, reason });
+    unqueue(e.uuid);
+    if (finish) e.finish(null);
   };
 
   /* The program says it runs in mode `m`: the conversation's mode from then on. */
@@ -994,31 +1024,45 @@ function createConversation(opts) {
   };
 
   /*
-   * The messages a replay shows: the one it names by its uuid, and the ones written before it that have not shown yet;
-   * [] when that one has shown already, null when the replay is not of a message sent here. A replay without a known
-   * uuid is matched by its text, which is what was sent of the messages not shown yet, the first of them or several
-   * together.
+   * The message a replay is of: the one it names by its uuid, or, for a replay without a known uuid, the one its text
+   * ends with, the text being what was sent of the messages not shown yet, the first of them or several together; null
+   * when the replay is not of a message sent here.
    */
   const flat = (t) => String(t || '').replace(/\s+/g, '');
   const replayed = (msg) => {
-    let hit = inbox.get(String(msg.uuid || ''));
-    if (!hit) {
-      const want = flat(userText(msg.message && msg.message.content));
-      let got = '';
-      for (const e of inbox.values()) {
-        if (e.shown) continue;
-        got += flat(userText(e.blocks));
-        if (got === want) { hit = e; break; }
-        if (!want.startsWith(got)) break;
-      }
-    }
-    if (!hit) return null;
-    const out = [];
+    const hit = inbox.get(String(msg.uuid || ''));
+    if (hit) return hit;
+    const want = flat(userText(msg.message && msg.message.content));
+    let got = '';
     for (const e of inbox.values()) {
-      if (!e.shown) { e.shown = true; take(e); out.push(e); }
+      if (e.shown) continue;
+      got += flat(userText(e.blocks));
+      if (got === want) return e;
+      if (!want.startsWith(got)) break;
+    }
+    return null;
+  };
+  /*
+   * The program takes message `hit` up (at `at`, the time it says, else now): it and every message written before it
+   * that it had not taken are in the turn from then on, each given its userMessage, not held, in the order written,
+   * then the queue without them. A message it says it completed or refused without starting on it (`joins`) joins the
+   * turn in progress, or none: no turn is begun for it.
+   */
+  const takeUp = (hit, at, { joins = false } = {}) => {
+    const up = [];
+    for (const e of inbox.values()) {
+      if (!e.shown && !e.withdrawn) up.push(e);
       if (e === hit) break;
     }
-    return out;
+    if (!up.length) return;
+    for (const e of up) {
+      if (joins && !current) { e.taken = true; inbox.delete(e.uuid); emit(shownMessage(e, at)); e.finish(null); continue; }
+      take(e);
+      emit(shownMessage(e, at));
+    }
+    let changed = false;
+    for (const e of up) if (queuedIds.delete(e.uuid)) changed = true;
+    if (changed) queueChanged();
   };
 
   /* The line of a /model the engine keeps as the default of new conversations (onModelCommand) says so, as Claude
@@ -1049,10 +1093,11 @@ function createConversation(opts) {
       handedOver = false;
       if (typeof opts.onWorkStopped === 'function') { try { opts.onWorkStopped(id, mapper.stoppedWork(), pid); } catch (_) { /* the engine's own */ } }
     }
-    const left = [...inbox.values()].filter((e) => !e.taken);
+    const left = [...inbox.values()].filter((e) => !e.taken && !e.withdrawn);
+    if (disposed) for (const e of left) withdraw(e, 'unsent');
     inbox.clear();
     if (queuedIds.size) { queuedIds.clear(); queueChanged(); }
-    for (const e of left) { if (disposed) { ideLost(e); e.finish(null); } else deliver(e); }
+    if (!disposed) for (const e of left) deliver(e);
   };
 
   const askPermission = (req, { requestId, signal }) => new Promise((resolve) => {
@@ -1178,15 +1223,13 @@ function createConversation(opts) {
           if (msg.type === 'command_lifecycle') {
             const e = inbox.get(String(msg.command_uuid || ''));
             if (e && msg.state === 'queued' && !e.taken && !queuedIds.has(e.uuid)) { queuedIds.add(e.uuid); queueChanged(); }
+            /* A message taken back (takeBack, or the program's own word) or dropped after an interrupt is not run: it is
+               withdrawn, and its send() resolves with nothing. */
+            if (e && !e.taken && msg.state === 'cancelled') withdraw(e, 'takenBack');
+            else if (e && !e.taken && msg.state === 'discarded') withdraw(e, 'discarded');
+            else if (e && msg.state === 'started') takeUp(e, now());
+            else if (e && !e.taken && (msg.state === 'completed' || msg.state === 'refused')) takeUp(e, now(), { joins: true });
             if (e && msg.state !== 'queued') unqueue(e.uuid);
-            /* A message taken back (takeBack) is not run: its send() resolves with nothing. */
-            if (e && msg.state === 'cancelled' && !e.taken) { inbox.delete(e.uuid); ideLost(e); e.finish(null); }
-            if (e && msg.state === 'started') {
-              take(e);
-              /* A slash command shows as it starts: the program gives the output of one it runs itself before it
-                 replays the command, and some it replays not at all. */
-              if (!e.shown && /^\s*\//.test(e.text)) emit(shownMessage(e));
-            }
             /* A timer or a wake-up that fires says so here (mapper.js). */
             for (const ev of mapper.feed(msg)) emit(ev);
             return;
@@ -1196,8 +1239,10 @@ function createConversation(opts) {
           noteFast(msg);
           noteFigures(msg, evs);
           if (!mine) { for (const ev of evs) emit(ev); return; }
+          /* The replay of a message sent here: it takes the message up, if its started has not; the message was given
+             as it was written, so the replay's own userMessage is not. */
           const echo = evs.find((ev) => ev.type === 'userMessage');
-          for (const e of mine) emit(shownMessage(e, echo && echo.at));
+          takeUp(mine, echo && echo.at);
           for (const ev of evs) if (ev.type !== 'userMessage') emit(ev);
         },
       });
@@ -1309,14 +1354,20 @@ function createConversation(opts) {
    * begin the program's next turn); else it begins a turn here, starting the program first if it does not run.
    */
   const deliver = (e) => {
+    unwritten.add(e);
     const run = async () => {
+      /* A message withdrawn before its turn to be written (dispose()) is not written. */
+      if (e.withdrawn) return;
       /* A program whose input was closed finishes the turn it is in and exits; the message goes to the next one. */
       const old = proc;
       if (old && old === ending) await new Promise((resolve) => old.onExit(() => resolve()));
+      if (e.withdrawn) return;
       if (proto && !proto.closed && proc !== ending && (current ? current.sent : [...inbox.values()].some((x) => !x.taken))) {
         inbox.set(e.uuid, e);
-        /* When the program is gone, its exit sends the message again. */
-        if (write(e)) askTitle(e);
+        /* Given held once, as it is first written: before the write, since what the program says of it can come at once.
+           When the program is gone, its exit sends the message again. */
+        if (!e.held) emit(shownMessage(e, now(), true));
+        if (write(e)) { unwritten.delete(e); askTitle(e); }
         return;
       }
       const turnId = turnOf(e);
@@ -1341,9 +1392,8 @@ function createConversation(opts) {
       }
       try { await conv.start(); } catch (err) {
         if (c.announce) c.announce();
-        ideLost(e);
-        /* The message stays on the page above what went wrong, as it was sent. */
-        if (current === c && !e.shown) emit(shownMessage(e));
+        /* The message never reached the program: withdrawn as unsent; its send() resolves with the turn's end. */
+        withdraw(e, 'unsent', false);
         mapper.startTurn('');
         /* The program could not start, or quit before it was ready: what it said, when that names a cause such as
            signing in, else notStarted, since no model was asked anything. */
@@ -1352,14 +1402,30 @@ function createConversation(opts) {
         emit({ type: 'turnEnd', turnId, reason: 'error', at: now(), error });
         return;
       }
+      /* Let go while the program started (dispose()): the turn begun for the message ends, shown or not, and a program
+         started for nothing else stops. */
+      if (e.withdrawn) {
+        if (current === c) {
+          mapper.startTurn('');
+          if (c.announce) { c.announce = null; clearTimeout(timer); current = null; } else emit({ type: 'turnEnd', turnId, reason: 'aborted', at: now() });
+        }
+        if (disposed && proc && proc !== ending && !turnGoesOn()) conv.stop('the conversation was closed');
+        return;
+      }
       if (c.announce) c.announce();
-      if (current !== c) return;
+      /* The turn begun for it ended while the program started (abort()): it is not written. */
+      if (current !== c) { withdraw(e, 'unsent'); return; }
       e.taken = true;
       e.turn = c;
       inbox.set(e.uuid, e);
       c.sent = true;
-      if (!write(e)) failTurn('Claude Code is not running.');
-      else askTitle(e);
+      /* Given as it is written, before the write, since what the program says of it can come at once; a program whose
+         input is closed by then does not get it. */
+      if (!proto || proto.closed) { withdraw(e, 'unsent', false); failTurn('Claude Code is not running.'); return; }
+      emit(shownMessage(e));
+      if (!write(e)) { withdraw(e, 'unsent', false); failTurn('Claude Code is not running.'); return; }
+      unwritten.delete(e);
+      askTitle(e);
     };
     queue = queue.then(run, run).then(() => {}, () => {});
   };
@@ -1421,7 +1487,8 @@ function createConversation(opts) {
     let r;
     try { r = await proto.request('cancel_async_message', { message_uuid: e.uuid }, { timeout: STOP_WAIT_MS }); } catch (_) { return false; }
     if (!r || r.cancelled !== true) return false;
-    if (inbox.get(e.uuid) === e && !e.taken) { inbox.delete(e.uuid); ideLost(e); e.finish(null); }
+    /* Withdrawn once: the program may have said so already (command_lifecycle cancelled). */
+    if (!e.taken) withdraw(e, 'takenBack');
     unqueue(e.uuid);
     return true;
   };
@@ -1452,8 +1519,10 @@ function createConversation(opts) {
       ask.resolve(ask.isQuestion ? { behavior: 'deny', message: NOT_ANSWERED } : { behavior: 'deny', message: DENIED, interrupt: true });
       emit(ask.settled(ask.isQuestion ? 'cancel' : 'deny'));
     }
-    if (proto) proto.request('interrupt', {}, { timeout: STOP_WAIT_MS }).catch(() => {});
     const c = current;
+    if (proto) proto.request('interrupt', {}, { timeout: STOP_WAIT_MS }).catch(() => {});
+    /* The program may end the turn before the request returns. */
+    if (current !== c) return;
     c.stopTimer = setTimeout(() => {
       if (current !== c) return;
       const turnId = mapper.turnId || c.turnId;
@@ -2034,6 +2103,8 @@ function createConversation(opts) {
    */
   conv.dispose = () => {
     disposed = true;
+    /* A message not written to the program yet is not written: withdrawn while the conversation still has listeners. */
+    for (const e of [...unwritten]) withdraw(e, 'unsent');
     relaunch = false;
     if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
     if (proc && proc !== finishing) {

@@ -295,12 +295,14 @@ const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', cyberTitl
 const cyberModel = (id) => /cyber|daybreak/.test(String(id || '').toLowerCase());
 /* What a Codex conversation says when its approval mode could not be changed, as Codex's own does. */
 const PERMISSIONS_FAILED = 'Could not update permissions';
-/* What the page is told when Claude Code's program did not do what a queued message's button asked. */
-const CLAUDE_QUEUE_NOTES = Object.freeze({
-  remove: 'Claude Code has already started on that message.',
-  edit: 'Claude Code has already started on that message.',
-  send: 'Claude Code could not send it now.',
+/* What the page is told when the agent did not do what a held message's button asked, by the agent's name. */
+const HELD_NOTES = Object.freeze({
+  remove: (agent) => `${agent} has already started on that message.`,
+  edit: (agent) => `${agent} has already started on that message.`,
+  send: (agent) => `${agent} could not send it now.`,
 });
+/* How long the page waits for more of the messages withdrawn together before it gives their words back. */
+const UNSENT_MS = 50;
 /* The most of a proposed plan saved as PLAN.md: the engine keeps at most 200,000 characters of a plan. */
 const PLAN_MAX = 200000;
 /* The most of the words typed after a page command that reach the host. */
@@ -1078,8 +1080,14 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.claudeExtras && ev && typeof ev.type === 'string' && !ev.type.startsWith('ui.')) {
       try { this.claudeExtras.onEvent(ev); } catch (_) { /* the page's extras only */ }
     }
-    /* Claude Code's program says which messages it keeps queued: the page reads them (readClaudeQueue). */
-    if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.readClaudeQueue(); return; }
+    /* The held messages the agent can now take back or send at once, which the page offers the buttons of. */
+    if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.dispatch({ type: 'ui.heldActions', messageIds: ev.messageIds, sendNow: this.canSendNow() }); return; }
+    /* A message of yours that the agent dropped (OpenCode's, behind a turn the user stopped) or did not send (the
+       conversation let go before it went, its program did not start): the page gives its words back (giveBack). */
+    if (ev && ev.type === 'userMessageWithdrawn' && (ev.reason === 'discarded' || ev.reason === 'unsent')) {
+      const w = vm.withdrawnOf(this.state, ev);
+      if (w && w.typed && String(w.text || '').trim()) this.giveBack(w.text, w.queued);
+    }
     /* Claude Code's prompt suggestion, the message it expects next, which the page shows in the empty message box; ''
        takes one back, and a message or a turn that starts ends it. It is no item of the conversation. */
     if (ev && ev.type === 'promptSuggestion') { this.suggest(typeof ev.suggestion === 'string' ? ev.suggestion : ''); return; }
@@ -1159,10 +1167,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     list.push(kept);
   }
 
-  /* The view built from `events` alone, with the agent and the model this one has. */
+  /* The view built from `events` alone, with the agent and the model this one has, and the messages held now. */
   rebuilt(events) {
     let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
     if (this.state.model) state = vm.reduce(state, { type: 'ui.model', model: this.state.model });
+    /* The messages the agent still holds are none of the history's. */
+    state = { ...state, held: this.state.held || [], heldActions: this.state.heldActions || null };
     return vm.reduceAll(events, state, this.now());
   }
 
@@ -1538,7 +1548,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     const figures = items.filter((it) => it.kind === 'figures').pop();
     this.state = {
       ...vm.initialState(), seq: items.length, qseq: this.state.qseq, title: this.state.title, model: this.state.model, engine: this.state.engine,
-      agentQueue: this.state.agentQueue || null,
+      agentQueue: this.state.agentQueue || null, held: this.state.held || [], heldActions: this.state.heldActions || null,
       ...(earlier ? { earlier } : {}),
       items, diffs, diffOrder, children: this.state.children, lastAt: typeof last === 'number' ? last : 0,
       others: Object.fromEntries(Object.entries(this.state.others || {}).filter(([, id]) => Number(String(id).slice(1)) <= items.length)),
@@ -2278,7 +2288,6 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postWorktree();
         this.postReadOnly();
         this.postParent();
-        this.readClaudeQueue();
         this.postTrust();
         if (!this.waitsToStart()) this.startProgram();
         if (this.conversation && this.conversation.historyFailed && this.reloadEvents) this.post({ type: 'historyFailed', failed: true, busy: this.reloadingHistory });
@@ -2382,10 +2391,10 @@ ${hl}<script src="${media('kit.js')}"></script>
           .catch((err) => this.showError(err));
         break;
       }
-      /* A button of a message Claude Code's program keeps queued: Remove from queue, Edit (its words go back into the
-         message box) and Send now, as Claude Code's own page has them. */
-      case 'claudeQueue':
-        this.claudeQueueAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
+      /* A button of a held message: Remove from queue, Edit (its words go back into the message box) and Send now, as
+         Claude Code's own page has them. */
+      case 'heldAction':
+        this.heldAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
         break;
       /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
          Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */
@@ -2828,41 +2837,48 @@ ${hl}<script src="${media('kit.js')}"></script>
     return e === 'codex' ? 'Codex' : e === 'claude' ? 'Claude Code' : 'OpenCode';
   }
 
-  /* Whether the conversation's program keeps the messages sent while a turn runs in a queue they can be taken back
-     from or sent at once from (Claude Code's queued(), takeBack() and sendNow()). */
+  /* Whether the conversation's agent can take back the messages it holds while a turn runs, or send them at once
+     (takeBack() and sendNow(), Claude Code's and OpenCode's). */
   takesBack() {
     const c = this.conversation;
-    return !!c && typeof c.queued === 'function' && typeof c.takeBack === 'function';
+    return !!c && typeof c.takeBack === 'function';
   }
 
-  /* Reads the messages Claude Code's program keeps queued into the view (ui.claudeQueue); a later read wins over one
-     still out. */
-  readClaudeQueue() {
-    if (!this.takesBack()) return;
-    const n = (this.claudeQueueRead = (this.claudeQueueRead || 0) + 1);
-    const c = this.conversation;
-    Promise.resolve().then(() => c.queued()).then((list) => {
-      if (this.disposed || n !== this.claudeQueueRead) return;
-      let can = null;
-      try { can = typeof c.queueActions === 'function' ? c.queueActions() : null; } catch (_) { can = null; }
-      const items = (Array.isArray(list) ? list : []).filter((x) => x && x.messageId)
-        .map((x) => ({ id: String(x.messageId), text: String(x.text || ''), attachments: Array.isArray(x.attachments) ? x.attachments : [] }));
-      this.dispatch({ type: 'ui.claudeQueue', items, sendNow: !!(can && can.sendNow) });
-    }, () => {});
+  /* The words of messages that were not sent go back to the page together, those withdrawn at once in one 'unsent'
+     { texts, queued }: the page puts them in an empty message box, or keeps them for Up, and says they were not sent,
+     as Claude Code's panel gives back a queued message that was not sent. */
+  giveBack(text, queued) {
+    if (this.disposed) return;
+    const b = this.unsentBack || (this.unsentBack = { texts: [], queued: false });
+    b.texts.push(String(text).slice(0, 200000));
+    if (queued) b.queued = true;
+    if (b.timer) return;
+    b.timer = setTimeout(() => {
+      this.unsentBack = null;
+      const msg = { type: 'unsent', texts: b.texts.slice(0, 20), queued: b.queued };
+      if (this.ready) this.post(msg); else this.waiting.push(msg);
+    }, UNSENT_MS);
+    if (typeof b.timer.unref === 'function') b.timer.unref();
   }
 
-  /* `remove` takes queued message `id` back; `edit` takes it back and puts its words into the message box, after what
-     the box holds; `send` has the program stop what it does and start on it. The page is told when the program would
-     not. */
-  async claudeQueueAction(action, id) {
+  /* Whether sendNow() works now, as the agent's queueActions() says. */
+  canSendNow() {
     const c = this.conversation;
-    if (!this.takesBack() || !id || !CLAUDE_QUEUE_NOTES[action]) return;
-    const item = this.state.claudeQueue ? this.state.claudeQueue.items.find((x) => x.id === id) : null;
+    if (!this.takesBack() || typeof c.sendNow !== 'function') return false;
+    try { const can = typeof c.queueActions === 'function' ? c.queueActions() : null; return !!(can && can.sendNow); } catch (_) { return false; }
+  }
+
+  /* `remove` takes held message `id` back; `edit` takes it back and puts its words into the message box, after what
+     the box holds; `send` has the agent stop what it does and start on it. The page is told when the agent would
+     not. The row goes with the agent's userMessageWithdrawn, or turns into the message once a turn takes it up. */
+  async heldAction(action, id) {
+    const c = this.conversation;
+    if (!this.takesBack() || !id || !HELD_NOTES[action]) return;
+    const row = (this.state.held || []).find((x) => x.messageId === id);
     let done = false;
-    try { done = action === 'send' ? typeof c.sendNow === 'function' && await c.sendNow(id) : await c.takeBack(id); } finally { this.post({ type: 'claudeQueueSettled', id }); }
-    if (!done) this.post({ type: 'note', text: CLAUDE_QUEUE_NOTES[action] });
-    if (done && action === 'edit' && item && item.text) this.post({ type: 'compose', refs: [], draft: item.text });
-    this.readClaudeQueue();
+    try { done = action === 'send' ? typeof c.sendNow === 'function' && await c.sendNow(id) : await c.takeBack(id); } finally { this.post({ type: 'heldSettled', id }); }
+    if (!done) this.post({ type: 'note', text: HELD_NOTES[action](this.agentName()) });
+    if (done && action === 'edit' && row && row.full) this.post({ type: 'compose', refs: [], draft: row.full });
   }
 
   /* Whether the conversation keeps its follow-ups in its agent's own queue (Codex's queued()). */

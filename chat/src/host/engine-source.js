@@ -61,7 +61,8 @@
  *   backend                 src/host/backend.js: listSessions(), onDidChangeSessions(fn),
  *                           engineOf(id), renameSession(id, title), deleteSession(id), canFork(id), engines() (each engine's
  *                           channels() and program(), for the notice)
- *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), send(id, text), panelOf(id),
+ *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), send(id, text) (a Promise of
+ *                           whether the conversation took the message, src/delivery-receipt.js), panelOf(id),
  *                           onDidChange
  *   goesOn(id)              optional: whether the conversation goes on with no page of it in this window, as one in the
  *                           conversation host does (src/host/session-manager.js)
@@ -146,6 +147,7 @@ const { noteCodexTitles } = require('./codex-titles');
 const { noteClaudeTitles } = require('./claude-titles');
 const { dropConversation: dropCodexPastes } = require('./codex-files');
 const codexDeliver = require('../../../src/agent-host/codex-deliver');
+const { outcomeOf } = require('../../../src/delivery-receipt');
 
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
@@ -674,13 +676,16 @@ function createEngineSource(agent, deps) {
       await paged(sessionId);
       return settled(() => messages.draft(sessionId, String(text), Date.now() + DRAFT_MS), DRAFT_MS);
     }
+    let taking;
     try {
       /* A Codex conversation takes what is handed to it into the turn that runs, as Codex's own extension hands it. */
-      deps.manager.send(sessionId, String(text), agent.engine === 'codex' ? { followUp: 'steer' } : undefined);
-      return { outcome: 'submitted' };
+      taking = deps.manager.send(sessionId, String(text), agent.engine === 'codex' ? { followUp: 'steer' } : undefined);
     } catch (e) {
       return { outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) };
     }
+    /* Submitted once the conversation took it (src/delivery-receipt.js): one whose program stopped as it came, or that
+       was let go of meanwhile, did not, and the answer says why. */
+    return outcomeOf(await Promise.resolve(taking).catch(() => null));
   }
 
   /* The engine's rows the session list read last, kept for listConversations(): stopped conversations whose plans

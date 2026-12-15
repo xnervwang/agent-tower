@@ -38,7 +38,8 @@ const { PassThrough } = require('stream');
  * after an interrupted turn, and before the stand-in exits at the end of its input.
  *
  * Its arguments, its folder, a few variables and the time are appended to FAKE_CLAUDE_LOG as one JSON line per start,
- * each message it reads adds a line with its text and the time, and each rename_session request adds a line too.
+ * each message it reads adds a line with its text and the time (`received`), each message it starts on, as it replays
+ * it, a line with its text (`ran`), and each rename_session request adds a line too.
  */
 function fakeProgram() {
   const fs = require('fs');
@@ -83,7 +84,10 @@ function fakeProgram() {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const waiting = [];
   const textOf = (m) => (m.message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
-  const replay = (m, content) => out({ type: 'user', message: { role: 'user', content: content || m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), isReplay: true });
+  const replay = (m, content) => {
+    if (process.env.FAKE_CLAUDE_LOG) fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, ran: textOf(m), at: Date.now() }) + '\n');
+    out({ type: 'user', message: { role: 'user', content: content || m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), isReplay: true });
+  };
   /* The texts of the messages that waited, which the turn takes now. */
   function takeWaiting() {
     const batch = waiting.splice(0);
@@ -1338,8 +1342,9 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
         ['endTurn', true, 'acceptEdits', 'claude-fake-2'], 'the next message starts the program again on the same session, with the model and mode chosen');
       const m = events.length;
       const [died, kept] = await withTimeout(Promise.all([c.send('crash'), c.send('sent as it died')]), 20000, 'a message sent as the program dies');
-      eq([died.reason, kept.reason, replyOf(since(m)), since(m).filter((e) => e.type === 'userMessage').map((e) => e.text)], ['error', 'endTurn', 'echo: sent as it died', ['crash', 'sent as it died']],
-        'a message the program had not taken when it died goes to the next process');
+      eq([died.reason, kept.reason, replyOf(since(m)), since(m).filter((e) => e.type === 'userMessage').map((e) => `${e.text}${e.held ? ' (held)' : ''}`)],
+        ['error', 'endTurn', 'echo: sent as it died', ['crash', 'sent as it died (held)', 'sent as it died']],
+        'a message the program had not taken when it died goes to the next process: given held as it was first written, and once more as the next process takes it');
     }
 
     {
@@ -1372,8 +1377,9 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const second = await withTimeout(mid || Promise.resolve(null), 20000, 'the message sent during it');
       const evs = since(n);
       eq([first.reason, !!second && second.turnId === first.turnId, shape(evs), replyOf(evs), starts().length - before],
-        ['endTurn', true, ['turnStart', 'user:step', 'toolCall', 'toolResult', 'user:mid one', 'turnEnd'], 'stepped, and read: mid one', 0],
-        'a message sent while the turn waits for a tool goes to the program at once and joins that turn after the tool\'s result; both sends end with the turn');
+        ['endTurn', true, ['turnStart', 'user:step', 'toolCall', 'user:mid one', 'toolResult', 'user:mid one', 'turnEnd'], 'stepped, and read: mid one', 0],
+        'a message sent while the turn waits for a tool goes to the program at once, given held, and joins that turn after the tool\'s result, given again; both sends end with the turn');
+      eq(evs.filter((e) => e.type === 'userMessage' && e.text === 'mid one').map((e) => !!e.held), [true, false], 'held as it was written, then taken');
     }
 
     {
@@ -1387,10 +1393,11 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const gotAll = records().filter((r) => r.received === 'later' && r.at >= t0);
       const got = gotAll[0];
       const evs = since(n);
-      const named = evs.filter((e) => e.type === 'turnStart').map((e) => e.turnId).join(' ') === evs.filter((e) => e.type === 'userMessage').map((e) => `turn-${e.messageId}`).join(' ');
-      eq([end1.reason, end2.reason, end1.turnId !== end2.turnId, !!got && got.at < ended1, gotAll.length, shape(evs), evs.filter((e) => e.type === 'turnStart').map((e) => !!e.unsolicited), named],
-        ['endTurn', 'endTurn', true, true, 1, ['turnStart', 'user:pause long', 'turnEnd', 'turnStart', 'user:later', 'turnEnd'], [false, false], true],
-        'a message sent while the model writes reaches the program before the turn ends; the program begins the next turn with it, and send() ends with that turn; each turn is named after the uuid of the message that began it');
+      const named = evs.filter((e) => e.type === 'turnStart').map((e) => e.turnId).join(' ') === evs.filter((e) => e.type === 'userMessage' && !e.held).map((e) => `turn-${e.messageId}`).join(' ');
+      eq([end1.reason, end2.reason, end1.turnId !== end2.turnId, !!got && got.at < ended1, gotAll.length, shape(evs), evs.filter((e) => e.type === 'turnStart').map((e) => !!e.unsolicited), named,
+        evs.filter((e) => e.type === 'userMessage').map((e) => !!e.held)],
+      ['endTurn', 'endTurn', true, true, 1, ['turnStart', 'user:pause long', 'user:later', 'turnEnd', 'turnStart', 'user:later', 'turnEnd'], [false, false], true, [false, true, false]],
+      'a message sent while the model writes reaches the program before the turn ends, given held; the program begins the next turn with it, where it is given again, and send() ends with that turn; each turn is named after the uuid of the message that began it');
     }
 
     {
@@ -1398,10 +1405,10 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const [e1, e2, e3] = await withTimeout(Promise.all([c.send('pause'), c.send('b1'), c.send('b2', { images: [{ mediaType: 'image/png', data: 'AAA', name: 'dot.png' }] })]),
         20000, 'two messages that waited');
       const evs = since(n);
-      eq([e1.turnId !== e2.turnId, e2.turnId === e3.turnId, evs.filter((e) => e.type === 'userMessage').map((e) => [e.text, (e.attachments || []).map((x) => x.name).join(',')]),
-        evs.filter((e) => e.type === 'turnStart').length, replyOf(evs)],
-      [true, true, [['pause', ''], ['b1', ''], ['b2', 'dot.png']], 2, 'pausedecho: b1\nb2'],
-      'messages that waited for a turn go to the model together in the next one, and each shows once, as it was sent, with its attachments');
+      const told = (held) => evs.filter((e) => e.type === 'userMessage' && !!e.held === held).map((e) => [e.text, (e.attachments || []).map((x) => x.name).join(',')]);
+      eq([e1.turnId !== e2.turnId, e2.turnId === e3.turnId, told(false), told(true), evs.filter((e) => e.type === 'turnStart').length, replyOf(evs)],
+        [true, true, [['pause', ''], ['b1', ''], ['b2', 'dot.png']], [['b1', ''], ['b2', 'dot.png']], 2, 'pausedecho: b1\nb2'],
+        'messages that waited for a turn go to the model together in the next one; each is given held once as it was written and taken once, as it was sent, with its attachments');
     }
 
     {

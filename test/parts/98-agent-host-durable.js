@@ -269,7 +269,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
 
   /* The restart command while a turn waits, a window's message in it not answered yet: the message reaches the
      engine once. An engine that cannot suspend has its conversation opened anew on the next host, which answers the
-     window's second try as over; one that suspends has it taken on, and the second try gets the end of its turn. */
+     window's second try as over and taken; one that suspends has it taken on, and the second try gets the end of its turn. */
   for (const suspends of [false, true]) {
     const what = suspends ? 'an engine that suspends' : 'an engine that cannot suspend';
     const rb = tmp(suspends ? 'resend-kept' : 'resend');
@@ -331,8 +331,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       eq([restarted, !!rec2, rec2 && rec2.conv === [...fr.live.values()][0], sent, end && end.type, users], [true, true, true, ['ask'], 'turnEnd', 1],
         `restarting while a turn waits, ${what}: the next host takes the conversation on, the message reaches the engine once, and the window's second try gets the end of its turn`);
     } else {
-      eq([restarted, !!rec2, sent, answered, users], [true, true, ['ask'], { end: null }, 1],
-        `restarting while a turn waits, ${what}: the next host opens the conversation anew, the message reaches the engine once, the window shows it once, and its second try is answered as over`);
+      /* Over with no end, and taken: the send resolves to nothing, which a delivery receipt counts as sent. */
+      const second = !answered ? 'not answered' : answered.end === undefined ? 'taken, no end' : answered.end;
+      eq([restarted, !!rec2, sent, second, users], [true, true, ['ask'], 'taken, no end', 1],
+        `restarting while a turn waits, ${what}: the next host opens the conversation anew, the message reaches the engine once, the window shows it once, and its second try is answered as over and taken`);
     }
     await wr.dispose();
     for (const h of made) if (!h.exited) await h.close();
