@@ -250,26 +250,24 @@ test("the panel sends the policy with the options of a conversation whose engine
 test('on Codex\'s page a code block keeps its Wrap button, Codex\'s own, which says Enable word wrap and Disable word wrap; its head is named as on the other pages', () => {
   assert.equal(X.codeWrapTitle(false, true), 'Enable word wrap');
   assert.equal(X.codeWrapTitle(true, true), 'Disable word wrap');
-  assert.deepEqual(['bash', 'sh', 'JSON', 'ts', 'yml', 'html', 'text', '', 'tsv'].map((l) => X.codeLangName(l, true)),
-    ['Bash', 'Bash', 'JSON', 'TypeScript', 'YAML', 'XML', 'Plain text', 'Plain text', 'tsv'], 'a language it has no name for keeps its id');
-  assert.equal(X.codeLangName('tsv', true, 'one line'), 'tsv', 'a block of one line is headed there too');
+  assert.equal(X.codeLangName.length, 1, 'no name of Codex\'s own for a language');
   const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, wrappedBlocks\.has\(block\+\+\)\);/, 'the Wrap button on a Codex page only');
-  assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', false, code \? code\.textContent : ''\);\n\s+if \(langName\) wrap\.appendChild\(el\('span', 'code-lang', langName\)\);/,
+  assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', code \? code\.textContent : ''\);\n\s+if \(langName\) wrap\.appendChild\(el\('span', 'code-lang', langName\)\);/,
     'the head named as the Claude Code panel\'s new look names it, a Codex page\'s too');
 });
 
 test("on every agent's page a code block's head names its language as the Claude Code panel's new look does, at the top left", () => {
   const two = 'def f():\n    return 1\n';
-  assert.deepEqual(['python', 'py', 'PY', 'js', 'ts', 'sh', 'zsh', 'bash', 'yml', 'c++', 'json', 'html', 'golang', 'objc'].map((l) => X.codeLangName(l, false, two)),
+  assert.deepEqual(['python', 'py', 'PY', 'js', 'ts', 'sh', 'zsh', 'bash', 'yml', 'c++', 'json', 'html', 'golang', 'objc'].map((l) => X.codeLangName(l, two)),
     ['Python', 'Python', 'Python', 'JavaScript', 'TypeScript', 'Shell', 'Shell', 'Bash', 'YAML', 'C++', 'JSON', 'HTML', 'Go', 'Objective-C'], 'capitalised as that panel writes them');
-  assert.equal(X.codeLangName('tsv', false, two), 'Code', 'a language it has no name for is Code');
-  assert.equal(X.codeLangName('', false, 'sum = add(2, 3) and then more\nprint(sum)\n'), 'Text', 'a block without a language is Text');
-  assert.equal(X.codeLangName('txt', false, 'a first line of more than fourteen\nsecond\n'), 'Text');
-  assert.equal(X.codeLangName('python', false, 'x = 1\n'), '', 'a block of one line has no head');
-  assert.equal(X.codeLangName('python', false, ''), '');
-  assert.equal(X.codeLangName('', false, 'Output:\nsum(2, 3) = 5\n'), '', 'nor a Text block whose first line has 14 plain characters or fewer');
-  assert.equal(X.codeLangName('python', false, 'Output:\nsum(2, 3) = 5\n'), 'Python', 'that is for Text only');
+  assert.equal(X.codeLangName('tsv', two), 'Code', 'a language it has no name for is Code');
+  assert.equal(X.codeLangName('', 'sum = add(2, 3) and then more\nprint(sum)\n'), 'Text', 'a block without a language is Text');
+  assert.equal(X.codeLangName('txt', 'a first line of more than fourteen\nsecond\n'), 'Text');
+  assert.equal(X.codeLangName('python', 'x = 1\n'), '', 'a block of one line has no head');
+  assert.equal(X.codeLangName('python', ''), '');
+  assert.equal(X.codeLangName('', 'Output:\nsum(2, 3) = 5\n'), '', 'nor a Text block whose first line has 14 plain characters or fewer');
+  assert.equal(X.codeLangName('python', 'Output:\nsum(2, 3) = 5\n'), 'Python', 'that is for Text only');
   const head = CSS.slice(CSS.indexOf('\n.code > .code-lang {'));
   assert.match(head, /^\n\.code > \.code-lang \{\n  top: 6px;\n  left: 10px;\n  right: auto;\n  font-family: var\(--vscode-font-family\);\n  font-weight: 500;/);
   assert.match(head, /\n\.code:has\(> \.code-lang\) > pre \{\n  padding-top: calc\(11px \+ var\(--small\) \* 1\.4\);/, 'the code starts under it');

@@ -44,8 +44,8 @@ test('a Claude Code or OpenCode page takes the background of where it is: the ed
   assert.match(CSS, /\n {2}--at-bg: var\(--page-bg\);/, 'such as the surface of menus and dialogs');
   assert.match(CSS, /:root\[data-place="tab"\] \{\n {2}--tab-well: rgb\(255 255 255 \/ 0\.043\);\n\}\n:root\[data-place="tab"\]:has\(> body\.vscode-light\) \{\n {2}--tab-well: rgb\(0 0 0 \/ 0\.031\);\n\}/,
     'the faint fill of the Claude Code panel\'s boxes on the editor\'s background');
-  assert.match(CSS, /:root\[data-place="tab"\] body:not\(\[data-agent="Codex"\]\):not\(\.vscode-high-contrast\) :is\(\.tool-body, \.changes-box, \.child:not\(\.tool\.has-prompt > \.child\), \.question\.settled \.q-form, \.plan-box, \.md pre\) \{\n {2}background: var\(--tab-well\);\n\}/,
-    'in a tab the boxes that take the editor\'s background elsewhere take that fill, so that they stand out from the page');
+  assert.match(CSS, /:root\[data-place="tab"\] body:not\(\.vscode-high-contrast\) :is\(\.tool-body, \.changes-box, \.child:not\(\.tool\.has-prompt > \.child\), \.question\.settled \.q-form, \.plan-box, \.md pre\) \{\n {2}background: var\(--tab-well\);\n\}/,
+    'in a tab the boxes that take the editor\'s background elsewhere take that fill, so that they stand out from the page, on every page');
 });
 
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');

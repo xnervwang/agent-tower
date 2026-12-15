@@ -196,7 +196,8 @@ test('the model button has Fast\'s bolt or Ultrafast\'s double bolt before the n
   assert.match(paint, /const inUse = speedsNow && speedsNow\.selected \? speedsNow\.tiers\.find\(\(t\) => t\.id === speedsNow\.selected\) : null;\n\s+const mark = inUse \? tierMark\(speedKind\(inUse\)\) : '';/);
   assert.match(paint, /if \(!tier\) \{ tier = el\('span', 'cx-model-tier'\); if \(name && name\.parentNode === btn\) btn\.insertBefore\(tier, name\); else btn\.prepend\(tier\); \}/, 'before the name');
   assert.ok(own.indexOf('let speedsNow = null;') < own.indexOf('function paintModel(btn,'), 'known before the pill is drawn');
-  assert.match(own, /speedsNow = tiers\.length \? \{ tiers, selected: [^\n]+\n\s+if \(typeof deps\.repaintModel === 'function'\) deps\.repaintModel\(\);/, 'drawn again as the speed changes');
+  assert.match(own, /speedsNow = tiers\.length \? \{ tiers, selected: [^\n]+\n\s+repaint\(\);/, 'drawn again as the speed changes');
+  assert.match(own, /const repaint = \(\) => \{ if \(typeof deps\.repaintModel === 'function'\) deps\.repaintModel\(\); \};/);
   const rule = CSS.slice(CSS.indexOf('body.cx-chrome #model .cx-model-tier {'));
   assert.match(rule, /^body\.cx-chrome #model \.cx-model-tier \{\n\s+display: inline-flex;\n\s+flex: none;\n\s+align-items: center;\n\s+width: 14px;\n\s+height: 14px;\n\s+margin-right: 4px;\n\s+color: var\(--vscode-foreground\);/);
   assert.match(inMedia('@media (max-width: 302px)', 'body.cx-chrome #model .cx-model-tier'), /display: none;/, 'it goes with the name on a narrow page');

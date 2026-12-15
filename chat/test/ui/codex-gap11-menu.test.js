@@ -238,8 +238,6 @@ test('the live line names the stop as Codex\'s slider does: Medium is Standard, 
   assert.equal(CH.powerSaid({ model: '5.6 Sol', effort: 'xhigh', place: 5, all: 6 }), '5.6 Sol Extra High, 5 of 6.');
   assert.equal(CH.powerSaid({ model: 'Custom', effort: 'low', place: 1, all: 4 }), 'Custom Light, 1 of 4.');
   assert.equal(CH.powerSaid({ model: '6.3 Astra', effort: 'persistent', place: 6, all: 6 }), '6.3 Astra Persistent, 6 of 6.');
-  const own = read('media', 'codex-chrome.js');
-  assert.match(own, /box\.removeAttribute\('role'\);\n\s+box\.removeAttribute\('aria-label'\);/, 'the effort box is no group of its own on a Codex page');
   const home = read('media', 'codex-home.js');
   assert.match(home, /const said = CH\.powerSaid\(\{ model: s\.kind === 'default' \? CH\.shortName\(names\[s\.stops\[at\]\.model\] \|\| s\.stops\[at\]\.model\) : CH\.modelShort\(H\.model, known\), effort: H\.effort, place, all \}\);/);
 });
@@ -393,12 +391,9 @@ test('over the slider each 30px of the wheel goes a stop, picked at once, never 
   assert.equal(CH.stopAt([45, 87, 129], 300), 2);
 });
 
-test('both pages hand their sliders to the drag, drawing the head for what it shows and Keep holding while it holds', () => {
+test('the home page hands its slider to the drag, drawing the head for what it shows and Keep holding while it holds; a conversation\'s page has the efforts\' row', () => {
   const own = read('media', 'codex-chrome.js');
-  assert.match(own, /effortDrag = pickerDrag\(track, \{\n\s+doc: document, win: window, persistent: persistentBtn, at, on: apart\.on, pull: !pair && !e\.given && !!apart\.persistent,/);
-  assert.match(own, /confirm: \(\) => \{ closeModels\(false\); const input = \$\('input'\); if \(input\) input\.focus\(\); \},/, 'a press on the knob in use closes the popup, the focus to the message box');
-  assert.match(own, /if \(effortDrag && effortDrag\.dragging\(\)\) \{ effortHeld = true; lastEffort = e; return true; \}/, 'not drawn again under the pointer');
-  assert.match(own, /hold: \(state\) => redrawHead\(state === 'holding' \? \{ value: 'persistent', note: KEEP_WORDS, held: true \}/);
+  assert.doesNotMatch(own, /effortDrag = pickerDrag/, 'a conversation\'s page has no slider of Codex\'s to drag (codex-shared-menus.test.js)');
   const home = read('media', 'codex-home.js');
   assert.match(home, /homeDrag = CH\.pickerDrag\(track, \{\n\s+doc: document, win: window, persistent: persistentBtn, at, on: apart\.on, pull: !pair && !!apart\.persistent,/);
   assert.match(home, /if \(homeDrag && homeDrag\.dragging\(\)\) \{ homeHeld = true; return; \}/);
@@ -473,9 +468,10 @@ test('the popup\'s rows, head button, Reset and speed show the focus by their co
   assert.ok(CSS.indexOf('.cx-mp-speed:focus-visible {') < CSS.indexOf('/* ---- Model popup: end ---- */'), 'in the part the home page has too');
 });
 
-test('the speeds are the head\'s on both pages, none in the list', () => {
+test('the speeds are the head\'s on the home page and a row of their own under the efforts on a conversation\'s, none in the list', () => {
   const own = read('media', 'codex-chrome.js');
   assert.doesNotMatch(own, /PICKER_WORDS\.speed\), \.\.\.speed\]/, 'no Speed rows after the models');
+  assert.match(own, /const row = el\('div', 'model-speed'\);/, 'a conversation\'s page: Codex\'s control in a row of its own (speedRow)');
   assert.match(own, /if \(!m \|\| m\.type !== 'codexSpeeds'\) return;/, 'a conversation\'s page hears the speeds the host tells it');
   assert.match(own, /speedControl\(document, \{ speeds: speedsNow, set: \(tier\) => api\.postMessage\(\{ type: 'codexSpeed', tier: tier \|\| '' \}\), tip, win: window \}\);/);
   const home = read('media', 'codex-home.js');

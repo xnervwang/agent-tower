@@ -4,12 +4,11 @@
 
 'use strict';
 /*
- * A Codex conversation's log as Codex's own page draws it (media/codex-timeline.js): the words of a command's row
- * (its time, a background terminal, a command reading the date, a skill's script), of a web search's row, of a group's
- * line and of a running group's line; a command's card's Copy output; reads, searches and listings that do not open;
- * a sub-agent's line and its button; the line of a turn's reconnects and Retry under a busy server's error; a hook's
+ * A Codex conversation's log as Codex's own page draws what only it has (media/codex-timeline.js) over the rows the
+ * other agents' pages draw too: a command's card's Copy output; a read, a search or a listing as the shared row; a
+ * sub-agent's row and its button; the line of a turn's reconnects and Retry under a busy server's error; a hook's
  * feedback and a notice folded to one line; the model change and rerouted lines; a compaction that shimmers; the time
- * under a reply and over your message; the line between messages far apart in time.
+ * under a reply and over your message; no line of its own between messages far apart in time.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,16 +21,9 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf
 
 const cmd = (command, extra = {}) => ({ kind: 'tool', id: extra.id || 'c1', turn: 't1', name: 'shell', at: 1000, state: 'done',
   input: JSON.stringify({ command, commandActions: [{ type: 'unknown', command }] }), ...extra });
-const patch = (files, extra = {}) => ({ kind: 'tool', id: extra.id || 'p1', turn: 't1', name: 'apply_patch', at: 1000, state: 'done',
-  input: JSON.stringify({ patchText: `*** Begin Patch\n${files.map(([k, f]) => `*** ${k} File: ${f}\n+x`).join('\n')}\n*** End Patch` }), ...extra });
 const read = (file, extra = {}) => ({ kind: 'tool', id: extra.id || 'r1', turn: 't1', name: 'shell', at: 1000, state: 'done',
   input: JSON.stringify({ command: `cat ${file}`, commandActions: [{ type: 'read', command: `cat ${file}`, name: file, path: file }] }),
   actions: [{ type: 'read', command: `cat ${file}`, name: file, path: file }], ...extra });
-const search = (query, where, extra = {}) => {
-  const a = { type: 'search', command: 'rg', ...(query ? { query } : {}), ...(where ? { path: where } : {}) };
-  return { kind: 'tool', id: extra.id || 's1', turn: 't1', name: 'shell', at: 1000, state: 'done', input: JSON.stringify({ command: 'rg', commandActions: [a] }), actions: [a], ...extra };
-};
-const words = (w) => (w ? [w.name, w.summary, w.after].filter(Boolean).join(' ') : null);
 
 /* A small stand-in for the elements the page draws: children, classes, attributes and the text in them. */
 function fakeEl(tag = 'div') {
@@ -105,105 +97,6 @@ const page = (entries, more = {}) => {
   return { p, posted, log };
 };
 
-/* ---------- M117: a group's words ---------- */
-
-test("a command that fetches a page from the web counts as searching the web in its group's words, not as a command, as on Codex's page", () => {
-  const curl = cmd('curl -s https://example.com', { id: 'c1', display: { exitCode: 0 } });
-  const echo = cmd('echo hi', { id: 'c2', display: { exitCode: 0 } });
-  assert.equal(CT.groupLabel([curl, echo]), 'Ran a command, searched the web');
-  assert.equal(CT.groupLabel([read('a.txt'), curl]), 'Read files, searched the web');
-  assert.equal(CT.groupLabel([read('a.txt'), { ...curl, state: 'running', display: null }]), 'Read files, searched the web', 'one still running too');
-  assert.equal(CT.groupLabel([read('a.txt'), { ...curl, state: 'error', display: { exitCode: 6 } }]), 'Read files, ran a command', 'one that failed stays a command');
-});
-
-test('the files a change stopped part way was creating are Stopped creating a file, the others Edited files', () => {
-  assert.equal(CT.groupLabel([patch([['Add', 'new.txt']], { state: 'aborted' }), read('a.txt')]), 'Stopped creating a file, read files');
-  assert.equal(CT.groupLabel([patch([['Add', 'a.txt'], ['Add', 'b.txt']], { state: 'aborted' })]), 'Stopped creating files');
-  assert.equal(CT.groupLabel([patch([['Update', 'a.txt'], ['Add', 'b.txt']], { state: 'aborted' })]), 'Edited a file, stopped creating a file', 'a file it was changing is still edited');
-  assert.equal(CT.groupLabel([patch([['Add', 'a.txt']]), read('b.txt')]), 'Edited a file, read files', 'a file it made is edited');
-});
-
-test('a running command without a line of its own heads its group as Running command', () => {
-  assert.equal(CT.runningLabel(cmd('', { state: 'running' })), 'Running command');
-  assert.equal(CT.runningLabel(cmd('sleep 5', { state: 'running' })), 'Running sleep 5');
-});
-
-/* ---------- M118, M120, M121, M126: a command's row ---------- */
-
-test("a command's row says how long it ran, as Codex's page: in its time, after its stop, for while it runs, nothing under a second", () => {
-  assert.equal(words(CT.callWords(cmd('make', { display: { exitCode: 0, durationMs: 2300 } }))), 'Ran make in 2s');
-  assert.equal(words(CT.callWords(cmd('make', { state: 'aborted', display: { exitCode: null, durationMs: 2300 } }))), 'Stopped make after 2s');
-  assert.equal(words(CT.callWords(cmd('make', { display: { exitCode: 0, durationMs: 900 } }))), 'Ran make', 'under a second');
-  assert.equal(words(CT.callWords(cmd('make', { display: { exitCode: 0, durationMs: 125000 } }))), 'Ran make in 2m 5s');
-  assert.equal(CT.elapsedText(120000), '2m 0s', "a minute's seconds are written when they are none");
-  assert.equal(CT.elapsedText(3605000), '1h 0m 5s');
-  assert.equal(words(CT.callWords(cmd('make', { display: { exitCode: 0, durationMs: 2300, processId: 'p1' } }), { turnOver: true })), 'Ran make',
-    "a background terminal once its turn is over has no time");
-  assert.equal(words(CT.callWords(cmd('make', { display: { exitCode: 0, durationMs: 2300, processId: 'p1' } }))), 'Ran make in 2s', 'while its turn runs it has one');
-  assert.equal(words(CT.callWords(cmd('sleep 9', { state: 'running', at: 4700 }), { now: 5000 })), 'Running sleep 9', 'no "for 0s" in its first second');
-  assert.equal(words(CT.callWords(cmd('sleep 9', { state: 'running', at: 1000 }), { now: 4500 })), 'Running sleep 9 for 3s');
-});
-
-test("a command that reads the date, a skill's script and a command without a line are named as Codex's page names them", () => {
-  assert.equal(words(CT.callWords(cmd('date'))), 'Checked the current date and time');
-  assert.equal(words(CT.callWords(cmd('date +%Y-%m-%d', { display: { exitCode: 0, durationMs: 1200 } }))), 'Checked the current date and time in 1s');
-  assert.equal(words(CT.callWords(cmd('date -u', { state: 'aborted' }))), 'Stopped checking the current date and time');
-  assert.equal(words(CT.callWords(cmd('date', { state: 'running', at: 4000 }), { now: 4500, background: true })), 'Checking the current date and time');
-  assert.equal(CT.dateCommand('date; rm x'), false, 'a line with more in it is not');
-  assert.equal(CT.dateCommand('date -d tomorrow'), false);
-  const script = 'python3 /home/u/.codex/skills/fmt/scripts/run.py --all';
-  assert.deepEqual(CT.skillScript(script), { fileName: 'run.py', skillName: 'Fmt' });
-  assert.equal(CT.skillScript('python3 tools/run.py'), null, 'not a skill');
-  assert.equal(words(CT.callWords(cmd(script))), 'Ran script run.py from Fmt skill');
-  assert.equal(words(CT.callWords(cmd(script, { state: 'running' }), { background: true })), 'Started background terminal running run.py from Fmt skill');
-  assert.equal(words(CT.callWords(cmd(script, { display: { exitCode: 0, processId: 'p1' } }), { turnOver: true })), 'Background terminal finished running run.py from Fmt skill');
-  assert.equal(words(CT.callWords(cmd('', { state: 'running', at: 1000 }), { now: 4500 })), 'Running command for 3s');
-  assert.equal(words(CT.callWords(cmd('', { state: 'aborted' }))), 'Stopped command');
-  assert.equal(words(CT.callWords(cmd('', { display: { exitCode: 0 } }))), 'Ran command');
-});
-
-test('a background terminal that the user stopped says so, and one without a line is a background terminal alone', () => {
-  const stopped = { stopped: true, turnOver: true };
-  assert.equal(words(CT.callWords(cmd('sleep 60', { doneAt: 4500, display: { exitCode: 0, processId: 'p1' } }), stopped)), 'Ran sleep 60', 'one that ended after the stop is named by how it ended');
-  assert.equal(words(CT.callWords(cmd('sleep 60', { state: 'aborted' }), { background: true, turnOver: true })), 'Background terminal stopped with sleep 60');
-  assert.equal(words(CT.callWords(cmd('', { state: 'aborted' }), { background: true, turnOver: true })), 'Background terminal stopped');
-  assert.equal(words(CT.callWords(cmd('sleep 60', { doneAt: 3500, display: { exitCode: 0, processId: 'p1' } }), stopped)), 'Ran sleep 60', 'one that ended before the stop just ran');
-  assert.equal(words(CT.callWords(cmd('', { state: 'running' }), { background: true })), 'Started background terminal');
-  assert.equal(words(CT.callWords(cmd('', { display: { exitCode: 0, processId: 'p1' } }), { turnOver: true })), 'Background terminal finished');
-  assert.equal(CT.callWords(cmd('sleep 60', { state: 'running' }), { stopped: true }).name, CT.UNKNOWN_END, 'still running once its turn was stopped');
-  assert.equal(words(CT.callWords(cmd('sleep 60', { state: 'aborted' }), { prose: true })), 'Stopped command', 'the everyday mode names none');
-});
-
-test('a search for nothing in particular is Searched for files, in a folder or not, and Searching while it runs', () => {
-  assert.equal(words(CT.callWords(search('', 'src'))), 'Searched for files');
-  assert.equal(words(CT.callWords(search('', ''))), 'Searched for files');
-  assert.equal(words(CT.callWords(search('total', 'src'))), 'Searched for total in src');
-  assert.equal(words(CT.callWords(search('', 'src', { state: 'running' }))), 'Searching for files');
-});
-
-/* ---------- M123: a running search's line ---------- */
-
-test("a running search's line names its folder before what it looks for, as Codex's page", () => {
-  const s = search('total', 'src', { state: 'running' });
-  assert.equal(CT.runningLabel(s), 'Searching files in src folder');
-  assert.equal(CT.runningLabel(search('total', '.', { state: 'running' })), 'Searching for total');
-  assert.equal(CT.runningLabel(search('total', './', { state: 'running' })), 'Searching for total');
-  assert.equal(CT.runningLabel(search('total', '', { state: 'running' })), 'Searching for total');
-});
-
-/* ---------- M125: a web search's row ---------- */
-
-test("a web search's row names the page it opened, the words it found in a page and its sites, as Codex's page", () => {
-  const web = (input, state = 'done') => ({ kind: 'tool', id: 'w1', turn: 't1', name: 'websearch', state, input: JSON.stringify(input), summary: '' });
-  assert.equal(words(CT.callWords(web({ query: '', url: 'https://a.example/x' }))), 'Searched the web for https://a.example/x');
-  assert.equal(words(CT.callWords(web({ query: '', url: 'https://a.example/x', pattern: 'tax' }))), "Searched the web for 'tax' in https://a.example/x");
-  assert.equal(words(CT.callWords(web({ query: 'rates site:www.irs.gov' }))), 'Searched the web for rates | irs.gov');
-  assert.equal(words(CT.callWords(web({ query: 'a site:x.com OR site:y.org' }))), 'Searched the web for a | x.com · y.org');
-  assert.equal(words(CT.callWords(web({ query: '', queries: ['first one', 'second'] }))), 'Searched the web for first one ...');
-  assert.equal(words(CT.callWords(web({ query: 'rounding' }, 'running'))), 'Searching the web for rounding');
-  assert.equal(words(CT.callWords(web({ query: '' }))), 'Searched the web');
-});
-
 /* ---------- M119, M122, M124: a call's row on the page ---------- */
 
 test("a command's card has Copy output over its output, which copies what it printed", () => {
@@ -221,33 +114,19 @@ test("a command's card has Copy output over its output, which copies what it pri
   assert.match(CSS, /\.tool-out:hover \.cx-copy-out,\n\.cx-copy-out:focus-visible \{\n\s*opacity: 1;/, 'shown with the pointer over the output');
 });
 
-test("a running command's time is part of its words, cut off with the end of a long command", () => {
-  const item = cmd('sleep 9', { state: 'running', at: 1000 });
-  const row = toolRow(item);
-  const { p } = page(() => [row]);
-  p.paintTool(row, item);
-  assert.equal(row.summary.textContent, 'sleep 9 for 4s', 'in the words the row cuts off');
-  const after = findIn(row.head, /\bcx-after\b/);
-  assert.ok(!after || after.hidden, 'not after them');
-});
-
-test('a read, a search or a listing is a line with nothing to open, as on Codex\'s page', () => {
+test('a read, a search or a listing is the shared row, which opens as any call\'s row does, as the Claude Code panel\'s new look draws a Read', () => {
   const item = read('README.md');
   const row = toolRow(item);
   const { p } = page(() => [row]);
   p.paintTool(row, item);
-  assert.equal(row.head.getAttribute('aria-expanded'), null, 'nothing to expand');
-  assert.equal(row.head.getAttribute('role'), null);
-  assert.equal(row.head.dataset.tip, undefined, 'no Show the input and result');
-  assert.ok(row.el.classList.contains('cx-noopen'));
-  assert.equal(fire(row.head, 'click'), true, "a click does not reach chat.js, which would open it");
-  const cmdRow = toolRow(cmd('make'));
-  p.paintTool(cmdRow, cmdRow.item);
-  assert.equal(cmdRow.head.getAttribute('aria-expanded'), 'false', 'a command still opens on its card');
-  assert.ok(!cmdRow.el.classList.contains('cx-noopen'));
+  assert.equal(row.head.getAttribute('aria-expanded'), 'false', 'it opens');
+  assert.equal(row.head.getAttribute('role'), 'button');
+  assert.ok(!row.el.classList.contains('cx-noopen'));
+  assert.equal(fire(row.head, 'click'), false, 'a click reaches chat.js');
+  assert.equal(row.name.textContent, '', 'its name is chat.js\'s');
 });
 
-/* ---------- M137, M138: a sub-agent's line ---------- */
+/* ---------- M137, M138: a sub-agent's row ---------- */
 
 test("a sub-agent's line says interrupted, unavailable and updated, and a message one sent is a line of its own", () => {
   assert.equal(CT.childLine({ title: 'Verify totals', status: 'interrupted' }), 'Verify totals interrupted');
@@ -258,19 +137,31 @@ test("a sub-agent's line says interrupted, unavailable and updated, and a messag
   assert.equal(CT.childLine({ title: 'Verify totals', status: 'done' }), 'Verify totals finished');
 });
 
-test("a sub-agent's line is a button that opens its conversation, as Codex's page has it", () => {
-  const row = { el: el('div', 'tool tl'), item: { kind: 'subagent', id: 's1' } };
+test("a sub-agent's row keeps the shared row and box, with a button at its right that opens its conversation", () => {
+  const box = { box: el('div', 'child'), head: el('div', 'child-head'), state: el('span', 'child-state') };
+  box.head.append(box.state);
+  box.box.append(box.head);
+  const row = { el: el('div', 'tool subagent tl'), childC: box, item: { kind: 'subagent', id: 's1' } };
+  row.el.append(box.box);
   const { p, posted } = page(() => [row]);
   p.paintItem(row, { kind: 'subagent', id: 's1', childId: 'th-9', title: 'Verify totals', status: 'running' });
-  const line = findIn(row.el, /\bcx-child-line\b/);
-  assert.equal(line.tagName, 'BUTTON');
-  assert.equal(line.getAttribute('aria-label'), 'Open Verify totals subagent');
-  assert.equal(line.textContent, 'Verify totals started working');
-  fire(line, 'click');
+  assert.equal(findIn(row.el, /\bcx-child-line\b/), null, 'no line of its own');
+  assert.ok(box.box.children.includes(box.head), 'the shared box stays');
+  const b = findIn(box.head, /\bcx-child-open\b/);
+  assert.equal(b.tagName, 'BUTTON');
+  assert.equal(b.getAttribute('aria-label'), 'Open Verify totals subagent');
+  assert.equal(b.hidden, false);
+  fire(b, 'click');
   assert.deepEqual(posted.at(-1), { type: 'openConversation', sourceId: 'codex', sessionId: 'th-9' });
-  const msg = { el: el('div', 'tool tl'), item: { kind: 'subagent', id: 's2' } };
+  const call = toolRow({ kind: 'tool', id: 't1', turn: 't1', name: 'task', state: 'done' });
+  p.paintItem(call, { ...call.item, child: { childId: 'th-9', title: 'Verify totals', status: 'done' } });
+  assert.ok(!findIn(call.head, /\bcx-child-open\b/), 'a call without the shared box has none');
+  const msgBox = { box: el('div', 'child'), head: el('div', 'child-head'), state: el('span', 'child-state') };
+  msgBox.head.append(msgBox.state);
+  const msg = { el: el('div', 'tool subagent tl'), childC: msgBox, item: { kind: 'subagent', id: 's2' } };
   p.paintItem(msg, { kind: 'subagent', id: 's2', childId: 'th-9', title: 'Verify totals', said: 'message' });
-  assert.equal(findIn(msg.el, /\bcx-child-line\b/).tagName, 'DIV', 'a message is not one to open');
+  assert.equal(findIn(msgBox.head, /\bcx-child-open\b/).hidden, true, 'a message is not one to open');
+  assert.equal(msgBox.state.textContent, 'Sent message to Verify totals', 'its box says it was a message');
 });
 
 /* ---------- M139, M140: reconnects and Retry ---------- */
@@ -434,20 +325,11 @@ test('a Codex page draws no separator of its own between messages far apart: the
 
 /* ---------- a quiet reply ---------- */
 
-test("a quiet reply is a reply as any other: the line between messages, the turn's live words and what of the turn shows", () => {
-  const base = new Date(2026, 10, 10, 9, 0).getTime();
-  const items = [
-    { kind: 'user', id: 'u1', turn: 't1', at: base },
-    { kind: 'text', id: 'q1', turn: 't1', at: base + 60e3, quiet: true, text: '-' },
-    { kind: 'text', id: 'x2', turn: 't2', at: base + 30 * 60e3, text: 'Later.' },
-  ];
-  assert.ok(CT.daySeparators(items, base + 3600e3 * 2).has('x2'), 'a reply 29 minutes after a quiet one gets the line, as after any reply');
-  const reasoning = { kind: 'reasoning', id: 'r1', turn: 't1', text: '**Checking the totals**' };
-  assert.equal(CT.liveHeading([reasoning, { kind: 'text', id: 'q2', turn: 't1', quiet: true, text: '-' }]), '', 'the summary before a quiet reply no longer heads the live line');
-  /* While the turn runs, a quiet reply shows, so the Thinking line is not drawn under it. */
+test("a quiet reply is a reply as any other: no Thinking line of Codex's under it while its turn runs", () => {
   const user = { el: el('div', 'msg user'), item: { kind: 'user', id: 'u1', turn: 't1', at: 4000 } };
   const reply = { el: el('div', 'msg reply tl'), item: { kind: 'text', id: 'q3', turn: 't1', at: 4500, quiet: true, text: '-' } };
   const { p, log } = page(() => [user, reply], { head: () => ({ status: 'working' }), clock: () => 5000 });
   p.paintTimeline();
   assert.equal(findIn(log, /\bcx-think-line\b/), null, 'no Thinking line under a quiet reply');
+  assert.equal(CT.daySeparators, undefined, 'and no line of its own between messages far apart');
 });

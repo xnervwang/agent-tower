@@ -309,10 +309,10 @@ test('a suggestion card is titled by the tool, says Connect or Enable, then Cont
   assert.deepEqual(CX.suggestionWords({ kind: 'plugin', action: 'enable', name: 'Figma' }), { open: 'Enable', after: '', title: 'Figma' });
 });
 
-test('chat.js gives the part the Speed rows, the effort names and the suggestion card', () => {
+test('chat.js gives the part the effort names and the suggestion card, and the model list no Speed rows of its', () => {
   assert.match(PAGE, /applyOptions\(CX \? CX\.namedOptions\(m\.options\) : m\.options\);/);
-  assert.match(PAGE, /if \(CX\) actions\.push\(\.\.\.CX\.speedRows\(modelRow\)\);/);
-  assert.match(PAGE, /\} else if \(row\.dataset\.action === 'speed'\) \{\n\s*api\.postMessage\(\{ type: 'codexSpeed', tier: row\.dataset\.tier \|\| '' \}\);/);
+  assert.doesNotMatch(PAGE, /CX\.speedRows|row\.dataset\.action === 'speed'/, "the speeds are Codex's control in the popup (codex-chrome.js speedRow)");
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'media', 'codex-composer.js'), 'utf8'), /function speedRows|m\.type === 'codexSpeeds'/);
   assert.match(PAGE, /if \(CX && item\.suggestion\) \{ CX\.createSuggestion\(entry, item\); break; \}/);
   assert.match(PAGE, /if \(entry\.suggestionCard\) \{ CX\.fillSuggestion\(entry, item\); break; \}/);
 });

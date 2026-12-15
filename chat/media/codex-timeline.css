@@ -2,68 +2,19 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A Codex conversation's log as Codex's own page draws its calls (codex-timeline.js marks the page body.cx-tl): rows
-   without the line and dots down the left side, a call's row an icon and a sentence, and calls next to each other under
-   the line that says what they did. Your messages, the thinking rows, the replies' times, the working line and the date
-   line are the Claude Code panel's new look, as on the other agents' pages (chat.css). Nothing here reaches the other
-   agents' pages. */
+/* What only a Codex conversation's log has (codex-timeline.js marks the page body.cx-tl). Its rows, your messages, the
+   thinking rows, the replies' times, the working line and the date line are the Claude Code panel's new look, as on
+   the other agents' pages (chat.css). Nothing here reaches the other agents' pages. */
 
-body.cx-tl #log .tl::before,
-body.cx-tl #log .tl::after {
-  display: none;
-}
-body.cx-tl #log .tl {
-  padding-left: 0;
-}
-/* A thinking row and the row that ends a turn you stopped have the new look's dot at their left and their words after
-   it, as on the other agents' pages. */
-body.cx-tl #log :is(details.reasoning, .interrupted-row).tl {
-  padding-left: 20px;
-}
-body.cx-tl #log :is(details.reasoning, .interrupted-row).tl::before {
-  display: block;
-}
-body.cx-tl #log .tool.tl,
-body.cx-tl #log details.reasoning.tl {
-  padding-top: 5px;
-  padding-bottom: 5px;
-}
-/* A call's row has no time of its own, nor the figures the other agents' pages put over it (Codex's page draws neither,
-   whatever the settings); a reply's text keeps its time and figures, without the delay after your
-   message, and without the turn's duration where its Worked for line says it (codex-timeline.js marks the figures of a
-   turn without one cx-own-dur). */
-body.cx-tl #log .tool.cx-call > .meta,
+/* A row of Codex's own and a turn's change card have no time of their own. */
 body.cx-tl #log .tool.other > .meta,
 body.cx-tl #log .changes-card > .meta,
-body.cx-tl #log .plan-card > .meta,
-body.cx-tl #log .tl:not(details.reasoning) .elapsed,
-body.cx-tl #log .figures:not(.cx-own-dur) .dur,
-body.cx-tl #log .figures:not(.cx-own-dur) .dur-sep {
+body.cx-tl #log .plan-card > .meta {
   display: none;
 }
 /* Nor the reasoning's raw text, which Codex's page does not show. */
 body.cx-tl #log details.other-raw {
   display: none;
-}
-body.cx-tl #log .tool.cx-call .tool-name {
-  font-weight: normal;
-  color: var(--muted);
-}
-body.cx-tl #log .tool.cx-call .tool-summary {
-  color: var(--muted);
-}
-/* An MCP call is named by its tool, in a group or by itself, as Codex's page names it. */
-body.cx-tl #log .tool.cx-mcp .tool-name {
-  display: none;
-}
-body.cx-tl #log .tool.cx-call:hover .tool-name,
-body.cx-tl #log .tool.cx-call:hover .tool-summary {
-  color: var(--vscode-foreground);
-}
-.cx-after {
-  flex: none;
-  color: var(--muted);
-  white-space: nowrap;
 }
 /* The icon before a row, as Codex's page draws it: in the middle of a 16px cell, 8px before the words (the 6px gap of
    the rows and lines, and 2px more). */
@@ -80,36 +31,10 @@ body.cx-tl #log .tool.cx-call:hover .tool-summary {
 .cx-row-icon .codicon {
   font-size: 14px;
 }
-/* The icon of images looked at, which this page draws itself (codex-timeline.js PHOTOS), filling the icon's cell as
-   Codex's page draws it. */
-.cx-photos {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-}
-.cx-photos > svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
 /* A row or line Codex's page draws without an icon starts its words where the icon would stand. */
 .cx-row-icon[hidden] {
   display: none;
 }
-/* A running line's icon that gives way fades out over the one taking its place (codex-timeline.js markIt). */
-.cx-group-line > .cx-row-icon {
-  position: relative;
-}
-.cx-row-icon > .cx-icon-out {
-  position: absolute;
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  body:not(.vscode-reduce-motion) .cx-icon-out {
-    animation: cx-release 0.2s ease-out both;
-  }
-}
-
 /* The images a turn looked at are one gallery, as Codex's page shows them under "Viewed N images": 12px under it, side
    by side under a line down their left, 4px apart, each at most 80px high with round corners, scrolling sideways when
    they do not fit; a click on the row folds them. The other images' rows are put away, their images in the gallery. */
@@ -311,8 +236,8 @@ body.cx-tl #log .cx-num .cx-place {
   0% { opacity: 0; }
 }
 
-/* A running line's words shimmer, as Codex's page has a running group's line (and a command running by itself, which
-   heads a group of its own there): at once and then every 3 s a light band passes over them from left to right in 1 s,
+/* The words of what runs shimmer, as Codex's page has them (a compaction, a question waiting, an automatic review):
+   at once and then every 3 s a light band passes over them from left to right in 1 s,
    in 48 steps, the words grey under it and whiter where it is. The band is 0.5 of the words' width, whitest over its
    middle tenth, and passes from wholly before them to wholly after; the light is Codex's (white at 75%). Not where
    motion is reduced, whether by the system or by VS Code's own setting. */
@@ -334,195 +259,21 @@ body.cx-tl #log .cx-num .cx-place {
   }
   body:not(.vscode-reduce-motion) .cx-line-label.cx-shimmer,
   body:not(.vscode-reduce-motion) .cx-shimmer .tool-name,
-  body:not(.vscode-reduce-motion) .cx-shimmer .tool-summary,
-  body:not(.vscode-reduce-motion) .cx-shimmer .cx-after {
+  body:not(.vscode-reduce-motion) .cx-shimmer .tool-summary {
     color: transparent !important;
   }
 }
 
-/* A line's words sit in a slot that can hold, under them, the words they replace (codex-timeline.js handoff): the
-   words going fade out in 0.2 s while the new ones come in from the left behind a window whose right edge is soft,
-   over 1 s, done at 74% of it; a line with an icon has it fade in, its words moving right by the icon's room. As
-   Codex's page has them; where motion is reduced, the words change at once. */
-.cx-slot {
-  display: grid;
-  grid-template-columns: minmax(0, auto);
-  min-width: 0;
-  overflow: hidden;
-}
-.cx-slot > .cx-outgoing,
-.cx-slot > .cx-view {
-  grid-area: 1 / 1;
-  min-width: 0;
-}
-.cx-view {
-  display: grid;
-  grid-template-columns: minmax(0, auto);
-}
-.cx-outgoing {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  pointer-events: none;
-}
-.cx-outgoing[hidden] {
-  display: none;
-}
-@keyframes cx-release {
-  to { opacity: 0; }
-}
-@keyframes cx-receive {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes cx-reveal {
-  0% { transform: translateX(var(--cx-handoff)); }
-  74%, 100% { transform: translateX(0); }
-}
-@keyframes cx-make-room {
-  from { transform: translateX(-24px); }
-  to { transform: translateX(0); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  body:not(.vscode-reduce-motion) .cx-handoff > .cx-outgoing {
-    animation: cx-release 0.2s ease-out both;
-  }
-  body:not(.vscode-reduce-motion) .cx-handoff > .cx-view {
-    --cx-handoff: -108%;
-    margin-right: -1em;
-    overflow: hidden;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1em), #0000);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 1em), #0000);
-    animation: cx-reveal 1s linear both;
-  }
-  body:not(.vscode-reduce-motion) .cx-handoff > .cx-view > .cx-line-label {
-    --cx-handoff: 108%;
-    border-right: 1em solid #0000;
-    animation: cx-reveal 1s linear both;
-  }
-  /* Shimmering words that come in have the band pass over them meanwhile, from the handoff's start. */
-  body:not(.vscode-reduce-motion) .cx-handoff > .cx-view > .cx-line-label.cx-shimmer {
-    animation: cx-reveal 1s linear both, cx-sweep 3s steps(48, end) infinite;
-  }
-  body:not(.vscode-reduce-motion) .cx-receive {
-    animation: cx-receive 0.2s ease-out both;
-  }
-  body:not(.vscode-reduce-motion) .cx-make-room {
-    animation: cx-make-room 0.2s ease-out both;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cx-outgoing {
-    visibility: hidden;
-  }
-}
-body.vscode-reduce-motion .cx-outgoing {
-  visibility: hidden;
-}
-/* A command Codex read as doing several things is a row for each, the ones beyond chat.js's own row lines of this
-   page's with nothing to open, laid out as a call's row. */
-.cx-part-head {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
-/* A command's card, as Codex's Shell card: its title, the line it ran after `$`, what it printed, and how it ended,
-   without the IN and OUT labels and without a rule between them. */
-body.cx-tl #log .tool.cx-shell > .tool-body::before {
-  content: 'Shell';
-  display: block;
-  padding: 6px 8px 0;
-  font-size: var(--small);
-  color: var(--muted);
-}
-body.cx-tl #log .tool.cx-shell .tool-row-label {
-  display: none;
-}
-body.cx-tl #log .tool.cx-shell .tool-row + .tool-row {
-  border-top: none;
-}
-
-/* The lines over a turn's work, a group of calls and a run of MCP calls: grey words with a chevron, a click opens and
-   folds what they hold. */
-.cx-work-line,
-.cx-group-line,
-.cx-rep-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 6px 0;
-  color: var(--muted);
-  cursor: pointer;
-  user-select: none;
-}
-.cx-work-line:hover,
-.cx-group-line:hover,
-.cx-rep-line:hover {
-  color: var(--vscode-foreground);
-}
-.cx-work-line:focus-visible,
-.cx-group-line:focus-visible,
-.cx-rep-line:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: -1px;
-  border-radius: 6px;
-}
+/* The words of a line of Codex's own in the log (a request answered, a form waiting), cut short at its end. */
 .cx-line-label {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.cx-work-line .chev::before,
-.cx-group-line .chev::before,
-.cx-rep-line .chev::before {
-  font-family: codicon;
-  font-size: 12px;
-  content: '\eab6';
-}
-.cx-work-line.open .chev::before,
-.cx-group-line.open .chev::before,
-.cx-rep-line.open .chev::before {
-  content: '\eab4';
-}
-.cx-group-line:not(:hover):not(.open) .chev::before {
-  opacity: 0;
-}
-.cx-work-denied {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-}
-.cx-work-denied[hidden] {
-  display: none;
-}
-.cx-rep-count {
-  flex: none;
-  color: var(--muted);
-}
-/* The rows a group holds go in under its line, with a line down their left side, as Codex's page indents them. */
-body.cx-tl #log .cx-in-group,
-body.cx-tl #log .cx-rep-line {
-  margin-left: 7px;
-  padding-left: 16px;
-  border-left: 1px solid var(--line);
-}
-.cx-work-out,
-.cx-group-out,
-.cx-rep-out {
-  display: none !important;
-}
-/* Rows Codex's page does not draw: a plan update, and a reasoning summary other than the one a running turn is on. */
+/* Rows Codex's page does not draw: a sleep, the call of a form that waits, and the rows of a turn that ended quietly. */
 body.cx-tl #log .cx-unshown {
   display: none !important;
-}
-/* Focus view folds the turns its own way. */
-body.focus-view .cx-work-line {
-  display: none;
 }
 
 /* The time under a turn's reply, after its buttons, while the pointer is over the reply. */
@@ -559,134 +310,19 @@ body[data-off~="timestamps"] .cx-user-time {
   opacity: 1;
 }
 
-/* A request waiting for an answer takes the message box's place, as on Codex's page: the box is put away meanwhile.
-   What it asks heads it in small grey words with its icon (Terminal), its question under them, the command in a box,
-   and at the bottom right Deny with Esc and Allow once with Enter, whose ⌄ lists Allow once and the request's one
-   answer of its own kind, and at the bottom left Always allow where the request offers it; a question's options are
-   numbered. */
-body.cx-tl.cx-request-open #composer {
-  display: none;
-}
-body.cx-tl .cx-asking > .meta,
-body.cx-tl .cx-asking .prompt-hint,
-body.cx-tl .cx-asking .q-self,
-body.cx-tl .permission.cx-asking > .perm-actions {
-  display: none;
-}
-body.cx-tl .permission.cx-asking .perm-fold {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-}
-body.cx-tl .permission.cx-asking .perm-title {
-  flex-direction: column;
-  gap: 4px;
-  font-size: 1em;
-}
-body.cx-tl .permission.cx-asking .perm-title .perm-label {
-  font-weight: normal;
-  font-size: var(--small);
-  color: var(--muted);
-}
-body.cx-tl .permission.cx-asking .perm-title .tool-name {
-  font-weight: normal;
-}
-body.cx-tl .permission.cx-asking .perm-what.mono {
-  margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  font-family: var(--mono);
-  background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
-}
-/* A command's box, as Codex's page draws it on its request: the command in medium weight, three lines while folded,
-   at most 320px open with the rest scrolled, and Expand or Collapse at its foot on the right for a longer one. */
-body.cx-tl .permission.cx-asking .cx-cmd {
-  display: flex;
-  flex-direction: column;
-  max-height: 320px;
-  margin-top: 8px;
-  padding-bottom: 8px;
-  overflow: hidden;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
-}
-/* No padding at its foot, so that a folded command shows its three lines and nothing of the fourth. */
-body.cx-tl .permission.cx-asking .cx-cmd > .perm-what.mono {
-  min-height: 0;
-  margin-top: 0;
-  padding: 8px 10px 0;
-  overflow-y: auto;
-  font-weight: 500;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: color-mix(in srgb, var(--vscode-foreground) 75%, transparent);
-  background: none;
-  border-radius: 0;
-}
-body.cx-tl .permission.cx-asking .cx-cmd.cx-cmd-folded > .perm-what.mono {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-.cx-cmd[hidden], .cx-cmd-bar[hidden] {
-  display: none !important;
-}
-.cx-cmd-bar {
-  display: flex;
-  flex: none;
-  justify-content: flex-end;
-  padding: 2px 4px 0;
-}
-.cx-cmd-toggle, .cx-param-toggle {
-  padding: 1px 6px;
-  color: var(--muted);
-  background: none;
-  border-radius: 4px;
-}
-.cx-cmd-toggle:hover, .cx-param-toggle:hover {
-  color: var(--vscode-foreground);
-  background: var(--vscode-toolbar-hoverBackground, transparent);
-}
-/* An internet address in a request's question is a link; a path a permissions request names is a chip, a file's or a
-   folder's icon in grey and its last part's name; an MCP tool's name is in heavier type. */
-body.cx-tl .permission.cx-asking .perm-title .cx-req-link {
-  color: var(--vscode-textLink-foreground);
-  text-decoration: none;
-}
-body.cx-tl .permission.cx-asking .perm-title .cx-req-link:hover {
-  text-decoration: underline;
-}
-.cx-path-chip {
+/* A request or a question waits over the message box, drawn as on the other agents' pages (chat.css), the Claude Code
+   panel's new look; Codex adds the few things below. An MCP tool's call of elevated risk is headed Elevated Risk after
+   a warning, both in the warning's colour, before its question. */
+.permission .cx-risk-mark {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: 100%;
-  padding: 0 6px;
-  vertical-align: baseline;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
-}
-.cx-path-chip > .codicon {
-  font-size: 13px;
-  color: color-mix(in srgb, var(--vscode-foreground) 50%, transparent);
-}
-.cx-req-tool {
+  margin-right: 6px;
   font-weight: 500;
-}
-.cx-req-sub {
-  margin-top: 2px;
-  color: var(--muted);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  color: var(--vscode-editorWarning-foreground, var(--vscode-notificationsWarningIcon-foreground));
 }
 .cx-req-sub[hidden] {
   display: none;
-}
-/* An MCP tool's call of elevated risk is headed Elevated Risk after a warning, both in the warning's colour. */
-body.cx-tl .permission.cx-asking .perm-title .perm-label.cx-risk {
-  font-weight: 500;
-  color: var(--vscode-editorWarning-foreground, var(--vscode-notificationsWarningIcon-foreground));
 }
 /* An MCP tool's parameters: each one's name in grey over its value, a long value folded to four lines that fade out,
    a list of words with bullets, and Show N more items, Expand and Collapse as small grey buttons with a chevron. */
@@ -765,64 +401,6 @@ body.cx-tl .permission.cx-asking .perm-title .perm-label.cx-risk {
 .cx-param-more {
   align-self: flex-end;
 }
-/* A file change's request lists its files, at most 200px with the rest scrolled: each row its folder in grey and then
-   its name, Diff too large to preview under one too large to show, and the lines added and removed at its end. */
-.cx-req-files {
-  display: flex;
-  flex-direction: column;
-  max-height: 200px;
-  margin-top: 8px;
-  padding: 2px;
-  overflow-y: auto;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-}
-.cx-req-files[hidden] {
-  display: none;
-}
-.cx-req-file {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 8px;
-  min-width: 0;
-  padding: 4px 8px;
-  border-radius: 6px;
-}
-.cx-req-file:hover {
-  background: var(--vscode-list-hoverBackground);
-}
-.cx-req-fname {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-}
-.cx-req-dir {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
-}
-.cx-req-base {
-  flex: none;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cx-req-big {
-  order: 3;
-  flex-basis: 100%;
-  font-size: var(--small);
-  color: var(--muted);
-}
-.cx-req-stats {
-  display: inline-flex;
-  gap: 4px;
-  font-size: var(--small);
-}
 /* A file's diff in a box over the page, once the pointer has stayed on its row. */
 .cx-diff-preview {
   position: fixed;
@@ -838,7 +416,8 @@ body.cx-tl .permission.cx-asking .perm-title .perm-label.cx-risk {
 .cx-diff-preview[hidden] {
   display: none;
 }
-/* An MCP tool's approval once answered is its Requested permission row alone, chat.js's card put away under it. */
+/* An MCP tool's approval once answered is its Requested permission row alone, chat.js's card put away under it: grey
+   words with a chevron that opens the question in grey and how it was answered. */
 body.cx-tl #log .permission.cx-perm-done {
   padding-top: 0;
   padding-bottom: 0;
@@ -846,218 +425,50 @@ body.cx-tl #log .permission.cx-perm-done {
 body.cx-tl #log .permission.cx-perm-done > :not(.cx-perm-row):not(.cx-perm-qa) {
   display: none !important;
 }
-.cx-req-acts {
-  position: relative;
+.cx-form-row {
   display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-}
-.cx-req-acts[hidden] {
-  display: none;
-}
-.cx-req-deny, .cx-q-skip {
-  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
+  min-width: 0;
+  padding: 6px 0;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
 }
-.cx-req-split {
-  display: inline-flex;
-  align-items: stretch;
+.cx-form-row:hover {
+  color: var(--vscode-foreground);
 }
-/* Always allow: an outline button of its own at the left of the card's row of buttons. */
-.cx-req-lead {
-  margin-right: auto;
-  padding: 3px 10px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-}
-.cx-req-lead[hidden] {
-  display: none;
-}
-.cx-req-allow, .cx-req-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
-}
-.cx-req-allow {
-  padding: 3px 10px;
-  border-radius: 999px 0 0 999px;
-}
-.cx-req-more {
-  padding: 3px 6px;
-  border-radius: 0 999px 999px 0;
-  border-left: 1px solid color-mix(in srgb, var(--vscode-button-foreground) 25%, transparent);
-}
-.cx-req-allow:hover, .cx-req-more:hover {
-  background: var(--vscode-button-hoverBackground, var(--vscode-button-background));
-}
-.cx-req-more[hidden] + *, .cx-req-split:has(.cx-req-more[hidden]) .cx-req-allow {
-  border-radius: 999px;
-}
-.cx-key {
-  padding: 0 4px;
-  font-family: inherit;
-  font-size: 0.85em;
-  line-height: 1.4;
-  border-radius: 4px;
-  background: color-mix(in srgb, currentColor 16%, transparent);
-}
-.cx-req-menu {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 4px);
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  min-width: 200px;
-  padding: 4px;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-}
-.cx-req-menu[hidden] {
-  display: none;
-}
-.cx-req-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  text-align: left;
+.cx-form-row:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
   border-radius: 6px;
 }
-.cx-req-item:hover, .cx-req-item:focus-visible {
-  background: var(--vscode-list-hoverBackground);
+.cx-form-row .chev::before {
+  font-family: codicon;
+  font-size: 12px;
+  content: '\eab6';
 }
-.cx-req-info {
-  margin-left: auto;
-  color: var(--muted);
+.cx-form-row.open .chev::before {
+  content: '\eab4';
 }
-body.cx-tl .question.cx-asking .q-field {
-  counter-reset: cx-option;
+.cx-form-row:not(:hover):not(.open) .chev::before {
+  opacity: 0;
 }
-body.cx-tl .question.cx-asking .q-option {
-  counter-increment: cx-option;
-}
-body.cx-tl .question.cx-asking .q-option > input {
-  display: none;
-}
-body.cx-tl .question.cx-asking .q-option::before {
-  content: counter(cx-option) '.';
-  min-width: 1.4em;
-  color: var(--muted);
-}
-body.cx-tl .question.cx-asking .q-option:has(> input:checked) {
-  border-color: var(--vscode-focusBorder);
-}
-body.cx-tl .question.cx-asking .perm-actions {
-  flex-direction: row;
-  justify-content: flex-end;
-}
-body.cx-tl .question.cx-asking .perm-actions > button {
-  width: auto;
-}
-/* A question Codex asks, as Codex's page draws it: one question at a time, its own words at the top, and at the top
-   right the seconds left before Codex answers it by itself, "1 of 2" between its arrows when there are more, and a ×;
-   chat.js's heading and each question's legend give way to them. Its one button is Skip in an outline, or Next or
-   Submit in the primary colour. The option marked (the one picked, else the first, which Enter picks) is lit, with an
-   arrow at its end; Recommended is a small badge after an option's words. */
-body.cx-tl .question.cx-ask.cx-asking > .perm-title,
-body.cx-tl .question.cx-ask.cx-asking .q-field > legend,
-body.cx-tl .question.cx-ask.cx-asking .q-field > .q-ask,
-body.cx-tl .question.cx-ask.cx-asking .q-field > .q-desc,
-body.cx-tl .question.cx-ask .q-field.cx-q-off,
-body.cx-tl .question.cx-ask.cx-asking .perm-actions > .q-submit {
-  display: none;
-}
-body.cx-tl .question.cx-ask:not(.cx-asking) > .cx-q-head {
-  display: none;
-}
-.cx-q-head {
+.cx-form-qa {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 2px 0 8px;
-}
-.cx-q-title {
-  min-width: 0;
-  font-weight: 500;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0 6px 22px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.cx-q-side {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--small);
+.cx-form-asked {
   color: var(--muted);
 }
-.cx-q-pages {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.cx-q-pages[hidden], .cx-q-count[hidden] {
+.cx-form-row[hidden],
+.cx-form-qa[hidden],
+.cx-form-asked[hidden] {
   display: none;
-}
-.cx-q-page, .cx-q-close {
-  display: inline-flex;
-  padding: 2px;
-  color: var(--muted);
-  background: none;
-  border-radius: 4px;
-}
-.cx-q-page:hover:not(:disabled), .cx-q-close:hover:not(:disabled) {
-  color: var(--vscode-foreground);
-  background: var(--vscode-toolbar-hoverBackground, transparent);
-}
-.cx-q-page:disabled {
-  opacity: 0.4;
-}
-.cx-q-act {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
-}
-.cx-q-act.secondary {
-  border: 1px solid var(--rule);
-}
-.cx-q-act.primary {
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
-}
-body.cx-tl .question.cx-ask.cx-asking .q-option.cx-q-hi {
-  background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);
-}
-body.cx-tl .question.cx-ask.cx-asking .q-option.cx-q-hi::after {
-  content: '\ea9c';
-  margin-left: auto;
-  font-family: codicon;
-  color: var(--muted);
-}
-.cx-q-rec {
-  flex: none;
-  padding: 1px 6px;
-  font-size: var(--small);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
-}
-/* While a question waits, its line in the log: its icon and Asking question(s), shimmering. */
-.cx-asking-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 /* Codex's suggestion of settings, as Codex's page draws it: its title and the words under it with a × at the right;
    each setting's name, what it is now in grey, an arrow and what to change it to; Make this my default, Cancel and
@@ -1150,68 +561,84 @@ body.cx-tl .question.cx-settings > :not(.cx-settings-card) {
   background: var(--vscode-button-background);
 }
 
-/* An MCP server's form, as Codex's page draws it: the server's words at the top with a × at the right that cancels
-   it, then its fields, then Cancel (a plain word, when there is no ×), Deny in an outline and Accept with Enter; once
-   answered, a row naming the server that asked, and how it was answered. The server's words are not repeated over the
-   first field. */
-.cx-form-head {
+/* An MCP server's form, as the Claude Code panel draws one (codex-timeline.js paintForm, chat.js questionForm): the
+   server's words under its question, each field's name over it with (optional) in grey, what a field is for in grey
+   under it, a list to pick one choice from, a box to tick for a yes or no, and Send and Decline side by side at the
+   left. */
+body .question.cx-form:not(.settled) .perm-title .perm-label {
+  display: inline;
+  font-size: 1.15em;
+  font-weight: 600;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.question.cx-form .cx-form-message {
+  margin: 4px 0 8px;
+}
+.question.cx-form .cx-form-message[hidden] {
+  display: none;
+}
+.question.cx-form .q-form-field {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.question.cx-form .q-field > .q-form-label {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--at-ink-read, var(--vscode-foreground));
+}
+.question.cx-form .q-optional {
+  color: var(--at-ink-quiet, var(--muted));
+}
+.question.cx-form .q-desc {
+  font-size: var(--small);
+  color: var(--at-ink-quiet, var(--muted));
+}
+.question.cx-form .q-select,
+.question.cx-form .q-text {
   width: 100%;
-  min-width: 0;
-}
-.cx-form-head > .codicon {
-  flex: none;
-  margin-top: 2px;
-  color: var(--muted);
-}
-.cx-form-title {
-  flex: 1;
-  min-width: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.cx-form-close {
-  flex: none;
-  display: inline-flex;
-  padding: 2px;
-  color: var(--muted);
-  background: none;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--rule));
   border-radius: 4px;
 }
-.cx-form-close:hover {
-  color: var(--vscode-foreground);
-  background: var(--vscode-toolbar-hoverBackground, transparent);
+.question.cx-form .q-form-field .q-option {
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
-.cx-form-close[hidden] {
-  display: none;
-}
-body.cx-tl .question.cx-form .q-ask {
-  display: none;
-}
-body.cx-tl .question.cx-form .perm-actions {
+.question.cx-form .perm-actions {
+  flex-direction: row;
   gap: 8px;
 }
-body.cx-tl .question.cx-form .perm-actions > .q-cancel {
-  color: var(--muted);
-  background: none;
-  border: none;
+.question.cx-form .perm-actions > button {
+  width: auto;
+  justify-content: center;
+  min-width: 90px;
+  padding: 4px 14px;
+  font-weight: 400;
 }
-body.cx-tl .question.cx-form .perm-actions > .q-cancel[hidden] {
+.question.cx-form .perm-actions > .q-submit {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border-color: var(--vscode-button-background);
+}
+.question.cx-form .perm-actions > .cx-form-decline {
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  background: var(--vscode-button-secondaryBackground, var(--at-fill));
+}
+.question.cx-form .perm-actions > [hidden] {
   display: none;
-}
-body.cx-tl .question.cx-form .perm-actions > .cx-form-deny {
-  padding: 3px 10px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-}
-body.cx-tl .question.cx-form .perm-actions > .q-submit {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: 999px;
 }
 /* A command's card that says No output says it in the card's own type, medium weight, as Codex's page writes it; a
    command whose turn was stopped while it ran, its end not known, ends its card with Background terminal status unknown
@@ -1226,99 +653,6 @@ body.cx-tl #log .tool-end.cx-unknown {
   border-top: 0;
   font-size: var(--vscode-font-size, 13px);
 }
-/* A form waiting for its answer has a line in the log saying the server requests information; answered, the form is
-   one folded row saying it requested information, whose opening shows the server's words in grey and the answer under
-   them. */
-.cx-form-wait {
-  padding: 6px 0;
-  color: var(--muted);
-}
-body.cx-tl #log .question.cx-form-done {
-  padding-top: 0;
-  padding-bottom: 0;
-}
-body.cx-tl #log .question.cx-form-done > :not(.cx-form-row):not(.cx-form-qa) {
-  display: none !important;
-}
-.cx-form-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 6px 0;
-  color: var(--muted);
-  cursor: pointer;
-  user-select: none;
-}
-.cx-form-row:hover {
-  color: var(--vscode-foreground);
-}
-.cx-form-row:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: -1px;
-  border-radius: 6px;
-}
-.cx-form-row .chev::before {
-  font-family: codicon;
-  font-size: 12px;
-  content: '\eab6';
-}
-.cx-form-row.open .chev::before {
-  content: '\eab4';
-}
-.cx-form-row:not(:hover):not(.open) .chev::before {
-  opacity: 0;
-}
-.cx-form-qa {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 2px 0 6px 22px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.cx-form-asked {
-  color: var(--muted);
-}
-.cx-form-row[hidden],
-.cx-form-qa[hidden],
-.cx-form-asked[hidden] {
-  display: none;
-}
-/* A question Codex asked, once answered, is one folded row of the turn's work saying how many it asked, as Codex's page
-   draws it; opened, each question in the text's colour at 65% with its answer under it in the text's own, or No answer
-   provided at 65% for one skipped, 4px apart, 12px between questions, under the row's icon. chat.js's card is put away. */
-body.cx-tl #log .question.cx-asked {
-  padding-top: 0;
-  padding-bottom: 0;
-}
-body.cx-tl #log .question.cx-asked > :not(.cx-asked-row):not(.cx-asked-qa) {
-  display: none !important;
-}
-.cx-asked-qa {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 4px 0 6px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.cx-asked-pair {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.cx-asked-q,
-.cx-asked-a.cx-asked-none {
-  color: color-mix(in srgb, var(--vscode-foreground) 65%, transparent);
-}
-.cx-asked-a {
-  color: var(--vscode-foreground);
-}
-.cx-asked-qa[hidden] {
-  display: none;
-}
-
 /* A model changed between turns, or a request routed to another model: its words centred on a line across the log,
    with an ⓘ whose tip says more. */
 body.cx-tl #log .tool.other.cx-divider > .tool-head,
@@ -1434,72 +768,15 @@ body.cx-tl #log .tool.other.cx-divider > .tool-body {
   display: none;
 }
 
-/* A proposed plan's card: Open with its arrow among its buttons, and Expand plan a blue pill centred at its foot. */
-.plan-act.cx-plan-open {
-  width: auto;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 8px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-}
-body.cx-tl .plan-card .plan-more {
-  display: block;
-  margin: 6px auto 0;
-  padding: 3px 10px;
-  border-radius: 999px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
-}
-body.cx-tl .plan-card .plan-more[hidden] {
-  display: none;
-}
-.plan-act.cx-plan-open[hidden] {
-  display: none;
-}
-/* Folded, the plan is 320px high whatever its length, with a 160px fade at its foot and Expand plan centred over the
-   fade; open, it is all there and nothing is under it, as Codex's page has it. */
-body.cx-tl .plan-card.cx-plan .plan-box {
-  position: relative;
-}
-body.cx-tl .plan-card.cx-plan-shut .plan-md {
-  height: 320px;
-  max-height: 320px;
-  overflow: hidden;
-}
-body.cx-tl .plan-card.cx-plan-open .plan-md {
-  height: auto;
-  max-height: none;
-}
-body.cx-tl .plan-card.cx-plan-shut .plan-box::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 160px;
-  pointer-events: none;
-  background: linear-gradient(to top, var(--vscode-sideBar-background, var(--vscode-editor-background)), transparent);
-  border-radius: inherit;
-}
-body.cx-tl .plan-card.cx-plan-shut .plan-more {
-  display: block !important;
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  z-index: 1;
-  margin: 0;
-  transform: translateX(-50%);
-}
-body.cx-tl .plan-card.cx-plan-open .plan-more {
-  display: none !important;
+/* A plan Codex proposes is a row of the turn (chat.js createPlanRow), as the Claude Code panel's new look shows a plan to
+   review: its name, then the plan's title as a link that opens the plan in a tab of its own. */
+#log .tool.plan-row .plan-link {
+  cursor: pointer;
 }
 
-/* Implement this plan?, as Codex's page asks it: the question with a close button, Yes, implement this plan as the
-   picked answer with an arrow, and a box to say what to do instead with Skip. The question's own words and buttons are
-   left for the page's script, out of sight. */
+/* Implement this plan?, as the Claude Code panel's new look asks about a plan: the question in bold with a close
+   button at the right, then the answers as numbered rows without frames, the first filled, the second a box to say
+   what to do instead. The question's own words and buttons are left for the page's script, out of sight. */
 body.cx-tl #implementAsk > .implement-q,
 body.cx-tl #implementAsk > .implement-yes,
 body.cx-tl #implementAsk > .implement-no {
@@ -1507,70 +784,58 @@ body.cx-tl #implementAsk > .implement-no {
 }
 body.cx-tl #implementAsk:not([hidden]) {
   display: block;
-  padding: 10px 12px;
-}
-.cx-impl {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  padding: 12px;
+  border-color: var(--at-float-border, var(--rule));
+  border-radius: 8px;
+  background: var(--at-raised, var(--vscode-editorWidget-background));
 }
 .cx-impl-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 2px;
+  gap: 8px;
+}
+.cx-impl-q {
+  font-size: 1.15em;
+  font-weight: 600;
+  color: var(--at-ink-strong, var(--vscode-foreground));
 }
 .cx-impl-close {
-  padding: 2px 4px;
-  color: var(--muted);
+  display: inline-flex;
+  padding: 2px;
+  color: var(--at-ink-quiet, var(--muted));
+  background: none;
+  border: 0;
+  border-radius: 4px;
+}
+.cx-impl-close:hover {
+  color: var(--vscode-foreground);
+  background: var(--at-fill-hover, var(--vscode-toolbar-hoverBackground));
+}
+.cx-impl-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
 }
 .cx-impl-yes {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  padding: 6px 8px;
+  box-sizing: border-box;
+  padding: 4px 10px;
   text-align: left;
+  border: 1px solid var(--at-main-button-fill, var(--vscode-button-background));
   border-radius: 6px;
-  background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);
+  color: var(--at-main-button-text, var(--vscode-button-foreground));
+  background: var(--at-main-button-fill, var(--vscode-button-background));
 }
-.cx-impl-yes > .codicon {
-  margin-left: auto;
-  color: var(--muted);
+.cx-impl-yes::before {
+  content: attr(data-key);
+  min-width: 1em;
+  opacity: 0.7;
 }
-.cx-impl-mark {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  background: var(--vscode-button-background);
-  box-shadow: inset 0 0 0 4px var(--vscode-button-background), inset 0 0 0 7px var(--vscode-button-foreground);
-}
-.cx-impl-no {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 2px 8px;
-  color: var(--muted);
-}
-.cx-impl-words {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 0;
-  font: inherit;
-  color: var(--vscode-input-foreground);
-  background: transparent;
-  border: none;
-  outline: none;
-}
-.cx-impl-words::placeholder {
-  color: var(--muted);
-}
-.cx-impl-skip {
-  padding: 2px 10px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-}
-
 /* A code review's prompt, drawn as the message of yours the review answers, in place of the review's line; a hook's
    feedback on the right, as Codex's page draws a message from the user's side, with Hook feedback and its anchor under
    it. */
@@ -1653,31 +918,14 @@ body.cx-tl #log .compaction.cx-compaction .compaction-line::after {
 body.cx-tl #log .compaction.cx-compaction .compaction-label {
   color: var(--muted);
 }
-body.cx-tl #log .tool.cx-child > :not(.cx-child-line) {
-  display: none;
-}
-.cx-child-line {
-  display: flex;
+/* The button at the right of a sub-agent's row that opens its conversation (codex-timeline.js paintChild), its dot
+   in it. */
+.cx-child-open {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--muted);
 }
-/* One that opens the sub-agent's conversation is a button the width of the line, its words lighter under the pointer. */
-button.cx-child-line {
-  width: 100%;
-  padding: 0;
-  font: inherit;
-  text-align: start;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-button.cx-child-line:hover {
-  color: var(--vscode-foreground);
-}
-button.cx-child-line:focus-visible {
-  outline: 2px solid var(--vscode-focusBorder);
-  outline-offset: 0;
+.cx-child-open[hidden] {
+  display: none;
 }
 
 /* A compaction under way shimmers as a running line does. */
@@ -1689,7 +937,7 @@ button.cx-child-line:focus-visible {
 
 /* Copy output over a command's output, at its top right, shown while the pointer is over the output or the button has
    the focus, as on Codex's Shell card. */
-body.cx-tl #log .tool.cx-shell .tool-out {
+body.cx-tl #log .tool.cc-shell .tool-out {
   position: relative;
 }
 .cx-copy-out {
@@ -1711,10 +959,6 @@ body.cx-tl #log .tool.cx-shell .tool-out {
   opacity: 1;
 }
 .cx-copy-out[hidden] {
-  display: none;
-}
-/* A read, a search or a listing is a line with nothing to open nor copy, as on Codex's page. */
-body.cx-tl #log .tool.cx-explore > .tool-head .tool-copy {
   display: none;
 }
 
@@ -1875,29 +1119,6 @@ body.cx-tl.cx-prose #log .plan-card .code {
   display: none;
 }
 
-/* A file's name in a row as Codex's page links it (codex-timeline.js linkEl): grey, a fine dotted line under it, the
-   text's colour under the pointer or with the focus; the row's own words keep their colour meanwhile. Its tip is the
-   file's path in the editor's font, centred over it. */
-body.cx-tl #log .cx-file-link {
-  color: var(--muted);
-  text-decoration-line: underline;
-  text-decoration-style: dotted;
-  text-decoration-thickness: 0.5px;
-  text-underline-offset: 2px;
-  cursor: pointer;
-  border-radius: 8px;
-}
-body.cx-tl #log .cx-file-link:hover,
-body.cx-tl #log .cx-file-link:focus-visible {
-  color: var(--vscode-foreground);
-}
-body.cx-tl #log .cx-file-link:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: -1px;
-}
-body.cx-tl #log .tool.cx-call:has(.cx-file-link:hover) .tool-name {
-  color: var(--muted);
-}
 .cx-tip.cx-tip-mono {
   box-sizing: border-box;
   max-width: 320px;
@@ -1908,57 +1129,6 @@ body.cx-tl #log .tool.cx-call:has(.cx-file-link:hover) .tool-name {
   line-height: 18px;
   text-align: center;
   overflow-wrap: anywhere;
-}
-/* A folded row of a file Codex changed ends with the lines added and removed, in the text's colour at 60%, then a
-   blue dot for a file it created or a red one for a file it deleted (codex-timeline.js paintStats). */
-.cx-file-stats {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: color-mix(in oklab, var(--vscode-foreground) 60%, transparent);
-}
-.cx-file-stats > .n-add,
-.cx-file-stats > .n-del {
-  color: inherit;
-}
-.cx-file-stats[hidden],
-.cx-file-dot[hidden] {
-  display: none;
-}
-.cx-file-dot {
-  width: 6px;
-  height: 6px;
-  margin-left: 2px;
-  border-radius: 50%;
-}
-.cx-file-dot.cx-file-added {
-  background: color-mix(in srgb, var(--vscode-charts-blue, #3794ff) 70%, transparent);
-}
-.cx-file-dot.cx-file-deleted {
-  background: color-mix(in srgb, var(--vscode-charts-red, #f14c4c) 70%, transparent);
-}
-/* A file of a change to several files is a row of this page's that opens on its diff, as chat.js's row of the change
-   (codex-timeline.js partRow): its chevron shows under the pointer and while it is open. */
-.cx-part-head[role="button"] {
-  cursor: pointer;
-}
-.cx-part-head .chev::before {
-  font-family: codicon;
-  content: '\eab6';
-  color: var(--muted);
-  opacity: 0;
-}
-.cx-part-head:hover .chev::before,
-.tool.cx-part.open > .cx-part-head .chev::before {
-  opacity: 1;
-}
-.tool.cx-part.open > .cx-part-head .chev::before {
-  content: '\eab4';
-}
-.cx-part-head .chev[hidden] {
-  display: none;
 }
 
 /* The line across the log where the account's usage limit stopped a turn, as Codex's page draws it
@@ -2011,36 +1181,6 @@ body.cx-tl #log .notice.cx-limit {
   }
 }
 
-/* A waiting request's heading has the icon Codex's page heads it with before its words (codex-timeline.js
-   requestIcon): a terminal, a hand in the everyday detail mode, a pencil for a file change, in an 18px cell 8px before
-   the words, in their colour. */
-body.cx-tl .permission.cx-asking .perm-title .perm-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.cx-req-icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  color: inherit;
-}
-.cx-req-icon .codicon {
-  font-size: 16px;
-}
-.cx-hand {
-  display: inline-flex;
-  width: 18px;
-  height: 18px;
-}
-.cx-hand > svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
 /* A file's name over its diff is a link to it too (codex-timeline.js drawDiff), underlined under the pointer. */
 .cx-diff-name[role="link"] {
   cursor: pointer;
