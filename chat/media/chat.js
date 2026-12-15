@@ -7211,7 +7211,8 @@
      conversation offers, as on/off options. */
   const SWITCH_IDS = Object.freeze(['ultracode', 'thinking', 'switchModelsOnFlag']);
   /* The switches the command menu lists too, by the name it filters them by. */
-  const SLASH_SWITCHES = Object.freeze({ thinking: { name: 'thinking', icon: 'lightbulb' }, switchModelsOnFlag: { name: 'switch-models', icon: 'arrow-swap' } });
+  const SLASH_SWITCHES = Object.freeze({ ultracode: { name: 'ultracode', icon: 'rocket' }, thinking: { name: 'thinking', icon: 'lightbulb' },
+    switchModelsOnFlag: { name: 'switch-models', icon: 'arrow-swap' } });
   const switchBox = el('div', 'model-switch-box');
   switchBox.setAttribute('role', 'group');
   switchBox.setAttribute('aria-label', 'Model switches');
@@ -7940,6 +7941,8 @@
      'commands' message); each of the others clicks one of this page's buttons, and is listed while that button
      shows and is enabled. */
   let hostCommands = [];
+  /* The / list stays open for the options a switch flipped in it brings. */
+  let keepSlashOpen = false;
   function pageCommands() {
     const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon,
       run: () => api.postMessage({ type: 'pageCommand', name: c.name }) }));
@@ -7957,6 +7960,14 @@
         list.push({ name: SLASH_SWITCHES[o.id].name, label: o.name || o.id, description: o.description || '', icon: SLASH_SWITCHES[o.id].icon, toggle: on, section: 'Model',
           run: () => api.postMessage({ type: 'setOption', id: o.id, value: on ? 'off' : 'on' }) });
       }
+    }
+    /* Claude Code's /help, which lists every slash command, and /workflows, which the program answers; both show once
+       words are typed, as in Claude Code's command menu. */
+    if (AGENT === 'Claude Code') {
+      list.push({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true, over: true,
+        run: () => { input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+      list.push({ name: 'workflows', description: 'View running workflows', icon: 'run-all', filterOnly: true,
+        run: () => api.postMessage({ type: 'send', text: '/workflows' }) });
     }
     button('attach', 'Attach files or images', 'attach', attachBtn);
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
@@ -8130,6 +8141,12 @@
       closeMenu();
       saveDraft();
       paintSend();
+      return;
+    }
+    /* A switch of Claude Code's command menu (Ultracode, Thinking) flips and leaves the menu open, as there. */
+    if (menu.kind === 'slash' && it.page && typeof it.toggle === 'boolean') {
+      it.run();
+      keepSlashOpen = true;
       return;
     }
     /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
@@ -8885,6 +8902,9 @@
       modePolicy = m.policy && typeof m.policy === 'object' ? m.policy : null;
       applyOptions(CX ? CX.namedOptions(m.options) : m.options);
       if (CL) CL.modeChanged();
+      /* A switch flipped in the open / list shows its new state there. */
+      if (keepSlashOpen && menu && menu.kind === 'slash') updateMenu();
+      keepSlashOpen = false;
       const mode = (lastOptions || []).find((o) => o && o.id === 'mode');
       const lp = learn();
       if (lp && mode) lp.noteMode(mode.value);

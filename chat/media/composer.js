@@ -94,11 +94,14 @@
   /* The page's commands and the agent's for `query`, matched as the agent's menu matches (matchGroups, with `how`); an
      agent's command hides the page's of its name, except one the page marks `over`, which stands in for the agent's (a
      command of Claude Code's terminal that its program does not run for a chat page). */
+  /* A page command marked `filterOnly` (/help, /workflows) shows only once words are typed after the slash, as on
+     Claude Code's panel. */
   function slashItems(agent, page, query, how = {}) {
     const over = new Set(named(page).filter((c) => c.over === true).map((c) => c.name.toLowerCase()));
     const theirs = named(agent).filter((c) => !over.has(c.name.toLowerCase()));
     const taken = new Set(theirs.map((c) => c.name.toLowerCase()));
-    const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()));
+    const typed = !!String(query || '').trim();
+    const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()) && (typed || c.filterOnly !== true));
     return matchGroups([{ page: true, list: own }, { page: false, list: theirs }], query, how)
       .flatMap((g) => g.list.slice(0, COMMANDS_SHOWN).map((c) => ({ ...c, page: g.page })));
   }
