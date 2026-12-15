@@ -557,9 +557,15 @@ function create(host, opts = {}) {
       return end(sent.outcome, sent.reason, true);
     } catch (e) { return end('failed', String((e && e.message) || e), false); }
   };
-  /* Whether a conversation's agent goes on in the conversation host while no VS Code window shows it (src/host.js). */
+  /* Whether a conversation's agent goes on in the conversation host while no other VS Code window shows it (src/host.js),
+     the other windows' entries read afresh: a tab this window closed a moment ago is no reason to ask them first. The
+     caller looks at this window's own tabs (showsHere). */
   const aliveUnshown = (sourceId, sessionId) => {
-    try { return typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true && !(typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId)); } catch (_) { return false; }
+    try {
+      if (typeof host.hostAlive !== 'function' || host.hostAlive(sourceId, sessionId) !== true) return false;
+      if (typeof host.shownElsewhereNow === 'function') return !host.shownElsewhereNow(sourceId, sessionId);
+      return !(typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId));
+    } catch (_) { return false; }
   };
   /* Opens a conversation from wherever the user is: through the source's own open() when it has one, else in this
      window or the window that shows it. When no window has it, it opens here if its source can (openHere), as a link

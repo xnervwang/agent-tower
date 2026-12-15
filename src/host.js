@@ -335,6 +335,16 @@ function start(context, log, opts = {}) {
     };
   })();
   const hostAlive = (sourceId, sessionId) => inHost.has(local(sourceId), sessionId) === true;
+  /* Whether another VS Code window on this machine shows a conversation, read afresh from their window entries: for a
+     link, a model change or a rename to a conversation whose agent goes on in the host, where shownAnywhere()'s reading
+     can be up to OPEN_MS old and lists this window's own tab too, closed a moment before. This window's own tabs are
+     the caller's to look at. */
+  const shownElsewhereNow = (sourceId, sessionId) => {
+    try {
+      const dirs = registry.list().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) }));
+      return sessionWindows.elsewhere(dirs).has(JSON.stringify([String(local(sourceId)), String(sessionId)]));
+    } catch (_) { return false; }
+  };
   /* Whether a conversation is open: a VS Code window on this machine shows it, or its agent runs on in the conversation
      host with no page of it. A link to it, a message, a supervisor's word, a model change and a rename go to it as to
      one a tab shows; the Supervisor panel lists it. */
@@ -378,6 +388,7 @@ function start(context, log, opts = {}) {
   host.shownAnywhere = shownAnywhere;
   host.openAnywhere = openAnywhere;
   host.hostAlive = hostAlive;
+  host.shownElsewhereNow = shownElsewhereNow;
   host.hostAliveList = () => inHost.list();
   host.onStewards = (fn) => stewardChanges.event(fn);
   /* For src/supervisors/window.js: its table changed. */
