@@ -11,7 +11,9 @@
  * sentences the supervisor added of its own on a purple patch. Those words follow VS Code's display language unless the
  * setting names one. The light theme is checked too, then a high contrast theme, where the text keeps the theme's own
  * colour and the supervisor's sentences their purple fill, and a narrow log, where the words wrap. The supervisor here is
- * another of this extension's conversations, so that its link can be followed in this window.
+ * another of this extension's conversations, so that its link can be followed in this window. A message of the user's
+ * own sent during a turn is held at the end of the conversation the same way, with Remove from queue, Edit and Send now
+ * on hover as on Claude Code's panel; each is pressed, and Esc drops one with its words back in the box.
  */
 const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -193,6 +195,80 @@ async function run(t) {
   const three = after2 && after2.replies.find((r) => /three/.test(r.text));
   check(!!after2 && !!three && after2.sups[1].at > three.at && after2.queued.length === 0 && after2.input === DRAFT2,
     "the queued message comes once the running turn has ended, after its reply, and the second draft is still in the box", after2);
+
+  // S4b. A message of the user's own during a turn, held at the end of the conversation as Claude Code's panel holds one:
+  //      on hover Queued gives way to Remove from queue, Edit and Send now. Edit puts its words back in the box, Remove
+  //      takes it away, Send now stops the turn so that it goes at once, and taken up it is one message in the log; Esc
+  //      drops the one held behind the turn it stops and puts its words back in the box.
+  await setBox(chat, '');
+  const heldRows = (f) => f.evaluate(() => [...document.querySelectorAll('#queued .queued-msg')].map((c) => {
+    const st = c.querySelector('.queued-state'), acts = c.querySelector('.queued-actions');
+    return { text: (c.querySelector('.bubble') || {}).textContent || '', can: 'canChange' in c.dataset, edge: getComputedStyle(c.querySelector('.user-box')).borderTopStyle,
+      state: st ? st.textContent.trim() : '', stateShown: st ? getComputedStyle(st).opacity : '', actsShown: acts ? getComputedStyle(acts).opacity : '',
+      acts: [...c.querySelectorAll('.queued-act')].map((b) => [b.dataset.action, b.getAttribute('aria-label'), b.title]) };
+  }));
+  const ownRows = (f, text) => f.evaluate((w) => [...document.querySelectorAll('#log .msg.user:not(.queued-msg) .bubble')].filter((b) => b.textContent === w).length, text);
+  const longTurn = async (word) => {
+    await chat.fill('#input', `Wait 20 seconds, then reply with only the word ${word}.`);
+    await chat.press('#input', 'Enter');
+    return until(async () => ((await look(chat)).status === 'working' ? true : null), 15000);
+  };
+  const holdOne = async (text) => {
+    await chat.fill('#input', text);
+    await chat.press('#input', 'Enter');
+    return until(async () => { const r = await heldRows(chat); return r.length === 1 && r[0].text === text && r[0].can ? r[0] : null; }, 10000);
+  };
+  const press = (action) => chat.click(`#queued .queued-msg .queued-act[data-action="${action}"]`);
+  const heldGone = () => until(async () => ((await heldRows(chat)).length === 0 ? true : null), 10000);
+  const SIX = 'Reply with only the word six.';
+  const busy5 = await longTurn('five');
+  const six = await holdOne(SIX);
+  const queuedHint = await chat.evaluate(() => document.getElementById('input').placeholder);
+  check(!!busy5 && !!six && six.edge === 'dashed' && six.state === 'Queued' && (await ownRows(chat, SIX)) === 0 && queuedHint === 'Queue another message…',
+    "during a turn your own message waits at the end of the conversation, a dashed box with Queued, not yet one of its messages, and the empty box reads Queue another message…", { six, queuedHint });
+  await chat.hover('#queued .queued-msg');
+  const hovered = await until(async () => { const r = await heldRows(chat); return r[0] && r[0].actsShown === '1' ? r[0] : null; }, 5000);
+  check(!!hovered && hovered.stateShown === '0' && JSON.stringify(hovered.acts) === JSON.stringify([['remove', 'Remove from queue', 'Remove from queue'], ['edit', 'Edit', 'Edit'],
+    ['send', 'Send now', 'Send now. OpenCode may stop what it’s doing.']]),
+  "on hover Queued gives way to Remove from queue, Edit and Send now, as on Claude Code's panel", hovered || await heldRows(chat));
+  await shot('sm2b-own-queued-hover', { part: EDITOR, features: ['queue', 'queued message buttons'],
+    expect: 'A turn is running (a stop button at the right end of the message box). At the end of the conversation, after its last row, the user\'s own message "Reply with only the word six." in the user\'s box with a blue bar and a dashed edge; at its top right, in place of "Queued", three small grey icon buttons in a row: a bin, a pencil and an up arrow. The message box is empty and reads "Queue another message…".' });
+  await press('edit');
+  const edited = await heldGone();
+  const editedBox = await chat.evaluate(() => document.getElementById('input').value);
+  check(!!edited && editedBox === SIX && (await ownRows(chat, SIX)) === 0, 'Edit takes the message back and puts its words in the message box', { editedBox });
+  await setBox(chat, '');
+  const SEVEN = 'Reply with only the word seven.';
+  const seven = await holdOne(SEVEN);
+  await chat.hover('#queued .queued-msg');
+  await press('remove');
+  const removed = await heldGone();
+  check(!!seven && !!removed && (await chat.evaluate(() => document.getElementById('input').value)) === '' && (await ownRows(chat, SEVEN)) === 0,
+    'Remove from queue takes the message away, leaving the box as it was', { seven });
+  const EIGHT = 'Reply with only the word eight.';
+  const eight = await holdOne(EIGHT);
+  await chat.hover('#queued .queued-msg');
+  await press('send');
+  const sent = await until(async () => { const l = await look(chat); return l.status === 'idle' && l.replies.some((r) => /\beight\b/.test(r.text)) ? l : null; }, turnMs);
+  const sentRows = sent ? await chat.evaluate((w) => {
+    const kids = [...document.getElementById('log').children];
+    const mine = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].filter((m) => m.querySelector('.bubble').textContent === w);
+    const said = (word) => kids.findIndex((k) => k.classList.contains('reply') && new RegExp(`\\b${word}\\b`).test(k.textContent));
+    return { count: mine.length, at: mine.length ? kids.indexOf(mine[0]) : -1, reply: said('eight'), five: said('five') >= 0 };
+  }, EIGHT) : null;
+  check(!!eight && !!sent && !!sentRows && sentRows.count === 1 && sentRows.at >= 0 && sentRows.reply > sentRows.at && !sentRows.five && (await heldRows(chat)).length === 0,
+    'Send now stops the running turn and the message goes at once: one message in the log, answered, and the stopped turn gives no reply', sentRows);
+  await toLast(chat);
+  await picture('sm2c-own-sent-now', { features: ['queue', 'queued message buttons'],
+    expect: 'The end of the conversation: the stopped turn (no reply "five"), then the user\'s own message "Reply with only the word eight." in the user\'s ordinary box with a blue bar and a solid edge, no dashed edge and no "Queued", followed by the reply "eight". The message box is empty.' });
+  const TEN = 'Reply with only the word ten.';
+  await longTurn('nine');
+  const ten = await holdOne(TEN);
+  await chat.press('#input', 'Escape');
+  const stopped = await until(async () => { const l = await look(chat); return l.status === 'idle' && (await heldRows(chat)).length === 0 ? l : null; }, 15000);
+  check(!!ten && !!stopped && stopped.input.trim() === TEN && (await ownRows(chat, TEN)) === 0,
+    'Esc stops the turn, drops the message held behind it and puts its words back in the box', stopped && { input: stopped.input });
+  await setBox(chat, DRAFT2);
 
   // S5. The badge follows VS Code's display language (English here), not the language of the user's messages; the setting picks one.
   for (const words of ['Say: 好的，先这样。', 'Say: 继续看日志。', 'Say: 先别动配置。']) await say(chat, words);
