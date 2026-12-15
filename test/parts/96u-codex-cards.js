@@ -81,12 +81,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
       await section(`a command approval, ${where}`, async () => {
         let { evs, end, ev } = await ask(conv, 'run-plain');
-        eq(words(ev.request), { heading: 'Terminal', title: 'Allow Codex to run this command?', choices: ['Allow once', 'Allow this conversation', 'Deny', 'Deny and stop the turn'] },
-          `a command Codex asks about names itself and its four answers in Codex's words (${where})`);
-        conv.respondPermission(ev.requestId, 'acceptForSession');
+        eq(words(ev.request), { heading: 'Terminal', title: 'Allow Codex to run this command?', choices: ['Allow once', 'Deny', 'Deny and stop the turn'] },
+          `a command Codex asks about names itself and its answers in Codex's words, with no Allow this conversation, as Codex's panel's command card has none (${where})`);
+        conv.respondPermission(ev.requestId, 'accept');
         await end;
-        eq([answerOf(evs).decision, evs.find((e) => e.type === 'permissionSettled').decision], ['acceptForSession', 'allowSession'],
-          `Allow this conversation is still Codex's acceptForSession (${where})`);
+        eq([answerOf(evs).decision, evs.find((e) => e.type === 'permissionSettled').decision], ['accept', 'allowOnce'],
+          `Allow once is still Codex's accept (${where})`);
         ({ evs, end, ev } = await ask(conv, 'run-reason'));
         eq(ev.request.title, 'Run the tests outside the sandbox?', `Codex's reason, when it gives one, is the question the card asks (${where})`);
         conv.respondPermission(ev.requestId, 'cancel');
@@ -95,7 +95,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         ({ evs, end, ev } = await ask(conv, 'run-prefix'));
         const similar = ev.request.choices.find((c) => c.id === 'acceptWithExecpolicyAmendment');
         eq([ev.request.choices.map((c) => c.label), similar.description],
-          [['Allow once', 'Allow this conversation', 'Allow similar commands', 'Deny', 'Deny and stop the turn'],
+          [['Allow once', 'Allow similar commands', 'Deny', 'Deny and stop the turn'],
             'Allow commands that start with npm test. Codex adds this rule to its own settings, so it holds after this conversation too.'],
           `a rule Codex proposes is Allow similar commands, saying which commands and that the rule outlives the conversation (${where})`);
         conv.respondPermission(ev.requestId, 'acceptWithExecpolicyAmendment');

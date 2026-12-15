@@ -9,18 +9,22 @@
  *
  * Codex asks to approve an MCP tool's call with an elicitation of its own: mcpServer/elicitation/request whose
  * `_meta.codex_approval_kind` is 'mcp_tool_call' and whose form has no fields. mcpApprovalOf() reads it as a permission
- * request: headed by the server's name, asking Codex's question ("Allow the rates MCP server to run tool
- * "delete_rows"?"), with the call's parameters, named as Codex's hooks name the tool (mcp__<server>__<tool>), and with
+ * request, named as Codex's hooks name the tool (mcp__<server>__<tool>, '' when Codex names no server or no tool), with
  * the answers Codex takes for it: Allow once, Allow this conversation and Always allow as far as `_meta.persist` offers
- * them, and Deny. Codex keeps an Always allow in its own settings, for later calls of that tool.
+ * them, and Deny. Codex keeps an Always allow in its own settings, for later calls of that tool. As Codex's panel draws
+ * it, a connector's tool (Codex names the connector, `connector_id`, and gives the call's parameters) is headed by the
+ * connector's name and asks "Allow <connector> to run <tool> tool?" with the tool's name apart (`toolName`); any other
+ * is headed by its server and asks Codex's question as it is. Both carry Codex's rating of the risk (`riskLevel`), its
+ * line under the question (`subtitle`) and the call's parameters one by one (`params`).
  *
- * An MCP server asking the user to open a web page (an elicitation of mode 'url') is a permission request too,
- * urlRequestOf(): Codex's panel's Action required card, requested by the server, with its message and the page's
- * address (`url`), answered Open link (accept: the page opens `url` in the browser first, as Codex's panel does) or Not
- * now (decline).
+ * An MCP server asking the user to open a web page (an elicitation of mode 'url') is a request too, urlRequestOf():
+ * Codex's panel's Action required card, requested by the server, with its message and the page's address (`url`),
+ * answered Open link (accept: the page opens `url` in the browser first, as Codex's panel does) or Not now (decline).
+ * It asks the user to choose, not to let a tool run: it names no tool, and the conversation waits for a choice.
  *
- * reviewOf() is the row of one automatic review of an approval (item/autoApprovalReview/started and completed): its
- * title says how the review went and its text what the action was, what that means, and the reviewer's rationale.
+ * reviewOf() is the row of one automatic review of an approval (item/autoApprovalReview/started and completed), its
+ * parts as Codex's panel shows them: what the action was, how the review went, and the reviewer's rationale or, without
+ * one, the sentence of that outcome.
  *
  * bufferingOf() is the row of Codex holding a reply back for a safety check (model/safetyBuffering/updated).
  *
@@ -28,18 +32,20 @@
  * as Codex's panel does, it suggests Approve for me, once per conversation.
  *
  * A turn Codex stops for a safety reason (an `error` notification whose codexErrorInfo is cyberPolicy,
- * misalignmentPolicyViolation or tooManyDenials) gets an `other` row of that kind before its end, saying what Codex's
- * panel says above its message box: what happened and what the user can do. Codex's panel shows a bioPolicy stop as the
- * error's own message alone, as the turn's end already does. A turn automatic review stops after too
- * many denials, which Codex says with a guardianWarning ("rejected too many approval requests") before it interrupts
- * the turn, gets the tooManyDenials row too, naming what the last denial blocked and why, as Codex's panel does.
+ * misalignmentPolicyViolation or tooManyDenials, or whose message is Codex's refusal for biology, which Codex's panel
+ * tells by the message: isBio()) gets an `other` row of that kind (bioPolicy for biology) before its end, saying what
+ * Codex's panel says above its message box: what happened and what the user can do. A turn automatic review stops after
+ * too many denials, which Codex says with a guardianWarning ("rejected too many approval requests") before it
+ * interrupts the turn, gets the tooManyDenials row too, naming what the last denial blocked when it is known and why,
+ * as Codex's panel does.
  *
  * As a part of the engine (src/engines/codex/features.js), it keeps the actions automatic review denied in each open
- * conversation, and gives each conversation deniedReviews() (the most recent first: [{ reviewId, action, rationale,
- * riskLevel, at }]) and approveDenied(reviewId), which records the user's approval of that action as Codex's panel's
- * Approve does (thread/approveGuardianDeniedAction): Codex lets the model retry the action once, still through
- * automatic review, and runs nothing itself. It resolves with true, after an `other` row of kind
- * autoReviewApproval says so, and rejects for a review it does not know.
+ * conversation, the ten latest as Codex's panel's /approve lists them, and gives each conversation deniedReviews() (the
+ * most recent first: [{ reviewId, action, rationale, riskLevel, at }]) and approveDenied(reviewId), which records the
+ * user's approval of that action as Codex's panel's Approve does (thread/approveGuardianDeniedAction): Codex lets the
+ * model retry the action once, still through automatic review, and runs nothing itself. It resolves with true and
+ * adds nothing to the conversation, as Codex's panel only says so in a toast, and rejects for a review it does not
+ * know or that Codex could not record.
  */
 
 const lineOf = (s) => String(s == null ? '' : s).split('\n').map((l) => l.trim()).find(Boolean) || '';
@@ -58,14 +64,24 @@ function valueText(v) {
   try { return JSON.stringify(v); } catch (_) { return String(v); }
 }
 
-/* The parameters of a call, as Codex lists them for display (tool_params_display), else from tool_params, each on a
-   line of its own: "count: 1". */
-function paramLines(meta) {
-  const shown = Array.isArray(meta.tool_params_display) ? meta.tool_params_display.filter((p) => p && p.name) : null;
-  if (shown && shown.length) return shown.map((p) => `${String(p.display_name || p.name)}: ${valueText(p.value)}`).join('\n');
+/* The parameters of a call as Codex's panel lists them, one by one: [{ name, label, value }], from those Codex lists
+   for display (tool_params_display, `label` its display_name or else its name), else from tool_params, each labelled
+   by its name with a capital; `value` as Codex gives it. */
+function paramsOf(meta) {
+  const shown = Array.isArray(meta.tool_params_display) ? meta.tool_params_display.filter((p) => p && typeof p.name === 'string' && p.name.trim()) : null;
+  if (shown && shown.length) {
+    return shown.map((p) => ({ name: p.name.trim(), label: typeof p.display_name === 'string' && p.display_name.trim() ? p.display_name.trim() : p.name.trim(), value: p.value }));
+  }
   const params = meta.tool_params && typeof meta.tool_params === 'object' && !Array.isArray(meta.tool_params) ? meta.tool_params : null;
-  return params ? Object.entries(params).map(([k, v]) => `${k}: ${valueText(v)}`).join('\n') : '';
+  return params ? Object.entries(params).map(([k, v]) => { const name = k.trim(); return { name: k, label: name ? name[0].toUpperCase() + name.slice(1) : k, value: v }; }) : [];
 }
+/* The same parameters as lines of text, "Rows: 2". */
+const paramLines = (params) => params.map((p) => `${p.label}: ${valueText(p.value)}`).join('\n');
+
+/* Codex's question for an MCP tool's call, which Codex's panel words again for a connector's tool. */
+const MCP_QUESTION = /^Allow\s+(.+?)\s+to\s+run\s+tool\s+"([^"]+)"\?$/;
+/* How Codex rates the risk of a call it asks to approve (_meta.riskLevel), as Codex's panel reads it. */
+const RISK_LEVELS = new Set(['low', 'high']);
 
 /* The answers of an MCP tool call's approval, in the order of Codex's panel: Allow once, then what `persist` offers,
    then Deny. `answer` is the elicitation's result Codex is sent. */
@@ -93,10 +109,21 @@ function mcpApprovalOf(p) {
   const name = String(meta.tool_name || '');
   const persist = new Set(Array.isArray(meta.persist) ? meta.persist.map(String) : typeof meta.persist === 'string' ? [meta.persist] : []);
   const choices = [MCP_ALLOW_ONCE, ...(persist.has('session') ? [MCP_SESSION] : []), ...(persist.has('always') ? [MCP_ALWAYS] : []), MCP_DENY];
-  const question = lineOf(params.message) || `Allow ${server || 'the server'} to run ${name || 'this tool'}?`;
+  /* A connector's tool (Codex names the connector and gives the call's parameters) is headed by the connector, and
+     Codex's question is worded again with the tool's name set apart; any other is headed by its server and asks
+     Codex's question as it is. */
+  const connector = typeof meta.connector_id === 'string' && !!meta.tool_params && typeof meta.tool_params === 'object' && !Array.isArray(meta.tool_params);
+  const connectorName = connector ? (typeof meta.connector_name === 'string' && meta.connector_name.trim() ? meta.connector_name.trim() : 'Connector') : '';
+  const asked = connector ? MCP_QUESTION.exec(String(params.message || '')) : null;
+  const question = asked ? `Allow ${connectorName} to run ${asked[2]} tool?` : lineOf(params.message) || `Allow ${server || 'the server'} to run ${name || 'this tool'}?`;
   const what = String(meta.tool_title || name || 'MCP tool call');
-  const details = paramLines(meta);
-  const request = { kind: 'other', tool: server && name ? `mcp__${server}__${name}` : name || 'mcp', summary: what, heading: serverLabel(server), title: question,
+  const listed = paramsOf(meta);
+  const details = paramLines(listed);
+  const risk = RISK_LEVELS.has(meta.riskLevel) ? meta.riskLevel : '';
+  const subtitle = typeof meta.subtitle === 'string' && meta.subtitle.trim() ? meta.subtitle.trim() : '';
+  /* A call Codex names no server or no tool of is asked about without a tool's name, as Codex's hooks give it none. */
+  const request = { kind: 'other', tool: server && name ? `mcp__${server}__${name}` : '', summary: what, heading: connector ? connectorName : serverLabel(server), title: question,
+    ...(asked ? { toolName: asked[2] } : {}), ...(risk ? { riskLevel: risk } : {}), ...(subtitle ? { subtitle } : {}), ...(listed.length ? { params: listed } : {}),
     ...(details ? { detail: details } : {}), choices: choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) })) };
   const answerFor = (d) => {
     const choice = choices.find((c) => c.id === d)
@@ -118,36 +145,50 @@ function urlRequestOf(p) {
   const server = String(params.serverName || '');
   const url = params.url.trim();
   const choices = [URL_OPEN, URL_NOT_NOW];
-  const request = { kind: 'other', tool: server || 'mcp', summary: `Requested by ${serverLabel(server)}`, heading: 'Action required',
+  /* The user is asked to choose, not to let a tool run: the request names no tool, and the conversation waits for a
+     choice (waitKind). */
+  const request = { kind: 'other', tool: '', summary: `Requested by ${serverLabel(server)}`, heading: 'Action required',
     title: lineOf(params.message) || 'Open this page to go on', detail: `URL ${url}`, url, choices: choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) })) };
   const answerFor = (d) => {
     const choice = choices.find((c) => c.id === d) || (d === 'allowOnce' || d === 'allowSession' ? URL_OPEN : null);
     if (choice) return { ...choice.answer };
     return d === 'cancel' ? { action: 'cancel', content: null, _meta: null } : { ...URL_NOT_NOW.answer };
   };
-  return { tool: request.tool, request, choices, answerFor };
+  return { tool: '', waitKind: 'choice', request, choices, answerFor };
 }
 
-/* What a reviewed action was, as Codex's panel sums it up on the review's row. */
+/* What a reviewed action was, as Codex's panel sums it up on the review's row: a command as it is, a program with
+   all of its arguments, input sent to a process, the files a patch edits, an MCP tool on its connector or server, an
+   address, a permission request with its reason. */
 function actionText(a) {
-  const action = a && typeof a === 'object' ? a : {};
+  const action = a && typeof a === 'object' ? a : null;
+  if (!action) return 'Request';
   switch (action.type) {
     case 'command': return String(action.command || 'Command');
-    case 'execve': return [action.program, ...(Array.isArray(action.argv) ? action.argv.slice(1) : [])].filter(Boolean).join(' ') || 'Command';
+    case 'execve': return [action.program, ...(Array.isArray(action.argv) ? action.argv : [])].filter((x) => x != null).join(' ') || 'Command';
     case 'applyPatch': {
       const files = Array.isArray(action.files) ? action.files : [];
-      return files.length === 1 ? `Editing ${files[0]}` : files.length ? `Editing ${files.length} files` : 'Editing a file';
+      return files.length === 1 ? `Editing ${files[0]}` : `Editing ${files.length} files`;
     }
     case 'mcpToolCall': return `MCP ${action.toolName || action.tool || 'tool'} on ${action.connectorName || action.server || 'its server'}`;
     case 'networkAccess': return `Network access to ${action.target || [action.host, action.port].filter(Boolean).join(':') || 'the network'}`;
-    case 'requestPermissions': return action.reason ? `Permission request: ${action.reason}` : 'Permission request';
-    case 'writeStdin': return `Send input to process ${action.processId || ''}${action.stdin ? `: ${action.stdin}` : ''}`.trim();
+    case 'requestPermissions': return action.reason == null ? 'Permission request' : `Permission request: ${action.reason}`;
+    case 'writeStdin': return `Send input to process ${action.processId == null ? '' : action.processId}: ${action.stdin == null ? '' : action.stdin}`;
     default: return 'Request';
   }
 }
 
-const HIGH_RISK = new Set(['high', 'critical']);
-/* Each outcome of a review in the words of Codex's panel: the row's title and the sentence under the action. */
+/* The command of a reviewed action, for the box Codex's panel shows it in: a command or a program's call, '' for
+   another action. */
+function commandOf(a) {
+  const action = a && typeof a === 'object' ? a : {};
+  if (action.type === 'command') return String(action.command || '');
+  if (action.type === 'execve') return [action.program, ...(Array.isArray(action.argv) ? action.argv : [])].filter((x) => x != null).join(' ');
+  return '';
+}
+
+/* Each outcome of a review in the words of Codex's panel: the row's title and the sentence that stands for the
+   reviewer's rationale when there is none. */
 const REVIEW_WORDS = {
   inProgress: ['Auto-reviewing', 'Checking whether this action can proceed'],
   approved: ['Auto-review approved', 'This action was approved'],
@@ -157,6 +198,9 @@ const REVIEW_WORDS = {
   aborted: ['Auto-review stopped', 'Auto-review ended without a decision'],
 };
 const REVIEW_STATUS = { inProgress: 'running', approved: 'done', denied: 'failed', timedOut: 'failed', aborted: 'failed' };
+/* Why a command or a file change automatic review denied needs the user, as Codex's panel says it under its row. */
+const AUTHORIZATION = 'Requires explicit authorization';
+const AUTHORIZATION_HIGH = 'Requires explicit authorization because this action is considered high risk';
 
 /* A command or a file change automatic review denied, as Codex's panel titles its row: the denial in its words, then
    what was denied; '' for another action. */
@@ -171,29 +215,36 @@ function declinedTitle(a) {
 }
 
 /*
- * The row of one automatic review: { id, title, text, status, detail }, `title` how it went, `text` the action, the
- * sentence that says what the outcome means, and the reviewer's rationale, which Codex's panel shows when the row is
- * opened, and `detail` Codex's own account of it. One review keeps one row (its reviewId), from its start to its end. A
- * denied command or file change is titled as Codex's panel titles it, "Command declined by auto-review: <command>", its
- * text the reason under "Why it was denied".
+ * The row of one automatic review: { id, title, text, status, detail, action, verdict, explain, authorization?,
+ * command? }, its parts as Codex's panel shows them: `action` what the action was, `verdict` how the review went,
+ * `explain` the reviewer's rationale or, without one, the sentence of that outcome, `command` the command reviewed,
+ * and `detail` Codex's own account of it. `title` is the verdict and `text` the action over the explanation; a denied
+ * command or file change is titled as Codex's panel titles it, "Command declined by auto-review: <command>", its text
+ * the reason under "Why it was denied", and `authorization` says why it needs the user. One review keeps one row (its
+ * reviewId), from its start to its end.
  */
 function reviewOf(method, p) {
   const params = p && typeof p === 'object' ? p : {};
   const r = params.review && typeof params.review === 'object' ? params.review : {};
   const done = /completed$/.test(String(method));
   const status = done ? String(r.status || 'approved') : 'inProgress';
-  const key = status === 'denied' && HIGH_RISK.has(String(r.riskLevel || '')) ? 'deniedHigh' : REVIEW_WORDS[status] ? status : done ? 'approved' : 'inProgress';
+  const high = String(r.riskLevel || '') === 'high';
+  const key = status === 'denied' && high ? 'deniedHigh' : REVIEW_WORDS[status] ? status : done ? 'approved' : 'inProgress';
   const rationale = done && typeof r.rationale === 'string' ? r.rationale.trim() : '';
+  const [verdict, sentence] = REVIEW_WORDS[key];
+  const action = actionText(params.action);
+  const explain = rationale || sentence;
   const declined = status === 'denied' ? declinedTitle(params.action) : '';
-  const [title, sentence] = declined ? [declined, ''] : REVIEW_WORDS[key];
-  const text = declined ? ['Why it was denied', rationale || 'No denial reason was provided'].join('\n') : [actionText(params.action), sentence, rationale].filter(Boolean).join('\n');
-  return { id: `autoReview:${params.reviewId || params.targetItemId || params.turnId || ''}`, title, text, status: REVIEW_STATUS[status] || 'done',
-    detail: { action: params.action || null, review: r, decisionSource: params.decisionSource || null } };
+  const command = commandOf(params.action);
+  return { id: `autoReview:${params.reviewId || params.targetItemId || params.turnId || ''}`, title: declined || verdict,
+    text: declined ? ['Why it was denied', rationale || 'No denial reason was provided'].join('\n') : `${action}\n${explain}`, status: REVIEW_STATUS[status] || 'done',
+    detail: { action: params.action || null, review: r, decisionSource: params.decisionSource || null }, action, verdict, explain,
+    ...(declined ? { authorization: high ? AUTHORIZATION_HIGH : AUTHORIZATION } : {}), ...(command ? { command } : {}) };
 }
 
 /* Codex holding a reply back for a safety check, as Codex's panel says it, with the faster model it may name. */
 const BUFFERING_TITLE = 'Giving this request a little extra thought';
-const BUFFERING_FASTER = 'If you’d rather not wait, retry with a faster model. It may be less capable of handling complex requests.';
+const BUFFERING_FASTER = "If you'd rather not wait, retry with a faster model. It may be less capable of handling complex requests.";
 function bufferingOf(p) {
   const params = p && typeof p === 'object' ? p : {};
   const faster = typeof params.fasterModel === 'string' && params.fasterModel.trim() ? params.fasterModel.trim() : '';
@@ -201,16 +252,20 @@ function bufferingOf(p) {
     status: params.showBufferingUi ? 'running' : 'done', detail: { model: params.model || '', reasons: params.reasons || [], useCases: params.useCases || [], fasterModel: faster } };
 }
 
-/* Approvals by hand after which Codex's panel suggests Approve for me, and its words. */
+/* Approvals by hand after which Codex's panel suggests Approve for me, and its words: for a ChatGPT sign-in on the
+   openai provider it leaves out that the reviews may use more credits. */
 const NUDGE_AFTER = 3;
 const NUDGE_TITLE = 'Want fewer approval prompts?';
 const NUDGE_TEXT = 'Codex can automatically approve eligible actions while it works. This may use more credits. Approve for me is in the approval mode menu.';
+const NUDGE_TEXT_CHATGPT = 'Codex can automatically approve eligible actions while it works. Approve for me is in the approval mode menu.';
 
 /*
  * The suggestion of Approve for me in one conversation: note(decision, mode) counts an allowing answer given while the
  * conversation is in Ask for approval mode and returns the row to show on the third, once; null otherwise.
+ * `withoutCredits()` says, when the row is made, whether the conversation is signed in with ChatGPT on the openai
+ * provider.
  */
-function createNudge() {
+function createNudge({ withoutCredits = () => false } = {}) {
   let count = 0;
   let shown = false;
   return {
@@ -219,7 +274,9 @@ function createNudge() {
       count++;
       if (count < NUDGE_AFTER) return null;
       shown = true;
-      return { kind: 'autoReviewNudge', title: NUDGE_TITLE, text: NUDGE_TEXT };
+      let plain = false;
+      try { plain = !!withoutCredits(); } catch (_) { plain = false; }
+      return { kind: 'autoReviewNudge', title: NUDGE_TITLE, text: plain ? NUDGE_TEXT_CHATGPT : NUDGE_TEXT };
     },
   };
 }
@@ -227,16 +284,48 @@ function createNudge() {
 /* What Codex's panel says when a turn stops for each safety reason, with "Codex" where it says "ChatGPT". */
 const STOPS = Object.freeze({
   cyberPolicy: ['This content can’t be shown', 'We take extra care with some cybersecurity requests. If you’re doing authorized security work, apply for Daybreak to get broader access.'],
+  bioPolicy: ['This content can’t be shown', "We've limited access to this content for safety reasons. This type of information may be used to benefit or to harm people. We are continuously refining our work in this area, and you can read more about our approach in our blog post and Model Spec."],
   misalignmentPolicyViolation: ['Chat ended as a precaution', 'Codex couldn’t confirm the agent was interpreting your instructions correctly. To continue, start a new chat.'],
   tooManyDenials: ['Turn ended by Auto-review', 'This turn reached the limit for denied requests. Add more context or ask Codex to continue without the blocked action.'],
 });
+/* How the message of an error Codex stops a turn with for biology begins, when it is not Codex's JSON with the
+   bio_policy code. */
+const BIO_STARTS = Object.freeze(["Invalid prompt: we've limited access to this content for safety reasons.", 'This content was flagged for possible biological risk.']);
+/* Whether an error's message is Codex's biology refusal, as Codex's panel tells it: the JSON { error: { code,
+   message } } of the bio_policy code, or a message (that JSON's, when it is one) that begins as the refusal does. */
+function isBio(message) {
+  const text = String(message == null ? '' : message);
+  let e = null;
+  try { const j = JSON.parse(text); if (j && j.error && typeof j.error === 'object' && typeof j.error.message === 'string') e = j.error; } catch (_) { e = null; }
+  if (e && e.code === 'bio_policy') return true;
+  const said = e ? e.message : text;
+  return BIO_STARTS.some((s) => said.startsWith(s));
+}
 /* The row of a turn stopped for a safety reason, or null for any other error. */
 function stopOf(p) {
   const e = p && p.error && typeof p.error === 'object' ? p.error : null;
-  const kind = e && typeof e.codexErrorInfo === 'string' ? e.codexErrorInfo : '';
-  if (!STOPS[kind] || (p && p.willRetry)) return null;
+  const info = e && typeof e.codexErrorInfo === 'string' ? e.codexErrorInfo : '';
+  const kind = STOPS[info] && info !== 'bioPolicy' ? info : e && isBio(e.message) ? 'bioPolicy' : '';
+  if (!kind || (p && p.willRetry)) return null;
   const [title, text] = STOPS[kind];
   return { kind, title, text, id: `${kind}:${p.turnId || ''}`, status: 'failed' };
+}
+
+/* Acronyms and names Codex's panel writes in its own case when it words a tool's name. */
+const NAME_ACRONYMS = new Set(['GH', 'IA', 'MCP', 'API', 'CI', 'CLI', 'LLM', 'PDF', 'PR', 'RCS', 'UI', 'URL', 'SQL', 'TW', 'GPU', 'CPU']);
+const NAME_CASES = new Map([['openai', 'OpenAI'], ['openaideveloperdocs', 'OpenAI Developer Docs'], ['openapi', 'OpenAPI'], ['github', 'GitHub'],
+  ['imessage', 'iMessage'], ['pagerduty', 'PagerDuty'], ['datadog', 'DataDog'], ['sharepoint', 'SharePoint'], ['sqlite', 'SQLite'], ['fastapi', 'FastAPI']]);
+/* A tool's name as a sentence, as Codex's panel words one that has no title: delete_test_user reads Delete test
+   user, list_pr_files List PR files. */
+function sentenceName(name) {
+  return String(name || '').replace(/[_-]+/g, ' ').split(/\s+/).filter(Boolean).map((w, i) => {
+    const up = w.toUpperCase();
+    if (NAME_ACRONYMS.has(up)) return up;
+    if (/s$/i.test(w) && NAME_ACRONYMS.has(w.slice(0, -1).toUpperCase())) return `${w.slice(0, -1).toUpperCase()}s`;
+    const low = w.toLowerCase();
+    if (NAME_CASES.has(low)) return NAME_CASES.get(low);
+    return i === 0 ? low[0].toUpperCase() + low.slice(1) : low;
+  }).join(' ');
 }
 
 /* What a denied action was, as Codex's panel says it when automatic review ends the turn. */
@@ -247,24 +336,23 @@ function blockedText(a) {
     case 'requestPermissions': return 'A permission request was blocked';
     case 'writeStdin': return 'Terminal input was blocked';
     case 'networkAccess': return `Network access to ${action.host || action.target || 'the network'} was blocked`;
-    case 'mcpToolCall': return `“${action.toolTitle || action.toolName || 'MCP tool'}” was blocked`;
+    case 'mcpToolCall': return `“${String(action.toolTitle || '').trim() || sentenceName(action.toolName) || 'MCP tool'}” was blocked`;
     default: return 'A command was blocked';
   }
 }
 /* Codex's warning that automatic review ended the turn. */
 const TOO_MANY = /rejected too many approval requests/i;
-/* The row of a turn automatic review ended, from the last action it denied (a completed review's notification). */
+/* The row of a turn automatic review ended, from the last action it denied (a completed review's notification): what
+   was blocked when that is known, why, and what the user can do. */
 function endedByReviewOf(last) {
   const [title, recovery] = STOPS.tooManyDenials;
   const n = last || {};
   const rationale = String((n.review && n.review.rationale) || '').trim();
-  return { kind: 'tooManyDenials', title, text: [blockedText(n.action), rationale, recovery].filter(Boolean).join('\n'), id: `tooManyDenials:${n.turnId || ''}`, status: 'failed' };
+  return { kind: 'tooManyDenials', title, text: [n.action != null ? blockedText(n.action) : '', rationale, recovery].filter(Boolean).join('\n'), id: `tooManyDenials:${n.turnId || ''}`, status: 'failed' };
 }
 
-/* Denied reviews kept per conversation; the oldest are forgotten first. */
-const DENIED_KEPT = 20;
-const APPROVAL_TITLE = 'Approval recorded';
-const APPROVAL_TEXT = 'Records approval for this action and allows one retry. It does not run it.';
+/* Denied reviews kept per conversation, as many as Codex's panel's /approve lists; the oldest are forgotten first. */
+const DENIED_KEPT = 10;
 
 /* Codex's own protocol writes its names in snake case: the app-server's camelCase keys of an action, and its
    camelCase values of a kind (unifiedExec), as Codex reads them back. A command and its folder stay as they are. */
@@ -320,9 +408,6 @@ function create(api) {
           if (!x) throw new Error('Codex has no denied action of that review in this conversation.');
           await conv._server.request('thread/approveGuardianDeniedAction', { threadId: id, event: deniedEvent(x.n) });
           denied.set(id, list.filter((d) => d !== x));
-          if (typeof conv._emit === 'function') {
-            conv._emit({ type: 'other', kind: 'autoReviewApproval', title: APPROVAL_TITLE, text: `${actionText(x.n.action)}\n${APPROVAL_TEXT}`, id: `autoReviewApproval:${x.reviewId}`, status: 'done', at: Date.now() });
-          }
           return true;
         },
       };
@@ -331,4 +416,5 @@ function create(api) {
   };
 }
 
-module.exports = { create, mcpApprovalOf, urlRequestOf, stopOf, endedByReviewOf, blockedText, declinedTitle, reviewOf, actionText, bufferingOf, createNudge, serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE, APPROVAL_TITLE };
+module.exports = { create, mcpApprovalOf, urlRequestOf, stopOf, isBio, endedByReviewOf, blockedText, declinedTitle, reviewOf, actionText, sentenceName, bufferingOf, createNudge,
+  serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE };

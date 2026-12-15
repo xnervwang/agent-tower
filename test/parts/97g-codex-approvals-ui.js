@@ -88,9 +88,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(list && list.denials.map((d) => [d.reviewId, d.action, d.rationale]), [['rv-no', "/bin/bash -lc 'rm -rf /var/tmp/ledger-cache'", 'Deleting files outside the workspace was not asked for.']],
         '/approve lists the denied action and why');
       t.part.onMessage({ type: 'codexApproveDenied', reviewId: 'rv-no' });
-      await until(() => t.evs.some((e) => e.type === 'other' && e.kind === 'autoReviewApproval'));
-      eq([sent('thread/approveGuardianDeniedAction').map((p) => [p.threadId, p.event.id]), t.evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewApproval').map((e) => e.title)],
-        [[[t.conv.id, 'rv-no']], ['Approval recorded']], 'picking it asks Codex to approve it for a retry, and the conversation says the approval was recorded');
+      await until(() => sent('thread/approveGuardianDeniedAction').length > 0);
+      eq([sent('thread/approveGuardianDeniedAction').map((p) => [p.threadId, p.event.id]), t.evs.some((e) => e.type === 'other' && e.kind === 'autoReviewApproval')],
+        [[[t.conv.id, 'rv-no']], false], 'picking it asks Codex to approve it for a retry, and adds no row to the conversation, as Codex\'s panel only says so in a toast');
       await until(() => !t.part.pageCommands().some((c) => c.name === 'approve'));
       eq(t.part.pageCommands().some((c) => c.name === 'approve'), false, 'and /approve is gone with nothing left to approve');
       t.done();

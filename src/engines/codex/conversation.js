@@ -71,7 +71,7 @@
 const fs = require('fs');
 const { randomUUID } = require('crypto');
 const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf, subagentEventsOf } = require('./mapper');
-const { commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel, userInputFormOf } = require('./native');
+const { commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionPathsOf, permissionWords, questionWaitOf, modelLabel, userInputFormOf } = require('./native');
 const { suggestionOf } = require('./tool-suggestion');
 const { mcpApprovalOf, urlRequestOf, createNudge } = require('./approvals');
 const review = require('./review-init');
@@ -336,8 +336,11 @@ function createConversation(opts) {
   const listeners = new Set();
   const pending = new Map();
   const items = new Map();
-  /* Approvals given by hand, for the suggestion of Approve for me. */
-  const nudge = createNudge();
+  /* Approvals given by hand, for the suggestion of Approve for me, which Codex's panel words without "This may use
+     more credits." for a ChatGPT sign-in on the openai provider (opts.signInKind() names the sign-in of the
+     conversation's channel). */
+  const nudge = createNudge({ withoutCredits: () => typeof opts.signInKind === 'function' && opts.signInKind() === 'chatgpt'
+    && String((thread && thread.modelProvider) || '') === 'openai' });
   let model = modelIdOf(opts.model || thread.model || '');
   let effort = String(opts.effort || thread.reasoningEffort || '');
   /* The approval settings Codex last reported for the conversation (as it started or was opened, or as its settings
@@ -1279,7 +1282,7 @@ function createConversation(opts) {
         const destination = network && (network.protocol === 'http' || network.protocol === 'https') ? `${network.protocol}://${host}` : host;
         const request = network
           ? { kind: 'other', tool, summary: `Connect to ${destination}`, detail: `${host} isn't on the current network allowlist`,
-            ...permissionWords('network', { destination }, from) }
+            ...(destination !== host ? { destinationUrl: destination } : {}), ...permissionWords('network', { destination }, from) }
           : { kind: 'command', tool, summary: command || 'Run a command', command, ...(p.reason ? { detail: String(p.reason) } : {}),
             ...permissionWords('command', { reason: legacy ? '' : p.reason }, from) };
         if (!legacy && p.cwd) request.cwd = String(p.cwd);
@@ -1322,8 +1325,10 @@ function createConversation(opts) {
         /* Nothing to grant: Codex's panel answers such a request at once with nothing, rather than ask about it. */
         if (!actions.length) { resolve({ permissions: {}, scope: 'turn' }); return; }
         const sentence = actions.join(', ');
+        /* The paths its question names, in that order, which Codex's panel draws each as a chip. */
+        const paths = permissionPathsOf(asked);
         const request = { kind: 'other', tool: 'request_permissions', summary: sentence[0].toUpperCase() + sentence.slice(1), ...(p.reason ? { detail: String(p.reason) } : {}),
-          ...permissionWords('permissions', { actions }, from), choices: PERMISSION_CHOICES.map((c) => ({ id: c.id, label: c.label })) };
+          ...(paths.length ? { paths } : {}), ...permissionWords('permissions', { actions }, from), choices: PERMISSION_CHOICES.map((c) => ({ id: c.id, label: c.label })) };
         add({ kind: 'permission', tool: 'request_permissions', choices: PERMISSION_CHOICES, answerFor: (d) => (d === 'allowOnce' || d === 'allowSession' ? { permissions: granted, scope: d === 'allowSession' ? 'session' : 'turn' } : { permissions: {}, scope: 'turn' }) },
           { type: 'permission', requestId: key, request, ...(p.itemId ? { toolId: String(p.itemId) } : {}) });
         return;
@@ -1333,7 +1338,7 @@ function createConversation(opts) {
         const wait = questionWaitOf(method, p);
         /* Each question answered with the option picked, else the words typed in its own-answer box, as Codex's panel
            answers; one left empty is left out. */
-        add({ kind: 'question', tool: 'question', ...waitOf(wait), ...(wait.timeout ? { timeout: wait.timeout } : {}), answerFor: (action, content) => {
+        add({ kind: 'question', tool: 'question', source: 'requestUserInput', ...waitOf(wait), ...(wait.timeout ? { timeout: wait.timeout } : {}), answerFor: (action, content) => {
           if (action !== 'accept' || !content || typeof content !== 'object') return { answers: {} };
           const answers = {};
           for (const q of questions) {
@@ -1344,7 +1349,7 @@ function createConversation(opts) {
             if (picked.length) answers[q.id] = { answers: picked };
           }
           return { answers };
-        } }, { type: 'question', requestId: key, message, schema, ...(p.itemId ? { toolId: String(p.itemId) } : {}), ...questionFields(wait) });
+        } }, { type: 'question', requestId: key, message, schema, source: 'requestUserInput', ...(p.itemId ? { toolId: String(p.itemId) } : {}), ...questionFields(wait) });
         return;
       }
       if (method === 'mcpServer/elicitation/request') {
@@ -1353,7 +1358,7 @@ function createConversation(opts) {
         /* A server asking the user to open a page: Codex's panel's Action required card, answered Open link or Not now. */
         const approval = mcpApprovalOf(p) || urlRequestOf(p);
         if (approval) {
-          add({ kind: 'permission', tool: approval.tool, choices: approval.choices, mcp: true, answerFor: approval.answerFor },
+          add({ kind: 'permission', tool: approval.tool, choices: approval.choices, mcp: true, ...(approval.waitKind ? { waitKind: approval.waitKind } : {}), answerFor: approval.answerFor },
             { type: 'permission', requestId: key, request: approval.request });
           return;
         }
@@ -1361,9 +1366,9 @@ function createConversation(opts) {
         const schema = form && p.requestedSchema && typeof p.requestedSchema === 'object' ? p.requestedSchema : { type: 'object', properties: {} };
         const message = [p.serverName ? `${p.serverName}: ${p.message || ''}` : String(p.message || ''), p.url ? String(p.url) : ''].filter(Boolean).join('\n');
         const wait = questionWaitOf(method, p);
-        add({ kind: 'question', tool: (wait.approval && wait.approval.tool) || String(p.serverName || 'mcp'), ...waitOf(wait), ...(wait.timeout ? { timeout: wait.timeout } : {}),
+        add({ kind: 'question', tool: (wait.approval && wait.approval.tool) || String(p.serverName || 'mcp'), source: 'elicitation', ...waitOf(wait), ...(wait.timeout ? { timeout: wait.timeout } : {}),
           answerFor: (action, content) => ({ action, content: action === 'accept' && form ? (content || {}) : null, _meta: null }) },
-        { type: 'question', requestId: key, message, schema, ...questionFields(wait), ...(suggestionOf(p._meta) ? { suggestion: suggestionOf(p._meta) } : {}),
+        { type: 'question', requestId: key, message, schema, source: 'elicitation', ...questionFields(wait), ...(suggestionOf(p._meta) ? { suggestion: suggestionOf(p._meta) } : {}),
           ...(form && p.serverName ? { server: String(p.serverName), ...(mcpServerTitleOf(p.serverName) ? { serverTitle: mcpServerTitleOf(p.serverName) } : {}) } : {}) });
         return;
       }
@@ -1409,6 +1414,9 @@ function createConversation(opts) {
     return out;
   };
 
+  /* A question the model asks (requestUserInput) dismissed with cancel, as Codex's panel's × and Esc dismiss it,
+     stops the turn when the user has to answer it (it waits, and asks no tool's approval); one Codex answers by itself
+     when nobody does is answered with nothing, as are a decline and an MCP server's form. */
   function respondQuestion(requestId, answer) {
     const p = pending.get(String(requestId));
     if (!p || p.kind !== 'question') return false;
@@ -1420,6 +1428,7 @@ function createConversation(opts) {
     refreshWaiting();
     const words = answerWordsOf(p, given);
     emit({ type: 'questionSettled', requestId: String(requestId), action, ...(words ? { answer: words } : {}) });
+    if (action === 'cancel' && p.source === 'requestUserInput' && p.blocking !== false && !p.waitKind && turnId) abort();
     return true;
   }
 

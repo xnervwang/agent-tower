@@ -548,6 +548,16 @@ function createEngine(ctx = {}) {
       beforeAbort: () => Promise.all(each('aborting', conv)),
       /* After that stop interrupted sub-agent `child`: the parts' subagentStopped(conv, child), awaited. */
       afterSubagentStop: (child) => Promise.all(each('subagentStopped', conv, child)),
+      /* How the conversation's channel is signed in ('chatgpt', 'apiKey', ... or ''), from the last reading of its
+         account, for the words of the suggestion of Approve for me: signInInfo()'s kind, or else what the account's
+         rows say, where only a ChatGPT sign-in has an Email row or reads ChatGPT. */
+      signInKind: () => {
+        try {
+          if (typeof engine.signInInfo === 'function') return String(((engine.signInInfo(conv.id)) || {}).kind || '');
+          const rows = typeof engine.accountInfo === 'function' ? ((engine.accountInfo(conv.id) || {}).rows || []) : [];
+          return rows.some((r) => r && (r.label === 'Email' || (r.label === 'Sign-in' && r.value === 'ChatGPT'))) ? 'chatgpt' : '';
+        } catch (_) { return ''; }
+      },
       /* The line of a turn stopped at the usage limit, worded for the account of the conversation's channel. */
       usageLimitText: () => usageLimitText(typeof engine._usageLimitHint === 'function' ? engine._usageLimitHint(conv._channel) : null),
       /* What a message sent while a turn runs does: ctx.codexSettings().followUpQueueMode, 'queue' (Codex's default)

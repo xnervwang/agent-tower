@@ -508,7 +508,13 @@
  *   plan?: string,
  *   heading?: string,
  *   title?: string,
- *   url?: string
+ *   url?: string,
+ *   destinationUrl?: string,
+ *   paths?: string[],
+ *   toolName?: string,
+ *   riskLevel?: string,
+ *   subtitle?: string,
+ *   params?: Array<{ name: string, label: string, value: any }>
  * }} PermissionRequest
  * `other` is any permission outside the four, such as fetching a web page or starting a subagent: `summary` names it and
  * `detail` carries its input.
@@ -523,16 +529,24 @@
  * `choices`, from Codex, are the answers it offers, in its order, for a page to draw in place of the three decisions:
  * `id` is what respondPermission() takes in place of a decision, `label` the answer in words, `description` a line more
  * for its hover, such as that Codex keeps the rule in its own settings. A file change has four: accept,
- * acceptForSession, decline (Codex carries on) and cancel (the turn stops). A command has those Codex lists, when it
- * lists them, and else the same four, with each rule Codex proposes between acceptForSession and decline, a rule being
- * that later commands starting the same way run without asking, or that a host is always allowed or blocked. A request
- * for permissions (network access, folders to read or write) has three: allowOnce, allowSession and deny. Without
- * `choices`, the three decisions are all there is.
+ * acceptForSession, decline (Codex carries on) and cancel (the turn stops). A command has accept, a rule for the
+ * commands that start the same way when Codex proposes one that fits on a line (acceptWithExecpolicyAmendment), decline
+ * and cancel; a command that asks for network access has accept, acceptForSession, Always allow for the first host rule
+ * Codex proposes that allows one (applyNetworkPolicyAmendment:allow:<host>), decline and cancel. Both go by the kind of
+ * request as Codex's panel does, not by the decisions Codex lists. A request for permissions (network access, folders
+ * to read or write) has three: allowOnce, allowSession and deny. Without `choices`, the three decisions are all there
+ * is. Codex's `destinationUrl` is the web address a network approval asks to connect to (`<protocol>://<host>`, for
+ * http and https only), which `title` names; its `paths` are the paths a permissions request names in `title`, in that
+ * order, for a page to draw them. An MCP tool's call gives `riskLevel` (Codex's 'low' or 'high'), `subtitle` (Codex's
+ * line under the question), `params` (the call's parameters, each { name, label, value }, `value` as Codex gives it)
+ * and, for a connector's tool, `toolName`, the tool's name in `title` ("Allow <connector> to run <tool> tool?"), which
+ * Codex's panel sets in bold.
  * `heading` and `title`, from Codex, are what its own panel shows: `heading` the card's top line (Terminal, Internet
  * access, Edit files, Permissions), `title` the question the card asks, which a page shows in place of its own "Allow
  * <tool>?". A command's `title` is the reason Codex gave for it when it gave one, and is then the same as `detail`.
  * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
- * in the browser before it answers with the choice that opens it.
+ * in the browser before it answers with the choice that opens it. Such a request names no tool (`tool` ''), and the
+ * conversation waits for it with waitingKind 'choice'.
  * `plan`, from Claude Code, marks a request to accept a plan (an ExitPlanMode call): the plan's Markdown, '' when the
  * call brought none, with `path` the file the program keeps it in. `summary` is then the question Claude Code's plan
  * card asks ("Accept this plan?", "Exit plan mode?" without a plan), and `choices` its answers, also taken by
@@ -612,6 +626,10 @@
  *                    [{ kind: 'warning' | 'stop' | 'feedback' | 'context' | 'error', text }], durationMs }]; a replayed one
  *                    has none, as Codex keeps no hook runs. Codex's turnEnd, live and replayed, carries `durationMs`, how
  *                    long the turn took as Codex measured it, for the time a "Worked for" line says, when Codex gives it.
+ *                    Codex's live turnEnd also carries, when the turn has them, what Codex's panel lists beside the
+ *                    reply: `autoReviewStats` { acceptedCount, rejectedCount, totalDurationMs, commands: [{ command,
+ *                    decision: 'accepted' | 'rejected', durationMs, rationale }] }, `memoryCitations` [{ path, lineStart,
+ *                    lineEnd, note }] and `skills` [{ name, path }] (the skills the turn used, by folder).
  *                    A turn that ran names itself (`turnId`); the turnEnd a refused send resolves with has '', and only
  *                    the first is a turn's end to the conversation host's supervisor notices (src/supervisors/turn-ends.js).
  *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
@@ -640,6 +658,10 @@
  *                    `settled` says how, and an accepted one carries the `answer` content. Codex's `blocking: false`
  *                    marks one the agent answers by itself when nobody does, after `autoResolveMs` when it says; the
  *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`. A
+ *                    Codex's `source` says which request a question came from: 'requestUserInput' (the model asking,
+ *                    an MCP tool's approval among them) or 'elicitation' (an MCP server's form). One from
+ *                    requestUserInput that waits for the user, answered with respondQuestion's cancel (Codex's panel's
+ *                    × and Esc), stops the turn as a stop does; decline answers it with nothing.
  *                    `questionSettled` may carry the `answer` given, by property, for the page to write it again when
  *                    the conversation is opened anew (Codex's for the model's questions). Its `approval` marks one asking to approve an MCP tool's
  *                    call, `tool` named as Codex's hooks name it (`mcp__<server>__<tool>`) when Codex says which; the
@@ -684,7 +706,13 @@
  *                    sent no such row for ends with the one a replay gives it. Codex's `kind` 'agentMessage' with `detail.questions`, [{ id, title,
  *                    options }] (`id` 'q0', 'q1'... by position, `options` the answers it offers, [] for a free one), is
  *                    a reply's questions for the user; when the reply's text is only those questions, no `text` event
- *                    comes for it. Codex's `kind` 'cwdMissing' says the conversation's working folder is gone: `title`
+ *                    comes for it. Codex's `kind` 'item/autoApprovalReview/started' and '…/completed' is one automatic
+ *                    review's row: beside `title` and `text` it gives its parts as Codex's panel shows them, `action`
+ *                    (what the action was), `verdict` (how the review went), `explain` (the reviewer's rationale, or
+ *                    the outcome's sentence), `command` (the command reviewed) and, for a denied command or file
+ *                    change, whose title is "Command declined by auto-review: …" or "File change declined by
+ *                    auto-review: …", `authorization` (why it needs the user). Its kinds 'cyberPolicy', 'bioPolicy',
+ *                    'misalignmentPolicyViolation' and 'tooManyDenials' are a turn stopped for a safety reason. Codex's `kind` 'cwdMissing' says the conversation's working folder is gone: `title`
  *                    'Working folder changed', 'Working folder missing' or 'Current working directory missing', `text`
  *                    what Codex does now, `detail` { from, to, worktree } (`to` '' when it could not move on, with
  *                    `status` 'failed'), in a conversation's history where it happened and live once for an open one.
@@ -715,7 +743,7 @@
  *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string } |
- *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
+ *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string }, source?: 'requestUserInput' | 'elicitation',
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string }, server?: string, serverTitle?: string,
  *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |
  *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', timedOut?: true, answer?: object } |
@@ -723,7 +751,8 @@
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
  *     compactAt?: number, compactSource?: 'limit' | 'window',
  *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string }, model?: string } |
- *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number } |
+ *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number,
+ *     autoReviewStats?: object, memoryCitations?: object[], skills?: Array<{ name: string, path: string }> } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |
@@ -896,7 +925,8 @@
  *                    from the others. With { estimate: true }
  *                    the program counts without asking the model, sooner and less exactly.
  *   waitingKind      what a waiting conversation waits for: 'permission' a tool call's approval, 'question' an
- *                    answer, 'plan' (Claude Code) a plan to review, a permission request with `plan`.
+ *                    answer, 'plan' (Claude Code) a plan to review, a permission request with `plan`, 'choice' (Codex)
+ *                    a choice that lets no tool run, such as a page an MCP server asks the user to open.
  *   waitingInput     optional (Claude Code): while a permission prompt or a question waits, what the call is about: its
  *                    command, its file, its address or pattern, or the question asked; '' otherwise.
  *   queued, takeBack, sendNow, queueActions   optional (Claude Code): queued() gives the messages its program keeps
@@ -948,11 +978,12 @@
  *                    review denied in this conversation, the most recent first, [{ reviewId, action, rationale,
  *                    riskLevel, at }]; approveDenied(reviewId) records the user's approval of one, as Codex's panel's
  *                    /approve does: the model may retry it once, still through automatic review, and nothing runs by
- *                    itself. Promise of true, after an `other` row of kind autoReviewApproval; rejects for a review it
- *                    does not know.
+ *                    itself. It keeps the ten latest, as that panel lists them. Promise of true, with nothing added to
+ *                    the conversation (Codex's panel says so in a toast); rejects for a review it does not know or that
+ *                    Codex could not record.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
- *   waitingKind: '' | 'permission' | 'question' | 'plan', waitingInput?: string, turnRunning?: boolean,
+ *   waitingKind: '' | 'permission' | 'question' | 'plan' | 'choice', waitingInput?: string, turnRunning?: boolean,
  *   lastUserAt: number, lastReplyAt: number,
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[],
