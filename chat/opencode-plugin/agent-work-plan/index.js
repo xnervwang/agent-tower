@@ -340,7 +340,11 @@ const MAX_TITLE = 200;
 /* In every line naming the lead; the plugin's log counts the messages that carry it. */
 const WATCHED_MARK = 'Your lead supervisor is ';
 /* The same naming as name_of() in steward_table.py (Agent Tower's shared/plugin/claude/, copied into hooks/). */
-const nameOf = (s) => (s.title && s.title !== s.sessionId ? `"${s.title}" (${s.sessionId})` : s.sessionId);
+/* A steward by its title in quotes and its session id, the title without the marks the session list draws after it (a
+   supervisor's crown, an envelope, an hourglass), as the hooks of a Claude Code conversation name it. */
+const TITLE_MARKS = /(?:\u{1F451}|\u{1F6CE}|\u{1F4E9}|\u2709|\u23F3)[\uFE0E\uFE0F]?/gu;
+const bareTitle = (t) => String(t || '').replace(TITLE_MARKS, ' ').replace(/\s+/g, ' ').trim();
+const nameOf = (s) => { const t = bareTitle(s.title); return t && t !== s.sessionId ? `"${t}" (${s.sessionId})` : s.sessionId; };
 
 /* FIRST_LINE, DECISIONS, NO_LEAD, and watched() and still_led() of steward.py (Agent Tower's shared/plugin/claude/,
    copied into hooks/), with the steward_handoff tool in place of the relay command. */

@@ -805,6 +805,17 @@ const watch = (env, id = SID, lead = DOCS, open = true) => fs.writeFileSync(path
 const toolNames = (f) => f.liveTools().flatMap((r) => r.added).map((t) => t.name);
 const handoffFiles = (env) => fs.readdirSync(env.plans).filter((n) => n.includes('.handoff-'));
 
+test("the lead's note names the lead by its title without the crown the session list draws after it", async () => {
+  const env = makeEnv();
+  const f = fakeCtx();
+  const stop = await plugin.setup(f.ctx);
+  watch(env, SID, { ...DOCS, title: 'Docs steward \u{1F451}' });
+  const p = prompt(SID, 'msg_1', 'x');
+  await f.hooks.prompt(p);
+  assert.equal(p.metadata.agentWorkPlan, `<system-update>\nPLAN ${SID} msg_1\n\n${LEAD_TEXT}\n</system-update>`);
+  await stop();
+});
+
 test("the lead's note after the plan and the steward_handoff tool come with a steward file, and go when it is removed or plans are off", async () => {
   const env = makeEnv();
   const f = fakeCtx();
