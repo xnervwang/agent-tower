@@ -482,6 +482,11 @@
  *   running that ends with the program. Closing is dispose() with no turn running; session(id) later opens it again
  *   from the engine's own record, maybe hours later, and history() gives what that record holds.
  *
+ *   Whenever the host closes a conversation it calls dispose({ why }), `why` a few words for the engine's log: "nothing
+ *   pending and not shown for 30 min" (the idle close above), "the conversation was deleted", "the conversation host
+ *   stopped" (with a turn maybe running, which the host stops first), or "the conversation host let go of it". A
+ *   window's dispose() of its own copy passes nothing.
+ *
  *   Its events are enough to draw it. A window may attach at any time and is given the history() the host read when
  *   it opened the conversation, followed by every event since; nothing else of the engine reaches it except the
  *   conversation's fields (title, status, waitingTool, waitingKind, waitingInput, turnRunning where it has one,
@@ -1246,7 +1251,7 @@
  *   dismissNudge?(): void,
  *   retrySafetyBuffered?(o: { turnId: string, model: string }): Promise<AgentEvent | null>,
  *   stopSubagents?(): Promise<void>,
- *   dispose(): void
+ *   dispose(o?: { why?: string }): void
  * }} Conversation
  */
 
