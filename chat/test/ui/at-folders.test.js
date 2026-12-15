@@ -23,7 +23,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 
 test('a folder in the @ list has a folder icon and goes in as @<folder>/', () => {
-  assert.match(PAGE, /row\.append\(icon\(it\.folder \? 'folder' : 'file'\), matchName\('', it\.name, menu\.token\.query\)/);
+  assert.match(PAGE, /row\.append\(icon\(it\.folder \? 'folder' : 'file'\), matchName\('', it\.name, typed, 'menu-name', true\)/);
   assert.match(PAGE, /const token = it\.folder \? `@\$\{it\.rel\}\/` : `@\$\{it\.rel\}`;/);
   assert.match(PAGE, /picked\.push\(\{ path: it\.path, rel: it\.rel, name: it\.name, \.\.\.\(it\.folder \? \{ token, folder: true \} : \{\}\) \}\);/, 'its token is how it is found in the text when the message goes');
   const groups = [].concat(PKG.contributes.configuration);

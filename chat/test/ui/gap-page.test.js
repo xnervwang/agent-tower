@@ -355,7 +355,7 @@ test('a click on a file link opens the file beside the chat at its line, after c
 test('the page links files only once the extension says so, asks in batches, and opens one on a click', () => {
   assert.match(PAGE, /setTimeout\(askFiles, 120\)/, 'paths are batched for a moment, then checked together');
   assert.match(PAGE, /linkConversations\(target\);\n\s*linkFiles\(target\);/, 'every rendered reply');
-  assert.match(PAGE, /closest\('a, pre, code'\)/, 'code blocks and links stay as they are');
+  assert.match(PAGE, /closest\('a, pre, code, \.image-missing'\)/, 'code blocks, links and the box of an image not shown stay as they are');
   assert.match(PAGE, /closest\('\.file-link'\)[\s\S]{0,200}type: 'openFile', path: file\.dataset\.path/);
   assert.match(PAGE, /getAttribute\('href'\) !== `http:\/\/\$\{text\}`/, 'a file name that markdown-it turned into a web link is handled as a file');
   assert.match(PAGE, /paintToolFile\(entry, !!prev && prev\.state === 'running' && item\.state !== 'running'\)/, 'the file of a call that has just ended is checked again');
@@ -549,7 +549,8 @@ test('in a light theme the times are lighter; an open request has a paler frame;
   assert.match(CSS, /#rail \{\s*--rail-h: 166px;\s*position: absolute;\s*right: 0;/, 'the rail touches the right edge, as Claude Code Plus draws it');
   assert.match(CSS, /\.rail-btn \{[^}]*border-right: none;\s*border-radius: 3px 0 0 3px;/, 'each button is flat on the edge side');
   assert.match(CSS, /container-type: inline-size;/);
-  assert.match(CSS, /@container \(max-width: 600px\) \{\s*\.tl > \.meta, \.msg\.user \.meta \{\s*float: none;\s*display: block;/, 'in a narrow log the time takes a line of its own');
+  assert.match(CSS, /@container \(max-width: 600px\) \{\s*\.tl > \.meta, body\[data-agent="Codex"\] \.msg\.user \.meta \{\s*float: none;\s*display: block;/,
+    "in a narrow log the time takes a line of its own, but your message's on a Claude Code or OpenCode page");
   assert.match(CSS, /\.perm-actions button\.diff \{\s*justify-content: flex-start;\s*border-color: transparent;/, 'View diff has no separate frame beside the highlighted answer');
 });
 
@@ -564,6 +565,12 @@ test('in high contrast the context ring and a supervisor\'s marked sentences sta
   assert.match(PAGE, /ringFill\.style\.visibility = pct \? '' : 'hidden';/, 'with nothing used the caps would draw a dot');
   assert.match(CSS, /body\.vscode-high-contrast \.msg\.user\.supervisor, [^{]*\{[^}]*--sup-own-bg: rgba\(192, 132, 252, \.24\);\s*--sup-own-fg: #e9d5ff;/,
     "the supervisor's sentences keep a purple fill with pale purple words");
+  assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned \{\s*border-width: 1px 1px 1px 3px;/,
+    'your pinned message keeps its frame, as your messages in the log keep theirs');
+  assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::before \{\s*top: -9px;/, 'the strip over it starts above the frame');
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #pinned \{\n\s*box-shadow: 0 2px 8px var\(--vscode-widget-shadow, rgba\(0, 0, 0, 0\.3\)\), 0 0 0 5px var\(--page-bg\);/,
+    'no row scrolling under the pinned message shows past its round corners');
+  assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::after \{\s*top: calc\(100% \+ 1px\);/, 'the band under it below the frame');
   assert.match(PANEL, /<button id="send" class="send-btn empty" type="submit"/, 'dimmed before the page script has run');
   assert.match(PAGE, /sendBtn\.classList\.toggle\('empty', !typed\);/);
   assert.match(CSS, /#send\.empty \{\s*opacity: 0\.4;/);
@@ -582,7 +589,9 @@ test('a failed call, the / and @ lists, an open request, a reply\'s rows and, in
   assert.doesNotMatch(CSS, /\.tool\.state-error \.tool-state \{/, 'its row keeps the usual colour');
   assert.match(CSS, /#menu \{[^}]*margin-bottom: 7px;/);
   assert.doesNotMatch(CSS.match(/#menu \{[^}]*\}/)[0], /box-shadow/, 'the / and @ lists have no shadow');
-  assert.match(CSS, /#menu \.menu-item \{\s*line-height: 18px;/, 'rows 28px high');
+  assert.match(CSS, /#menu \.menu-item \{\s*line-height: 18px;/, "a Codex page's rows 28px high");
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #menu:is\(\[data-kind="slash"\], \[data-kind="at"\]\) \.menu-item \{\s*padding-block: max\(\.5em - 2\.5px, 9\.5px - \.5em\);\s*line-height: calc\(1em \+ 5px\);/,
+    "elsewhere 26px high at a 13px font, padded as Claude Code's panel pads them");
   assert.match(CSS, /\.permission:not\(\.settled\) \.perm-title \{\s*font-size: 1\.15em;/);
   assert.match(CSS, /\.permission:not\(\.settled\) \.perm-actions \{\s*gap: 8px;/);
   assert.match(CSS, /\n\.tl \{[^}]*padding: 13px 0 13px 30px;/, "a reply's rows stand as far apart as Claude Code's");

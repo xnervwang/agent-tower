@@ -45,7 +45,8 @@
  * A chat page whose script is missing when it opens is built again and works once the file is back
  * (lib/page-rebuild.js). On the fake backend, one of the chat's conversations messages another with the plugin's
  * message_conversation tool, stand-ins for Claude Code Plus's and Codex Plus's conversations message it too
- * (lib/messages.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
+ * (lib/messages.js), and in a conversation that runs in the conversation host the supervisor's own message is drawn as
+ * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
  * again, comes to the front from its session list row (lib/restored-reveal.js). On the fake backend too, one of the
  * chat's conversations supervises another: it calls
  * supervise_list and supervise_relay, Agent Tower in the window takes the request and confirms it with the chat, and
@@ -884,7 +885,7 @@ async function main() {
           && /^ctx 14% · cost \$0\.01 · \S/.test(callLine.figures || '') && callLine.aboveHead && callLine.turnFigures === 0,
           "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), as Claude Code Plus writes them over each tool call, not counted as a turn's figures", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
-          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with no dot and its time in small grey type before its words, then a read_file row (green dot, "2 lines" at the right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, "Edit sum.js" on the line below it, the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with "Esc" at the right of that row, and under them a small grey "View diff" with no fill.',
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with no dot and its time in small grey type before its words, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with nothing at its right, and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {
@@ -916,7 +917,7 @@ async function main() {
           "the arrow folds the request to its title row, and it stays folded after the page reloads", { opened, folded, redrawn });
           await chat.hover('#input').catch(() => {});
           await shot('03a-permission-folded', { features: ['permission request folded'],
-            expect: 'Right above the message box the raised permission box is folded to one row: "Allow edit_file?" in bold, the arrow at its right end now pointing up. No "Edit sum.js", no change, no numbered rows, View diff or hint under it. The rest of the conversation looks as in the picture before.',
+            expect: 'Right above the message box the raised permission box is folded to one row: "Allow edit_file?" in bold, the arrow at its right end now pointing up. No change, no numbered rows, View diff or hint under it. The rest of the conversation looks as in the picture before, but that the page was reloaded: the thinking row may now read only "Thought", with no number of seconds.',
             part: '#workbench\\.parts\\.editor' });
           if (chat) await chat.click('#log .permission:not(.settled) .perm-fold').catch(() => {});
           const unfolded = chat ? await until(async () => { const v = await foldView(); return v && !v.folded && v.answers === 3 ? v : null; }, 5000) : null;
@@ -971,7 +972,7 @@ async function main() {
           && replyLine.replyLines.every((d) => d === 'none'),
           "the line down the reply's steps runs from the first one's dot to the last one's dot, not to the bottom of the last row, and its words have none, as in the Claude Code panel's new look", replyLine);
         await shot('04-reply', { features: ['reply', 'reply figures'],
-          expect: 'Below your message\'s box a thinking row that reads "Thought for" and a number of seconds, with a dot, the reply "I\'ll look at the test first." with no dot and its time in small grey type before its words, then the read_file and edit_file rows, each with a dot, the two dots joined by a short line that stops at the second dot. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
+          expect: 'Below your message\'s box a thinking row with a dot that reads "Thought" (the page was reloaded while the request waited, and the reloaded page has no number of seconds for it), the reply "I\'ll look at the test first." with no dot and its time in small grey type before its words, then the read_file and edit_file rows, each with a dot, the two dots joined by a short line that stops at the second dot. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
           part: '#workbench\\.parts\\.editor' });
 
         // 4z. Rename from the chat tab's menu: the tab, the page and the list show the new title.
@@ -1010,7 +1011,7 @@ async function main() {
         await chat.hover('#ring');
         const ringBox = await until(() => chat.evaluate(() => { const b = document.getElementById('ctxBox'); return b && !b.hidden ? b.innerText : null; }), 5000);
         await shot('04y3-ring-box', { features: ['context ring box'],
-          expect: 'Above the left end of the message box, its left edge at the ring, a framed box: "10% of context remaining." in grey, then a bold line ending in "28.8k / 32.0k tokens (90%)"; no rows of categories under it.',
+          expect: 'Above the left end of the message box, its left edge at the ring, a framed box: "10% of context remaining." in grey, a "Compact now" button (the conversation offers /compact), then a bold line ending in "28.8k / 32.0k tokens (90%)"; no rows of categories under it. The box may lie over the message box\'s text.',
           part: '#workbench\\.parts\\.editor' });
         await chat.press('#ring', 'Escape');
         const ringBoxClosed = await until(() => chat.evaluate(() => document.getElementById('ctxBox').hidden), 5000);
@@ -2187,7 +2188,7 @@ async function main() {
             const askingGap = await logGap();
             check(askingGap < 2, 'while the question waits, the log stays at its end', { askingGap });
             await shot('12-question', { features: ['question form', 'question row in the log'],
-              expect: 'In the log, above the question box, a row with a grey dot, its small time and "Question" in bold, and nothing after it; it is the turn\'s only row, so no line runs down from its dot, as in Claude Code. Above the message box (the plan bar may sit between them), a framed question box: a tab-like heading with the question\'s short name, the question about red or blue, each choice a row with a round button (Red, Blue), an own-answer box as wide as the question box, then a small faded grey Submit button with a Cancel button beside it, and a hint about Esc.',
+              expect: 'In the log, above the question box, a row with a grey dot, a small grey line with its time, its delay and the figures, then "Question" under it in grey, not in bold, and nothing after it; it is the turn\'s only row, so no line runs down from its dot, as in Claude Code. Above the message box (the plan bar may sit between them), a framed question box: a tab-like heading with the question\'s short name, the question about red or blue, each choice a row with a round button (Red, Blue), an own-answer box as wide as the question box, then a small faded grey Submit button with a Cancel button beside it, and a hint about Esc.',
               part: '#workbench\\.parts\\.editor' });
             if (form) {
               await chat.evaluate(() => {
@@ -2225,7 +2226,7 @@ async function main() {
             const answeredGap = await logGap();
             check(answeredGap < 2, 'once the question is answered, the log is at its end and shows the reply', { answeredGap });
             await shot('12b-answered', { features: ['question answered'],
-              expect: 'The answered question appears once in the log, with no question tool row above it: its time on a line of its own (a start and an end time) with the figures after it, then "Question" in the text\'s own weight and, at the right end of that line, a small grey "Answered" with a down chevron; under that a box on a slightly lighter fill, without a frame, holding the question about red or blue and both choices, Red faded with an empty round button and Blue with a filled blue one, neither in bold (with only one choice left out every choice shows, so there is no "Show all options"); no answer buttons; below it the reply "Blue" (or "blue"), its time and the figures at the right of the line under it.',
+              expect: 'The answered question appears once in the log, with no question tool row above it: its time on a line of its own (a start and an end time) with the figures after it, then "Question" in the text\'s own weight and, at the right end of that line, a small grey "Answered" with a down chevron; under that a box on a slightly lighter fill, without a frame, holding the question about red or blue and both choices, Red faded with an empty round button and Blue with a filled blue one, neither in bold (with only one choice left out every choice shows, so there is no "Show all options"); no answer buttons; below it the reply "Blue" (or "blue"), its first line starting with its time and the figures in small grey type, and Copy and Bookmark under it.',
               part: '#workbench\\.parts\\.editor' });
           }
 
@@ -2544,8 +2545,8 @@ async function main() {
             check(running && stopped && (await figures()) > beforeEsc, 'Esc stops the running turn', { running, stopped });
             await shot('20-esc-stopped', { features: ['Esc stops'],
               expect: real
-                ? 'The shell row for "sleep 45" ends in an error OpenCode gave it (a red dot; opened, its OUT says the command was interrupted by the user); after its answered permission row (allowed once), an Interrupted row with a hollow grey dot, then the figures on a line of their own; the square stop button under the message box is back to the send arrow.'
-                : 'The shell row for "sleep 45" ends with the word "Stopped" in a faded row and is open on its box, "$ sleep 45" with nothing under it; after it an Interrupted row with a hollow grey dot, then the figures on a line of their own; the square stop button under the message box is back to the send arrow.',
+                ? 'The shell row for "sleep 45" ends in an error OpenCode gave it (a red dot; opened, its OUT says the command was interrupted by the user); after its answered permission row (allowed once), an Interrupted row with a hollow grey dot and nothing after it, no figures; the square stop button under the message box is back to the send arrow.'
+                : 'The shell row for "sleep 45" ends with the word "Stopped" in a faded row and is open on its box, "$ sleep 45" with nothing under it; after it an Interrupted row with a hollow grey dot and nothing after it, no figures; the square stop button under the message box is back to the send arrow.',
               part: '#workbench\\.parts\\.editor' });
 
             // 3t. The info box.
@@ -2653,7 +2654,7 @@ async function main() {
             check(!!order && order.barBottom <= order.menuTop && order.boxTop - order.menuBottom >= 0 && order.boxTop - order.menuBottom <= 12,
               'the / list sits right above the input box, and the plan bar above the list', order);
             await shot('09-slash-menu', { features: ['slash command list'],
-              expect: 'Right above the message box, which holds "/", and from its left end, a list laid out as the Claude Code panel\'s command menu: section names such as Context, Session, Model and Settings in small grey type with a line between sections, each row a name on the left (Attach file, Switch model with the model\'s name at the right, Focus view with a switch at the right) and no icons; further down a Slash Commands section lists commands such as /compact or /init with their descriptions. No row is highlighted before words are typed after the slash. The plan bar is above the list, not between the list and the box.',
+              expect: 'Right above the message box, which holds "/", and from its left end, a list laid out as the Claude Code panel\'s command menu: section names such as Context, Session, Model and Settings in small grey type with a line between sections, each row a name on the left (Attach file, Switch model with the model\'s name at the right; under Settings, which may be cut off at the list\'s bottom edge, Focus view with a switch at the right) and no icons; further down, out of view until the list scrolls, a Slash Commands section lists commands such as /compact or /init with their descriptions. No row is highlighted before words are typed after the slash. The plan bar is above the list, not between the list and the box.',
               part: '#workbench\\.parts\\.editor' });
             await chat.type('#input', 'comp');
             const narrowed = await until(async () => { const l = await menuItems(); return l[0] === '/compact' ? l : null; }, 5000);
@@ -3050,7 +3051,7 @@ async function main() {
       check(second8b === 2 && after8b.groups === 2, 'with the split in front again, the next conversation joins the first one in the main editor area', { second8b, after8b });
       await page.mouse.move(800, 600);
       await shot('08-main-editor-area', { features: ['conversations open in the main editor area'],
-        expect: 'Two editor groups side by side. The left one is the main editor area, with an untitled text tab and two chat tabs; the chat tab in front shows an empty conversation. The right one has only an untitled text tab.',
+        expect: 'Two editor groups side by side. The left one is the main editor area, with untitled text tabs (one for each time the split step ran) and two chat tabs; the chat tab in front shows an empty conversation. The right one has only untitled text tabs.',
         part: '#workbench\\.parts\\.editor' });
       await setting('agentTower.chat.lockEditorGroups', undefined);
     }
@@ -3281,6 +3282,7 @@ async function main() {
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front, second });
     if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
     if (!real && step('host-alive')) await require('./lib/host-alive').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris });
+    if (!real && step('host-supervisor')) await require('./lib/host-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, front, folder: p.folder, home: p.agentHome, standIns: withStandIns });
     if (!real && step('host-detach')) {
       /* A window of its own on the same home for lib/host-detach.js, which quits it and opens it again on the same
          folders: extensions, user data and control folders of its own, Agent Tower installed in it as in this one. */

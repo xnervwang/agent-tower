@@ -2216,7 +2216,8 @@
     return a;
   }
   /* Links the paths in `target` that are files: inline code that is just a path, a web link markdown-it guessed from a
-     file name (README.md), and paths in the text. Code blocks and other links stay as they are. */
+     file name (README.md), and paths in the text. Code blocks and other links stay as they are, and so does the box an
+     image that is not shown leaves (imageNote), whose path stays dimmed as Claude Code Plus draws it. */
   function linkFiles(target) {
     if (!P) return;
     for (const code of [...target.querySelectorAll('code')]) {
@@ -2239,7 +2240,7 @@
     /* Codex's page makes no link of a path in the reply's words. */
     if (CM) return;
     const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT,
-      { acceptNode: (n) => (n.parentElement && n.parentElement.closest('a, pre, code') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      { acceptNode: (n) => (n.parentElement && n.parentElement.closest('a, pre, code, .image-missing') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
     const texts = [];
     for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n);
     for (const node of texts) {
@@ -4903,8 +4904,10 @@
     return said;
   }
   /* A turn that ended in an error, the agent's program quitting included, has no figures in the Claude Code panel's new
-     look: its error row carries its time and delay (fillTurnError), and a reply it cut short has no line under it. */
-  const unfigured = (item) => item.reason === 'error';
+     look: its error row carries its time and delay (fillTurnError), and a reply it cut short has no line under it. Nor
+     has, on a Claude Code or OpenCode page, a turn you stopped or that ended as you declined a request: it ends with
+     its Interrupted row (paintInterrupted). */
+  const unfigured = (item) => item.reason === 'error' || (NEW_LOOK && item.reason === 'aborted');
   function placeFigures(entry, item) {
     const host = unfigured(item) ? null : figuresHost(item);
     if (host) {
@@ -9896,14 +9899,29 @@
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null });
 
   /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches: where they stand
-     together in it. */
-  function matchName(lead, name, query, cls = 'menu-name') {
+     together in it; on a Claude Code or OpenCode page as its panel marks them (C.matchIn), for a file (`apart`) letter
+     by letter in order when they do not stand together. */
+  function matchName(lead, name, query, cls = 'menu-name', apart = false) {
     const box = el('span', cls);
     const n = String(name || '');
     const q = String(query || '').toLowerCase();
-    const at = q ? n.toLowerCase().indexOf(q) : -1;
-    if (at < 0) { box.textContent = `${lead}${n}`; return box; }
-    box.append(`${lead}${n.slice(0, at)}`, el('b', 'menu-match', n.slice(at, at + q.length)), n.slice(at + q.length));
+    if (AGENT === 'Codex') {
+      const at = q ? n.toLowerCase().indexOf(q) : -1;
+      if (at < 0) { box.textContent = `${lead}${n}`; return box; }
+      box.append(`${lead}${n.slice(0, at)}`, el('b', 'menu-match', n.slice(at, at + q.length)), n.slice(at + q.length));
+      return box;
+    }
+    const at = C.matchIn(n, q, apart);
+    if (!at.length) { box.textContent = `${lead}${n}`; return box; }
+    let from = 0;
+    for (let i = 0; i < at.length;) {
+      let j = i;
+      while (j + 1 < at.length && at[j + 1] === at[j] + 1) j += 1;
+      box.append(`${i ? '' : lead}${n.slice(from, at[i])}`, el('b', 'menu-match', n.slice(at[i], at[j] + 1)));
+      from = at[j] + 1;
+      i = j + 1;
+    }
+    box.append(n.slice(from));
     return box;
   }
   /* A slash command's description, with the words typed in bold where they stand in it when its name does not hold
@@ -9976,10 +9994,12 @@
         if (CH) CH.slashRow(it, row);
       } else {
         /* A file or folder by its name, then the folder it is in ("expenses/"), as Claude Code's panel lists them; none
-           for one at the top of the folder. */
+           for one at the top of the folder. Its name marks the words typed after the last /, \ or : letter by
+           letter, as the panel marks them. */
         const rel = String(it.rel || '');
         const dir = rel.slice(0, Math.max(rel.lastIndexOf('/'), rel.lastIndexOf('\\')) + 1);
-        row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', dir));
+        const typed = String(menu.token.query || '').replace(/^.*[/\\:]/, '');
+        row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, typed, 'menu-name', true), el('span', 'menu-desc', dir));
       }
       rows.push(row);
     });
@@ -10060,7 +10080,8 @@
       else { menu.token = at; menu.loading = true; if (CX) menu.items = CX.atItems(at.query, menu.files || null); }
       clearTimeout(fileTimer);
       const seq = ++fileSeq;
-      fileTimer = setTimeout(() => api.postMessage({ type: 'findFiles', query: at.query, seq }), 120);
+      /* A Claude Code or OpenCode page lists the files in Claude Code's panel's order (file-search.js claudeRank). */
+      fileTimer = setTimeout(() => api.postMessage({ type: 'findFiles', query: at.query, seq, ...(AGENT !== 'Codex' ? { order: 'claude' } : {}) }), 120);
       renderMenu();
       return;
     }
@@ -10232,6 +10253,17 @@
   inputMarks.setAttribute('aria-hidden', 'true');
   input.replaceWith(inputWrap);
   inputWrap.append(inputMarks, input);
+  /* A Claude Code or OpenCode page draws the box's placeholder itself, on one line cut with an ellipsis, as Claude
+     Code's panel draws its own: a textarea's own placeholder is cut mid-letter in a narrow box. It follows the
+     textarea's placeholder, which stays for the screen reader. */
+  if (AGENT !== 'Codex') {
+    const inputHint = el('div', 'input-hint');
+    inputHint.setAttribute('aria-hidden', 'true');
+    inputWrap.append(inputHint);
+    const hintNow = () => { if (inputHint.textContent !== input.placeholder) inputHint.textContent = input.placeholder; };
+    hintNow();
+    new MutationObserver(hintNow).observe(input, { attributes: true, attributeFilter: ['placeholder'] });
+  }
   let marksKey = '';
   function paintMarks() {
     const text = input.value;

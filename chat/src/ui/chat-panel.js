@@ -564,7 +564,7 @@ class ChatPanel {
    *   model?: object,
    *   modelInfo?: (providerId: string, modelId: string) => object | null,
    *   onDidChangeState?: (head: object) => void,
-   *   findFiles?: (query: string) => Promise<Array<{ path: string, rel: string, name: string }>>,
+   *   findFiles?: (query: string, how: { order?: 'claude' }) => Promise<Array<{ path: string, rel: string, name: string }>>,
    *   addFiles?: (paths: string[]) => ({ refs: object[], note?: string } | Promise<{ refs: object[], note?: string }>),
    *   selection?: { describe(): ({ label: string } | null), current(): object | null, onDidChange(fn: () => void): { dispose(): void } },
    *   planBar?: { summary(): (object | null), onDidChange(fn: (summary: object | null) => void): { dispose(): void }, open(part: string, row?: string): unknown,
@@ -2602,7 +2602,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         const seq = Number(msg.seq) || 0;
         const query = String(msg.query || '').slice(0, 200);
         if (!this.findFiles) { this.post({ type: 'files', seq, query, items: [] }); break; }
-        Promise.resolve().then(() => this.findFiles(query)).then(
+        /* A Claude Code or OpenCode page asks for the files in the order Claude Code's panel lists them. */
+        const how = msg.order === 'claude' ? { order: 'claude' } : {};
+        Promise.resolve().then(() => this.findFiles(query, how)).then(
           (items) => this.post({ type: 'files', seq, query, items: Array.isArray(items) ? items : [] }),
           (err) => this.post({ type: 'files', seq, query, items: [], error: (err && err.message) || String(err) }));
         break;
