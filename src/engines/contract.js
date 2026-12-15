@@ -25,11 +25,12 @@
  *                              conversation host is configured again
  *   claudeSettings()           optional (Claude Code's): the window's settings for its conversations, read anew on each
  *                              call (chat/src/host/claude-settings.js): { detachedEndNotices, initialPermissionMode,
- *                              allowDangerouslySkipPermissions, thinkingLevel }. `initialPermissionMode` is the mode a new
+ *                              allowDangerouslySkipPermissions, thinkingLevel, promptSuggestions }. `initialPermissionMode` is the mode a new
  *                              conversation starts in as Claude Code's own claudeCode.initialPermissionMode names it
  *                              ('manual', 'acceptEdits', 'plan', 'bypassPermissions', 'default', or '' for the program's
  *                              own); `allowDangerouslySkipPermissions` lets a conversation use Bypass permissions;
- *                              `thinkingLevel` is 'off' or 'default_on', what Thinking a new conversation starts with
+ *                              `thinkingLevel` is 'off' or 'default_on', what Thinking a new conversation starts with;
+ *                              `promptSuggestions` false has its program make no prompt suggestions
  *
  * Engine:
  *   id, label                  'opencode' and 'OpenCode', 'claude' and 'Claude Code', 'codex' and 'Codex'
@@ -689,6 +690,7 @@
  *   { type: 'foreground', toolId: string, at: number } |
  *   { type: 'pending', items: PendingItem[] } |
  *   { type: 'queue', messageIds?: string[], items?: Array<{ id: string, text: string, attachments?: Attachment[], mine?: boolean }>, paused?: 'interrupted' } |
+ *   { type: 'promptSuggestion', suggestion: string } |
  *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', at: number }
  * )} AgentEvent
  */

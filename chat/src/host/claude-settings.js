@@ -20,6 +20,7 @@
  *                        switch to Bypass permissions; never in Restricted Mode
  *   thinkingLevel        'off' once Thinking was last turned off in a conversation of this window's, else 'default_on',
  *                        as Claude Code's panel keeps it (noteChoice)
+ *   promptSuggestions    agentTower.chat.promptSuggestions: false has the program make no prompt suggestions
  *
  * The choices are kept in `memo` (the extension's globalState), as Claude Code keeps them in its own; without one they
  * are left out. onDidChangeSettings(vscode, fn) calls fn when any of these may have changed: a setting, the token mode,
@@ -33,6 +34,7 @@ const KEYS = Object.freeze({
   detachedEndNotices: `${brand.prefix}.claude.detachedEndNotices`,
   initialPermissionMode: `${brand.prefix}.claude.initialPermissionMode`,
   allowDangerouslySkipPermissions: `${brand.prefix}.claude.allowDangerouslySkipPermissions`,
+  promptSuggestions: `${brand.prefix}.promptSuggestions`,
 });
 /* Where the choices are kept in the memo. */
 const MEMO = Object.freeze({ thinkingLevel: 'claude.thinkingLevel', lastMode: 'claude.lastPermissionMode' });
@@ -53,6 +55,7 @@ function claudeSettings(vscode, memo) {
     initialPermissionMode: initial,
     allowDangerouslySkipPermissions: trusted && config.get('claude.allowDangerouslySkipPermissions', false) === true,
     thinkingLevel: off ? 'off' : 'default_on',
+    promptSuggestions: config.get('promptSuggestions', true) !== false,
   };
 }
 

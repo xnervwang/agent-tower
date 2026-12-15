@@ -695,6 +695,7 @@ class ChatPanel {
       toOff(webview.onDidReceiveMessage((msg) => this.onMessage(msg))),
       toOff(this.panel.onDidChangeViewState(() => {
         if (this.panel.visible) this.schedule();
+        this.pauseSuggestions(false);
       })),
       toOff(this.panel.onDidDispose(() => this.dispose())),
     ];
@@ -972,6 +973,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
     /* Claude Code's program says which messages it keeps queued: the page reads them (readClaudeQueue). */
     if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.readClaudeQueue(); return; }
+    /* Claude Code's prompt suggestion, the message it expects next, which the page shows in the empty message box; ''
+       takes one back, and a message or a turn that starts ends it. It is no item of the conversation. */
+    if (ev && ev.type === 'promptSuggestion') { this.suggest(typeof ev.suggestion === 'string' ? ev.suggestion : ''); return; }
+    if (ev && (ev.type === 'turnStart' || ev.type === 'userMessage') && this.suggestion) this.suggest('');
     /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it. A paused one is not asked
        about, here or when the page opens: Codex's panel leaves it paused, with Resume on its bar. */
     if (ev && ev.type === 'goal') {
@@ -1809,6 +1814,25 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (typeof text === 'string' && text.trim()) this.post({ type: 'quote', text: text.slice(0, 20000) });
   }
 
+  /* The prompt suggestion the page shows, '' for none. */
+  suggest(text) {
+    const t = String(text || '').slice(0, 2000);
+    if (t === (this.suggestion || '')) return;
+    this.suggestion = t;
+    if (this.ready) this.post({ type: 'suggestion', text: t });
+  }
+
+  /* Claude Code makes no prompt suggestions while its tab cannot be seen, as its panel has it (pauseSuggestions):
+     told when that changes, and with `again` when agentTower.chat.promptSuggestions changed, which the program reads
+     then. */
+  pauseSuggestions(again) {
+    if (this.disposed || typeof this.conversation.pauseSuggestions !== 'function') return;
+    const paused = !this.panel.visible;
+    if (!again && this.suggestionsPaused === paused) return;
+    this.suggestionsPaused = paused;
+    try { this.conversation.pauseSuggestions(paused); } catch (_) { /* the program keeps making them */ }
+  }
+
   /* Ask Side Question About Reply Text: the side question box opens with `text` quoted in it. */
   askAbout(text) {
     if (typeof text === 'string' && text.trim()) this.post({ type: 'askAbout', text: text.slice(0, 20000) });
@@ -1982,6 +2006,8 @@ ${hl}<script src="${media('kit.js')}"></script>
           try { this.onTimeZone(msg.tz); } catch (_) { /* the caller's */ }
         }
         this.sendReset();
+        if (this.suggestion) this.post({ type: 'suggestion', text: this.suggestion });
+        this.pauseSuggestions(false);
         for (const requestId of this.planNotes.keys()) this.postPlanNotes(requestId);
         this.postRecent();
         this.postReadOnly();

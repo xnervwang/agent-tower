@@ -669,6 +669,8 @@ function start(context, log, gate, channel, core) {
     },
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.chime`)) for (const c of chats) c.postSound(); }));
+  /* agentTower.chat.promptSuggestions changed: each Claude Code conversation's program is told again (chat-panel.js pauseSuggestions). */
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.promptSuggestions`)) for (const c of chats) c.pauseSuggestions(true); }));
 
   /* Focus view, the pinned prompt and the colour of your own messages (agentTower.chat.focusView, .pinPrompt,
      .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning. */

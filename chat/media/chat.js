@@ -694,6 +694,8 @@
   }
   /* The hover of an image a reply names by a web address, which the page does not fetch: a link to open it. */
   const WEB_IMAGE_TIP = 'Web images are not loaded here. Click to open in the browser.';
+  /* Whether Tab takes the prompt suggestion: there is one, and the box is empty. */
+  const takesSuggestion = (value, suggestion) => !!suggestion && !String(value || '');
   /* The page command `text` names bare ("/model"), of those in `page` that stand in for the agent's (`over`); null for
      anything else, a command with words after it included. */
   function bareOver(text, page) {
@@ -1263,7 +1265,7 @@
   }
 
   return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
-    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, partCut };
+    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, partCut, takesSuggestion };
 }));
 
 (function () {
@@ -7617,6 +7619,14 @@
   /* ---------- attachments ---------- */
 
   /* A narrow box cuts off a long placeholder, so the full list of hints goes in the tooltip. */
+  /* Claude Code's prompt suggestion ('suggestion' { text }), '' for none: gone once anything is sent. */
+  let suggestion = '';
+  function setSuggestion(text) {
+    const t = String(text || '');
+    if (t === suggestion) return;
+    suggestion = t;
+    placeholder();
+  }
   function placeholder() {
     const hints = [];
     attachBtn.hidden = !caps.images;
@@ -7627,6 +7637,8 @@
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
     /* A Claude Code page's idle box reads as Claude Code's panel has it; the hints stay in the tooltip. */
     if (!busy && AGENT === 'Claude Code') input.placeholder = 'Ask Claude';
+    /* Claude Code's prompt suggestion stands in the empty, idle box; Tab takes it. */
+    if (!busy && suggestion) input.placeholder = suggestion;
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
     if (CH) input.placeholder = CH.placeholder({ plan: T.planOn(lastOptions), started: userEntries.length > 0 });
     if (goalMode) input.placeholder = T.GOAL_PLACEHOLDER;
@@ -8208,6 +8220,7 @@
       bare.run();
       return;
     }
+    setSuggestion('');
     const msg = { type: 'send', text };
     if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
@@ -8250,6 +8263,15 @@
         renderMenu();
         return;
       }
+    }
+    /* Tab takes Claude Code's prompt suggestion into the empty box. */
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length) && P.takesSuggestion(input.value, suggestion)) {
+      e.preventDefault();
+      input.value = suggestion;
+      setSuggestion('');
+      input.setSelectionRange(input.value.length, input.value.length);
+      input.dispatchEvent(new Event('input'));
+      return;
     }
     /* Shift+Tab moves the permission mode on to the next one, as in Claude Code's panel. */
     if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)) {
@@ -9004,6 +9026,8 @@
       menuSession = typeof m.id === 'string' ? m.id : '';
     } else if (m.type === 'quote') {
       quoteIntoBox(m.text);
+    } else if (m.type === 'suggestion') {
+      setSuggestion(typeof m.text === 'string' ? m.text : '');
     } else if (m.type === 'sideAnswer') {
       if (SQ) SQ.answer(m);
     } else if (m.type === 'askAbout') {
