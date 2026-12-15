@@ -1517,22 +1517,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       try { fs.unlinkSync(shownFile()); } catch (_) { /* never written */ }
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
       store.dispose();
-      live.delete(sessionList);
     },
   };
-  live.add(sessionList);
   return sessionList;
 }
 
-/* The session lists of this process. */
-const live = new Set();
-/*
- * Agent Tower's own chat pages say that conversation `toId` of `sourceId` goes on in the place of `fromId` (a rewind
- * that makes a copy): every session list of this process gives it that one's place (takePlaceFor).
- */
-function takePlace(sourceId, fromId, toId) {
-  for (const l of [...live]) { try { l.takePlaceFor(sourceId, fromId, toId); } catch (_) { /* the others still do */ } }
-}
-
-module.exports = { createSessionList, takePlace, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, SWEEP_EVERY_MS, CLOSED_KEY, LAST_NEW_KEY,
+module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, SWEEP_EVERY_MS, CLOSED_KEY, LAST_NEW_KEY,
   NEW_ORDER, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS };

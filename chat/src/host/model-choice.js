@@ -63,8 +63,14 @@ function withModelChoice(inner, deps) {
     get lastActiveAt() { return inner.lastActiveAt; },
     get createdAt() { return inner.createdAt; },
     get model() { return chosen; },
-    /* As <provider>/<model>. */
+    /* As <provider>/<model>. A Claude Code conversation's is the model its program runs on, which need not be the one
+       picked (one its organization's settings refuse). */
     get modelName() {
+      if ((inner.engine || '') === 'claude') {
+        let running = '';
+        try { running = typeof inner.getModel === 'function' ? String(inner.getModel() || '') : ''; } catch (_) { running = ''; }
+        if (running) return running;
+      }
       if (chosen) return chosen.id;
       try { return typeof inner.getModel === 'function' ? String(inner.getModel() || '') : ''; } catch (_) { return ''; }
     },
