@@ -1059,6 +1059,18 @@ function start(context, log, gate, channel, core) {
     const list = [...chats];
     return list.find((c) => c.conversation && c.conversation.id === frontId) || list[list.length - 1] || null;
   };
+  /* At the right of the status bar, as the Claude Code panel's ✻ Claude Code: back to the conversation used last. */
+  if (typeof vscode.window.createStatusBarItem === 'function') {
+    const openItem = vscode.window.createStatusBarItem(`${brand.prefix}.open`, vscode.StatusBarAlignment ? vscode.StatusBarAlignment.Right : 2, 0);
+    openItem.name = `${brand.displayName} Chat`;
+    openItem.text = `$(comment-discussion) ${brand.displayName}`;
+    openItem.tooltip = `Open ${brand.displayName} Chat`;
+    openItem.command = `${brand.prefix}.openLastConversation`;
+    const paintOpenItem = () => { if (vscode.workspace.isTrusted !== false) openItem.show(); else openItem.hide(); };
+    paintOpenItem();
+    subs.push(openItem);
+    if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(paintOpenItem));
+  }
   /* Runs `fn` on the chat tab in front after bringing it forward and focusing it, or on a new conversation's tab when no
      chat tab is open. */
   async function toFrontChat(fn) {
@@ -2019,8 +2031,15 @@ function start(context, log, gate, channel, core) {
 
   subs.push(
     vscode.commands.registerCommand(`${brand.prefix}.newConversation`, () => newConversation()),
-    /* The same command with the OpenCode mark, for the editor title bar, where the view's plus sign would read as "new file". */
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInEditor`, () => newConversation()),
+    /* The editor title bar's button and the status bar's item, as the Claude Code panel's Open: back to the chat tab
+       used last, else to a chat tab restored and not loaded yet, else a new conversation. */
+    vscode.commands.registerCommand(`${brand.prefix}.openLastConversation`, async () => {
+      const chat = frontChat();
+      if (chat) { chat.panel.reveal(chat.panel.viewColumn, false); return true; }
+      const tab = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((t) => ap.isChatTab(t));
+      if (tab) { await vscode.commands.executeCommand('vscode.openWith', tab.input.uri, ap.VIEW_TYPE, { preview: false, viewColumn: tab.group.viewColumn }); return true; }
+      return newConversation();
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => !!id)),

@@ -2869,27 +2869,34 @@ async function main() {
     }
 
     if (step('title-mark')) {
-      // 7. Every editor's title bar has the OpenCode mark, which starts another conversation.
-      const markAt = '.editor-actions [aria-label^="Agent Tower: New Conversation"]';
+      // 7. Every editor's title bar has the OpenCode mark, which brings back the chat tab used last, as the Claude Code
+      //    panel's Open does.
+      const markAt = '.editor-actions [aria-label="Agent Tower: Open"]';
       const mark = await page.waitForSelector(markAt, { timeout: 15000 }).catch(() => null);
-      check(!!mark, 'the editor title bar has the OpenCode mark that starts a new conversation');
+      check(!!mark, 'the editor title bar has the OpenCode mark that opens the chat tab used last');
       await page.mouse.move(800, 600);
-      await shot('07b-editor-title-mark-dark', { features: ['new conversation from the editor title bar'],
+      await shot('07b-editor-title-mark-dark', { features: ['the last conversation from the editor title bar'],
         expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey OpenCode mark (an upright rectangular frame with the lower two thirds of its inside filled faintly), the same size and tone as the buttons next to it.',
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Light Modern', 'vs'), 'the window switches to the light theme for the title bar shots');
       await page.mouse.move(800, 600);
-      await shot('07c-editor-title-mark-light', { features: ['new conversation from the editor title bar'],
+      await shot('07c-editor-title-mark-light', { features: ['the last conversation from the editor title bar'],
         expect: 'The same title bar in the light theme: the OpenCode mark is dark grey like the buttons beside it and readable on the light bar.',
         unchanged: 'The buttons and their order, apart from the colours of the theme.',
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Dark Modern', 'vs-dark'), 'the window switches back to the dark theme');
       if (mark) {
-        await viaUi('agentTower.chat.newConversationInEditor', () => page.locator(markAt).first().click());
-        const other = await until(() => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab;
+        /* A file in front: the mark brings this conversation's tab back rather than starting another. */
+        await call(`const d = await vscode.workspace.openTextDocument({ content: "" }); await vscode.window.showTextDocument(d, { preview: false }); return true;`);
+        await page.waitForSelector(markAt, { timeout: 15000 }).catch(() => null);
+        const chatTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").length;`);
+        const before = await chatTabs();
+        await viaUi('agentTower.chat.openLastConversation', () => page.locator(markAt).first().click());
+        const back = await until(() => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab;
           return t && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat" ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;`)
-          .then((u) => (u && u !== `agenttowerchat-session:/${sessionId}` ? u : null)), 30000);
-        check(!!other, 'clicking the mark opens a new conversation in its own tab', other);
+          .then((u) => (u === `agenttowerchat-session:/${sessionId}` ? u : null)), 30000);
+        const after = await chatTabs();
+        check(!!back && after === before, 'clicking the mark brings the chat tab used last back to the front, with no new conversation', { back, before, after });
       }
     }
 

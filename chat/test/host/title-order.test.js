@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
 /* Agent Tower's package.json, which holds the chat pages' commands and menus. */
 const pkg = require('../../../package.json');
 
-const COMMAND = 'agentTower.chat.newConversationInEditor';
+const COMMAND = 'agentTower.chat.openLastConversation';
 
 /* The order of the workbench's compareMenuItems, for entries { group: 'name@order', title }. */
 function compare(a, b) {

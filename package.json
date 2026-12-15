@@ -174,8 +174,8 @@
         "icon": "$(add)"
       },
       {
-        "command": "agentTower.chat.newConversationInEditor",
-        "title": "Agent Tower: New Conversation",
+        "command": "agentTower.chat.openLastConversation",
+        "title": "Agent Tower: Open",
         "icon": {
           "light": "chat/images/editor-title-light.svg",
           "dark": "chat/images/editor-title-dark.svg"
@@ -815,7 +815,7 @@
           "when": "false"
         },
         {
-          "command": "agentTower.chat.newConversationInEditor",
+          "command": "agentTower.chat.openLastConversation",
           "when": "false"
         },
         {
@@ -1124,7 +1124,7 @@
           "group": "1_agentTower.chat@3"
         },
         {
-          "command": "agentTower.chat.newConversationInEditor",
+          "command": "agentTower.chat.openLastConversation",
           "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'sidebar' && config.agentTower.chat.tabBarButton != 'off'",
           "group": "navigation@0.5"
         },
@@ -1760,7 +1760,7 @@
         "agentTower.chat.tabBarButton": {
           "type": "string",
           "enum": ["tab", "sidebar", "off"],
-          "enumDescriptions": ["A new conversation in a tab.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation button either."],
+          "enumDescriptions": ["The chat tab used last, or a new conversation in a tab when none is open.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation button either."],
           "default": "tab",
           "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's mark shows where Codex's program was found: New Codex Conversation, in a tab, except while the Agent Tower button starts Codex too; with `sidebar`, Open Codex Sidebar, which shows the Codex conversation the sidebar holds, or starts one there."
         },
