@@ -137,7 +137,7 @@ test('the page tells dropped, pasted and picked files apart the same way, and se
 test('a PDF or a text file in the box is a chip of its name beside the images, and a sent one a card of its name', () => {
   assert.match(PAGE, /const chip = el\('span', 'att-chip att-document'\);[\s\S]{0,200}?x\.dataset\.remove = `doc:\$\{doc\.id\}`;\n\s*chip\.title = doc\.name;\n\s*chip\.append\(icon\('file'\), el\('span', 'att-name', doc\.name\), x\);/);
   assert.match(PAGE, /const list = kind === 'img' \? images : kind === 'doc' \? documents : selections;/, 'its × takes it off');
-  assert.match(CSS, /\.att-chip\.att-image,\n\.att-chip\.att-document \{\n\s*box-sizing: border-box;\n\s*height: 24px;/, 'the image chip\'s size and fill');
+  assert.match(CSS, /\n\.att-chip\.att-document \{\n\s*box-sizing: border-box;\n\s*height: 24px;[\s\S]*?background: var\(--at-fill-control\);/, 'the image chip\'s height and fill');
   assert.deepEqual(P.attachmentCard({ kind: 'document', name: 'report.pdf' }, { type: false }), { kind: 'document', name: 'report.pdf', label: '', icon: 'file', path: '', thumb: '', dataUrl: '', webUrl: '', line: 0 });
   assert.equal(P.attachmentCard({ kind: 'document', name: '' }, { type: false }).name, 'Document');
   let s = vm.initialState('opencode');
