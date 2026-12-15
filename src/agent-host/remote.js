@@ -23,7 +23,7 @@
  * session list when the answer is yes.
  *
  * When the host runs an older build than this window's (handoff.js), the window claims its build and asks the host to
- * hand over once no conversation is busy; the status bar says so,
+ * hand over once that cuts off nothing a conversation does; the status bar says so while it waits,
  * and again once the window reaches the host of its build. A request the host turns away because it is stopping is
  * sent again to the next host.
  *
@@ -201,7 +201,7 @@ function connectHost(options = {}) {
     direct('yield', { build, loadedAt, installed, version }).then((r) => {
       if (r && r.yielding) log('the conversation host hands over to this window\'s version now');
       else if (r && r.refused) log(`the conversation host did not hand over: ${r.refused}`);
-      else { log('the conversation host hands over to this window\'s version once no conversation is busy'); notice('Agent Tower: background conversations move to this version once none is busy.'); }
+      else { log('the conversation host hands over to this window\'s version once that stops nothing a conversation does'); notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.'); }
     }, (e) => log(`asking the conversation host to hand over: ${(e && e.message) || e}`));
   }
 

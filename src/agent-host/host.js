@@ -85,8 +85,9 @@
  *   accountInfo { engine, sessionId }     the engine's accountInfo(sessionId) (its part of Account & usage), or null
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
  *   yield { build, loadedAt, installed, version } or { now }
- *                                         { yielding }: hands the host over to a newer build once it is quiet, or
- *                                         at once with `now` (handoff.js); refused for a build that is not newer
+ *                                         { yielding }: hands the host over to a newer build once that cuts off
+ *                                         nothing a conversation does (holdsHandover()), or at once with `now`
+ *                                         (handoff.js); refused for a build that is not newer
  *
  * Until the runners an earlier host left have stopped (runners.js cleanup), the requests that may start a program
  * wait, so that no conversation runs in two programs at once.
@@ -262,7 +263,7 @@ function createHost(deps) {
   const handoff = createHandoff({
     log,
     now,
-    quiet: () => !closing && !inflight && !opening.size && ![...records.values()].some((r) => stateOf(r) !== 'stopped' || r.receipts.size),
+    quiet: () => !closing && !inflight && !opening.size && ![...records.values()].some((r) => r.receipts.size || holdsHandover(r)),
     leave: () => { setImmediate(() => { close({ handoff: true }); }); },
   });
   const actions = createWindowActions({ send: (c, msg) => send(c, msg), conns: () => authed(), actionMs: deps.actionMs, log: (l) => log(l) });
@@ -360,6 +361,21 @@ function createHost(deps) {
     if (st === 'waiting') return 'waiting';
     if (st === 'working') return 'working';
     return busy(rec) ? 'background' : 'stopped';
+  }
+  /* Whether engine `eid` leaves its programs running for the next host when this one hands over (suspend()). */
+  const keepsPrograms = (eid) => {
+    const e = backend && typeof backend.engine === 'function' ? backend.engine(eid) : null;
+    return !!e && typeof e.suspend === 'function';
+  };
+  /* Whether handing over to a newer build now would cut off what `rec` does, so that the hand-over waits for it: its
+     engine cannot leave its program to the next host and it is busy, which the restart command asks about first; or
+     it waits inside a turn for its user's answer, which a program left to finish takes as refused once its input
+     closes. A turn or background work of an engine that suspends does not hold it: what goes on is the engine's
+     suspend()'s to say (Claude Code's finishes a running turn and stops the rest), as when the restart command
+     restarts the host. */
+  function holdsHandover(rec) {
+    if (!keepsPrograms(rec.engine)) return stateOf(rec) !== 'stopped';
+    return rec.conv.status === 'waiting' && !turnOver(rec.conv);
   }
   function noteState(rec) {
     if (records.get(rec.key) !== rec) return;
@@ -969,9 +985,8 @@ function createHost(deps) {
     },
     conversations() {
       return [...records.values()].map((rec) => {
-        const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
         const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), state: stateOf(rec), attached: rec.clients.size,
-          keeps: !!e && typeof e.suspend === 'function' };
+          keeps: keepsPrograms(rec.engine) };
         if (o.state === 'waiting') o.waitingFor = waitingOf(rec.conv);
         return o;
       });
