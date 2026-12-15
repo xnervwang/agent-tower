@@ -1690,6 +1690,13 @@ function queuedIndex(queued, text) {
 const messageIdOf = (ev) => (typeof ev.messageId === 'string' && ev.messageId ? ev.messageId.slice(0, 200) : '');
 const MAX_HELD = 50;
 
+/* Whether the message with this id is in the log as one the agent took up; the newest items are looked at first. */
+function takenAlready(s, messageId) {
+  const items = s.items || [];
+  for (let i = items.length - 1; i >= 0; i--) if (items[i].kind === 'user' && items[i].messageId === messageId) return true;
+  return false;
+}
+
 /* A message the agent holds for a turn to take up (userMessage `held`): a row of head().held, in the place of the
    page's own copy of it, or of the held row it gave before under the same id. `full` keeps the words as sent, which
    Edit gives back; head() leaves it out. */
@@ -1887,7 +1894,11 @@ function reduce(s, ev, now) {
         return addAside(s, asideOf(ev), at);
       }
       const mid = messageIdOf(ev);
-      if (ev.held === true && mid) return holdMessage(s, ev, mid, at);
+      if (ev.held === true && mid) {
+        /* Held again after it was taken up, as a history read while the agent took it can give it: already in the log. */
+        if (takenAlready(s, mid)) return s;
+        return holdMessage(s, ev, mid, at);
+      }
       /* A held message taken up: its item comes at the end of the log, where its row was drawn. */
       const wasHeld = !!mid && (s.held || []).some((x) => x.messageId === mid);
       if (wasHeld) s = unhold(s, mid);

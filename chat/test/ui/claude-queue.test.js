@@ -65,6 +65,17 @@ test('the same id without held takes the message up: its item comes at the end o
   assert.equal(users(s)[1].at, T + 9);
 });
 
+test('a message held again after it was taken up, as a history read while the agent took it can give it, is left in the log and not held', () => {
+  let s = running();
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u1', text: 'second', at: T + 2, held: true }, T + 2);
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u1', text: 'second', at: T + 5 }, T + 5);
+  const before = s;
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'u1', text: 'second', at: T + 2, held: true }, T + 6);
+  assert.deepEqual(vm.head(s).held, [], 'no queued row again');
+  assert.strictEqual(s, before, 'nothing changes');
+  assert.equal(users(s).length, 2);
+});
+
 test('a held message taken up when the turn is over is in the turn that takes it up', () => {
   let s = running();
   s = vm.reduce(s, { type: 'userMessage', messageId: 'u1', text: 'second', at: T + 2, held: true }, T + 2);

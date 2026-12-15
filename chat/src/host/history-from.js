@@ -11,8 +11,9 @@
  * took() is given after the history, in the order it came.
  *
  * Some of those events may also be in the history. One that adds to what the conversation shows, such as a message or
- * a tool call, is left out when the history has one with the same id (contentKey). The others, such as background
- * work, are given as they came: applying one twice changes nothing.
+ * a tool call, is left out when the history has one with the same id (contentKey), except a message taken up that the
+ * history gave as still held. The others, such as background work, are given as they came: applying one twice changes
+ * nothing.
  */
 const { EventEmitter } = require('events');
 
@@ -54,7 +55,14 @@ async function historyFrom(conv) {
   try { events = await conv.history(); } catch (e) { off(); throw e; }
   const list = Array.isArray(events) ? events : [];
   const had = new Set(list.map(contentKey).filter(Boolean));
-  return { events: list, took: () => { off(); return since.splice(0).filter((ev) => !had.has(contentKey(ev))); } };
+  /* A message the history gives as still held (userMessage `held`) that the agent took up while history() read: the
+     one taken comes after, not held, and goes on, or the page would keep the message waiting. */
+  const held = new Set(list.filter((ev) => ev && ev.type === 'userMessage' && ev.held === true).map(contentKey).filter(Boolean));
+  const kept = (ev) => {
+    const k = contentKey(ev);
+    return !had.has(k) || (held.has(k) && ev.type === 'userMessage' && ev.held !== true);
+  };
+  return { events: list, took: () => { off(); return since.splice(0).filter(kept); } };
 }
 
 module.exports = { subscribe, historyFrom, contentKey };
