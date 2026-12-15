@@ -1096,6 +1096,21 @@
     }
     return null;
   }
+  /* A shell call's output without the line exitCode reads its non-zero exit code from, and the blank lines that set it
+     apart, for a row that shows that code at its end, as the Claude Code panel's new look does not write it again in
+     the output; '' when that line was all of it. Any other output as it is. */
+  function exitLess(name, text) {
+    const t = String(text || '');
+    if (exitCode(name, t) == null) return t;
+    const lines = t.split('\n');
+    const at = (i) => lines[i] != null && lines[i].trim() && EXIT_LINE.test(lines[i]) && Number(EXIT_LINE.exec(lines[i])[1]) !== 0;
+    const first = lines.findIndex((l) => l.trim());
+    let last = lines.length - 1;
+    while (last > 0 && !lines[last].trim()) last--;
+    if (at(first)) lines.splice(first, 1);
+    else if (at(last)) lines.splice(last, 1);
+    return lines.join('\n').replace(/^(?:[ \t]*\n)+/, '').replace(/(?:\n[ \t]*)+$/, '');
+  }
 
   /* A command's output longer than OUT_OVER lines shows its first OUT_HEAD and last OUT_TAIL lines, as the Claude Code
      panel shows a long Bash output; { head, tail, hidden } or null when it shows whole. */
@@ -1104,6 +1119,14 @@
     const lines = String(text || '').replace(/\n$/, '').split('\n');
     if (lines.length <= OUT_OVER) return null;
     return { head: lines.slice(0, OUT_HEAD).join('\n'), tail: lines.slice(-OUT_TAIL).join('\n'), hidden: lines.length - OUT_HEAD - OUT_TAIL };
+  }
+  /* The same in the Claude Code panel's new look: past HEAD_SHOWN + HEAD_SPARE lines, the first HEAD_SHOWN and a count
+     of the rest, with nothing after it ('' for `tail`). */
+  const HEAD_SHOWN = 5, HEAD_SPARE = 3;
+  function headFold(text) {
+    const lines = String(text || '').replace(/\n$/, '').split('\n');
+    if (lines.length <= HEAD_SHOWN + HEAD_SPARE) return null;
+    return { head: lines.slice(0, HEAD_SHOWN).join('\n'), tail: '', hidden: lines.length - HEAD_SHOWN };
   }
 
   /* Whether an image is drawn smaller than it is, so that a click shows it larger, as Claude Code Plus opens one: an
@@ -1638,7 +1661,7 @@
     return { head, text: text === undefined ? null : text };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, outputFold, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown };
 }));
 
 (function () {
@@ -2846,6 +2869,36 @@
     show(0);
   }
 
+  /* An answered question's row on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it: its time
+     and figures over it (callFiguresInto), "Question", then "Answered" and an arrow at the right that folds away the
+     box under it and brings it back, and the box holding the question with the answer picked and Show all options. */
+  function answeredRow(entry) {
+    entry.qBox = el('div', 'q-box');
+    entry.form.replaceWith(entry.qBox);
+    entry.qBox.append(entry.form, entry.allBtn);
+    entry.askState = el('button', 'q-state');
+    entry.askState.type = 'button';
+    entry.askState.append(el('span', null, 'Answered'), el('span', 'chev'));
+    entry.askState.setAttribute('aria-expanded', 'true');
+    entry.askState.title = 'Fold the answer';
+    entry.heading.addEventListener('click', () => {
+      if (!entry.el.classList.contains('settled') || !entry.el.classList.contains('decision-answered')) return;
+      entry.askShut = !entry.askShut;
+      entry.el.classList.toggle('q-shut', entry.askShut);
+      entry.askState.setAttribute('aria-expanded', entry.askShut ? 'false' : 'true');
+      entry.askState.title = entry.askShut ? 'Show the answer' : 'Fold the answer';
+    });
+  }
+  /* Show all options on an answered question once `unpicked` choices are left out of it: on a Claude Code or OpenCode
+     page only from two, as the Claude Code panel's new look shows every choice when one is left out. */
+  function paintAllOptions(entry, decided, unpicked) {
+    const folds = AGENT === 'Codex' ? unpicked > 0 : unpicked > 1;
+    entry.allBtn.hidden = !folds;
+    entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
+    entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
+    entry.el.classList.toggle('q-all', decided && (!!entry.allOptions || (!folds && unpicked > 0)));
+    entry.el.classList.toggle('q-shut', decided && !!entry.askShut);
+  }
   /* A Claude Code question as Claude Code's panel shows it: a card that stays right above the message box while it
      waits (dockAsk), headed by the question with buttons that fold it to that line and that cancel it, its answers
      numbered (keys 1 to 9 pick one), "Submit answer" and "Esc to cancel". Once answered, it goes back to its place in the
@@ -2946,10 +2999,17 @@
     /* A command that printed nothing says so in its OUT box, as Codex's own command card does. */
     const it = entry.item || {};
     if (O.commandEnd(AGENT, P.isShell(it.name), it.state, result).noOutput) result = 'No output';
-    const fold = P.isShell(entry.item && entry.item.name) && !entry.outAll ? P.outputFold(result) : null;
+    /* The exit code the row ends with is not written again here (P.exitLess). */
+    if (entry.exitAtEnd) result = P.exitLess(it.name, result);
+    /* A Claude Code or OpenCode page folds a long output as the Claude Code panel's new look does (P.headFold), with
+       Open in editor beside the button and after the whole output once it shows. */
+    const shell = P.isShell(it.name);
+    const headed = shell && AGENT !== 'Codex';
+    const fold = shell && !entry.outAll ? (headed ? P.headFold(result) : P.outputFold(result)) : null;
     setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
     entry.outMore.hidden = !fold;
-    entry.outTail.hidden = !fold;
+    entry.outTail.hidden = !fold || !fold.tail;
+    entry.outOpen.hidden = !(headed && (fold || (entry.outAll && P.headFold(result))));
     if (fold) {
       put(entry.outMore, `${fold.hidden} more line${fold.hidden === 1 ? '' : 's'}`);
       entry.outMore.title = 'Show the whole output';
@@ -2962,6 +3022,7 @@
     entry.outShown = null;
     entry.outMore.hidden = true;
     entry.outTail.hidden = true;
+    entry.outOpen.hidden = true;
     const list = el('div', 'plan-notes plan-feedback');
     list.append(el('div', 'plan-notes-title', `Comments (${parts.comments.length})`), ...parts.comments.map((c, i) => {
       const row = el('div', 'plan-note');
@@ -2980,6 +3041,7 @@
     entry.outShown = null;
     entry.outMore.hidden = true;
     entry.outTail.hidden = true;
+    entry.outOpen.hidden = true;
     const rows = problems.rows.map((r) => {
       if (r.file) return el('div', 'problem-file', inFolder(r.file));
       const row = el('div', 'problem');
@@ -3003,8 +3065,8 @@
      compared; folded unchanged runs and the rows past the view model's limit are counted. `split` puts it side by side,
      as the Claude Code panel's new look draws a call's change: the removed lines on the left and the added ones on the
      right, each block of them paired row by row, an unchanged line on both sides. */
-  /* What Claude Code gives as the result of a command that printed nothing. */
-  const SILENT_SHELL = /^\(Bash completed with no output\)$/;
+  /* What Claude Code and OpenCode give as the result of a command that printed nothing. */
+  const SILENT_SHELL = Object.freeze({ 'Claude Code': /^\(Bash completed with no output\)$/, OpenCode: /^\(no output\)$/ });
   /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
      Claude Code keeps a plan in is "plan" on the row that writes it, which stays closed; the call that presents the plan
      is "Claude's plan" with the plan's title, which opens the plan's tab (planRow); a WebFetch is "Web fetch" and its
@@ -4301,6 +4363,7 @@
     questionForm(entry, entry.askItem);
     if (entry.oneClick) entry.form.addEventListener('change', () => sendAsk(entry));
     entry.el.append(meta, entry.heading, entry.result, entry.form, entry.allBtn, entry.actions, entry.hint);
+    if (AGENT !== 'Codex') { answeredRow(entry); entry.heading.append(entry.askState); }
   }
   function fillAsk(entry, item) {
     const answered = item.answered === true;
@@ -4319,8 +4382,7 @@
     entry.result.className = `perm-result decision-${answered ? 'answered' : 'none'}`;
     if (!answered) entry.result.textContent = '';
     const unpicked = answered ? entry.form.querySelectorAll('.q-option input:not(:checked):not(.q-other)').length : 0;
-    entry.allBtn.hidden = !unpicked;
-    entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
+    paintAllOptions(entry, answered, unpicked);
   }
   function sendAsk(entry) {
     if (entry.sent || !entry.item || entry.item.answered === true) return;
@@ -4515,9 +4577,20 @@
         entry.outMore.hidden = true;
         entry.outTail = el('pre', 'out-tail');
         entry.outTail.hidden = true;
+        /* Open in editor at the right of that button's line, on a Claude Code or OpenCode page, as the Claude Code panel's
+           new look puts it under a long output: the whole output in an editor. */
+        entry.outOpen = el('button', 'out-open', 'Open in editor');
+        entry.outOpen.type = 'button';
+        entry.outOpen.hidden = true;
+        entry.outOpen.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'output' });
+        });
+        const outFoot = el('div', 'out-foot');
+        outFoot.append(entry.outMore, entry.outOpen);
         const outWrap = el('div', 'out-wrap');
         outRow.pre.replaceWith(outWrap);
-        outWrap.append(outRow.pre, entry.outMore, entry.outTail);
+        outWrap.append(outRow.pre, outFoot, entry.outTail);
         partOpens(entry, entry.inBox, 'input');
         partOpens(entry, entry.outBox, 'output');
         entry.todoBox = el('div', 'todo-list');
@@ -4631,6 +4704,7 @@
           entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
         });
         entry.el.append(meta, entry.heading, entry.result, entry.form, entry.allBtn, entry.errors, entry.actions, entry.hint);
+        if (AGENT !== 'Codex') answeredRow(entry);
         if (AGENT === 'Claude Code') ccAskCard(entry);
         break;
       }
@@ -5162,14 +5236,17 @@
         const asking = P.questionAsking(item, asked && asked.item);
         /* A call waiting on a permission request has a grey dot and no state word, as in Claude Code. */
         const waiting = item.state === 'running' && !!item.permissionItem;
-        /* A Claude Code shell call opens as Claude Code's panel shows one: "$ " and the command, the output under it. */
-        const ccShell = AGENT === 'Claude Code' && P.isShell(item.name) && prompt == null;
+        /* A shell call on a Claude Code or OpenCode page opens as Claude Code's panel shows one: "$ " and the command, the
+           output under it. */
+        const ccShell = AGENT !== 'Codex' && P.isShell(item.name) && prompt == null;
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */
         entry.el.classList.toggle('quiet', item.quietTurn === true);
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
         callFiguresInto(entry, item);
+        /* Once answered, the question's row in its place carries the call's figures, as the call's row did. */
+        if (asked && asked.qBox && asked.time && !asking) callFiguresInto(asked, item);
         const own = NEW_LOOK && AGENT === 'Claude Code' ? ownRow(item) : null;
         /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
            words. */
@@ -5193,6 +5270,8 @@
         const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
         entry.exit.hidden = code == null;
         put(entry.exit, code == null ? '' : `Exit code ${code}`);
+        /* On a Claude Code or OpenCode page that code is not written again in the output (showOutput). */
+        entry.exitAtEnd = code != null && AGENT !== 'Codex';
         fromSubagent(entry.from, item.subagent);
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         if (own && 'planLink' in own) paintPlanLink(entry, own.planLink);
@@ -5211,13 +5290,18 @@
         const change = item.change || null;
         const todos = Array.isArray(item.todos) ? item.todos : null;
         /* As in Claude Code, nothing follows a failed call's name; its red dot and its output show the failure. */
-        /* A Claude Code command that printed nothing says No output at the right of its row, with no output box, as the
-           Claude Code panel's new look has it; Claude Code's result for it is a sentence of its own. */
-        const silent = NEW_LOOK && AGENT === 'Claude Code' && P.isShell(item.name) && item.state === 'done' && SILENT_SHELL.test(String(result || '').trim());
-        /* In the new look a command's row starts closed, "Command ›" at its right while it waits or runs; one that printed
-           nothing opens on its command once it ends. */
+        /* A Claude Code or OpenCode command that printed nothing says No output at the right of its row, with no output
+           box, as the Claude Code panel's new look has it; each agent's result for it is a sentence of its own. One that
+           failed shows only its command when that sentence is all that is left without its exit code (exitAtEnd). */
+        const silentWords = NEW_LOOK && P.isShell(item.name) ? SILENT_SHELL[AGENT] : null;
+        const silent = !!silentWords && item.state === 'done' && silentWords.test(String(result || '').trim());
+        const output = entry.exitAtEnd ? P.exitLess(item.name, result) : result;
+        const quiet = !!silentWords && entry.exitAtEnd && silentWords.test(output.trim());
+        /* In the new look a command's row shows what it ran and what it printed, as the Claude Code panel's new look shows
+           a Bash row, except while its permission request waits: then it is closed, "Command ›" at its right, and it opens
+           again once the request is answered. */
         const shut = NEW_LOOK && P.isShell(item.name) && !named && prompt == null && !asking;
-        if (shut && !entry.shownOnce && (item.state === 'done' || item.state === 'aborted')) { entry.shownOnce = true; if (silent) setOpen(entry, true); }
+        if (shut && entry.held !== waiting) { entry.held = waiting; setOpen(entry, !waiting); }
         entry.el.classList.toggle('shut-row', (shut || !!(own && own.planFile)) && !entry.open);
         if (declined) entry.state.textContent = declined.label;
         else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
@@ -5264,7 +5348,7 @@
         const ended = O.commandEnd(AGENT, P.isShell(item.name), item.state, result);
         /* On a Claude Code or OpenCode page a change that went through shows only its lines, as the Claude Code panel's
            new look draws an edit, without the sentence the call told the model. */
-        entry.outBox.hidden = !(result || feedback || ended.noOutput) || (!!todos && item.state !== 'error') || silent || (NEW_LOOK && !!change && item.state === 'done')
+        entry.outBox.hidden = !(output || feedback || ended.noOutput) || (!!todos && item.state !== 'error') || silent || quiet || (NEW_LOOK && !!change && item.state === 'done')
           || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label) || (!!own && !!own.entered && item.state === 'done') || reviewed;
         entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
         entry.outBox.classList.toggle('no-output', ended.noOutput);
@@ -5433,7 +5517,7 @@
         if (!entry.inputs) {
           const from = el('span', 'from-sub');
           fromSubagent(from, item.subagent);
-          entry.heading.replaceChildren(el('span', 'perm-label', 'Question'), el('span', 'perm-summary', item.summary || (item.message && item.message !== 'Questions' ? item.message : `${AGENT} asks`)), from);
+          entry.heading.replaceChildren(el('span', 'perm-label', 'Question'), el('span', 'perm-summary', item.summary || (item.message && item.message !== 'Questions' ? item.message : `${AGENT} asks`)), from, ...(entry.askState ? [entry.askState] : []));
           questionForm(entry, item);
           entry.submit.dataset.request = item.requestId;
           entry.cancel.dataset.request = item.requestId;
@@ -5466,9 +5550,7 @@
           dockAsk(entry, !decided);
         }
         const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool]):not(.q-other)').length : 0;
-        entry.allBtn.hidden = !unpicked;
-        entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
-        entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
+        paintAllOptions(entry, decided, unpicked);
         for (const e of nodes.values()) if (e.item && e.item.kind === 'tool' && e.item.questionItem === item.id) fill(e, e.item);
         break;
       }

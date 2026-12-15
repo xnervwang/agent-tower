@@ -1264,7 +1264,7 @@ async function main() {
         const idleIcon = await until(async () => { const t = await tabOf(sessionId); const i = t ? await iconOf(t.label) : ''; return /tab-stopped-dark-/.test(i) ? i : null; }, 10000);
         check(waitIcons.some((i) => /tab-waiting-dark-/.test(i)) && !!idleIcon, "the chat tab's icon has a red dot while the request waits, and is the plain logo once the turn is over", { waitIcons, idleIcon });
         await shot('04-answer', { features: ['answer', 'reply figures'],
-          expect: `The tool row is done (a green dot), with no row of its own for the request allowed once; the model answer lists the files of the folder (README.md, notes.txt, src), and its row's time is followed by the figures: a duration, the ctx percentage, a cost if there is one, and the model name ${real ? 'grok' : 'fake-small'}.`,
+          expect: `The tool row is done (a green dot) and open: a box on a slightly lighter fill, without a frame, with "$ ls" and the files it printed under it; no row of its own for the request allowed once; the model answer lists the files of the folder (README.md, notes.txt, src), and its row's time is followed by the figures: a duration, the ctx percentage, a cost if there is one, and the model name ${real ? 'grok' : 'fake-small'}.`,
           part: '#workbench\\.parts\\.editor' });
         const pin = await chat.evaluate(() => {
           const l = document.getElementById('log');
@@ -2196,24 +2196,24 @@ async function main() {
             });
             check(askedOnce.calls === 0 && /red|blue/i.test(askedOnce.asked) && /→/.test(askedOnce.time),
               "the question shows once, in place of the question tool's row, which goes once it is answered", askedOnce);
-            /* The answered question's row ends with its framed form, or with Show all options under it when the form
-               keeps only the choices picked, so the reply sits as far below that as below an open call's box. */
+            /* The answered question's row ends with its box, the form and Show all options in it, so the reply sits as
+               far below that as below an open call's box. */
             const formGap = await chat.evaluate(() => {
               const c = [...document.querySelectorAll('#log .question.settled')].pop();
               let n = c && c.nextElementSibling;
               while (n && !n.getClientRects().length) n = n.nextElementSibling;
               const all = c && c.querySelector('.q-show-all');
-              const end = all && !all.hidden && all.getClientRects().length ? all : c && c.querySelector('.q-form');
+              const end = (c && c.querySelector('.q-box')) || (all && !all.hidden && all.getClientRects().length ? all : c && c.querySelector('.q-form'));
               return n && n.classList.contains('tl') ? { next: n.classList.contains('reply') ? 'reply' : 'row', end: end.className,
                 gap: n.getBoundingClientRect().top + (parseFloat(getComputedStyle(n, '::before').top) || 0) + 3.5 - end.getBoundingClientRect().bottom } : null;
             });
             if (!formGap) console.log('  note  no row follows the answered question, so the gap below its form is not checked');
             else check(Math.abs(formGap.gap - (formGap.next === 'reply' ? 50.5 : 34.5)) <= 1.5,
-              "below the answered question's form and its Show all options, the next reply's dot is 50.5px down and another row's dot 34.5px, as below an open call's box", formGap);
+              "below the answered question's box, the next reply's dot is 50.5px down and another row's dot 34.5px, as below an open call's box", formGap);
             const answeredGap = await logGap();
             check(answeredGap < 2, 'once the question is answered, the log is at its end and shows the reply', { answeredGap });
             await shot('12b-answered', { features: ['question answered'],
-              expect: 'The answered question appears once in the log, with no question tool row above it: its time on a line of its own (a start and an end time), then "Question" in bold with the question about red or blue in grey, "Answered: … Blue" under that, then a framed copy of the form with only Blue\'s choice, checked and in bold, and under the frame a small "Show all options" with a down chevron; no answer buttons; below it the reply "Blue" (or "blue"), its time and the figures on a line of their own above it.',
+              expect: 'The answered question appears once in the log, with no question tool row above it: its time on a line of its own (a start and an end time) with the figures after it, then "Question" in the text\'s own weight and, at the right end of that line, a small grey "Answered" with a down chevron; under that a box on a slightly lighter fill, without a frame, holding the question about red or blue and both choices, Red faded with an empty round button and Blue with a filled blue one, neither in bold (with only one choice left out every choice shows, so there is no "Show all options"); no answer buttons; below it the reply "Blue" (or "blue"), its time and the figures at the right of the line under it.',
               part: '#workbench\\.parts\\.editor' });
           }
 
@@ -2502,7 +2502,7 @@ async function main() {
             await shot('20-esc-stopped', { features: ['Esc stops'],
               expect: real
                 ? 'The shell row for "sleep 45" ends in an error OpenCode gave it (a red dot; opened, its OUT says the command was interrupted by the user); after its answered permission row (allowed once), a "Stopped." notice and the figures on a line of their own; the square stop button under the message box is back to the send arrow.'
-                : 'The shell row for "sleep 45" ends with the word "Stopped" in a faded row; after it a "Stopped." notice and the figures on a line of their own; the square stop button under the message box is back to the send arrow.',
+                : 'The shell row for "sleep 45" ends with the word "Stopped" in a faded row and is open on its box, "$ sleep 45" with nothing under it; after it a "Stopped." notice and the figures on a line of their own; the square stop button under the message box is back to the send arrow.',
               part: '#workbench\\.parts\\.editor' });
 
             // 3t. The info box.
@@ -2816,7 +2816,7 @@ async function main() {
       }
       await gapCi.checkTabs(reloadCtx, reloadTabs);
       await shot('07-after-reload', { features: ['reload', 'restored history'],
-        expect: 'After the reload the editor area is split in two again. On the left, two chat tabs; the one in front shows the same conversation as before: its messages, the tool rows on the line down the left and its last reply. A question answered before the reload, where it is in view, is the same card as before: "Question" with the question in grey, "Answered: …" and its framed form with the choice checked, and no plain "question" tool row. On the right, a third chat tab with "Reply with only the word charlie." and the reply "charlie".',
+        expect: 'After the reload the editor area is split in two again. On the left, two chat tabs; the one in front shows the same conversation as before: its messages, the tool rows on the line down the left and its last reply. A question answered before the reload, where it is in view, is the same row as before: "Question" with "Answered" and a chevron at the right, and its box with the choice checked, and no plain "question" tool row. On the right, a third chat tab with "Reply with only the word charlie." and the reply "charlie".',
         part: '#workbench\\.parts\\.editor' });
       // 7b. Messages delivered while a turn runs wait behind it: a supervisor's for the user, one from another
       // conversation and a hand-off. A reload stops the turn; once the window is back, each is sent once, in the order
