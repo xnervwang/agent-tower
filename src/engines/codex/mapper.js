@@ -322,6 +322,16 @@ function requestOf(text) {
   const parts = t.split(REQUEST_HEADS);
   return parts.length <= 1 ? t : parts[parts.length - 1].trim();
 }
+/* The words of a message without the line that names who sent it, as a Claude Code conversation takes its title from
+   them: a message another conversation sent (src/message-line.js), or one a supervisor passed on for the user
+   (src/supervisor-line.js). Any other message as it is. */
+const { messageFrom } = require('../../message-line');
+const supervisorLine = require('../../supervisor-line');
+function wordsOf(text) {
+  const t = String(text == null ? '' : text);
+  const peer = messageFrom(t.replace(/^\s+/, ''));
+  return peer ? peer.body : supervisorLine.bodyOf(t);
+}
 /* A file a message named, as the card the chat page draws for it: a selection named with its lines, and a long paste
    as a paste named by its start, as Codex's page draws it on the message. */
 const fileCardOf = (f) => (f.startLine
@@ -1014,7 +1024,7 @@ function sessionInfoOf(t) {
   const origin = originOf(t);
   const info = {
     id: String(t.id),
-    title: String(origin.nickname || t.name || requestOf(previewTitle(t.preview)) || '').split('\n')[0].slice(0, 200),
+    title: String(origin.nickname || t.name || wordsOf(requestOf(previewTitle(t.preview))).trim() || '').split('\n')[0].slice(0, 200),
     cwd: String(t.cwd || ''),
     createdAt: secondsToMs(t.createdAt),
     lastActiveAt: secondsToMs(t.recencyAt) || secondsToMs(t.updatedAt),
@@ -1033,7 +1043,7 @@ function sessionInfoOf(t) {
   return info;
 }
 
-module.exports = { filesHead, mentionsOf, requestOf, subagentEventsOf, agentNameOf, createReports, retryOf, firstLineOf, mcpDisplayOf,
+module.exports = { filesHead, mentionsOf, requestOf, wordsOf, subagentEventsOf, agentNameOf, createReports, retryOf, firstLineOf, mcpDisplayOf,
   errorOf, stopReasonOf, patchTextOf, applyUnifiedDiff, diffOfChange, todosOf, userInputOf, toolCallOf, toolResultOf, reasoningTextOf, usageOf,
   createLiveMapper, historyEvents, sessionInfoOf, secondsToMs, goalShown,
 };

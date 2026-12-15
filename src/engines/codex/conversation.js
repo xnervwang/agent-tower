@@ -86,7 +86,7 @@ const { mcpApprovalOf, urlRequestOf, createNudge, settingsAskOf } = require('./a
 const review = require('./review-init');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
-const { filesHead, mentionsOf, requestOf, goalShown } = require('./mapper');
+const { filesHead, mentionsOf, requestOf, wordsOf, goalShown } = require('./mapper');
 const { refusal: folderRefusal } = require('./no-folder');
 /* What send() answers a conversation made for a page that waits for its first message (opts.standby), whose window
    starts a conversation of its own for that message: nothing reaches Codex. */
@@ -419,7 +419,7 @@ function createConversation(opts) {
   const collabOf = (m) => ({ mode: m, settings: { model: model || String(thread.model || ''), reasoning_effort: effort || null, developer_instructions: null } });
   let channel = String(opts.channel || '');
   const readFile = opts.readFile || readSmall;
-  let title = String(thread.name || requestOf(review.previewTitle(thread.preview)) || '').split('\n')[0];
+  let title = String(thread.name || wordsOf(requestOf(review.previewTitle(thread.preview))).trim() || '').split('\n')[0];
   /* Whether a turn runs ('working', or 'waiting' on a request of it) or none ('idle'); `status` is the same but for
      questions Codex left in a reply (asksOpen). */
   let turnStatus = 'idle';
@@ -595,8 +595,9 @@ function createConversation(opts) {
   const emit = (ev) => {
     if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = now();
     /* A conversation Codex has not named is titled with its first message's first line, which is the preview Codex
-       gives it when it is opened again. */
-    if (ev.type === 'userMessage' && !ev.synthetic && !title && typeof ev.text === 'string') title = ev.text.trim().split('\n')[0].trim();
+       gives it when it is opened again; of a message another conversation or a supervisor sent, the first line of its
+       words, as a Claude Code conversation is titled (mapper.js wordsOf). */
+    if (ev.type === 'userMessage' && !ev.synthetic && !title && typeof ev.text === 'string') title = wordsOf(ev.text).trim().split('\n')[0].trim();
     if (ev.type === 'subagent' && ev.childId) children.set(String(ev.childId), String(ev.title || children.get(String(ev.childId)) || ''));
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
   };
