@@ -3150,22 +3150,25 @@
   }
 
   /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */
-  /* Goal mode of a Codex conversation's box (T.GOAL_PLACEHOLDER): a chip above the box says so, with × to leave it, as
-     does Esc in the empty box. */
+  /* Goal mode of a Codex conversation's box (T.GOAL_PLACEHOLDER): a Goal mark in the box's toolbar after a divider, where
+     Codex's own has it, with × (Clear goal) to leave it, as does Esc in the empty box. Going into goal mode turns plan
+     mode off, as Codex's own does. */
   let goalMode = false;
   let goalChip = null;
   function setGoalMode(on) {
+    const was = goalMode;
     goalMode = !!on && caps.goal;
+    if (goalMode && !was && !planBtn.hidden && T.planOn(lastOptions)) planBtn.click();
     if (goalMode && !goalChip) {
-      goalChip = el('div', 'goal-chip');
+      goalChip = el('span', 'goal-chip');
       const off = el('button', 'chip-act goal-off');
       off.type = 'button';
-      off.title = 'Leave goal mode';
-      off.setAttribute('aria-label', 'Leave goal mode');
+      off.title = 'Clear goal';
+      off.setAttribute('aria-label', 'Clear goal');
       off.append(icon('close'));
       off.addEventListener('click', () => { setGoalMode(false); input.focus(); });
       goalChip.append(icon('target'), el('span', 'goal-chip-text', 'Goal'), off);
-      inputWrap.before(goalChip);
+      planBtn.after(goalChip);
     }
     if (goalChip) goalChip.hidden = !goalMode;
     placeholder();
@@ -3312,9 +3315,16 @@
     hookBox.close.focus();
   }
 
-  /* Edit goal, as Codex's own page has it: a box over the page with the objective in a text box, Cancel and Save, which
-     sets it as the goal and makes it active. Esc or a click outside the box cancels. */
+  /* Edit goal, as Codex's own page has it: a box over the page with the objective in a text box of 12 rows named Goal,
+     Cancel and Save, which sets it as the goal and makes it active. Save waits for words that differ from those the box
+     opened with; once pressed, the box waits for the extension's answer (goalSaved) and says when the save failed. Esc
+     or a click outside the box cancels. */
   let goalEdit = null;
+  function goalEditPaint() {
+    const v = goalEdit.area.value.trim();
+    goalEdit.save.disabled = goalEdit.saving || !v || v === goalEdit.opened;
+    goalEdit.area.disabled = goalEdit.saving;
+  }
   function openGoalEdit(objective) {
     if (!goalEdit) {
       const cover = el('div', 'goal-edit-cover');
@@ -3324,8 +3334,8 @@
       box.setAttribute('aria-modal', 'true');
       box.setAttribute('aria-label', 'Edit goal');
       const area = el('textarea', 'goal-edit-text');
-      area.placeholder = T.GOAL_PLACEHOLDER;
-      area.rows = 4;
+      area.setAttribute('aria-label', 'Goal');
+      area.rows = 12;
       const cancel = el('button', 'secondary goal-edit-cancel', 'Cancel');
       cancel.type = 'button';
       const save = el('button', 'primary goal-edit-save', 'Save');
@@ -3335,11 +3345,12 @@
       box.append(el('div', 'goal-edit-title', 'Edit goal'), area, row);
       cover.append(box);
       document.body.append(cover);
-      const close = () => { cover.hidden = true; input.focus(); };
+      const close = () => { cover.hidden = true; goalEdit.saving = false; input.focus(); };
       const go = () => {
-        if (!area.value.trim()) return;
+        if (save.disabled) return;
+        goalEdit.saving = true;
+        goalEditPaint();
         api.postMessage({ type: 'setGoal', objective: area.value.trim(), edit: true });
-        close();
       };
       cancel.addEventListener('click', close);
       save.addEventListener('click', go);
@@ -3349,11 +3360,13 @@
         if (e.key === 'Escape') { e.preventDefault(); close(); }
         else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); go(); }
       });
-      area.addEventListener('input', () => { save.disabled = !area.value.trim(); });
-      goalEdit = { cover, area, save };
+      area.addEventListener('input', goalEditPaint);
+      goalEdit = { cover, area, save, close, opened: '', saving: false };
     }
     goalEdit.area.value = String(objective || '');
-    goalEdit.save.disabled = !goalEdit.area.value.trim();
+    goalEdit.opened = goalEdit.area.value.trim();
+    goalEdit.saving = false;
+    goalEditPaint();
     goalEdit.cover.hidden = false;
     goalEdit.area.focus();
     goalEdit.area.setSelectionRange(goalEdit.area.value.length, goalEdit.area.value.length);
@@ -9325,6 +9338,12 @@
       else document.body.style.removeProperty('--own-text');
     } else if (m.type === 'paths') {
       filesAnswered(m.results);
+    } else if (m.type === 'goalSaved') {
+      /* The answer to Edit goal's Save: the box closes, or stays open saying the goal was not saved. */
+      if (goalEdit && !goalEdit.cover.hidden && goalEdit.saving) {
+        if (m.ok === true) goalEdit.close();
+        else { goalEdit.saving = false; goalEditPaint(); showNote('Failed to save goal objective'); }
+      }
     } else if (m.type === 'questionErrors') {
       for (const entry of nodes.values()) {
         if (!entry.item || entry.item.kind !== 'question' || entry.item.requestId !== m.requestId) continue;

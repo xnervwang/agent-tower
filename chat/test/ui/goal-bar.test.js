@@ -97,7 +97,7 @@ function fakeDoc() {
 }
 const buttonsOf = (bar) => bar.el.children[3].children.filter((c) => typeof c === 'object');
 
-test('the bar in the page: hidden without a goal, its buttons ask the extension or open Edit, and a second click waits for the answer', () => {
+test('the bar in the page: hidden without a goal, its buttons and its words ask the extension or open Edit, and all wait for the answer', () => {
   const doc = fakeDoc();
   const asked = [];
   let edits = 0;
@@ -121,9 +121,17 @@ test('the bar in the page: hidden without a goal, its buttons ask the extension 
   assert.strictEqual(buttonsOf(bar)[0].disabled, true, 'waiting for the extension');
   click(buttonsOf(bar)[0]);
   assert.deepStrictEqual(asked, ['resume'], 'not asked twice');
+  assert.strictEqual(buttonsOf(bar)[1].className, 'codicon codicon-loading codicon-modifier-spin', 'the one pressed turns');
   click(buttonsOf(bar)[2]);
-  assert.strictEqual(edits, 1, 'Edit is not held');
+  const words = bar.el.children[1];
+  words.listeners.click({ target: words });
+  assert.strictEqual(edits, 0, 'Edit waits too, and so does a click on the goal\'s words');
   bar.done();
+  assert.strictEqual(buttonsOf(bar)[1].className, 'codicon codicon-play');
+  words.listeners.click({ target: words });
+  assert.strictEqual(edits, 1, 'a click on the goal\'s words opens Edit goal, as on Codex\'s own bar');
+  click(buttonsOf(bar)[2]);
+  assert.strictEqual(edits, 2);
   click(buttonsOf(bar)[0]);
   assert.deepStrictEqual(asked, ['resume', 'clear']);
   bar.update(null);

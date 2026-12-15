@@ -3284,18 +3284,28 @@ body[data-off~="turnFigures"] .tool-clock {
   overflow-wrap: anywhere;
   user-select: text;
 }
+/* In the toolbar, after a divider, as Codex's own Goal mark. */
 .goal-chip {
   display: inline-flex;
+  flex: none;
   width: fit-content;
   align-items: center;
   gap: 4px;
-  align-self: flex-start;
-  margin: 4px 8px 0;
+  margin: 0 0 0 4px;
   padding: 0 4px 0 8px;
+  position: relative;
   font-size: var(--small);
   border-radius: 6px;
   background: var(--vscode-inputOption-activeBackground, var(--pill));
   color: var(--vscode-foreground);
+}
+.goal-chip::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 3px;
+  bottom: 3px;
+  border-left: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
 }
 .goal-chip[hidden] {
   display: none;

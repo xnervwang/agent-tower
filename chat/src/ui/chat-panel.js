@@ -258,7 +258,8 @@ async function branchesIn(cwd) {
 }
 
 /* Codex's page's question before a goal takes the place of another. */
-const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal' });
+const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal',
+  replaceSays: 'This will keep the chat but replace the saved goal with your current composer text' });
 /* Codex's page's words when a message is sent while its queue waits after the user stopped a turn. */
 const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is paused because you interrupted. Clear the queued messages first, or send this message and keep them queued.',
   clear: 'Clear queue', send: 'Send message' });
@@ -2484,14 +2485,19 @@ ${hl}<script src="${media('kit.js')}"></script>
     const text = String(objective || '').trim();
     const c = this.conversation;
     if (!text || typeof c.setGoal !== 'function') return;
-    /* Edit goal's Save changes the goal it was opened on. */
-    if (edit) { await c.setGoal({ objective: text, status: 'active' }); return; }
+    /* Edit goal's Save changes the goal it was opened on; the page's box waits for the answer. */
+    if (edit) {
+      let ok = true;
+      try { ok = (await c.setGoal({ objective: text, status: 'active' })) !== false; } catch (_) { ok = false; }
+      this.post({ type: 'goalSaved', ok });
+      return;
+    }
     let now = null;
     try { now = await Promise.resolve(typeof c.goal === 'function' ? c.goal() : null); } catch (_) { now = null; }
     if (now && typeof now.objective === 'string' && now.objective.trim() && now.objective.trim() !== text && now.status !== 'complete') {
       const w = this.vscode.window;
       const pick = w && typeof w.showWarningMessage === 'function'
-        ? await Promise.resolve(w.showWarningMessage(GOAL_ASKS.replace, { modal: true, detail: `Codex is working toward: ${now.objective.trim()}` }, GOAL_ASKS.replaceGo)).catch(() => undefined)
+        ? await Promise.resolve(w.showWarningMessage(GOAL_ASKS.replace, { modal: true, detail: `${GOAL_ASKS.replaceSays}\n\n${text}` }, GOAL_ASKS.replaceGo)).catch(() => undefined)
         : GOAL_ASKS.replaceGo;
       if (pick !== GOAL_ASKS.replaceGo) { this.post({ type: 'draft', text }); return; }
     }
