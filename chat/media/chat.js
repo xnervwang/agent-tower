@@ -6417,6 +6417,30 @@
     const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
     if (img && e.button === 0 && opensLarger(img)) e.preventDefault();
   });
+  /* A click on the log's empty room puts the focus back in the message box on a Claude Code or OpenCode page, as on the
+     Claude Code panel, so that typing and Esc go on there. It stays where it is after a selection, a double click, or a
+     click on words, a picture, a code block, or anything that acts on a click: a control, a link, or a row that opens
+     (those show the pointer, chat.css). */
+  const LOG_CONTROLS = 'a, button, input, textarea, select, label, summary, [role="button"], [role="link"], [role="menuitem"], [contenteditable=""], [contenteditable="true"], img, video, svg, canvas, pre, code, [tabindex]:not([tabindex="-1"])';
+  function onWords(x, y) {
+    const at = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
+    const node = at && at.startContainer;
+    if (!node || node.nodeType !== 3 || !node.textContent.trim()) return false;
+    const r = document.createRange();
+    r.selectNodeContents(node);
+    return [...r.getClientRects()].some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
+  }
+  log.addEventListener('click', (e) => {
+    if (!NEW_LOOK || e.button !== 0 || e.detail > 1 || e.defaultPrevented || form.inert || input.disabled) return;
+    const t = e.target;
+    if (!t || t.nodeType !== 1 || t.closest(LOG_CONTROLS)) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && String(sel).trim()) return;
+    const cursor = getComputedStyle(t).cursor;
+    if (cursor !== 'auto' && cursor !== 'default') return;
+    if (onWords(e.clientX, e.clientY)) return;
+    input.focus({ preventScroll: true });
+  });
 
   function upsert(item) {
     /* A part that could not be drawn on a Claude Code or OpenCode page is drawn anew when it changes, as the Claude Code

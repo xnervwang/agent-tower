@@ -7,7 +7,8 @@
  * Tests for how a Claude Code or OpenCode page tells of a turn that failed, as the Claude Code panel's new look does:
  * the agent's program quitting is a red box over the log with Details and Show logs, gone with the next message; any
  * other error is a row with a red dot, its time, its first words in red, Copy and the way on (Switch model, Try again);
- * neither turn has figures. A Codex page keeps its own.
+ * neither turn has figures. A click on the log's empty room puts the focus back in the message box. A Codex page keeps
+ * its own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -98,4 +99,18 @@ test('a turn that failed has no figures on a Claude Code or OpenCode page, and n
   const place = body('placeFigures');
   assert.match(place, /const host = unfigured\(item\) \? null : figuresHost\(item\);/);
   assert.match(place, /\n\s*if \(unfigured\(item\)\) entry\.row\.classList\.add\('quiet'\);/);
+});
+
+test("a click on the log's empty room puts the focus in the message box, and not one on words, controls or rows that open", () => {
+  const m = /log\.addEventListener\('click', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(PAGE.slice(PAGE.indexOf('const LOG_CONTROLS')));
+  assert.ok(m, 'the handler');
+  const h = m[1];
+  assert.match(h, /if \(!NEW_LOOK \|\| e\.button !== 0 \|\| e\.detail > 1 \|\| e\.defaultPrevented \|\| form\.inert \|\| input\.disabled\) return;/, 'not on a Codex page, a double click, or a read-only page');
+  assert.match(h, /if \(!t \|\| t\.nodeType !== 1 \|\| t\.closest\(LOG_CONTROLS\)\) return;/);
+  assert.match(h, /if \(sel && !sel\.isCollapsed && String\(sel\)\.trim\(\)\) return;/, 'a selection stays');
+  assert.match(h, /if \(cursor !== 'auto' && cursor !== 'default'\) return;/, 'a row that opens shows the pointer');
+  assert.match(h, /if \(onWords\(e\.clientX, e\.clientY\)\) return;\n\s*input\.focus\(\{ preventScroll: true \}\);/);
+  for (const sel of ['a', 'button', 'summary', 'img', 'pre', 'code', '[role="button"]']) assert.ok(PAGE.includes(`const LOG_CONTROLS = '`) && new RegExp(`const LOG_CONTROLS = '[^']*${sel.replace(/[[\]]/g, '\\$&')}`).test(PAGE), sel);
+  /* The rows that open on a click show the pointer, so the cursor test keeps them. */
+  for (const rule of [/\.tool-head \{[^}]*cursor: pointer;/, /details\.reasoning > summary \{[^}]*cursor: pointer;/, /body:not\(\[data-agent="Codex"\]\) \.compaction\.has-summary > \.compaction-line \{[^}]*cursor: pointer;/]) assert.match(CSS, rule);
 });
