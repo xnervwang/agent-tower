@@ -48,7 +48,22 @@ const isAlive = (pid) => {
   try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; }
 };
 
-const ps = (args) => childProcess.execFileSync('ps', args, { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' } });
+const ps = (args) => childProcess.execFileSync('ps', args, { encoding: 'utf8', timeout: 2000, maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+  env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' } });
+
+/* The fields of /proc/<pid>/stat after the command name: the state first, the parent's pid second, the start time 20th.
+   Throws when the file cannot be read. */
+function statFields(pid, proc) {
+  const stat = fs.readFileSync(path.join(proc, String(pid), 'stat'), 'utf8');
+  return stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+}
+
+/* A start time as ps gives it with -o lstart, in seconds since the epoch, or ''. */
+function lstartSeconds(text) {
+  const m = LSTART.exec(String(text));
+  const month = m ? MONTHS.indexOf(m[1].toLowerCase()) : -1;
+  return month < 0 ? '' : String(Date.UTC(Number(m[6]), month, Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])) / 1000);
+}
 
 /* The process's command line, or '' when it cannot be read here at once (on Windows, see winprocs.js). `exec` runs ps
    (for the checks). */
@@ -63,10 +78,7 @@ function argsOf(pid, { platform = process.platform, proc = '/proc', exec = ps } 
 /* The process's parent, or 0 where it cannot be read: from /proc on Linux, from ps on macOS; Windows gives none. */
 function parentOf(pid, { platform = process.platform, proc = '/proc', exec = ps } = {}) {
   try {
-    if (platform === 'linux') {
-      const stat = fs.readFileSync(path.join(proc, String(pid), 'stat'), 'utf8');
-      return Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]) || 0;
-    }
+    if (platform === 'linux') return Number(statFields(pid, proc)[1]) || 0;
     if (platform === 'darwin') return Number(String(exec(['-o', 'ppid=', '-p', String(pid)])).trim()) || 0;
   } catch (_) { /* gone, or not readable */ }
   return 0;
@@ -91,17 +103,68 @@ function descendsFrom(pid, pids, { parent = parentOf, depth = 8 } = {}) {
  */
 function startOf(pid, { platform = process.platform, proc = '/proc', exec = ps } = {}) {
   try {
-    if (platform === 'linux') {
-      const stat = fs.readFileSync(path.join(proc, String(pid), 'stat'), 'utf8');
-      return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19] || '';
-    }
-    if (platform === 'darwin') {
-      const m = LSTART.exec(String(exec(['-o', 'lstart=', '-p', String(pid)])));
-      const month = m ? MONTHS.indexOf(m[1].toLowerCase()) : -1;
-      return month < 0 ? '' : String(Date.UTC(Number(m[6]), month, Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])) / 1000);
-    }
+    if (platform === 'linux') return statFields(pid, proc)[19] || '';
+    if (platform === 'darwin') return lstartSeconds(exec(['-o', 'lstart=', '-p', String(pid)]));
   } catch (_) { /* gone, or not readable */ }
   return '';
+}
+
+/* Every process's { start, parent } as one ps run on macOS gives them, start as startOf() gives it: a Map by pid, or
+   null when ps gives none. */
+const EVERY_LINE = /^\s*(\d+)\s+(\d+)\s+(\S.*?)\s*$/;
+function everyProcess(exec = ps) {
+  let text = '';
+  try { text = String(exec(['-axo', 'pid=,ppid=,lstart='])); } catch (_) { return null; }
+  const out = new Map();
+  for (const l of text.split('\n')) {
+    const m = EVERY_LINE.exec(l);
+    if (m) out.set(Number(m[1]), { start: lstartSeconds(m[3]), parent: Number(m[2]) || 0 });
+  }
+  return out.size ? out : null;
+}
+
+/*
+ * The start times, parents and command lines of processes, each read once: what startOf(), parentOf() and argsOf()
+ * give, for code that asks about the same processes many times over, as a session list does (the processes file, each
+ * row's places and processes). On Linux one read of /proc/<pid>/stat gives both the start time and the parent. On
+ * macOS, where each answer is a run of ps, the first one asked for runs ps once for every process; a pid that run did
+ * not list is asked about alone when it runs (it started since) and is gone otherwise, and when that run gives nothing
+ * each pid is asked about alone. A snapshot is for one pass and is dropped after it: a process that ends, or a pid that
+ * a later process is given, is seen by the next snapshot. `alive` says whether a process runs.
+ */
+function processSnapshot({ platform = process.platform, proc = '/proc', exec = ps, alive = isAlive } = {}) {
+  /* By pid: { start, parent } where one read gives both, null where each is asked for alone. */
+  const both = new Map();
+  let every;
+  const bothOf = (pid) => {
+    if (both.has(pid)) return both.get(pid);
+    let b = null;
+    if (platform === 'linux') {
+      try { const f = statFields(pid, proc); b = { start: f[19] || '', parent: Number(f[1]) || 0 }; } catch (_) { b = { start: '', parent: 0 }; }
+    } else if (platform === 'darwin') {
+      if (every === undefined) every = everyProcess(exec);
+      if (every) b = every.get(pid) || (alive(pid) ? null : { start: '', parent: 0 });
+    }
+    both.set(pid, b);
+    return b;
+  };
+  const startOfPid = readOnce((pid) => { const b = bothOf(pid); return b ? b.start : startOf(pid, { platform, proc, exec }); });
+  const parentOfPid = readOnce((pid) => { const b = bothOf(pid); return b ? b.parent : parentOf(pid, { platform, proc, exec }); });
+  return {
+    startOf: startOfPid,
+    parentOf: parentOfPid,
+    argsOf: readOnce((pid) => argsOf(pid, { platform, proc, exec })),
+    descendsFrom: (pid, pids, o = {}) => descendsFrom(pid, pids, { ...o, parent: parentOfPid }),
+  };
+}
+
+/* `read(pid)`, called once for each pid: later calls give what the first gave. */
+function readOnce(read) {
+  const kept = new Map();
+  return (pid) => {
+    if (!kept.has(pid)) kept.set(pid, read(pid));
+    return kept.get(pid);
+  };
 }
 
 /* A time in seconds since the epoch from one given in seconds or milliseconds since it, or null. */
@@ -161,20 +224,40 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
      Another machine's entries are not checked here: they stay until FOREIGN_MS after they were written. On Windows, a
      process the last PowerShell run did not find, or found with a command line that does not name the conversation,
      is gone as well: its pid alone would keep the entry while an unrelated process has that number. */
-  const live = (list) => list.filter((e) => {
+  const live = (list, startOfPid = start) => list.filter((e) => {
     if (!local(e)) return !(Number.isFinite(e.at) && now() - e.at > FOREIGN_MS);
     if (!alive(e.pid)) return false;
     if (table) { const i = table.peek(e.pid); if (i === null || (i && !i.args.includes(String(e.sessionId)))) return false; }
-    const at = e.start ? start(e.pid) : '';
+    const at = e.start ? startOfPid(e.pid) : '';
     return !at || at === e.start;
   });
   /* Writes the file again when entries of it are gone. */
   const prune = () => { const l = read(), k = live(l); if (k.length !== l.length) write(k); };
-  /* This machine's live processes of `sessionId` that no running window drives: their extension host is gone. */
-  const candidates = (sessionId) => live(read()).filter((e) => local(e) && e.sessionId === sessionId && e.host !== host && !alive(e.host));
-  const left = (sessionId) => candidates(sessionId).filter((e) => argsNow(e.pid).includes(sessionId));
+  /* Of `list`, live() entries: this machine's live processes of `sessionId` that no running window drives (their
+     extension host is gone), and those of them whose command line, as `argsOfPid` reads it, names the conversation. */
+  const candidatesIn = (list, sessionId) => list.filter((e) => local(e) && e.sessionId === sessionId && e.host !== host && !alive(e.host));
+  const leftIn = (list, sessionId, argsOfPid = argsNow) => candidatesIn(list, sessionId).filter((e) => argsOfPid(e.pid).includes(sessionId));
+  const candidates = (sessionId) => candidatesIn(live(read()), sessionId);
+  const left = (sessionId) => leftIn(live(read()), sessionId);
   /* On Windows, the command lines of `list`'s processes, asked for where the table has no fresh answer about them. */
   const ask = (list) => (table && list.length ? Promise.resolve().then(() => table.fetch(list.map((e) => e.pid))).catch(() => false) : Promise.resolve(true));
+  /* On Windows, asks about candidates `c` for the next call when the last PowerShell run told nothing of one of them. */
+  const askAhead = (c) => { if (c.some((e) => table.peek(e.pid) === undefined)) ask(c).then(prune, () => {}); };
+  const leftAllIn = (list, argsOfPid = argsNow) => {
+    const out = new Map();
+    for (const e of list) {
+      if (!local(e) || e.host === host || alive(e.host) || !argsOfPid(e.pid).includes(String(e.sessionId))) continue;
+      const id = String(e.sessionId);
+      if (!out.has(id)) out.set(id, []);
+      out.get(id).push(e.pid);
+    }
+    return out;
+  };
+  const drivenIn = (list) => new Set(list.filter((e) => local(e) && Number.isInteger(e.host) && e.host !== host && alive(e.host)).map((e) => e.pid));
+  const entryIn = (list, pid) => {
+    const e = list.find((x) => local(x) && x.pid === pid);
+    return e ? { host: Number.isInteger(e.host) ? e.host : 0, at: Number.isFinite(e.at) ? e.at : 0 } : null;
+  };
   return {
     started(pid, sessionId) {
       if (!file || !Number.isInteger(pid) || !sessionId) return;
@@ -190,22 +273,12 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
        PowerShell run tells; a process it has told nothing about yet is asked about for the next call. */
     left: (sessionId) => {
       if (!file || !sessionId) return [];
-      if (table) { const c = candidates(sessionId); if (c.some((e) => table.peek(e.pid) === undefined)) ask(c).then(prune, () => {}); }
+      if (table) askAhead(candidates(sessionId));
       return left(sessionId).map((e) => e.pid);
     },
     /* Every conversation an earlier window left a process finishing a turn of, as a Map of its session id to those
        processes' pids, read in one pass for a list. On Windows, as far as the last PowerShell run tells (left()). */
-    leftAll: () => {
-      const out = new Map();
-      if (!file) return out;
-      for (const e of live(read())) {
-        if (!local(e) || e.host === host || alive(e.host) || !argsNow(e.pid).includes(String(e.sessionId))) continue;
-        const id = String(e.sessionId);
-        if (!out.has(id)) out.set(id, []);
-        out.get(id).push(e.pid);
-      }
-      return out;
-    },
+    leftAll: () => (file ? leftAllIn(live(read())) : new Map()),
     /* On Windows, asks PowerShell about the processes in question for `sessionId` that it has told nothing fresh about,
        so that left() answers from what runs now; elsewhere there is nothing to ask. */
     async look(sessionId) {
@@ -237,14 +310,37 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
      * The pids of this machine's processes that another window drives: their extension host, not this one, still runs.
      * For the session list, which names such a process "another VS Code window".
      */
-    drivenElsewhere() {
-      return new Set(live(read()).filter((e) => local(e) && Number.isInteger(e.host) && e.host !== host && alive(e.host)).map((e) => e.pid));
-    },
+    drivenElsewhere: () => drivenIn(live(read())),
     /* What the file says of this machine's live process `pid`: { host, at }, the extension host that started it and when
        its entry was written, which is when it started; null for a process it does not name. */
-    entryOf(pid) {
-      const e = live(read()).find((x) => local(x) && x.pid === pid);
-      return e ? { host: Number.isInteger(e.host) ? e.host : 0, at: Number.isFinite(e.at) ? e.at : 0 } : null;
+    entryOf: (pid) => entryIn(live(read()), pid),
+    /*
+     * The answers of left(), leftAll(), drivenElsewhere() and entryOf() for one pass that asks many of them, as a list
+     * does, from one reading of the file and one look at each process it names (processSnapshot()), which the pass's
+     * other questions about processes share: startOf(), parentOf(), argsOf() and descendsFrom() as processes.js has
+     * them, each pid read once. Another call of the methods above, or a later snapshot, reads everything again. On
+     * Windows its left() asks PowerShell about the processes it knows nothing of, as left() does.
+     */
+    snapshot() {
+      const sys = processSnapshot({ alive });
+      const startOfPid = start === startOf ? sys.startOf : readOnce(start);
+      const argsOfPid = readOnce(argsNow);
+      let kept = null;
+      const entries = () => kept || (kept = live(read(), startOfPid));
+      return {
+        left: (sessionId) => {
+          if (!file || !sessionId) return [];
+          if (table) askAhead(candidatesIn(entries(), sessionId));
+          return leftIn(entries(), sessionId, argsOfPid).map((e) => e.pid);
+        },
+        leftAll: () => (file ? leftAllIn(entries(), argsOfPid) : new Map()),
+        drivenElsewhere: () => drivenIn(entries()),
+        entryOf: (pid) => entryIn(entries(), pid),
+        startOf: sys.startOf,
+        parentOf: sys.parentOf,
+        argsOf: sys.argsOf,
+        descendsFrom: sys.descendsFrom,
+      };
     },
   };
 }
@@ -331,5 +427,5 @@ function runningJob(config, jobId) {
   return { name: typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 80) : '' };
 }
 
-module.exports = { createProcesses, createLaunches, runningJob, argsOf, startOf, parentOf, descendsFrom, sameStart, isAlive, FILE, SETTLE_MS, START_SLACK_S, FOREIGN_MS,
+module.exports = { createProcesses, createLaunches, runningJob, argsOf, startOf, parentOf, descendsFrom, processSnapshot, sameStart, isAlive, FILE, SETTLE_MS, START_SLACK_S, FOREIGN_MS,
   LAUNCH_FILE, LAUNCH_MAX };
