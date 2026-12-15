@@ -91,6 +91,7 @@ test('a page fills the panel: the log from the message box\'s left edge to its r
   assert.match(CSS, /\nbody #pinned \{\n\s*left: max\(20px, calc\(\(100% - var\(--dock\)\) \/ 2\)\);\n\}/);
   assert.match(CSS, /\nbody \.question:not\(\.settled\) \{\n\s*align-self: flex-start;\n\s*width: var\(--ask-w\);\n\s*max-width: none;\n\s*margin-right: calc\(100% - var\(--ask-w\)\);/);
   assert.doesNotMatch(CSS, /--at-measure/, 'no cap on a reply\'s line length but the log\'s');
+  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.reply \.md > :is\(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote\) \{\n {2}max-width: none;\n\}/, 'on a Codex page too');
   assert.doesNotMatch(CSS, /@container middle \(min-width: 1050px\)/, 'no centred column at any width');
 });
 

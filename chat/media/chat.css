@@ -6353,6 +6353,10 @@ body .question:not(.settled) {
 body #pinned {
   left: max(20px, calc((100% - var(--dock)) / 2));
 }
+/* A Codex page's replies run as wide as the log, as the other pages' do (further down). */
+body[data-agent="Codex"] .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
+  max-width: none;
+}
 /* The working line over the message box starts where the log does: the bottom bar's 20px padding and the line's 6px
    inside it. */
 body:not([data-agent="Codex"]) #status {
