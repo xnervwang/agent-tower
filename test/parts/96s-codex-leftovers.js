@@ -46,7 +46,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       mapper.toolResultOf({ type: 'imageGeneration', id: 'g1', status: 'completed', savedPath: '/w/.codex/fox.png' }),
       mapper.toolResultOf({ type: 'imageGeneration', id: 'g2', status: 'failed', failure: { message: 'The prompt was refused' } }),
       mapper.toolResultOf({ type: 'mcpToolCall', id: 'm1', server: 'db', tool: 'q', status: 'completed', result: { content: [], structuredContent: { rows: 2 } } }),
-    ], [{ id: 'g1', content: '/w/.codex/fox.png', isError: false, display: { image: { path: '/w/.codex/fox.png' } } }, { id: 'g2', content: 'The prompt was refused', isError: true }, { id: 'm1', content: '{"rows":2}', isError: false }],
+    ], [{ id: 'g1', content: '/w/.codex/fox.png', isError: false, display: { image: { path: '/w/.codex/fox.png' } } }, { id: 'g2', content: 'The prompt was refused', isError: true }, { id: 'm1', content: '{"rows":2}', isError: false, display: { mcp: { content: [], structuredContent: { rows: 2 } } } }],
     'a generated image\'s result is where Codex saved it or why it failed, and an MCP tool that answers with structured content alone shows that');
     const got = [];
     const m = mapper.createLiveMapper((ev) => got.push(ev), { now: () => 5 });

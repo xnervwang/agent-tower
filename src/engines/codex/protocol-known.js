@@ -158,7 +158,7 @@ const ITEM_TYPES = Object.freeze({
 const THREAD_STATUSES = Object.freeze({
   active: { in: 'mapper.js', handled: 'listed as working, or waiting when an active flag says so' },
   idle: { in: 'mapper.js', handled: 'listed as idle' },
-  notLoaded: { in: 'session-list.js', handled: 'listed as idle, as every status but active is; session-list.js also passes notLoaded as thread/turns/list\'s itemsView, another value of that name' },
+  notLoaded: { in: 'mapper.js', handled: 'listed as idle, as every status but active is (sessionInfoOf)' },
   systemError: { ignored: 'listed as idle, as every status but active is' },
 });
 

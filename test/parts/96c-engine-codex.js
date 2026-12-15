@@ -88,7 +88,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       mapper.subagentEventsOf({ type: 'collabAgentToolCall', id: 'w2', tool: 'sendInput', receiverThreadIds: ['k1'], agentsStates: {} }),
       mapper.subagentEventsOf({ type: 'subAgentActivity', id: 'v', agentThreadId: 'k1', agentPath: '/root/explorer', kind: 'interrupted' })],
     [[{ type: 'subagent', childId: 'k1', title: '', status: 'done' }], [],
-      [{ type: 'subagent', childId: 'k1', title: 'Explorer', status: 'stopped' }]],
+      [{ type: 'subagent', childId: 'k1', title: 'Explorer', status: 'interrupted' }]],
     'a later call on a sub-agent gives its state with no title, one with no state gives none, and a sub-agent activity gives its kind as the state');
     const live = [];
     const lm = mapper.createLiveMapper((e) => live.push(e), { now: () => 5 });
@@ -100,7 +100,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq([kids(live), kids(played)], [[['k1', 'running'], ['k2', 'failed'], ['k1', 'done']], [['k1', 'running'], ['k2', 'failed'], ['k1', 'done']]],
       'the sub-agent events come both live and in a replayed thread');
     const failed = mapper.toolResultOf({ type: 'commandExecution', id: 'c', command: 'false', status: 'failed', aggregatedOutput: 'boom', exitCode: 2 });
-    eq(failed, { id: 'c', content: 'boom\nExit code 2', isError: true, display: { exitCode: 2 } }, 'a failed command\'s result has its output and exit code and is marked as an error');
+    eq(failed, { id: 'c', content: 'boom\nExit code 2', isError: true, display: { exitCode: 2, durationMs: null, processId: null } }, 'a failed command\'s result has its output and exit code and is marked as an error');
     const info = mapper.sessionInfoOf({ id: 'x', name: null, preview: 'First line\nsecond', cwd: '/w', createdAt: 1797000000, updatedAt: 1797000100, status: { type: 'active', activeFlags: ['waitingOnUserInput'] } });
     eq([info.title, info.createdAt, info.lastActiveAt, info.status, info.waitingFor], ['First line', 1797000000000, 1797000100000, 'waiting', { kind: 'question', tool: '' }],
       'a listed thread has the first line of its preview as title, its times in milliseconds, and the status waiting while a question to the user is open');

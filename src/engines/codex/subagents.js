@@ -27,8 +27,9 @@
  *   onDidChangeSubagents(fn)   fn({ sessionId }) when what subagents() gives for an open conversation may have changed;
  *                              { dispose }
  * Conversation method:
- *   subagents()                Promise of [{ id, title, dot, lastActiveMs, createdMs }], oldest first; [] when Codex
- *                              cannot list them
+ *   subagents()                Promise of [{ id, title, name, dot, lastActiveMs, createdMs }], oldest first; [] when Codex
+ *                              cannot list them. `title` is what the card shows, its nickname first; `name` is Codex's
+ *                              own name of the sub-agent's thread, '' when it has none, which a card shows apart
  */
 const { sessionInfoOf } = require('./mapper');
 const { DESCENDANT_SOURCES } = require('./session-list');
@@ -45,13 +46,17 @@ function parentOf(t) {
   return String(t.parentThreadId || (spawn && spawn.parent_thread_id) || '');
 }
 
-/* What a sub-agent's card shows of `info` (a session list row of it), `live` (the status this window last saw, with
-   when) and `left` (whether work it started still runs outside Codex). */
+/* What a sub-agent's card shows of `info` (a session list row of it, with `threadName`, Codex's name of the thread),
+   `live` (the status this window last saw, with when) and `left` (whether work it started still runs outside Codex). */
 function cardOf(info, live, left) {
   const status = live ? live.status : info.status;
   const dot = status === 'waiting' ? 'waiting' : status === 'working' ? 'working' : left ? 'background' : 'stopped';
-  return { id: info.id, title: info.title, dot, lastActiveMs: Math.max(Number(info.lastActiveAt) || 0, live ? live.at : 0), createdMs: Number(info.createdAt) || 0 };
+  return { id: info.id, title: info.title, name: String(info.threadName || ''), dot, lastActiveMs: Math.max(Number(info.lastActiveAt) || 0, live ? live.at : 0),
+    createdMs: Number(info.createdAt) || 0 };
 }
+
+/* Codex's own name of thread `t`, its first line, '' for none. */
+const threadNameOf = (t) => (t && typeof t.name === 'string' ? t.name.trim().split('\n')[0].trim().slice(0, 200) : '');
 
 /* A thread status as a session list row's status: 'working', 'waiting' or 'idle'. */
 function statusOf(st) {
@@ -94,7 +99,7 @@ function create(api) {
         const info = sessionInfoOf(t);
         if (!info || info.kind !== 'subagent' || info.parentId !== id || info.id === id) continue;
         parents.set(info.id, id);
-        rows.push(info);
+        rows.push({ ...info, threadName: threadNameOf(t) });
       }
       cursor = r && r.nextCursor;
       if (!cursor) break;
@@ -109,7 +114,8 @@ function create(api) {
     conversation(conv) {
       const id = String(conv.id);
       conv.on((ev) => {
-        if (ev.type !== 'subagent' || !ev.childId) return;
+        /* A message sent to a sub-agent, or to the parent, changes no card. */
+        if (ev.type !== 'subagent' || !ev.childId || ev.sent) return;
         parents.set(String(ev.childId), id);
         fire(id);
       });
