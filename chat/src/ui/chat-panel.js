@@ -461,6 +461,14 @@ function subscribe(conversation, listener) {
 
 const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\r\n]/.test(p) ? p : '');
 
+/* The plan a plan call's input carries (`input`, the JSON the view keeps), and the file it names, as Claude Code's
+   ExitPlanMode once took them; '' for each it does not have. */
+function planInput(input) {
+  let v = null;
+  try { v = typeof input === 'string' && input.trim().startsWith('{') ? JSON.parse(input) : null; } catch (_) { v = null; }
+  return { plan: v && typeof v.plan === 'string' ? v.plan : '', file: v && typeof v.planFilePath === 'string' ? fileRef(v.planFilePath) : '' };
+}
+
 /* A text or reasoning delta with nothing beside its text and time. */
 const bareDelta = (ev) => typeof ev.delta === 'string' && ev.delta !== '' && Object.keys(ev).every((k) => k === 'type' || k === 'delta' || k === 'at');
 /* Whether the view `state` shows another model than `model`, as after a replay whose last turn ran on an earlier one. */
@@ -539,6 +547,7 @@ class ChatPanel {
     this.panel = opts.panel;
     this.conversation = opts.conversation;
     this.listModels = opts.listModels;
+    this.modelsErrorOf = typeof opts.modelsError === 'function' ? opts.modelsError : null;
     this.respond = opts.respond;
     this.onDidChangeState = opts.onDidChangeState || null;
     this.now = opts.now || Date.now;
@@ -753,8 +762,9 @@ class ChatPanel {
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
+    /* A Codex page in the sidebar has Codex's New Chat in the right-click menu (package.json webview/context). */
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
@@ -765,6 +775,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('history-list.css')}">
 <link rel="stylesheet" href="${media('codex-timeline.css')}">
 <link rel="stylesheet" href="${media('codex-composer.css')}">
+<link rel="stylesheet" href="${media('codex-mcp-reauth.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
 <link rel="stylesheet" href="${media('claude-extras.css')}">
@@ -821,6 +832,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
+<script src="${media('codex-mcp-reauth.js')}"></script>
 <script src="${media('codex-undo.js')}"></script>
 <script src="${media('codex-composer.js')}"></script>
 <script src="${media('codex-messages.js')}"></script>
@@ -933,8 +945,21 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Once the program runs, the model it applies names the model pill before the first message has named one. */
   startedModel() {
     if (this.disposed || (this.state.model && this.state.model.id)) return;
-    let id = '';
-    try { id = String(this.conversation.modelName || '') || (typeof this.conversation.getModel === 'function' ? String(this.conversation.getModel() || '') : ''); } catch (_) { id = ''; }
+    this.showModel(this.runningModel());
+  }
+
+  /* A Claude Code program that goes on with another model than the one picked (one its organization's settings
+     refuse, or a /model typed in a message) says so with its options: while no turn runs, the model pill names the one
+     it runs on then, before the next turn names it. Not while a model picked here is still being set. */
+  followModel() {
+    if (this.disposed || (this.conversation.engine || '') !== 'claude' || this.state.turn || this.settingModel > 0) return;
+    const id = this.runningModel();
+    if (id && !(this.state.model && this.state.model.id === id)) this.showModel(id);
+  }
+  runningModel() {
+    try { return String(this.conversation.modelName || '') || (typeof this.conversation.getModel === 'function' ? String(this.conversation.getModel() || '') : ''); } catch (_) { return ''; }
+  }
+  showModel(id) {
     if (!id) return;
     const known = (this.models || []).find((m) => m && m.id === id);
     this.dispatch({ type: 'ui.model', model: known ? { id: known.id, name: known.name, vendor: known.vendor, contextWindow: known.contextWindow } : { id, name: id } });
@@ -987,6 +1012,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (ev && ev.type === 'options') {
       this.options = Array.isArray(ev.options) ? ev.options : [];
       if (this.ready) this.postOptions();
+      this.followModel();
       return;
     }
     /* The agent's model list is not the one the page was given (Claude Code's, once its program started with its own):
@@ -1197,17 +1223,69 @@ ${hl}<script src="${media('kit.js')}"></script>
      not on Codex's page, which draws Codex's own. Once the events of the moment are in, and only while it is still open. */
   previewPlan(ev) {
     const plan = ev.request && typeof ev.request.plan === 'string' ? ev.request.plan : '';
-    const win = this.vscode && this.vscode.window;
-    if (!plan.trim() || this.state.engine === 'codex' || !win || typeof win.createWebviewPanel !== 'function') return;
+    if (!plan.trim() || this.state.engine === 'codex' || !this.canPreview()) return;
     const requestId = String(ev.requestId || '');
     setTimeout(() => {
       if (this.disposed || !this.openPlanRequest(requestId)) return;
-      if (!this.planPreview) {
-        this.planPreview = new PlanPreview({ vscode: this.vscode, extensionUri: this.extensionUri, ...this.previewDirs,
-          onMessage: (m) => { if (PLAN_TAB_SAYS.includes(m.type)) this.onMessage(m); } });
-      }
-      this.planPreview.show(requestId, plan, this.planNotes.get(requestId) || []);
+      this.planTab().show(requestId, plan, this.planNotes.get(requestId) || []);
     }, 0);
+  }
+
+  canPreview() {
+    const win = this.vscode && this.vscode.window;
+    return !!win && typeof win.createWebviewPanel === 'function';
+  }
+
+  planTab() {
+    if (!this.planPreview) {
+      this.planPreview = new PlanPreview({ vscode: this.vscode, extensionUri: this.extensionUri, ...this.previewDirs,
+        onMessage: (m) => { if (PLAN_TAB_SAYS.includes(m.type)) this.onMessage(m); } });
+    }
+    return this.planPreview;
+  }
+
+  /*
+   * The plan's row on the chat page was pressed (`itemId`, the plan call's item, or the plan request's when its call has
+   * no row): its tab opens again, or comes to the front, as the Claude Code panel's new look opens it from the row. While
+   * a plan request of this conversation is open, the tab shows that request's plan with its comments, as the panel shows
+   * the open request's plan for a row naming the same plan file; a row naming another file opens that file. With no
+   * request open, the tab shows the row's own plan without comments; a row whose plan has no words opens its file.
+   */
+  showPlan(itemId) {
+    if (this.disposed || !this.canPreview()) return;
+    const items = this.state.items;
+    const it = itemId ? items.find((x) => x.id === itemId) : null;
+    if (!it || (it.kind !== 'tool' && it.kind !== 'permission')) return;
+    const req = it.kind === 'permission' ? it : items.find((x) => x.kind === 'permission' && x.toolItem === it.id) || null;
+    const own = planInput(it.kind === 'tool' ? it.input : '');
+    const plan = req && req.request && typeof req.request.plan === 'string' && req.request.plan.trim() ? req.request.plan : own.plan;
+    const file = (req && req.request && typeof req.request.path === 'string' && req.request.path) || own.file;
+    const open = [...items].reverse().find((x) => x.kind === 'permission' && !x.decision && x.request && typeof x.request.plan === 'string' && x.request.plan.trim());
+    if (open && (open === req || !file || !open.request.path || open.request.path === file)) {
+      this.planTab().show(open.requestId, open.request.plan, this.planNotes.get(open.requestId) || [], { focus: true });
+      return;
+    }
+    if (!open && plan.trim()) { this.planTab().view(plan); return; }
+    if (file) this.openFile(fileRef(file), 0, 0).catch((err) => this.showError(err));
+  }
+
+  /* The comments the chat page kept for open request `msg.requestId` from before the window was loaded again, while
+     the request is open and has none here: taken as the page gives them, each as addPlanNote takes one. */
+  restorePlanNotes(msg) {
+    const requestId = String(msg.requestId || '');
+    if (!this.openPlanRequest(requestId) || this.planNotes.has(requestId) || !Array.isArray(msg.notes)) return;
+    const list = [];
+    for (const n of msg.notes.slice(0, MAX_PLAN_NOTES)) {
+      if (!n || typeof n !== 'object') continue;
+      const start = Number(n.start), end = Number(n.end);
+      const selectedText = typeof n.selectedText === 'string' ? n.selectedText.trim().slice(0, MAX_NOTE_WORDS) : '';
+      const comment = typeof n.comment === 'string' ? n.comment.trim().slice(0, MAX_NOTE_WORDS) : '';
+      if (!selectedText || !comment || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) continue;
+      list.push({ id: `n${++this.planNoteSeq}`, selectedText, comment, start, end });
+    }
+    if (!list.length) return;
+    this.planNotes.set(requestId, list);
+    this.postPlanNotes(requestId);
   }
 
   /* Request `requestId` was answered: its comments go, and its plan's tab closes on an allow, or takes no more comments. */
@@ -1686,11 +1764,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'sound', shown: !!this.sound, on });
   }
 
-  /* Finds the user message `itemId` and its 0-based position among the user's messages, or returns null. */
+  /* Finds the user message `itemId` and its 0-based position among the user's messages, or returns null. A hidden row
+     (a message that did not go, view-model ui.unsent) is not one of them. */
   userItem(itemId) {
     let ordinal = -1;
     for (const it of this.state.items) {
-      if (it.kind !== 'user') continue;
+      if (it.kind !== 'user' || it.hidden === true) continue;
       ordinal += 1;
       if (it.id === itemId) return { item: it, ordinal };
     }
@@ -1806,6 +1885,19 @@ ${hl}<script src="${media('kit.js')}"></script>
     await commands.executeCommand('vscode.open', Uri.file(file), options);
   }
 
+  /* A subagent's transcript, which the agent map's Open transcript opens beside the chat. The engine names the file
+     when the subagent starts, a moment before its program writes it. It is no file the user picked, so it does not go
+     with the next message as the editor's file (src/host/selection.js aside). */
+  async openTranscript(file) {
+    if (!file || !path.isAbsolute(file)) return;
+    let there = false;
+    try { there = fs.statSync(file).isFile(); } catch (_) { there = false; }
+    if (!there) { this.post({ type: 'note', text: "This subagent's transcript is not written yet. Try again in a moment." }); return; }
+    const { Uri, ViewColumn, commands } = this.vscode;
+    if (this.selection && typeof this.selection.aside === 'function') this.selection.aside(Uri.file(file).fsPath);
+    await commands.executeCommand('vscode.open', Uri.file(file), { preview: true, ...(ViewColumn ? { viewColumn: ViewColumn.Beside } : {}) });
+  }
+
   postPlanBar() {
     let summary = null;
     try { summary = this.planBar ? this.planBar.summary() || null : null; } catch (_) { summary = null; }
@@ -1890,9 +1982,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.loadingModels) return this.loadingModels;
     this.loadingModels = Promise.resolve()
       .then(() => this.listModels())
-      .then((list) => {
+      .then(async (list) => {
         this.models = Array.isArray(list) ? list : [];
-        this.modelsError = '';
+        /* The agents' lists come together, one that could not list giving none: its engine says why (modelsError). */
+        let failed = '';
+        try { failed = this.modelsErrorOf ? String((await this.modelsErrorOf()) || '') : ''; } catch (_) { failed = ''; }
+        this.modelsError = failed;
       }, (err) => {
         this.models = null;
         this.modelsError = (err && err.message) || String(err);
@@ -2038,6 +2133,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (!text.trim() && !attached) break;
         if (this.state.status !== 'idle') {
           this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
+        } else {
+          /* In the conversation at once (view-model ui.sending), until the agent gives it back. */
+          this.dispatch({ type: 'ui.sending', text });
         }
         /* A send the agent refuses comes back as a turn that ended in error (as a Codex sub-agent's does), which is shown. */
         Promise.resolve().then(() => (this.beforeSend ? this.beforeSend() : undefined)).catch(() => {})
@@ -2045,7 +2143,7 @@ ${hl}<script src="${media('kit.js')}"></script>
           .then((r) => {
             /* Refused for want of a folder: the page's dialog, with the words back in the box (src/host/send-blocked.js). */
             const blocked = sendBlocked.refusedOf(r);
-            if (blocked) { this.post({ type: 'sendBlocked', ...blocked }); this.post({ type: 'draft', text }); return; }
+            if (blocked) { this.dispatch({ type: 'ui.unsent', text }); this.post({ type: 'sendBlocked', ...blocked }); this.post({ type: 'draft', text }); return; }
             if (r && r.type === 'turnEnd' && r.error && r.error.message) this.showError(new Error(String(r.error.message)));
           })
           .catch((err) => this.showError(err));
@@ -2167,6 +2265,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'openFile': {
         const line = Math.floor(Number(msg.line)) || 0;
         const col = Math.floor(Number(msg.col)) || 0;
+        if (msg.transcript === true) { this.openTranscript(String(msg.path || '')).catch((err) => this.showError(err)); break; }
         this.openFile(fileRef(msg.path), line, col).catch((err) => this.showError(err));
         break;
       }
@@ -2277,11 +2376,15 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'setModel': {
         const model = (this.models || []).find((m) => m.id === msg.id);
         if (!model) break;
+        this.settingModel = (this.settingModel || 0) + 1;
         Promise.resolve().then(() => this.conversation.setModel(model)).then(
-          () => this.dispatch({ type: 'ui.model', model }),
+          () => { this.settingModel--; this.dispatch({ type: 'ui.model', model }); },
           (err) => {
+            this.settingModel--;
             this.showError(err);
             this.postModels();
+            /* The program went on with another model than the one asked for (followModel). */
+            this.followModel();
           });
         break;
       }
@@ -2332,6 +2435,13 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'planNoteRemove':
         this.removePlanNote(String(msg.requestId || ''), String(msg.id || ''));
+        break;
+      /* The plan's row pressed: its tab again (showPlan). */
+      case 'showPlan':
+        this.showPlan(String(msg.item || ''));
+        break;
+      case 'planNotesKept':
+        this.restorePlanNotes(msg);
         break;
       case 'openLink': {
         const href = String(msg.href || '');

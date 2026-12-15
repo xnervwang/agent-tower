@@ -104,10 +104,21 @@ module.exports = { globRe, ignoreRules, ignored, stage, listedIn, failedChecks }
 if (require.main === module) {
   const [root, ...paths] = process.argv.slice(2).map((a, i) => (i ? a : path.resolve(a)));
   if (!root || !paths.length) { console.error('usage: node pack-vsix.js <repository> <path>...'); process.exit(2); }
-  /* stdout is read, not shown, so that a failed build lists only the checks that failed. */
-  const check = cp.spawnSync(process.execPath, [path.join(root, 'test', 'check.js')], { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 256 << 20 });
+  /* stdout is read, not shown, so that a failed build lists only the checks that failed. With PACK_CHECK_OUTPUT naming
+     a file, it goes to that file as the checks print it, so a run cut short still leaves what it printed; the checks
+     themselves do not see the variable. */
+  const kept = process.env.PACK_CHECK_OUTPUT || '';
+  const env = { ...process.env };
+  delete env.PACK_CHECK_OUTPUT;
+  const fd = kept ? fs.openSync(kept, 'w') : null;
+  let check;
+  try {
+    check = cp.spawnSync(process.execPath, [path.join(root, 'test', 'check.js')], { stdio: ['ignore', fd === null ? 'pipe' : fd, 'inherit'], env, encoding: 'utf8', maxBuffer: 256 << 20 });
+  } finally {
+    if (fd !== null) fs.closeSync(fd);
+  }
   if (check.status !== 0) {
-    const failed = failedChecks(check.stdout);
+    const failed = failedChecks(fd === null ? check.stdout : fs.readFileSync(kept, 'utf8'));
     console.error(failed.length ? 'pack.sh: test/check.js failed:\n' + failed.join('\n') : 'pack.sh: test/check.js failed; run it to see why');
     process.exit(1);
   }

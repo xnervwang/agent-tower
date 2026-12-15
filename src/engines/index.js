@@ -98,10 +98,18 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
   /* The last listing failure logged for each engine and kind of list: the same failure again, such as a program that is
      not installed, is not logged on every refresh. */
   const failedLast = new Map();
+  /* Why each engine's last listing of its models failed, by engine id (modelErrors()): an engine that lists none
+     is not one that failed. */
+  const modelFailures = new Map();
+  const noteModels = (eid, err) => {
+    if (err === undefined) modelFailures.delete(eid);
+    else modelFailures.set(eid, String((err && err.message) || err || 'the list could not be read').slice(0, 2000));
+  };
   async function gather(name, what, ...args) {
     const lists = await Promise.all([...loaded].map(([eid, e]) => Promise.resolve().then(() => e[name](...args)).then(
-      (l) => { failedLast.delete(`${eid}\0${name}`); return [eid, Array.isArray(l) ? l : []]; },
+      (l) => { failedLast.delete(`${eid}\0${name}`); if (name === 'listModels') noteModels(eid); return [eid, Array.isArray(l) ? l : []]; },
       (err) => {
+        if (name === 'listModels') noteModels(eid, err);
         const line = `listing ${labelOf(eid)} ${what} failed: ${(err && err.message) || err}`;
         if (failedLast.get(`${eid}\0${name}`) !== line) log(line);
         failedLast.set(`${eid}\0${name}`, line);
@@ -222,7 +230,10 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     sessionStore: () => ocCall('sessionStore', null),
     /* OpenCode's models listed anew (after a sign-in, say), with the other engines' as they are. */
     refreshModels: async () => (await Promise.all([...loaded].map(([eid, e]) => Promise.resolve().then(() => (eid === 'opencode' && typeof e.refreshModels === 'function' ? e.refreshModels() : e.listModels()))
-      .then((l) => (Array.isArray(l) ? l : []), (err) => { log(`listing ${labelOf(eid)} models failed: ${(err && err.message) || err}`); return []; })))).flat(),
+      .then((l) => { noteModels(eid); return Array.isArray(l) ? l : []; },
+        (err) => { noteModels(eid, err); log(`listing ${labelOf(eid)} models failed: ${(err && err.message) || err}`); return []; })))).flat(),
+    /* Why the engines whose last listing of models failed could not list them: { [engine id]: words }. */
+    modelErrors: () => Object.freeze(Object.fromEntries(modelFailures)),
     /* The engine id of a conversation the router has seen, or '' */
     engineOf: (id) => owner.get(id) || '',
     /* Promise of the engine id a conversation belongs to, asking the engines' owns() as session() does */

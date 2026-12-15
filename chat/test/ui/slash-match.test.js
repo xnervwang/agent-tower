@@ -58,21 +58,21 @@ const PAGE = [{ name: 'focus', description: 'Show only your messages and the las
 test('a Claude Code page matches and orders "/" as the command menu of Claude Code\'s panel does', () => {
   const how = { agentName: 'Claude Code' };
   const list = (q) => rows(C.slashItems(CLAUDE, PAGE, q, how));
-  assert.deepEqual(list(''), ['page:focus', 'page:model', 'agent:compact', 'agent:fork', 'agent:init', 'agent:review', 'agent:review-pr', 'agent:security-review'],
-    'with no words the page\'s first, then the agent\'s by name');
+  assert.deepEqual(list(''), ['page:model', 'page:focus', 'agent:compact', 'agent:fork', 'agent:init', 'agent:review', 'agent:review-pr', 'agent:security-review'],
+    'with no words the panel\'s sections in their order, Switch model under Model and Focus view under Settings, then the slash commands by name');
   assert.deepEqual(list('review'), ['agent:review', 'agent:review-pr', 'agent:security-review'], 'the name typed in full first, then its family, then the rest');
   assert.deepEqual(list('rev'), ['agent:review', 'agent:review-pr', 'agent:security-review'], 'names starting with the words before one holding them');
-  assert.deepEqual(list('fo'), ['agent:fork', 'page:focus'], 'the agent\'s group first, its best command being the better match');
+  assert.deepEqual(list('fo'), ['page:focus', 'agent:fork'], 'the sections in the order of their best command: Focus view, then /fork');
   assert.deepEqual(list('comapct'), ['agent:compact'], 'a letter out of place is still found');
   assert.deepEqual(list('sec'), ['agent:security-review']);
   /* The search comes near /diff by its id, slash-command-diff; with /compact a good match first, it is left out. */
   const two = [{ name: 'compact', description: 'Compact the conversation' }, { name: 'diff', description: 'Show the diff' }];
   assert.ok(M.grade('c', 'slash-command-diff') > 0);
   assert.deepEqual(C.filterCommands(two, 'c', undefined, how).map((c) => c.name), ['compact']);
-  /* A switch of the page's Model section, by its label, after the page's other commands. */
+  /* A switch of the page's, by its label, in the Model section. */
   const page = [...PAGE, { name: 'thinking', label: 'Thinking', toggle: true, section: 'Model', description: 'Think before replying' }];
   assert.deepEqual(rows(C.slashItems(CLAUDE, page, 'thin', how)), ['page:thinking']);
-  assert.deepEqual(rows(C.slashItems([], page, '', how)), ['page:focus', 'page:model', 'page:thinking']);
+  assert.deepEqual(rows(C.slashItems([], page, '', how)), ['page:model', 'page:thinking', 'page:focus']);
 });
 
 test('an OpenCode page matches "/" as Claude Code\'s panel does', () => {
@@ -88,6 +88,6 @@ test('an OpenCode page matches "/" as Claude Code\'s panel does', () => {
 test('both pages load the matcher, and a conversation\'s page tells it the agent', () => {
   const panel = read('src', 'ui', 'chat-panel.js');
   assert.ok(panel.indexOf("media('slash-match.js')") > 0 && panel.indexOf("media('slash-match.js')") < panel.indexOf("media('composer.js')"), 'before composer.js');
-  assert.match(read('src', 'host', 'chat-sidebar.js'), /\['kit\.js', 'codex-composer\.js', 'codex-chrome\.js', 'slash-match\.js', 'codex-home\.js'\]/);
+  assert.match(read('src', 'host', 'chat-sidebar.js'), /\['kit\.js', 'codex-composer\.js', 'codex-chrome\.js', 'slash-match\.js', 'codex-home\.js'[,\]]/);
   assert.match(read('media', 'chat.js'), /C\.slashItems\(commands, pageCommands\(\), query, \{ agentName: AGENT, titleOf: CH \? CH\.slashTitle : null \}\)/);
 });

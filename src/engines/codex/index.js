@@ -41,6 +41,7 @@ const { createMissingCwd, gone: folderGone } = require('./missing-cwd');
 const { realPath } = require('../../folders');
 const noFolder = require('./no-folder');
 const FEATURES = require('./features');
+const { usageLimitText } = require('./usage-limit');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
@@ -547,6 +548,10 @@ function createEngine(ctx = {}) {
       },
       /* Before the user's stop reaches Codex: the parts' aborting(conv), awaited. */
       beforeAbort: () => Promise.all(each('aborting', conv)),
+      /* After that stop interrupted sub-agent `child`: the parts' subagentStopped(conv, child), awaited. */
+      afterSubagentStop: (child) => Promise.all(each('subagentStopped', conv, child)),
+      /* The line of a turn stopped at the usage limit, worded for the account of the conversation's channel. */
+      usageLimitText: () => usageLimitText(typeof engine._usageLimitHint === 'function' ? engine._usageLimitHint(conv._channel) : null),
       /* What a message sent while a turn runs does: ctx.codexSettings().followUpQueueMode, 'queue' (Codex's default)
          or 'steer'. */
       followUp: () => { try { return String((typeof ctx.codexSettings === 'function' && (ctx.codexSettings() || {}).followUpQueueMode) || ''); } catch (_) { return ''; } },
@@ -664,10 +669,14 @@ function createEngine(ctx = {}) {
   }
 
   /* What other than this window's own app-servers, on any channel, holds `id` (holders.js holderOfThread): null when
-     nothing does, or when this system cannot tell before trying and no window's host record says. */
+     nothing does, or when this system cannot tell before trying and no window's host record says. The host records are
+     not judged by their age while this window has just woken with the machine, as the elsewhere part tells (waking()),
+     and the time is ctx.now() when given, as the parts take it. */
   function holderInfo(id, s) {
+    const records = features.find((f) => f && typeof f.waking === 'function');
     return holderOfThread(id, { codexHome: codexHomeOf(s), proc: ctx.proc || '/proc', exclude: ownServers().map((o) => o.pid).concat(s ? [s.pid] : []),
-      hostPid, hosts: ctx.storageDir ? path.join(ctx.storageDir, HOSTS_DIR) : '', home: ctx.home || os.homedir(), alive: ctx.alive || pidAlive });
+      hostPid, hosts: ctx.storageDir ? path.join(ctx.storageDir, HOSTS_DIR) : '', home: ctx.home || os.homedir(), alive: ctx.alive || pidAlive,
+      now: typeof ctx.now === 'function' ? ctx.now() : Date.now(), waking: !!records && records.waking() });
   }
   /* The unsent entry of `id` (unsent-ids.js), or null when it has none or Codex has kept the conversation since: an
      entry stays until the conversation is opened again here, and the windows share them, so one whose first message

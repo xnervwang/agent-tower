@@ -83,7 +83,7 @@ test('the page draws the row with it: the head, the label and the problems in th
   assert.match(PAGE, /const problems = O\.diagnosticsView\(item\);/);
   assert.match(PAGE, /const named = own \|\| \(problems && problems\.head\) \|\| O\.callHead\(item\)/);
   assert.match(PAGE, /const label = problems && problems\.label \? problems\.label :/);
-  assert.match(PAGE, /if \(problems && problems\.rows\.length\) showProblems\(entry, problems\);\s+else showOutput\(entry, result\);/);
+  assert.match(PAGE, /if \(problems && problems\.rows\.length\) showProblems\(entry, problems\);\s+else if \(feedback\) showPlanFeedback\(entry, feedback\);\s+else showOutput\(entry, result\);/);
   assert.match(PAGE, /function showProblems\(entry, problems\) \{/);
   for (const sev of ['error', 'warning', 'information', 'hint']) assert.match(CSS, new RegExp(`\\.tool-out \\.sev-${sev} \\{`), sev);
 });

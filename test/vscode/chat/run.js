@@ -2556,7 +2556,7 @@ async function main() {
             check(!!order && order.barBottom <= order.menuTop && order.boxTop - order.menuBottom >= 0 && order.boxTop - order.menuBottom <= 12,
               'the / list sits right above the input box, and the plan bar above the list', order);
             await shot('09-slash-menu', { features: ['slash command list'],
-              expect: 'Right above the message box, which holds "/", a list of commands such as /init, /review, /compact, each with a short description; the first is highlighted. The plan bar is above the list, not between the list and the box.',
+              expect: 'Right above the message box, which holds "/", a list of commands such as /init, /review, /compact, each with a short description; no row is highlighted before words are typed after the slash, as in the Claude Code panel. The plan bar is above the list, not between the list and the box.',
               part: '#workbench\\.parts\\.editor' });
             await chat.type('#input', 'comp');
             const narrowed = await until(async () => { const l = await menuItems(); return l[0] === '/compact' ? l : null; }, 5000);

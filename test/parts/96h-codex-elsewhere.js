@@ -118,6 +118,14 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const w = H.holderOfThread(W, { proc: procOff, hostPid: 10, hosts, alive: (pid) => pid === 703 });
     eq([w && w.kind, w && w.leaving], ['agentTowerGone', true],
       'with no lock list, a record its window has not written again for longer than it rewrites one is of a window that has gone, though some process has its id');
+    /* The machine slept ten minutes, and the window that wrote this record has not had its turn to write it since. */
+    const V = '01a2abcd-0000-7000-8000-0000000000e6';
+    H.writeHostRecord(hosts, { pid: 704, open: [V] }, { now: Date.now() - 10 * 60 * 1000 });
+    const v = (waking, alive) => (H.holderOfThread(V, { proc: procOff, hostPid: 10, hosts, alive, waking }) || {}).kind;
+    eq([v(true, (pid) => pid === 704), v(true, () => false), v(false, (pid) => pid === 704),
+      H.recordRuns(H.readHostRecord(hosts, 704), () => true, Date.now(), { waking: true })],
+    ['agentTower', 'agentTowerGone', 'agentTowerGone', true],
+    'with no lock list, a window that has just woken does not take another for gone by the age of its record, only when no process has its extension host\'s id');
   } catch (e) { bad(`holderOfThread without a lock list: ${(e && e.stack) || e}`); }
 
   /* ── the engine ── */
@@ -302,6 +310,100 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       eq([rec1 && rec1.open.includes(c.id), rec2 && rec2.open.includes(c.id), rec2 && Number.isFinite(rec2.closed[c.id]), rec3 && rec3.stopping],
         [true, false, true, true],
         'this window\'s record has each conversation it opens, the ones it let go with when, and says it is stopping once the engine is disposed');
+    }
+    /* The whole machine slept, as a laptop with its lid shut: no window wrote its record meanwhile. Each engine reads a
+       clock of the check's (ctx.now) that the check moves on, and that reaches the real time as the machine wakes, so a
+       record's age is the same by either clock. Each case has a storage folder of its own. */
+    {
+      const SLEEP = 10 * 60 * 1000;
+      const folderOf = (st) => H.recordFolder(path.join(st, 'hosts'));
+      const put = (st, rec, at) => {
+        fs.mkdirSync(folderOf(st), { recursive: true });
+        fs.writeFileSync(path.join(folderOf(st), `${rec.pid}.json`), JSON.stringify({ open: [], closed: {}, stopping: false, servers: [], ...rec, at }));
+      };
+      const recordOf = (st, pid) => { try { return JSON.parse(fs.readFileSync(path.join(folderOf(st), `${pid}.json`), 'utf8')); } catch (_) { return null; } };
+      const refusal = (x) => x && x.message;
+      const W1 = '01a2eeee-0000-7000-8000-0000000000d1', W2 = '01a2eeee-0000-7000-8000-0000000000d2', W3 = '01a2eeee-0000-7000-8000-0000000000d3';
+      const W4 = '01a2eeee-0000-7000-8000-0000000000d4', W5 = '01a2eeee-0000-7000-8000-0000000000d5', W6 = '01a2eeee-0000-7000-8000-0000000000d6';
+      /* Ten minutes, with no lock list: FP(5100) is another window that slept as well and wrote its record 20 seconds
+         before; FP(5200) one that has written its record again since waking. A window's record names its app-server,
+         FP(5101) and the like. */
+      {
+        const st = tmp('eh-store-slept');
+        let t = Date.now() - SLEEP;
+        put(st, { pid: FP(10) }, t);
+        put(st, { pid: FP(5100), open: [W1, W2, L], servers: [FP(5101)] }, t - 20000);
+        const e = use(make({}, { proc: procOff, storageDir: st, now: () => t, leavingWaitMs: 300, alive: (pid) => [FP(5100), FP(5101), FP(5200), FP(5201)].includes(pid) }));
+        t += SLEEP;
+        const where = await e.runningElsewhere(W1);
+        const opened = await e.session(W1, {}).then((c) => { if (c && c.dispose) c.dispose(); return 'opened'; }, (x) => x && [x.code, x.message]);
+        const del = await e.deleteSession(W2).then(() => 'deleted', refusal);
+        const row = (await e.listSessions()).find((r) => r.id === L);
+        eq([where, opened, count('thread/resume', W1), del, count('thread/delete', W2), row && row.elsewhere && row.elsewhere.map((p) => p.label), (recordOf(st, FP(10)) || {}).at],
+          ['Agent Tower in another window', ['elsewhere', 'This conversation is open in Agent Tower in another window'], 0,
+            'Not deleted: it is open in Agent Tower in another window. Close it there first.', 0, ['Agent Tower in another VS Code window'], t],
+          'after the machine slept, the window reading first writes its own record again and takes another window, whose record is as old as the sleep, for one that runs: its conversations are not opened, deleted or listed as free here');
+        /* A beat later each window that runs has written its record again. */
+        put(st, { pid: FP(5200), open: [W3], servers: [FP(5201)] }, t + 30000);
+        t += H.RECORD_BEAT_MS + 1000;
+        eq([await e.runningElsewhere(W1), await e.runningElsewhere(W3), await e.deleteSession(W2).then(() => 'deleted', refusal)],
+          ['', 'Agent Tower in another window', 'Not deleted: it is still held by Agent Tower in a window that has reloaded or closed, which lets go within about a minute. Try again then.'],
+          'a beat after waking, a window whose record is still as old as the sleep has gone, though a process has its id, and one that has written its record since runs');
+      }
+      /* This window ran all along, its last beat a beat ago, and another window has not written its record for longer
+         than RECORD_STALE_MS. */
+      {
+        const st = tmp('eh-store-awake');
+        let t = Date.now() - H.RECORD_BEAT_MS - 1000;
+        put(st, { pid: FP(5300), open: [W4], servers: [FP(5301)] }, t - 60000);
+        const e = use(make({}, { proc: procOff, storageDir: st, now: () => t, alive: (pid) => pid === FP(5300) || pid === FP(5301) }));
+        t += H.RECORD_BEAT_MS + 1000;
+        eq([await e.runningElsewhere(W4), await e.deleteSession(W4).then(() => 'deleted', refusal)],
+          ['', 'Not deleted: it is still held by Agent Tower in a window that has reloaded or closed, which lets go within about a minute. Try again then.'],
+          'a window that did not sleep takes another whose record has not been written for longer than that for gone, though a process has its id');
+      }
+      /* A sleep of a minute and a half: this window beat 10 seconds before it, the other window 50 seconds before, so on
+         waking the other's record is 140 seconds old and this window's beat 100 seconds late. */
+      {
+        const st = tmp('eh-store-short');
+        let t = Date.now() - 100000;
+        put(st, { pid: FP(5400), open: [W5], servers: [FP(5401)] }, t - 40000);
+        const e = use(make({}, { proc: procOff, storageDir: st, now: () => t, alive: (pid) => pid === FP(5400) || pid === FP(5401) }));
+        t += 100000;
+        eq(await e.runningElsewhere(W5), 'Agent Tower in another window',
+          'a sleep too short for this window\'s own beat to be RECORD_STALE_MS late, which left another window\'s record older than that, is noticed too');
+      }
+      /* With a lock list the holder is told from /proc, whatever the age of its window's record: waking changes nothing. */
+      {
+        const st = tmp('eh-store-linux');
+        let t = Date.now() - SLEEP;
+        put(st, { pid: FP(4700), open: [H1], servers: [FP(4701)] }, t - 20000);
+        locks(lockLine(1, FP(4701), H1), lockLine(2, FP(4501), R1));
+        const e = use(make({}, { storageDir: st, now: () => t }));
+        t += SLEEP;
+        const woke = [await e.runningElsewhere(H1), await e.runningElsewhere(R1)];
+        t += H.RECORD_BEAT_MS + 1000;
+        eq([woke, [await e.runningElsewhere(H1), await e.runningElsewhere(R1)]], [['Agent Tower in another window', ''], ['Agent Tower in another window', '']],
+          'with a lock list, the window keeping a conversation open and the app-server of a gone window are told as before, on waking and a beat later');
+        locks();
+      }
+      /* The record of a window gone before this one started, kept while its app-server ran, is looked at after the machine
+         slept: by its extension host's id alone until a beat has passed, then by its age. */
+      {
+        const st = tmp('eh-store-kept');
+        const said = [];
+        let t = Date.now() - SLEEP;
+        put(st, { pid: FP(5500), open: [W6], servers: [FP(5501)] }, t - H.RECORD_STALE_MS - 1000);
+        use(make({}, { proc: procOff, storageDir: st, now: () => t, goneRecordMs: 30, recordBeatMs: 30, log: (l) => said.push(l),
+          alive: (pid) => pid === FP(5500) || pid === FP(5501) }));
+        t += SLEEP;
+        const deferred = await until(() => said.some((l) => /has just woken: the records of windows gone before it started are looked at again/.test(l)));
+        const keptThen = !!recordOf(st, FP(5500));
+        t += 31;
+        const dropped = await until(() => !recordOf(st, FP(5500)));
+        eq([deferred, keptThen, dropped], [true, true, true],
+          'a record kept at start is not dropped by its age while this window has just woken, and is once a beat has passed');
+      }
     }
     /* What Delete... removes. */
     {

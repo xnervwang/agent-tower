@@ -33,7 +33,8 @@
  *                  as a screen reader gets Codex's (the Power item and its live line), the slider dragged, pulled
  *                  towards Persistent and turned by the wheel (pickerDrag), the speeds at the head's left
  *                  (speedControl), the experimental models in a section of the list, and the pill while the models
- *                  load or could not be listed (modelPillState)
+ *                  load or, after Codex's own asks again (modelRetries), could not be listed (modelPillState), with
+ *                  the bolt of the speed in use before the model's name
  *   the info box   Thread first, before the title
  *   slash menu     Compact says how full the context is, Branch chat and MCP open their own lists
  *
@@ -955,14 +956,40 @@
   };
   /*
    * The model button while Codex has not listed its models, as Codex's composer has it: while they load the button is
-   * off, busy and named MODEL_STATE_WORDS.loading, a shimmering bar in place of its words, its hover the same words;
-   * once they could not be listed it is "Retry loading models", its hover "Could not load models", and a click asks
-   * for them again. modelPillState(btn, state, { icon }) draws `state` ('loading', 'failed' or 'ready', which takes
-   * back what the other two put on it) and returns whether the button is its own (not 'ready'); `icon` is an element
-   * kept before the words, the icon a narrow page shows alone, and `words` a class the bar and the words take too, as
-   * the page's own words have it.
+   * off, busy and named MODEL_STATE_WORDS.loading, a shimmering bar alone in place of its icon and words, its hover the
+   * same words; once they could not be listed it is "Retry loading models", its hover "Could not load models", and a
+   * click asks for them again. modelPillState(btn, state, { icon }) draws `state` ('loading', 'failed' or 'ready', which
+   * takes back what the other two put on it) and returns whether the button is its own (not 'ready'); `icon` is an
+   * element kept before the words of Retry, the icon a page that shows the button as its icon alone shows (RETRY_MARK
+   * on the home page), and `words` a class the bar and the words take too, as the page's own words have it.
    */
   const MODEL_STATE_WORDS = Object.freeze({ loading: 'Loading model…', unavailable: 'Could not load models', retry: 'Retry loading models' });
+  /* Codex's arrows going round, the icon of Retry loading models where the button shows its icon alone. */
+  const RETRY_MARK = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M17.53125 10.26563c0.35938 0.04687 0.625 0.39062 0.57813 0.75-0.5 4.03125-3.95313 7.14062-8.125 7.14062-2.32813 0-4.46875-0.96875-5.98438-2.53125v1.875c0 0.35938-0.29687 0.65625-0.67187 0.65625-0.35938 0-0.65625-0.29687-0.65625-0.65625v-3.25c0-0.64062 0.51562-1.17187 1.15625-1.17187h3.25c0.375 0 0.67187 0.29687 0.67187 0.67187 0 0.35938-0.29687 0.65625-0.67187 0.65625h-2.39063c1.28125 1.48438 3.20313 2.42188 5.29688 2.42188 3.5 0 6.375-2.60938 6.79687-5.98438 0.04688-0.35937 0.375-0.625 0.75-0.57812z" fill="currentColor"/><path d="M16.67188 1.82813c0.35937 0 0.65625 0.3125 0.65625 0.67187v3.25c0 0.64063-0.51563 1.17188-1.15625 1.17188h-3.25c-0.375 0-0.67188-0.29688-0.67188-0.67188 0-0.375 0.29688-0.67187 0.67188-0.67187h2.375c-1.26563-1.46875-3.1875-2.40625-5.28125-2.40625-3.5 0-6.375 2.60937-6.79688 5.96875-0.04687 0.375-0.375 0.625-0.75 0.57812-0.35937-0.04687-0.60937-0.375-0.57812-0.73437 0.51562-4.03125 3.95312-7.14063 8.125-7.14063 2.32812 0 4.48437 0.96875 5.98437 2.53125v-1.875c0-0.375 0.29688-0.67187 0.67188-0.67187z" fill="currentColor"/></svg>';
+  /*
+   * The asks Codex's composer makes before it says the models could not be listed: its query asks again 1s, 2s and
+   * then 4s after each failure (MODEL_RETRY_MS), the button loading meanwhile, and only the fourth failure in a row
+   * is one; Retry asks the four again. modelRetries({ ask, win }) -> { failed(), listed(), again() }: failed() is
+   * called for each answer without the models and returns the state to draw, 'loading' while an ask is to come (made
+   * by `ask` once its wait is over; an answer heard while one waits counts for nothing) and 'failed' after the last;
+   * listed() for an answer with them; again() for Retry, which asks at once.
+   */
+  const MODEL_RETRY_MS = Object.freeze([1000, 2000, 4000]);
+  function modelRetries({ ask = () => {}, win } = {}) {
+    let failures = 0;
+    let timer = null;
+    const stop = () => { if (timer !== null) { win.clearTimeout(timer); timer = null; } };
+    return {
+      failed() {
+        if (timer !== null) return 'loading';
+        if (failures >= MODEL_RETRY_MS.length) return 'failed';
+        timer = win.setTimeout(() => { timer = null; ask(); }, MODEL_RETRY_MS[failures++]);
+        return 'loading';
+      },
+      listed() { stop(); failures = 0; },
+      again() { stop(); failures = 0; ask(); },
+    };
+  }
   function modelPillState(btn, state, { icon = null, words = '' } = {}) {
     if (!btn) return false;
     const doc = btn.ownerDocument;
@@ -977,13 +1004,14 @@
       return false;
     }
     btn.dataset.cxModelState = state;
-    const kids = icon ? [icon] : [];
+    const kids = [];
     if (state === 'loading') {
       btn.setAttribute('aria-busy', 'true');
       btn.setAttribute('aria-disabled', 'true');
       btn.setAttribute('aria-label', MODEL_STATE_WORDS.loading);
       kids.push(tagged(doc, 'span', `cx-model-shimmer${words ? ` ${words}` : ''}`));
     } else {
+      if (icon) kids.push(icon);
       btn.removeAttribute('aria-busy');
       btn.removeAttribute('aria-disabled');
       btn.removeAttribute('aria-label');
@@ -1003,6 +1031,12 @@
   const SPEED_WORDS = Object.freeze({ off: 'Enable fast mode', on: 'Enable standard mode', more: 'More usage', times: '1.5x speed', speed: 'Speed', standard: 'Standard', standardLine: 'Default speed' });
   const BOLT_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8.3375 1.7125c0.7-0.7 1.9125-0.0375 1.675 0.95l-0.6875 2.8375h3.275c0.975 0 1.5 1.1375 0.875 1.8875l-5.75 6.825c-0.6875 0.8125-1.9875 0.15-1.7375-0.875l0.6875-2.8375h-3.2625c-0.9875 0-1.5125-1.1375-0.8875-1.8875l5.75-6.825 0.0625-0.075zM3.325 9.2875c-0.05 0.0625 0 0.1625 0.0875 0.1625h3.6125c0.5 0 0.8625 0.475 0.75 0.9625l-0.7125 2.9625 5.6125-6.6625c0.05-0.0625 0-0.1625-0.075-0.1625h-3.625c-0.5 0-0.8625-0.475-0.75-0.9625l0.7125-2.9625-5.6125 6.6625z" fill="currentColor"/></svg>';
   const BOLT_FILLED = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8.3375 1.7125c0.7-0.6875 1.9125-0.0375 1.675 0.95l-0.6875 2.8375h3.2625c0.9875 0 1.5125 1.1375 0.8875 1.8875l-5.75 6.825c-0.6875 0.8125-1.9875 0.15-1.7375-0.875l0.6875-2.8375h-3.275c-0.975 0-1.5-1.1375-0.875-1.8875l5.75-6.825 0.0625-0.075z" fill="currentColor"/></svg>';
+  /* Codex's double bolt, the face of the speed control while Ultrafast is the speed in use. */
+  const ULTRA_MARK = '<svg width="16" height="16" viewBox="-1 -1 22 22" aria-hidden="true"><path d="M12.496 1.55042C13.3266 0.810781 14.6664 1.57948 14.3945 2.70277L13.3867 6.86097H18.0634C19.0535 6.86124 19.5922 8.01841 18.955 8.77601L11.248 17.9284C11.0114 18.2091 10.5914 18.2449 10.3105 18.0084C10.0297 17.7718 9.99389 17.3518 10.2304 17.0709L17.7089 8.19105H15.206C15.199 8.46403 15.1069 8.74127 14.9043 8.98206L7.24312 18.0797C6.45061 19.0208 4.92981 18.25 5.21968 17.0543L6.1689 13.1383H1.7607C0.663874 13.1383 0.0668853 11.8562 0.773392 11.0172L8.43453 1.91956C9.22701 0.978906 10.7474 1.74955 10.458 2.94495L9.50874 6.86097H12.0175L12.956 2.98987L12.7773 3.17933C12.5246 3.44588 12.1034 3.45737 11.8369 3.20472C11.5706 2.95204 11.5599 2.53172 11.8125 2.26527L12.4169 1.62659L12.496 1.55042Z" fill="currentColor"/></svg>';
+  /* Codex's bolt before the model's name on the model button while Fast is the speed in use (its double bolt,
+     ULTRA_MARK, for Ultrafast): tierMark(kind) -> the mark, '' for standard speed and for a speed of another kind. */
+  const FAST_PILL_MARK = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.9125 21.4125C11.5292 21.8625 11.0292 22.0958 10.4125 22.1125C9.79586 22.1291 9.29586 21.9208 8.91252 21.4875C8.53752 21.0541 8.45836 20.4541 8.67503 19.6875L9.68752 16H4.57502C4.00836 16 3.56669 15.8375 3.25002 15.5125C2.93336 15.1791 2.77502 14.7791 2.77502 14.3125C2.77502 13.8375 2.92919 13.4125 3.23752 13.0375L12.1375 2.47497C12.5209 2.02497 13.0209 1.79164 13.6375 1.77497C14.2542 1.75831 14.75 1.96664 15.125 2.39997C15.5084 2.83331 15.5917 3.43331 15.375 4.19997L14.3125 7.99998H19.425C19.9917 7.99998 20.4334 8.16664 20.75 8.49997C21.075 8.83331 21.2375 9.23748 21.2375 9.71247C21.2375 10.1791 21.0792 10.5958 20.7625 10.9625L11.9125 21.4125Z" fill="currentColor"/></svg>';
+  const tierMark = (kind) => (kind === 'fast' ? FAST_PILL_MARK : kind === 'ultrafast' ? ULTRA_MARK : '');
   /* What kind of speed a tier is, as Codex tells them: 'fast' (priority, fast), 'ultrafast', or '' for another. */
   function speedKind(t) {
     const id = String((t && t.id) || '').toLowerCase();
@@ -1026,7 +1060,9 @@
     const b = tagged(doc, shape === 'switch' ? 'button' : 'button', 'cx-mp-speed');
     b.type = 'button';
     const face = tagged(doc, 'span', 'cx-mp-speed-in');
-    face.innerHTML = on ? BOLT_FILLED : BOLT_MARK;
+    /* The bolt hollow at standard speed and filled at another, Codex's double bolt for Ultrafast. */
+    const inUse = on ? tiers.find((t) => t.id === selected) : null;
+    face.innerHTML = inUse && speedKind(inUse) === 'ultrafast' ? ULTRA_MARK : on ? BOLT_FILLED : BOLT_MARK;
     b.dataset.on = on ? 'true' : 'false';
     if (shape === 'switch') {
       const fast = tiers[0];
@@ -1041,7 +1077,7 @@
       b.addEventListener('click', (e) => { e.stopPropagation(); set(on ? null : fast.id); });
       return b;
     }
-    const now = on ? tiers.find((t) => t.id === selected) : null;
+    const now = inUse;
     b.setAttribute('role', 'menuitem');
     b.setAttribute('aria-label', `${SPEED_WORDS.speed} ${now ? now.name || now.id : SPEED_WORDS.standard}`);
     b.setAttribute('aria-haspopup', 'menu');
@@ -1666,15 +1702,20 @@
       if (ic && ic.className !== cls) ic.className = cls;
     }
     /* Where Codex's models are, for the pill (modelPillState): 'loading' until the host tells the page the list
-       ('models') and again from a retry until it tells it again, 'failed' while it could not list them. */
+       ('models') and again from a retry until it tells it again, 'failed' while it could not list them, after the
+       asks Codex's composer makes first (modelRetries). */
     let modelsState = 'loading';
+    /* The speeds of the conversation's model as the host last told the page ('codexSpeeds', which the composer's part
+       hears too), for the head's speed control (speedControl) and the pill's bolt: null without any. */
+    let speedsNow = null;
+    const retries = modelRetries({ ask: () => api.postMessage({ type: 'reloadModels' }), win: window });
     window.addEventListener('message', (ev) => {
       const m = ev && ev.data;
-      /* A list without a Codex model: Codex could not list them (the host lists every agent's models, one that fails
-         listing none). */
-      if (m && m.type === 'models') modelsState = Array.isArray(m.models) && m.models.length ? 'ready' : 'failed';
+      if (!m || m.type !== 'models') return;
+      /* Codex could not list them when the host says why (`error`); a list with no model is a list of none. A failure
+         keeps the pill loading through the asks again it makes first (modelRetries). */
+      if (m.error) modelsState = retries.failed(); else { retries.listed(); modelsState = 'ready'; }
     });
-    const pillIcon = () => { const ico = icon('dashboard'); ico.classList.add('cx-model-ico'); return ico; };
     /* The pill while the models load or could not be listed is its own: a click on it does nothing or asks again. */
     if ($('model')) {
       $('model').addEventListener('click', (e) => {
@@ -1684,13 +1725,13 @@
         if (modelsState !== 'failed') return;
         hideTip();
         modelsState = 'loading';
-        modelPillState($('model'), 'loading', { icon: pillIcon() });
-        api.postMessage({ type: 'reloadModels' });
+        modelPillState($('model'), 'loading');
+        retries.again();
       }, true);
     }
     /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */
     function paintModel(btn, { current = '', known = null, effort = null, loading = false } = {}) {
-      if (modelPillState(btn, modelsState, { icon: pillIcon() })) return;
+      if (modelPillState(btn, modelsState)) return;
       if (loading || !current) return;
       if (pendingReset && current === `codex/${pendingReset.model}`) followReset(effort);
       const w = modelWords(current, known, effort && effort.value);
@@ -1699,6 +1740,15 @@
       if (name) name.textContent = w.model;
       if (eff) eff.textContent = w.effort ? ` ${w.effort}` : '';
       else if (w.effort) btn.append(el('span', 'model-effort', ` ${w.effort}`));
+      /* Fast's bolt or Ultrafast's double bolt before the name while that is the speed in use, as Codex's. */
+      const inUse = speedsNow && speedsNow.selected ? speedsNow.tiers.find((t) => t.id === speedsNow.selected) : null;
+      const mark = inUse ? tierMark(speedKind(inUse)) : '';
+      let tier = btn.querySelector('.cx-model-tier');
+      if (!mark && tier) tier.remove();
+      if (mark && (!tier || tier.innerHTML !== mark)) {
+        if (!tier) { tier = el('span', 'cx-model-tier'); if (name && name.parentNode === btn) btn.insertBefore(tier, name); else btn.prepend(tier); }
+        tier.innerHTML = mark;
+      }
       /* Its icon, which alone shows on a narrow page; the hover is Codex's (modelTip) rather than the page's title. */
       if (!btn.querySelector('.cx-model-ico')) { const ico = icon('dashboard'); ico.classList.add('cx-model-ico'); btn.prepend(ico); }
       btn.removeAttribute('title');
@@ -1824,16 +1874,14 @@
     /* The effort in the model popup as Codex's slider (sliderOf): the effort's name with the model under it and one stop
        per effort, or, on Codex's default slider, the pair in one line ("5.6 Sol Light") and a stop per pair of the set;
        Reset to default in the corner while the choice is explicit. */
-    /* The speeds of the conversation's model as the host last told the page ('codexSpeeds', which the composer's part
-       hears too), for the head's speed control (speedControl): null without any. */
-    let speedsNow = null;
+    /* The speeds as the host tells them (speedsNow): the pill draws its bolt again, and an open popup its head. */
     window.addEventListener('message', (ev) => {
       const m = ev && ev.data;
       if (!m || m.type !== 'codexSpeeds') return;
       const tiers = m.available === true && Array.isArray(m.tiers) ? m.tiers.filter((t) => t && typeof t.id === 'string' && t.id).slice(0, 8)
         .map((t) => ({ id: t.id.slice(0, 80), name: String(t.name || t.id).slice(0, 80), description: String(t.description || '').slice(0, 200) })) : [];
       speedsNow = tiers.length ? { tiers, selected: typeof m.selected === 'string' && m.selected ? m.selected.slice(0, 80) : null } : null;
-      if (menuEl && !menuEl.hidden && lastEffort && typeof deps.repaintModel === 'function') deps.repaintModel();
+      if (typeof deps.repaintModel === 'function') deps.repaintModel();
     });
     /* The slider's drag under way (pickerDrag): the box is drawn again once it is let go. */
     let effortDrag = null;
@@ -2171,7 +2219,7 @@
   }
 
   return { PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE, RESET_MARK,
-    POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
+    POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, SLASH_TITLES, slashTitle, create };
 }));

@@ -96,6 +96,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq(titles.map((t) => t.slice(page.agentTowerSessionRow.forkEnd(t))), [' (fork)', ' (fork #12)', '', '', '', ''],
         'forkEnd() finds the " (fork)" or " (fork #n)" an agent adds at the end of a fork\'s title, and nothing in other titles');
       {
+        const words = page.agentTowerSessionRow.stripeWords;
+        eq([words({ stripe: 'closed', runs: true }), words({ stripe: 'closed', runs: false }), words({ stripe: 'closed' }),
+          words({ stripe: 'here', runs: true }), words({ stripe: 'elsewhere', runs: true }), words({ stripe: '', runs: true }), words({})],
+        ['Closed here lately, still running', 'Closed here lately', 'Closed here lately', 'Open in this window', 'Open somewhere else', '', ''],
+        'the grey stripe of a conversation closed here lately says when its turn or background work is still running, and only then');
+        const rowSrc = fs.readFileSync(path.join(root, 'src', 'page', 'session-row.js'), 'utf8');
+        eq([/r\._p\.stripe\.title = stripeWords\(row\);/.test(rowSrc), /stripe\.title = STRIPE_WORDS\[/.test(rowSrc)], [true, false],
+          'a row\'s stripe takes its hover from stripeWords(), so the side list and the chat pages\' history list both say it');
+      }
+      {
         /* The row's drawings are the page's own: the same paths under the same names. */
         const src = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
         const block = src.slice(src.indexOf('const ICONS = {'), src.indexOf('};', src.indexOf('const ICONS = {')));

@@ -15,9 +15,15 @@
  * whole files. A file the turn changed is shown as it is on disk against what it was before the turn, which the diff
  * undoes from it; once the file has changed since, so that the diff no longer fits it, both sides are the diff's own
  * lines.
+ *
+ * And the conversation detail mode the page draws its log in: agentTower.chat.codex.conversationDetailMode, as Codex
+ * keeps its own in its setting conversationDetailMode, with the same three values and default (detailMode). A Codex
+ * page that says it is there ('cxTimelineReady') is sent it ('cxTimelineDetail' { mode }), and sent it again whenever
+ * the setting changes (detailPage).
  */
 const fs = require('fs');
 const path = require('path');
+const brand = require('../brand');
 
 const PLAN_MAX = 200000;
 const SCHEME = 'agent-tower-codex-diff';
@@ -160,4 +166,38 @@ async function openChanges(vscode, { diff, cwd, subscriptions } = {}) {
   return true;
 }
 
-module.exports = { openPlan, PLAN_MAX, parseDiff, diffTitle, undo, changesOf, openChanges, SCHEME };
+/* The conversation detail mode, under agentTower.chat: STEPS_PROSE (the everyday one), STEPS_COMMANDS (the default)
+   or STEPS_EXECUTION, which Codex's page draws as STEPS_COMMANDS; any other value is the default. */
+const DETAIL = 'codex.conversationDetailMode';
+const DETAIL_MODES = Object.freeze(['STEPS_PROSE', 'STEPS_COMMANDS', 'STEPS_EXECUTION']);
+function detailMode(vscode) {
+  let v;
+  try { v = vscode.workspace.getConfiguration(brand.prefix).get(DETAIL); } catch (_) { v = undefined; }
+  return DETAIL_MODES.includes(v) ? v : 'STEPS_COMMANDS';
+}
+
+/*
+ * A Codex page's part (`part`, the page's codex-composer part, as src/host/codex-cmds.js takes it): its onMessage and
+ * dispose then take this part's messages first and let it go with the page. `post(msg)` sends to the page. The part
+ * is returned.
+ */
+function detailPage(part, { vscode, post = () => {} } = {}) {
+  if (!part || !vscode || !vscode.workspace) return part;
+  const tell = () => { try { post({ type: 'cxTimelineDetail', mode: detailMode(vscode) }); } catch (_) { /* the page is gone */ } };
+  let sub = null;
+  try {
+    sub = vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && e.affectsConfiguration(`${brand.prefix}.${DETAIL}`)) tell(); });
+  } catch (_) { sub = null; }
+  const inner = { onMessage: part.onMessage, dispose: part.dispose };
+  part.onMessage = (msg) => {
+    if (msg && msg.type === 'cxTimelineReady') { tell(); return true; }
+    return typeof inner.onMessage === 'function' ? inner.onMessage.call(part, msg) : false;
+  };
+  part.dispose = () => {
+    if (sub) { try { sub.dispose(); } catch (_) { /* gone */ } sub = null; }
+    if (typeof inner.dispose === 'function') inner.dispose.call(part);
+  };
+  return part;
+}
+
+module.exports = { openPlan, PLAN_MAX, parseDiff, diffTitle, undo, changesOf, openChanges, SCHEME, DETAIL, DETAIL_MODES, detailMode, detailPage };

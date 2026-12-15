@@ -40,11 +40,13 @@
  * Claude Code's own panel) and is not started again here: two processes writing one transcript interleave their
  * records. A live process whose start time is not the one in the file is a later process given the same pid, and the
  * conversation is not open in it. The file's entry point and session kind say what the process is (placeOf), and its
- * status whether a turn runs in it. A terminal is named by what its process's environment says: its tmux or screen
- * session, VS Code's terminal, else its device; the hover lines also say how long the process has run (its record's
- * startedAt). watchOpen() hears when the processes that have conversations open change: a record written or removed,
- * or a process gone without removing its record. When the processes that have a conversation open run copies of its
- * transcript in different project folders, copyNotes() says which of them is the old one (copiesOf).
+ * status whether a turn runs in it or it waits for the user, and for what (turnOf). A terminal is named by what its
+ * process's environment says: its tmux or screen session, VS Code's terminal, else its device; on Windows, which gives
+ * neither, by the programs above the process (windowsAncestry): Windows Terminal, VS Code's terminal or a console
+ * window. The hover lines also say how long the process has run (its record's startedAt). watchOpen() hears when the
+ * processes that have conversations open change: a record written or removed, or a process gone without removing its
+ * record. When the processes that have a conversation open run copies of its transcript in different project folders,
+ * copyNotes() says which of them is the old one (copiesOf).
  *
  * A row's lastReplyAt is when the conversation last answered: the last assistant record that does not ask for tools, so
  * that a turn still at work does not count as answered before it ends.
@@ -102,6 +104,21 @@ const byUser = (text) => !!String(text == null ? '' : text).trim() && !notByUser
 const isUsers = (rec) => isTyped(rec) && byUser(userText(contentOf(rec)));
 /* A reply in the middle of a turn: the model asked for tools, and the turn goes on with their results. */
 const asksForTools = (rec) => !!(rec && rec.message && rec.message.stop_reason === 'tool_use');
+/* The Git branch a record was written on, as Claude Code records it (gitBranch), or ''. Claude Code writes "HEAD" both
+   for a detached head and for a folder that is in no repository at all, which names no branch. */
+const BRANCH_MAX = 200;
+function branchOf(rec) {
+  const b = rec && typeof rec.gitBranch === 'string' ? rec.gitBranch.trim() : '';
+  return b && b !== 'HEAD' && !/[\u0000-\u001f]/.test(b) ? b.slice(0, BRANCH_MAX) : '';
+}
+/* The name of the Claude Code worktree a conversation in `cwd` runs in, when `cwd` is in one of `folder`'s:
+   <folder>/.claude/worktrees/<name>, or a folder below it. '' otherwise. */
+function worktreeOf(cwd, folder, platform = process.platform) {
+  if (!cwd || !folder || !inside(cwd, folder, platform)) return '';
+  const P = platform === 'win32' ? path.win32 : path.posix;
+  const parts = P.relative(folder, cwd).split(/[\\/]+/);
+  return parts.length >= 3 && parts[0] === '.claude' && parts[1] === 'worktrees' && parts[2] ? parts[2].slice(0, 100) : '';
+}
 
 function projectName(cwd) {
   return String(cwd || '').replace(/[^a-zA-Z0-9]/g, '-');
@@ -228,6 +245,26 @@ function transcriptOf(sessionId, { cwd = '', env = process.env, platform = proce
   return '';
 }
 
+/*
+ * Every copy of `sessionId`'s transcript in the Claude Code folder of `env`: a conversation continued from another
+ * folder has one in the project folder of each. [<project folder>/<id>.jsonl], one for each project folder that holds
+ * that file or the folder beside it (<id>/, its subagents' and tools' files), the file named even where only the folder
+ * is left; links are not followed.
+ */
+function transcriptCopies(sessionId, { env = process.env } = {}) {
+  if (!SESSION_ID.test(String(sessionId || ''))) return [];
+  let entries;
+  try { entries = fs.readdirSync(projectsDir(env), { withFileTypes: true }); } catch (_) { return []; }
+  const out = [];
+  const there = (p) => { try { fs.lstatSync(p); return true; } catch (_) { return false; } };
+  for (const e of entries) {
+    if (!e.isDirectory() && !e.isSymbolicLink()) continue;
+    const file = path.join(projectsDir(env), e.name, `${sessionId}.jsonl`);
+    if (there(file) || there(file.slice(0, -6))) out.push(file);
+  }
+  return out;
+}
+
 /* The words of a message without the line that names who sent it: another conversation (src/message-line.js), or a
    supervisor that passed it on for the user (src/supervisor-line.js). */
 function wordsOf(text) {
@@ -290,17 +327,18 @@ function olderTitles(fd, file, end, st) {
 }
 
 /* Reads a transcript's head and tail for its { id, title, titleFrom, createdAt, lastActiveAt, lastUserAt, lastReplyAt,
-   cwd, startCwd, background, kind }: `titleFrom` says where the title is from, 'custom' (a rename), 'ai' (the title
-   Claude Code gave it) or 'prompt' (its first prompt); `cwd` the folder its last message was written in and
-   `startCwd` its first one, `background` saying that no person started the session (kindOf) and `kind` its list row's
-   (listKindOf); null when it has no messages, or is not a regular file. */
+   cwd, startCwd, branch, background, kind }: `titleFrom` says where the title is from, 'custom' (a rename), 'ai' (the
+   title Claude Code gave it) or 'prompt' (its first prompt); `cwd` the folder its last message was written in and
+   `startCwd` its first one; `branch` the Git branch its last message was written on (branchOf), '' when none;
+   `background` saying that no person started the session (kindOf) and `kind` its list row's (listKindOf); null when
+   it has no messages, or is not a regular file. */
 function summarize(file) {
   let fd;
   try {
     fd = openRegular(file);
     const size = fs.fstatSync(fd).size;
     const read = (at, len) => { const b = Buffer.alloc(len); const n = fs.readSync(fd, b, 0, len, at); return b.toString('utf8', 0, n); };
-    const out = { id: path.basename(file, '.jsonl'), title: '', createdAt: 0, lastActiveAt: 0, lastUserAt: 0, lastReplyAt: 0, cwd: '', startCwd: '' };
+    const out = { id: path.basename(file, '.jsonl'), title: '', createdAt: 0, lastActiveAt: 0, lastUserAt: 0, lastReplyAt: 0, cwd: '', startCwd: '', branch: '' };
     let first = '', custom = '', ai = '', messages = false, headTyped = 0;
     const headLen = Math.min(size, HEAD_BYTES);
     const head = read(0, headLen).split('\n');
@@ -327,7 +365,7 @@ function summarize(file) {
         const r = parse(l);
         if (!isMessage(r)) continue;
         messages = true;
-        if (!out.lastActiveAt) { out.lastActiveAt = timeOf(r); if (typeof r.cwd === 'string' && r.cwd) out.cwd = r.cwd; }
+        if (!out.lastActiveAt) { out.lastActiveAt = timeOf(r); if (typeof r.cwd === 'string' && r.cwd) out.cwd = r.cwd; out.branch = branchOf(r); }
         if (r.type === 'assistant' && !out.lastReplyAt && !asksForTools(r)) out.lastReplyAt = timeOf(r);
         if (!out.lastUserAt && isUsers(r)) out.lastUserAt = timeOf(r);
       }
@@ -537,18 +575,23 @@ function measure(p) {
 
 /*
  * What Claude Code keeps for conversation `id` besides its transcript, in its folder `config`: [{ path, kind, files,
- * bytes }], `kind` 'subagent' or 'tool output' (the folder beside the transcript `file`, when given), 'file checkpoint'
- * (file-history/<id>/, behind rewind), 'session data' (session-env/<id>/, todos/<id>-*.json, what else the folder
- * beside the transcript holds) or 'debug log' (debug/<id>.txt).
+ * bytes }], `kind` 'subagent' or 'tool output' (the folder beside each transcript of `file`, a path or a list of the
+ * copies, when given), 'file checkpoint' (file-history/<id>/, behind rewind), 'session data' (session-env/<id>/,
+ * todos/<id>-*.json, what else the folder beside a transcript holds, or that entry itself when it is not a folder, such
+ * as a link) or 'debug log' (debug/<id>.txt).
  */
 function sessionFilesOf(config, id, file = '') {
   if (!SESSION_ID.test(String(id || '')) || !config) return [];
   const out = [];
   const add = (p, kind) => { const m = measure(p); if (m) out.push({ path: p, kind, ...m }); };
-  const beside = file ? file.replace(/\.jsonl$/, '') : '';
-  if (beside && beside !== file && path.basename(beside) === id) {
+  for (const f of (Array.isArray(file) ? file : [file]).filter((x) => typeof x === 'string' && x)) {
+    const beside = f.replace(/\.jsonl$/, '');
+    if (beside === f || path.basename(beside) !== id) continue;
+    let st = null;
+    try { st = fs.lstatSync(beside); } catch (_) { st = null; }
+    if (st && !st.isDirectory()) { add(beside, 'session data'); continue; }
     let names = [];
-    try { names = fs.lstatSync(beside).isDirectory() ? fs.readdirSync(beside) : []; } catch (_) { names = []; }
+    try { names = st ? fs.readdirSync(beside) : []; } catch (_) { names = []; }
     for (const n of names) add(path.join(beside, n), n === 'subagents' ? 'subagent' : n === 'tool-results' ? 'tool output' : 'session data');
   }
   add(path.join(config, 'file-history', id), 'file checkpoint');
@@ -603,8 +646,9 @@ function removeTranscript(file) {
 
 /*
  * The live processes that have a conversation open, by session id: a Map of id to [{ pid, kind, entrypoint, status,
- * cwd }], in the order of their pids, read from the sessions folder. `kind` is 'interactive', 'bg' or a daemon's,
- * `status` 'busy' while a turn runs in it. `alive(pid)` says whether a process runs, and `start(pid)` gives its start
+ * cwd, waitingFor? }], in the order of their pids, read from the sessions folder. `kind` is 'interactive', 'bg' or a
+ * daemon's, `status` 'busy' while a turn runs in it and 'waiting' while it waits for the user, `waitingFor` then the
+ * record's phrase for what it waits for (turnOf). `alive(pid)` says whether a process runs, and `start(pid)` gives its start
  * time (processes.js startOf), '' where it cannot be read; a live process whose start time is not its record's
  * procStart (processes.js sameStart) is a later one with the same pid, and where the two cannot be compared (Windows,
  * which gives no start time here, or a procStart in a form not read) the pid alone decides. `ownPids` are the processes
@@ -630,6 +674,7 @@ function openProcesses({ env = process.env, alive = isAlive, start = startOf, ow
     if (!away && kept !== undefined && kept !== null && kept !== '' && sameStart(start(pid), kept, platform) === false) continue;
     found.push({ sessionId: rec.sessionId, pid, kind: String(rec.kind || ''), entrypoint: String(rec.entrypoint || ''), status: String(rec.status || ''),
       cwd: typeof rec.cwd === 'string' ? rec.cwd : '', machine: away,
+      ...(rec.status === 'waiting' && typeof rec.waitingFor === 'string' && rec.waitingFor.trim() ? { waitingFor: rec.waitingFor.replace(/\s+/g, ' ').trim().slice(0, 80) } : {}),
       ...(Number.isFinite(rec.startedAt) && rec.startedAt > 0 ? { startedAt: rec.startedAt } : {}), ...(typeof rec.jobId === 'string' && rec.jobId ? { jobId: rec.jobId } : {}) });
   }
   for (const { sessionId, ...p } of found.sort((a, b) => a.pid - b.pid)) {
@@ -637,6 +682,26 @@ function openProcesses({ env = process.env, alive = isAlive, start = startOf, ow
     out.get(sessionId).push(p);
   }
   return out;
+}
+
+/*
+ * What the processes `procs` (openProcesses entries of one conversation) say of its turn, as a list row's status:
+ * { status: 'waiting', waitingFor? } when one of them waits for the user, else { status: 'working' } when a turn runs
+ * in one, else null. `waitingFor` is { kind } (src/wait-reason.js) for a phrase of WAIT_KINDS, the phrases the record
+ * and `claude agents --json` give, grouped as Claude Code Plus groups them; another phrase gives none. A record another
+ * machine wrote is left out: whether its process still runs cannot be told here, and a record left behind would mark
+ * the row for ever.
+ */
+const WAIT_KINDS = Object.freeze({ 'permission prompt': 'permission', 'sandbox request': 'permission', 'worker request': 'permission',
+  'goal proposal': 'permission', 'input needed': 'question', 'dialog open': 'choice' });
+function turnOf(procs) {
+  const here = (Array.isArray(procs) ? procs : []).filter((p) => p && !p.machine);
+  const waiting = here.find((p) => p.status === 'waiting');
+  if (waiting) {
+    const kind = Object.prototype.hasOwnProperty.call(WAIT_KINDS, waiting.waitingFor) ? WAIT_KINDS[waiting.waitingFor] : '';
+    return { status: 'waiting', ...(kind ? { waitingFor: { kind } } : {}) };
+  }
+  return here.some((p) => p.status === 'busy') ? { status: 'working' } : null;
 }
 
 /*
@@ -807,17 +872,106 @@ function tmuxSessionOf(tmux, pane, { exec = run } = {}) {
   if (!socket || !pane) return '';
   return String(exec('tmux', ['-S', socket, 'display-message', '-p', '-t', pane, '#S'])).trim().slice(0, 60);
 }
+/*
+ * On Windows no environment of another process can be read, and a terminal is told by the programs above the process
+ * instead, by name, as Claude Code Plus tells them (windowsTerminalOf). One PowerShell run (winprocs.js runPowerShell)
+ * lists every process with its parent, its creation time and its program's name; a process keeps its parent's id after
+ * the parent exits and Windows may give that id to a later process, so a parent created after its child is none. The
+ * table is kept for WIN_TABLE_MS, and no run starts within WIN_TABLE_MS of one that failed. ancestorsOf(pid) answers at
+ * once: the names from the process up from a fresh table, else null, having started a run without waiting for it;
+ * onTable(fn) hears when a run brought a table, so that a list that said only "a terminal" is read again.
+ */
+const WIN_TABLE_MS = 60000;
+const MAX_ANCESTORS = 32;
+const WIN_TABLE_SCRIPT = [
+  "$ErrorActionPreference = 'Stop'",
+  "$ProgressPreference = 'SilentlyContinue'",
+  '[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false',
+  'try {',
+  '  $l = @(Get-CimInstance -ClassName Win32_Process | ForEach-Object { [pscustomobject]@{ p = [int]$_.ProcessId; q = [int]$_.ParentProcessId; n = [string]$_.Name; s = [string]$(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() }) } })',
+  '  ConvertTo-Json -Compress -Depth 4 -InputObject @{ ok = $true; list = $l }',
+  '} catch {',
+  '  ConvertTo-Json -Compress -InputObject @{ ok = $false; error = [string]$_ }',
+  '}',
+].join('\n');
+/* WIN_TABLE_SCRIPT's answer: a Map of pid to { parent, started, name }, `started` a Windows file time (0n for none),
+   or null when the run did not answer. */
+function parseWindowsTable(stdout) {
+  const lines = String(stdout || '').replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('{'));
+  let d;
+  try { d = JSON.parse(lines[lines.length - 1]); } catch (_) { return null; }
+  if (!d || d.ok !== true) return null;
+  const list = Array.isArray(d.list) ? d.list : d.list && typeof d.list === 'object' ? [d.list] : [];
+  const out = new Map();
+  for (const e of list) {
+    if (!e || !Number.isInteger(e.p) || e.p <= 0) continue;
+    out.set(e.p, { parent: Number.isInteger(e.q) ? e.q : 0, started: /^\d{1,20}$/.test(String(e.s || '')) ? BigInt(e.s) : 0n, name: typeof e.n === 'string' ? e.n : '' });
+  }
+  return out;
+}
+/* The parent of `pid` in `table`, 0 for none or for a later process given the parent's id. */
+function windowsParent(table, pid) {
+  const e = table.get(pid);
+  if (!e || !e.parent || e.parent === pid) return 0;
+  const p = table.get(e.parent);
+  return p && p.started && e.started && p.started > e.started ? 0 : e.parent;
+}
+function createWindowsAncestry({ run = (script) => require('./winprocs').runPowerShell(script), now = Date.now, tableMs = WIN_TABLE_MS } = {}) {
+  let table = null, at = -Infinity, failedAt = -Infinity, running = false;
+  const listeners = new Set();
+  const read = () => {
+    if (running || now() - failedAt < tableMs) return;
+    running = true;
+    Promise.resolve().then(() => run(WIN_TABLE_SCRIPT)).then(parseWindowsTable, () => null).then((t) => {
+      running = false;
+      if (!t) { failedAt = now(); return; }
+      table = t;
+      at = now();
+      for (const fn of [...listeners]) { try { fn(); } catch (_) { /* the listener's own */ } }
+    });
+  };
+  return {
+    ancestorsOf(pid) {
+      if (!table || now() - at >= tableMs) { read(); return null; }
+      const out = [];
+      for (let q = pid, n = 0; q && n < MAX_ANCESTORS && table.has(q); n++) { out.push(table.get(q).name); q = windowsParent(table, q); }
+      return out;
+    },
+    onTable(fn) { listeners.add(fn); return { dispose() { listeners.delete(fn); } }; },
+  };
+}
+let ancestry = null;
+/* The one table of this extension host. */
+const windowsAncestry = () => ancestry || (ancestry = createWindowsAncestry());
+/* The terminal the program names `names` (a process's and its ancestors') are in: Windows Terminal, VS Code's, a
+   console window, or '' when none of them says. */
+function windowsTerminalOf(names) {
+  const lower = (Array.isArray(names) ? names : []).map((n) => String(n).toLowerCase());
+  if (lower.includes('windowsterminal.exe')) return 'Windows Terminal';
+  if (lower.some((n) => n === 'code.exe' || n === 'code - insiders.exe')) return 'a VS Code terminal';
+  if (lower.includes('conhost.exe') || lower.includes('openconsole.exe')) return 'a console window';
+  return '';
+}
+
 /* What a terminal process's environment says, kept per process (pid and start) for TERMINAL_KEEP_MS: it does not change
-   while the process runs, and asking tmux starts a process. */
+   while the process runs, and asking tmux starts a process. On Windows, `windows` is the terminal its ancestors name
+   (windowsTerminalOf), and nothing is kept while their names are not known yet. */
 const TERMINAL_KEEP_MS = 10 * 60 * 1000;
 const terminals = new Map();
-function terminalOf(p, { env = terminalEnvOf, tmuxSession = tmuxSessionOf, now = Date.now } = {}) {
+function terminalOf(p, { env = terminalEnvOf, tmuxSession = tmuxSessionOf, now = Date.now, platform = process.platform,
+  ancestors = (pid) => windowsAncestry().ancestorsOf(pid) } = {}) {
   const key = `${p.pid}:${p.startedAt || ''}`;
   const hit = terminals.get(key);
   if (hit && now() - hit.at < TERMINAL_KEEP_MS) return hit.info;
   const e = env(p.pid) || {};
   const info = { program: e.TERM_PROGRAM || '', pane: e.TMUX && e.TMUX_PANE ? e.TMUX_PANE : '',
     tmux: e.TMUX && e.TMUX_PANE ? tmuxSession(e.TMUX, e.TMUX_PANE) : '', screen: e.STY ? String(e.STY).replace(/^\d+\./, '') : '' };
+  if (platform === 'win32') {
+    let names = null;
+    try { names = ancestors(p.pid); } catch (_) { names = null; }
+    if (!Array.isArray(names)) return info;
+    info.windows = windowsTerminalOf(names);
+  }
   if (!hit && terminals.size >= 256) terminals.delete(terminals.keys().next().value);
   terminals.set(key, { at: now(), info });
   return info;
@@ -835,9 +989,10 @@ function jobNameOf(root, jobId) {
  * Claude Code's own panel is 'other', since that window's session list does not show it; then 'desktop' for Claude
  * Desktop, 'exec' for a `claude --bg` session (named by its job's name where `root`, the Claude Code folder, has its
  * record), a daemon, a `claude -p` run or another Agent SDK program, and 'terminal' for claude run in a terminal:
- * named by its tmux or screen session, as VS Code's terminal, else by its device where `tty(pid)` reads one
- * (`terminal(p)` reads what its environment says). `detail` holds the tmux pane, the terminal program, the device,
- * the pid with how long the process has run (its record's startedAt, against `now()`), and the folder.
+ * named by its tmux or screen session, as VS Code's terminal, else by its device where `tty(pid)` reads one, else, on
+ * Windows, by the terminal its ancestors name (`terminal(p)` reads what its environment says, terminalOf). `detail`
+ * holds the tmux pane, the terminal program, the device, the pid with how long the process has run (its record's
+ * startedAt, against `now()`), and the folder.
  */
 function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.homedir(), terminal = terminalOf, root = '', now = Date.now } = {}) {
   const e = String(p.entrypoint || ''), k = String(p.kind || '');
@@ -856,7 +1011,8 @@ function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.home
   if (e === 'cli') {
     const t = tty(p.pid);
     const i = terminal(p) || {};
-    const label = i.program === 'vscode' ? 'a VS Code terminal' : i.tmux ? `tmux session "${i.tmux}"` : i.screen ? `screen session "${i.screen}"` : t ? `terminal ${t}` : 'a terminal';
+    const label = i.program === 'vscode' ? 'a VS Code terminal' : i.tmux ? `tmux session "${i.tmux}"` : i.screen ? `screen session "${i.screen}"` : t ? `terminal ${t}`
+      : i.windows || 'a terminal';
     const shown = folder && label !== 'a terminal' && !label.startsWith('terminal ') && `${label} in ${folder}`.length <= 80 ? `${label} in ${folder}` : label;
     return at('terminal', shown, [...(i.pane ? [`tmux pane ${i.pane}`] : []), ...(i.program && !['vscode', 'tmux'].includes(i.program) ? [`Terminal program: ${i.program}`] : []),
       ...(t && (i.tmux || i.screen || i.program === 'vscode') ? [`Device: /dev/${t}`] : [])]);
@@ -916,7 +1072,8 @@ function watchOpen({ env = process.env, onChange, everyMs = 3000, alive = isAliv
 /* Whether process `pid` runs (EPERM: it runs as another user). */
 const isAlive = processAlive;
 
-module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf,
-  summarize, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
-  openProcesses, openElsewhere, placeOf, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
-  jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles };
+module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf, transcriptCopies,
+  summarize, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
+  openProcesses, openElsewhere, turnOf, WAIT_KINDS, placeOf, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
+  jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles,
+  createWindowsAncestry, windowsAncestry, windowsTerminalOf, parseWindowsTable, windowsParent, WIN_TABLE_SCRIPT, WIN_TABLE_MS };

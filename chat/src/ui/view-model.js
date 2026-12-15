@@ -23,6 +23,10 @@
  *                     Codex's own queue comes in `queue` events, { items: [{ id, text, attachments?, mine }], paused? },
  *                     which head().agentQueue carries as { items, paused } (paused true after the user interrupted),
  *                     or null while it is empty
+ *   { type: 'ui.sending', text }   a message sent while a Claude Code conversation is idle, shown at once as a user row
+ *                     with `sending` true, which the userMessage that brings it back takes the place of; the row of
+ *                     one the turn ends without giving back stays, as it was sent
+ *   { type: 'ui.unsent', text }   that message did not go after all (the page puts its words back in the box)
  *   { type: 'ui.reviewed', requestId, after }   request `requestId` was allowed with some of its diff's changes
  *                     rejected (chat-panel.js): the request and its call's row show the change `after` makes
  *   { type: 'ui.claudeQueue', items, sendNow? }   the messages Claude Code's program keeps queued, [{ id, text,
@@ -207,6 +211,8 @@ function initialState() {
     diffOrder: [],
     queued: [],
     qseq: 0,
+    /* The rows of messages sent from the page that the agent has not given back yet (ui.sending): [{ id, text }]. */
+    sending: [],
     agentQueue: null,
     claudeQueue: null,
     retry: null,
@@ -471,16 +477,31 @@ function figuresText(f, engine) {
 /* The figures over a call's row, as Claude Code Plus writes them over each tool call: the context share, the cost and
    the model with its effort as they stand in the turn (figuresText, by endTurn's rules), without a duration, which the
    row's delay after the message gives. A call takes them when it comes and again with the usage of the reply that made
-   it ('usage', the turn's sinceUsage). '' when there are none. */
+   it ('usage', the turn's sinceUsage). As { callFigures, callFacts }: a Claude Code call before its turn knows the
+   window shows no context, as Claude Code Plus writes no share with no window, and keeps the figures it stood at in
+   `callFacts` for its share once the window is known (callShares); a call of another agent shows its tokens. */
 function callFigures(s) {
   const turn = s.turn;
-  if (!turn) return '';
+  if (!turn) return { callFigures: '', callFacts: null };
   const own = s.engine !== 'claude' || turn.contextUsed != null;
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
-  return figuresText({
+  const facts = {
     durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, turn.contextWindow), costUsd: s.costKnown && own ? s.costUsd : null,
     model: shortModel(turn.replyModel || turn.modelId), effort: turn.effort || '',
-  }, s.engine);
+  };
+  const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
+  return { callFigures: figuresText(waits ? { ...facts, contextUsed: 0 } : facts, s.engine), callFacts: waits ? facts : null };
+}
+
+/* The calls of the turn in progress that waited for its window, with their shares of it once it is known. */
+function callShares(s) {
+  const turn = s.turn;
+  if (!turn || !turn.unwindowed || !(turn.contextWindow > 0)) return s;
+  for (const it of s.items) {
+    if (!it || it.kind !== 'tool' || it.turn !== turn.id || !it.callFacts) continue;
+    s = replace(s, it.id, { callFigures: figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, turn.contextWindow) }, s.engine), callFacts: null });
+  }
+  return { ...s, turn: { ...s.turn, unwindowed: false } };
 }
 
 function clip(text, max = MAX_SHOWN) {
@@ -828,10 +849,21 @@ function endTurn(s, ev, at) {
     const item = s.items[indexOf(otherId)];
     if (item && item.state === 'running') s = replace(s, otherId, { state: stopped ? 'aborted' : 'done', doneAt: at });
   }
-  for (const itemId of Object.values(s.pending)) s = replace(unwait(s, itemId), itemId, { decision: 'cancelled' });
-  s = { ...s, pending: {} };
+  /* A request of a Claude Code subagent's outlives the turn: the subagent runs on in the background, and Claude Code
+     waits for the answer whatever the order it sends the request and the turn's end in. */
+  const kept = {};
+  for (const [requestId, itemId] of Object.entries(s.pending)) {
+    if (s.engine === 'claude' && subagentAsk(s.items[indexOf(itemId)])) { kept[requestId] = itemId; continue; }
+    s = replace(unwait(s, itemId), itemId, { decision: 'cancelled' });
+  }
+  s = { ...s, pending: kept };
+  /* A message the turn ended without giving back stays as it was sent. */
+  for (const m of s.sending || []) s = replace(s, m.id, { sending: false });
+  if (s.sending && s.sending.length) s = { ...s, sending: [] };
   if (ev.reason === 'error') {
-    s = append(s, { kind: 'notice', turn: turn.id, at, level: 'error', text: errorText(ev.error) }).s;
+    /* Codex's page tells of its usage limit as information, not as an error. */
+    const limit = !!ev.error && ev.error.kind === 'usageLimit';
+    s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error), ...(limit ? { errorKind: 'usageLimit' } : {}) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
@@ -968,6 +1000,12 @@ function childAsking(s, toolId) {
   return c ? { childId: c.childId, title: String(c.title || '') } : null;
 }
 
+/* Whether request item `it` is a subagent's: one that names its subagent, or one for a call the conversation's log does
+   not hold (`forCall`), a subagent's whose step has not come yet. */
+function subagentAsk(it) {
+  return !!it && (it.kind === 'permission' || it.kind === 'question') && !!(it.subagent || it.forCall);
+}
+
 function toolItemOf(s, toolId) {
   if (!toolId) return null;
   const id = s.turn && s.turn.tools[toolId];
@@ -1018,6 +1056,12 @@ function onSubagent(s, ev, at) {
     s = replace(s, host, item && item.kind === 'tool' ? { child: childView(c) } : childView(c));
   }
   c.host = host;
+  /* A request that came for this call before its step did is this subagent's. */
+  const step = ev.event && ev.event.type === 'toolCall' && typeof ev.event.id === 'string' ? ev.event.id : '';
+  for (const id of step ? Object.values(s.pending) : []) {
+    const it = s.items[indexOf(id)];
+    if (it && it.forCall === step && !it.subagent) s = replace(s, id, { subagent: { childId, title: String(c.title || '') } });
+  }
   /* Its calls drawn in the conversation (OpenCode's, for a permission it asked) that still run end with it. */
   if (c.status !== 'running' && before.status === 'running') {
     const open = s.items.filter((it) => it.kind === 'tool' && it.state === 'running' && it.subagent && it.subagent.childId === childId).map((it) => it.id);
@@ -1167,6 +1211,21 @@ function changeOf(name, input) {
 }
 
 const sameRows = (a, b) => !!a && !!b && JSON.stringify(a.rows) === JSON.stringify(b.rows);
+
+/* The change an edit's result gives, numbered as in the file (Claude Code's `display.patch`), or null. */
+function changeOfPatch(display) {
+  const p = display && typeof display === 'object' ? display.patch : null;
+  if (!p || typeof p !== 'object' || !Array.isArray(p.rows)) return null;
+  const num = (v) => (Number.isInteger(v) && v > 0 ? v : undefined);
+  const rows = p.rows.filter((r) => r && [' ', '-', '+', '@'].includes(r.k) && typeof r.t === 'string')
+    .map((r) => (r.k === '@' ? { k: '@', t: '' } : { k: r.k, t: r.t, ...(num(r.o) ? { o: r.o } : {}), ...(num(r.n) ? { n: r.n } : {}) }));
+  if (!rows.some((r) => r.k !== '@')) return null;
+  const view = changeView('edit', p.path, rows);
+  if (Number.isInteger(p.added) && p.added >= 0) view.added = p.added;
+  if (Number.isInteger(p.removed) && p.removed >= 0) view.removed = p.removed;
+  if (Number.isInteger(p.more) && p.more > 0) view.more += p.more;
+  return view;
+}
 
 /* A permission request's whole before and after texts, with line numbers and the unchanged runs folded. */
 function changeOfTexts(path, before, after) {
@@ -1393,6 +1452,7 @@ function queuedIndex(queued, text) {
   return queued.findIndex((q) => { const o = own(q); return !!o && t.startsWith(o) && /^\r?\n/.test(t.slice(o.length)); });
 }
 
+const OTHER_LEVELS = ['notice', 'warning', 'error'];
 function onOther(s, ev, at) {
   const otherKind = String(ev.kind || '');
   /* Codex's own page leaves hook runs out of the conversation: they are the turn's (turnEnd.hookRuns), shown as a
@@ -1413,6 +1473,8 @@ function onOther(s, ev, at) {
   const state = OTHER_STATES[ev.status] || 'done';
   const text = typeof ev.text === 'string' ? clip(ev.text) : '';
   const patch = { otherKind, title, text, detail: ev.detail === undefined || ev.detail === null ? '' : inputText(ev.detail), state, doneAt: state === 'running' ? null : at };
+  /* How much a line the program gave the user weighs (Claude Code's informational lines, `level`). */
+  if (OTHER_LEVELS.includes(ev.level)) patch.level = ev.level;
   if (otherKind === TURN_DIFF && text) {
     const p = patchOps(text);
     if (p.rows.length) patch.change = changeView('patch', p.path, p.rows);
@@ -1563,9 +1625,20 @@ function reduce(s, ev, now) {
       if (!woke && !peer && (from || !isNotice(text))) s = answerAsks(s, text, at);
       /* A notice or a hand-off an extension sent is not the user's: the page folds it to a line, as an aside. */
       const notice = !woke && !from && !peer ? noticeParts(text) : null;
-      const r = append({ ...s, queued, lastAt: at }, notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text),
+      const row = notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text),
         /* Codex's own page folds a notice to all of its lines. */
-        ...(s.engine === 'codex' ? { line: clip(notice.line) } : {}) } : item);
+        ...(s.engine === 'codex' ? { line: clip(notice.line) } : {}) } : item;
+      /* The message the page showed as it sent it (ui.sending) comes back in that row's place, in its turn. */
+      const si = queuedIndex(s.sending || [], text);
+      if (si >= 0) {
+        const kept = s.sending[si];
+        const held = s.items[indexOf(kept.id)];
+        s = replace({ ...s, queued, lastAt: at, sending: [...s.sending.slice(0, si), ...s.sending.slice(si + 1)] }, kept.id,
+          { ...row, turn: held ? held.turn : row.turn, at: held ? held.at : at, sending: false });
+        if (s.turn) return { ...s, turnBy: by };
+        return s.loose ? { ...s, loose: { ...s.loose, by } } : s;
+      }
+      const r = append({ ...s, queued, lastAt: at }, row);
       if (s.turn) return { ...r.s, turnBy: by };
       return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
     }
@@ -1597,13 +1670,14 @@ function reduce(s, ev, now) {
         state: 'running', result: '', doneAt: null,
         ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
         ...(described ? { description: described.slice(0, 2000) } : {}),
-        ...(figures ? { callFigures: figures } : {}),
+        ...(figures.callFigures ? { callFigures: figures.callFigures } : {}), ...(figures.callFacts ? { callFacts: figures.callFacts } : {}),
         ...(actions ? { actions } : {}), ...(mcp ? { mcp } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
       });
-      return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id] } };
+      return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id],
+        ...(figures.callFacts ? { unwindowed: true } : {}) } };
     }
 
     case 'toolResult': {
@@ -1613,6 +1687,9 @@ function reduce(s, ev, now) {
         state: ev.isError || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,
       };
+      /* The lines the edit changed, numbered as in the file, once its result gives them. */
+      const numbered = patch.state !== 'error' ? changeOfPatch(ev.display) : null;
+      if (numbered) patch.change = numbered;
       /* What the user's answer did to the call, when the engine says (Claude Code's `outcome`), and the words they gave. */
       if (TOOL_OUTCOMES.includes(ev.outcome)) {
         patch.outcome = ev.outcome;
@@ -1665,6 +1742,7 @@ function reduce(s, ev, now) {
         ...(change ? { change } : {}),
         ...(asking ? { toolItem: asking } : {}),
         ...(from ? { subagent: from } : {}),
+        ...(!from && !named && typeof ev.toolId === 'string' && ev.toolId ? { forCall: ev.toolId } : {}),
       });
       s = { ...r.s, pending: { ...r.s.pending, [ev.requestId]: r.id } };
       if (asking) s = replace(s, asking, { permissionItem: r.id });
@@ -1700,9 +1778,11 @@ function reduce(s, ev, now) {
       if (!itemId) return s;
       const pending = { ...s.pending };
       delete pending[ev.requestId];
-      /* The answer's action stays on the row: a form's row says whether it was accepted, declined or cancelled. */
+      /* The answer's action stays on the row: a form's row says whether it was accepted, declined or cancelled. The
+         answer an engine gives with it stays too, for the row drawn again from the conversation's events. */
       const action = ['accept', 'decline', 'cancel'].includes(ev.action) ? { action: ev.action } : {};
-      return settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed', ...action }), pending });
+      const given = ev.answer && typeof ev.answer === 'object' && !Array.isArray(ev.answer) ? { answer: { ...ev.answer } } : {};
+      return settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed', ...action, ...given }), pending });
     }
 
     /* A question of Claude Code's to the user that is not a tool's (request_user_dialog), drawn as a card of choices:
@@ -1815,6 +1895,15 @@ function reduce(s, ev, now) {
       if (win && s.model && (!s.model.contextWindow || s.model.windowFromUsage || reportedFirst(s)) && win !== s.model.contextWindow
         && (!s.turn || !s.turn.modelId || s.turn.modelId === s.model.id)) s = { ...s, model: { ...s.model, contextWindow: win, windowFromUsage: true } };
       if (cost != null) s = { ...s, costUsd: s.costUsd + cost, costKnown: true };
+      /* A usage event outside any turn with the window of the newest reply's context, which that reply showed without
+         one (an engine that learned the window after its replay), gives that reply its share. */
+      if (!s.turn && win && used > 0) {
+        const fig = lastItem(s, (it) => it.kind === 'figures');
+        if (fig && !(fig.contextWindow > 0) && fig.contextUsed === used) {
+          const pct = contextPct(used, win);
+          s = replace(s, fig.id, { contextWindow: win, contextPct: pct, text: figuresText({ ...fig, contextWindow: win, contextPct: pct }, s.engine) });
+        }
+      }
       if (s.turn) {
         /* The model the call itself names, which may differ from the one picked: a picked alias such as "sonnet". */
         const replied = typeof ev.model === 'string' && ev.model.trim() ? oneLine(ev.model.trim(), 200) : '';
@@ -1833,9 +1922,10 @@ function reduce(s, ev, now) {
         const since = s.turn.sinceUsage || [];
         if (since.length) {
           const figures = callFigures(s);
-          for (const id of since) s = replace(s, id, { callFigures: figures });
-          s = { ...s, turn: { ...s.turn, sinceUsage: [] } };
+          for (const id of since) s = replace(s, id, figures);
+          s = { ...s, turn: { ...s.turn, sinceUsage: [], ...(figures.callFacts ? { unwindowed: true } : {}) } };
         }
+        s = callShares(s);
       }
       return s;
     }
@@ -1927,6 +2017,25 @@ function reduce(s, ev, now) {
           ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) };
       });
       return { ...s, queued, claudeQueue: items.length ? { items, sendNow: ev.sendNow === true } : null };
+    }
+
+    case 'ui.sending': {
+      /* Claude Code gives a message back only once the model answers it, which a provider that fails puts off through
+         its retries: the page shows the message as it sends it, as the Claude Code panel does. */
+      const text = String(ev.text || '');
+      if (s.engine !== 'claude' || !text.trim()) return s;
+      const r = append({ ...s, lastAt: at }, { kind: 'user', turn: s.turn ? s.turn.id : null, at, text, sending: true });
+      const sending = [...(s.sending || []), { id: r.id, text }];
+      if (s.turn) return { ...r.s, sending, turnBy: 'user' };
+      return { ...r.s, sending, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: 'user' } };
+    }
+
+    case 'ui.unsent': {
+      /* A message the page could not send goes back to the box: its row goes. */
+      const si = queuedIndex(s.sending || [], String(ev.text || ''));
+      if (si < 0) return s;
+      const id = s.sending[si].id;
+      return replace({ ...s, sending: [...s.sending.slice(0, si), ...s.sending.slice(si + 1)] }, id, { sending: false, hidden: true });
     }
 
     case 'ui.queued': {

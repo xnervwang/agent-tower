@@ -24,6 +24,8 @@
  *                             conversation with in its place ({ thread, model, reasoningEffort }), or of null
  *   beforeOpen(s, thread)     a Promise session() waits for before it makes the conversation of `thread`
  *   aborting(conv)            the user is stopping `conv`'s turn: a Promise that turn/interrupt waits for
+ *   subagentStopped(conv, child)   that stop has stopped `conv`'s sub-agent thread `child` (at any depth): a Promise the
+ *                             stop waits for
  *   dispose()                 when the engine is disposed
  * `api` is { ctx, log, server(channel), open, fireSessions(ev), holderOf(id, s), subAgentsOf(s, id), codexHomeOf(s),
  * ownServers(), pick(channel), features, openConfig(s, model), modelOf(s, id), choiceOf(s, id), forkParams(s, id),
@@ -83,6 +85,10 @@ module.exports = [
   require('./outside-changes'),
   /* Actions automatic review denied, and approving one for a retry. */
   require('./approvals'),
+  /* An MCP server whose sign-in expired, as Codex's page prompts to reconnect it. */
+  require('./mcp-reauth'),
+  /* Signing Codex in from its page when it has no credentials: ChatGPT, a device code or an API key. */
+  require('./sign-in'),
   /* The tool a listed conversation open here waits for an approval of. */
   require('./waiting-tool'),
   /* config.toml read again by the app-servers, so that their conversations run the hooks trusted elsewhere. */

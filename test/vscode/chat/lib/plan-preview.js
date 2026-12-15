@@ -6,11 +6,14 @@
 /*
  * A plan request's plan in a tab of its own, as the Claude Code panel's new look opens it (chat/src/host/plan-preview.js):
  * beside the conversation without taking the focus, titled with the plan's heading, "Ready for review" over the plan,
- * and its text taking comments that the conversation's plan card shows too, numbered in both; No, keep planning leaves the
- * tab with its banner's room and no more comments, the next plan takes it over, and an accepted plan closes it. Ctrl+F
- * (Cmd+F on macOS) in the tab opens Find in plan, which counts and lights the matches and goes from one to the next; a
- * link to a file in the plan opens the file in the editor at its line. The fake backend makes no plan request, so the
- * step gives the conversation's page one (api.test.dispatchTo) as Claude Code's engine would.
+ * and its text taking comments that the conversation's request card lists, numbered; the conversation shows the plan
+ * only as one line naming it, which opens the tab again once it is closed, the comments still on it. No, keep planning
+ * leaves the tab with its banner's room and no more comments, the next plan takes it over, and an accepted plan closes
+ * it. Ctrl+F (Cmd+F on macOS) in the tab opens Find in plan, which counts and lights the matches and goes from one to the
+ * next; a link to a file in the plan opens the file in the editor at its line when clicked with Ctrl (Cmd on a Mac), while
+ * a plain click opens nothing and a drag over its words selects them for a comment. The fake backend makes no plan request,
+ * so the step gives the conversation's page one (api.test.dispatchTo) as Claude Code's engine would, with no call before
+ * it, so that the request keeps the plan's line itself.
  */
 const LINKED = 'plan-link.txt';
 const PLAN = `# Add CSV export\n\nStep one: read the exporter and note what it writes.\n\nStep two: write the rows, as [the notes](${LINKED}:3) say.\n`;
@@ -35,7 +38,7 @@ async function run(t) {
   };
   const chatPage = async () => {
     for (const f of page.frames()) {
-      try { if (await f.evaluate(() => !!document.querySelector('#log .permission .ask-plan'))) return f; } catch (_) { /* detached */ }
+      try { if (await f.evaluate(() => !!document.querySelector('#log .permission .ask-plan-line .plan-link'))) return f; } catch (_) { /* detached */ }
     }
     return null;
   };
@@ -72,14 +75,21 @@ async function run(t) {
   const tabs = await until(async () => { const l = await previewTabs(); return l && l.length ? l : null; }, 15000);
   check(!!tabs && tabs.length === 1 && tabs[0] === 'Add CSV export', "the plan request opens one tab titled with the plan's heading", tabs);
   check((await activeChat()) === id, 'the conversation keeps the focus');
-  const f = await until(previewPage, 15000);
+  let f = await until(previewPage, 15000);
   const shown = f ? await f.evaluate(() => ({ banner: document.getElementById('banner').innerText.replace(/\s+/g, ' ').trim(),
     shown: !document.getElementById('banner').hidden, heading: (document.querySelector('#content h1') || {}).textContent || '' })) : null;
   check(!!shown && shown.shown && shown.banner === 'Ready for review Select text to add comments on the plan' && shown.heading === 'Add CSV export',
     'the tab says Ready for review over the plan, drawn as the chat page draws it', shown);
   const c = await chatPage();
-  check(!!c, 'the conversation shows the plan request with its plan');
+  check(!!c, 'the conversation shows the plan request');
   if (!f || !c) return;
+  const line = await c.evaluate(() => {
+    const ask = document.querySelector('#log .permission:not(.settled)');
+    const l = ask && ask.querySelector('.ask-plan-line');
+    return l ? { text: l.innerText.replace(/\s+/g, ' ').trim(), plan: !!ask.querySelector('.plan-md, .ask-plan'), head: ask.querySelector('.perm-label').textContent } : null;
+  });
+  check(!!line && line.text === 'Claude’s plan Add CSV export' && !line.plan && line.head === 'Accept this plan?',
+    'it shows the plan as one line naming it, "Claude’s plan" and its title, and not the plan itself', line);
 
   // P2. A comment added in the tab: numbered there, and in the card's list and plan.
   check(await select(f, '#content', 'read the exporter'), 'words of the plan are selected in the tab');
@@ -92,13 +102,13 @@ async function run(t) {
   check(!!inTab && inTab[0] === '①', 'the tab marks the comment ① after its words', await marks(f, '#content'));
   const onCard = await until(() => c.evaluate(() => {
     const list = document.querySelector('#log .plan-notes:not([hidden])');
-    const sup = [...document.querySelectorAll('#log .ask-plan sup.plan-note-mark')].map((s) => s.textContent);
-    return list ? { title: list.querySelector('.plan-notes-title').textContent, quote: list.querySelector('.plan-note-quote').textContent, sup } : null;
+    return list ? { title: list.querySelector('.plan-notes-title').textContent, quote: list.querySelector('.plan-note-quote').textContent,
+      head: document.querySelector('#log .permission:not(.settled) .perm-label').textContent } : null;
   }), 5000);
-  check(!!onCard && onCard.title === 'Comments (1)' && onCard.quote === '"read the exporter"' && onCard.sup.join('') === '①',
-    "the card lists the tab's comment and marks it ① in its plan", onCard);
+  check(!!onCard && onCard.title === 'Comments (1)' && onCard.quote === '"read the exporter"' && onCard.head === 'Send 1 comment?',
+    "the card lists the tab's comment and asks to send it", onCard);
   await shot('plan-preview-01-comment', { features: ['plan preview'], part: '#workbench\\.parts\\.editor',
-    expect: 'Two editor groups. Left: the conversation, with a plan request card at the bottom; its plan has "read the exporter" lit with a small ① after it, and under the plan "Comments (1)" lists ① with "read the exporter" and "Do it after step two". Right: a tab titled "Add CSV export" with a framed "Ready for review" banner and the hint "Select text to add comments on the plan" over the plan, its heading "Add CSV export", the same words lit and marked ①.' });
+    expect: 'Two editor groups. Left: the conversation, with a plan request card at the bottom: "Send 1 comment?", a line "Claude’s plan Add CSV export" with the title in the colour of a link, and "Comments (1)" listing ① with "read the exporter" and "Do it after step two"; no plan text on the left. Right: a tab titled "Add CSV export" with a framed "Ready for review" banner and the hint "Select text to add comments on the plan" over the plan, its heading "Add CSV export", "read the exporter" lit and marked ①.' });
 
   // P3. Removed on the card, gone from the tab.
   await c.click('#log .plan-note-remove');
@@ -142,15 +152,50 @@ async function run(t) {
   await f.click('#find button[title="Close"]');
   check(!!await until(async () => (!(await findState()).open ? true : null), 3000), 'Close closes it too');
 
-  // P3c. A link to a file in the plan opens the file in the editor, at its line.
+  // P3c. A link to a file in the plan: a plain click opens nothing, a drag over its words selects them for a comment,
+  // and Ctrl+click (Cmd+click on a Mac) opens the file in the editor, at its line.
   const folder = await call('return vscode.workspace.workspaceFolders[0].uri.fsPath;');
   await call(`await vscode.workspace.fs.writeFile(vscode.Uri.file(arg), Buffer.from("one\\ntwo\\nthree\\nfour\\n")); return true;`, `${folder}/${LINKED}`);
+  const linked = `#content a[data-href="${LINKED}:3"]`;
+  const editorOpen = () => call('return vscode.window.visibleTextEditors.some((e) => e.document.uri.path.endsWith(arg));', `/${LINKED}`);
   await f.evaluate(() => window.getSelection().removeAllRanges());
-  await f.click(`#content a[href="${LINKED}:3"]`);
-  const at = await until(() => call('const e = vscode.window.activeTextEditor; return e && e.document.uri.path.endsWith(arg) ? { line: e.selection.active.line, text: e.document.lineAt(e.selection.active.line).text } : null;', `/${LINKED}`), 10000);
-  check(!!at && at.line === 2 && at.text === 'three', `the link to ${LINKED}:3 opens it in the editor at line 3`, at);
+  await f.click(linked);
+  await sleep(1500);
+  check(!(await editorOpen()), `a plain click on the link to ${LINKED}:3 opens nothing`);
+  const box = await (await f.$(linked)).boundingBox();
+  await page.mouse.move(box.x + 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
+  const dragState = () => f.evaluate(() => {
+    const b = document.querySelector('.plan-note-btn');
+    return { sel: window.getSelection().toString(), button: b ? b.textContent : null, shown: !!b && !b.hidden };
+  });
+  const dragged = await until(async () => { const d = await dragState(); return d.shown && /notes/.test(d.sel) ? d : null; }, 5000);
+  check(!!dragged && dragged.button === 'Add comment' && !(await editorOpen()), "a drag over the link's words selects them and brings Add comment, as other words do", dragged || { ...(await dragState()), box });
+  await f.evaluate(() => window.getSelection().removeAllRanges());
+  await f.click('#content h1');
+  await sleep(300);
+  await f.click(linked, { modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
+  /* The editor can be in front a moment before the cursor is put on the line: the line is read until it is there. */
+  const cursor = () => call('const e = vscode.window.activeTextEditor; return e && e.document.uri.path.endsWith(arg) ? { line: e.selection.active.line, text: e.document.lineAt(e.selection.active.line).text } : null;', `/${LINKED}`);
+  const at = (await until(async () => { const c = await cursor(); return c && c.line === 2 ? c : null; }, 10000)) || await cursor();
+  check(!!at && at.line === 2 && at.text === 'three', `Ctrl+click on the link to ${LINKED}:3 opens it in the editor at line 3`, at);
   await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;');
   await sleep(800);
+
+  // P3d. The tab closed, the plan's line pressed: the tab again, with the focus, the comment still on it.
+  await call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType)); await vscode.window.tabGroups.close(t); return true;');
+  check(!!await until(async () => ((await previewTabs()).length === 0 ? true : null), 5000), 'the tab closes', await previewTabs());
+  await c.click('#log .ask-plan-line .plan-link');
+  const back = await until(async () => { const l = await previewTabs(); return l && l.length === 1 ? l : null; }, 10000);
+  f = back ? await until(previewPage, 10000) : null;
+  const backState = f ? await until(async () => { const m = await marks(f, '#content'); return m.length === 1 ? { marks: m, active: await call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x ? x.label : "";') } : null; }, 5000) : null;
+  check(!!back && back[0] === 'Add CSV export' && !!backState && backState.marks[0] === '①' && backState.active === 'Add CSV export',
+    "pressing the plan's line opens the tab again, in front with the focus, the comment still marked ①", { back, backState });
+  if (!f) return;
+  await shot('plan-preview-04-reopened', { features: ['plan preview'], part: '#workbench\\.parts\\.editor',
+    expect: 'Two editor groups again. Right: the "Add CSV export" tab, opened again and in front, with the "Ready for review" banner and "write the rows" lit and marked ①. Left: the plan request card still asking "Send 1 comment?" with its line "Claude’s plan Add CSV export".' });
 
   // P4. No, keep planning: the tab stays, its banner's room kept, and takes no more comments.
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'permissionSettled', requestId: 'plan-1', decision: 'deny' } });

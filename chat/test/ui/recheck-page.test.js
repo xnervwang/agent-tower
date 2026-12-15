@@ -119,7 +119,7 @@ test("a subagent's details are laid out as the Claude Code panel's: its tokens w
   assert.match(DETAIL, /e\.startMs > 0 \? seconds\(\(e\.ended && e\.endMs > e\.startMs \? e\.endMs : hostNow\(\)\) - e\.startMs\) : '', C\.tokenText\(e\)\]\.filter\(Boolean\);/, 'how long and its tokens');
   assert.ok(DETAIL.indexOf("if (e.ended && e.summary) out.push(el('pre', 'map-full', String(e.summary)));") < DETAIL.indexOf("out.push(subFold(`${e.key}:prompt`"), 'the report comes before the prompt');
   assert.match(DETAIL, /if \(e\.transcript\) \{\n\s*const open = el\('button', 'map-act map-transcript', 'Open transcript'\);\n\s*open\.type = 'button';\n\s*open\.dataset\.path = e\.transcript;/);
-  assert.match(PAGE, /const transcript = e\.target\.closest\('\.map-transcript'\);\n\s*if \(transcript\) \{ api\.postMessage\(\{ type: 'openFile', path: transcript\.dataset\.path \|\| '', line: 0, col: 0 \}\); return; \}/);
+  assert.match(PAGE, /const transcript = e\.target\.closest\('\.map-transcript'\);\n\s*if \(transcript\) \{ api\.postMessage\(\{ type: 'openFile', path: transcript\.dataset\.path \|\| '', line: 0, col: 0, transcript: true \}\); return; \}/);
   assert.deepEqual([C.tokenText({ tokens: 11900 }), C.tokenText({ tokens: 950 }), C.tokenText({})], ['11.9k tokens', '950 tokens', '']);
 });
 

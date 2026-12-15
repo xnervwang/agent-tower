@@ -35,7 +35,7 @@
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan,
- *               savePlan { text }, branch { itemId }.
+ *               savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes }.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -581,6 +581,52 @@
       .map((c) => `[Re: "${c.selectedText}"] ${c.comment.trim()}`);
     if (!lines.length) return said;
     return `${said ? `${said}\n\n` : ''}Comments on the plan:\n${lines.join('\n')}`.slice(0, DENY_MAX);
+  }
+  /* Whether a click on a link in the plan's tab opens it, as the Claude Code panel's plan preview has it: with Ctrl held
+     (Cmd on a Mac, `mac`); a plain click is the words', to select and comment on as any other words of the plan. */
+  function linkOpens(e, mac) {
+    return !!e && (mac ? !!e.metaKey : !!e.ctrlKey);
+  }
+  /* The words and the comments that keep planning sent (planFeedback), as the Claude Code panel's new look reads them
+     back on the plan call's row: { said, comments: [{ quote, comment }] }, `comments` empty when it sent none. */
+  function planFeedbackParts(text) {
+    const t = String(text == null ? '' : text);
+    const head = 'Comments on the plan:\n';
+    const at = t.startsWith(head) ? 0 : t.indexOf(`\n\n${head}`);
+    if (at < 0) return { said: t.trim(), comments: [] };
+    const rest = t.slice(at === 0 ? head.length : at + 2 + head.length);
+    const comments = rest.split(/\n(?=\[Re: ")/).map((line) => {
+      const m = /^\[Re: "([\s\S]*?)"\] ([\s\S]*)$/.exec(line);
+      return m ? { quote: m[1], comment: m[2].trim() } : { quote: '', comment: line.trim() };
+    }).filter((c) => c.comment);
+    return { said: t.slice(0, at).trim(), comments };
+  }
+  /* The words a plan's row names the plan by, as the Claude Code panel's new look reads them: the plan's first line
+     with words, when it is a heading of one # of at most 200 characters, its runs of spaces made one and a leading
+     "Plan:" or "Implementation plan -" left out; none for a heading that only says Plan, Context, Overview or Summary.
+     { title, whole }: `title` cut to PLAN_ROW_MAX characters at a word, `whole` before the cut; '' for both when none. */
+  const PLAN_ROW_MAX = 80;
+  function planRowTitle(plan) {
+    const none = { title: '', whole: '' };
+    if (typeof plan !== 'string') return none;
+    let heading = '';
+    for (const raw of plan.trimStart().slice(0, 500).split('\n')) {
+      const line = raw.trim();
+      if (!line) continue;
+      const m = /^#(?!#)\s+(.+?)(?:\s+#+)?\s*$/.exec(line);
+      const t = m ? m[1].trim() : '';
+      if (t && !/^#+$/.test(t) && t.length <= 200) heading = t;
+      break;
+    }
+    const whole = heading.replace(/[\s\u2800]+/g, ' ').replace(/^(?:implementation )?plan(?::| [-\u2013\u2014]) /i, '');
+    if (!whole || !/[\p{L}\p{N}]/u.test(whole) || /[\p{Cc}\p{Cf}]/u.test(whole)
+      || /^(?:(?:implementation |claude['’]s )?plan|context|overview|summary)[:.]?$/i.test(whole)) return none;
+    const chars = [...whole];
+    if (chars.length <= PLAN_ROW_MAX) return { title: whole, whole };
+    const head = chars.slice(0, PLAN_ROW_MAX - 1).join('');
+    const space = head.search(/\s\S*$/);
+    const words = space === -1 ? '' : head.slice(0, space).trimEnd();
+    return { title: `${words.length > PLAN_ROW_MAX / 2 ? words : head.trimEnd()}…`, whole };
   }
   /* What a key in a request's deny box does: 'deny' for Enter, which denies with its words, 'leave' for Escape, which
      only leaves the box (a second Esc then stops the turn), and '' for any other key or one typed into an IME. */
@@ -1205,7 +1251,30 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField };
+  /* A compaction's summary as the Claude Code panel's new look shows it: without the sentence the program puts before
+     it, the tools it lists there and the "Summary:" line, nor the closing paragraphs that tell the model to go on; the
+     whole text when nothing else would be left. */
+  const COMPACT_LEAD = 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.';
+  const TOOL_NAME = '[\\w.:-]{1,256}';
+  const COMPACT_HEAD = new RegExp(`^${COMPACT_LEAD.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n\n(?:<system-reminder>\n<tools-used-before-summary>`
+    + `(?:${TOOL_NAME}(?:, ${TOOL_NAME})*)?</tools-used-before-summary>\n</system-reminder>\n)?(?:Summary:\n)?`);
+  const COMPACT_TAILS = Object.freeze([
+    '\n\nThe messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.',
+    '\nContinue the conversation from where it left off without asking the user any further questions. Resume directly \u2014 do not acknowledge the summary, do not recap what was happening, do not preface with "I\'ll continue" or similar. Pick up the last task as if the break never happened.',
+  ]);
+  function compactShown(summary) {
+    const text = String(summary || '');
+    const cut = COMPACT_TAILS.reduce((t, tail) => (t.endsWith(tail) ? t.slice(0, -tail.length) : t), text.replace(COMPACT_HEAD, ''));
+    return cut.trim() ? cut : text;
+  }
+
+  /* The first words of a warning line, which the Claude Code panel's new look sets in strong type: up to the first
+     ":", ";", "," or "." that ends a clause, " · ", " because " or the line's end, at most 64 characters, or
+     "Couldn't <verb>" before a quote. */
+  const WARNING_LEAD = /^(?:Couldn't \w+(?= ")|[^"\u201c\n]{1,64}?(?=[:;,.](?:\s|$)|[\uff1a\uff0c\u3002]| \u00b7| because |\s*$|\r?\n))/;
+  const warningLead = (text) => (WARNING_LEAD.exec(String(text || '')) || [''])[0];
+
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, outcomeOf, codeSpans, inputField, compactShown, warningLead };
 }));
 
 (function () {
@@ -2249,6 +2318,24 @@
       setText(entry, 'tailShown', entry.outTail, fold.tail);
     }
   }
+  /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
+     each comment with its number, the words it is on, cut to 80 characters, and what it says. */
+  function showPlanFeedback(entry, parts) {
+    entry.outShown = null;
+    entry.outMore.hidden = true;
+    entry.outTail.hidden = true;
+    const list = el('div', 'plan-notes plan-feedback');
+    list.append(el('div', 'plan-notes-title', `Comments (${parts.comments.length})`), ...parts.comments.map((c, i) => {
+      const row = el('div', 'plan-note');
+      const body = el('div', 'plan-note-body');
+      const quote = [...c.quote];
+      if (quote.length) body.append(el('div', 'plan-note-quote', `“${quote.length > 80 ? `${quote.slice(0, 80).join('').trimEnd()}…` : c.quote}”`));
+      body.append(el('div', null, c.comment));
+      row.append(el('span', 'plan-note-n', PN.noteNumber(i)), body);
+      return row;
+    }));
+    entry.outPre.replaceChildren(...(parts.said ? [el('div', 'plan-reason', parts.said)] : []), list);
+  }
   /* The editor's problems in a getDiagnostics call's OUT box, a row each: line and column, severity, message, source
      and code, after the file's path for a file other than the one asked about; the rows left out are counted. */
   function showProblems(entry, problems) {
@@ -2282,16 +2369,49 @@
   const SILENT_SHELL = /^\(Bash completed with no output\)$/;
   /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
      Claude Code keeps a plan in is "plan" on the row that writes it, which stays closed; the call that presents the plan
-     is "Claude's plan" with the plan's title; a WebFetch is "Web fetch" and its address; going into plan mode is a line,
-     "Plan mode" and then "Entered", with nothing to open. */
+     is "Claude's plan" with the plan's title, which opens the plan's tab (planRow); a WebFetch is "Web fetch" and its
+     address; going into plan mode is a line, "Plan mode" and then "Entered", with nothing to open. */
   const PLAN_FILE = /[\\/]\.claude[\\/]plans[\\/][^\\/]+\.md$/;
   function ownRow(item) {
     const path = item.file && typeof item.file.path === 'string' ? item.file.path : '';
     if ((item.name === 'Write' || item.name === 'Edit') && PLAN_FILE.test(path)) return { name: item.name, summary: 'plan', planFile: true };
-    if (item.name === 'ExitPlanMode') return { name: 'Claude’s plan', summary: String(item.summary || '').replace(/^#{1,6}\s*/, '').replace(/^Plan:\s*/i, '').trim() };
+    if (item.name === 'ExitPlanMode') return planRow(item);
     if (item.name === 'WebFetch') return { name: 'Web fetch', summary: String(item.summary || '') };
     if (item.name === 'EnterPlanMode') return { name: 'Plan mode', summary: '', entered: true };
     return null;
+  }
+  /* The plan a plan call presents: from the call's input when that carries the plan, as Claude Code's ExitPlanMode
+     once took it, else from the call's request, which Claude Code's engine gives the plan with. { plan, file }, '' for
+     what neither has. */
+  function planOfCall(item) {
+    let v = null;
+    try { v = typeof item.input === 'string' && item.input.trim().startsWith('{') ? JSON.parse(item.input) : null; } catch (_) { v = null; }
+    const ask = [...nodes.values()].find((e) => e.item && e.item.kind === 'permission' && e.item.toolItem === item.id && e.item.request);
+    const req = ask ? ask.item.request : {};
+    const plan = typeof req.plan === 'string' && req.plan.trim() ? req.plan : v && typeof v.plan === 'string' ? v.plan : '';
+    const file = (typeof req.path === 'string' && req.path) || (v && typeof v.planFilePath === 'string' ? v.planFilePath : '');
+    return { plan, file };
+  }
+  /* A plan call's row as the Claude Code panel's new look draws it: "Claude's plan" and the plan's title, which opens
+     the plan's tab (`planLink.to` 'tab': ChatPanel.showPlan), its whole title as the tip when cut; without a title, the
+     name of the plan's file, which opens the file ('file'); "Plan mode" alone for a call whose plan is not known, as a
+     replayed one that carried none. */
+  function planRow(item) {
+    const { plan, file } = planOfCall(item);
+    if (!plan.trim() && !file) return { name: 'Plan mode', summary: '', planLink: null };
+    const { title, whole } = P.planRowTitle(plan);
+    if (title) return { name: 'Claude’s plan', summary: title, planLink: { to: 'tab', tip: title === whole ? '' : whole } };
+    const name = file ? P.pathParts(file).name : '';
+    return { name: 'Claude’s plan', summary: name, planLink: name ? { to: 'file', path: file, tip: file } : null };
+  }
+  /* What the summary of a plan call's row opens (planRow): the plan's tab, or the plan's file as a file's row opens it. */
+  function paintPlanLink(entry, link) {
+    const s = entry.summary;
+    const tab = !!link && link.to === 'tab';
+    s.classList.toggle('plan-link', tab);
+    if (tab) s.dataset.item = entry.item.id; else delete s.dataset.item;
+    if (link && link.to === 'file') { s.classList.add('file-link'); s.dataset.path = link.path; }
+    if (link) s.title = link.tip;
   }
   function diffCell(r, side, numbered) {
     const c = el('div', `diff-row diff-cell ${!r ? 'd-none' : r.k === '+' ? 'd-add' : r.k === '-' ? 'd-del' : 'd-ctx'}`);
@@ -2425,6 +2545,9 @@
     /* Codex's own rows around approvals (codex-composer.js). */
     if (CX && CX.ownsOther(item)) { CX.createOther(entry, item); return; }
     const style = O.otherStyle(item);
+    /* The new look shows a plan to review only by its call's row, which opens the plan's tab (planOfCall): the plan
+       Claude Code's engine puts beside the call takes no room of its own. */
+    if (style === 'plan' && NEW_LOOK) { entry.planHidden = true; entry.el = el('div', 'plan-card tl'); entry.el.hidden = true; return; }
     if (style === 'plan') { createPlan(entry); return; }
     if (style === 'review') { createReview(entry); return; }
     if (style === 'changes') { createChanges(entry); return; }
@@ -2490,9 +2613,17 @@
     entry.bodyBox.append(entry.diffBox, entry.body, entry.textBox, entry.detailBox);
     entry.el.append(meta, entry.head, entry.bodyBox);
   }
+  /* A warning the program gave (a 'line' of level 'warning'), as the Claude Code panel's new look draws it: a warning
+     sign after its time, its first words standing out (P.warningLead). */
+  function warningLine(entry, said, spans) {
+    const lead = P.warningLead(said);
+    entry.lineBody.replaceChildren(...(lead ? [el('b', 'warning-head', lead)] : []), ...spans(said.slice(lead.length)));
+    entry.el.replaceChildren(entry.lineTime, icon('warning'), entry.lineBody);
+  }
   function fillOther(entry, item, prev) {
     if (entry.ask) { fillAsk(entry, item); return; }
     if (entry.cxOwn) { CX.fillOther(entry, item); return; }
+    if (entry.planHidden) return;
     if (entry.plan) { fillPlan(entry, item); return; }
     if (entry.review) { fillReview(entry, item); return; }
     if (entry.changes) { fillChanges(entry, item); return; }
@@ -2513,6 +2644,7 @@
       const rewound = NEW_LOOK && item.otherKind === 'codeRewind';
       entry.lineTime.hidden = rewound;
       if (!rewound) stampIn(entry.lineTime, item);
+      const warned = NEW_LOOK && !rewound && item.level === 'warning';
       if (entry.lineWords !== said) {
         entry.lineWords = said;
         const skipped = /^Code rewind completed/.exec(said);
@@ -2524,8 +2656,9 @@
           entry.el.replaceChildren(entry.lineTime, skipped ? icon('warning') : el('span', 'cr-dash', '–'), words);
           entry.el.classList.add('code-rewind');
           entry.el.classList.toggle('code-rewind-skipped', !!skipped);
-        } else entry.lineBody.replaceChildren(...spans(said));
+        } else if (warned) { warningLine(entry, said, spans); } else entry.lineBody.replaceChildren(...spans(said));
       }
+      entry.el.classList.toggle('line-warning', warned);
       entry.el.classList.toggle('failed', item.state === 'error');
       return;
     }
@@ -2807,6 +2940,7 @@
   /* A plan request whose plan has no card of its own (Claude Code gives the plan only with the request, not with the
      call): the plan shows in the request, where its text takes comments as a card's does. */
   function paintAskPlan(entry, req, decided) {
+    if (NEW_LOOK) { paintAskLine(entry, req, decided); return; }
     const turn = entry.item && entry.item.turn;
     const carded = [...nodes.values()].some((e) => e.plan && e.item && e.item.turn === turn);
     const shown = !decided && typeof req.plan === 'string' && !!req.plan.trim() && !carded;
@@ -2823,9 +2957,53 @@
     if (shown && entry.askPlanText !== req.plan) { entry.askPlanText = req.plan; renderMarkdown(entry.body, req.plan, false); entry.noteMarks = null; }
   }
 
+  /* The new look shows the plan of a plan request only in its tab, as the Claude Code panel's new look does: where the
+     plan showed, an open request keeps one line naming it, "Claude's plan" and its title, which opens the tab, when its
+     call has no row to name it (planRow); the name of the plan's file, which opens the file, for a plan without a title. */
+  function paintAskLine(entry, req, decided) {
+    const item = entry.item;
+    const rowed = !!(item && item.toolItem && nodes.has(item.toolItem));
+    const plan = typeof req.plan === 'string' ? req.plan : '';
+    const { title, whole } = P.planRowTitle(plan);
+    const file = typeof req.path === 'string' ? req.path : '';
+    const shown = !decided && !rowed && !!plan.trim() && (!!title || !!file);
+    if (!entry.askLine) {
+      if (!shown) return;
+      entry.askLine = el('div', 'ask-plan-line');
+      entry.askLink = el('span', 'plan-link');
+      entry.askLink.setAttribute('role', 'link');
+      entry.askLink.tabIndex = 0;
+      entry.askLine.append(el('span', 'ask-plan-name', 'Claude’s plan'), entry.askLink);
+      entry.path.after(entry.askLine);
+    }
+    entry.askLine.hidden = !shown;
+    if (!shown) return;
+    const s = entry.askLink;
+    put(s, title || P.pathParts(file).name);
+    s.classList.toggle('plan-link', !!title);
+    s.classList.toggle('file-link', !title);
+    if (title) { s.dataset.item = item.id; delete s.dataset.path; s.title = title === whole ? '' : whole; }
+    else { s.dataset.path = file; delete s.dataset.item; s.title = file; }
+  }
+
   /* The comments on each open plan request, by request id, as the host keeps them ('planNotes'): [{ id, selectedText,
      comment, start, end }]. */
   const planNotes = new Map();
+  /* They go into the page's saved state too, as the host last gave them: the host's go with the window when it is loaded
+     again, while the request stays open, so the page loaded then gives them back (planNotesKept, once a request it
+     kept comments for is open on it and the host has none for it). */
+  const PLAN_NOTES_KEPT = 5;
+  const keptNotes = kept.planNotes && typeof kept.planNotes === 'object' && !Array.isArray(kept.planNotes) ? { ...kept.planNotes } : {};
+  function keepPlanNotes() {
+    keep({ planNotes: Object.fromEntries([...planNotes].slice(-PLAN_NOTES_KEPT)) });
+  }
+  function giveNotesBack(entry, req, decided) {
+    const id = entry.item && entry.item.requestId;
+    const back = id && !decided && typeof req.plan === 'string' ? keptNotes[id] : null;
+    if (!back) return;
+    delete keptNotes[id];
+    if (!planNotes.has(id) && Array.isArray(back) && back.length) api.postMessage({ type: 'planNotesKept', requestId: id, notes: back });
+  }
   /* The open request that asks to accept a plan, for an agent that takes words with a denial; null when none. */
   function openPlanAsk() {
     if (!caps.denyMessage) return null;
@@ -2841,6 +3019,8 @@
   function notesFromHost(requestId, notes) {
     const list = Array.isArray(notes) ? notes.filter((n) => n && typeof n.id === 'string' && typeof n.comment === 'string') : [];
     if (list.length) planNotes.set(requestId, list); else planNotes.delete(requestId);
+    delete keptNotes[requestId];
+    keepPlanNotes();
     const e = askEntry(requestId);
     if (e) fill(e, e.item);
     else paintNoteMarks(requestId, list);
@@ -2877,6 +3057,7 @@
      its number, its quote and a button that removes it, and only "Send feedback and keep planning", which key 1 presses;
      without comments its own answers. */
   function paintPlanNotes(entry, req, decided) {
+    giveNotesBack(entry, req, decided);
     const plan = typeof req.plan === 'string';
     const notes = plan && !decided ? planNotes.get(entry.item.requestId) || [] : [];
     const marked = notes.map((n) => n.id).join(' ');
@@ -4090,11 +4271,17 @@
         put(entry.exit, code == null ? '' : `Exit code ${code}`);
         fromSubagent(entry.from, item.subagent);
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
+        if (own && 'planLink' in own) paintPlanLink(entry, own.planLink);
         /* A call you declined or stopped, or a plan you answered, is marked so, and shows only the words you gave
            (P.outcomeOf). A call auto mode's classifier refused says why in a line, as the Claude Code panel words it. */
         const blocked = CL ? CL.blockOf(item) : null;
         const declined = blocked ? null : P.outcomeOf(AGENT, item);
         const result = blocked ? `Auto mode: ${blocked}` : declined ? declined.reason : item.result || '';
+        /* A plan kept with comments shows them as a list, as the Claude Code panel's new look reads them back: with the
+           words the user gave (`reason`), or after the program's own sentence when the user gave only comments, which
+           is not shown. */
+        const fed = own && 'planLink' in own && declined && item.outcome === 'kept' ? P.planFeedbackParts(declined.reason || item.result || '') : null;
+        const feedback = fed && fed.comments.length ? { said: declined.reason ? fed.said : '', comments: fed.comments } : null;
         const lines = result ? result.split('\n').length : 0;
         const label = problems && problems.label ? problems.label : item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
         const change = item.change || null;
@@ -4139,7 +4326,7 @@
         const ended = O.commandEnd(AGENT, P.isShell(item.name), item.state, result);
         /* On a Claude Code or OpenCode page a change that went through shows only its lines, as the Claude Code panel's
            new look draws an edit, without the sentence the call told the model. */
-        entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error') || silent || (NEW_LOOK && !!change && item.state === 'done')
+        entry.outBox.hidden = !(result || feedback || ended.noOutput) || (!!todos && item.state !== 'error') || silent || (NEW_LOOK && !!change && item.state === 'done')
           || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label) || (!!own && !!own.entered && item.state === 'done');
         entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
         entry.outBox.classList.toggle('no-output', ended.noOutput);
@@ -4173,12 +4360,13 @@
         const opensPage = item.fetched === true && item.state === 'done' && !declined;
         entry.state.classList.toggle('fetched-open', opensPage);
         entry.state.title = declined ? String(item.result || '').trim() : opensPage ? 'Open the page it got in an editor' : '';
-        if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !declined.reason)) setOpen(entry, true);
+        if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !declined.reason && !feedback)) setOpen(entry, true);
         else entry.head.setAttribute('aria-expanded', entry.open ? 'true' : 'false');
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
           setText(entry, 'inShown', entry.inPre, prompt != null ? prompt : shownInput(entry, item.input));
           if (problems && problems.rows.length) showProblems(entry, problems);
+          else if (feedback) showPlanFeedback(entry, feedback);
           else showOutput(entry, result);
         }
         if (item.child) {
@@ -4262,6 +4450,8 @@
         entry.diffBtn.hidden = !req.hasDiff;
         /* The change of the call it asks for: the whole file's when the request brought its texts. */
         const call = item.toolItem ? nodes.get(item.toolItem) : null;
+        /* The row of a plan call names the plan its request brings (planRow). */
+        if (typeof req.plan === 'string' && call && call.item && call.item.kind === 'tool' && entry.planRowFor !== req.plan) { entry.planRowFor = req.plan; fill(call, call.item); }
         const change = decided ? null : item.change || (call && call.item && call.item.change) || null;
         if (entry.change !== change) { entry.change = change; drawChange(entry.cardDiff, change); }
         entry.cardDiff.hidden = !change;
@@ -4325,8 +4515,10 @@
           : item.status === 'completed' ? compactedWords(item.detail)
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
-        if (item.summary && item.summary !== entry.text) {
-          entry.text = item.summary;
+        /* In the new look the summary shows without the program's own words around it (P.compactShown). */
+        const summary = item.summary && NEW_LOOK ? P.compactShown(item.summary) : item.summary;
+        if (summary && summary !== entry.text) {
+          entry.text = summary;
           scheduleRender(entry);
         }
         break;
@@ -5786,7 +5978,10 @@
     showReplyForks();
     paintEarlier();
     paintImplement();
+    const waitsChanged = (h.status === 'waiting') !== headWaits;
+    headWaits = h.status === 'waiting';
     if (C.inTurnOf(h) !== inTurn || (inTurn && !agentMap)) { inTurn = C.inTurnOf(h); drawMap(); }
+    else if (waitsChanged) drawMap();
     renderBackground(h.background);
     chimeFor(h);
     renderStatus();
@@ -5906,6 +6101,8 @@
   let agentMap = null;
   /* The commands the running turn runs now, which the pill counts with its terminals (composer.js inTurnOf). */
   let inTurn = 0;
+  /* Whether the last head said the conversation waits for the user, which the pill's dot and words follow (pillMap). */
+  let headWaits = false;
   /* head().background, which knows the row in the log that each background command and subagent is drawn on. */
   let bgItems = [];
   let bgKey = '';
@@ -6086,12 +6283,14 @@
     if (last && last.kind === 'tool') return [String(last.name || 'tool'), String(last.summary || '')].filter(Boolean).join(' · ');
     return child && child.last ? String(child.last) : '';
   }
+  /* The kinds of subagent the Claude Code panel's details leave unnamed. */
+  const SUB_DEFAULT_KINDS = Object.freeze(['general-purpose', 'worker']);
   /* Field `name` of the input of the call a subagent was started by (P.inputField). */
   const inputField = (item, name) => P.inputField(item && item.input, name);
   /* A subagent's details, which take the list's place, in the Claude Code panel's order: how it is doing, for how long
-     and its tokens, its kind, its last step while it works, its report once it ended with one, the prompt it was given,
-     its tool calls, and the buttons that show its call in the conversation, open its transcript where the engine names
-     the file, and stop it. */
+     and its tokens, its kind and the model it runs on, its last step while it works, its report once it ended with one,
+     the prompt it was given, its tool calls, and the buttons that show its call in the conversation, open its transcript
+     where the engine names the file, and stop it. */
   function subDetail(e) {
     const { row, item, child } = subRow(e);
     const out = [];
@@ -6099,7 +6298,10 @@
       e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : '', C.tokenText(e)].filter(Boolean);
     out.push(tickedMeta(state));
     const type = inputField(item, 'subagent_type');
-    const kind = [typeof type === 'string' ? type : '', inputField(item, 'run_in_background') === true ? 'background' : ''].filter(Boolean);
+    /* Its kind but for the default ones, the model it runs on where the engine names it, and whether it runs in the
+       background: "Sonnet 5.5 · background", as the Claude Code panel's. */
+    const kind = [typeof type === 'string' && !SUB_DEFAULT_KINDS.includes(type) ? type : '', e.model ? P.modelLabel(e.model) : '',
+      inputField(item, 'run_in_background') === true ? 'background' : ''].filter(Boolean);
     if (kind.length) {
       const meta = el('span', 'map-meta');
       metaParts(meta, kind);
@@ -6125,6 +6327,7 @@
       out.push(subFold(`${e.key}:tools`, `Tool calls (${tools.length})`, [list], true));
     }
     const acts = el('div', 'map-acts');
+    /* The Claude Code panel's details have no way to the call; without this one the map would have none. */
     if (row) {
       const show = el('button', 'map-act map-show', 'Show in conversation');
       show.type = 'button';
@@ -6449,7 +6652,7 @@
       return;
     }
     const transcript = e.target.closest('.map-transcript');
-    if (transcript) { api.postMessage({ type: 'openFile', path: transcript.dataset.path || '', line: 0, col: 0 }); return; }
+    if (transcript) { api.postMessage({ type: 'openFile', path: transcript.dataset.path || '', line: 0, col: 0, transcript: true }); return; }
     const stop = e.target.closest('.map-stop');
     if (stop) {
       const key = stop.dataset.key || '';
@@ -6898,6 +7101,14 @@
   let models = { list: [], free: false, error: '' };
   const modelOpen = new Set();
   let modelIndex = 0;
+  /* A Claude Code page's list has no box to filter it, as the Claude Code panel's has not: the menu takes the keys. */
+  if (AGENT === 'Claude Code') { modelFilter.hidden = true; modelMenu.tabIndex = -1; }
+  /* The model the menu checks: the listed one the conversation runs; on a Claude Code page Default when none is
+     (composer.js claudeCurrent). */
+  const menuCurrent = () => {
+    const given = modelSel.dataset.current || '';
+    return (AGENT === 'Claude Code' ? C.claudeCurrent(models.list, given) : C.listedCurrent(models.list, given)) || given;
+  };
 
   /* The thinking effort the conversation offers, as { values, value, name } of its 'effort' option, or null. */
   function effortNow() {
@@ -7053,9 +7264,8 @@
   }
 
   function renderModelMenu() {
-    const given = modelSel.dataset.current || '';
     /* The listed model the conversation runs, also when Claude Code names it without the context mark its list has. */
-    const current = C.listedCurrent(models.list, given) || given;
+    const current = menuCurrent();
     const query = modelFilter.value.trim();
     const actions = [];
     if (caps.connect) actions.push(modelRow('model-action', 'Connect a provider…', '', { action: 'connect' }, false));
@@ -7070,13 +7280,16 @@
     const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf, { ordered: AGENT === 'Claude Code' }), query);
     const out = [];
     if (models.error) out.push(el('div', 'menu-empty', `Couldn't list models: ${models.error}`));
+    /* A Claude Code page's list is one, with no name over it, as the Claude Code panel's; one model it does not list is
+       checked as Default (menuCurrent), with no In use group of its own. */
     const section = (label, families) => {
       const g = el('div', 'model-group');
       g.dataset.label = label;
-      g.append(el('div', 'model-group-label', label), ...families);
+      if (AGENT !== 'Claude Code') g.append(el('div', 'model-group-label', label));
+      g.append(...families);
       return g;
     };
-    if (current && !query && !models.list.some((x) => x.id === current)) {
+    if (AGENT !== 'Claude Code' && current && !query && !models.list.some((x) => x.id === current)) {
       out.push(section('In use', [familyEl({ key: current, name: current, variants: [{ id: current, name: current, geo: '', label: '' }] }, current, '')]));
     }
     for (const g of groups) out.push(section(g.label, g.families.map((f) => familyEl(f, current, query))));
@@ -7111,7 +7324,7 @@
     closeMenu();
     closeModeMenu(false);
     modelFilter.value = '';
-    const current = C.listedCurrent(models.list, modelSel.dataset.current || '') || modelSel.dataset.current || '';
+    const current = menuCurrent();
     if (current) modelOpen.add(C.modelVariant(current).base);
     modelMenu.hidden = false;
     if (!CH) {
@@ -7124,7 +7337,7 @@
     const i = modelRows().findIndex((r) => r.dataset.modelId === current);
     modelIndex = i >= 0 ? i : 0;
     markModel();
-    if (!(CH && CH.modelsOpened())) modelFilter.focus();
+    if (!(CH && CH.modelsOpened())) (modelFilter.hidden ? modelMenu : modelFilter).focus();
   }
 
   function closeModels(refocus) {
@@ -7153,7 +7366,7 @@
       api.postMessage({ type: 'connectProvider' });
     } else if (row.dataset.action === 'speed') {
       api.postMessage({ type: 'codexSpeed', tier: row.dataset.tier || '' });
-    } else if (row.dataset.modelId && row.dataset.modelId !== (modelSel.dataset.current || '')) {
+    } else if (row.dataset.modelId && row.dataset.modelId !== menuCurrent()) {
       api.postMessage({ type: 'setModel', id: row.dataset.modelId });
     }
   }
@@ -7165,7 +7378,7 @@
     modelIndex = Math.max(0, i);
     markModel();
   });
-  modelFilter.addEventListener('keydown', (e) => {
+  const modelKeys = (e) => {
     const rows = modelRows();
     const row = rows[modelIndex];
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -7182,8 +7395,10 @@
       e.preventDefault();
       toggleFamily(row.dataset.family, e.key === 'ArrowRight');
     }
-  });
-  /* A click in the list keeps the focus in the filter, so the keys go on working. */
+  };
+  modelFilter.addEventListener('keydown', modelKeys);
+  if (modelFilter.hidden) modelMenu.addEventListener('keydown', modelKeys);
+  /* A click in the list keeps the focus in the filter, or in the menu with no filter, so the keys go on working. */
   modelMenu.addEventListener('mousedown', (e) => { if (e.target !== modelFilter) e.preventDefault(); });
   modelMenu.addEventListener('click', (e) => activateModelRow(e.target.closest('.menu-item')));
   document.addEventListener('mousedown', (e) => {
@@ -7697,20 +7912,60 @@
     button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
+    /* As Claude Code's panel lists them: Switch model with the model in use at its right, Focus view as a switch. */
+    if (AGENT === 'Claude Code') {
+      const model = list.find((c) => c.name === 'model');
+      if (model) model.trail = (modelSel.textContent || '').trim();
+      const focus = list.find((c) => c.name === 'focus');
+      if (focus) Object.assign(focus, { toggle: !!view.focus, label: 'Focus view' });
+    }
     /* A section's commands come last, so that no command of the page's own list follows its heading. */
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null });
 
-  /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches. */
-  function matchName(lead, name, query) {
-    const box = el('span', 'menu-name');
+  /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches: where they stand
+     together in it. */
+  function matchName(lead, name, query, cls = 'menu-name') {
+    const box = el('span', cls);
     const n = String(name || '');
     const q = String(query || '').toLowerCase();
     const at = q ? n.toLowerCase().indexOf(q) : -1;
     if (at < 0) { box.textContent = `${lead}${n}`; return box; }
     box.append(`${lead}${n.slice(0, at)}`, el('b', 'menu-match', n.slice(at, at + q.length)), n.slice(at + q.length));
     return box;
+  }
+  /* A slash command's description, with the words typed in bold where they stand in it when its name does not hold
+     them and more than two letters are typed, as Claude Code's panel marks its rows' notes. */
+  function matchDesc(name, description, query) {
+    const q = String(query || '').toLowerCase();
+    if (!NEW_LOOK || q.length <= 2 || String(name || '').toLowerCase().includes(q)) return el('span', 'menu-desc', description || '');
+    return matchName('', description, q, 'menu-desc');
+  }
+  /* A row of a Claude Code conversation's command menu as its panel's new look lays it out (C.slashItems): its section's
+     name over the first of the section, with a line above it after another section; an action of the panel by its name,
+     with the words beside it, or what it shows at the right (the model in use), or its switch; a slash command by its
+     name and description; no icons. */
+  function panelRow(it, i) {
+    const out = [];
+    const prev = menu.items[i - 1];
+    if (!prev || prev.section !== it.section) out.push(el('div', `model-group-label panel-section${prev ? ' after' : ''}`, it.section));
+    const row = el('div', `menu-item slash panel${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
+    row.dataset.index = String(i);
+    row.setAttribute('role', 'option');
+    const q = menu.token.query;
+    if (typeof it.toggle === 'boolean') {
+      const track = el('span', `switch-track${it.toggle ? ' on' : ''}`);
+      track.append(el('span', 'switch-thumb'));
+      row.classList.add('menu-switch');
+      row.setAttribute('aria-checked', it.toggle ? 'true' : 'false');
+      row.append(matchName('', it.label || it.name, q), track);
+    } else if (it.action) {
+      row.append(matchName('', it.label, q), it.trail ? el('span', 'menu-trail', it.trail) : matchDesc(it.label, it.note || '', q));
+    } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.description, q));
+    row.title = it.description || '';
+    out.push(row);
+    return out;
   }
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
@@ -7720,7 +7975,11 @@
     if (menu.kind === 'review') rows.push(el('div', 'model-group-label', menu.branches ? 'Review against a base branch' : '/review'));
     if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
-      if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
+      if (it.panel) { rows.push(...panelRow(it, i)); return; }
+      /* The page's own commands come under 'This page', also after a section of the page's that came first (words that
+         match Claude Code's Model switches best), which has its own name over it. */
+      if (grouped && (i === 0 || it.page !== menu.items[i - 1].page) && !(it.page && it.section)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
+      else if (menu.kind === 'slash' && it.page && !it.section && i > 0 && menu.items[i - 1].page && menu.items[i - 1].section) rows.push(el('div', 'model-group-label', 'This page'));
       /* A page command of a section of its own (Claude Code's Model) comes under the section's name. */
       if (menu.kind === 'slash' && it.section && (i === 0 || menu.items[i - 1].section !== it.section)) rows.push(el('div', 'model-group-label', it.section));
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
@@ -7739,12 +7998,14 @@
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
         /* A Codex page names the rows Codex's own panel names by their title (IDE context, Branch chat) so. */
         const title = CH ? CH.slashTitle(it) : '';
-        row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
+        row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), matchDesc(title || it.name, it.description, menu.token.query));
         if (CH) CH.slashRow(it, row);
       } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : 'No file matches'));
+    /* Claude Code's panel says when nothing answers the words typed after the slash. */
+    if (!rows.length && menu.kind === 'slash' && NEW_LOOK) rows.push(el('div', 'menu-empty', menu.token.query ? 'No matching commands' : 'No slash commands available'));
     if (menu.kind === 'review' && menu.branches && !menu.items.length) rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for branches…' : 'No branch to compare with'));
     if (!rows.length) { closeMenu(); return; }
     menuEl.hidden = false;
@@ -7765,11 +8026,15 @@
     const slash = C.slashToken(text, caret);
     if (slash) {
       const items = slashCommands(slash.query);
-      if (!items.length) { closeMenu(); return; }
-      const keep = menu && menu.kind === 'slash' && menu.items[menu.index];
-      const index = keep ? Math.max(0, items.findIndex((x) => x.name === keep.name && x.page === keep.page)) : 0;
-      /* A highlight the user moved holds while the words typed stay the same (C.slashEnter). */
-      const moved = !!(keep && menu.moved && menu.token.query === slash.query);
+      /* In Claude Code's and OpenCode's conversations the menu stays to say nothing matches (renderMenu). */
+      if (!items.length && !NEW_LOOK) { closeMenu(); return; }
+      /* A highlight holds while the words typed stay the same; new words light the first row again, and in Claude
+         Code's and OpenCode's conversations only when it is a good match for them (C.slashLit), as Claude Code's panel
+         lights it. A highlight the user moved counts for Enter (C.slashEnter). */
+      const keep = menu && menu.kind === 'slash' && menu.token.query === slash.query ? menu.items[menu.index] : null;
+      const kept = keep ? items.findIndex((x) => x.name === keep.name && x.page === keep.page) : -1;
+      const index = kept >= 0 ? kept : C.slashLit(items, slash.query, { agentName: AGENT }) ? 0 : -1;
+      const moved = !!(keep && menu.moved && kept >= 0);
       menu = { kind: 'slash', items, index, token: slash, moved };
       renderMenu();
       return;
@@ -8046,7 +8311,8 @@
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const n = menu.items.length;
-        menu.index = (menu.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+        /* With no row lit, Down lights the first and Up the last. */
+        menu.index = menu.index < 0 ? (e.key === 'ArrowDown' ? 0 : n - 1) : (menu.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
         menu.moved = true;
         renderMenu();
         return;
@@ -8093,7 +8359,9 @@
         accept(how.pick);
         return;
       }
-      accept(menu.index);
+      /* Tab with no row lit takes the first when it is a slash command, as Claude Code's panel completes one. */
+      const first = menu.items[0];
+      accept(menu.index >= 0 ? menu.index : menu.kind === 'slash' && first && typeof first.toggle !== 'boolean' && !first.action ? 0 : -1);
       return;
     }
     if (goalMode && !menu && e.key === 'Escape' && !input.value && !e.ctrlKey && !e.metaKey) {
@@ -8198,6 +8466,13 @@
     const changed = target.closest('button.changes-file');
     if (changed && changed.dataset.path) {
       api.postMessage({ type: 'openFile', path: changed.dataset.path, line: 0, col: 0 });
+      return;
+    }
+    /* A plan's title opens its tab again, or brings it to the front (ChatPanel.showPlan). */
+    const planLink = target.closest('.plan-link');
+    if (planLink && planLink.dataset.item) {
+      e.preventDefault();
+      api.postMessage({ type: 'showPlan', item: planLink.dataset.item });
       return;
     }
     const file = target.closest('.file-link');
@@ -8351,6 +8626,7 @@
     }
   });
   log.addEventListener('keydown', (e) => {
+    if (e.target.matches && e.target.matches('.ask-plan-line > [role="link"]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     const toolHead = e.target.closest && e.target.closest('.tool-head');
     if (!toolHead || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
