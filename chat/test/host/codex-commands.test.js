@@ -37,12 +37,11 @@ test('a Codex tab has /settings and /mcp, the extension registers the commands, 
   assert.match(SOURCE, /return agent\.engine === 'codex' \? require\('\.\/codex-commands'\)\.accountLinks\(r\) : r;/, 'Account & usage gets the links for Codex only');
 });
 
-test('Account & usage has no Settings or Log out link of Codex\'s, as Codex\'s own account and usage part has none', () => {
-  assert.deepEqual(accountLinks({ rows: [{ label: 'Sign-in', value: 'API key' }], links: [] }).links, [], 'signed in');
-  assert.deepEqual(accountLinks({ rows: [{ label: 'Email', value: 'a@b.c' }], links: [] }).links, []);
-  assert.deepEqual(accountLinks({ rows: [{ label: 'Sign-in', value: 'Reading' }], links: [] }).links, []);
-  assert.deepEqual(accountLinks({ rows: [], links: [{ label: 'Log out', command: COMMANDS.signOut }, { label: 'Usage page', command: 'x.usage' }] }).links.map((l) => l.label), ['Usage page'],
-    'a link of the engine\'s own stays');
+test('Account & usage keeps the engine\'s Sign in and Log out links for Codex and has no Settings link, as Claude Code\'s part has none', () => {
+  assert.deepEqual(accountLinks({ rows: [{ label: 'Sign-in', value: 'API key' }], links: [] }).links, [], 'no link of its own');
+  assert.deepEqual(accountLinks({ rows: [], links: [{ label: 'Log out', command: COMMANDS.signOut, arguments: [] }, { label: 'Settings', command: COMMANDS.openSettings },
+    { label: 'Usage page', command: 'x.usage' }] }).links.map((l) => l.label), ['Log out', 'Usage page'], 'the engine\'s Log out and its other links stay, a Settings link does not');
+  assert.deepEqual(accountLinks({ rows: [], links: [{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['codex'] }] }).links.map((l) => l.label), ['Sign in']);
   assert.equal(accountLinks(null), null);
 });
 

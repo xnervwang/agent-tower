@@ -186,10 +186,10 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Restart Background Host** | yes | | [Chat pages](chat.md#conversations-in-the-background) |
 | **Toggle Focus View** | yes, with a chat tab in front | Ctrl+Alt+F in a chat tab; the **Focus** button under the message box | [Chat pages](chat.md#commands) |
 | **Connect a Model Provider** | yes | `Connect a provider…` in a chat tab's model list | [Chat pages](chat.md#commands) |
-| **Sign In to Claude Code or Codex** | yes | | [Chat pages](chat.md#commands) |
-| **Codex Settings** | yes | `/settings` in a Codex conversation; **Settings** in Codex's part of Account & usage in the session list | [Chat pages](chat.md#commands) |
+| **Sign In to Claude Code or Codex** | yes | **Sign in** in Claude Code's or Codex's part of Account & usage, while it needs a sign-in and has none | [Chat pages](chat.md#commands) |
+| **Codex Settings** | yes | `/settings` in a Codex conversation | [Chat pages](chat.md#commands) |
 | **Open Codex config.toml** | yes | **Open config.toml** in Codex Settings | [Chat pages](chat.md#commands) |
-| **Log Out of Codex** | yes | **Log out** in Codex's part of Account & usage, while Codex is signed in | [Chat pages](chat.md#commands) |
+| **Log Out of Codex** | yes | **Log out** in Codex's part of Account & usage, while Codex is signed in with a ChatGPT account or an API key | [Chat pages](chat.md#commands) |
 | **Log Out of Claude Code** | yes | **Log out** in Claude Code's part of Account & usage, with a claude.ai account or a Console account | [Chat pages](chat.md#commands) |
 | **Claude Code Account and Usage** | yes | **View details** in Claude Code's part of Account & usage; `/usage` in a Claude Code conversation | [Chat pages](chat.md#commands) |
 | **Cycle Codex Speed** | yes | The **Speed** rows of a Codex conversation's model list; `/fast` and the other speeds in a Codex conversation | [Chat pages](chat.md#commands) |

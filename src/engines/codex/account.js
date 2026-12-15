@@ -125,13 +125,13 @@ const providerLine = (p) => (p ? `${p.name}${p.region ? ` · ${p.region}` : ''}`
 const NOT_KNOWN = 'Not known yet';
 
 /* The Sign-in line as Codex's own list block has it: NOT_KNOWN until Codex has answered, then the kind of sign-in;
-   a provider that takes no OpenAI sign-in is named instead. */
+   for a provider that takes no OpenAI sign-in, the provider, as Claude Code's part names Amazon Bedrock. */
 function signInRows(st) {
   if (!st.read) return [{ label: 'Sign-in', value: NOT_KNOWN }];
   const a = st.account;
   if (!a) {
     if (!st.requiresOpenaiAuth) {
-      return [st.provider ? { label: 'Account', value: providerLine(st.provider), tooltip: `The model provider in config.toml (${st.provider.id}), which takes no OpenAI sign-in` }
+      return [st.provider ? { label: 'Sign-in', value: providerLine(st.provider), tooltip: `The model provider in config.toml (${st.provider.id}), which takes no OpenAI sign-in` }
         : { label: 'Sign-in', value: 'Not needed', tooltip: 'Codex\'s model provider takes no OpenAI sign-in' }];
     }
     return [{ label: 'Sign-in', value: 'Not signed in' }];
@@ -143,6 +143,22 @@ function signInRows(st) {
     return rows;
   }
   return [{ label: 'Sign-in', value: ACCOUNT_KINDS[a.type] || 'Signed in' }];
+}
+
+/* The commands of the part's links, as Claude Code's part has its own. */
+const COMMANDS = Object.freeze({ signIn: 'agentTower.chat.signIn', logOut: 'agentTower.chat.logOutOfCodex' });
+/* The sign-ins Log out ends, as Codex's own Log out does: a ChatGPT account or an API key. */
+const OPENAI_SIGN_INS = new Set(['chatgpt', 'apiKey']);
+
+/* The part's links, as Claude Code's part has them: Sign in while Codex needs an OpenAI sign-in and has none, Log out
+   while it is signed in with one, each for the channel `channel` names when there is more than one; none before Codex
+   has answered, and none for a provider or a sign-in that takes no OpenAI account. */
+function linksOf(st, channel = '') {
+  if (!st.read) return [];
+  const named = channel ? [channel] : [];
+  const a = st.account;
+  if (!a) return st.requiresOpenaiAuth ? [{ label: 'Sign in', command: COMMANDS.signIn, arguments: ['codex', ...named] }] : [];
+  return OPENAI_SIGN_INS.has(a.type) ? [{ label: 'Log out', command: COMMANDS.logOut, arguments: named }] : [];
 }
 
 /* A bar for each window of the main limit, named "<window> limit" ("Limit" for a window with no length). */
@@ -195,7 +211,7 @@ function viewOf({ state, channel = '', conv = null, usage = null, today = '' } =
   rows.push(...signInRows(st));
   if (st.read) rows.push(...tokenRows(st, today));
   const conversation = conversationOf(conv, usage);
-  return { rows: rows.slice(0, 12), bars: st.read ? barsOf(st) : [], links: [], ...(conversation ? { conversation } : {}) };
+  return { rows: rows.slice(0, 12), bars: st.read ? barsOf(st) : [], links: linksOf(st, channel), ...(conversation ? { conversation } : {}) };
 }
 
 /* A length of `m` minutes that Codex's /status names by months or years: within 5% of a whole number of them. */

@@ -16,8 +16,8 @@
  *                                       again, for the Codex of the chat tab in front; with a ChatGPT or Amazon Bedrock
  *                                       sign-in only
  *
- * and what Show MCP Servers writes for a Codex conversation (mcpText), and Codex's part of Account & usage without
- * links of its own (accountLinks).
+ * and what Show MCP Servers writes for a Codex conversation (mcpText), and Codex's part of Account & usage without a
+ * Settings link (accountLinks).
  */
 const brand = require('../brand');
 const { createCodexSettings } = require('./codex-settings-panel');
@@ -42,12 +42,12 @@ const LOG_OUT = 'Log out';
 const messageOf = (e) => String((e && e.message) || e || 'unknown error');
 
 /*
- * Codex's part of Account & usage as Codex's own account and usage part has it: its rows and no links of its own; the
- * Log out and Settings links are left out, which Log Out of Codex and Codex Settings in the command palette stand for.
+ * Codex's part of Account & usage as Claude Code's part has it: the engine's Sign in and Log out links
+ * (src/engines/codex/account.js) and no Settings link, which Codex Settings in the command palette stands for.
  */
 function accountLinks(info) {
   if (!info || typeof info !== 'object') return info;
-  const links = (Array.isArray(info.links) ? info.links : []).filter((l) => l && l.command !== COMMANDS.signOut && l.command !== COMMANDS.openSettings);
+  const links = (Array.isArray(info.links) ? info.links : []).filter((l) => l && l.command !== COMMANDS.openSettings);
   return { ...info, links: links.slice(0, 3) };
 }
 
