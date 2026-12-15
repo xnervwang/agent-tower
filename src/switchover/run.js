@@ -25,7 +25,8 @@
  *   blocked      another gather holds the lock (`why`)
  *
  * A gather is final when none of the old extensions is installed, here or in any extensions folder of the home folder:
- * a final gather that goes through without a problem makes the record done. A final gather also rewrites the paths in
+ * a final gather that goes through without a problem makes the record done. A release of one of them that depends on
+ * Agent Tower is one of Agent Tower's sources, as old-extensions.js has it, and does not count. A final gather also rewrites the paths in
  * the shared folder and moves OpenCode Agent Plus's downloads of OpenCode, as the migration script's finish does, unless
  * Agent Plus's conversation host still runs; then the record stays as it is and the next start tries again. `sync` is
  * Settings Sync's switches in `userDir` (gather.syncState) when the window is a local one.
@@ -35,6 +36,16 @@ const gather = require('./gather');
 const record = require('./state');
 const copies = require('../../chat/src/shared/installed-copies');
 const { hostName } = require('../agent-host/dirs');
+
+/* The installed copies of the old extensions in the extensions folders of the home folder and `extensionsDir`, but
+   those whose manifest makes them depend on Agent Tower. */
+function oldCopies(extensionsDir, home) {
+  const tower = (dir) => {
+    const deps = (gather.readJson(path.join(dir, 'package.json')) || {}).extensionDependencies;
+    return Array.isArray(deps) && deps.some((d) => typeof d === 'string' && d.toLowerCase() === gather.TOWER_ID);
+  };
+  return copies.roots(extensionsDir, home).filter(gather.isDir).flatMap((r) => copies.liveCopies(r, gather.OLD_EXTENSIONS)).filter((d) => !tower(d));
+}
 
 /* Whether Agent Plus's conversation host runs on this machine: the process holding its lock or one of its instances. */
 function oldHostRunning(c) {
@@ -57,7 +68,7 @@ async function gatherHere(o, { home, env } = {}) {
   const now = () => new Date().toISOString();
   const before = record.read(c.home);
   if (before.done) { out.outcome = 'done'; return out; }
-  const onDisk = copies.roots(o.extensionsDir, c.home).filter(gather.isDir).flatMap((r) => copies.liveCopies(r, gather.OLD_EXTENSIONS));
+  const onDisk = oldCopies(o.extensionsDir, c.home);
   out.final = !(Array.isArray(o.installed) && o.installed.length) && !onDisk.length;
   if (!gather.oldPlaces(c).length) {
     record.update((d) => { d.done = d.done || now(); }, c.home);
@@ -102,4 +113,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { gatherHere, oldHostRunning };
+module.exports = { gatherHere, oldCopies, oldHostRunning };

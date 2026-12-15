@@ -117,8 +117,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     put(k.home, { '.vscode-server/extensions/xnervwang.claude-code-plus-1.34.0/package.json': { name: 'claude-code-plus' } });
     await R.gatherHere(arg(k, []), { home: k.home, env: {} });
     eq((await R.gatherHere(arg(k, []), { home: k.home, env: {} })).outcome, 'waiting', 'an old extension installed but not running in this window still counts');
+    put(k.home, { '.vscode-server/extensions/xnervwang.codex-plus-2.0.0/package.json': { name: 'codex-plus', extensionDependencies: ['XnervWang.Agent-Tower'] } });
     fs.writeFileSync(path.join(k.exts, '.obsolete'), JSON.stringify({ 'xnervwang.claude-code-plus-1.34.0': true }));
-    eq((await R.gatherHere(arg(k, []), { home: k.home, env: {} })).final, true, 'one VS Code has marked for deletion does not');
+    eq([R.oldCopies(k.exts, k.home), (await R.gatherHere(arg(k, []), { home: k.home, env: {} })).final], [[], true],
+      'one VS Code has marked for deletion does not, nor a release of one that depends on Agent Tower');
   }
 
   /* ── nothing there ── */
