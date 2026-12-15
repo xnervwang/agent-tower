@@ -46,7 +46,7 @@ Each header shows how many rows match your [current filter](#narrow-the-list). C
 
 | Part | What it tells you |
 | --- | --- |
-| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else, in another VS Code window, a terminal or another program. Grey: closed in this window lately, one of the last 50 closed here; its tooltip adds "still running" while the conversation runs |
+| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else, in another VS Code window, a terminal or another program. Muted blue, between that blue and grey: no tab shows it, but its agent still runs it in the background; it stays among the open conversations and out of `Recently closed`, and clicking it opens its tab here again. Grey: closed in this window lately, one of the last 50 closed here; its tooltip adds "still running" while the conversation runs |
 | Agent logo | The agent the conversation runs in |
 | Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Red ring: such a question while it is still working. Green: a turn is running. Green ring: only background work runs. No dot: stopped, with nothing asked |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
@@ -62,7 +62,7 @@ A conversation counts as read after it stays in front for 1.5 seconds. A row is 
 
 ## How rows are ordered
 
-Within each group and `Ungrouped`, conversations open anywhere come first, ordered by the 15-minute slot of their last message. Slots start at :00, :15, :30 and :45 on this machine's clock, with the newest slot first. Conversations that aren't open anywhere follow, from the most recent last message to the oldest. These include rows with a grey stripe.
+Within each group and `Ungrouped`, conversations open anywhere come first, ordered by the 15-minute slot of their last message. Slots start at :00, :15, :30 and :45 on this machine's clock, with the newest slot first. If an agent still runs a conversation with no tab or window showing it, its row comes with the other open rows and has a muted blue stripe halfway between the solid blue of a row open in this window and the grey of a row recently closed here. Conversations that aren't open anywhere follow, from the most recent last message to the oldest. These include rows with a grey stripe.
 
 A row's position within its slot depends on when you open the conversation and when a message arrives.
 

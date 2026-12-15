@@ -391,8 +391,9 @@ function createHost(deps) {
       rec.idleTimer = setTimeout(() => {
         rec.idleTimer = null;
         if (!mayClose(rec)) return;
-        log(`closing ${rec.key}: nothing pending and not shown for ${Math.round(idleConversationMs / 60000)} min`);
-        closeRecord(rec);
+        const why = `nothing pending and not shown for ${Math.round(idleConversationMs / 60000)} min`;
+        log(`closing ${rec.key}: ${why}`);
+        closeRecord(rec, { why });
       }, idleConversationMs);
       if (typeof rec.idleTimer.unref === 'function') rec.idleTimer.unref();
     } else if (!may && rec.idleTimer) {
@@ -527,7 +528,8 @@ function createHost(deps) {
 
   /* With `keep` the conversation goes on in its program for the next host: its object is let go of, not disposed, and
      its journal stays. A message handed to it that it has not taken counts as not taken: the host is stopping, or lets
-     go of the conversation (`why`). */
+     go of the conversation (`why`). Its object's dispose() is told why too, for the engine's log (src/engines/contract.js
+     dispose). */
   function closeRecord(rec, { abort = false, keep = false, why = '' } = {}) {
     if (records.get(rec.key) !== rec) return;
     records.delete(rec.key);
@@ -538,7 +540,8 @@ function createHost(deps) {
     try { rec.unsub(); } catch (_) { /* gone */ }
     if (keep) rec.journal.close();
     else {
-      try { if (typeof rec.conv.dispose === 'function') rec.conv.dispose(); } catch (e) { log(`closing ${rec.key}: ${(e && e.message) || e}`); }
+      const told = why === STOPPING ? 'the conversation host stopped' : why || 'the conversation host let go of it';
+      try { if (typeof rec.conv.dispose === 'function') rec.conv.dispose({ why: told }); } catch (e) { log(`closing ${rec.key}: ${(e && e.message) || e}`); }
       rec.journal.remove();
     }
     for (const fn of rec.endWaiters.splice(0)) fn(null);

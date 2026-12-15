@@ -23,6 +23,8 @@
  *   lastUserAt from this window or another one when they have the conversation open, as they saw each message sent;
  *              otherwise when OpenCode last began a turn of it.
  *   processes  this window, another VS Code window holding it, and each place elsewhere: more than one is a warning.
+ *   live       while the conversation host keeps it open (hosted()), its tab closed or not: OpenCode keeps its program
+ *              running while a conversation is open in it.
  *   delete     only a session that no VS Code window and no terminal interface has open, and that runs no turn
  *              anywhere. The core adds its own rules (archived, not pinned) before it asks.
  *   temporary  while Agent Tower keeps temporary conversations (src/host/temporary.js), create can start one. Delete
@@ -262,15 +264,17 @@ function createSessionSource(deps) {
 
   /* What the host says of its conversations, by id: { activity, waitingFor } for one that runs a turn, waits for an
      answer or runs background work, in the shape of a window's report, and lastReplyAt when its last reply landed,
-     which marks one that answered with no page of it unread before OpenCode's records are read again. */
+     which marks one that answered with no page of it unread before OpenCode's records are read again. Every one the
+     host keeps open is there, with `kept`: OpenCode keeps its program running while a conversation is open in it, so
+     the row is `live`. */
   async function hostRuns() {
     const out = new Map();
     if (typeof deps.hosted !== 'function') return out;
     let list = null;
     try { list = await deps.hosted(); } catch (_) { list = null; }
     for (const c of Array.isArray(list) ? list : []) {
-      if (!c || typeof c.id !== 'string') continue;
-      const r = {};
+      if (!c || typeof c.id !== 'string' || !c.id) continue;
+      const r = { kept: true };
       if (['working', 'waiting', 'background'].includes(c.state)) {
         r.activity = c.state;
         if (c.state === 'waiting' && c.waitingFor && typeof c.waitingFor === 'object') {
@@ -278,7 +282,7 @@ function createSessionSource(deps) {
         }
       }
       if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
-      if (r.activity || r.lastReplyAt) out.set(c.id, r);
+      out.set(c.id, r);
     }
     return out;
   }
@@ -439,6 +443,7 @@ function createSessionSource(deps) {
       row.running = false;
     }
     if (places.length) row.elsewhere = places;
+    if (host && host.kept) row.live = true;
     const processes = (here ? 1 : 0) + (locked && !locked.has(r.id) ? 0 : deps.holder(r.id) ? 1 : 0) + places.length;
     if (processes > 1) row.processes = processes;
     const hover = backgroundLines(here && here.background);

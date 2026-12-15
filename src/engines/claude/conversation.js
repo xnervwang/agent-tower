@@ -10,8 +10,10 @@
  *
  * The process starts with the first message, or with start(); a new conversation gets its session id here
  * (--session-id), so it has one before the program answers, and an existing one is resumed (--resume). The process
- * ends with dispose(), or when it fails; the next message starts it again on the same session. dispose() closes its
- * input: a turn it runs that was not stopped (abort()) it finishes before it exits, and it is not killed meanwhile.
+ * ends with dispose(), when it fails, or once no window has shown the conversation for IDLE_STOP_MS while it had
+ * nothing to do (setShown(), from the conversation host); the next message starts it again on the same session.
+ * dispose() closes its input: a turn it runs that was not stopped (abort()) it finishes before it exits, and it is not
+ * killed meanwhile.
  * Before each start the conversation is looked for in other processes (sessions.js): one open in a terminal or Claude
  * Code's own panel is not started here, since two processes would write one transcript.
  *
@@ -196,6 +198,10 @@ const SETTINGS_WAIT_MS = 5000;
 const ANNOUNCE_WAIT_MS = 10000;
 const STOP_WAIT_MS = 10000;
 const EXIT_WAIT_MS = 3000;
+/* How long the program of a conversation no window shows, with nothing to do, goes on before it is stopped (setShown). */
+const IDLE_STOP_MS = 5 * 60 * 1000;
+/* What the log says stopped a program as its conversation was let go, when dispose() is given no reason. */
+const CLOSED = 'the conversation was closed';
 /* How often the records of a `claude --bg` session the conversation started are read while it has not ended. */
 const JOB_CHECK_MS = 5000;
 const STDERR_KEPT = 8192;
@@ -552,13 +558,18 @@ function contextOf(u) {
  *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
  *                    host gives so that one of its runner processes holds the program's input and output, else
  *                    child_process.spawn
+ *   onProcess()      optional: hears that the program started or exited, which changes whether running() is true
  *   now              for checks
  *   exitWaitMs       for checks: how long a process stop() stops has to exit before it is killed, else EXIT_WAIT_MS
+ *   idleStopMs       for checks: how long the program of a conversation no window shows, with nothing to do, goes on
+ *                    before it is stopped (setShown), else IDLE_STOP_MS
  */
 function createConversation(opts) {
   const { ctx = {}, cwd, now = Date.now, program = async () => '', onChange = () => {} } = opts;
   const spawn = opts.spawn || (typeof ctx.spawn === 'function' ? ctx.spawn : childProcess.spawn);
   const exitWait = opts.exitWaitMs > 0 ? opts.exitWaitMs : EXIT_WAIT_MS;
+  const idleStopMs = opts.idleStopMs > 0 ? opts.idleStopMs : IDLE_STOP_MS;
+  const toldProcess = () => { try { if (typeof opts.onProcess === 'function') opts.onProcess(); } catch (_) { /* the engine's own */ } };
   const env = ctx.env || process.env;
   const channelsOf = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
   const envOf = (name) => ({ ...env, ...(pick(channelsOf(), name).env || {}) });
@@ -744,6 +755,8 @@ function createConversation(opts) {
   /* Set once leaveRunning() left the program to finish without the conversation: nothing is written or withdrawn from
      then on. */
   let suspended = false;
+  /* What the log says stopped the program as the conversation was let go (dispose()). */
+  let closedWhy = CLOSED;
   /* While a `claude --bg` session the conversation started has not ended, its records are read again every JOB_CHECK_MS. */
   let jobTimer = null;
   const checkJobs = () => {
@@ -770,6 +783,7 @@ function createConversation(opts) {
     const changed = conv.status !== status || conv.waitingKind !== kind || conv.waitingTool !== tool || conv.waitingInput !== input;
     conv.status = status; conv.waitingKind = kind; conv.waitingTool = tool; conv.waitingInput = input;
     if (changed) { try { onChange(); } catch (_) { /* heard */ } }
+    reviewIdle();
   };
   /* After a prompt was answered: the one still waiting, last asked, else another wait (otherWaits), else the turn at
      work. */
@@ -838,6 +852,7 @@ function createConversation(opts) {
       if (said) afterEffortCommand(said.effortCommand);
     }
     if (ev.type === 'turnEnd' && !replaying) replyEffort(ev);
+    if (ev.type === 'pending') pendingList = Array.isArray(ev.items) ? ev.items : [];
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
     /* The permission mode the program says it runs in (mapper.js): the mode option follows it. */
     if (ev.type === 'permissionMode') { modeSeen(ev.mode); return; }
@@ -880,6 +895,7 @@ function createConversation(opts) {
     if (ev.type === 'userMessage' && linesAfter.length) lineUp();
     if (ev.type === 'turnEnd') { try { titleOfTranscript(); } catch (_) { /* the title stays */ } }
     if (ev.type === 'turnEnd' && relaunch && !current) { relaunch = false; conv.stop(RELAUNCH); }
+    reviewIdle();
   };
 
   /* Ends the turn the program was running when it stopped; send() ends a turn whose message never reached the
@@ -1263,6 +1279,7 @@ function createConversation(opts) {
     let child;
     try { child = startLink(l, { cwd, spawn }); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
     proc = child;
+    toldProcess();
     { const f = ownTranscript(); procKnows = f ? sizeOf(f) : -1; }
     launchedAllowing = bypassOk;
     /* Recorded once the process has its pid, which a runner's child gets only after it started. */
@@ -1274,7 +1291,7 @@ function createConversation(opts) {
       child.onError((e) => {
         if (failed) return;
         failed = true;
-        if (proc === child) { proc = null; if (proto) proto.close(); proto = null; }
+        if (proc === child) { proc = null; if (proto) proto.close(); proto = null; toldProcess(); }
         reject(Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }));
       });
       child.onExit((code, signal) => {
@@ -1282,7 +1299,8 @@ function createConversation(opts) {
         const by = stopReasons.get(child);
         say(`claude (pid ${child.pid}) exited ${code !== null && code !== undefined ? `with code ${code}` : `on ${signal}`}${by ? `, stopped by the engine: ${by}` : ', not stopped by the engine'}`);
         if (opts.processes && Number.isInteger(child.pid)) opts.processes.ended(child.pid);
-        if (proc === child) onExit(code, signal);
+        if (proc === child) { onExit(code, signal); toldProcess(); }
+        reviewIdle();
       });
       child.onErrorOutput((d) => { stderr = (stderr + d).slice(-STDERR_KEPT); logErrorOutput(child, d); });
       proto = createProtocol({
@@ -1434,6 +1452,38 @@ function createConversation(opts) {
   let ending = null;
   /* The process dispose() let go with a turn running, which finishes that turn and exits by itself. */
   let finishing = null;
+
+  /*
+   * A conversation no window shows (setShown(false), which the conversation host calls on each change of its state)
+   * stops its program once it has had nothing to do for idleStopMs: no turn runs or waits to start, no message waits to
+   * be written or taken up, no prompt, question or dialog waits for the user, no side question is asked, and the
+   * program's latest `pending` list is empty (no command, monitor or subagent left running, no `claude --bg` session it
+   * follows, no timer, loop or wake-up). Each of those coming back, and a window that shows it, stops the count; the
+   * conversation stays as it is, and the next message resumes it in a program started anew. One never told is taken as
+   * shown, as in a window, where it is never stopped so.
+   */
+  let shown = true;
+  let idleTimer = null;
+  /* The items of the latest `pending` event, and how many side questions are being asked. */
+  let pendingList = [];
+  let sideAsks = 0;
+  const idleNow = () => !shown && !disposed && !!proc && proc !== ending && !starting && !current && conv.status === 'idle'
+    && !inbox.size && !unwritten.size && !queuedIds.size && !pendingAsks.size && !otherWaits.size && !pendingList.length && !sideAsks;
+  const idleWords = () => `no window showed it for ${idleStopMs >= 60000 ? `${Math.round(idleStopMs / 60000)} min` : `${Math.round(idleStopMs / 1000)} s`} and it had nothing to do`;
+  /* Starts the count when the conversation has become idle with no window, and stops it once it is not. */
+  const reviewIdle = () => {
+    const idle = idleNow();
+    if (idle && !idleTimer) {
+      idleTimer = setTimeout(() => { idleTimer = null; if (idleNow()) conv.stop(idleWords()); }, idleStopMs);
+      if (idleTimer.unref) idleTimer.unref();
+    } else if (!idle && idleTimer) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+    }
+  };
+  /* Whether a window shows the conversation now, as the conversation host tells it. */
+  conv.setShown = (on) => { shown = !!on; reviewIdle(); };
+
   conv.start = () => {
     if (proc && !starting && proc !== ending) return Promise.resolve();
     if (!starting) {
@@ -1441,7 +1491,8 @@ function createConversation(opts) {
         const old = proc;
         if (old && old === ending) await new Promise((resolve) => old.onExit(() => resolve()));
         return begin();
-      })().finally(() => { starting = null; });
+      })().finally(() => { starting = null; reviewIdle(); });
+      reviewIdle();
     }
     return starting;
   };
@@ -1499,6 +1550,7 @@ function createConversation(opts) {
   const deliver = (e) => {
     unwritten.add(e);
     const enqueue = () => { queue = queue.then(run, run).then(() => {}, () => {}); };
+    reviewIdle();
     const run = async () => {
       /* A message withdrawn before its turn to be written (dispose()) is not written, nor is any once the conversation
          was left running (leaveRunning()). */
@@ -1564,7 +1616,7 @@ function createConversation(opts) {
           mapper.startTurn('');
           if (c.announce) { c.announce = null; clearTimeout(timer); current = null; } else emit({ type: 'turnEnd', turnId, reason: 'aborted', at: now() });
         }
-        if (disposed && proc && proc !== ending && !turnGoesOn()) conv.stop('the conversation was closed');
+        if (disposed && proc && proc !== ending && !turnGoesOn()) conv.stop(closedWhy);
         return;
       }
       if (suspended) return;
@@ -2238,6 +2290,7 @@ function createConversation(opts) {
     const child = proc;
     if (!child) return;
     ending = child;
+    reviewIdle();
     stopReasons.set(child, String(reason));
     if (!kill) {
       finishing = child;
@@ -2282,22 +2335,29 @@ function createConversation(opts) {
    * permission prompt that waits it takes as failed), while the window letting it go may take longer than the exit wait
    * to be gone (VS Code gives its extensions up to 5 s to deactivate). A window that opens the conversation meanwhile
    * waits for the process (begin). The engine disposes the conversation again as the window goes; that leaves it so.
-   * Its process ends either way, so a stop launchChanged() left for the turn's end is dropped.
+   * Its process ends either way, so a stop launchChanged() left for the turn's end is dropped. `o.why`, when given, is
+   * what the log says stopped the process (the conversation host's reason for letting the conversation go); else that
+   * the conversation was closed, unless an earlier dispose() said why. A process already stopping (its input closed)
+   * is not stopped again, as when the engine disposes its conversations after the host let them go.
    */
-  conv.dispose = () => {
+  conv.dispose = (o) => {
+    const why = o && typeof o.why === 'string' && o.why.trim() ? o.why.trim() : '';
+    closedWhy = why || (disposed ? closedWhy : CLOSED);
     disposed = true;
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
     /* A message not written to the program yet is not written: withdrawn while the conversation still has listeners. */
     for (const e of [...unwritten]) withdraw(e, 'unsent');
     relaunch = false;
     if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
-    if (proc && proc !== finishing) {
-      if (turnGoesOn()) endInput('the conversation was closed', false);
-      else conv.stop('the conversation was closed');
+    if (proc && proc !== finishing && proc !== ending) {
+      if (turnGoesOn()) endInput(closedWhy, false);
+      else conv.stop(closedWhy);
     }
     listeners.clear();
   };
-  /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again. */
-  conv.reuse = () => { disposed = false; };
+  /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again. Until
+     the conversation host says otherwise, a window shows it. */
+  conv.reuse = () => { disposed = false; shown = true; };
   /* The messages sent and never written to the program, oldest first, as send() was given them; `running` marks the one
      the turn in progress was begun for. A notice of the engine's own is not one. */
   conv.unsent = () => [...unwritten].filter((e) => !e.withdrawn && !e.notice && e.sent).map((e) => ({
@@ -2397,6 +2457,7 @@ function createConversation(opts) {
     const history = (o && Array.isArray(o.history) ? o.history : [])
       .filter((h) => h && typeof h.question === 'string' && typeof h.response === 'string')
       .map((h) => ({ question: h.question, response: h.response, ...(typeof h.fallbackNotice === 'string' && h.fallbackNotice ? { fallback_notice: h.fallbackNotice } : {}) }));
+    sideAsks += 1;
     try {
       if (!proto || proto.closed || proc === ending || starting) {
         const started = conv.start();
@@ -2419,6 +2480,8 @@ function createConversation(opts) {
       clearTimeout(timer);
       if (outer) outer.removeEventListener('abort', onOuter);
       if (sideAsking === ctl) sideAsking = null;
+      sideAsks -= 1;
+      reviewIdle();
     }
   };
 
@@ -2546,4 +2609,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };
+module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };

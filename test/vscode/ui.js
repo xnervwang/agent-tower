@@ -3869,6 +3869,64 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!await frontIs(SLT.quiet), 'Reopen Closed Conversation opens it again in a tab');
   });
 
+  /* A conversation its agent still runs with no tab open (a Session's `live`), as the conversation host keeps one whose
+     tab closed during a turn: not in Recently closed, a stripe of its own halfway between the blue of an open row and the
+     grey of a closed one, the dot of its turn, and its tab opens here again from its row. It ends as it began, open in a
+     tab and in front. */
+  await step('sessions-live', async () => {
+    needs('sessions-rows');
+    await openConv('sl-quiet');
+    await frontIs(SLT.quiet);
+    await patch('sl-quiet', { live: true, state: 'working', activity: 'working', running: true });
+    await src('return src.close(arg);', 'sl-quiet');
+    await showSessions('agentTower.sessions');
+    await slAway();
+    const rows = await slWait((r) => (slFind(r, SLT.quiet, 'ungrouped') || {}).stripe === 'live' && !slFind(r, SLT.quiet, 'closed'));
+    const mine = rows && slFind(rows, SLT.quiet, 'ungrouped');
+    check(!!mine && mine.dot === 'green' && !mine.dim, 'a conversation its agent still runs is not in Recently closed once its tab closes: its row has the stripe of one running with no tab open, the green dot of its turn, and is not dimmed',
+      rows ? rows.filter((r) => r.title === SLT.quiet) : await slRows().catch(() => null));
+    /* The three stripes as drawn over the list: this row's, and probes of the open and the closed one. */
+    const colours = async () => sl.evaluate((t) => {
+      const row = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].find((r) => r.querySelector('.sl-title').textContent === t);
+      const stripe = row && row.querySelector('.sl-stripe');
+      const probe = (cls) => { const s = document.createElement('span'); s.className = `sl-stripe ${cls}`; document.body.appendChild(s); const c = getComputedStyle(s).backgroundColor; s.remove(); return c; };
+      return { live: stripe && getComputedStyle(stripe).backgroundColor, title: stripe && stripe.title, here: probe('s-here'), closed: probe('s-closed'),
+        body: getComputedStyle(document.body).backgroundColor };
+    }, SLT.quiet);
+    const judge = (which, c) => {
+      const body = rgbaOf(c.body);
+      const over = (css) => { const x = rgbaOf(css); return x && body ? x.slice(0, 3).map((v, i) => v * x[3] + body[i] * (1 - x[3])) : null; };
+      const [live, here, closed] = [over(c.live), over(c.here), over(c.closed)];
+      const far = (a, b) => (a && b ? Math.round(Math.hypot(...a.map((v, i) => v - b[i]))) : 0);
+      const said = { live: rgbOf(live), here: rgbOf(here), closed: rgbOf(closed), fromHere: far(live, here), fromClosed: far(live, closed), contrast: live && body ? contrast(live, body) : null };
+      check(!!live && far(live, here) >= 40 && far(live, closed) >= 40 && live[2] - live[0] >= 30 && said.contrast >= 2,
+        `${which}: the stripe is bluer than the grey of a closed row and plainly apart from the solid blue of an open one, and stands out from the list`, said);
+    };
+    let c = await colours();
+    check(c.title === 'Running in the background, no tab open', 'its stripe\'s hover says it runs in the background with no tab open', c.title);
+    judge('dark', c);
+    const box = async () => {
+      const h = await sl.locator('.sl-section[data-key="ungrouped"] > .sl-head').boundingBox().catch(() => null);
+      return h ? { x: h.x, y: h.y - 4, width: h.width, height: h.height + 8 * 29 + 8 } : sidebarBox();
+    };
+    await look('sessions-live', { expect: `A close view of the UNGROUPED band and the rows under it, in a dark theme. ${SLT.quiet} is among the first rows, its title not dimmed, with a green dot on its logo and at its start a solid stripe of a muted blue: plainly bluer than grey, and plainly duller than the deep blue stripe of a conversation open in this window where one is in view. It is not outlined like the stripes of Open in another window and OpenCode in a terminal.` },
+      await box());
+    await slTheme(THEMES.light);
+    c = await colours();
+    judge('light', c);
+    await look('sessions-live-light', { expect: `The same close view in a light theme: ${SLT.quiet} has a solid stripe of a muted mid blue, plainly visible on the light background, plainly lighter and greyer than the deep blue stripe of a conversation open in this window where one is in view, and not grey.` },
+      await box());
+    await slTheme(THEMES.dark);
+    const before = (await calls('codex')).length;
+    await slRowLoc(SLT.quiet).click();
+    const front = await frontIs(SLT.quiet);
+    const asked = (await calls('codex')).slice(before);
+    check(!!front && asked.some((x) => x[0] === 'open' && x[1][0] === 'sl-quiet' && x[2] && x[2].where === 'tab'),
+      'clicking its row opens its tab in this window again', asked);
+    await patch('sl-quiet', { live: false, state: 'idle', activity: 'stopped', running: false });
+    check(!!await slWait((r) => (slFind(r, SLT.quiet, 'ungrouped') || {}).stripe === 'here'), 'and it is open here again');
+  });
+
   await step('sessions-search', async () => {
     needs('sessions-rows');
     await showSessions('agentTower.sessions');

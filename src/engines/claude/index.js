@@ -47,7 +47,10 @@
  * (conversation.js windowsChanged).
  *
  * A row has the Git branch its conversation's last message was written on (`branch`), and, listed for a folder, the
- * name of the Claude Code worktree of that folder it runs in (`worktree`, sessions.js worktreeOf).
+ * name of the Claude Code worktree of that folder it runs in (`worktree`, sessions.js worktreeOf). The row of a
+ * conversation whose program this engine runs now has `live` true, whether a window shows it or not; in the
+ * conversation host one that no window shows stops its program once it has had nothing to do for a while
+ * (conversation.js setShown), and its row then has no `live`.
  *
  * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
  * through its program. Its list row says where in `elsewhere` (sessions.js openProcesses and placeOf): a terminal,
@@ -381,6 +384,8 @@ function createEngine(ctx = {}) {
       rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
+      /* Its row's `live` follows whether its program runs; ctx.idleStopMs, for checks, shortens the idle stop. */
+      onProcess: () => changed({ sessionId: c.id }), idleStopMs: ctx.idleStopMs,
       trust: () => folders.startOf(c),
       projectTrusted: () => folders.trustedNow(c.cwd, c.channel()),
       onApplied: (a) => choices.keepShown(c.id, { model: remember.model ? keptModel(a.model) : '', effort: remember.effort && EFFORTS.includes(a.effort) ? a.effort : '' }),
@@ -451,7 +456,7 @@ function createEngine(ctx = {}) {
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
     const dispose = c.dispose;
-    c.dispose = () => { c.letGo = true; account.closed(c.id); dispose(); };
+    c.dispose = (o) => { c.letGo = true; account.closed(c.id); dispose(o); };
     attach(c, !o.sessionId || o.unsent === true);
     return c;
   };
@@ -930,6 +935,8 @@ function createEngine(ctx = {}) {
         }
         if (!row) continue;
         row.status = c.status;
+        /* Its program runs: the conversation is open here, shown in a window or not. */
+        if (c.running()) row.live = true;
         if (c.status === 'waiting' && c.waitingKind) row.waitingFor = { kind: c.waitingKind, tool: c.waitingTool, ...(c.waitingInput ? { input: c.waitingInput } : {}) };
         row.lastUserAt = Math.max(row.lastUserAt || 0, c.lastUserAt);
         /* A turn that runs has not answered yet. */

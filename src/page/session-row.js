@@ -4,8 +4,8 @@
 
 /*
  * One row of the session list, as the Conversations view (src/page/session-list-page.js) and the chat pages' history
- * list (chat/media/history-list.js) draw it: the stripe at its start (open here, open somewhere else, closed here
- * lately), the agent's logo with the status dot at its top right, the title with its marks, and at its end a window or
+ * list (chat/media/history-list.js) draw it: the stripe at its start (open here, open somewhere else, running in the
+ * background with no tab open, closed here lately), the agent's logo with the status dot at its top right, the title with its marks, and at its end a window or
  * terminal icon when it is open somewhere else, the pin, the envelope of an unread reply, the time, and the row's
  * buttons, which take the place of the last three while the row is hovered. The row's data is what src/session-list.js
  * gives for it (rowView). A field is written only when its value differs, so a one-row change rewrites one row.
@@ -34,7 +34,7 @@
   };
   /* The row's buttons, in their order, with their names. */
   const ACTS = [['pin', 'Pin', 'pin'], ['unpin', 'Unpin', 'unpin'], ['rename', 'Rename', 'pencil'], ['archive', 'Archive', 'archive'], ['unarchive', 'Unarchive', 'restore']];
-  const STRIPE_WORDS = { here: 'Open in this window', elsewhere: 'Open somewhere else', closed: 'Closed here lately' };
+  const STRIPE_WORDS = { here: 'Open in this window', elsewhere: 'Open somewhere else', live: 'Running in the background, no tab open', closed: 'Closed here lately' };
   /* The stripe's hover. A grey stripe alone reads as a conversation that has stopped, so one whose turn or background
      work is still running says so. */
   const stripeWords = (row) => (row.stripe === 'closed' && row.runs ? 'Closed here lately, still running' : STRIPE_WORDS[row.stripe] || '');

@@ -98,6 +98,8 @@ function normInfo(s) {
   if (['user', 'background', 'subagent'].includes(s.kind)) out.kind = s.kind;
   for (const k of ['parentId', 'branch', 'worktree']) if (typeof s[k] === 'string' && s[k]) out[k] = s[k];
   if (s.unseen === true) out.unseen = true;
+  /* Its engine runs a program of its own now, shown in a window or not (src/engines/contract.js listSessions). */
+  if (s.live === true) out.live = true;
   /* Whether Codex has named the conversation, and when it did (src/engines/codex/items.js), for who gave it its title
      (src/host/codex-titles.js). */
   if (s.named === true) out.named = true;
