@@ -6381,3 +6381,16 @@ body.vscode-high-contrast #log .msg.user.peer .user-box, body.vscode-high-contra
 #log .sys-line .sys-raw:empty {
   display: none;
 }
+/* On a Codex page, as Codex Plus draws a notice: its line on one line, cut by the page's width, and once opened its whole
+   text in the line's place, which a click folds again (chat.js). */
+body[data-agent="Codex"] #log .sys-line > summary {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body[data-agent="Codex"] #log details.sys-line[open] > summary {
+  display: none;
+}
+body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
+  cursor: pointer;
+}

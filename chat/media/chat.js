@@ -8401,6 +8401,13 @@
       else if (peer.dataset.session) api.postMessage({ type: 'openConversation', sourceId: peer.dataset.source || '', sessionId: peer.dataset.session });
       return;
     }
+    /* On a Codex page a notice opened folds again at a click on its text, as Codex Plus's bubble does, unless the click
+       ended a selection. */
+    const sysText = AGENT === 'Codex' ? target.closest('details.sys-line[open] > .aside-text') : null;
+    if (sysText && (!window.getSelection() || window.getSelection().isCollapsed)) {
+      sysText.parentElement.open = false;
+      return;
+    }
     const relay = target.closest('a.relay-name');
     if (relay) {
       e.preventDefault();

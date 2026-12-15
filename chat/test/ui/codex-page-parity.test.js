@@ -28,3 +28,16 @@ test("with agentTower.chat.userMessageEdge on, a Codex page's own messages have 
   assert.match(rule('body:not([data-agent="Codex"]) .msg.user .user-box'), /border-radius: var\(--at-radius\);/, 'the large corners stay the Claude Code panel\'s new look');
   assert.match(rule('body.vscode-high-contrast .msg.user .user-box'), /border-width: 1px 1px 1px 3px;/);
 });
+
+test("on a Codex page a notice's folded line keeps all its words, cut by the page's width, as Codex Plus cuts it", () => {
+  const O = require('../../media/agent-own.js');
+  const long = 'x'.repeat(300);
+  assert.equal(O.asideLine({ label: 'Agent Tower notice', line: long }), `Agent Tower notice: ${long}`, 'no "…" of the page\'s own after 200 characters');
+  assert.equal(O.asideLine({ label: 'Hook feedback', text: long }), `Hook feedback: ${'x'.repeat(200)}…`, 'a line other pages fold to keeps its cut');
+  assert.match(rule('body[data-agent="Codex"] #log .sys-line > summary'), /white-space: nowrap;\s*overflow: hidden;\s*text-overflow: ellipsis;/);
+});
+
+test("on a Codex page a notice opened shows its whole text in place of its line, and a click on the text folds it again, as Codex Plus's bubble does", () => {
+  assert.match(rule('body[data-agent="Codex"] #log details.sys-line[open] > summary'), /display: none;/);
+  assert.match(PAGE, /const sysText = AGENT === 'Codex' \? target\.closest\('details\.sys-line\[open\] > \.aside-text'\) : null;\n\s*if \(sysText && \(!window\.getSelection\(\) \|\| window\.getSelection\(\)\.isCollapsed\)\) \{\n\s*sysText\.parentElement\.open = false;/);
+});
