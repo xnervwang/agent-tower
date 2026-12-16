@@ -282,7 +282,7 @@ test('the contract, the draft helpers and the window features say what the comma
   assert.match(CONTRACT, /`context` 'editor' marks a text an editor command attached/);
   assert.ok(!ENTRIES.includes('Add Cell to Conversation') && ENTRIES.includes('cellDraft(cell)            Add Cell to Chat on a page that takes no text files'));
   const what = (id) => FEATURES.find((f) => f.id === id).what;
-  assert.match(what('editor-menus-more'), /^Claude Code's other ways in from the editor: Add Cell to Chat in a notebook cell's title bar and Fix with Agent Tower on a failed test, each putting a reference in the message box and the cell or the failure in a card above it/);
+  assert.match(what('claude-editor-cards'), /^What the editor adds to a Claude Code conversation: Add Cell to Chat on a notebook cell, Fix with Agent Tower on a JSON error and on a failed test each put a few words with the place's @ reference in the message box and the rest in a card above it/);
   assert.match(what('fix-with'), /puts "Fix this problem in" the place after what the message box holds, and the problem in a card above the box/);
   assert.ok(!JSON.stringify(FEATURES).includes('Add Cell to Conversation'));
   const WINDOW = fs.readFileSync(path.join(ROOT, '..', 'test', 'vscode', 'chat', 'lib', 'gap-host.js'), 'utf8');
