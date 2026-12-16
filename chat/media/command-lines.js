@@ -21,6 +21,9 @@
  *           the page's fonts do
  *   read out  while VS Code reads the page out for a screen reader (the page's `vscode-using-screen-reader` class), the
  *           box holds the command as it is, one run of text, and is laid out again as soon as that changes
+ *   odd     a character that does not show as what it is (media/command-odd.js) is in a box of its own (`cmd-odd`), and
+ *           its line is not split into steps; the card then says that the command has unusual characters, in words for
+ *           a screen reader that show while the page is read out (`cmd-caution`, before the box; media/command-odd.css)
  *
  * Only a line's first SHAPED_CHARS characters are split into words, a line longer than that has no steps, and the lines
  * after the first SHAPED_LINES are left whole, as on the panel. A Codex page keeps its own command box.
@@ -38,6 +41,13 @@
   /* The longest word kept unbroken, and the longest word kept with the && or | before it. */
   const WORD_MAX = 18;
   const LEAD_MAX = 14;
+  /* The odd characters of a line (media/command-odd.js), none without it. */
+  const Odd = typeof module === 'object' && module.exports ? require('./command-odd.js') : (typeof self !== 'undefined' ? self : {}).CommandOdd;
+  /* The runs of odd characters in `line`: past Odd.MOST of them the rest is one run, and on a line not `shaped` all
+     from the first is one. */
+  const oddRanges = (line, shaped) => (Odd ? Odd.oddRanges(line, shaped ? Odd.MOST : 0) : []);
+  /* What a card says of a command with odd characters in it. */
+  const UNUSUAL = 'The command has unusual characters.';
 
   const printable = (s) => /^[!-~]+$/.test(s);
   /* The words of `text` (its first SHAPED_CHARS characters): runs of plain text, and each word of 2 to WORD_MAX
@@ -111,11 +121,33 @@
     return out;
   }
 
+  /* The parts of `line` with odd characters in it: each run of them as { odd }, the text between them in words (as
+     plain text on a line past the first SHAPED_LINES, where all from the first odd character on is one run); null for
+     a line without any. */
+  function oddParts(line, shaped) {
+    const runs = oddRanges(line, shaped);
+    if (!runs.length) return null;
+    const out = [];
+    let from = 0;
+    for (const [start, end] of runs) {
+      const plain = line.slice(from, start);
+      if (shaped) out.push(...wordParts(plain));
+      else if (plain) out.push({ text: plain });
+      out.push({ odd: line.slice(start, end) });
+      from = end;
+    }
+    out.push(...wordParts(line.slice(from)));
+    return out;
+  }
+
   /* The lines of `command` as { text, chain, parts }: `parts` its steps and the gaps between them for a line that
-     chains commands (`chain`), else its words; a line past the first SHAPED_LINES is one plain run. */
+     chains commands (`chain`), else its words; a line with odd characters in it its words and those characters, never
+     its steps (oddParts); a line past the first SHAPED_LINES is one plain run but for its odd characters. */
   function lineParts(command) {
     const text = typeof command === 'string' ? command : String(command == null ? '' : command);
     return text.split('\n').map((line, n) => {
+      const odd = oddParts(line, n < SHAPED_LINES);
+      if (odd) return { text: line, chain: false, parts: odd };
       if (n >= SHAPED_LINES) return { text: line, chain: false, parts: line ? [{ text: line }] : [] };
       const steps = stepParts(line);
       return { text: line, chain: !!steps, parts: steps || wordParts(line) };
@@ -185,15 +217,40 @@
         if (p.lead) append(doc, s, [{ word: p.lead }]);
         append(doc, s, p.parts);
         into.append(s);
+      } else if (p.odd !== undefined) {
+        const o = doc.createElement('span');
+        o.className = 'cmd-odd';
+        o.dataset.odd = '';
+        o.textContent = p.odd;
+        into.append(o);
       } else into.append(doc.createTextNode(p.text));
     }
   }
+  /* The card's words before `box` while `command` has odd characters in it (UNUSUAL), said to a screen reader with
+     `say` when they come; none once it has none. command-odd.css shows them only while the page is read out, and only
+     before a command's box that shows. */
+  function caution(box, command, say) {
+    const had = box.previousElementSibling && box.previousElementSibling.classList.contains('cmd-caution') ? box.previousElementSibling : null;
+    const odd = !!Odd && Odd.hasOdd(command);
+    if (!odd) {
+      if (had) had.remove();
+      return;
+    }
+    if (had) return;
+    const words = box.ownerDocument.createElement('div');
+    words.className = 'cmd-caution';
+    words.dataset.caution = '';
+    words.textContent = UNUSUAL;
+    box.before(words);
+    if (typeof say === 'function') say(UNUSUAL);
+  }
   /* Fills `box` with `command`, a block for each of its lines (lineParts), or the command as it is while the page is
-     read out, and keeps its `data-too-wide` up to date. */
-  function fill(box, command) {
+     read out, and keeps its `data-too-wide` and the card's words on odd characters (caution) up to date. */
+  function fill(box, command, say) {
     const doc = box.ownerDocument;
     const read = readOut(doc);
     const had = filled.get(box);
+    caution(box, command, say);
     if (had && had.command === command && had.read === read && had.first && had.first === box.firstChild) { watch(box); return; }
     if (read) box.textContent = command;
     else {
@@ -209,5 +266,5 @@
     watch(box);
   }
 
-  return { lineParts, wordParts, stepParts, fill, markTooWide, STEP_WIDTHS, SHAPED_CHARS, SHAPED_LINES, WORD_MAX };
+  return { lineParts, wordParts, stepParts, oddParts, fill, markTooWide, STEP_WIDTHS, SHAPED_CHARS, SHAPED_LINES, WORD_MAX, UNUSUAL };
 }));

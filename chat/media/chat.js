@@ -6821,9 +6821,10 @@
         entry.fold.hidden = decided;
         entry.fold.setAttribute('aria-expanded', folded ? 'false' : 'true');
         entry.fold.title = folded ? 'Show the whole request' : 'Fold the request to its title';
-        /* A command on a Claude Code or OpenCode page in its lines, words and steps (window.CommandLines). */
+        /* A command on a Claude Code or OpenCode page in its lines, words and steps (window.CommandLines), its odd
+           characters marked and said to a screen reader. */
         entry.what.classList.toggle('mono', lines.mono);
-        if (lines.mono && AGENT !== 'Codex' && window.CommandLines) window.CommandLines.fill(entry.what, inFolder(lines.what));
+        if (lines.mono && AGENT !== 'Codex' && window.CommandLines) window.CommandLines.fill(entry.what, inFolder(lines.what), sayToReader);
         else entry.what.textContent = inFolder(lines.what);
         entry.what.hidden = !lines.what;
         entry.desc.textContent = lines.desc;

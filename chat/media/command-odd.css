@@ -1,0 +1,94 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The characters of a command on a Claude Code or OpenCode request card that do not show as what they are
+   (media/command-odd.js), each in a box of its own as the Claude Code panel marks them: a hairline in the colour the
+   editor highlights such characters with, set into the character's room, with rounded corners and 2px at its sides.
+   The card's words on them (`cmd-caution`, media/command-lines.js) are for a screen reader alone while the box marks
+   them; while the page is read out the box holds the command as it is, and the words show over it as the panel shows
+   a caution on its card: a warning sign at their start (one drawn here), the read ink at 12/13 of the chat's size, in
+   a ground and an edge of the warning colour with corners of 8px. A Codex page keeps its own command box. */
+
+/* --cc-warning-accent   the panel's warning colour
+   --cc-odd-character-border   the edge of an odd character: the editor's for the characters it highlights
+   --cc-warning-mark, --cc-warning-fill, --cc-warning-border   a caution's sign, ground and edge
+   --cc-icon      the size of a sign beside words: the chat's size and 3px, to an even number of pixels, from 16 to 20
+   --cc-sign-warning   a warning sign, a triangle with an exclamation mark in it, as a mask */
+body:not([data-agent="Codex"]) {
+  --cc-warning-accent: #e5a54b;
+  --cc-odd-character-border: var(--vscode-editorUnicodeHighlight-border, var(--cc-warning-accent));
+  --cc-warning-mark: #e1c08d;
+  --cc-warning-fill: color-mix(in srgb, var(--cc-warning-accent) 10%, transparent);
+  --cc-warning-border: color-mix(in srgb, var(--cc-warning-mark) 48%, transparent);
+  --cc-icon: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
+  --cc-sign-warning: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.6L14.4 13.4H1.6Z'/%3E%3Cpath d='M8 6.1V7.9'/%3E%3Ccircle cx='8' cy='10.5' r='.375' fill='black'/%3E%3C/svg%3E");
+}
+body.vscode-light:not([data-agent="Codex"]) {
+  --cc-warning-mark: #a87a00;
+  --cc-warning-fill: oklch(from var(--at-raised) calc(l - .03) .03 80);
+  --cc-warning-border: color-mix(in srgb, var(--cc-warning-mark) 85%, transparent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) {
+  --cc-warning-fill: transparent;
+  --cc-warning-border: var(--cc-warning-mark);
+}
+body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+  --cc-warning-mark: #8a6408;
+}
+
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono .cmd-odd {
+  outline: 1px solid var(--cc-odd-character-border);
+  outline-offset: -1px;
+  border-radius: 2px;
+  padding-inline: 2px;
+}
+
+/* The words on odd characters show nowhere but before a command's box that shows, and there only to a screen reader. */
+.cmd-caution {
+  display: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-caution:has(+ .perm-what.mono:not([hidden])) {
+  display: block;
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+}
+body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-caution:has(+ .perm-what.mono:not([hidden])) {
+  position: relative;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  clip-path: none;
+  white-space: normal;
+  flex: none;
+  width: auto;
+  height: auto;
+  margin: 4px 0;
+  padding: 4px 8px 4px calc(var(--cc-icon) + 12px);
+  border: 1px solid var(--cc-warning-border);
+  border-radius: 8px;
+  background: var(--cc-warning-fill);
+  color: var(--cc-ink-read);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  width: var(--cc-icon);
+  height: 1lh;
+  background: var(--cc-warning-mark);
+  mask: var(--cc-sign-warning) center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

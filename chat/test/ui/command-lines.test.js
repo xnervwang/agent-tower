@@ -330,7 +330,7 @@ test('the page loads the style after the new look\'s and the script before chat.
     'nothing between them but the sheet that caps the command box, which sets no property this one sets on the same element');
   assert.ok(at('command-lines.js') >= 0 && at('command-lines.js') < at('chat.js'));
   const lines = PAGE.split('\n');
-  const fill = lines.findIndex((l) => /window\.CommandLines\.fill\(entry\.what, inFolder\(lines\.what\)\)/.test(l));
+  const fill = lines.findIndex((l) => /window\.CommandLines\.fill\(entry\.what, inFolder\(lines\.what\), sayToReader\)/.test(l));
   assert.ok(fill > 0, 'chat.js fills the box with the command');
   assert.match(lines[fill], /if \(lines\.mono && AGENT !== 'Codex' && window\.CommandLines\) window\.CommandLines\.fill/);
   assert.match(lines[fill + 1], /else entry\.what\.textContent = inFolder\(lines\.what\);/);
