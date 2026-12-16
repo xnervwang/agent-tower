@@ -183,6 +183,65 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(X.mayHaveOld({ home: h.home, env: {} }), true, 'where they left something, it does');
   }
 
+  /* ── the title records a window writes for the conversations it lists before its gather starts ── */
+  {
+    const home = fs.realpathSync(tmp('switch-titled'));
+    const at = (rel) => path.join(home, ...rel.split('/'));
+    const read = (rel) => { try { return JSON.parse(fs.readFileSync(at(rel), 'utf8')); } catch (_) { return null; } };
+    const OC = 'ses_CCCCCCCCCCCCCCCCCCCCCCCCCC', OD = 'ses_DDDDDDDDDDDDDDDDDDDDDDDDDD';
+    const codexTower = '.codex/plugins/data/agent-work-plan-agent-tower', chatTower = '.agent-tower-chat/plans';
+    const plan = (title) => ({ rows: [{ id: 'r1', title }] });
+    const titled = (title) => ({ format: 1, title, by: 'extension', at: T0 });
+    put(home, {
+      '.agent-plus/switch.json': { format: 1, parts: { claude: { state: 'agent-plus' }, codex: { state: 'agent-plus' }, supervisors: { state: 'agent-plus' } } },
+      [`.claude/plugins/data/agent-work-plan-agent-plus/${SID(1)}.json`]: plan('Claude Code plan'),
+      [`.claude/plugins/data/agent-work-plan-agent-plus/${SID(1)}.title.json`]: titled('old'),
+      [`.codex/plugins/data/agent-work-plan-codex-plus/${TID(1)}.json`]: plan('Codex plan'),
+      [`.codex/plugins/data/agent-work-plan-codex-plus/${TID(1)}.title.json`]: titled('old'),
+      [`.codex/plugins/data/agent-work-plan-codex-plus/${TID(2)}.json`]: plan('Codex Plus plan'),
+      [`.opencode-agent-plus/plans/${OB}.json`]: plan('OpenCode plan'),
+      [`.opencode-agent-plus/plans/${OB}.title.json`]: titled('old'),
+      [`.opencode-agent-plus/plans/${OB}.nudged`]: '',
+      [`.agent-plus-chat/plans/${OA}.json`]: plan('chat page plan'),
+      [`.opencode-agent-plus/plans/${OC}.json`]: plan('older than the one in Agent Tower'),
+      [`.opencode-agent-plus/plans/${OD}.json`]: '{"half":',
+    });
+    /* Newer than all of that: a window's title records of the conversations it lists, OpenCode Agent Plus's of one
+       whose plan is in Agent Plus's chat folder, Agent Plus's of one whose plan Codex Plus kept, and a plan of OC that
+       Agent Tower has gone on writing. */
+    const NOW = Date.now();
+    const listed = { format: 1, title: 'listed', by: 'user', at: NOW };
+    put(home, {
+      [`${tower}/${SID(1)}.title.json`]: listed, [`${codexTower}/${TID(1)}.title.json`]: listed, [`${chatTower}/${OB}.title.json`]: listed,
+      [`.opencode-agent-plus/plans/${OA}.title.json`]: listed, [`.codex/plugins/data/agent-work-plan-agent-plus/${TID(2)}.title.json`]: listed,
+      [`${chatTower}/${OC}.json`]: plan('Agent Tower plan'),
+    }, NOW);
+    const r = await R.gatherHere({ userDir: at('.vscode-server/data/User'), extensionsDir: at('.vscode-server/extensions'), installed: ['xnervwang.opencode-agent-plus'], local: false }, { home, env: {} });
+    eq([r.outcome, r.problems, r.counts.claude, r.counts.codex, r.counts.chat], ['gathered', 0, 1, 2, 2],
+      'a conversation with a title record Agent Tower wrote before the gather still has its plan copied, for each agent');
+    eq([read(`${chatTower}/${OB}.json`), fs.existsSync(at(`${chatTower}/${OB}.nudged`)), (read(`${chatTower}/${OB}.title.json`) || {}).title],
+      [plan('OpenCode plan'), true, 'listed'], 'an OpenCode conversation\'s plan and other files come in beside that record, which, newer, stays');
+    eq([read(`${codexTower}/${TID(1)}.json`), (read(`${codexTower}/${TID(1)}.title.json`) || {}).title], [plan('Codex plan'), 'listed'], 'a Codex one\'s likewise');
+    eq([read(`${tower}/${SID(1)}.json`), (read(`${tower}/${SID(1)}.title.json`) || {}).title], [plan('Claude Code plan'), 'listed'],
+      'and a Claude Code one\'s, whose files come over each on its own');
+    eq([read(`${chatTower}/${OA}.json`), read(`${codexTower}/${TID(2)}.json`)], [plan('chat page plan'), plan('Codex Plus plan')],
+      'of two old folders, the one with the plan gives it, though the other has a newer title record of the conversation');
+    eq(read(`${chatTower}/${OC}.json`), plan('Agent Tower plan'), 'a plan Agent Tower wrote later than the old one is left as it is');
+    const report = fs.readFileSync(at(`.agent-tower-migration/${r.stamp}/report.txt`), 'utf8');
+    eq([/^ {4}2 conversations' plans to copy into plans\//m.test(report), /^ {2}note: 1 JSON file that does not parse was left out: /m.test(report),
+      /every target has all \d+ items of its sources$/m.test(report)], [true, true, true],
+    'the report counts them in the plural, a JSON file that does not parse in the singular, and its own check finds every plan in place');
+    put(home, { [`.opencode-agent-plus/plans/${OB}.title.json`]: { format: 1, title: 'renamed', by: 'user', at: NOW + 60000 } }, NOW + 60000);
+    const last = await R.gatherHere({ userDir: at('.vscode-server/data/User'), extensionsDir: at('.vscode-server/extensions'), installed: [], local: false }, { home, env: {} });
+    const lastReport = fs.readFileSync(at(`.agent-tower-migration/${last.stamp}/report.txt`), 'utf8');
+    eq([last.outcome, last.problems, (read(`${chatTower}/${OB}.title.json`) || {}).title, read(`${chatTower}/${OB}.json`), /^ {4}1 conversation's plans to copy into plans\//m.test(lastReport)],
+      ['gathered', 0, 'renamed', plan('OpenCode plan'), true], 'once Agent Tower has the plan, a conversation the old folder wrote to since comes over as a whole, and the report says so in the singular');
+    const only = tmp('switch-title-only');
+    put(only, { [`${OB}.title.json`]: listed, [`closed/${OA}.json`]: plan('closed') });
+    eq(G.missingOf({ kind: 'plans', target: only, items: [OB, OA] }), [OB],
+      'the gather\'s check counts a conversation with only a title record as lacking its plan, and one with only closed rows as having it');
+  }
+
   /* ── a gather killed half way is picked up by the next ── */
   {
     const k = makeHome(tmp);
@@ -267,7 +326,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   };
   const MOVED = 'Agent Tower has copied over what the extensions it replaces kept on this machine: the work plans of 3 Claude Code and 1 Codex conversations, '
     + '2 records of the supervisors and 5 other files.';
-  const STILL = 'Old Claude and Old Core are still installed, and while they are, a second conversation list sits beside Agent Tower\'s and opens conversations in the Claude Code and Codex panels.';
+  const STILL = 'Old Claude and Old Core are still installed, and while they are, a second conversation list sits beside Agent Tower\'s and opens conversations in the Claude Code panel.';
   const SYNC = 'Settings Sync is on and syncs extensions, so uninstalling them here uninstalls them on your other machines signed in to the same account too.';
   const SSH = 'Uninstalling also puts Agent Tower in their place in remote.SSH.defaultExtensions.';
   const asked = (control) => control.state.said.filter((s) => s.message.startsWith('Agent Tower has copied over') || s.message.includes('remote.SSH.defaultExtensions lists'));
@@ -385,8 +444,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const [s] = asked(control);
     eq([s.message.split(` A backup`)[0], s.message.split(`${STAMP}. `)[1], s.buttons],
       ['Agent Tower has copied over what the extensions it replaces kept on this machine: the work plans of 1 OpenCode conversation.',
-        'Old Core is still installed, and while it is, a second conversation list sits beside Agent Tower\'s and opens conversations in the Claude Code and Codex panels.',
-        ['Uninstall It', 'Keep It for Now']], 'one of them alone is named in the singular');
+        'Old Core is still installed.',
+        ['Uninstall It', 'Keep It for Now']], 'one of them alone is named in the singular, and the core, whose list shows only what the others give it, says nothing of one');
+  }
+
+  /* Where the old list opens conversations, by which of them are installed. */
+  {
+    const opens = (...ids) => X.wording({ list: ids.map(([id, name]) => ({ id, name })), counts: {}, stamp: '', ssh: null, syncs: false }).message;
+    const C = ['xnervwang.claude-code-plus', 'Old Claude'], CX = ['xnervwang.codex-plus', 'Old Codex'], OC = ['xnervwang.opencode-agent-plus', 'Old OpenCode'];
+    const K = [CORE, 'Old Core'], CE = ['xnervwang.claude-code-extras', 'Older Claude'], CXE = ['xnervwang.codex-extras', 'Older Codex'];
+    const beside = 'a second conversation list sits beside Agent Tower\'s and opens conversations in';
+    eq([opens(OC, K), opens(CX, K), opens(C, CX, OC, K), opens(CXE, CE)], [
+      `Old OpenCode and Old Core are still installed, and while they are, ${beside} Old OpenCode's chat tabs.`,
+      `Old Codex and Old Core are still installed, and while they are, ${beside} the Codex panel.`,
+      `Old Claude, Old Codex, Old OpenCode and Old Core are still installed, and while they are, ${beside} the Claude Code and Codex panels and in Old OpenCode's chat tabs.`,
+      `Older Codex and Older Claude are still installed, and while they are, ${beside} the Claude Code and Codex panels.`,
+    ], 'OpenCode Agent Plus\'s list opens its own chat tabs, Claude Code Plus\'s the Claude Code panel and Codex Plus\'s the Codex panel, under their earlier ids too');
   }
 
   /* None installed, only Remote - SSH's list. */
