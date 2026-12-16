@@ -33,6 +33,11 @@
  * - Enter while the message box is empty, or while nothing has the focus, answers the request with its highlighted
  *   answer (entersAnswer, highlighted). The answer highlighted is the one the focus was last on, as the panel lights
  *   the answer it has the focus on and keeps it lit after the focus leaves (litAnswer).
+ * - The box for other words is lit as the panel's fourth answer while the focus is in it (REASON), none of the three
+ *   then lit, and stays lit once the focus leaves it holding words or for elsewhere on the card; left empty for
+ *   anywhere else, the card lights its first answer again (litOnLeaving). While it is lit, Enter from the empty message
+ *   box denies with its words (enterDecision). Esc in it, where Esc declines the request, leaves its words to the
+ *   message box (escapeWords).
  */
 (function (root, factory) {
   const api = factory();
@@ -696,14 +701,40 @@
     const list = (Array.isArray(buttons) ? buttons : []).filter(pressable);
     return list.find(lit) || list[0] || null;
   }
+  /* What the card has lit while it is its box for other words rather than one of the three answers. */
+  const REASON = 'reason';
   /* The answer among `buttons` the card lights: the one whose decision is `focused`, the one the focus was last on,
-     while it is shown; else No once all of the change was rejected (`noYes`); else the first one shown; null for none.
-     One just pressed, and so disabled until the request is settled, stays lit. */
+     while it is shown; none while that is the box for other words (REASON); else No once all of the change was
+     rejected (`noYes`); else the first one shown; null for none. One just pressed, and so disabled until the request
+     is settled, stays lit. */
   function litAnswer(buttons, focused, noYes) {
+    if (focused === REASON) return null;
     const list = (Array.isArray(buttons) ? buttons : []).filter((b) => !!b && !!b.dataset && !!b.dataset.decision && !b.hidden);
     return (focused && list.find((b) => b.dataset.decision === focused)) || (noYes && list.find((b) => b.dataset.decision === 'deny')) || list[0] || null;
   }
+  /* What the card has lit, `lit`, once the focus leaves its box for other words, which holds `words`: the box stays
+     lit while it holds words or while the focus goes to elsewhere on the card (`onCard`); an empty box left for
+     anywhere else gives the light back to the card's first answer (''). */
+  function litOnLeaving(lit, words, onCard) {
+    return lit === REASON && !onCard && !String(words == null ? '' : words).trim() ? '' : lit;
+  }
+  /* The decision Enter from the empty message box, or with the focus nowhere, gives a request whose card lights `lit`
+     among `buttons`: with the box for other words lit and open (`reasonOpen`), a denial, which carries its words;
+     else the highlighted answer's; '' for none. */
+  function enterDecision(buttons, lit, reasonOpen) {
+    if (lit === REASON) return reasonOpen ? 'deny' : '';
+    const b = highlighted(buttons);
+    return b ? b.dataset.decision : '';
+  }
+  /* The message box's text `text` once Esc in the box for other words, declining the request, leaves it the box's
+     `words`: on a line of their own after what it held, or alone when it held nothing. */
+  function escapeWords(text, words) {
+    const w = String(words == null ? '' : words).trim();
+    const t = String(text == null ? '' : text);
+    if (!w) return t;
+    return t.trim() ? `${t}\n${w}` : w;
+  }
 
   return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
-    menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, MENU_ORDER, MENU_WORDS, tipSide, tipSpot, TIP_WAIT, TIP_KEPT };
+    menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, litOnLeaving, enterDecision, escapeWords, REASON, MENU_ORDER, MENU_WORDS, tipSide, tipSpot, TIP_WAIT, TIP_KEPT };
 }));

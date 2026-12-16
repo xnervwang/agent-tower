@@ -482,6 +482,48 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-ke
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within .perm-key {
   visibility: hidden;
 }
+/* With words in it the box keeps room at its right for the key that sends them, which is written there while the focus
+   is in it: "Enter" in the quiet ink at .85 of the words, 7px in from its right and 4px up from its bottom, "Enter to
+   send" and more room once the page is wider than 35em, as the panel's new look writes it in its box for other words. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row {
+  position: relative;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny:not(:placeholder-shown) {
+  padding-right: var(--cc-send-room, 3.2em);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within:has(> .perm-deny:not(:placeholder-shown))::after {
+  content: var(--cc-send, "Enter") / "Enter to send";
+  position: absolute;
+  right: 7px;
+  bottom: 4px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  line-height: calc(var(--vscode-chat-font-size, 13px) + 5px);
+  color: var(--cc-quiet);
+  pointer-events: none;
+}
+@container middle (width > 35em) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row {
+    --cc-send: "Enter to send";
+    --cc-send-room: 6.5em;
+  }
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within:has(> .perm-deny:not(:placeholder-shown))::after {
+  color: var(--cc-primary);
+  opacity: .7;
+}
+/* The box lit as the card's fourth answer once the focus has left it (chat.js paintLit): its edge in the control
+   border, in the focus colour in a high contrast theme, as the panel's new look frames it. */
+body:not(.vscode-high-contrast):not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within) {
+  border-color: var(--cc-control-border);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within) {
+  border-color: var(--vscode-focusBorder);
+}
+/* While the focus is in the box, No says what Esc does from there, as the panel's new look words it: it declines the
+   request and leaves the box's words to the message box (chat.js escapeFromDeny), on a Claude Code page. */
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after {
+  content: "Esc to cancel";
+}
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny {
   padding: 0;
   line-height: inherit;
