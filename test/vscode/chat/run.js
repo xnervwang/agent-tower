@@ -3632,6 +3632,10 @@ async function main() {
     if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t1-menu-session')) await require('./lib/t1-menu-session').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t1-menu-mcp')) await require('./lib/t1-menu-mcp').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {

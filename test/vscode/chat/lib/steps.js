@@ -74,6 +74,10 @@ const NEEDS = {
   'slow-reload': [],
   'outside-run': [],
   'claude-find': [],
+  't1-menu-picks': [],
+  't1-menu-account': [],
+  't1-menu-session': [],
+  't1-menu-mcp': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

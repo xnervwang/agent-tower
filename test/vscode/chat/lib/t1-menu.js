@@ -1,0 +1,275 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The command menu ("/") of a Claude Code conversation's page, for test/vscode/chat/run.js, on the stand-in claude
+ * program (helper/claude-stand-in.js) of a channel of agentTower.chat.claude.channels whose profile
+ * (helper/stand-in-profiles/t1-menu-picks.js) lists /init and /pr-comments as the program's own commands and gives its
+ * model the five efforts, Medium applied. The channel's program is Node, so the engine takes it for a process wrapper,
+ * which decides how the program signs in. The workspace folder is marked trusted for Claude Code, so the program starts
+ * once the page is up.
+ *
+ * The menu, opened with "/": its sections in the order of Claude Code's panel, the program's commands under Slash
+ * commands. Model has Switch model with the model's name alone at its right, then Effort with the level in use in
+ * brackets and the levels as a slider at its right; a level of the slider clicked is taken, the menu staying open with
+ * the keyboard in the box and the model button under the box naming the level, and the row clicked moves to the next
+ * level. Settings opens with Extension settings, nothing at its right, which /general finds too. Account has Switch
+ * account and Sign out after Account and usage, nothing at their right. The menu is as high as the panel's new look draws
+ * it: half the page, at least 24em, at most 32em, within the room over the box.
+ *
+ * A program's command lit by the words typed goes at once with Enter, as does one clicked, and the box is left empty;
+ * Tab puts it in the box with a space after it and sends nothing. Typed after words, a slash opens the menu as it does
+ * on the panel, and Enter puts the command in the box after those words.
+ *
+ * The other t1-menu steps (t1-menu-account.js, t1-menu-session.js, t1-menu-mcp.js) use its helpers. The channel setting
+ * and the tab are put back as they were.
+ */
+const fs = require('fs');
+const path = require('path');
+const { helpers } = require('./window');
+const { TURN } = require('../helper/claude-stand-in');
+const PICKS = require('../helper/stand-in-profiles/t1-menu-picks');
+
+const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
+const EDITOR = '#workbench\\.parts\\.editor';
+const SECTIONS = ['Context', 'Session', 'Model', 'Customize', 'Settings', 'Account', 'Slash commands', 'Support'];
+const EFFORT_NAMES = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
+
+/* What the page shows of its command menu, its message box, its note under the box and its model button. Each row of
+   the menu is under the section whose heading comes before it: its name (an Effort row's without the level after it),
+   the words at its right, the level in brackets and the slider's levels of an Effort row, and whether it is lit. */
+function readMenu() {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const menu = document.getElementById('menu');
+  const out = { open: !!menu && !menu.hidden && menu.getClientRects().length > 0, kind: menu ? menu.dataset.kind || '' : '', sections: [] };
+  if (menu) {
+    let sec = null;
+    for (const n of menu.children) {
+      if (n.classList.contains('panel-section')) { sec = { title: text(n), rows: [] }; out.sections.push(sec); continue; }
+      if (!n.classList.contains('menu-item')) { if (n.classList.contains('menu-empty')) out.empty = text(n); continue; }
+      if (!sec) { sec = { title: '', rows: [] }; out.sections.push(sec); }
+      const nameEl = n.querySelector('.menu-name');
+      const name = nameEl ? [...nameEl.childNodes].filter((c) => !(c.classList && c.classList.contains('menu-effort-now'))).map((c) => c.textContent).join('').trim() : '';
+      sec.rows.push({ name, active: n.classList.contains('active'), note: text(n.querySelector('.menu-desc')), trail: text(n.querySelector('.menu-trail')),
+        effort: text(n.querySelector('.menu-effort-now')), toggle: n.classList.contains('menu-switch'),
+        steps: [...n.querySelectorAll('.effort-step')].map((b) => ({ value: b.dataset.effort || '', current: b.classList.contains('current') })) });
+    }
+    const cs = getComputedStyle(menu);
+    Object.assign(out, { height: menu.getBoundingClientRect().height, maxHeight: cs.maxHeight, em: parseFloat(cs.fontSize), view: window.innerHeight,
+      scrolls: menu.scrollHeight > menu.clientHeight + 1 });
+  }
+  const input = document.getElementById('input');
+  const note = document.getElementById('note');
+  const pill = document.getElementById('model');
+  return { ...out, input: input ? input.value : '', focused: !!input && document.activeElement === input,
+    note: note && !note.hidden && note.getClientRects().length ? text(note) : '',
+    pill: { name: text(pill && pill.querySelector('.model-name')), effort: text(pill && pill.querySelector('.model-effort')) },
+    status: document.body.dataset.status || '', agent: document.body.dataset.agent || '', log: text(document.getElementById('log')) };
+}
+
+/* The rows of section `title` of a readMenu() answer, and the row named `name` there (any section with no title). */
+const sectionOf = (m, title) => ((m && m.sections.find((s) => s.title === title)) || { rows: [] }).rows;
+const rowOf = (m, title, name) => (title ? sectionOf(m, title) : (m ? m.sections.flatMap((s) => s.rows) : [])).find((r) => r.name === name) || null;
+const litRow = (m) => (m ? m.sections.flatMap((s) => s.rows).find((r) => r.active) || null : null);
+
+/* The lines the stand-in wrote to `log`: the starts of the program, with its arguments and folder, and the messages
+   it read. */
+function linesOf(log) {
+  let text = '';
+  try { text = fs.readFileSync(log, 'utf8'); } catch (_) { return []; }
+  return text.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return {}; } });
+}
+const startsIn = (log) => linesOf(log).filter((l) => Array.isArray(l.args) && l.args.includes('--input-format'));
+const sentIn = (log) => linesOf(log).filter((l) => typeof l.received === 'string').map((l) => l.received);
+
+/* `t` as run.js gives it: { page, call, check, shot, until, sleep, folder, root }. */
+function kit(t) {
+  const { page, call, until } = t;
+  const { setting, viaUi } = helpers(call);
+  const tabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+    .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive, column: x.group.viewColumn }));`);
+  /* The chat page of conversation `id`, whichever frame it is in. */
+  const pageOf = async (id) => {
+    for (const f of page.frames()) {
+      try { if (await f.evaluate((x) => !!document.getElementById('input') && document.body.dataset.conversation === x, id)) return f; } catch (_) { /* not ready */ }
+    }
+    return null;
+  };
+  return {
+    setting, viaUi, tabs, pageOf,
+    /* agentTower.chat.claude.channels as it is before the step, to be put back. */
+    channels: () => call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;'),
+    /* One channel, `name`, whose program is the stand-in with profile `profile`, its log in `log`. */
+    standIn: (name, profile, log) => setting('agentTower.chat.claude.channels', [{ name, program: process.execPath, args: [STAND_IN],
+      env: { CLAUDE_STAND_IN_LOG: log, CLAUDE_STAND_IN_PROFILE: profile } }]),
+    putBack: (was) => setting('agentTower.chat.claude.channels', was),
+    /* The workspace folder trusted, or not, for Claude Code as Claude Code records it (in the run's own home). */
+    trust: (folder) => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+      const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
+      return { trusted: t.trusted, key: t.key, file: t.file };`, folder),
+    untrust: (folder) => call(`const fs = require("fs");
+      const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+      const trust = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js"));
+      const t = trust.folderTrust(arg);
+      const data = JSON.parse(fs.readFileSync(t.file, "utf8"));
+      const projects = data.projects && typeof data.projects === "object" ? data.projects : {};
+      projects[t.key] = { ...(projects[t.key] || {}), [trust.KEY]: false };
+      fs.writeFileSync(t.file, JSON.stringify({ ...data, projects }, null, 2) + "\\n");
+      return { trusted: trust.folderTrust(arg).trusted };`, folder),
+    /* New Claude Code Conversation: { id, f } of its tab and page, id '' when none opened. */
+    open: async () => {
+      const known = ((await tabs()) || []).map((x) => x.id);
+      await call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");');
+      const id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
+      if (!id) return { id: '', f: null };
+      return { id, f: await until(() => pageOf(id), 30000) };
+    },
+    close: (id) => (id ? call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => false) : false),
+    /* Types `words` into the box of page `f` and waits for its menu to answer `ok`, typing them again while it does not
+       (the program's commands and the options come once it has started); the last menu read, or null. */
+    menuFor: async (f, words, ok, ms = 15000) => {
+      let last = null;
+      const got = await until(async () => {
+        await f.fill('#input', '');
+        await f.fill('#input', words);
+        last = await f.evaluate(readMenu);
+        return ok(last) ? last : null;
+      }, ms, 500);
+      return got || null;
+    },
+    /* The menu of page `f` scrolled so that section `title` is at its top. */
+    scrollTo: (f, title) => f.evaluate((s) => {
+      const menu = document.getElementById('menu');
+      const head = [...menu.querySelectorAll('.panel-section')].find((h) => h.textContent.trim() === s);
+      if (head) menu.scrollTop = head.offsetTop - menu.clientTop;
+      return !!head;
+    }, title),
+  };
+}
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { check, shot, until, sleep, folder, root } = t;
+  const k = kit(t);
+  const was = await k.channels();
+  const log = path.join(root, 't1-menu-picks.jsonl');
+  let id = '';
+  try {
+    await k.standIn('Stand-in menu', 't1-menu-picks', log);
+    const trust = await k.trust(folder);
+    check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
+    const c = await k.open();
+    id = c.id;
+    const f = c.f;
+    if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
+    const started = await until(() => (startsIn(log).length ? startsIn(log) : null), 30000);
+    check(!!started, "with the folder trusted, the channel's stand-in program starts once the page is up", linesOf(log));
+
+    // TM1. The menu's sections, Model's Switch model and Effort, Settings' Extension settings, Account's rows, the program's commands.
+    const m = await k.menuFor(f, '/', (x) => x.open && !!rowOf(x, 'Slash commands', '/init') && (rowOf(x, 'Model', 'Effort') || {}).effort === `(${EFFORT_NAMES[PICKS.FIRST]})`);
+    const seen = m || await f.evaluate(readMenu);
+    if (!check(!!m, `"/" opens the menu with the program's /init under Slash commands and Effort (${EFFORT_NAMES[PICKS.FIRST]}) under Model`, seen)) return;
+    const titles = m.sections.map((s) => s.title);
+    check(JSON.stringify(titles) === JSON.stringify(SECTIONS.filter((s) => titles.includes(s))) && ['Session', 'Model', 'Settings', 'Account', 'Slash commands'].every((s) => titles.includes(s)),
+      "its sections come in Claude Code's panel's order, the program's commands headed Slash commands in sentence case", titles);
+    check(['/init', '/pr-comments'].every((n) => rowOf(m, 'Slash commands', n)) && !titles.includes('Slash Commands'),
+      'the program\'s /init and /pr-comments are under Slash commands', sectionOf(m, 'Slash commands'));
+    const model = sectionOf(m, 'Model');
+    check(!!model[0] && model[0].name === 'Switch model' && !!model[0].trail && model[0].trail === m.pill.name
+      && !Object.values(EFFORT_NAMES).some((w) => model[0].trail.includes(w)),
+    'Model opens with Switch model, the model\'s name alone at its right, as the model button under the box names it, with no effort', { row: model[0], pill: m.pill });
+    check(!!model[1] && model[1].name === 'Effort' && model[1].effort === `(${EFFORT_NAMES[PICKS.FIRST]})`
+      && JSON.stringify(model[1].steps.map((s) => s.value)) === JSON.stringify(PICKS.LEVELS) && model[1].steps.filter((s) => s.current).map((s) => s.value).join() === PICKS.FIRST,
+    'its second row is Effort with the level in use in brackets and the five levels as a slider at its right, the one in use lit', model[1]);
+    const settings = sectionOf(m, 'Settings');
+    check(!!settings[0] && settings[0].name === 'Extension settings' && !settings[0].note && !settings[0].trail,
+      'Settings opens with Extension settings, with nothing at its right', settings);
+    const account = sectionOf(m, 'Account').map((r) => r.name);
+    check(account.join() === 'Account and usage,Switch account,Sign out'
+      && ['Switch account', 'Sign out'].every((n) => { const r = rowOf(m, 'Account', n); return !!r && !r.note && !r.trail; }),
+    'with the channel starting the program through a process wrapper, Account has Switch account and Sign out after Account and usage, nothing at their right', sectionOf(m, 'Account'));
+    const em = m.em, view = m.view;
+    const want = Math.min(Math.max(24 * em, view / 2), 32 * em, Math.max(3 * em, view - 180));
+    const max = parseFloat(m.maxHeight);
+    check(Math.abs(max - want) <= 1 && max > 260 && m.scrolls && m.height >= max - 1 && m.height <= max + 12,
+      `the menu is as high as Claude Code's panel draws it: min(max(24em, 50vh), 32em, 100vh - 180px), ${Math.round(want)}px on this page, and scrolls`, { maxHeight: m.maxHeight, height: m.height, em, view, scrolls: m.scrolls });
+    await shot('t1-menu-01-panel', { features: ['claude-menu-model'], part: EDITOR,
+      expect: 'A Claude Code chat tab with the command menu open just above the message box, which holds "/"; the menu has a scroll bar at its right and no icons. Under the small grey heading "Context" are "Attach file" and "Mention file from this project"; under "Session" "Rewind", "Bookmarks", "Export session" and "Clear session", each with grey words at its right ("Start a new session" for the last); under "Model" first "Switch model" with only the model\'s name, "claude-stand-in-1", in grey at the right end of the row, the same name the model button under the box shows before "Medium"; then "Effort (Medium)", "(Medium)" in grey, with a slider of five dots at the right end of the row, blue up to its knob on the second dot; then "Switch models when a message is flagged" with a switch. The headings are in sentence case, each after the first with a thin line over it.' });
+
+    // TM2. A level of the slider is taken; the row clicked moves to the next level; the menu stays open.
+    const steps = f.locator('#menu .menu-item.menu-effort .effort-step[data-effort="high"]');
+    await steps.click({ timeout: 5000 }).catch(() => steps.dispatchEvent('mousedown'));
+    const high = await until(async () => { const x = await f.evaluate(readMenu); return x.open && (rowOf(x, 'Model', 'Effort') || {}).effort === '(High)' ? x : null; }, 10000);
+    const afterHigh = high || await f.evaluate(readMenu);
+    check(!!high && high.focused && high.pill.effort === 'High' && high.input === '/',
+      'a click on the slider\'s High takes it: Effort (High), the menu still open, the keyboard still in the box, the model button naming High', { menu: rowOf(afterHigh, 'Model', 'Effort'), focused: afterHigh.focused, pill: afterHigh.pill, open: afterHigh.open });
+    await shot('t1-menu-02-effort-high', { features: ['claude-menu-model'], part: EDITOR,
+      expect: 'The same command menu, still open over the message box that holds "/": its Model section\'s Effort row now reads "Effort (High)", the slider at its right blue up to its knob on the third dot. The model button under the message box reads "claude-stand-in-1 High". Nothing else changed.' });
+    await f.locator('#menu .menu-item.menu-effort .menu-name').click({ timeout: 5000 });
+    const next = await until(async () => { const x = await f.evaluate(readMenu); return x.open && (rowOf(x, 'Model', 'Effort') || {}).effort === '(Extra high)' ? x : null; }, 10000);
+    check(!!next && next.pill.effort === 'Extra high', 'a click on the Effort row itself moves to the next level, Extra high, and the menu stays open',
+      next ? rowOf(next, 'Model', 'Effort') : rowOf(await f.evaluate(readMenu), 'Model', 'Effort'));
+
+    // TM3. /general finds Extension settings; the Settings, Account and Slash commands sections scrolled into view.
+    const general = await k.menuFor(f, '/general', (x) => x.open && !!rowOf(x, '', 'Extension settings'), 5000);
+    check(!!general, '"/general" finds Extension settings, by the name Claude Code\'s panel gives it', general || await f.evaluate(readMenu));
+    await k.menuFor(f, '/', (x) => x.open && !!rowOf(x, 'Settings', 'Extension settings'), 5000);
+    check(await k.scrollTo(f, 'Settings'), 'the menu scrolls to its Settings section');
+    await shot('t1-menu-03-settings', { features: ['claude-menu-settings'], part: EDITOR,
+      expect: 'The command menu over the message box, scrolled so that the grey heading "Settings" is at its top. Its first row is "Extension settings" with nothing at its right (no grey words beside it), then "Focus view" with the grey words "Hide tool calls" and a switch, off, at its right. Under the heading "Account": "Account and usage", "Switch account" and "Sign out", nothing at the right of any of them. Under the heading "Slash commands" (with a small c) rows of a slash and a name in order of name, each with its grey description, "/init" with "Initialize a new CLAUDE.md file with codebase documentation" among them. The menu stands about half as high as the page. The model button under the box reads "claude-stand-in-1 Extra high".' });
+
+    // TM4. A program's command lit by the words typed goes with Enter; one clicked goes too; the box is left empty.
+    const turnsDone = () => f.evaluate((w) => (document.getElementById('log').textContent.split(w).length - 1), TURN.closing);
+    const sentThen = async (before, ends) => {
+      const went = await until(() => (sentIn(log).length > before ? sentIn(log) : null), 15000);
+      const idle = await until(async () => { const x = await f.evaluate(readMenu); return x.status === 'idle' && (await turnsDone()) > ends ? x : null; }, 60000, 500);
+      return { went, idle };
+    };
+    let before = sentIn(log).length, ends = await turnsDone();
+    const lit = await k.menuFor(f, '/ini', (x) => x.open && (litRow(x) || {}).name === '/init', 5000);
+    check(!!lit, '"/ini" lights /init, the program\'s command', lit || await f.evaluate(readMenu));
+    await f.press('#input', 'Enter');
+    const box1 = await f.evaluate(readMenu);
+    let r = await sentThen(before, ends);
+    check(!!r.went && r.went[r.went.length - 1] === '/init' && box1.input === '' && !box1.open,
+      'Enter on the lit row sends /init to the program at once and leaves the box empty, as Claude Code\'s panel sends the command picked', { sent: r.went || sentIn(log), box: box1.input, open: box1.open });
+    check(!!r.idle, 'and the program\'s turn for it ends', r.idle ? r.idle.status : (await f.evaluate(readMenu)).status);
+    before = sentIn(log).length; ends = await turnsDone();
+    await k.menuFor(f, '/ini', (x) => x.open && !!rowOf(x, 'Slash commands', '/init'), 5000);
+    await f.locator('#menu .menu-item', { hasText: '/init' }).first().click({ timeout: 5000 });
+    const box2 = await f.evaluate(readMenu);
+    r = await sentThen(before, ends);
+    check(!!r.went && r.went.length === before + 1 && r.went[r.went.length - 1] === '/init' && box2.input === '' && !box2.open,
+      'a click on /init sends it at once too, and leaves the box empty', { sent: r.went || sentIn(log), box: box2.input });
+
+    // TM5. Tab puts it in the box and sends nothing.
+    before = sentIn(log).length;
+    await k.menuFor(f, '/ini', (x) => x.open && (litRow(x) || {}).name === '/init', 5000);
+    await f.press('#input', 'Tab');
+    const tabbed = await until(async () => { const x = await f.evaluate(readMenu); return x.input === '/init ' && !x.open ? x : null; }, 5000);
+    check(!!tabbed && sentIn(log).length === before, 'Tab puts "/init " in the box, the menu closed, and sends nothing', { box: (tabbed || await f.evaluate(readMenu)).input, sent: sentIn(log).slice(before) });
+    await shot('t1-menu-04-tab', { features: ['claude-menu-send'], part: EDITOR,
+      expect: 'The Claude Code chat tab, titled "/init" on its tab and in its header, with no menu open: the message box holds "/init", nothing sent. Above it the conversation shows the ends of the two turns the earlier picks of /init started, the last whole: the message "/init" in a blue band, the line "I will list the source folder, read the README and ask a subagent to look around.", the rows "Bash List the source folder" open on "$ ls src" and "sum.js", "Read README.md", "Agent Look around" with its box "Finished · Its steps (1)", and the reply "All three calls ran." No red error card.' });
+
+    // TM6. A slash typed after words opens the menu, and Enter puts the command in the box after them.
+    before = sentIn(log).length;
+    const words = 'Look at /ini';
+    await f.fill('#input', '');
+    await f.fill('#input', words);
+    const after = await until(async () => { const x = await f.evaluate(readMenu); return x.open && (litRow(x) || {}).name === '/init' ? x : null; }, 3000);
+    if (check(!!after, 'typed after words, "/ini" opens the menu with /init lit, as a slash after a space does on Claude Code\'s panel', await f.evaluate(readMenu))) {
+      await f.press('#input', 'Enter');
+      const put = await until(async () => { const x = await f.evaluate(readMenu); return x.input === 'Look at /init ' ? x : null; }, 5000);
+      check(!!put && sentIn(log).length === before, 'and Enter puts /init in the box after the words, sending nothing', { box: (put || await f.evaluate(readMenu)).input, sent: sentIn(log).slice(before) });
+    }
+    await f.fill('#input', '');
+  } finally {
+    if (id) await k.close(id);
+    await k.putBack(was).catch(() => {});
+    await sleep(500);
+  }
+}
+
+module.exports = { run, kit, readMenu, rowOf, sectionOf, litRow, linesOf, startsIn, sentIn, STAND_IN, EDITOR };
