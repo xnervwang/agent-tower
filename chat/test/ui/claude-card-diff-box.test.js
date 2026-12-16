@@ -124,7 +124,7 @@ test('its lines are 6px in from its top and bottom, a first or last line added o
   const last = of(LOOK_RULES, `${BOX} .diff-row:is(.d-add, .d-del):last-child`);
   assert.deepEqual([last['margin-bottom'], last['padding-bottom']], ['-6px', '6px']);
   /* The rows are the children of the box's scroller, so a first or last row is one of the change's lines. */
-  assert.match(PAGE, /const list = el\('div', 'diff-rows'\);/);
+  assert.match(PAGE, /const list = el\('div', (?:whole \? 'diff-rows whole-file' : )?'diff-rows'\);/);
   assert.match(PAGE, /entry\.cardDiff = el\('div', 'tool-diff perm-diff'\);/);
 });
 
