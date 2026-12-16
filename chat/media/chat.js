@@ -10546,15 +10546,15 @@
   }
   /* Esc in the deny box of Claude Code's card, whose No then says "Esc to cancel" (claude-look.css): as on the Claude
      Code panel, the request is declined as Esc declines it elsewhere on the page, by stopping the turn where Esc stops
-     it (C.escapeAction), and the box's words go to the message box, on a line of their own after what it holds, with
-     the focus at their end (RC.escapeWords). False on other pages, where Esc only leaves the box. */
+     it (C.escapeAction), a denial carrying the box's words as the panel's does, and the words go to the message box
+     too, on a line of their own after what it holds, with the focus at their end (RC.escapeWords). False on other
+     pages, where Esc only leaves the box. */
   function escapeFromDeny(entry) {
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny');
     if (!RC || !NEW_LOOK || !no || no.dataset.esc !== 'Esc' || !entry.item || entry.item.decision || entry.sent) return false;
     const act = C.escapeAction({ status: head ? head.status : 'idle', stops: composerSet.escapeStops !== false, request: true });
     if (act !== 'abort' && act !== 'deny') return false;
     input.value = RC.escapeWords(input.value, entry.denyBox.value);
-    entry.denyBox.value = '';
     input.dispatchEvent(new Event('input'));
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
