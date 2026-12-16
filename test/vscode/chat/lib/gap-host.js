@@ -496,7 +496,7 @@ async function run(ctx) {
   }
   if (f) await clearBox(f);
   /* broken.json's error would stay in the status bar's count of problems for the rest of the run. */
-  await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.fsPath === arg);
+  await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === vscode.Uri.file(arg).toString());
     await vscode.window.tabGroups.close(tabs); return true;`, broken).catch(() => {});
   fs.rmSync(broken, { force: true });
 
