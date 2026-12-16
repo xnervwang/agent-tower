@@ -83,7 +83,9 @@ test('the line is "Details for Claude" for advice, "The call had invalid paramet
   assert.equal(N.sentenceOf(tool({ forClaude: true, state: 'running' })), '');
   assert.equal(N.sentenceOf(tool({ forClaude: true, outcome: 'declined' })), '', 'a call the user declined says Declined instead');
   assert.equal(N.sentenceOf(tool({ forClaude: true, autoBlock: 'Runs a downloaded script' })), '', 'a call auto mode refused says why instead');
-  for (const name of ['Edit', 'Write', 'NotebookEdit', 'REPL']) assert.equal(N.sentenceOf(tool({ name, forClaude: true, invalidInput: true })), '', `${name} keeps its own row`);
+  /* An edit's, a write's and a notebook edit's row says it in its own words (claude-edit-failure.js), a REPL's not at all. */
+  for (const name of ['Edit', 'Write', 'NotebookEdit']) assert.equal(N.sentenceOf(tool({ name, forClaude: true, invalidInput: true })), 'The call had invalid parameters.', `${name} says it on its own row`);
+  assert.equal(N.sentenceOf(tool({ name: 'REPL', forClaude: true, invalidInput: true })), '', 'REPL keeps its own row');
   for (const name of ['Agent', 'Task', 'AskUserQuestion', 'ExitPlanMode']) {
     assert.equal(N.sentenceOf(tool({ name, invalidInput: true })), '', `${name} with invalid input alone keeps its own row`);
     assert.equal(N.sentenceOf(tool({ name, forClaude: true, invalidInput: true })), 'The call had invalid parameters.', `${name} with advice gets the line`);

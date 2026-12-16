@@ -261,6 +261,7 @@ const NEEDS = {
   'claude-place-menu-rove': [],
   'claude-served-label': [],
   'claude-model-menu-focus': [],
+  'claude-edit-failure': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

@@ -4287,6 +4287,10 @@ async function main() {
        Shift+Tab go between the button and the slider and out of the menu, which closes, the lit row ringed, in a dark, a
        light and a high contrast theme, on the stand-in claude program (lib/claude-model-menu-focus.js). */
     if (!real && step('claude-model-menu-focus')) await require('./lib/claude-model-menu-focus').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Failed edits' and writes' rows: Failed in a pill at the head's right, the panel's sentence for why under it with
+       the program's words folded in one box above the change's lines, a read of a folder's sentence, in a dark, a light
+       and a high contrast theme, on the stand-in claude program (lib/claude-edit-failure.js). */
+    if (!real && step('claude-edit-failure')) await require('./lib/claude-edit-failure').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

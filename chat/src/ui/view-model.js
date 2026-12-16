@@ -2222,6 +2222,15 @@ function reduce(s, ev, now) {
          `invalidInput`), which its row folds under a line (media/claude-tool-notes.js). */
       if (ev.forClaude === true) patch.forClaude = true;
       if (ev.invalidInput === true) patch.invalidInput = true;
+      /* Why a file tool turned the call down, and whether the call ran with input other than its own (Claude Code's
+         `fileRefusal`, `inputChanged`), which its row says in a sentence (media/claude-edit-failure.js). */
+      const refusal = ev.fileRefusal && typeof ev.fileRefusal === 'object' && typeof ev.fileRefusal.reason === 'string' ? ev.fileRefusal : null;
+      if (refusal) {
+        patch.fileRefusal = { reason: refusal.reason };
+        for (const k of ['matches', 'bytes']) if (Number.isSafeInteger(refusal[k])) patch.fileRefusal[k] = refusal[k];
+        if (typeof refusal.suggestion === 'string') patch.fileRefusal.suggestion = clip(refusal.suggestion, 1000);
+      }
+      if (ev.inputChanged === true) patch.inputChanged = true;
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
