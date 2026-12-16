@@ -147,7 +147,8 @@ test('a count that no longer folds gets back what it had: an image named for the
 });
 
 test("its look: the pill's caret and room, its words underlined in no colour, in 75% of their ink held by the keyboard or in a high contrast theme, in the text's colour pointed at", () => {
-  assert.deepEqual(of(SHEET, COUNT), { 'text-decoration': 'underline transparent', 'text-underline-offset': '2px' }, 'the panel underlines a button\'s words 2px under them');
+  assert.deepEqual(of(SHEET, COUNT), { 'text-decoration': 'underline transparent', 'text-underline-offset': '2px', outline: 'none' },
+    "the panel underlines a button's words 2px under them; the focus ring is the button's, not one of the browser's round the words");
   assert.deepEqual(of(SHEET, `${COUNT}::after`), {
     content: "''", position: 'absolute', top: '50%', right: 'calc(-4px - var(--cc-fold-room))', left: '-4px', height: 'max(24px, 1lh + 4px)', translate: '0 -50%',
   }, 'the box that takes the pointer');

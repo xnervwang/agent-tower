@@ -54,10 +54,11 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold:focus-visible
    panel draws its count with the caret after it. Its words are underlined 2px under them: in no colour at rest, in 75%
    of their ink while the keyboard holds the button and always in a high contrast theme; pointed at, its words, the
    underline and the caret are in the text's colour (the figures keep their own). The box that takes the pointer is the
-   focus ring's. */
+   focus ring's, and that ring is the only one: the words have none of their own, which the browser would draw. */
 body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold {
   text-decoration: underline transparent;
   text-underline-offset: 2px;
+  outline: none;
 }
 body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold::after {
   content: '';
