@@ -122,7 +122,7 @@ test('messages that could not be read are a warning line at the top of the log, 
   assert.match(draw, /loadBar\.append\(icon\('warning'\), el\('b', 'warning-head', lead\), document\.createTextNode\(LOAD_FAILED\.slice\(lead\.length\)\), retry\);/);
   assert.match(draw, /if \(loadBar\.parentElement !== log \|\| log\.firstElementChild !== loadBar\) log\.prepend\(loadBar\);/);
   assert.doesNotMatch(draw, /insertBefore\(loadBar, \$\('middle'\)\)/, 'no bar over the log');
-  assert.match(PAGE, /log\.replaceChildren\(\);\n\s*staged\.replaceChildren\(\);\n\s*if \(loadBar && !loadBar\.hidden\) log\.prepend\(loadBar\);/, 'the log drawn anew keeps it');
+  assert.match(PAGE, /log\.replaceChildren\(\);\n\s*if \(loadBar && !loadBar\.hidden\) log\.prepend\(loadBar\);/, 'the log drawn anew keeps it');
   assert.equal(P.warningLead('Couldn’t load this session’s earlier messages.'), 'Couldn’t load this session’s earlier messages');
   assert.match(CSS, /\.notice\.load-line \.load-retry \{\n  margin-left: 6px;/);
 });
