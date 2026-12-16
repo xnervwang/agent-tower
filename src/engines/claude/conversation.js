@@ -15,9 +15,7 @@
  * dispose() closes its input: a turn it runs that was not stopped (abort()) it finishes before it exits, and it is not
  * killed meanwhile; the engine's processes file then names it as let go of (processes.js letGo()), so that a window
  * that opens the conversation meanwhile follows it as it follows one an earlier window left (below), whether or not
- * the extension host or the conversation host that started it still runs. leavesTurn() says whether a dispose() now
- * would leave the program a turn and nothing else, as the conversation host asks before it lets go of the
- * conversation for a window that runs its conversations itself.
+ * the extension host or the conversation host that started it still runs.
  * Before each start the conversation is looked for in other processes (sessions.js): one open in a terminal or Claude
  * Code's own panel is not started here, since two processes would write one transcript.
  *
@@ -2596,16 +2594,6 @@ function createConversation(opts) {
     if (!opts.processes || typeof opts.processes.letGo !== 'function' || !child || !Number.isInteger(child.pid)) return;
     try { opts.processes.letGo(child.pid, on); } catch (_) { /* the entry stays as it was */ }
   };
-  /*
-   * Whether dispose() now would leave the program a turn to finish by itself and nothing else of the conversation: a
-   * turn begun and not being stopped, every message written and taken up, no prompt, question or dialog waiting for
-   * the user, no side question asked, and nothing in the program's `pending` list (no command, monitor or subagent in
-   * the background, no timer). A window that opens the conversation then follows that turn to its end from the
-   * transcript and can stop the program (left-turn.js), which the processes file lets it find; so false without one.
-   */
-  conv.leavesTurn = () => !!opts.processes && typeof opts.processes.letGo === 'function' && !disposed && !starting && !!current && turnGoesOn()
-    && !unwritten.size && !queuedIds.size && [...inbox.values()].every((e) => e.taken) && !pendingAsks.size && !otherWaits.size
-    && !pendingList.length && !sideAsks;
   /*
    * A turn that runs and was not stopped is not killed: the program finishes it with its input closed and exits (a
    * permission prompt that waits it takes as failed), while the window letting it go may take longer than the exit wait

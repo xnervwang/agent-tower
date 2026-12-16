@@ -91,13 +91,11 @@
  *   letGo { id }                          { outcome, state? }, from a window that runs its conversations itself
  *                                         (agentTower.chat.runInBackground off) and opens one this host has open
  *                                         (chat/src/host/host-let-go.js): 'released' when no window showed it and it
- *                                         did nothing, or ran only a turn its engine's conversation leaves to its
- *                                         program (leavesTurn(), Claude Code's: the program finishes the turn and the
- *                                         window follows it there) and runs tools without asking (runsUnasked()), and
- *                                         is closed now; 'later' when it runs any other
- *                                         turn, waits for an answer or runs work in the background (`state`,
- *                                         stateOf()), and is closed once that is over, stopping nothing it does,
- *                                         unless a window attaches to it first; 'shown' when a window shows it;
+ *                                         did nothing, and is closed now; 'later' when it runs a turn, waits for an
+ *                                         answer or runs work in the background (`state`, stateOf()), and is closed
+ *                                         once that is over, stopping nothing it does, unless a window attaches to it
+ *                                         first, the window answering its prompts meanwhile (peek); 'shown' when a
+ *                                         window shows it;
  *                                         'notOpen'. Background work of it that ended keeps it LET_GO_SETTLE_MS longer
  *                                         (from the end of the turn that ran then, if one did), for the turn its program
  *                                         may begin for that end, which is let go of as any turn is; one asked about
@@ -464,20 +462,13 @@ function createHost(deps) {
     return !rec.clients.size && !rec.receipts.size && reportsPending(rec) && Array.isArray(rec.pending) && !rec.pending.length && turnOver(rec.conv);
   }
   /* Whether `rec` can be let go of now (letGo): no window shows it, it has taken every message handed to it, and it
-     does nothing, with no work of it ended in the last letGoSettleMs (settling()), or only runs a turn it leaves to its
-     program (leavesTurn()). */
-  const letGoNow = (rec) => !rec.clients.size && !rec.receipts.size && ((stateOf(rec) === 'stopped' && !settling(rec)) || leavesTurn(rec));
+     does nothing, with no work of it ended in the last letGoSettleMs (settling()). A turn that runs is let go of once it
+     has ended, never left to its program as the conversation closes: a program left so has its input closed, and a
+     permission prompt or a question it puts then fails at once, with no one to answer it. The window that waits for
+     the conversation answers those here meanwhile (chat/src/host/host-let-go.js). */
+  const letGoNow = (rec) => !rec.clients.size && !rec.receipts.size && stateOf(rec) === 'stopped' && !settling(rec);
   /* How long `rec` is still kept for a turn its program may begin for work of it that ended (LET_GO_SETTLE_MS), or 0. */
   const settling = (rec) => Math.max(0, (rec.workEndedAt || 0) + letGoSettleMs - now());
-  /* It runs a turn and nothing else (no background work or timer), and its engine's conversation leaves that turn to
-     its program when it is closed (leavesTurn()), the program finishing it with nothing here, and a window that opens
-     the conversation following it there and able to stop it (Claude Code's: src/engines/claude/left-turn.js). Only
-     while the conversation runs tools without asking (runsUnasked()): a program left so has its input closed, and a
-     permission prompt it puts later fails at once, with no one to answer it. A turn that may ask is let go of once it
-     has ended, and a window that waits for it answers its prompts here meanwhile (chat/src/host/host-let-go.js). */
-  const leavesTurn = (rec) => stateOf(rec) === 'working' && !(rec.pending ? rec.pending.length : rec.background.size)
-    && typeof rec.conv.leavesTurn === 'function' && rec.conv.leavesTurn() === true && asksNothing(rec);
-  const asksNothing = (rec) => { try { return typeof rec.conv.runsUnasked === 'function' && rec.conv.runsUnasked() === true; } catch (_) { return false; } };
   /* A conversation a window waits to have let go of (letGo 'later') is closed once it can be, and kept when a window
      attaches to it meanwhile. */
   function reviewLetGo(rec) {
