@@ -2650,6 +2650,9 @@
   /* The unchanged lines an edit's or a write's row shows around its change on a Claude Code or OpenCode page, as the
      Claude Code panel's new look keeps them (claude-row-context.js). */
   const RX = AGENT !== 'Codex' && window.ClaudeRowContext ? window.ClaudeRowContext : null;
+  /* A search's row with its pattern a part of its own on a Claude Code or OpenCode page, as the Claude Code panel's new
+     look draws a Grep or a Glob (claude-search-row.js). */
+  const SR = AGENT !== 'Codex' && window.ClaudeSearchRow ? window.ClaudeSearchRow : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -6532,6 +6535,10 @@
         const mcp = !!own && own.mcp === true && !asking;
         entry.el.classList.toggle('mcp-row', mcp);
         if (mcp) entry.name.title = item.name; else entry.name.removeAttribute('title');
+        /* On a Claude Code or OpenCode page a row names its tool, as the Claude Code panel's rows do; a search's words
+           are its pattern and the folder searched, not a file's (claude-search-row.js, claude-row-look.css). */
+        if (SR) entry.el.dataset.tool = String(item.name || '');
+        const search = !!SR && SR.isSearch(item.name);
         /* Any call of an MCP tool, the editor's problems among them, has its box's text a size larger than other calls',
            as the Claude Code panel's new look sets it (chat.css .tool.mcp-call). */
         entry.el.classList.toggle('mcp-call', NEW_LOOK && AGENT === 'Claude Code' && /^mcp__/.test(String(item.name || '')));
@@ -6550,7 +6557,7 @@
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
         const said = inFolder((named ? named.summary : item.summary) || '');
         const where = item.file && item.file.path ? inFolder(item.file.path) : '';
-        const parts = where && said.startsWith(where) ? { ...P.pathParts(where), rest: said.slice(where.length) } : null;
+        const parts = where && !search && said.startsWith(where) ? { ...P.pathParts(where), rest: said.slice(where.length) } : null;
         put(entry.summary, parts ? parts.name + parts.rest : said);
         if (entry.dirWords) FR.paintFolder(entry.dir, entry.dirWords, parts ? parts.dir : '', !!parts && FR.isWhole(item.file.path, where));
         else put(entry.dir, parts ? parts.dir : '');
@@ -6565,6 +6572,7 @@
           a.setAttribute('href', href);
           entry.summary.replaceChildren(a);
         } else if (!href && webLink && webLink.classList.contains('web-link')) entry.summary.textContent = webLink.textContent;
+        if (SR) SR.paint(entry.summary, search ? SR.patternParts(said, item.input) : null, document);
         /* A shell command that ended with a non-zero exit code says which at the end of its row, in red. */
         const given = O.failedCode(item.display);
         const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;

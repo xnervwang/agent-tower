@@ -109,6 +109,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-permission-mode.js'],
   ['media', 'claude-tool-notes.js'],
   ['media', 'tool-file-row.js'],
+  ['media', 'claude-search-row.js'],
   ['media', 'claude-cloud.js'],
   ['media', 'claude-slash-dialog.js'],
   ['media', 'claude-chrome.js'],
