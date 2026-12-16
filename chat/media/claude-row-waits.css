@@ -13,3 +13,25 @@ body:not([data-agent="Codex"]) .tool.waits-card > .tool-head {
 body:not([data-agent="Codex"]) .tool.waits-card > .tool-body {
   display: none;
 }
+/* A row whose request waits with its card folded to its title (waits-folded) opens on its change and has the arrow at
+   its right that a row of a change that went through has, as the panel's: claude-open-diff.css draws no arrow on the
+   head of a waiting row, which this gives back. After a write's count of lines the arrow is in the row's flow, always
+   shown, as after a change's counts (claude-row-look.css). */
+body:not([data-agent="Codex"]) .tool.waiting.waits-folded:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head > .chev::before {
+  display: inline;
+}
+body:not([data-agent="Codex"]) .tool.waits-folded > .tool-head:has(> .tool-state.write-lines) > .chev {
+  width: auto;
+  margin: 0 -2px 0 -3px;
+  direction: ltr;
+}
+body:not([data-agent="Codex"]) .tool.waits-folded > .tool-head:has(> .tool-state.write-lines) > .chev::before {
+  content: '\eab6';
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  opacity: 1;
+}
+body:not([data-agent="Codex"]) .tool.waits-folded.open > .tool-head:has(> .tool-state.write-lines) > .chev::before {
+  content: '\eab4';
+}
