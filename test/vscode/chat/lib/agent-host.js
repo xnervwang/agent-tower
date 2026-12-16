@@ -11,12 +11,14 @@
  * the events the host kept. A reply that streams for several seconds is under way when the window reloads again: afterwards the page has it
  * whole, each word once. Through both reloads one host process runs, and it holds the conversation once; the session
  * list has one row of it and the host's state file one entry. Restart Background Host with nothing busy asks nothing;
- * another host process takes over and the open page goes on with it. With the conversation's tab closed, after a
+ * another host process takes over and the open page goes on with it, and Show Logs brings in the host's lines for the
+ * message the page sent it, its length and not its words, and when the conversation took it. With the conversation's tab closed, after a
  * reload the same host still holds it once with no window on it, and the list still has one row of it besides Recently
  * closed. Last, Stop Background Conversations asks, names the conversation, and stops the host, and the window starts
  * no other by itself; nor does another window on the same home, opened and reloaded since, until a message sent there
  * starts it. A third window, Agent Tower installed into it after the other two and then made a build of its own, has
- * the host hand over to that build, and this window, reloaded since, leaves the host there. The setting goes back off.
+ * the host hand over to that build, and this window, reloaded since, leaves the host there; a conversation started in it
+ * then is answered by that host. The setting goes back off.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -189,6 +191,26 @@ async function run(t) {
   const goesOn = f ? await until(() => f.evaluate(() => (document.body.dataset.status === 'idle' && /after the restart/.test([...document.querySelectorAll('#log .msg.reply')].map((r) => r.textContent).join('\n'))) || null), 40000) : null;
   check(!!goesOn && (await held(id)).length === 1, 'after the restart the page sends to the new host and gets the reply, and the host holds the conversation once');
 
+  // H3b2. Show Logs brings in what the conversation host logged since: each message a window handed it, by its id and
+  //       length and never its words, and how soon the conversation took it.
+  await call('return vscode.commands.executeCommand("agentTower.chat.showLogs");').catch(() => {});
+  const chatLog = () => call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.scheme === "output" && /Agent Tower Chat/.test(decodeURIComponent(x.uri.toString())));
+    return d ? d.getText() : "";`).catch(() => '');
+  const key = `opencode:${id}`;
+  const handed = new RegExp(`${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: message \\S+ from a window, ${'Say: after the restart'.length} characters$`, 'm');
+  const took = new RegExp(`${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: the conversation took a message \\([^)]*\\) \\d+ ms after it was handed$`, 'm');
+  const logged = await until(async () => { const x = await chatLog(); return x.includes("The conversation host's log (") && handed.test(x) && took.test(x) ? x : null; }, 15000) || await chatLog();
+  const fromWindow = logged.split('\n').filter((l) => / from a window, \d+ characters/.test(l));
+  check(handed.test(logged) && took.test(logged) && fromWindow.length > 0 && fromWindow.every((l) => !l.includes('after the restart')),
+    "Show Logs puts the conversation host's log in the chat pages' log: a line for the message the page handed the host, with its length and not its words, and one for when the conversation took it",
+    { fromWindow, took: (logged.match(took) || [])[0] || '' });
+  /* The panel as tall as the window, so that the host's lines show above the ones logged after them. */
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.toggleMaximizedPanel"); return true;').catch(() => {});
+  await sleep(800);
+  await shot('ah1b-host-log', { part: '#workbench\\.parts\\.panel', features: ['background conversations', 'show logs', 'host log'],
+    expect: 'The Output panel, as tall as the window, shows the channel "Agent Tower Chat": lines with a time and [info]. Among them, one ending "opencode:ses_…: message … from a window, 22 characters" and, right after it, one ending "opencode:ses_…: the conversation took a message (sent) … ms after it was handed". No line shows the words "after the restart" after "from a window". Lines logged after them, such as ones saying Codex is not installed, may follow.' });
+  await call('await vscode.commands.executeCommand("workbench.action.toggleMaximizedPanel"); await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
+
   // H3c. Its tab closed and the window reloaded: the host still holds it once and no window shows it, and the list
   //      has one row of it besides Recently closed.
   const hostNow = hostProcesses(base);
@@ -295,6 +317,23 @@ async function run(t) {
       for (const end = Date.now() + 10000; kept && Date.now() < end; await sleep(500)) { const now = hostProcesses(base); kept = now.length === 1 && now[0].pid === moved[0].pid; }
       check(kept && (readClaim(d) || {}).build === last.build, 'this window, of the build installed first, reloaded since, leaves the host on the build installed last',
         { moved, now: hostProcesses(base), claim: readClaim(d) });
+      // H7b. A conversation started here then runs in that host: its message is answered, and the host stays.
+      const knownNow = (await chatUris()) || [];
+      await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+      const after7 = await until(async () => { const x = await inFront(); return x && !knownNow.includes(`agenttowerchat-session:/${x}`) ? x : null; }, 15000) || '';
+      const f7 = after7 ? await frameWith(page, '#input', 30000, after7) : null;
+      if (f7) {
+        await f7.fill('#input', 'Say: after the handover');
+        await f7.press('#input', 'Enter');
+      }
+      const answered7 = f7 ? await until(() => f7.evaluate(() => (document.body.dataset.status === 'idle' && /after the handover/.test([...document.querySelectorAll('#log .msg.reply')].map((r) => r.textContent).join('\n'))) || null), 40000) : null;
+      const still7 = hostProcesses(base);
+      check(!!answered7 && (await held(after7)).length === 1 && !!moved && still7.length === 1 && still7[0].pid === moved[0].pid,
+        'a conversation started in this window afterwards runs in that host: its message is answered, the host holds it once, and the host is still the one on the build installed last',
+        { after7, answered: !!answered7, held: await held(after7), still7, moved });
+      await page.mouse.move(2, 450);
+      await shot('ah3-after-handover', { part: EDITOR, features: ['background conversations', 'host handover'],
+        expect: 'A chat tab in front (tabs of earlier steps may be beside it), its page holding the user\'s "Say: after the handover" and under it the reply "after the handover". No error notice and no notification.' });
     } finally {
       if (c) await c.close().catch(() => {});
       if (b) await b.close().catch(() => {});
