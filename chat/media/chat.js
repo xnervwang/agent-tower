@@ -11736,11 +11736,6 @@
       for (const img of [...log.querySelectorAll('img.reply-image')]) if (img.dataset.src === src) drawImage(img, src);
       for (const img of [...log.querySelectorAll('img.att-img')]) if (img.dataset.src === src) drawAttImage(img);
       if (wasAtBottom) scheduleEnd();
-    } else if (m.type === 'elsewhere') {
-      /* A conversation made in a folder the window does not have open asks what to do with it (created-elsewhere.js). */
-      if (window.CreatedElsewhere && typeof m.folder === 'string' && m.folder) {
-        window.CreatedElsewhere.show({ folder: m.folder, answer: (choice) => api.postMessage({ type: 'elsewhereAnswer', choice }) });
-      }
     } else if (m.type === 'folderTrust') {
       paintTrust(m.trusted === true);
     } else if (m.type === 'draft') {
