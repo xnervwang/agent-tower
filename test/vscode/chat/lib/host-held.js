@@ -97,7 +97,7 @@ async function run(t) {
     check(!!waiting && !OTHER_WINDOW.test(waiting.text) && !/could not be opened/.test(waiting.text), 'the tab does not say it is open in another VS Code window, nor that it could not be opened', waiting && waiting.text.slice(0, 600));
     await page.mouse.move(2, 450);
     await shot('hh1-held-running', { part: EDITOR, features: ['background conversations', 'runs in the background process'],
-      expect: `The chat tab "Held busy" in front. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${BUSY_TEXT}". The message box below is dimmed, out of use. Nothing says "another VS Code window" or "could not be opened".` });
+      expect: `The chat tab "Held busy" in front. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…" and takes no input. Nothing says "another VS Code window" or "could not be opened".` });
 
     // HH5. Held idle's tab opens at once, the host having let go of it, and a message there is answered.
     await front(`${SCHEME}${idle.id}`);
