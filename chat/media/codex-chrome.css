@@ -469,6 +469,7 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cx-mode:hover, .cx-mode[aria-expanded="true"] {
   background: var(--pill);
