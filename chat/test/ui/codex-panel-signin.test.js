@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * The sidebar's Codex sign-in page (media/codex-signin.js) is the sign-in page the three kinds of conversation share,
- * laid out as the Claude Code panel's new look lays out its own: the name over every step; the question "How do you
- * want to sign in?" over the ways in, each a card with its name and a line beneath it that says what it does, the
- * first filled in the primary colour and the others one framed list; "Signing in…" with Back while the browser has the
- * sign-in; "Continue in browser" with the sign-in URL and, for a device code, the code. The ways in are Codex's own.
+ * The sidebar's Codex sign-in page (media/codex-signin.js) is the sign-in page the kinds of conversation share
+ * (media/signin-page.js), laid out as the Claude Code panel's new look lays out its own: the name over every step; the
+ * question "How do you want to sign in?" over the ways in, each a card with its name and a line beneath it that says
+ * what it does, the first filled in the primary colour and the others one framed list; "Signing in…" with Back while
+ * the browser has the sign-in; "Continue in browser" with the sign-in URL and, for a device code, the code. The ways in
+ * are Codex's own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -16,7 +17,8 @@ const fs = require('fs');
 const path = require('path');
 const signIn = require('../../media/codex-signin.js');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-signin.css'), 'utf8');
+/* The shared page's look, then Codex's, in the order the home page embeds them. */
+const CSS = ['signin-page.css', 'codex-signin.css'].map((f) => fs.readFileSync(path.join(__dirname, '..', '..', 'media', f), 'utf8')).join('\n');
 
 /* ---- a stand-in DOM ---- */
 
@@ -90,17 +92,17 @@ test('the page: the name, the question, and a card for each way in with its line
   assert.deepEqual(texts(box()), ['Codex', 'How do you want to sign in?',
     'Sign in with ChatGPT', m.methods[0].note, 'Use API Key', m.methods[1].note, 'Use device code', m.methods[2].note]);
   assert.equal(texts(box()).includes('More options'), false, 'no More options: every way in is listed');
-  const logo = box().find((n) => cls(n, 'cx-signin-logo'));
+  const logo = box().find((n) => cls(n, 'signin-logo'));
   assert.equal(logo.getAttribute('role'), 'heading');
   assert.equal(logo.getAttribute('aria-label'), 'Sign in to Codex');
-  const list = box().find((n) => cls(n, 'cx-signin-methods'));
+  const list = box().find((n) => cls(n, 'signin-methods'));
   assert.ok(list, 'the ways in are one column');
   const cards = list.children;
-  assert.deepEqual(cards.map((n) => n.className), ['cx-signin-method main', 'cx-signin-method', 'cx-signin-method'], 'the first card is the main one');
+  assert.deepEqual(cards.map((n) => n.className), ['signin-method main', 'signin-method', 'signin-method'], 'the first card is the main one');
   for (const card of cards) {
     assert.deepEqual(card.children.map((n) => n.tagName), ['BUTTON', 'P'], 'a card is its button, then the line beneath it');
     const [b, note] = card.children;
-    assert.ok(cls(note, 'cx-signin-note'));
+    assert.ok(cls(note, 'signin-note'));
     assert.equal(b.getAttribute('aria-describedby'), note.id, 'the button is described by its line');
   }
   const q = box().find((n) => n.ownText === 'How do you want to sign in?');
@@ -109,21 +111,21 @@ test('the page: the name, the question, and a card for each way in with its line
 
 test('the look: a column at most 31em wide; cards framed by hairlines, the main one filled in the primary colour; the question and names bold; Back as wide as its words', () => {
   const rule = (sel) => { const m = CSS.match(new RegExp(`(?:^|\\n|\\})\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`)); return m ? m[1] : ''; };
-  assert.match(rule('.cx-signin'), /justify-content:\s*safe center/);
-  assert.match(rule('.cx-signin-head, .cx-signin-page'), /max-width:\s*31em/);
-  assert.match(rule('.cx-signin-question'), /font-weight:\s*600/);
-  assert.match(rule('.cx-signin-method'), /padding:\s*9px 11px 10px/);
-  assert.match(rule('.cx-signin-method'), /border:\s*1px solid var\(--cx-signin-hairline\)/);
-  assert.match(rule('.cx-signin-method + .cx-signin-method'), /margin-top:\s*-1px/);
-  assert.match(rule('.cx-signin-method.main'), /background-color:\s*var\(--vscode-button-background\)/);
-  assert.match(rule('.cx-signin-method.main + .cx-signin-method'), /margin-top:\s*8px/);
-  assert.match(rule('.cx-signin-way'), /font-weight:\s*600/);
-  assert.match(rule('.cx-signin-note'), /color:\s*var\(--cx-signin-quiet\)/);
-  assert.match(rule('.cx-signin-button'), /display:\s*inline-block/);
-  assert.match(rule('.cx-signin-button'), /border-radius:\s*6px/);
-  assert.doesNotMatch(rule('.cx-signin-button'), /width:\s*100%/);
-  assert.match(rule('.cx-signin-button'), /min-height:\s*28px/);
-  assert.match(rule('.cx-signin-button'), /line-height:\s*normal/, 'the page\'s line height would make it taller than 28px');
+  assert.match(rule('.signin-root'), /justify-content:\s*safe center/);
+  assert.match(rule('.signin-head, .signin-page'), /max-width:\s*31em/);
+  assert.match(rule('.signin-question'), /font-weight:\s*600/);
+  assert.match(rule('.signin-method'), /padding:\s*9px 11px 10px/);
+  assert.match(rule('.signin-method'), /border:\s*1px solid var\(--signin-hairline\)/);
+  assert.match(rule('.signin-method + .signin-method'), /margin-top:\s*-1px/);
+  assert.match(rule('.signin-method.main'), /background-color:\s*var\(--vscode-button-background\)/);
+  assert.match(rule('.signin-method.main + .signin-method'), /margin-top:\s*8px/);
+  assert.match(rule('.signin-way'), /font-weight:\s*600/);
+  assert.match(rule('.signin-note'), /color:\s*var\(--signin-quiet\)/);
+  assert.match(rule('.signin-button'), /display:\s*inline-block/);
+  assert.match(rule('.signin-button'), /border-radius:\s*6px/);
+  assert.doesNotMatch(rule('.signin-button'), /width:\s*100%/);
+  assert.match(rule('.signin-button'), /min-height:\s*28px/);
+  assert.match(rule('.signin-button'), /line-height:\s*normal/, 'the page\'s line height would make it taller than 28px');
 });
 
 /* ---- after a way in is picked ---- */
@@ -194,7 +196,7 @@ test('Use API Key asks for the key in the page\'s own step: Continue gives it to
   assert.ok(t.includes('Get API Key'));
   assert.equal(t.includes('OK'), false, 'the step goes on with Continue, as the shared page does');
   const go = button(box(), 'Continue');
-  assert.ok(cls(go, 'cx-signin-button') && cls(go, 'primary'), 'Continue is the primary button');
+  assert.ok(cls(go, 'signin-button') && cls(go, 'primary'), 'Continue is the primary button');
   assert.equal(go.disabled, true, 'Continue waits for a key');
   part.onMessage({ type: 'homeSignInKey', value: 'sk-from-env' });
   assert.equal(box().find((n) => n.tagName === 'INPUT').value, 'sk-from-env');

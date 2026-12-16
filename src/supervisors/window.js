@@ -254,29 +254,11 @@ function create(deps) {
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
     /* While the host keeps them, the host's changes to the table reach this window's chat pages (table-watch.js). */
     const tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });
-    /* As Claude Code Plus does: a conversation that two or more processes run, one of them in an extension host whose
-       window is gone and idle there, while another has a window, has that one stopped, and its lead is told. */
-    const stopped = new Set();
-    const stopOld = async () => {
-      if (!processStop.available() || hostKeeps) return;
-      let wins = [];
-      /* This machine's windows only: a process's extension host is named by its pid, which another machine reuses. */
-      const own = ownDomain();
-      try { wins = windowEntries.others(dir, { self: -1, domain: own }).filter((e) => windowEntries.checkable(e.domain, own)); } catch (_) { wins = []; }
-      for (const c of svc.sessions()) {
-        const procs = Array.isArray(c.procs) ? c.procs : [];
-        if (procs.length < 2 || !procs.some((p) => !processStop.windowless(p, wins))) continue;
-        for (const p of procs.filter((x) => processStop.windowless(x, wins) && x.idle === true)) {
-          const id = `${p.pid}:${p.startedAt || 0}`;
-          if (stopped.has(id)) continue;
-          stopped.add(id);
-          const r = await processStop.stop(c.sessionId, p);
-          say(`supervisors: the old process ${p.pid} of ${c.key} ${r.stopped ? 'was stopped' : `was not stopped: ${r.reason}`}`);
-          if (r.stopped) await processStop.tellAbout('auto', { key: c.key, title: c.title, proc: p, windows: wins, work: r.work,
-            leadOf: svc.leadOf, tell: svc.tell, send: svc.send });
-        }
-      }
-    };
+    /* As Claude Code Plus does, an idle process whose window is gone is stopped by itself (process-stop.js autoStop),
+       here while this window carries the requests out, by the way a chat page offers; while the host does, the host
+       stops it. */
+    const oldStop = processStop.autoStop({ dir, log: say, can: () => processStop.available(), stop: (c, p) => processStop.stop(c.sessionId, p) });
+    const stopOld = () => (hostKeeps ? Promise.resolve() : oldStop.run(svc.sessions(), svc));
     const tick = async () => {
       if (!svc || closed) return;
       const was = hostKeeps;

@@ -72,9 +72,11 @@ const SKIP_SIGN_IN = 'CLAUDE_CODE_SKIP_AUTH_LOGIN';
  */
 function accountActionsOffered({ method, env = {}, promptOff = false } = {}) {
   if (typeof method !== 'string' || !ANTHROPIC_SIGN_INS.includes(method)) return false;
-  if (env && on(env[SKIP_SIGN_IN])) return false;
+  if (signInSkipped(env)) return false;
   return method !== 'none' || promptOff === true;
 }
+/* Whether SKIP_SIGN_IN is on in `env`: Claude Code's panel then shows no sign-in page either. */
+const signInSkipped = (env) => !!env && on(env[SKIP_SIGN_IN]);
 
 /* The last line of `text` that is a JSON object, or null. */
 function lastJson(text) {
@@ -222,5 +224,5 @@ function createClaudeAccount({ vscode, log = () => {}, engines, openUsage, front
   };
 }
 
-module.exports = { createClaudeAccount, logoutResult, logoutNotice, lastJson, accountActionsOffered, COMMANDS, SIGNING_OUT, SIGNED_OUT, NOT_FINISHED,
+module.exports = { createClaudeAccount, logoutResult, logoutNotice, lastJson, accountActionsOffered, signInSkipped, COMMANDS, SIGNING_OUT, SIGNED_OUT, NOT_FINISHED,
   THROUGH_WRAPPER, LOGOUT_MS, ANTHROPIC_SIGN_INS, SKIP_SIGN_IN };

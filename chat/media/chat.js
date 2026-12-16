@@ -3746,6 +3746,64 @@
     const head = /^mcp__/.test(String(item.name || '')) && !O.diagnosticsView(item) ? O.mcpHead(item.name, item.input) : null;
     return head ? { ...head, mcp: true } : null;
   }
+  /* The MCP calls whose input the row shows only under Request (paintRequest), as the Claude Code panel's new look
+     does: not those of the editor's own server, nor a chart's. */
+  const foldsRequest = (name) => !/^mcp__claude-vscode__/.test(name) && name !== 'mcp__easel__chart';
+  /* What a screen reader hears for Request, as the Claude Code panel names it: "Request, ", the tool's own name and
+     its server's in brackets, each part of the server's name capitalised ("Request, import_details (Importer)"). */
+  const REQUEST_SERVER_WORDS = Object.freeze({ Github: 'GitHub', Pubmed: 'PubMed', Ai: 'AI', 'Claude-in-chrome': 'Claude in Chrome' });
+  function requestLabel(name) {
+    const [server = '', ...rest] = String(name || '').slice(5).split('__');
+    const words = server.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).map((w) => REQUEST_SERVER_WORDS[w] || w).join(' ');
+    const tool = rest.join('__');
+    return `Request, ${tool ? `${tool} (${words})` : words}`;
+  }
+  /* Request at the right of MCP call row `entry`, as the Claude Code panel's new look draws it: the word and a caret
+     that turns down while the call's input shows under the row. A click, Enter or Space shows or folds the input and
+     leaves the row as it is. */
+  function requestFold(entry) {
+    const fold = el('span', 'tool-request');
+    fold.setAttribute('role', 'button');
+    fold.tabIndex = 0;
+    fold.setAttribute('aria-expanded', 'false');
+    fold.hidden = true;
+    const words = el('span', 'tool-request-words', 'Request');
+    words.setAttribute('aria-hidden', 'true');
+    words.append(thoughtCaret());
+    fold.append(words);
+    const flip = () => {
+      if (!entry.item) return;
+      entry.reqInput = entry.reqInput === entry.item.input ? null : entry.item.input;
+      fill(entry, entry.item);
+    };
+    fold.addEventListener('click', (e) => { e.stopPropagation(); flip(); });
+    fold.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) flip();
+    });
+    /* A double click on it selects nothing. */
+    fold.addEventListener('mousedown', (e) => { if (e.detail > 1) e.preventDefault(); });
+    return fold;
+  }
+  /* Request on row `entry` of call `item`, `mcp` for an MCP call's row (ownRow). It shows once a call whose input it
+     folds has its result and that input has a field, and is open while the user has it open for the input the call
+     has now. Such a call has nothing under its row before its result unless it printed something, and its row does not
+     open then (`mcp-bare`). Whether the call's input may show: for such a call only under an open Request. */
+  function paintRequest(entry, item, mcp) {
+    const folds = mcp && foldsRequest(String(item.name || ''));
+    const offered = folds && (item.state === 'done' || item.state === 'error') && /^\s*\{\s*"/.test(String(item.input || ''));
+    const open = offered && entry.reqInput === item.input;
+    if (entry.reqFold) {
+      entry.reqFold.hidden = !offered;
+      entry.reqFold.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (offered) entry.reqFold.setAttribute('aria-label', requestLabel(item.name));
+    }
+    entry.el.classList.toggle('req-open', open);
+    entry.el.classList.toggle('mcp-bare', folds && item.state !== 'done' && item.state !== 'error' && !String(item.result || '').trim());
+    return !folds || open;
+  }
   /* The plan a plan call presents: from the call's input when that carries the plan, as Claude Code's ExitPlanMode
      once took it, else from the call's request, which Claude Code's engine gives the plan with. { plan, file }, '' for
      what neither has. */
@@ -5307,6 +5365,11 @@
           if (href) api.postMessage({ type: 'openLink', href });
         });
         entry.head.append(entry.name, entry.summary, entry.dir, entry.from, entry.state, el('span', 'chev'), entry.exit, entry.bgBtn, entry.diffAct, entry.artifactAct, entry.copyCmd);
+        /* Request after the row's state on a Claude Code page, for an MCP call's input (paintRequest). */
+        if (NEW_LOOK && AGENT === 'Claude Code') {
+          entry.reqFold = requestFold(entry);
+          entry.state.after(entry.reqFold);
+        }
         entry.bodyBox = el('div', 'tool-body');
         const inRow = toolRow('tool-in', 'IN');
         const outRow = toolRow('tool-out', 'OUT');
@@ -5372,6 +5435,12 @@
         entry.head.addEventListener('click', (e) => {
           if (entry.el.classList.contains('tool-line') && !(e.target.closest && e.target.closest('a[href], .file-link, .fetched-open'))) e.stopPropagation();
         });
+        /* Nor does an MCP call's row before its result, with nothing under it (paintRequest). */
+        if (entry.reqFold) {
+          entry.head.addEventListener('click', (e) => {
+            if (entry.el.classList.contains('mcp-bare') && !(e.target.closest && e.target.closest('a[href], .file-link'))) e.stopPropagation();
+          });
+        }
         /* An image the call made shows under its row whether or not the row is open, as a reply's image shows. */
         entry.madeBox = el('div', 'md tool-image');
         entry.madeBox.hidden = true;
@@ -6336,6 +6405,8 @@
         entry.reviewBox.hidden = !findings;
         if (reviewed && (findings || review.view.output) && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
+        /* An MCP call's input shows only under Request, as on the Claude Code panel's new look (paintRequest). */
+        if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT);
         if (item.name === 'WebSearch' && AGENT === 'Claude Code') paintHits(entry, item);
@@ -6389,6 +6460,10 @@
         }
         /* A row that is a line opens nothing, so it says nothing of opening. */
         if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
+        /* Nor does an MCP call's row with nothing under it yet; once its input is under Request, the row opens only its
+           result (paintRequest). */
+        if (entry.el.classList.contains('mcp-bare')) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
+        else if (entry.reqFold && !entry.reqFold.hidden) entry.head.title = entry.open ? 'Hide the result' : 'Show the result';
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
           entry.childC.box.hidden = false;
@@ -10135,6 +10210,12 @@
     label.type = 'button';
     label.title = 'Click for the next effort level';
     label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
+    effortBox.title = e.fixed || '';
+    effortBox.replaceChildren(label, effortSteps(e), ...(Array.isArray(e.after) ? e.after : []));
+  }
+  /* The levels of `e`, one button each, the one in use lit: under the models in the model list, and at the right of the
+     Effort row in a Claude Code page's command menu. */
+  function effortSteps(e) {
     const steps = el('div', 'model-effort-steps');
     /* The levels up to the one in use are filled, which a Claude Code or OpenCode page draws as a slider. */
     const at = e.values.findIndex((v) => v.value === e.value);
@@ -10148,8 +10229,7 @@
       if (e.fixed) b.title = e.fixed;
       return b;
     }));
-    effortBox.title = e.fixed || '';
-    effortBox.replaceChildren(label, steps, ...(Array.isArray(e.after) ? e.after : []));
+    return steps;
   }
   /* A Codex page's pick goes as Codex's slider sends it (codex-chrome.js pickEffort). */
   const pickEffort = (value) => (CH ? CH.pickEffort(value) : api.postMessage({ type: 'setOption', id: 'effort', value }));
@@ -11261,8 +11341,9 @@
     if (clickToCome) clickToCome.push(open); else open();
   }
   function pageCommands() {
+    /* One the host gives `unlisted` stays out of the menu and runs typed in full (composer.js slashItems, bareOver). */
     const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon,
-      ...(c.over === true ? { over: true } : {}), ...(c.args === true ? { args: true } : {}),
+      ...(c.over === true ? { over: true } : {}), ...(c.args === true ? { args: true } : {}), ...(c.unlisted === true ? { unlisted: true } : {}),
       run: () => api.postMessage({ type: 'pageCommand', name: c.name }) }));
     const own = (c) => { const i = list.findIndex((x) => x.name === c.name); if (i >= 0) list.splice(i, 1); list.push(c); };
     /* Codex's own / list has none of the page's buttons but Plan mode and IDE context. */
@@ -11322,10 +11403,11 @@
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
     /* As Claude Code's panel lists them, on an OpenCode page too: Switch model with the model in use at its right, Focus
-       view as a switch. */
+       view as a switch. A Claude Code page's names the model alone, its effort being the Effort row's. */
     if (AGENT !== 'Codex') {
       const model = list.find((c) => c.name === 'model');
-      if (model) model.trail = (modelSel.textContent || '').trim();
+      const modelName = AGENT === 'Claude Code' ? modelSel.querySelector('.model-name') : null;
+      if (model) model.trail = ((modelName || modelSel).textContent || '').trim();
       const focus = list.find((c) => c.name === 'focus');
       if (focus) Object.assign(focus, { toggle: !!view.focus, label: 'Focus view' });
     }
@@ -11395,6 +11477,14 @@
       row.setAttribute('aria-checked', it.toggle ? 'true' : 'false');
       /* A switch with words beside it (Ultracode's Run workflows) has them between its name and its switch. */
       row.append(matchName('', it.label || it.name, q), ...(it.note ? [matchDesc(it.label || it.name, it.note, q)] : []), track);
+    } else if (it.action === 'effort-level' && effortShown()) {
+      /* Effort with the level in use after it and the levels as a slider at the right, as the panel's row has them: a
+         level pressed is taken (menuEl's mousedown), the row picked moves to the next level (accept). */
+      const e = effortShown();
+      const name = matchName('', it.label, q);
+      name.append(el('span', 'menu-effort-now', `(${e.name})`));
+      row.classList.add('menu-effort');
+      row.append(name, effortSteps(e));
     } else if (it.action) {
       row.append(matchName('', it.label, q), it.trail ? el('span', 'menu-trail', it.trail) : matchDesc(it.label, it.note || '', q));
     } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.description, q));
@@ -11662,6 +11752,12 @@
       paintSend();
       return;
     }
+    /* Claude Code's Effort row moves to the next level and leaves the menu open, as its panel's does. */
+    if (menu.kind === 'slash' && it.page && it.action === 'effort-level') {
+      const now = effortShown();
+      takeEffort(now ? C.nextEffort(now) : '');
+      return;
+    }
     /* A switch of Claude Code's command menu (Ultracode, Thinking) flips and leaves the menu open, as there. */
     if (menu.kind === 'slash' && it.page && typeof it.toggle === 'boolean') {
       it.run();
@@ -11719,9 +11815,18 @@
     input.focus();
   }
 
+  /* A level of the command menu's Effort row, the menu left open for the options it brings. */
+  function takeEffort(value) {
+    const now = effortShown();
+    if (!now || !value || value === now.value) return;
+    pickEffort(value);
+    keepSlashOpen = true;
+  }
   menuEl.addEventListener('mousedown', (e) => {
     const row = e.target.closest('.menu-item');
     if (!row) return;
+    const step = e.target.closest('.effort-step');
+    if (step && row.contains(step)) { e.preventDefault(); takeEffort(step.dataset.effort); return; }
     e.preventDefault();
     awaitClick();
     accept(Number(row.dataset.index));

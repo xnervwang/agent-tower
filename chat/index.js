@@ -977,6 +977,8 @@ function start(context, log, gate, channel, core) {
     const clExtras = conv.engine === 'claude' ? require('./src/host/claude-extras').createClaudeExtras({ vscode, conversation: conv,
       engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log,
       addMcpServer: (o) => claudeMcpAdd.add(o),
+      /* The page takes its commands again when the command menu's Switch account and Sign out come or go. */
+      onCommands: () => chat.postCommands(),
       /* /plan <description> and the words a command hands to the program go out as this tab's message box sends one. */
       send: (text) => deliverHere(entry.id, text), passesWords: true }) : null;
     /* Its Claude in Chrome beside them: /chrome, the dialog's data and changes, and the offer to install the extension
@@ -2891,7 +2893,7 @@ function start(context, log, gate, channel, core) {
     }),
     vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, () => Promise.resolve(view.setFocus(!view.focus())).then(() => view.focus())),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
-    vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName) => signIn(engineId, channelName)),
+    vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName, how) => signIn(engineId, channelName, how)),
     /* From the Command Palette with no argument; a Claude Code page's /terminal names its folder and channel. */
     vscode.commands.registerCommand(`${brand.prefix}.openClaudeInTerminal`, (arg) => claudeTerminal.open(arg && typeof arg === 'object' && !Array.isArray(arg)
       ? { cwd: typeof arg.cwd === 'string' ? arg.cwd : '', channel: typeof arg.channel === 'string' ? arg.channel : '', location: arg.location === 'bottom' ? 'bottom' : '' } : {})),

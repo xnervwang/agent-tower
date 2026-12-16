@@ -31,12 +31,19 @@ const OPS_KEPT = 100;
 
 const safeEpoch = (e) => String(e).replace(/[^A-Za-z0-9._-]/g, '_');
 
-/* The open requests and running background commands after `events`, folded into `into` ({ open, background } maps). */
-function foldPending(into, ev) {
+/* The engines whose permission requests and questions can outlive the turn they came in, and which say when each of
+   them ends (permissionSettled, questionSettled): a Claude Code subagent run in the background asks while the turns of
+   its conversation begin and end, and the program waits for the answer. Another engine's requests end with their turn. */
+const OUTLIVE_TURNS = Object.freeze(['claude']);
+const requestsOutliveTurns = (engine) => OUTLIVE_TURNS.includes(String(engine || ''));
+
+/* The open requests and running background commands after `events`, folded into `into` ({ open, background } maps), for
+   a conversation of `engine`. */
+function foldPending(into, ev, engine) {
   if (!ev || typeof ev !== 'object') return false;
   if (ev.type === 'permission' || (ev.type === 'question' && !ev.settled)) { into.open.set(String(ev.requestId), ev); return true; }
   if (ev.type === 'permissionSettled' || ev.type === 'questionSettled') return into.open.delete(String(ev.requestId));
-  if (ev.type === 'turnEnd') { const had = into.open.size > 0; into.open.clear(); return had; }
+  if (ev.type === 'turnEnd' && !requestsOutliveTurns(engine)) { const had = into.open.size > 0; into.open.clear(); return had; }
   if (ev.type === 'background' && ev.id) {
     if (ev.status === 'running') { into.background.set(String(ev.id), ev); return true; }
     return into.background.delete(String(ev.id));
@@ -108,7 +115,7 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
           const line = `${JSON.stringify({ s: seq, e: ev })}\n`;
           fs.writeSync(fd, line);
           size += Buffer.byteLength(line);
-          if (foldPending(state, ev)) writePending();
+          if (foldPending(state, ev, meta.engine)) writePending();
           if (size > maxBytes && ev && ev.type === 'turnEnd') trim();
         } catch (e) { log(`writing an event of ${key}: ${e.message}`); }
       },
@@ -145,7 +152,7 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
         writeAtomic(path.join(folder, 'meta.json'), JSON.stringify(meta));
       } catch (e) { log(`starting the files of ${key}: ${e.message}`); }
       const pending = { open: new Map(), background: new Map() };
-      for (const ev of base) foldPending(pending, ev);
+      for (const ev of base) foldPending(pending, ev, engine);
       return writer(key, meta, { pending });
     },
 
@@ -184,8 +191,8 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       /* The seq before the first event kept: where a cut log goes on from, or the last trimmed one. */
       const start = events.length ? events[0].seq - 1 : lastTrimmed;
       const pending = { open: new Map(), background: new Map() };
-      for (const ev of base) foldPending(pending, ev);
-      for (const x of kept) foldPending(pending, x.ev);
+      for (const ev of base) foldPending(pending, ev, m.engine);
+      for (const x of kept) foldPending(pending, x.ev, m.engine);
       const opsFile = readJson(path.join(at, 'ops.json'));
       const ops = opsFile && Array.isArray(opsFile.ops) ? opsFile.ops.map(String) : [];
       let bytes = 0;
@@ -201,4 +208,4 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
   };
 }
 
-module.exports = { createJournal, foldPending, MAX_BYTES };
+module.exports = { createJournal, foldPending, requestsOutliveTurns, MAX_BYTES };

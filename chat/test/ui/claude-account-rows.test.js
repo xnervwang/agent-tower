@@ -7,8 +7,10 @@
  * The Account section of a Claude Code page's command menu, as Claude Code's panel has it: Switch account and Sign out
  * after Account and usage, listed while the program signs in to an Anthropic account and not with Amazon Bedrock,
  * Google Vertex AI, Microsoft Foundry or another provider, nor with CLAUDE_CODE_SKIP_AUTH_LOGIN (src/host/claude-account.js
- * accountActionsOffered, src/host/claude-extras.js, media/composer.js); what each does; and the page given its commands
- * again when they come or go.
+ * accountActionsOffered, src/host/claude-extras.js, media/composer.js); what each does; the page given its commands
+ * again when they come or go (chat/index.js onCommands); and where neither is offered, /login and /logout typed in full
+ * saying they are not available here instead of going to the program (`unlisted` page commands, src/ui/chat-panel.js,
+ * media/chat.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -16,11 +18,17 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const C = require('../../media/composer.js');
+const P = require('../../media/chat.js');
 const A = require('../../src/host/claude-account');
 const H = require('../../src/host/claude-extras');
 const E = require('../../../src/engines/claude/account');
-const { createFakeVscode } = require('./fake-vscode');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+const PAGE_JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
 const SID = '7a1b2c3d-4e5f-4a60-9b71-8c92d3e4f506';
 const LOG_OUT = 'agentTower.chat.logOutOfClaude';
@@ -39,24 +47,27 @@ function vscodeWith(config = {}) {
 
 /* The host's part of a Claude Code page whose engine says the program signs in as `method` (the Account and usage
    dialog's signIn.method), on channel `channel`; set(method) changes it, as a sign-in or sign-out does. */
-function host({ method = 'claudeAi', details = true, env = {}, config = {}, channel = 'Work', onCommands = null, quickPick = null } = {}) {
+function host({ method = 'claudeAi', details = true, env = {}, config = {}, channel = 'Work', onCommands = null } = {}) {
   const vscode = vscodeWith(config);
   const picks = [];
-  vscode.window.showQuickPick = async (items, opts) => { picks.push({ items, opts }); return quickPick ? quickPick(items) : undefined; };
+  vscode.window.showQuickPick = async (items, opts) => { picks.push({ items, opts }); return undefined; };
   const c = createFakeConversation();
   Object.assign(c, { engine: 'claude', id: SID, cwd: '/w', readSessionChanges: async () => ({ files: [] }) });
   c.options = () => [{ id: 'mode', value: 'default' }, ...(channel ? [{ id: 'channel', value: channel }] : [])];
   let now = method;
   const listeners = new Set();
   const e = {
-    accountInfo: () => ({ rows: [], bars: [], links: [], ...(details ? { details: { signIn: { method: now, label: '', plan: '' } } } : {}) }),
+    /* set(null): the engine says nothing of the sign-in. */
+    accountInfo: () => ({ rows: [], bars: [], links: [], ...(details && now !== null ? { details: { signIn: { method: now, label: '', plan: '' } } } : {}) }),
     onDidChangeAccountInfo: (fn) => { listeners.add(fn); return { dispose() { listeners.delete(fn); } }; },
   };
   const posted = [];
   const x = H.createClaudeExtras({ vscode, conversation: c, engine: () => e, post: (m) => posted.push(m), passesWords: true, env, onCommands: onCommands && (() => onCommands(x)) });
   return {
-    vscode, x, posted, picks,
-    names: () => x.pageCommands().map((p) => p.name).filter((n) => n === 'login' || n === 'logout'),
+    vscode, x, posted, picks, conversation: c,
+    /* The account's commands the menu lists, and those it leaves out (`unlisted`). */
+    names: () => x.pageCommands().filter((p) => (p.name === 'login' || p.name === 'logout') && !p.unlisted).map((p) => p.name),
+    unlisted: () => x.pageCommands().filter((p) => p.unlisted === true).map((p) => p.name),
     set(m) { now = m; for (const fn of [...listeners]) fn(); },
     commands: (id) => vscode.rec.commands.filter((a) => a[0] === id),
   };
@@ -91,9 +102,7 @@ test('the host offers /login and /logout by the sign-in its engine reads, standi
   assert.equal(t.x.runs('login') && t.x.runs('logout'), true);
   for (const method of ['apiKey', 'authToken']) assert.deepEqual(host({ method }).names(), ['login', 'logout'], method);
   const bedrock = host({ method: 'bedrock' });
-  assert.deepEqual(bedrock.names(), [], 'none with Amazon Bedrock');
-  assert.equal(bedrock.x.runs('logout'), false);
-  assert.equal(bedrock.x.run('logout', ''), undefined, 'nor run by its name there');
+  assert.deepEqual(bedrock.names(), [], 'none listed with Amazon Bedrock');
   assert.deepEqual(host({ method: 'none' }).names(), [], 'none while the sign-in card asks for a sign-in');
   assert.deepEqual(host({ method: 'none', config: { 'agentTower.chat.claude.disableLoginPrompt': true } }).names(), ['login', 'logout'], 'with the prompt turned off here');
   assert.deepEqual(host({ method: 'none', config: { 'claudeCode.disableLoginPrompt': true } }).names(), ['login', 'logout'], "or in Claude Code's own setting");
@@ -136,36 +145,30 @@ test("Sign out runs Log Out of Claude Code for the conversation's channel and fo
   assert.equal(t.commands(LOG_OUT).length, 1);
 });
 
-test('Switch account asks how to sign in with the sign-in card\'s ways, then signs in on the conversation\'s channel; nothing is signed out first', async () => {
-  const take = (label) => (items) => items.find((i) => i.label === label);
-  const t = host({ quickPick: take('Claude.ai subscription') });
+test('Switch account shows the sign-in page over the conversation, with its Cancel; its ways sign in on the conversation\'s channel, and nothing is signed out first', async () => {
+  const t = host();
+  const asked = () => t.posted.filter((m) => m.type === 'claudeSignIn');
+  const run = t.vscode.commands.executeCommand;
+  t.vscode.commands.executeCommand = async (...a) => { await run(...a); return a[0] === SIGN_IN ? true : undefined; };
+  t.x.onMessage({ type: 'claudeReady' });
+  assert.deepEqual(asked(), [], 'signed in: no page of its own accord');
   assert.equal(t.x.run('login', ''), true);
+  assert.deepEqual(asked(), [{ type: 'claudeSignIn', needed: true }], 'the sign-in page, though a sign-in is found');
+  assert.deepEqual(t.picks, [], 'no quick pick');
+  t.x.onMessage({ type: 'claudeSignIn', method: 'console' });
   await settle();
-  assert.equal(t.picks.length, 1);
-  assert.deepEqual(t.picks[0].items.map((i) => [i.label, i.detail]), [
-    ['Claude.ai subscription', 'Individual, Team, or Enterprise'],
-    ['Anthropic Console', 'Pay for API usage. Creates an API key in your organization’s Claude Code workspace.'],
-    ['Bedrock, Foundry, or Vertex', 'Setup guide'],
-  ]);
-  assert.deepEqual(t.picks[0].opts, { title: 'Switch account', placeHolder: 'How do you want to sign in?' });
-  assert.deepEqual(t.commands(SIGN_IN), [[SIGN_IN, 'claude', 'Work']]);
+  assert.deepEqual(t.commands(SIGN_IN), [[SIGN_IN, 'claude', 'Work', { method: 'console' }]]);
   assert.deepEqual(t.commands(LOG_OUT), [], 'not signed out first: the sign-in replaces the account');
-  const consoleWay = host({ quickPick: take('Anthropic Console') });
-  consoleWay.x.run('login');
-  await settle();
-  assert.deepEqual(consoleWay.commands(SIGN_IN), [[SIGN_IN, 'claude', 'Work', { method: 'console' }]]);
-  const cloud = host({ quickPick: take('Bedrock, Foundry, or Vertex') });
-  cloud.x.run('login');
-  await settle();
-  assert.deepEqual(cloud.commands(SIGN_IN), []);
-  assert.deepEqual(cloud.vscode.rec.opened, ['https://code.claude.com/docs/en/vs-code#use-third-party-providers'], 'the setup guide');
-  const away = host();
-  away.x.run('login');
-  await settle();
-  assert.equal(away.picks.length, 1);
-  assert.deepEqual(away.commands(SIGN_IN), [], 'Escape signs in to nothing');
-  assert.equal(away.x.run('login', 'someone@example.com'), true);
-  assert.deepEqual(away.posted.filter((m) => m.type === 'draft'), [{ type: 'draft', text: '/login someone@example.com' }]);
+  t.set('apiKey');
+  assert.deepEqual(t.posted.slice(-2), [{ type: 'claudeSignIn', needed: false }, { type: 'claudeSignInState', state: 'idle' }], 'the terminal\'s sign-in found one: the page goes');
+  t.x.run('login');
+  assert.deepEqual(asked().pop(), { type: 'claudeSignIn', needed: true });
+  t.x.onMessage({ type: 'claudeSignInClose' });
+  assert.deepEqual(asked().pop(), { type: 'claudeSignIn', needed: false }, 'Cancel puts it away, back to the conversation');
+  t.x.onEvent({ type: 'turnEnd', reason: 'end' });
+  assert.equal(asked().length, 4, 'and a turn that goes through leaves it away');
+  assert.equal(t.x.run('login', 'someone@example.com'), true);
+  assert.deepEqual(t.posted.filter((m) => m.type === 'draft'), [{ type: 'draft', text: '/login someone@example.com' }], 'typed with words it goes to the program');
 });
 
 test('the page is given its commands again when the rows come or go, and not otherwise', () => {
@@ -237,8 +240,97 @@ test("the whole way from the engine's reading of the files: a claude.ai account 
     Object.assign(c, { engine: 'claude', id: SID, cwd: '', readSessionChanges: async () => ({ files: [] }), options: () => [{ id: 'mode', value: 'default' }] });
     const e = { accountInfo: (id) => acc.accountInfo(id), onDidChangeAccountInfo: (fn) => acc.onDidChangeAccountInfo(fn) };
     const x = H.createClaudeExtras({ vscode, conversation: c, engine: () => e, post: () => {}, passesWords: true, env: {} });
-    assert.deepEqual(x.pageCommands().map((p) => p.name).filter((n) => n === 'login' || n === 'logout'), want, JSON.stringify(o));
+    assert.deepEqual(x.pageCommands().filter((p) => (p.name === 'login' || p.name === 'logout') && !p.unlisted).map((p) => p.name), want, JSON.stringify(o));
     x.dispose();
     acc.dispose();
   }
+});
+
+test("where neither is offered, /login and /logout come unlisted: typed in full they say they are not available here, as Claude Code's panel says it, and go nowhere else", async () => {
+  const t = host({ method: 'bedrock' });
+  assert.deepEqual(t.x.pageCommands().filter((p) => p.unlisted === true), [
+    { name: 'login', description: 'Sign in to Claude with another account', icon: 'account', over: true, bare: true, unlisted: true },
+    { name: 'logout', description: 'Sign out of Claude on this computer', icon: 'sign-out', over: true, bare: true, unlisted: true },
+  ]);
+  assert.equal(t.x.runs('login') && t.x.runs('logout'), true);
+  assert.equal(t.x.run('logout', ''), true);
+  assert.equal(t.x.run('login'), true);
+  assert.deepEqual(t.posted.filter((m) => m.type === 'note').map((m) => m.text), ["/logout isn't available in this environment.", "/login isn't available in this environment."]);
+  await settle();
+  assert.deepEqual([t.commands(LOG_OUT), t.commands(SIGN_IN), t.picks.length], [[], [], 0], 'nothing signed in or out');
+  assert.equal(t.x.run('logout', 'now'), true);
+  assert.deepEqual(t.posted.filter((m) => m.type === 'draft'), [{ type: 'draft', text: '/logout now' }], 'with words it goes to the program, as the panel takes only the name alone');
+  for (const o of [{ method: 'none' }, { method: 'vertex' }, { env: { CLAUDE_CODE_SKIP_AUTH_LOGIN: '1' } }]) assert.deepEqual(host(o).unlisted(), ['login', 'logout'], JSON.stringify(o));
+  assert.deepEqual(host().unlisted(), [], 'none while the menu lists them');
+  const unknown = host({ details: false });
+  assert.deepEqual([unknown.unlisted(), unknown.names(), unknown.x.runs('logout')], [[], [], false], 'nor while the engine says nothing of the sign-in: typed, they go to the program as before');
+  const theirs = host({ method: 'bedrock' });
+  theirs.conversation.commands = () => [{ name: 'login', description: "The program's" }];
+  assert.deepEqual(theirs.unlisted(), ['logout'], "the program's own /login is left to it, as the panel leaves a command the program lists");
+  assert.equal(theirs.x.runs('login'), false);
+});
+
+test('the menu leaves the unlisted ones out, words typed included; Enter then sends the text, which the page takes as their names typed in full', () => {
+  const page = [{ name: 'usage', description: 'View account info and usage', over: true }].concat(host({ method: 'bedrock' }).x.pageCommands().filter((p) => p.name === 'login' || p.name === 'logout'));
+  const how = { agentName: 'Claude Code' };
+  for (const q of ['', 'log', 'login', 'logout', 'sign']) {
+    assert.equal(C.slashItems([], page, q, how).some((c) => c.name === 'login' || c.name === 'logout'), false, `not listed for "${q}"`);
+  }
+  assert.deepEqual(C.slashItems([], page, '', how).filter((c) => c.section === 'Account').map((c) => c.label), ['Account and usage']);
+  const items = C.slashItems([], page, 'logout', how);
+  assert.deepEqual(C.slashEnter({ items, index: -1, query: 'logout', moved: false }), { send: true });
+  const given = page.map((c) => ({ ...c, run() {} }));
+  assert.equal(P.bareOver('/logout', given).name, 'logout');
+  assert.equal(P.bareOver(' /login ', given).name, 'login');
+  assert.equal(P.bareOver('/logout now', given), null, 'with words after it, it goes to the program');
+  assert.deepEqual(C.slashItems([], [{ name: 'hidden', description: '', over: true, unlisted: true }], 'hidden', {}), [], "on any agent's page");
+});
+
+test('the window hands the page `unlisted` as the host gives it, and the page keeps it on the commands it runs', () => {
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const conversation = createFakeConversation({ turns: [] });
+  conversation.engine = 'claude';
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {},
+    pageCommands: () => [{ name: 'logout', description: 'Sign out of Claude on this computer', icon: 'sign-out', over: true, unlisted: true }, { name: 'usage', description: 'Usage', over: true, unlisted: 'yes' }] });
+  try {
+    panel.fromPage({ type: 'ready' });
+    const last = panel.posted.filter((m) => m.type === 'commands').pop();
+    assert.deepEqual(last.page, [{ name: 'logout', description: 'Sign out of Claude on this computer', icon: 'sign-out', over: true, unlisted: true },
+      { name: 'usage', description: 'Usage', icon: '', over: true }], 'only `unlisted: true` is handed on');
+  } finally { chat.dispose(); }
+  assert.match(PAGE_JS, /\.\.\.\(c\.unlisted === true \? \{ unlisted: true \} : \{\}\),\n\s*run: \(\) => api\.postMessage\(\{ type: 'pageCommand', name: c\.name \}\) \}\)\);/);
+  assert.match(PAGE_JS, /const bare = P\.bareOver\(text, pageCommands\(\)\);/, 'the text typed is matched against every command of the page, the unlisted ones included');
+});
+
+test("chat/index.js has a Claude Code tab's page take its commands again when the rows come or go, and through a chat tab the page then has them", () => {
+  assert.match(INDEX, /createClaudeExtras\(\{ vscode, conversation: conv,[\s\S]{0,600}?onCommands: \(\) => chat\.postCommands\(\),[\s\S]{0,300}?passesWords: true \}\) : null;/);
+  let chat = null;
+  const t = host({ onCommands: () => chat.postCommands() });
+  const panel = createFakePanel();
+  t.conversation.turns = [];
+  chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: t.conversation, listModels: async () => [], respond() {},
+    pageCommands: () => t.x.pageCommands() });
+  try {
+    panel.fromPage({ type: 'ready' });
+    t.x.onMessage({ type: 'claudeReady' });
+    const given = () => panel.posted.filter((m) => m.type === 'commands');
+    const account = (m) => m.page.filter((p) => p.name === 'login' || p.name === 'logout').map((p) => `${p.name}${p.unlisted ? ' unlisted' : ''}`);
+    const before = given().length;
+    assert.deepEqual(account(given().pop()), ['login', 'logout']);
+    t.set('bedrock');
+    assert.equal(given().length, before + 1, 'given again at once');
+    assert.deepEqual(account(given().pop()), ['login unlisted', 'logout unlisted']);
+    t.set('vertex');
+    assert.equal(given().length, before + 1, 'not again for a change that keeps them as they are');
+    t.set('claudeAi');
+    assert.equal(given().length, before + 2);
+    assert.deepEqual(account(given().pop()), ['login', 'logout']);
+    t.set(null);
+    assert.equal(given().length, before + 3, 'the engine saying nothing of the sign-in takes them away');
+    assert.deepEqual(account(given().pop()), []);
+    t.set('foundry');
+    assert.equal(given().length, before + 4, 'the unlisted ones coming is a change too');
+    assert.deepEqual(account(given().pop()), ['login unlisted', 'logout unlisted']);
+  } finally { chat.dispose(); t.x.dispose(); }
 });

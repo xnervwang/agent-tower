@@ -352,7 +352,7 @@ test('the command menu lists Claude in Chrome under Settings while the page has 
   const page = [{ name: 'extension-settings', description: "Open Agent Tower's settings" }, { name: 'focus', label: 'Focus view', toggle: false, description: 'Show only your messages' }, chrome];
   const agent = [{ name: 'chrome', description: 'Claude in Chrome (Beta) settings' }, { name: 'compact', description: 'Clear conversation history but keep a summary in context' }];
   const shown = (q, p = page) => C.slashItems(agent, p, q, how).map((c) => `${c.section}:${c.action ? c.label : `/${c.name}`}`);
-  assert.deepEqual(shown('').filter((x) => x.startsWith('Settings:')), ['Settings:General config', 'Settings:Focus view', 'Settings:Claude in Chrome']);
+  assert.deepEqual(shown('').filter((x) => x.startsWith('Settings:')), ['Settings:Extension settings', 'Settings:Focus view', 'Settings:Claude in Chrome']);
   assert.equal(shown('').includes('Slash Commands:/chrome'), false, 'the program\'s own /chrome gives way to it');
   const row = C.slashItems(agent, page, '', how).find((c) => c.action === 'chrome-settings');
   assert.deepEqual([row.name, row.page, row.label, row.description], ['chrome', true, 'Claude in Chrome', 'Open Claude in Chrome settings']);

@@ -6,12 +6,18 @@
 /*
  * AskUserQuestion's form and its answers: the questions as the form a page fills in (questionForm), and the answers
  * a transcript keeps of an answered call as that form's values again (answerOf), so that a conversation read again
- * (history.js) shows the form filled in as it was answered while it ran (conversation.js respondQuestion).
+ * (history.js) shows the form filled in as it was answered while it ran (conversation.js respondQuestion), and a
+ * question the user declined as declined.
  */
 
 const ASK_TOOL = 'AskUserQuestion';
 /* What Claude Code's account of an answered call gives for a question the user only wrote notes on. */
 const NOTES_ONLY = '(notes only)';
+/* What the conversation tells the program for a question the user declined or cancelled, or that a stopped turn left
+   unanswered (conversation.js respondQuestion, abort); the program gives the model these words as the call's result. */
+const NOT_ANSWERED = 'The user declined to answer.';
+/* How the result of a call the user rejected in Claude Code's own panel begins, with a reason given or not. */
+const REJECTED = 'The user doesn\'t want to proceed with this tool use.';
 
 /*
  * AskUserQuestion's questions as a JSON Schema form: per question an enum property q<i> whose options also come as
@@ -68,18 +74,27 @@ function answerOf(questions, account) {
   return Object.keys(out).length ? out : null;
 }
 
-/*
- * The question event of AskUserQuestion call `toolId` with `input`, asked at `at`, that was answered as `account` (its
- * toolUseResult) keeps: settled, with the answers as answerOf() gives them, as a page draws the question in place of
- * its call. null when the answers are not there to give.
- */
-function answeredQuestion(toolId, input, account, at) {
-  const asked = input && Array.isArray(input.questions) && input.questions.length ? input
-    : { questions: account && Array.isArray(account.questions) ? account.questions : [] };
-  const answer = answerOf(asked.questions, account);
-  if (!answer) return null;
-  const form = questionForm(asked);
-  return { type: 'question', requestId: `ask:${toolId}`, message: form.message, schema: form.schema, toolId, settled: 'accept', answer, at };
+/* Whether the words of a failed call's result say the user declined its question: the conversation's own words or
+   Claude Code's panel's rejection. Not, among others, the program refusing input the tool does not take. */
+function declinedBy(words) {
+  const w = typeof words === 'string' ? words.trim() : '';
+  return w === NOT_ANSWERED || w.startsWith(REJECTED);
 }
 
-module.exports = { ASK_TOOL, questionForm, answerOf, answeredQuestion };
+/*
+ * The question event of AskUserQuestion call `toolId` with `input`, asked at `at`, settled as its result says, for a
+ * page to draw the question in place of its call: answered, with the answers as answerOf() gives them from `account`
+ * (the call's toolUseResult); or declined, when the result failed with words declinedBy() takes, with no answer.
+ * `content` is the result's words, `isError` whether it failed. null for any other result.
+ */
+function settledQuestion(toolId, input, { isError = false, content = '', account = null } = {}, at) {
+  const asked = input && Array.isArray(input.questions) && input.questions.length ? input
+    : { questions: account && Array.isArray(account.questions) ? account.questions : [] };
+  const answer = isError ? null : answerOf(asked.questions, account);
+  if (isError ? !declinedBy(content) : !answer) return null;
+  const form = questionForm(asked);
+  return { type: 'question', requestId: `ask:${toolId}`, message: form.message, schema: form.schema, toolId,
+    ...(answer ? { settled: 'accept', answer } : { settled: 'decline' }), at };
+}
+
+module.exports = { ASK_TOOL, NOT_ANSWERED, questionForm, answerOf, declinedBy, settledQuestion };

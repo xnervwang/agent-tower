@@ -1002,6 +1002,17 @@ body .md .md-table.boxed {
   border-radius: 8px;
   background: var(--at-well);
 }
+/* It starts 0.6em under a paragraph and 0.45em under a heading, as the panel spaces its table box, the line above
+   keeping no room of its own under it. */
+body .md :is(p, h1, h2, h3, h4, h5, h6):has(+ .md-table.boxed) {
+  margin-bottom: 0;
+}
+body .md p + .md-table.boxed {
+  margin-top: 0.6em;
+}
+body .md :is(h1, h2, h3, h4, h5, h6) + .md-table.boxed {
+  margin-top: 0.45em;
+}
 :root[data-place="tab"] body:not(.vscode-high-contrast) .md .md-table.boxed {
   background: var(--tab-well);
 }
@@ -4944,6 +4955,20 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   box-sizing: border-box;
   max-width: clamp(var(--menu-widest), calc((var(--menu-widest) + 76px - 100%) * 999), 100%);
 }
+/* A Claude Code page's command menu is as high as the panel's new look draws its own: half the view, at least 24em and
+   at most 32em, within the room above the message box. */
+body[data-agent="Claude Code"] #menu[data-kind="slash"] {
+  max-height: min(max(24em, 50vh), 32em, max(3em, 100vh - 180px));
+}
+/* Its Effort row (chat.js panelRow): the level in use after the name, the levels as a slider at the right. */
+.menu-effort-now {
+  margin-left: 4px;
+  color: var(--muted);
+}
+.menu-item.menu-effort .model-effort-steps {
+  flex: none;
+  margin-left: auto;
+}
 /* The @ list's lit row as the panel marks it: a ring in the theme's accent round a light fill, its icon and folder
    staying quiet. */
 #menu .menu-item.at.active {
@@ -5019,6 +5044,14 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
 }
 .menu-item.current .menu-name {
   font-weight: 600;
+}
+/* A Claude Code page's model list as the panel's: the model in use named in the weight of the others, each line under a
+   name at .85em. */
+body[data-agent="Claude Code"] #modelMenu .menu-item.current .menu-name {
+  font-weight: 400;
+}
+body[data-agent="Claude Code"] #modelMenu .menu-item.model-row .menu-desc {
+  font-size: .85em;
 }
 .menu-item {
   display: flex;
@@ -7991,6 +8024,54 @@ body .tool-head .tool-summary:not(.file-link):not(.plan-link) {
 body .tool.mcp-row > .tool-head .tool-summary:not(:empty)::before {
   content: '\00b7\00a0' / ': ';
   color: var(--at-ink-quiet, var(--muted));
+}
+/* Request after the row's state, in small quiet type with the new look's caret, underlined under the pointer; it shows
+   with the row's box, and the caret turns down while the call's input shows (chat.js paintRequest). */
+body .tool-head > .tool-request {
+  flex: none;
+  order: 5;
+  font-size: var(--small);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--at-ink-quiet, var(--muted));
+  cursor: pointer;
+  user-select: none;
+  border-radius: 4px;
+}
+body .tool:not(.open) > .tool-head > .tool-request {
+  display: none;
+}
+body .tool-head > .tool-request:hover > .tool-request-words {
+  text-decoration: underline;
+}
+body .tool-head > .tool-request:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+body .tool-head > .tool-request .thought-caret {
+  width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  margin: 0 -2px 0 3px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.67;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+body .tool-head > .tool-request[aria-expanded="true"] .thought-caret {
+  transform: rotate(90deg);
+}
+/* Before its result such a call's row has nothing under it and no arrow, and does not open; after it, a box with
+   nothing in sight is not drawn. */
+body .tool.mcp-bare > .tool-head {
+  cursor: default;
+}
+body .tool.mcp-bare > .tool-head .chev,
+body .tool.mcp-bare > .tool-body,
+body .tool.mcp-row > .tool-body:not(:has(> :not([hidden]))) {
+  display: none;
 }
 body .tool-head .tool-state {
   order: 5;

@@ -207,7 +207,7 @@ const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./
 const { switchedWords } = require('./program-dialogs');
 const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, wireContentOf, mentions, withoutNamedFiles } = require('./attachments');
 const { approvalOf } = require('./cloud');
-const { questionForm } = require('./question-answer');
+const { questionForm, NOT_ANSWERED } = require('./question-answer');
 const { createReplyTail } = require('./quiet-reply');
 
 const INIT_TIMEOUT_MS = 60000;
@@ -243,7 +243,6 @@ const DENIED = 'The user declined this tool use.';
 /* What Claude Code's own prompt tells the model when the user declines a call and says what to do instead; the user's
    words follow it. */
 const DECLINED_BECAUSE = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). The user provided the following reason for the rejection: ';
-const NOT_ANSWERED = 'The user declined to answer.';
 /* What Claude Code's own plan card tells the model when the user keeps it planning without saying why. */
 const PLAN_KEEP = 'User chose to stay in plan mode and continue planning';
 /* How a page's denial that carries only comments on the plan begins; Claude Code's card sends those after PLAN_KEEP. */
