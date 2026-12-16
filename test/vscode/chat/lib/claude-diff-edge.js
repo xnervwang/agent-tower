@@ -149,10 +149,12 @@ async function steps(t, setTheme) {
     check(!!add && add.over === 0 && add.under === 0, `${where} in high contrast: the added line has no red line`, add && [add.over, add.under]);
   };
   /* No edge on any line of `x`, which is `what` in `kind`, each line's text 10px in. */
-  const checkNone = (x, kind, what) => {
+  /* `at`: where each line's text starts, or null where the line keeps the room of its number and sign columns
+     (claude-diff-columns checks that). */
+  const checkNone = (x, kind, what, at = 10) => {
     const all = x ? x.lines : [];
-    check(all.length > 0 && all.every((l) => (near(l.edge.width, 0) || l.edge.style === 'none') && l.over === 0 && l.under === 0 && near(l.at, 10)),
-      `${what} in ${kind}: no line has an edge or a red line, each line's text 10px in`, all.map((l) => ({ k: l.k, t: l.t, edge: l.edge, at: l.at, over: l.over, under: l.under })));
+    check(all.length > 0 && all.every((l) => (near(l.edge.width, 0) || l.edge.style === 'none') && l.over === 0 && l.under === 0 && (at === null || near(l.at, at))),
+      `${what} in ${kind}: no line has an edge or a red line${at === null ? '' : `, each line's text ${at}px in`}`, all.map((l) => ({ k: l.k, t: l.t, edge: l.edge, at: l.at, over: l.over, under: l.under })));
   };
 
   /* The chat's group half the editor area, a file beside it: a row's box narrower than the 1200px the panel draws a
@@ -220,7 +222,7 @@ async function steps(t, setTheme) {
     await bring(DENIED.new);
     const declined = await inTheme('hc', { has: DENIED.new }, (x) => x.plain);
     check(!!declined && declined.plain, "the declined Edit's row draws its change not applied", declined && declined.plain);
-    checkNone(declined, 'hc', "the declined Edit's row");
+    checkNone(declined, 'hc', "the declined Edit's row", null);
     await unnarrow();
     unnarrow = null;
 
