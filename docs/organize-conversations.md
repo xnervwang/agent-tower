@@ -51,7 +51,7 @@ Right-click a selected row to act on the whole selection. Menu items include the
 
 Groups are sections you create to hold conversations from any agent. Use any of these commands to add one:
 
-- **Agent Tower: New Group** in the **Conversations** sidebar's `...` menu
+- `New Group`, the folder button in the **Conversations** sidebar's title bar, or **Agent Tower: New Group** in the Command Palette
 - `New Group` in a group header's menu
 - `New Group from Conversation` in a row's menu
 

@@ -4216,6 +4216,20 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await sleep(1500);
     const kept = await sl.evaluate(() => document.querySelector('.sl-new-agent').getAttribute('aria-label'));
     check(/Codex/.test(kept), 'after the Codex conversation starts, the New bar still shows Codex', kept);
+    /* The view's title bar ends with New Session and New Group, as the Claude Code panel's Sessions view has them. */
+    const titleButton = (name) => page.locator(`#workbench\\.parts\\.sidebar .title-actions .action-label[aria-label="${name}"]`).first();
+    const icons = await until(async () => {
+      const got = await Promise.all(['New Session', 'New Group'].map((n) => titleButton(n).getAttribute('class', { timeout: 1000 }).catch(() => '')));
+      return got.every(Boolean) && got;
+    }, 8000, 300);
+    check(!!icons && /\bcodicon-add\b/.test(icons[0]) && /\bcodicon-new-folder\b/.test(icons[1]),
+      'the title bar has New Session with the plus icon and New Group with the folder icon, named so when hovered', icons);
+    await look('sessions-title-bar', { expect: 'The top of the Conversations sidebar: after the view\'s name, the search and filter icons, then a plus icon and a folder icon with a small plus, then the "..." icon; the New bar below.' },
+      sidebarBox());
+    const made = (await calls('codex')).filter((c) => c[0] === 'create').length;
+    await viaUi('agentTower.newSession', () => titleButton('New Session').click({ timeout: 10000 }));
+    check(!!await until(async () => (await calls('codex')).filter((c) => c[0] === 'create' && c[2].where === 'tab').length > made, 8000, 300),
+      'New Session in the title bar starts a conversation in the agent and half of the New bar in the button colour, Codex in a tab');
   });
 
   await step('sessions-temporary', async () => {

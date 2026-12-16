@@ -32,6 +32,8 @@ To switch agents, click the logo. The menu lists the agents that can start conve
 
 The half you used last has your theme's primary button colour. The other half has the secondary button colour. Before you use either half, `New in tab` has the primary colour. If the agent can't open a conversation in one of the two places, that half is disabled. When the sidebar is narrow, the half with the secondary colour shows only its icon.
 
+In the **Conversations** sidebar's title bar, click `New Session` (the plus button after the search and filter icons) to start a conversation with the agent shown by the New bar's logo. `New Session` uses the half with the primary button colour to open the conversation in a tab or in the sidebar unless that half is disabled, in which case it uses the other half. If the hourglass is on, the conversation is temporary and the hourglass turns off. `New Session` is not in the Command Palette.
+
 If the conversation doesn't start, you see `No new conversation: <reason>`. To start one in a group, use `New Conversation in This Group` in the [group's menu](organize-conversations.md#group-conversations).
 
 ## Sections of the list

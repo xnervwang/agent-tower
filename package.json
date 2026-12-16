@@ -150,9 +150,18 @@
         "icon": "$(filter)"
       },
       {
+        "command": "agentTower.newSession",
+        "title": "New Session",
+        "category": "Agent Tower",
+        "icon": "$(add)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "agentTower.newSessionGroup",
-        "title": "Agent Tower: New Group",
-        "icon": "$(new-folder)"
+        "title": "New Group",
+        "category": "Agent Tower",
+        "icon": "$(new-folder)",
+        "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "agentTower.reopenClosedConversation",
@@ -742,9 +751,14 @@
           "group": "navigation@1"
         },
         {
+          "command": "agentTower.newSession",
+          "when": "view == agentTower.sessions",
+          "group": "navigation@2"
+        },
+        {
           "command": "agentTower.newSessionGroup",
           "when": "view == agentTower.sessions",
-          "group": "1_groups@0"
+          "group": "navigation@3"
         },
         {
           "command": "agentTower.reopenClosedConversation",
@@ -790,6 +804,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "agentTower.newSession",
+          "when": "false"
+        },
         {
           "command": "agentTower.chat.addToGroup",
           "when": "activeCustomEditorId == agentTower.chat.chat && !agentTower.alone && isWorkspaceTrusted"

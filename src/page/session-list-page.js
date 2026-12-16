@@ -161,6 +161,14 @@ function dimShare(fg, bg, least) {
   newTemp.setAttribute('aria-pressed', 'false');
   let tempOn = false;
   const setTempOn = (on) => { tempOn = !!on && !newTemp.disabled; newTemp.classList.toggle('sl-on', tempOn); newTemp.setAttribute('aria-pressed', String(tempOn)); };
+  /* A conversation from a half of the New bar, in the agent the bar shows: a click on the half, or New Session in the
+     view's title bar. */
+  function startNew(half) {
+    if (!model || !half || half.disabled) return;
+    send({ kind: 'create', sourceId: model.newSource, where: half.dataset.where, temporary: tempOn });
+    setTempOn(false);
+    drawTop();
+  }
   newBar.append(newAgent, newTab, newSide);
   newRow.append(newBar, newTemp);
   /* A webview's native tooltip does not show in every VS Code, and where it does it would be drawn over the list's
@@ -1050,7 +1058,7 @@ function dimShare(fg, bg, least) {
     if (t.closest('[data-tool="agent"]')) { openAgentMenu(); return; }
     if (t.closest('[data-tool="temp"]')) { if (!newTemp.disabled) { setTempOn(!tempOn); drawTop(); } return; }
     const half = t.closest('[data-where]');
-    if (half && !half.disabled) { send({ kind: 'create', sourceId: model.newSource, where: half.dataset.where, temporary: tempOn }); setTempOn(false); drawTop(); return; }
+    if (half && !half.disabled) { startNew(half); return; }
     const chip = t.closest('[data-chip]');
     if (chip) { const k = chip.dataset.chip; ui.filter = ui.filter === k && k !== 'all' ? 'all' : k; keep(); filter(); return; }
     if (t.closest('[data-tool="clear"]')) { ui.search = ''; keep(); filter(); searchInput.focus(); return; }
@@ -1202,6 +1210,7 @@ function dimShare(fg, bg, least) {
     if (msg.type === 'model') apply(msg.model);
     else if (msg.type === 'search') openSearch();
     else if (msg.type === 'filter') { if (cm) closeCtx(); else openSourceMenu(); }
+    else if (msg.type === 'newSession') startNew([newTab, newSide].find((b) => b.classList.contains('sl-primary')) || [newTab, newSide].find((b) => !b.disabled));
     else if (msg.type === 'startRename' && typeof msg.key === 'string') startRename(rowFor(msg.key));
     else if (msg.type === 'startRenameGroup' && typeof msg.groupId === 'string') startRenameGroup(msg.groupId);
   });
