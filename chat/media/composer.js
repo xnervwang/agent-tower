@@ -113,7 +113,10 @@
      are laid out as its panel's command menu (claudePanel). */
   /* A page command marked `filterOnly` (/help, /workflows) shows only once words are typed after the slash, as on
      Claude Code's panel. */
-  function slashItems(agent, page, query, how = {}) {
+  /* One marked `unlisted` is never listed: it runs only typed in full (chat.js bareOver), as Claude Code's panel takes
+     /login and /logout where it offers neither. */
+  function slashItems(agent, given, query, how = {}) {
+    const page = named(given).filter((c) => c.unlisted !== true);
     const over = new Set(named(page).filter((c) => c.over === true).map((c) => c.name.toLowerCase()));
     const theirs = named(agent).filter((c) => !over.has(c.name.toLowerCase()));
     const taken = new Set(theirs.map((c) => c.name.toLowerCase()));
