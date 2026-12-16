@@ -8448,15 +8448,15 @@ body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
   margin: 0;
   font-weight: 400;
 }
-.part-broken-head {
+.part-broken > .part-broken-head {
   color: oklch(from var(--vscode-errorForeground) clamp(0.76, l, 0.82) max(c, 0.12) h);
   font-size: calc(1em * 13 / 12);
   font-weight: 500;
 }
-body.vscode-light .part-broken-head {
+body.vscode-light .part-broken > .part-broken-head {
   color: oklab(from var(--vscode-errorForeground) min(l, 0.47) a b);
 }
-body.vscode-high-contrast .part-broken-head {
+body.vscode-high-contrast .part-broken > .part-broken-head {
   color: var(--vscode-errorForeground);
 }
 .part-broken-logs {
