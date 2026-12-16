@@ -20,9 +20,9 @@ const { fakeStarter } = require('./fake-agent');
 
 const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
 const CWD = '/work/project';
-const TURNS = 'ses_d845e186cffem9XjY834z73Nat';
-const EFFORT = 'ses_d845ba434ffeFdfc4bjhCOp5bT';
-const STOPPED = 'ses_d845a3e6bffez56xid9SOq5wNC';
+const TURNS = 'ses_d845e0000ffeFakeSession006';
+const EFFORT = 'ses_d845b0000ffeFakeSession005';
+const STOPPED = 'ses_d845a0000ffeFakeSession004';
 const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8');
 
 async function opened(t, name, id, exported = true) {

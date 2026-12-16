@@ -14,7 +14,7 @@ const { fakePid } = require('../lib/fake-pids');
 
 const CC = 'c1a0d000-1111-4222-8333-444455557001';
 const CX = '01a20000-0000-7000-8000-0000000d7001';
-const OC = 'ses_d82d997c7fferH585xX3PvLvj7';
+const OC = 'ses_d82d90000ffeFakeSession001';
 
 module.exports = async ({ eq, tmp, root }) => {
   const L = require(path.join(root, 'src', 'session-list.js'));

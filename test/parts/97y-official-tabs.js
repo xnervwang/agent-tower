@@ -24,7 +24,7 @@ module.exports = async ({ eq, root }) => {
       { viewColumn: 1, tabs: [{ label: 'Build the page', input: new TabInputWebview('mainThreadWebview-claudeVSCodePanel') },
         { label: 'notes.md', input: { uri: uri('file:///w/notes.md') } }] },
       { viewColumn: 2, tabs: [{ label: 'Fix the tests', input: new TabInputWebview('mainThreadWebview-claudeVSCodePanel') },
-        { label: 'Codex thread', input: new TabInputCustom(uri('openai-codex://route/local/01a26920-b708-76d2-b2fc-e52b208aebdd'), 'chatgpt.conversationEditor') },
+        { label: 'Codex thread', input: new TabInputCustom(uri('openai-codex://route/local/01a2fa4e-0000-7000-8000-000000000001'), 'chatgpt.conversationEditor') },
         { label: 'New Codex panel', input: new TabInputWebview('mainThreadWebview-chatgpt.panelView') }] },
     ];
     const vscode = {
@@ -41,8 +41,8 @@ module.exports = async ({ eq, root }) => {
   const procs = [{ sessionId: 'S-FIX', pid: 11, busy: true }, { sessionId: 'S-BUILD', pid: 12, busy: false }];
   const titles = { 'S-FIX': 'Fix the tests', 'S-BUILD': 'Something else' };
 
-  eq(m.threadOf(uri('openai-codex://route/local/01a26920-b708-76d2-b2fc-e52b208aebdd')), '01a26920-b708-76d2-b2fc-e52b208aebdd', 'a Codex editor resource names its conversation');
-  eq(m.threadOf(uri('file:///x/01a26920-b708-76d2')), '', 'a file resource names none');
+  eq(m.threadOf(uri('openai-codex://route/local/01a2fa4e-0000-7000-8000-000000000001')), '01a2fa4e-0000-7000-8000-000000000001', 'a Codex editor resource names its conversation');
+  eq(m.threadOf(uri('file:///x/01a2fa4e-0000-7000')), '', 'a file resource names none');
 
   {
     const f = fake('Move to Agent Tower');
@@ -51,7 +51,7 @@ module.exports = async ({ eq, root }) => {
       chatTabs: () => [], open: async (id, col) => { opened.push(`${id}@${col}`); }, wait: async () => {} });
     eq(f.asked[0].opts.detail.includes('2 tabs in Claude Code\'s panel and 1 tab in Codex\'s page'), true, 'the question counts the tabs of each it can move');
     eq(f.asked[0].opts.detail.includes('1 of them is running a turn'), true, 'and says how many run a turn');
-    eq(opened.join(' '), 'S-BUILD@1 S-FIX@2 01a26920-b708-76d2-b2fc-e52b208aebdd@2', 'the title match first, the rest in order, each in its group');
+    eq(opened.join(' '), 'S-BUILD@1 S-FIX@2 01a2fa4e-0000-7000-8000-000000000001@2', 'the title match first, the rest in order, each in its group');
     eq(f.closed.join(', '), 'Build the page, Fix the tests, Codex thread', 'the matched tabs are closed; a file and an unmatched panel are not');
     eq(r.missed.join(', '), 'New Codex panel', 'the Codex panel without a conversation is reported as left');
     eq(f.store.get(m.ASKED), true, 'asked once');
@@ -86,7 +86,7 @@ module.exports = async ({ eq, root }) => {
   /* One conversation an official tab of this window holds, as the session list reaches it. */
   {
     const f = fake(undefined);
-    const CX = '01a26920-b708-76d2-b2fc-e52b208aebdd';
+    const CX = '01a2fa4e-0000-7000-8000-000000000001';
     const deps = { panelProcesses: () => procs, titleOf: (id) => titles[id] || '' };
     const of = (id) => { const t = m.tabOf(f.vscode, id, deps); return t ? [t.engine, t.label, t.viewColumn, t.busy] : null; };
     eq([of(CX), of('S-FIX'), of('S-BUILD'), of('S-NONE'), of('')], [['codex', 'Codex thread', 2, false], ['claude', 'Fix the tests', 2, true], ['claude', 'Build the page', 1, false], null, null],
