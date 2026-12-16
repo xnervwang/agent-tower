@@ -1,0 +1,80 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The permission mode of a new Claude Code conversation and the line that tells of it, for test/vscode/chat/run.js on
+ * the stand-in claude program (lib/t2-cards.js) with a profile (stand-in-profiles/t2-cards-auto.js) whose model runs
+ * auto mode. With no mode named by the settings, the conversation starts in auto mode, and at the top of the message
+ * box a line says "Auto mode is now the default · Runs what it judges lower-risk, blocks the rest, rarely asks", with
+ * Learn more and a close button. Learn more puts the longer description and a Permission modes link in its place and
+ * becomes Show less. The mode pill under the box opens the Mode menu, each mode with its line and auto mode checked;
+ * Esc closes it, picking nothing. The close button takes the line away.
+ */
+const C = require('./t2-cards');
+
+const TITLE = 'Auto mode is now the default';
+const LINE = 'Runs what it judges lower-risk, blocks the rest, rarely asks';
+const MORE = 'Auto mode lets Claude handle permission prompts automatically.';
+
+/* The mode the page is in, the line at the top of its message box, and the Mode menu when it is open. */
+function readMode() {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const line = document.querySelector('.cl-mode-line');
+  const menu = document.querySelector('.mode-menu');
+  const sel = document.getElementById('mode');
+  return {
+    mode: sel ? sel.value : '',
+    line: line && line.getClientRects().length ? { kind: line.dataset.kind || '', words: text(line.querySelector('.cl-mode-line-words')), toggle: text(line.querySelector('.cl-mode-line-more')),
+      link: text(line.querySelector('.cl-mode-line-link')), close: !!line.querySelector('.cl-mode-line-close') } : null,
+    menu: menu && !menu.hidden ? [...menu.querySelectorAll('.mode-row')].map((r) => ({ mode: r.dataset.mode, name: text(r.querySelector('.menu-name')), desc: text(r.querySelector('.menu-desc')),
+      current: r.classList.contains('current'), checked: !!r.querySelector('.codicon-check') })) : null,
+  };
+}
+
+/* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
+async function run(t) {
+  const { check, shot, until, sleep } = t;
+  const conv = await C.open(t, { channel: 'Stand-in auto', profile: 't2-cards-auto' });
+  if (!conv) return;
+  const { f } = conv;
+  try {
+    // TM1. The conversation starts in auto mode, with the line that says so.
+    const auto = await until(async () => { const m = await f.evaluate(readMode); return m.mode === 'auto' && m.line ? m : null; }, 30000, 300);
+    check(!!auto && auto.line.kind === 'fromDefault' && auto.line.words === `${TITLE} · ${LINE}` && auto.line.toggle === 'Learn more' && auto.line.close,
+      `a new conversation whose model runs auto mode starts in it, with "${TITLE} · ${LINE}", Learn more and a close button at the top of the message box`, auto || await f.evaluate(readMode));
+    await shot('cards-mode-01-line', { features: ['claude-mode-line'],
+      expect: `An empty Claude Code chat tab; at the top of its message box, inside the box's border, one line: an info icon, "${TITLE} · ${LINE}", a small bordered button "Learn more", and a close cross at the right end. At the right of the box's bottom row the mode pill shows the auto mode icon (an A in a ring) and "Auto".` });
+
+    // TM2. Learn more and Show less.
+    await C.tap(f, '.cl-mode-line .cl-mode-line-more');
+    const more = await until(async () => { const m = await f.evaluate(readMode); return m.line && m.line.toggle === 'Show less' ? m : null; }, 5000, 200);
+    check(!!more && more.line.words.startsWith(`${TITLE} · ${MORE}`) && more.line.link === 'Permission modes', 'Learn more puts the longer description and a Permission modes link in its place, and becomes Show less', more || await f.evaluate(readMode));
+    await shot('cards-mode-02-more', { features: ['claude-mode-line'],
+      expect: `The line at the top of the message box now reads "${TITLE} · ${MORE} Claude checks each tool call …", wrapped over two lines or more, then a bordered button "Show less" and an underlined "Permission modes" link; the close cross stays at the right.` });
+    await C.tap(f, '.cl-mode-line .cl-mode-line-more');
+
+    // TM3. The Mode menu from the pill under the box.
+    await C.tap(f, '.mode-pick:has(#mode)');
+    const menu = await until(async () => { const m = await f.evaluate(readMode); return m.menu ? m : null; }, 5000, 200);
+    const now = menu ? menu.menu.filter((r) => r.current) : [];
+    check(!!menu && now.length === 1 && now[0].mode === 'auto' && now[0].checked && menu.menu.some((r) => r.mode === 'default') && menu.menu.every((r) => r.name),
+      'the mode pill opens the Mode menu, auto mode checked as the mode in use', menu || await f.evaluate(readMode));
+    await shot('cards-mode-03-menu', { features: ['claude-mode-line'],
+      expect: 'Over the message box a menu headed "Mode" with "Shift Tab to switch" on its right; one row per mode, each with its icon, its name and a grey line under the name: "Manual", "Accept edits", "Plan" and "Auto"; "Auto" has a check at its right end. The line about auto mode is still at the top of the box under the menu.' });
+    await C.key(f, '.mode-menu .mode-row.current', 'Escape');
+    const shut = await until(async () => { const m = await f.evaluate(readMode); return !m.menu && m.mode === 'auto' ? m : null; }, 5000, 200);
+    check(!!shut, 'Esc closes the menu and leaves the mode as it was', shut || await f.evaluate(readMode));
+
+    // TM4. The close button takes the line away.
+    await C.tap(f, '.cl-mode-line .cl-mode-line-close');
+    const closed = await until(async () => { const m = await f.evaluate(readMode); return !m.line ? m : null; }, 5000, 200);
+    check(!!closed && closed.mode === 'auto', 'the close button takes the line away, the conversation still in auto mode', closed || await f.evaluate(readMode));
+  } finally {
+    await conv.close();
+    await sleep(300);
+  }
+}
+
+module.exports = { run };

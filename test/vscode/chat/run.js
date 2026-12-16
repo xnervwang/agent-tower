@@ -3632,6 +3632,12 @@ async function main() {
     if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('cards-mode')) await require('./lib/t2-cards-mode').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-file')) await require('./lib/t2-cards-file').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-bash')) await require('./lib/t2-cards-bash').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-queue')) await require('./lib/t2-cards-queue').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-bg')) await require('./lib/t2-cards-bg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    if (!real && step('cards-late')) await require('./lib/t2-cards-late').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, reload: w.reload, home: p.home });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
