@@ -56,7 +56,9 @@ function installRunner(d, source = path.join(__dirname, 'runner.js')) {
 function connectRunner(socket, key, { timeoutMs = 3000 } = {}) {
   return new Promise((resolve, reject) => {
     const sock = net.connect(socket);
-    let buf = '';
+    /* The pieces of the line not ended yet, joined once its newline comes: an `out` line carries up to a megabyte of
+       the program's output and comes in many chunks, each looked through once. */
+    let rest = [];
     let stage = 0;
     let hello = null;
     const handlers = new Set();
@@ -66,11 +68,12 @@ function connectRunner(socket, key, { timeoutMs = 3000 } = {}) {
     sock.on('error', (e) => { clearTimeout(t); if (stage < 2) reject(e); });
     sock.on('close', () => { clearTimeout(t); if (stage < 2) reject(new Error('the runner closed the connection')); });
     sock.on('data', (d) => {
-      buf += d;
-      let nl;
-      while ((nl = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, nl);
-        buf = buf.slice(nl + 1);
+      let from = 0, nl;
+      while ((nl = d.indexOf('\n', from)) >= 0) {
+        const piece = d.slice(from, nl);
+        from = nl + 1;
+        const line = rest.length ? rest.join('') + piece : piece;
+        rest = [];
         let m;
         try { m = JSON.parse(line); } catch (_) { sock.destroy(); return; }
         if (stage === 0 && m.t === 'hello') {
@@ -86,6 +89,7 @@ function connectRunner(socket, key, { timeoutMs = 3000 } = {}) {
           for (const fn of [...handlers]) fn(m);
         }
       }
+      if (from < d.length) rest.push(from ? d.slice(from) : d);
     });
   });
 }
