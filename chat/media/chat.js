@@ -2641,6 +2641,10 @@
      answering it (claude-request-card.js). The host says what a review in the diff tab left of a change ('diffReview'),
      kept by request until the request is answered. */
   const RC = AGENT === 'Claude Code' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  /* How a call's row marks and counts the lines of its change on a Claude Code or OpenCode page, as the Claude Code
+     panel's new look and its request card do: a minus sign (U+2212) before a line removed and before the count of
+     those removed (claude-request-card.js signOf, countParts). */
+  const MARKS = AGENT !== 'Codex' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
      its folder cut at its start (tool-file-row.js). */
   const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
@@ -4111,13 +4115,14 @@
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
   }
   function changeLabel(target, change) {
-    /* A new file's lines, in Claude Code's panel as the lines added. */
-    if (change.kind === 'write' && AGENT !== 'Claude Code') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
-    /* On a Claude Code page as the request card counts them, which is how the panel's new look counts a row's lines:
-       "+N" and a minus sign before N, the thousands grouped, each only when it is not nought (RC.countParts). */
-    const parts = RC ? RC.countParts(change).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t)) : [];
-    if (!RC && (change.added || !change.removed)) parts.push(el('span', 'n-add', `+${change.added}`));
-    if (!RC && change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
+    /* A new file's lines: on a Codex page how many; elsewhere, as in Claude Code's panel, as the lines added. */
+    if (change.kind === 'write' && AGENT === 'Codex') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
+    /* On a Claude Code or OpenCode page as the request card counts them, which is how the panel's new look counts a
+       row's lines: "+N" and a minus sign before N, the thousands grouped, each only when it is not nought
+       (MARKS.countParts). */
+    const parts = MARKS ? MARKS.countParts(change).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t)) : [];
+    if (!MARKS && (change.added || !change.removed)) parts.push(el('span', 'n-add', `+${change.added}`));
+    if (!MARKS && change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
     target.replaceChildren(...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
   }
 
@@ -6644,7 +6649,7 @@
           const split = SIDES ? () => SIDES.of(entry.diffBox, change) : () => !!change && change.rows.some((r) => r.k === '-');
           const painter = rowPainter(change);
           let paint = null;
-          const draw = () => drawChange(entry.diffBox, change, split(), RC ? RC.signOf : null, paint && (() => paint));
+          const draw = () => drawChange(entry.diffBox, change, split(), MARKS ? MARKS.signOf : null, paint && (() => paint));
           draw();
           if (painter) CD.whenSeen(entry.diffBox, () => { if (entry.change === change) { paint = painter(change.rows); draw(); } }, window.IntersectionObserver);
           if (SIDES && change) SIDES.follow(entry.diffBox, () => { if (entry.change === change) draw(); });
