@@ -56,6 +56,13 @@ async function run(t) {
   /* The log's rows from pb1 on, in order: each row's id, shown or not, and a card with its words. */
   const rows = () => chat.evaluate(() => {
     const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && !!e.getClientRects().length;
+    /* A 1px border as this page draws it: zoomed out, as the macOS runs are (run.js fitZoom), a border is drawn in whole
+       device pixels, 1px at level -2 coming to 1.44px. */
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position: absolute; visibility: hidden; border-top: 1px solid';
+    document.body.appendChild(probe);
+    const thin = getComputedStyle(probe).borderTopWidth;
+    probe.remove();
     const out = [];
     for (const n of document.getElementById('log').children) {
       if (n.classList.contains('turn-broken')) {
@@ -66,7 +73,7 @@ async function run(t) {
           dot: getComputedStyle(n, '::before').backgroundColor, indent: part('.part-broken') ? Math.round(part('.part-broken').getBoundingClientRect().left - n.getBoundingClientRect().left) : null,
           mark: shown(part('.codicon-error')), head: (part('.part-broken-head') || {}).textContent,
           what: (part('.part-broken-what') || {}).textContent, logs: (part('a.part-broken-logs') || {}).textContent, why: (part('.part-broken-why') || {}).textContent,
-          edge: box.borderTopWidth, fill: box.backgroundColor, headColor: css('.part-broken-head', 'color'), whatColor: css('.part-broken-what', 'color'),
+          edge: box.borderTopWidth, thin, fill: box.backgroundColor, headColor: css('.part-broken-head', 'color'), whatColor: css('.part-broken-what', 'color'),
           headWeight: css('.part-broken-head', 'fontWeight'), whyFill: css('.part-broken-why', 'backgroundColor') });
       } else if (n.dataset && /^pb\d$/.test(n.dataset.id || '')) out.push({ id: n.dataset.id, shown: shown(n), steps: n.dataset.steps || '', text: n.textContent.replace(/\s+/g, ' ').trim() });
     }
@@ -79,7 +86,7 @@ async function run(t) {
     'a reply the page cannot draw gives way to a card in its place; the message, the reply before it, the call and the reply after it are drawn', { rows: broken || await rows() });
   check(!!card && card.shown && card.role === 'alert' && card.head === 'Something went wrong' && card.what === "Couldn't show this part." && card.logs === 'Show logs'
     && card.why === `Error rendering content: ${WHY}`, "the card says Something went wrong, Couldn't show this part., Show logs and the error", card);
-  check(!!card && !card.mark && card.edge === '1px' && !/rgba\(0, 0, 0, 0\)|transparent/.test(card.fill) && card.headColor !== card.whatColor && card.headWeight === '500'
+  check(!!card && !card.mark && card.edge === card.thin && !/rgba\(0, 0, 0, 0\)|transparent/.test(card.fill) && card.headColor !== card.whatColor && card.headWeight === '500'
     && /rgba\(0, 0, 0, 0\)|transparent/.test(card.whyFill),
   "as in a message's row of the new look: a box with an edge and a fill, no error mark, its head in another colour at weight 500, the error with no fill", card);
   /* The hidden reply was a remark on the call after it, a step of the turn's line: the card is that step, with a red dot
