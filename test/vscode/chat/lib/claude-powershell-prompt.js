@@ -120,7 +120,7 @@ async function run(t) {
       check(near(x.first, x.edge + x.pad[1] + 2 * x.ch), `the PowerShell command box (${name}): the command's words start 2ch (${r2(2 * x.ch)}px) past the box's padding`,
         { first: r2(x.first), edge: x.edge, pad: x.pad, ch: x.ch });
       const look = { features: ['claude-powershell-prompt'], part: EDITOR,
-        expect: `A Claude Code chat tab about ${WIDTH} pixels wide in ${name === 'dark' ? 'Dark Modern' : 'Default High Contrast'} with the card "Allow this PowerShell command?" over the message box. Its command box starts with a grey ">" and then "Get-ChildItem -Path notes -Filter *.md | Select-Object -ExpandProperty Name", the words starting a little to the right of the ">". There is no "$" anywhere in the box, and no ">" or "$" before the command's second row if it wraps.` };
+        expect: `A Claude Code chat tab about ${WIDTH} pixels wide in ${name === 'dark' ? 'Dark Modern' : 'Default High Contrast'} with the card "Allow this PowerShell command?" over the message box. Its command box starts with a ${name === 'dark' ? 'grey' : 'white'} ">" and then "Get-ChildItem -Path notes -Filter *.md", the words starting a little to the right of the ">"; the row the command wraps onto starts with a small hooked arrow pointing right (like "↳") where the ">" is, then "| Select-Object -ExpandProperty Name". There is no "$" anywhere in the box, and no second ">".` };
       if (name === 'dark') await shot('claude-powershell-prompt-01-dark', look);
       else if (name === 'high contrast') await shot('claude-powershell-prompt-02-high-contrast', look);
     }
