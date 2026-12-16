@@ -117,6 +117,29 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       'the summary streams onto the reasoning row part by part, with the text the conversation shows when it is opened again');
   });
 
+  await section('streamed reasoning carries the time its item started', async () => {
+    const got = [];
+    let clock = 1000;
+    const m = mapper.createLiveMapper((ev) => got.push(ev), { now: () => clock });
+    const p = (more) => ({ threadId: 'th', turnId: 't1', itemId: 'r2', ...more });
+    m.handle('turn/started', { threadId: 'th', turn: { id: 't1' } });
+    m.handle('item/started', { threadId: 'th', turnId: 't1', startedAtMs: 2000, item: { type: 'reasoning', id: 'r2', summary: [], content: [] } });
+    clock = 3000;
+    m.handle('item/reasoning/summaryPartAdded', p({ summaryIndex: 0 }));
+    m.handle('item/reasoning/summaryTextDelta', p({ delta: 'Checking the totals', summaryIndex: 0 }));
+    clock = 4000;
+    m.handle('item/reasoning/summaryPartAdded', p({ summaryIndex: 1 }));
+    m.handle('item/reasoning/summaryTextDelta', p({ delta: 'They add up.', summaryIndex: 1 }));
+    m.handle('item/completed', { threadId: 'th', turnId: 't1', completedAtMs: 5000, item: { type: 'reasoning', id: 'r2', summary: ['Checking the totals', 'They add up.'], content: [] } });
+    clock = 6000;
+    m.handle('item/started', { threadId: 'th', turnId: 't1', item: { type: 'reasoning', id: 'r3', summary: [], content: [] } });
+    clock = 7000;
+    m.handle('item/reasoning/textDelta', { threadId: 'th', turnId: 't1', itemId: 'r3', delta: 'raw words' });
+    const ats = got.filter((e) => e.type === 'reasoning').map((e) => [e.delta, e.at]);
+    eq(ats, [['Checking the totals', 2000], ['\n\n', 2000], ['They add up.', 2000], ['raw words', 6000]],
+      'each streamed piece of a reasoning row, the break between its parts included, has the time the item started, so a reload puts the row where it began');
+  });
+
   await section('the prompt Codex wrote for a review, live and replayed', async () => {
     const prompt = 'Review the current code changes (staged, unstaged, and untracked files) and provide prioritized findings.';
     const asked = { type: 'userMessage', id: 'ru', content: [{ type: 'text', text: prompt, text_elements: [] }] };

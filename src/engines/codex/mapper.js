@@ -664,13 +664,15 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         if (phase === 'completed') { streamed.delete(id); phases.delete(id); began.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
         return;
       case 'reasoning': {
+        if (phase === 'started' && !began.has(id)) began.set(id, at);
         if (phase !== 'completed') return;
-        if (!streamed.has(id)) { const t = reasoningTextOf(item); if (t) emit({ type: 'reasoning', delta: t, at }); }
+        if (!streamed.has(id)) { const t = reasoningTextOf(item); if (t) emit({ type: 'reasoning', delta: t, at: began.get(id) || at }); }
         const raw = rawStreamed.has(id) ? null : tracker.rawReasoning(item, at);
         if (raw) emit(raw);
         streamed.delete(id);
         summarized.delete(id);
         rawStreamed.delete(id);
+        began.delete(id);
         return;
       }
       case 'hookPrompt': {
@@ -773,15 +775,15 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
          and otherwise comes with the finished item as a row of its own. */
       case 'item/reasoning/summaryTextDelta':
         if (p.itemId) { streamed.add(String(p.itemId)); summarized.add(String(p.itemId)); }
-        if (p.delta) emit({ type: 'reasoning', delta: String(p.delta) });
+        if (p.delta) emit({ type: 'reasoning', delta: String(p.delta), at: began.get(String(p.itemId)) || at });
         return true;
       case 'item/reasoning/textDelta':
         if (p.itemId && summarized.has(String(p.itemId))) return true;
         if (p.itemId) { streamed.add(String(p.itemId)); rawStreamed.add(String(p.itemId)); }
-        if (p.delta) emit({ type: 'reasoning', delta: String(p.delta) });
+        if (p.delta) emit({ type: 'reasoning', delta: String(p.delta), at: began.get(String(p.itemId)) || at });
         return true;
       case 'item/reasoning/summaryPartAdded':
-        if (p.itemId && streamed.has(String(p.itemId))) emit({ type: 'reasoning', delta: '\n\n' });
+        if (p.itemId && streamed.has(String(p.itemId))) emit({ type: 'reasoning', delta: '\n\n', at: began.get(String(p.itemId)) || at });
         return true;
       case 'turn/plan/updated': {
         const todos = todosOf(p.plan);
