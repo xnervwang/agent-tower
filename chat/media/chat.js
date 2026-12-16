@@ -11791,6 +11791,10 @@
      here (one typed with words after it still goes to the program). An entry of the page's own replaces the host's
      of its name. */
   let hostCommands = [];
+  /* The version of the agent's program the 'commands' message gives, which a Claude Code or OpenCode page writes at the
+     foot of its command menu (media/claude-version-row.js); '' until the program has said it. */
+  let programVersion = '';
+  const VR = AGENT !== 'Codex' && window.ClaudeVersionRow ? window.ClaudeVersionRow : null;
   /* The / list stays open for the options a switch flipped in it brings. */
   let keepSlashOpen = false;
   /* Claude Code's Slash commands dialog (claude-slash-dialog.js), which /help and the command menu's Customize > Slash
@@ -12029,6 +12033,9 @@
     /* Codex's composer says so in its own words. */
     if (!rows.length && menu.kind === 'slash' && CH) rows.push(el('div', 'menu-empty', 'No commands'));
     if (!rows.length && menu.kind === 'skill') rows.push(el('div', 'menu-empty', 'No skills or apps found'));
+    /* With nothing after the slash, the program's version at the foot of the list, as Claude Code's panel ends it. */
+    const foot = menu.kind === 'slash' && VR ? VR.rowFor({ kind: menu.kind, query: menu.token.query, agent: AGENT, version: programVersion }, el) : null;
+    if (foot) rows.push(foot);
     if (menu.kind === 'review') {
       /* Codex's page heads no branches with nothing under them: the heading shows over the branches, or over Loading
          branches… or Unable to load branches. */
@@ -13536,6 +13543,7 @@
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
+      programVersion = typeof m.version === 'string' ? m.version : '';
       if (!ctxBox.hidden) fillCtxBox();
       /* Whether the dialog offers to compact follows the agent's commands, and the ring's name says it. */
       if (usage) { usage.refresh(); ring.setAttribute('aria-label', CU.ringName(ringPct, usageCompacts())); }

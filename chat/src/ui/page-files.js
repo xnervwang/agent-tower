@@ -104,6 +104,9 @@ const STYLES = Object.freeze([
   /* The ends of the command menu's rows and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose
      rules for a row's ends it replaces. */
   ['media', 'claude-command-rows.css'],
+  /* The command menu's rows' corners, its sections and its foot on a Claude Code or OpenCode page, after chat.css, whose
+     rules for them it replaces, and claude-command-rows.css, whose --inset and --row-end it uses. */
+  ['media', 'claude-command-sections.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -157,6 +160,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-command-cap.js'],
   ['media', 'command-lines.js'],
   ['media', 'claude-diff-name.js'],
+  /* The program's version at the foot of the command menu, which chat.js reads as window.ClaudeVersionRow. */
+  ['media', 'claude-version-row.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

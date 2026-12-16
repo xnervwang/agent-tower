@@ -1181,6 +1181,9 @@
  *                    conversation, its size on disk. Claude Code and Codex give it; Codex's rows also say the model and
  *                    effort, the context in use and where Codex compacts, the tokens used so far, what the work plan
  *                    plugin has added to the context since the last compaction, and the account.
+ *   programVersion   optional (Claude Code, OpenCode): the version of the agent's program, as the program the
+ *                    conversation started reports it ("2.1.347"), or '' while that is not known; the chat page writes it
+ *                    at the foot of its command menu, as the Claude Code panel writes its own.
  *   compact          optional (Codex): Promise, resolved once the agent has been asked to compact the conversation
  *                    now; the compaction comes as its `compaction` events, and a failure to ask as a 'failed' one.
  *                    Rejects, asking nothing, while a turn runs or waits for an answer: Codex would end that turn and
@@ -1367,6 +1370,7 @@
  *   reload(): Promise<AgentEvent[]>,
  *   checkBackground(): void,
  *   info?(): Promise<Array<{ label: string, value: string }>>,
+ *   programVersion?(): string,
  *   runsUnasked?(): boolean | null,
  *   hasThread?(): boolean,
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
