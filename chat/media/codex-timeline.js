@@ -64,11 +64,13 @@
     return body;
   }
   /* The command a call ran as Codex's page names it: the commands Codex read out of the line (its input's
-     commandActions), joined as Codex's page joins them, else the line without its shell. */
+     commandActions), joined as Codex's page joins them, else the line without its shell. Each of those commands goes
+     without a shell too: as Codex starts a command its automatic review looks at, it gives the whole line, shell and
+     all, as the one command it read out of it, and its call's input is the one it started with. */
   const commandLine = (input) => unwrapShell(typeof input.command === 'string' ? input.command : Array.isArray(input.command) ? input.command.join(' ') : '');
   function shellCommand(raw) {
     const input = inputOf(raw);
-    const acts = Array.isArray(input.commandActions) ? input.commandActions.map((a) => (a && typeof a.command === 'string' ? a.command.trim() : '')).filter(Boolean) : [];
+    const acts = Array.isArray(input.commandActions) ? input.commandActions.map((a) => (a && typeof a.command === 'string' ? unwrapShell(a.command) : '')).filter(Boolean) : [];
     if (acts.length) return acts.join(' && ');
     return commandLine(input);
   }
@@ -140,6 +142,28 @@
     if (it.state !== 'error') return true;
     const target = DECLINED_ROW.test(String(it.title || '').trim()) ? reviewTarget(it) : '';
     return !!target && !!calls && calls.has(target);
+  }
+  /*
+   * A command automatic review declined, as Codex's page draws it, whose review has no row of its own (quietReview):
+   * one row, a shield, "Command declined by auto-review: " and the line the command was handed to its shell as, folded,
+   * opening on that line and, under "Why it was denied", the reviewer's rationale ("No denial reason was provided" for
+   * none). { command, why } of the declined command `it` whose review is among `items` (its record's targetItemId the
+   * call's toolId), or null: for any other call, and for a command the user declined, which no review names.
+   */
+  const AUTO_DECLINED = 'Command declined by auto-review: ';
+  const WHY_DENIED = 'Why it was denied';
+  const NO_RATIONALE = 'No denial reason was provided';
+  const COMMAND_DECLINED_ROW = /^Command declined by auto-review:/;
+  function autoDeclined(it, items) {
+    if (!declinedCommand(it) || it.toolId == null) return null;
+    const id = String(it.toolId);
+    const reviews = (Array.isArray(items) ? items : []).filter((r) => r && r.kind === 'other' && REVIEW_KIND.test(String(r.otherKind || ''))
+      && r.state === 'error' && COMMAND_DECLINED_ROW.test(String(r.title || '').trim()) && reviewTarget(r) === id);
+    const review = reviews[reviews.length - 1];
+    if (!review) return null;
+    const lines = String(review.text || '').split('\n');
+    const why = (lines[0] && lines[0].trim() === WHY_DENIED ? lines.slice(1) : lines).join('\n').trim();
+    return { command: rawCommand(inputOf(it.input)), why: why || NO_RATIONALE };
   }
   /*
    * Whether the page draws no row for `it`: a sleep, which Codex's page leaves out of the log whatever its settings, and
@@ -912,6 +936,8 @@
       /* The command it ran, without the shell's wrapper round it (`bash -lc '…'`), after the card's `$ `. chat.js keeps
          the text it shows for the call's input by the input it came from, so the line goes there, and an open card
          shows it now. */
+      /* A command automatic review declined is one row of its own words (autoDeclined). */
+      const auto = shell && declinedCommand(item) ? autoDeclined(item, entriesNow().map((e) => e && e.item)) : null;
       if (shell && entry.inPre) {
         const line = declinedCommand(item) ? rawCommand(inputOf(item.input)) : shellCommand(item.input);
         entry.inputRaw = item.input;
@@ -920,6 +946,41 @@
         /* So does the row's own line, where no read, search or listing names the row. */
         if (entry.name.textContent === 'Shell' && entry.summary.textContent !== line) { entry.summary.textContent = line; entry.summary.title = line; }
       }
+      /* A command automatic review declined then takes its own words in their place. */
+      paintAutoDeclined(entry, auto, shut);
+    }
+    function entriesNow() { return typeof deps.entries === 'function' ? deps.entries() : []; }
+    /* A command automatic review declined (`auto`, autoDeclined), as Codex's page draws it: a shield where the row's dot
+       stands, then "Command declined by auto-review: " and the line; folded the first time it is drawn so (`shut` folds
+       it), and opening on the line and on why it was denied, in place of the sentence that it was declined. */
+    function paintAutoDeclined(entry, auto, shut) {
+      if (!entry.el) return;
+      entry.el.classList.toggle('cx-autodeclined', !!auto);
+      if (!auto) {
+        if (entry.cxShield) entry.cxShield.hidden = true;
+        if (entry.cxWhy) entry.cxWhy.hidden = true;
+        return;
+      }
+      if (!entry.cxShield) {
+        entry.cxShield = el('span', 'cx-row-icon cx-declined-icon');
+        entry.cxShield.append(icon('shield'));
+      }
+      if (entry.head.children[0] !== entry.cxShield) entry.head.prepend(entry.cxShield);
+      entry.cxShield.hidden = false;
+      put(entry.name, '');
+      const words = AUTO_DECLINED + auto.command;
+      put(entry.summary, words);
+      if (entry.summary.title !== words) entry.summary.title = words;
+      if (!entry.cxDeclinedShut) { entry.cxDeclinedShut = true; if (entry.open) shut(); }
+      if (!entry.cxWhy) {
+        entry.cxWhy = el('div', 'cx-why');
+        entry.cxWhy.append(el('p', 'cx-why-head', WHY_DENIED), el('p', 'cx-why-text'));
+      }
+      const host = entry.outBox || entry.inBox;
+      if (host && entry.cxWhy.previousElementSibling !== host) host.after(entry.cxWhy);
+      put(entry.cxWhy.children[1], auto.why);
+      entry.cxWhy.hidden = false;
+      if (entry.outBox) entry.outBox.hidden = true;
     }
     /*
      * The words of a gallery's row (`entry`, the first image's) for `n` images, as Codex's page writes them: "Viewed an
@@ -2288,6 +2349,8 @@
       for (const e of entries) {
         const it = e.item;
         if (it.kind === 'tool' && it.state === 'running' && (stoppedNow.has(it.turn) !== stoppedBefore.has(it.turn) || endedNow.has(it.turn) !== endedBefore.has(it.turn))) paintTool(e, it);
+        /* So is a declined command whose review came after it, to draw it as automatic review's (autoDeclined). */
+        else if (it.kind === 'tool' && e.head && declinedCommand(it) && !!autoDeclined(it, items) !== e.el.classList.contains('cx-autodeclined')) paintTool(e, it);
       }
       /* The images a turn looked at are one gallery where the first of them is (imageGalleries), as on Codex's page:
          the first image's row says how many there are, and under it, open until a click on it folds it, the images side
@@ -2394,5 +2457,5 @@
     MODEL_CHANGE_TIP, mcpForm, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
     fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice,
     asideFold, fullTime, reviewView, DIFF_EMPTY, mcpResult, rawOutput, NO_CONTENT, settingsRequest, settingsTooLow,
-    mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords, linkRequest, quietReview, callIds };
+    mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords, linkRequest, quietReview, callIds, autoDeclined };
 }));
