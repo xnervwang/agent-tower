@@ -18,8 +18,8 @@
  * each row as drawn, so that two runs can be compared row by row. AGENT_TOWER_CHAT_BIG_LOAD=<n> runs n busy programs
  * meanwhile, and AGENT_TOWER_CHAT_BIG_NICE=<n> lowers the window's programs to that niceness: with the run started
  * under `taskset -c <a few cores>`, the busy programs and the window share those cores, as on a machine under load.
- * AGENT_TOWER_CHAT_BIG_PROFILE=1 also keeps the page's CPU profile meanwhile, <out>/big-history-<agent>.cpuprofile, and
- * prints the functions that took the most of it.
+ * AGENT_TOWER_CHAT_BIG_PROFILE=1 also keeps a CPU profile of the window's page meanwhile, whose program draws the chat
+ * page too, <out>/big-history-<agent>.cpuprofile, and prints the functions that took the most of it.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -90,7 +90,7 @@ function probe() {
     p.frames.push([t, t - last]);
     last = t;
     const c = log ? log.childElementCount : 0;
-    if (c !== p.count) { p.count = c; if (!p.firstRow && c > p.base) p.firstRow = t; p.lastChange = t; }
+    if (c !== p.count) { const now = performance.now(); p.count = c; if (!p.firstRow && c > p.base) p.firstRow = now; p.lastChange = now; }
     if (!p.stop) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -185,11 +185,12 @@ async function run(t) {
       await chat.click('#input', { timeout: 30000 });
       await page.keyboard.type(FIRST);
       await chat.evaluate(() => document.activeElement && document.activeElement.blur());
-      /* With AGENT_TOWER_CHAT_BIG_PROFILE=1, the page's CPU profile while it draws the view. */
+      /* With AGENT_TOWER_CHAT_BIG_PROFILE=1, the CPU profile while the page draws the view: of the window's page, whose
+         program runs the chat page's frame too. */
       let cdp = null;
       if (process.env.AGENT_TOWER_CHAT_BIG_PROFILE === '1') {
         try {
-          cdp = await page.context().newCDPSession(chat);
+          cdp = await page.context().newCDPSession(page);
           await cdp.send('Profiler.enable');
           await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
           await cdp.send('Profiler.start');
