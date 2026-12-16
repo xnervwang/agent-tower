@@ -24,7 +24,7 @@ With nothing to list, the view says `No conversation of this workspace is runnin
 
 Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A red dot means a dialog or plan question is waiting for you. A red ring marks a plan question asked while the agent is still running. A green dot means a turn is running, and a green ring means only background work is running. Otherwise, there's no dot.
 
-After the title, the row shows `N questions` (or `1 question`), `N open`, `N in a state this version does not know`, then the conversation's state. A ` · ` separates the fields. The question count appears only when the plan has a question for you.
+After the title, you'll see `N questions` (or `1 question`), `N open`, `N in a state this version does not know`, and the conversation's state, separated by ` · `. The question count appears only when the plan has a question for you.
 
 A conversation with a plan shows the open count even at `0 open`. The unknown-state count appears only above zero and covers rows in a state from a newer version of Agent Tower. No other count includes those rows.
 
@@ -85,7 +85,7 @@ For a stopped conversation, the status reads `Opening the conversation. The answ
 | `Sent at 14:05.` | The conversation has your answer as a message |
 | `Put in the conversation's input box at 14:05, not sent. Press Enter there to send it.` | Your answer waits in the conversation's message box; send it from there |
 | `Not sent: no VS Code window with this conversation open took it. Copied to the clipboard.` | No window took the answer within 15 seconds; your answer is on the clipboard |
-| `Not sent: <reason>. Copied to the clipboard.` | It did not get there, for the reason given; your answer is on the clipboard |
+| `Not sent: <reason>. Copied to the clipboard.` | `<reason>` varies; for a stopped conversation that couldn't open, see the reasons below |
 | `Handed over at 14:05, and whether it arrived is not known. Look in the conversation before sending it again; the answer is kept here.` | A window took it, and no outcome came back. It may still arrive, so it is not copied, and it stays in the box |
 | `Not sent: it could not be handed over. Copied to the clipboard.` | Agent Tower could not pass the answer on to any window; your answer is on the clipboard |
 
@@ -99,9 +99,9 @@ For a conversation that isn't running, **Send** opens it first, then sends your 
 
 For a stopped conversation, you'll see `Not running. Send opens the conversation first, then sends the answer.` The window where you click **Send** opens the conversation itself if it already shows it. It also opens the conversation if its **Conversations** sidebar lists it and no other VS Code window shows it.
 
-Otherwise, **Send** asks the other VS Code windows on this machine. A window showing the conversation opens it; if none shows it, a window whose **Conversations** sidebar lists it opens it.
+Otherwise, **Send** asks the other VS Code windows on this machine. The conversation opens in a window that already shows it. If none does, a window with the conversation listed in its **Conversations** sidebar opens it.
 
-The window that opens the conversation stays in the background. The conversation has up to 120 seconds to start taking messages, and your answer goes as soon as it can.
+Another window that opens the conversation for you stays in the background. The conversation has up to 120 seconds to start taking messages, and your answer goes as soon as it can.
 
 If the conversation can't be opened, your answer is copied to the clipboard and the status gives the reason. When no window can open it, you'll see `no VS Code window on this machine has its project open; open the folder it was started in, then send the answer again`.
 
@@ -111,9 +111,7 @@ A window that lists the conversation but doesn't respond gives the status `the V
 
 A Claude Code [supervisor conversation](supervisor.md#ask-a-supervisor-to-act) can fill the answer box with a suggestion for a Claude Code, Codex or OpenCode conversation it leads. When a suggestion arrives, **Answer** switches to that question. Above the box, you'll see `Suggested by supervisor "<title>".` until you edit the text.
 
-A newer suggestion replaces a suggestion you haven't changed. It won't replace text you typed. If you clear a suggestion, later suggestions leave the box empty.
-
-Nothing is sent until you click **Send**, which sends the text in the box as your own answer.
+A newer suggestion replaces one you haven't changed, but any text you type stays in the box. Once you clear a suggestion, later suggestions leave the box empty.
 
 ## See where a conversation stands
 
@@ -123,13 +121,15 @@ While a turn is running or the conversation is at a permission prompt, a blue li
 
 Agent Tower conversations keep a brief with the work plan on and the [token mode](token-costs.md#choose-a-token-mode) set to **All features**, or to **Custom** with `agentTower.chat.conversationBrief` on. Writing the summary and status [costs tokens](token-costs.md).
 
+A [Codex](codex.md) conversation has no brief while another extension's copy of the work plan plugin keeps its plans.
+
 ![A conversation's brief in the Answer view, with its summary and where it stands](../images/shots/brief.png)
 
 ### What the brief shows
 
 You'll see two parts: `Summary` and `Where it stands`. Each heading shows `written <age> ago` when the conversation wrote that part.
 
-Under `Summary`, you can read the summary in the conversation's own words. Without a written summary, you'll see up to six top-level plan rows as `N. <title> (<state>)`, open rows first and newest first, with `and N more` for the rest. An empty plan shows `The work plan has no rows yet.` and a conversation without a plan shows `no work plan`.
+Under `Summary`, the conversation describes its work in its own words. Without a written summary, you'll see up to six top-level plan rows as `N. <title> (<state>)`, open rows first and newest first, with `and N more` for the rest. An empty plan shows `The work plan has no rows yet.` and a conversation without a plan shows `no work plan`.
 
 Under `Where it stands`, the conversation gives its status in three lines: `Doing`, `Latest` and `Next`. Activity more than 5 minutes after the conversation wrote its status adds the message `May be out of date: the conversation has run since this was written.`
 
@@ -145,8 +145,6 @@ Each part the conversation writes has a width limit: Chinese, Japanese and Korea
 | `Next` | 60 |
 
 If the conversation leaves the list, its last brief stays open with the message `This conversation is no longer in the list. This is how it stood when it last was.`
-
-A [Codex](codex.md) conversation has no brief while another extension's copy of the work plan plugin keeps its plans.
 
 ## Restricted Mode
 

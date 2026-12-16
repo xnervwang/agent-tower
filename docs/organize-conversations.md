@@ -1,6 +1,8 @@
 # Organize conversations
 
-In the **Conversations** sidebar, use the buttons at the end of a row or its right-click menu to pin, rename, colour, group, archive or delete a conversation from any agent. Your pins, groups, title colours, archived state and read marks appear in all VS Code windows on this machine that have the same project open. The project is the window's saved workspace file, or its first folder if it has no saved workspace file.
+In the **Conversations** sidebar, use the buttons at the end of a row or its right-click menu to pin, rename, colour, group, archive or delete a conversation from any agent. The row's buttons appear only while you point to the row or highlight it with the arrow keys.
+
+Your pins, groups, title colours, archived state and read marks appear in all VS Code windows on this machine that have the same project open. The project is the window's saved workspace file, or its first folder if it has no saved workspace file.
 
 The first time you use the list for a project, it imports archived conversations from Codex and OpenCode. It also imports your Codex pins and uses your Codex sections as groups.
 
@@ -12,7 +14,7 @@ Click the pin button at the end of a row or choose **Pin** from its menu. Pinnin
 
 A pinned row always shows a purple pin at its end. Point to the pin to see `Pinned: kept from being archived or deleted on its own`.
 
-The row's buttons appear only while you point to the row or highlight it with the arrow keys. The pin button appears only on rows that aren't pinned or archived. On a pinned row, you'll see a purple **Unpin** button instead.
+The pin button appears only on rows that aren't pinned or archived. Point to a pinned row or highlight it with the arrow keys to see a purple **Unpin** button in place of the pin button.
 
 To remove the pin, click **Unpin** on the row or choose **Unpin** from its menu. You can't delete a pinned conversation by hand: **Delete...** is missing from its menu until you unpin it. Archiving the conversation by hand also removes its pin.
 
@@ -42,9 +44,7 @@ A conversation counts as read after it's been in front for 1.5 seconds while you
 
 You can also mark a conversation unread from its chat tab. Choose **Mark as Unread** from the tab's or chat page's right-click menu, or run **Agent Tower: Mark as Unread** in the Command Palette.
 
-Marking the conversation in front as unread keeps it unread until you switch to another conversation, leave the VS Code window or open the conversation from the list. It counts as read the next time it's been in front for 1.5 seconds with the window focused.
-
-A conversation you mark unread in the Agent Tower Chat view beside the one in front stays unread until the view stops showing it, the window loses focus or you open it from the list. It counts as read once it's been showing there again for 1.5 seconds with the window focused.
+Marking the conversation in front as unread keeps it unread until you switch to another conversation, leave the VS Code window or open the conversation from the list. A conversation you mark unread in the Agent Tower Chat view beside the one in front stays unread until the view stops showing it, the window loses focus or you open it from the list.
 
 ## Select several conversations
 
@@ -64,8 +64,6 @@ With the list focused, type a character to open the search box with that charact
 
 In the search box, press Down to highlight the first visible row. Enter opens the highlighted row, or the first visible row if none is highlighted. Press Escape to clear the box and Escape again to close it.
 
-You can also open a submenu by resting the pointer on its item for about a quarter of a second.
-
 | Key | What it does |
 | --- | --- |
 | Up, Down | Moves the highlight through the rows shown |
@@ -84,7 +82,7 @@ You can make your own sections, called groups, and put conversations from any ag
 
 The new group appears after your other groups with its name, `New group`, ready to edit. Type a name and press Enter or click elsewhere to keep it. Press Escape or leave the name empty to keep `New group`.
 
-You can have up to 100 groups per project. Once you have 100, **New Group** does nothing.
+**New Group** does nothing once your project reaches its limit of 100 groups.
 
 ### Put conversations in a group
 
@@ -98,7 +96,7 @@ To take conversations out of their group, drag them onto **Ungrouped** or choose
 
 To start a conversation in a group, right-click its header, choose **New Conversation in This Group** and pick an agent. The conversation opens in a tab or the sidebar, depending on which half of the **New** bar you last used. It joins the group once it appears in the list.
 
-Use **Rename Group** in the header's menu to change the name. **Move Up** and **Move Down** change the group's position. The first group has no **Move Up**, and the last has no **Move Down**.
+Use **Rename Group** in the header's menu to change the name. **Move Up** and **Move Down** change the group's position.
 
 Choose **Archive Conversations** from the header's menu to archive the conversations currently visible in that group without confirmation. During a search, the item reads **Archive Matching Conversations** and archives the group's conversations that match your search. **Delete Group** removes the group without confirmation and moves its conversations to **Ungrouped**.
 
@@ -112,12 +110,14 @@ Trying to add an archived conversation from its chat page shows `An archived con
 
 Right-click a row to open its menu. **Switch to Session** and **Resume Session** each do what clicking the row does. In [Restricted Mode](conversations.md#restricted-mode), the only menu items available are those two commands, **Open in Tab**, **Open in Sidebar**, **Mark as Unread** and **Mark as Read**.
 
+You can also open a submenu by resting the pointer on its item for about a quarter of a second.
+
 For a conversation open in another VS Code window, **Open in Tab** and **Open in Sidebar** bring the conversation to the front in that window instead of opening it here. **Open in Agent Tower Chat** opens a Claude Code or Codex conversation on its [chat page](chat.md) in an editor tab.
 
 | Item | When it is there |
 | --- | --- |
 | **Switch to Session** | One row is selected, and its conversation is open in this window or another VS Code window. The conversation comes to the front there |
-| **Resume Session** | One row is selected, its conversation isn't open in a VS Code window, and its agent can open conversations from the list. It opens as a click on the row opens it |
+| **Resume Session** | One row is selected, its conversation isn't open in a VS Code window, and its agent can open conversations from the list |
 | **Open in Tab**, **Open in Sidebar** | The conversation isn't open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
 | **Open in Agent Tower Chat** | It is a Claude Code or Codex conversation that isn't open in this window. It opens on its [chat page](chat.md) in a tab |
 | **Rename** | Its agent can rename conversations |
@@ -137,7 +137,7 @@ For a conversation open in another VS Code window, **Open in Tab** and **Open in
 
 Turn off `agentTower.sessions.hideBackground` to show background runs, sub-agents and empty conversations in the list. When one is in the same section as the conversation that started it, it appears indented under that conversation. Indentation goes up to three levels deep.
 
-With `agentTower.sessions.hideBackground` on (the default), these conversations don't appear in any section or in the results of **Agent Tower: Find Conversation by Title or ID...**. They don't count toward the filter menu counts, section counts or the badge on the sidebar's icon. They're also excluded from the status bar count in all windows.
+With `agentTower.sessions.hideBackground` on (the default), these conversations don't appear in any section or in the results of **Agent Tower: Find Conversation by Title or ID...**. Hidden conversations don't contribute to the counts in the filter menu, in each section or on the sidebar icon's badge. They're also excluded from the status bar count in all windows.
 
 ## Settings
 

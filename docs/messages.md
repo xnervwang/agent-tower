@@ -1,12 +1,12 @@
 # Messages between conversations
 
-Your conversations on this machine can message each other whether they run Claude Code, Codex or OpenCode. Agent Tower adds a first line naming the sender, and a VS Code window showing the receiving conversation types the message as input; if you've closed the tab and the agent is still running in Agent Tower's background process, a window opens the conversation without a tab and sends the message there, or the background process sends it directly.
+Your conversations on this machine can message each other whether they run Claude Code, Codex or OpenCode. Agent Tower adds a first line naming the sender, and a VS Code window showing the receiving conversation types the message as input.
 
 ## How a message arrives
 
-An idle conversation starts a new turn with the message unless it's [held for you](#messages-held-for-you-to-review). During a turn, Codex takes the message into the current turn. OpenCode keeps it for the next turn.
+An idle conversation starts a new turn with the message unless it's [held for you](#messages-held-for-you-to-review). Codex adds the message to a turn already in progress, while OpenCode keeps it for the next turn.
 
-Claude Code takes the message into the current turn while it waits for a tool or a permission. While the model is writing, Claude Code keeps the message until the turn ends, then starts the next turn with it.
+Claude Code uses the message in the running turn only while it waits for a tool. While the model is writing, Claude Code keeps the message until the turn ends, then starts the next turn with it.
 
 ![A conversation's page with a message from another conversation, its first line naming the sender](../images/shots/messages.png)
 
@@ -48,7 +48,9 @@ Agent Tower opens the conversation's tab if it has no tab in that window. A Code
 
 The conversation waits for you to review the message. Your notification reads `"<title>" has a message from another conversation for you to review.` See [What the notification says](notifications.md#what-the-notification-says). The sender sees `Not sent yet: the message is in the input box of "<title>" (<key>), and its user decides whether to send it.`
 
-When the background process carries a message to a conversation that runs tools without prompts and that no window shows, a window whose first folder is the conversation's folder opens its tab first. If no window can open the tab, Agent Tower doesn't deliver the message.
+Agent Tower opens a tab for review when its background process carries a message to a conversation that runs tools without prompts and isn't open in any VS Code window. The tab opens in a window whose first folder is the conversation's folder, so the message can wait in the message box. If no window can open the tab, Agent Tower doesn't deliver the message.
+
+### Claude Code's own setting for incoming messages
 
 For Claude Code conversations only, Agent Tower reads `crossSessionInbound`, Claude Code's setting for messages from other sessions. You can set it to one of three values:
 
@@ -66,7 +68,7 @@ When the background process delivers a message to a Claude Code conversation tha
 
 You can set how many messages two conversations can send each other in a row with `agentTower.messages.maxInARow`. The default is 5. Both directions count toward the same limit, and the count starts again when you write in either conversation.
 
-A message left in the receiving conversation's message box counts. A message that Agent Tower couldn't deliver doesn't count, but one whose delivery is unclear does. When one Claude Code conversation uses Claude Code's own `SendMessage` tool to message another, the message counts as soon as the tool is called.
+The count includes messages left in the receiving conversation's message box and messages whose delivery is unclear. It excludes messages Agent Tower couldn't deliver. When one Claude Code conversation uses Claude Code's own `SendMessage` tool to message another, the message counts as soon as the tool is called.
 
 Once the pair reaches the limit, Agent Tower refuses the next message between them, including a `SendMessage` call. The sender sees `this conversation and "<title>" have sent each other <n> messages in a row since the user last wrote in either of them. The limit is the agentTower.messages.maxInARow setting, now <max>`.
 

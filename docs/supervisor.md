@@ -1,6 +1,6 @@
 # Supervisor panel
 
-In the **Supervisor** panel, you can choose which conversations a Claude Code, Codex or OpenCode conversation manages and see which supervisor leads each one. A supervisor can look after conversations from all three agents: it reads their work plans and latest replies, passes your words on to them, and hears from Agent Tower when one needs you.
+In the **Supervisor** panel, you can choose which conversations a supervisor manages and see which supervisor leads each one. A supervisor is one of your Claude Code, Codex or OpenCode conversations, and it can look after conversations from all three agents: it reads their work plans and latest replies, passes your words on to them, and hears from Agent Tower when one needs you.
 
 ## Find the panel
 
@@ -30,6 +30,8 @@ A crown follows the title when the conversation manages at least one other conve
 
 The count `: N` after the title includes all conversations on the list. If some aren't open, `, M not open` follows the count. Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. They still count toward the list's limit of 100.`
 
+For ticked conversations that aren't open, you'll see `<N> ticked conversations are not open, so they are not listed below.` Choose **Untick them** to remove those conversations from the list, or **Untick it** for one conversation.
+
 You may also see `, K observed`. This counts conversations on the list that this supervisor doesn't lead.
 
 ### Groups of rows
@@ -40,7 +42,7 @@ Claude Code conversations shown in VS Code windows on this machine are grouped b
 
 Within each group, ticked rows come first. Unticked rows appear fainter. Both sets show the most recently active conversations first.
 
-Use the box beside a group name to tick or untick every conversation in that group that isn't a supervisor. Hover over it to see `Every conversation in <group> that is not a supervisor`. A count such as `1/2` means one of the group's two rows is ticked.
+Use the box beside a group name to tick or untick every conversation in that group that isn't a supervisor. A count such as `1/2` means one of the group's two rows is ticked.
 
 The group box shows a dash when only some rows are ticked. When every row is a supervisor, the box is greyed out and its hover reads `Every conversation here is a supervisor`.
 
@@ -48,9 +50,9 @@ The group box shows a dash when only some rows are ticked. When every row is a s
 
 A dot before each title shows what the conversation is doing. Hover over the dot to see its status: a filled green dot means `working`, a green ring means `turn ended; background work still running`, and a red dot means `waiting for you`.
 
-Click a title to open the conversation. Hover over the title to see `Go to the conversation`. An envelope after the title matches the one in the **Conversations** sidebar: you have an unread reply or you've marked the conversation with **Mark as Unread**. Hover over the envelope to see `Reply not read yet`.
+Click a title to open the conversation. An envelope after the title matches the one in the **Conversations** sidebar: you have an unread reply or you've marked the conversation with **Mark as Unread**. Hover over the envelope to see `Reply not read yet`.
 
-When more than one process has a conversation open, `N processes` appears in red after its title. Hover over it to see each process's ID, when it started and where it runs.
+When more than one process has a Claude Code conversation open, `N processes` appears in red after its title. Hover over it to see each process's ID, when it started and where it runs.
 
 At the right of the row, you'll see how long it's been since the conversation was active: `just now`, then minutes such as `5m ago`, hours such as `3h ago` up to 48 hours, and then days such as `2d ago`.
 
@@ -64,7 +66,7 @@ Hover over or focus the eye to see `Also managed by N other supervisors` and the
 
 ## Make a conversation a supervisor
 
-Tick a row to have the conversation named in the heading manage the conversation on that row. The first tick makes it a supervisor. Hover over a row's box to see `Managed by this conversation`.
+Tick the rows you want the conversation named in the heading to manage. The first tick makes it a supervisor. Hover over a row's box to see `Managed by this conversation`.
 
 A supervisor's own row reads `a supervisor` after its title. Its box is greyed out, and its hover reads `This conversation is a supervisor, and a supervisor is not managed by another`.
 
@@ -78,7 +80,7 @@ When the conversation in front can't be a supervisor, you'll see a message such 
 
 For a conversation in front that other supervisors manage, a line names them: `Led by <lead>; observed by <names>`, or `No supervisor leads it now`. Its list stays visible with all controls greyed out under this message: `This conversation is managed by <names>, so it cannot be a supervisor and the boxes here are greyed out. To make it one, untick it in the Supervisor panel of that supervisor, or ask a supervisor, in its own conversation, to move conversations to it.`
 
-When several supervisors manage the conversation, the message says `each of them` in place of `that supervisor`. Hover over a greyed-out control to see `Another supervisor manages this conversation, so it cannot be a supervisor until it leaves that supervisor's list`.
+Hover over a greyed-out control to see `Another supervisor manages this conversation, so it cannot be a supervisor until it leaves that supervisor's list`.
 
 ## Choose which conversations to manage
 
@@ -96,8 +98,6 @@ Use **Select all** to tick every listed conversation that isn't a supervisor. If
 
 Use **Clear** to untick every conversation on the list. With both switches off, the conversation stops being a supervisor when you clear its list or untick its last row.
 
-For ticked conversations that aren't open, you'll see `<N> ticked conversations are not open, so they are not listed below.` Choose **Untick them** to remove those conversations from the list, or **Untick it** for one conversation.
-
 ### When the list is full
 
 A list holds up to 100 conversations. When you tick a row on a full list, the panel makes room by unticking the least recently active conversation among those that aren't in use.
@@ -108,7 +108,7 @@ When all 100 conversations are in use, the row stays unticked and you'll see `No
 
 ## See who leads a conversation
 
-On a ticked row, **Lead** or **Observer** shows the role of the supervisor you're viewing. Each managed conversation has one lead. Only the lead acts on the conversation; the other supervisors that manage it observe it. The eye on the row names the other supervisors that manage the conversation, with the lead first.
+Each managed conversation has at most one lead. Only the lead acts on the conversation; the other supervisors that manage it observe it.
 
 A conversation without a lead gets the supervisor that opened it as its lead. Otherwise, the supervisor that started managing it first becomes its lead.
 
@@ -122,7 +122,7 @@ Agent Tower asks `Have "<supervisor>" lead "<conversation>"? It is led by "<lead
 
 An open lead gets a request to hand the conversation over with a short note. You'll see `"<lead>" hands "<title>" over first; the lead changes once its note is sent, or in 10 minutes.` During the handover, **Lead it from here** is greyed out until the old lead sends its note or 10 minutes pass without one. If the current lead isn't open when you confirm, the supervisor you're viewing becomes the lead at once.
 
-A lead is open while a VS Code window shows it or its agent continues running in Agent Tower's background process. After 10 minutes without being open, the lead gives up each conversation it leads to another supervisor that manages it, if there is one. Archiving a lead makes it give up its conversations at once, even while it's open.
+A lead is open while a VS Code window shows it or its agent continues running in Agent Tower's background process. After 10 minutes without being open, the lead gives up each conversation it leads. Another supervisor that manages the conversation takes over. If there isn't one, the conversation has no lead. Archiving a lead makes it give up its conversations at once, even while it's open.
 
 The new lead gets a notice that says which conversation it now leads and why. The notice asks it to message the conversation before continuing. Its first message starts with a line that explains the change, such as `From your new lead supervisor "<new>": "<old>" was archived.` or `… "<old>" is no longer open.`
 
@@ -141,7 +141,7 @@ Agent Tower gives a reason for each conversation it doesn't move:
 - It's being handed over to another supervisor.
 - The receiving list is full and none of its conversations can make room.
 
-Without your request, a Claude Code supervisor can move exactly one conversation brought to it by **New conversations**. The receiving conversation must already be a supervisor, and the supervisor making the move must give its reason. A conversation no longer counts as brought by **New conversations** once you tick or untick it, choose its lead, or it moves to another supervisor.
+Without your request, a Claude Code supervisor can move exactly one conversation brought to it by **New conversations**. The receiving conversation must already be a supervisor, and the supervisor making the move must give its reason. Moving that conversation requires your request once you tick or untick it, choose its lead, or it moves to another supervisor.
 
 ## Stop the old process
 
@@ -157,9 +157,22 @@ After either kind of stop, the lead gets a notice naming the process and saying 
 
 ## Ask a supervisor to act
 
-You can ask any supervisor to pass a message to a conversation it leads, rename the conversation, or change its model or effort. You can also ask the supervisor to take over or hand over the lead, or change its own list.
+Ask a supervisor in its own conversation. Any supervisor that has its supervisor tools can do what's marked Any, and only a Claude Code supervisor can do the rest:
 
-Only a Claude Code supervisor can start a new conversation, open a conversation that no window shows, close a conversation's tab, or archive conversations. It can also record a title to suggest to you, move conversations to another supervisor, or suggest an answer in the [Answer view](conversations-panel.md#answer-a-question).
+| Request | Supervisors that can do it |
+| --- | --- |
+| Pass a message to a conversation it leads | Any |
+| Rename a conversation | Any |
+| Change a conversation's model or effort | Any |
+| Take over or hand over the lead | Any |
+| Change its own list | Any |
+| Start a new conversation | Claude Code |
+| Open a conversation that no window shows | Claude Code |
+| Close a conversation's tab | Claude Code |
+| Archive conversations | Claude Code |
+| Record a title to suggest to you | Claude Code |
+| Move conversations to another supervisor | Claude Code |
+| Suggest an answer in the [Answer view](conversations-panel.md#answer-a-question) | Claude Code |
 
 A message the supervisor passes on arrives as a message from you. It starts with `Sent by the supervisor "<title>" (<key>) for the user:`.
 
@@ -207,7 +220,7 @@ An open supervisor gets notices from whichever handles its requests: a window th
 
 When a conversation starts waiting for you, only its lead gets a notice saying what it needs. For Claude Code, the notice quotes the tool and its command, file or address, or the question it asked, up to 200 characters. For Codex or OpenCode, the notice says only you can answer in the conversation's window and a supervisor's message won't reach it while it waits.
 
-Only the lead gets a notice when the conversation's plan has a question for you that the lead hasn't heard about, or when the plan no longer asks a question the lead heard about. A question sent to one supervisor isn't sent to another while the first supervisor leads the conversation. An observer that gets a notice for another reason sees which questions and waits for your input the lead already knows about.
+Only the lead gets notices about questions for you in the conversation's plan. Agent Tower tells it about questions it hasn't heard about yet and lets it know when one it already knows about leaves the plan. A question sent to one supervisor isn't sent to another while the first supervisor leads the conversation. An observer that gets a notice for another reason sees which questions and waits for your input the lead already knows about.
 
 ### When a turn ends
 

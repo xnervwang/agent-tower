@@ -6,13 +6,15 @@ You can archive a conversation in Agent Tower to move it to the **Archived** sec
 
 Click **Archive** on a conversation's row or choose **Archive** from its menu. You can archive any conversation this way, even one that's open or running. It stays open and keeps running, but archiving takes it out of its group and removes its pin.
 
+From a chat tab, choose **Archive Conversation** from the tab's right-click menu or the **...** menu in the editor title bar. You can also run **Agent Tower: Archive Conversation** in the **Command Palette**. The tab stays open and shows `Archived "<title>". It stays open here, and the conversation list shows it under Archived.`
+
+For a running Codex conversation, the tab asks `Stop and archive this chat?` first. Choose **Stop and archive** to continue. If a Codex conversation has a scheduled wake-up, choose **Archive and remove** when the tab asks `Archive chat and remove scheduled task?`.
+
+### Restore an archived conversation
+
 In **Archived**, the most recently archived conversations come first. Opening a conversation leaves it in **Archived**. In a trusted workspace, sending it a message from its [chat page](chat.md) or another program moves it to **Ungrouped**.
 
 To move a conversation to **Ungrouped** without sending a message, click **Unarchive** on its row or choose **Unarchive** from its menu. To archive or restore more than one at a time, [select several conversations](organize-conversations.md#select-several-conversations) first.
-
-From a chat tab, choose **Archive Conversation** from the tab's right-click menu or the **...** menu in the editor title bar. You can also run **Agent Tower: Archive Conversation** in the **Command Palette**. The tab stays open and shows `Archived "<title>". It stays open here, and the conversation list shows it under Archived.`
-
-For a running Codex conversation, the tab asks `Stop and archive this chat?` first. Choose **Stop and archive** to continue. For a Codex conversation with a scheduled wake-up, the prompt is `Archive chat and remove scheduled task?` and the button is **Archive and remove**.
 
 ## What the list archives and deletes on its own
 
@@ -47,9 +49,13 @@ At the end of a row in **Archived**, you'll see the time left until deletion, su
 
 Open the row's [details](conversations.md#see-the-details-of-a-row) for the date, for example `Deleted on Jan 8 (in 23 days): 90 days after it was archived or last active, whichever is later`.
 
-With `agentTower.sessions.deleteArchived` off, the row shows the time since the last message, and the details say `Not deleted automatically: agentTower.sessions.deleteArchived is off`. You'll also see the time since the last message for a pinned conversation in **Archived**, which can happen when the list takes in both marks from Codex's own app. Its details say `Not deleted automatically: it is pinned`.
+Some rows in **Archived** show the time since the last message instead, and their details give the reason:
 
-An archived conversation that's open in any window, terminal or program, running, or waiting for you also shows the time since its last message. The details say `Not deleted while <reason>`, followed on the next line by `Due on <date> (<time left>): <rule>`. The reason is `it is open in this window`, `it is open in <place>` or `it is running`.
+| The conversation | Its details say |
+| --- | --- |
+| Any archived one, while `agentTower.sessions.deleteArchived` is off | `Not deleted automatically: agentTower.sessions.deleteArchived is off` |
+| Archived and pinned, which can happen when the list imports a conversation that Codex's own app had archived and pinned | `Not deleted automatically: it is pinned` |
+| Open in any window, terminal or program, running, or waiting for you | `Not deleted while <reason>`, then on the next line `Due on <date> (<time left>): <rule>`. The reason is `it is open in this window`, `it is open in <place>` or `it is running` |
 
 ### Claude Code's own cleanup of old conversations
 
@@ -57,7 +63,7 @@ Agent Tower automatically protects the Claude Code conversations your list keeps
 
 The list keeps conversations that aren't archived, are pinned or haven't reached their deletion date. With `agentTower.sessions.deleteArchived` off, it also keeps every archived conversation.
 
-Only conversations in an open window's list are kept. A conversation from a folder that no window has open isn't kept. Agent Tower also skips temporary conversations and runs of `claude -p` (print mode) and `claude --bg` (background sessions), except for print or background sessions you run from an Agent Tower chat page.
+Only conversations in an open window's list are kept. Agent Tower also skips temporary conversations and runs of `claude -p` (print mode) and `claude --bg` (background sessions), except for print or background sessions you run from an Agent Tower chat page.
 
 Agent Tower uses the smallest `cleanupPeriodDays` it finds in Claude Code's user and managed settings and in the project and local settings for two sets of folders: those open in the window and those where the kept conversations started.
 
@@ -65,7 +71,7 @@ Agent Tower uses the smallest `cleanupPeriodDays` it finds in Claude Code's user
 
 You can set how far ahead of cleanup Agent Tower updates a transcript's modification time with `agentTower.sessions.claudeCleanupMarginDays`. The margin defaults to 14 days and can't exceed half of `cleanupPeriodDays`.
 
-Agent Tower changes the modification time only when the file's age exceeds `cleanupPeriodDays` minus the margin. It then dates the file one day newer than that threshold. With the defaults, a kept transcript that has gone 16 days without a change gets a modification time of 15 days ago.
+Agent Tower changes the modification time only when the file's age exceeds `cleanupPeriodDays` minus the margin. It then dates the file one day newer than that threshold. With the defaults, a kept transcript that has gone more than 16 days without a change gets a modification time of 15 days ago.
 
 Run a VS Code window with Agent Tower on the machine that holds the transcripts at least once within that margin, or Claude Code's cleanup can reach them. Each window checks only in a trusted workspace, a minute after startup and then every half hour. It also checks a few seconds after the list's deletion dates change and within about 15 seconds after you change `agentTower.sessions.claudeCleanupMarginDays`.
 
@@ -79,7 +85,7 @@ For one conversation, the dialog asks `Delete “<title>”?` and cuts the title
 
 Below the message, a line names the agent and what deletion removes, for example `Codex: the rollout (91.9 KB)`. Deleting a Codex conversation also deletes its sub-agent conversations, and the line includes them, as in `the rollout and 2 sub-agent conversations`.
 
-For several conversations, the dialog asks `Delete <N> conversations?` and starts with `This removes them from this computer. You can’t undo this.` The next sentence names the agents, for example `Files that Claude and Codex changed stay as they are.` Each conversation has a line with its title, its agent in parentheses and what deletion removes, as in `“<title>” (Codex): the rollout (91.9 KB)`. A pinned conversation stays in the list and appears as `Left alone: “<title>”: it is pinned`. Choose **Delete** to confirm.
+When you select several conversations, the `Delete <N> conversations?` dialog warns `This removes them from this computer. You can’t undo this.` It then names all the agents in your selection when it describes which files stay, for example `Files that Claude and Codex changed stay as they are.` Each conversation has a line with its title, its agent in parentheses and what deletion removes, as in `“<title>” (Codex): the rollout (91.9 KB)`. A pinned conversation stays in the list and appears as `Left alone: “<title>”: it is pinned`.
 
 If any selected conversation is open in this or another VS Code window, a terminal, Claude Desktop or another program, or is still running or waiting for you, the dialog shows `Can’t delete “<title>” yet` instead. It names the first such conversation and deletes none of the selection. The reason depends on where the conversation is open or whether it's running:
 
@@ -89,7 +95,7 @@ If any selected conversation is open in this or another VS Code window, a termin
 - **Another VS Code window or program**: `It’s open in <place>. Close it there first.`
 - **Running or waiting for you**: `It’s still running. Delete it once it stops.`
 
-After you confirm, each conversation leaves the list once its agent reports it deleted. An agent can refuse or fail to delete a conversation. A conversation that became pinned, open or running while the dialog was open also stays in the list.
+Choose **Delete** to confirm in either dialog. Each conversation leaves the list once its agent reports it deleted. An agent can refuse or fail to delete a conversation. A conversation that became pinned, open or running while the dialog was open also stays in the list.
 
 For one conversation that wasn't deleted, you'll see `Couldn’t delete “<title>”: <reason>`. For two or more, you'll see one error: `Couldn’t delete <N> conversations. The Agent Tower output channel lists them with the reasons.` In either case, the **Agent Tower** channel of the **Output** panel has a line for each one: `session list: couldn’t delete “<title>”: <reason>`.
 
@@ -100,9 +106,9 @@ A minute after a window starts, Agent Tower deletes [work plans](work-plan.md) l
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentTower.sessions.archiveAfterDays` | `14` | Days without a message after which a conversation is archived on its own, 0 to 3650; 0 turns this off |
-| `agentTower.sessions.deleteArchived` | `true` | Deletes archived conversations on their own after `agentTower.sessions.deleteAfterDays` |
+| `agentTower.sessions.deleteArchived` | `true` | Deletes archived conversations automatically after `agentTower.sessions.deleteAfterDays` |
 | `agentTower.sessions.deleteAfterDays` | `90` | Days, 1 to 3650, from when a conversation was archived or from its last message, whichever is later, until it is deleted |
-| `agentTower.sessions.claudeCleanupMarginDays` | `14` | Days before Claude Code's own cleanup at which the transcripts of the Claude Code conversations the list keeps get a later modification time; at most half of `cleanupPeriodDays` |
+| `agentTower.sessions.claudeCleanupMarginDays` | `14` | How many days ahead of Claude Code's own cleanup Agent Tower updates a kept transcript's modification time; at most half of `cleanupPeriodDays` |
 
 ## See also
 

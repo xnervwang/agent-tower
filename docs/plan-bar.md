@@ -11,7 +11,7 @@ From left to right, you'll see a list icon and `Plan`, a bubble for each state t
 | Part | What it shows | Hover | Click |
 | --- | --- | --- | --- |
 | The list icon and `Plan` | | The current row (see below the table), then `N rows not done` and up to 30 open rows, indented by level, then `and N more open` | Shows the plan in the [Work plan view](work-plan.md) |
-| A bubble for doing, waiting, discussing or to do | The state's icon and how many rows are in it, for each of these states that has rows; rows that wait for your answer are counted in `to decide` instead | The state and its count, such as `3 doing`, then up to 30 rows in that state, wherever they are in the plan, then `and N more` | Shows the plan in the Work plan view |
+| A bubble for doing, waiting, discussing or to do | The state's icon and how many rows are in it; rows that wait for your answer are counted in `to decide` instead | The state and count (such as `3 doing`), up to 30 rows in that state from anywhere in the plan, and `and N more` at the end | Shows the plan in the Work plan view |
 | `All rows done`, with a green check | No row is open | | Shows the plan in the Work plan view |
 | `N to decide`, with a question mark, in a solid amber capsule | How many rows wait for your answer | `N questions for you`, then each question with its row number | Opens the first question in the [Answer view](conversations-panel.md#answer-a-question) |
 | The supervisor label | The lead supervisor, or in a supervisor's own conversation what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor's conversation; with no lead, shows the plan in the Work plan view. In a supervisor's own conversation, opens the [Supervisor panel](supervisor.md) |
@@ -21,11 +21,11 @@ The state bubbles appear in this order: doing, waiting, discussing, to do. Parke
 
 Closed rows moved to the plan's `closed` folder don't appear in any count or list. You'll see `All rows done` when no row is open, even if all rows were dropped or moved out.
 
-You won't see the bar if your conversation has no plan, its plan file can't be read or its plan has no rows. A conversation with a supervisor but no plan rows has no supervisor label either.
+You won't see the bar if your conversation has no plan, its plan file can't be read or its plan has no rows.
 
 ### The hover lists
 
-`N rows not done` counts all open rows, including parked rows. With one open row, it reads `1 row not done`.
+`N rows not done` (`1 row not done` for a single row) counts all open rows, including parked rows.
 
 The `Plan` hover list starts with your conversation's current row. That's the most deeply nested doing row, or the first in plan order if several doing rows are equally deep. Without a doing row, there's no current row and the list starts with `N rows not done`.
 
@@ -51,7 +51,7 @@ Rest your pointer on the line to see `It is doing: <title>`, where `<title>` is 
 
 Click the conversation link to go to that conversation, just as you would with the arrow on its row in the [Conversations view](conversations-panel.md#the-conversations-view). The window showing the conversation comes to the front.
 
-If you closed the tab, no window shows it and its agent is still running in Agent Tower's background process, the link reopens the tab in this window without asking other windows first. Otherwise, when no window shows the conversation, Agent Tower opens it here if it's one of Agent Tower's own Claude Code, Codex or OpenCode conversations. If it can't open the conversation, you'll see `"<title>" is not open in any VS Code window on this machine.`
+When no window shows the conversation, the link reopens its tab in this window if you closed the tab and its agent is still running in Agent Tower's background process. Otherwise, Agent Tower opens the conversation here if it's one of its own Claude Code, Codex or OpenCode conversations. If it can't open the conversation, you'll see `"<title>" is not open in any VS Code window on this machine.`
 
 ### Rows that wait for another row
 
@@ -77,7 +77,7 @@ As the bar gets narrower, the supervisor label is the first part to shrink. It d
 
 The label then hides `not open`, which you can still see when you hover over it. With less room it shows only the compass. When the compass no longer fits, the label disappears.
 
-Below 400 pixels wide, the bar hides `Plan`, the arrow and the words `All rows done`, but keeps the green check. The `to decide` capsule shows only its question mark and number. The supervisor label starts with the lead's title alone, or with `Lead 2 · Obs 1` followed by `L2 · O1` as space shrinks.
+Below 400 pixels wide, the bar hides `Plan`, the arrow and the words `All rows done`, but keeps the green check. The `to decide` capsule shows only its question mark and number. The supervisor label starts from its short form.
 
 The bar leaves this layout once it reaches 424 pixels wide, so it doesn't switch back and forth around 400 pixels.
 
@@ -97,11 +97,9 @@ You'll see the same theme colours on the bubbles as on rows in the **Work plan**
 
 In light themes, the doing and discussing icons are darker, as is the question mark in the hover lists. In high contrast themes, each bubble and the supervisor label have an outline.
 
-## Turn the bar off
-
-Turn off `agentTower.chat.planBar` to hide the bar in Claude Code, Codex and OpenCode conversations. The change applies at once without reloading the window.
-
 ## Settings
+
+Turn off `agentTower.chat.planBar` to hide the bar. The change applies at once without reloading the window.
 
 | Setting | Default | What it does |
 | --- | --- | --- |

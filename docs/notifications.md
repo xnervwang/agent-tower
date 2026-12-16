@@ -10,8 +10,6 @@ Look for the speech-bubble icon on the right of the status bar. The entry reads 
 
 A conversation needs you while it waits for you to approve a tool call, answer a question, make a choice, or review its plan. It also needs you when its chat page holds [a message from another conversation](messages.md#messages-held-for-you-to-review) in the message box for you to review and send.
 
-A question in a conversation's work plan counts if it was asked after your last message. It counts as soon as it's asked, even while the turn that asked it is still running.
-
 In the [Conversations sidebar](conversations.md#read-a-row), a conversation that needs you has a red dot, or a red ring while its agent is still running. The status bar counts each conversation once, across all projects, including the conversation in front of you. An unread reply alone doesn't count, but you can get a notification for it. See [When a notification is shown](#when-a-notification-is-shown).
 
 The badge on the panel's **Conversations** tab shows the same number as the status bar. The badge on the **Conversations** sidebar icon and the `Needs input` count in the sidebar's filter menu count only conversations in this window's [project](conversations.md#what-the-list-shows).
@@ -20,9 +18,11 @@ The badge on the panel's **Conversations** tab shows the same number as the stat
 
 [Temporary conversations](temporary-conversations.md) don't count. With [`agentTower.sessions.hideBackground`](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) on, the default, the count also excludes background runs, sub-agents and empty conversations.
 
+When a conversation asks you a question in its work plan after your last message, the question counts right away, even while the turn is still running.
+
 A plan question keeps counting after the turn ends and after the conversation stops. For a stopped conversation that no window or terminal has open, it counts only until 14 days after the conversation was last active.
 
-Agent Tower's Claude Code, Codex and OpenCode chat pages report the time of your last message so Agent Tower can tell which plan questions came after it. For a conversation added by another extension, plan questions count only if that extension reports the time of your last message.
+For a conversation added by another extension, plan questions count only if that extension reports the time of your last message.
 
 For a project that no VS Code window on this machine has open, the count includes only running conversations that a window reports as waiting for you.
 
@@ -39,13 +39,15 @@ Each group lists up to 10 conversations. A line such as `and 3 more` counts the 
 | The conversation waits for | In parentheses after its title |
 | --- | --- |
 | Approval of a named tool | `approve Bash` |
-| Approval of a named tool, and its agent says what the call is about | `approve Bash: npm test` |
+| Approval of a named tool, with a description of the call | `approve Bash: npm test` |
 | Approval, with no tool named | `approval` |
 | An answer to a question | `a question` |
 | A plan to review | `a plan to review` |
 | A choice | `a choice` |
 | An answer to a question in its plan | `a question in its plan` |
 | A held message from another conversation | `a message to review` |
+
+### With the Conversations panel views turned off
 
 With the **Conversations** panel views turned off (`agentTower.conversationsView`), the status bar entry appears only while a conversation needs you. Click it to open a list with the placeholder `Conversations waiting for you or with an unread reply`. Conversations that need you come first, followed by those that stopped with a reply you haven't read.
 
@@ -57,11 +59,15 @@ Pick a conversation to open it. You can open this list at any time with **Agent 
 
 You get a notification when a conversation starts waiting for you. You also get one when a conversation stops with a reply you haven't read and is still stopped 5 seconds later.
 
+![A notification that a conversation is waiting for you, with its Open and Dismiss buttons](../images/shots/notification.png)
+
 Notifications cover conversations in any project in any VS Code window on this machine. They include conversations whose agents keep running in Agent Tower's background process after you close the chat tab. Agents keep running with `agentTower.chat.runInBackground` on, the default. See [Conversations in the background](chat.md#conversations-in-the-background).
 
-For a plan question, you get one notification with the question's words when the turn that asked it ends, provided the question was asked less than an hour ago. You don't get another notification for the same question, even if later turns leave it unanswered or a timer runs the conversation again after each turn.
+When a conversation asks you a plan question, you get one notification with the question's text at the end of that turn. It comes only if the question is less than an hour old by then. You don't get another notification for the same question, even if later turns leave it unanswered or a timer runs the conversation again after each turn.
 
 When one turn leads straight into the next, as with a queued message, you get a notification when the last turn ends. A reply that shows up as unread after the conversation has already stopped doesn't trigger a notification unless there's a newer turn.
+
+A window shows no notifications during its first 10 seconds. If a conversation is already waiting for you or has an unread reply when you open the window, that window won't notify you about it, except for a wait whose tab you then close (see [Which window shows a notification](#which-window-shows-a-notification)). Changes within 2 seconds of each other arrive together, with one notification per conversation.
 
 ### Which turns count as yours
 
@@ -71,10 +77,6 @@ A sub-agent's report or a message it sends while running can also start a turn. 
 
 When a background task ends, Claude Code tells the agent. A turn started this way counts as yours because it continues work you asked for. You don't get a notification when background work ends more than 10 minutes after the reply.
 
-![A notification that a conversation is waiting for you, with its Open and Dismiss buttons](../images/shots/notification.png)
-
-A window shows no notifications during its first 10 seconds. Changes within 2 seconds of each other arrive together, with one notification per conversation.
-
 ### What the notification says
 
 Each notification starts with the time in your time zone, such as `[14:05]`. A time on another day includes the date, as in `[Nov 25 20:05]`. Next comes the agent's name, then the message, such as `Codex: "<title>" finished.`
@@ -82,7 +84,7 @@ Each notification starts with the time in your time zone, such as `[14:05]`. A t
 | The conversation | The notification says |
 | --- | --- |
 | Waits for you to approve a tool, such as Bash | `"<title>" is waiting for you to approve Bash.` |
-| Waits for you to approve a tool, and its agent says what the call is about (its command, file, address or pattern) | `"<title>" is waiting for you to approve Bash: npm test.` |
+| Waits for you to approve a tool call, described by its command, file, address or pattern | `"<title>" is waiting for you to approve Bash: npm test.` |
 | Waits for your approval, with no tool named | `"<title>" is waiting for your approval.` |
 | Asks you a question | `"<title>" has a question for you.` |
 | Has a plan for you to review | `"<title>" has a plan for you to review.` |
@@ -92,7 +94,7 @@ Each notification starts with the time in your time zone, such as `[14:05]`. A t
 | Waits for you without saying why | `"<title>" is waiting for you.` |
 | Stopped with a reply you have not read | `"<title>" finished.` |
 
-The notification shows up to 120 characters of a plan question or the description of a tool call that needs approval. Shortened text ends in `…`. The status bar hover also describes the call after the conversation title, as in `(approve Bash: npm test)`.
+The notification shows up to 120 characters of a plan question or the description of a tool call that needs approval. Shortened text ends in `…`.
 
 ## Which window shows a notification
 
@@ -108,7 +110,7 @@ There's no system notification outside VS Code.
 
 Select **Open** to bring the conversation and the VS Code window that shows it to the front. Select **Dismiss** to close the notification.
 
-If you closed the tab and its agent is still running in Agent Tower's background process, **Open** reopens the tab in your current window without asking the other windows first. Otherwise, Agent Tower waits up to 5 seconds for a window to say it has the conversation. A window that has it brings it to the front.
+If you closed the tab and its agent is still running in Agent Tower's background process, **Open** reopens the tab in your current window without asking the other windows first. Otherwise, Agent Tower asks the other windows where the conversation is open and waits up to 5 seconds for a reply. The window that answers brings the conversation to the front.
 
 When no window shows the conversation, Agent Tower opens its own Claude Code, Codex or OpenCode conversation in your current window. A conversation added by another extension opens in your current window only if that extension can open it there. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
 

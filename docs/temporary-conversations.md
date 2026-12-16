@@ -1,12 +1,12 @@
 # Temporary conversations
 
-Use a temporary conversation in Claude Code, Codex or OpenCode for work you don't need to keep. By default, Agent Tower deletes it 10 minutes after you close it. A conversation that another extension adds to the **Conversations** list can be temporary only if that extension supports temporary conversations, and that extension deletes it.
+Use a temporary conversation in Claude Code, Codex or OpenCode for work you don't need to keep. By default, Agent Tower deletes it 10 minutes after you close it.
 
-While a temporary conversation is open, its chat tab's title starts with an hourglass (⏳). It stays out of every section of the **Conversations** list, including **Recently closed**, and doesn't count toward the list's counts, the badge on the **Conversations** sidebar icon or the status bar count. **Agent Tower: Find Conversation by Title or ID...** leaves it out, and **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** skip it.
+While a temporary conversation is open, its chat tab's title starts with an hourglass (⏳). It stays out of every section of the **Conversations** list, including **Recently closed**. It doesn't count toward the totals in the list, on the **Conversations** sidebar icon's badge or in the status bar. **Agent Tower: Find Conversation by Title or ID...** leaves it out, and **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** skip it.
 
 ## Start a temporary conversation
 
-Turn on the hourglass button to the right of the **New** bar at the top of the **Conversations** sidebar, then start a conversation from the bar. That conversation is temporary, and the hourglass turns off. You can also choose **New Session** in the sidebar's title bar while the hourglass is on to start a temporary conversation and turn the hourglass off.
+Turn on the hourglass button to the right of the **New** bar at the top of the **Conversations** sidebar, then start a conversation from the bar. That conversation is temporary, and the hourglass turns off. **New Session** in the sidebar's title bar works the same way.
 
 The hourglass is filled with your theme's button colour while it's on. Point at it to see `Temporary conversation: off. Click to make the next conversation you start temporary. It stays out of this list and is deleted after it is closed` or `Temporary conversation: on. The next one you start is temporary. Click to turn off`.
 
@@ -14,11 +14,13 @@ With Codex or OpenCode, choose **New in tab** or **New in sidebar**. With Claude
 
 The **New** bar disables the hourglass when the agent it shows can't start temporary conversations. Pointing at the hourglass then shows `<Agent> cannot start temporary conversations`. While the hourglass is on, the bar disables **New in tab** or **New in sidebar** for any location where the agent can't start a temporary conversation.
 
+In Restricted Mode, you can't start a temporary conversation: the **New** bar and hourglass are hidden, and Agent Tower's own agents don't run.
+
 ### From the Command Palette
 
 From the Command Palette, run **Agent Tower: New Temporary Conversation** to start a temporary conversation where the **New** bar last opened one. The command uses the agent shown in the bar if it supports temporary conversations, or another agent that does. For Claude Code, the command opens a tab even if the bar last opened a conversation in the sidebar.
 
-If no agent in the window can start a temporary conversation, the command shows `None of the agents in this window can start temporary conversations.` In Restricted Mode, you can't start a temporary conversation: the **New** bar and hourglass are hidden, and Agent Tower's own agents don't run.
+If no agent in the window can start a temporary conversation, the command shows `None of the agents in this window can start temporary conversations.`
 
 ## Make an open conversation temporary
 
@@ -28,14 +30,14 @@ The dialog asks `Make "<title>" temporary?` and says `It leaves the Conversation
 
 ## After you close it
 
-The window that showed the conversation displays `Temporary conversation "<title>" was closed. It will be deleted in <n> minutes.` With the setting at 1, the notification says `1 minute`. You have two choices:
+The window that showed the conversation displays `Temporary conversation "<title>" was closed. It will be deleted in <n> minutes.` You have two choices:
 
 - **Keep**: Make the conversation an ordinary conversation again and return it to the list. A conversation you made temporary with **Make Temporary...** returns to its group with its pin and title colour. One you started as temporary returns to `Ungrouped`.
 - **Delete Now**: Delete the conversation without waiting.
 
 The wait starts once no VS Code window shows the conversation, no terminal or other program has it open, and nothing is running or waiting in it. Opening it again anywhere, or having it start running again, cancels the wait. A new wait starts once all three conditions hold again.
 
-Agent Tower deletes the conversation when the time set in `agentTower.temporaryConversations.deleteAfterMinutes` has passed. For a temporary conversation from another extension, that extension handles deletion.
+Agent Tower deletes the conversation when the time set in `agentTower.temporaryConversations.deleteAfterMinutes` has passed. For conversations another extension adds to the **Conversations** list, you can make them temporary only if the extension supports temporary conversations. The extension deletes them when the wait ends.
 
 ### What is deleted
 
