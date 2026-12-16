@@ -1770,3 +1770,18 @@ body.cx-tl #log .tool.tl.other.cx-recourse::after {
 .cx-recourse-choice:not([aria-disabled="true"]):hover .cx-recourse-arrow .codicon {
   transform: translateX(2px);
 }
+
+/* The photo over a tilted card before the words of a row of images looked at (codex-timeline.js PHOTOS_SVG). */
+body.cx-tl #log .tool-head > .cx-photos {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+body.cx-tl #log .tool-head > .cx-photos > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

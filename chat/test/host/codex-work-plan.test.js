@@ -645,7 +645,7 @@ test('in Restricted Mode each work plan command says that nothing is installed o
   t.plan.dispose();
 });
 
-test('with no Python the row runs Codex\'s own commands: Install where python.org has no build, else a download that fetches it with no dialog and installs the plugin', async () => {
+test('with no Python the row runs Codex\'s own commands: Install where python.org has no build, else a download that asks first, as the other work plans\' Download Python asks, then fetches it and installs the plugin', async () => {
   const t = make({ find: async () => null });
   await t.plan.start();
   await t.plan.whenIdle();
@@ -658,10 +658,15 @@ test('with no Python the row runs Codex\'s own commands: Install where python.or
     await w.plan.start();
     await w.plan.whenIdle();
     assert.equal(w.plan.planNotice().command, COMMANDS.download);
+    assert.equal(await w.control.state.handlers[COMMANDS.download](), false, 'the question closed without an answer: nothing fetched');
+    const asked = w.control.state.said.filter((s) => s.options && s.options.modal);
+    assert.deepEqual([fetched, asked.length, asked[0] && asked[0].message, asked[0] && /^11 MB, saved in /.test(asked[0].options.detail)],
+      [0, 1, `Download Python ${runtime.VERSION} from python.org?`, true], 'asked in a dialog, as the other work plans\' Download Python command asks');
+    w.control.state.answers.push(['from python.org?', 'Download']);
     assert.equal(await w.control.state.handlers[COMMANDS.download](), true);
-    assert.deepEqual([fetched, w.control.state.said.filter((s) => s.options && s.options.modal).length, w.control.state.progress.length,
-      w.f.calls.filter((c) => c[0] === 'installPlugin').pop()[1], w.plan.planNotice()], [1, 0, 1, { load: true, python: PY }, null],
-    'downloaded under a progress notification, no dialog, and installed with that Python');
+    assert.deepEqual([fetched, w.control.state.progress.length,
+      w.f.calls.filter((c) => c[0] === 'installPlugin').pop()[1], w.plan.planNotice()], [1, 1, { load: true, python: PY }, null],
+    'with Download picked, downloaded under a progress notification and installed with that Python');
     w.plan.dispose();
   });
 });

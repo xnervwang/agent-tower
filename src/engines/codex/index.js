@@ -296,11 +296,12 @@ function createEngine(ctx = {}) {
   const quietly = (fn) => quiet.run(true, fn);
   const serverIdleMs = Number.isFinite(ctx.serverIdleMs) ? ctx.serverIdleMs : SERVER_IDLE_MS;
   let idleTimer = null;
-  /* Stops each app-server no open conversation runs on and nothing has used for serverIdleMs (SERVER_IDLE_MS). */
+  /* Stops each app-server no open conversation runs on and nothing has used for serverIdleMs (SERVER_IDLE_MS). One a
+     listing is still using (`busy`, listNow) is in use. */
   function stopIdle() {
     const at = Date.now();
     for (const [key, entry] of [...servers]) {
-      if (!entry.handle || entry.handle.exited || at - entry.usedAt < serverIdleMs) continue;
+      if (!entry.handle || entry.handle.exited || entry.busy > 0 || at - entry.usedAt < serverIdleMs) continue;
       if ([...open.values()].some((c) => c._channel === key)) continue;
       servers.delete(key);
       log(`stopped the app-server of channel ${key}: no conversation of it is open and nothing used it for ${Math.round(serverIdleMs / 1000)} s`);
@@ -374,6 +375,18 @@ function createEngine(ctx = {}) {
   /* One listing of the conversations of the window's folders opts.folders (listSessions gives it shared). */
   async function listNow(opts = {}) {
     const s = await server();
+    /* A listing uses its app-server until it ends: the idle sweep leaves it alone meanwhile (stopIdle), and a listing for
+       a window counts as a use from its end, a background one as none. */
+    const entry = servers.get(pick().name);
+    const background = quiet.getStore() === true;
+    if (entry) entry.busy = (entry.busy || 0) + 1;
+    try {
+      return await listWith(s, opts);
+    } finally {
+      if (entry) { entry.busy -= 1; if (!background) entry.usedAt = Date.now(); }
+    }
+  }
+  async function listWith(s, opts) {
     const part = features.find((f) => f && f.listing && typeof f.listing.rows === 'function');
     if (!part) throw new EngineError('unsupported', 'The Codex engine has no session list part');
     const rows = await part.listing.rows(s, opts);
@@ -513,6 +526,8 @@ function createEngine(ctx = {}) {
         },
       });
       entry.handle = handle;
+      /* Its idle time counts from when it is ready, not from when it was asked for: a start can take a while. */
+      entry.usedAt = Date.now();
       log(`app-server ${handle.pid} for channel ${key}: ${(handle.info && handle.info.userAgent) || ''}`);
       return handle;
     })();

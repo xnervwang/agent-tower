@@ -714,7 +714,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     return true;
   }
 
-  /* The row's download: python.org's build, then the plugin installed as the Install command installs it. */
+  /* The row's download, asked first as the other work plans' Download Python command asks: python.org's build, then
+     the plugin installed as the Install command installs it. */
   async function downloadCommand() {
     if (restricted()) return false;
     if (!runtime.build()) {
@@ -722,6 +723,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         + `"${brand.displayName}: Install the Work Plan Plugin into Codex".`);
       return false;
     }
+    const pick = await ask('info', `Download Python ${runtime.VERSION} from python.org?`, { modal: true, detail: `11 MB, saved in ${runtime.home()}.` }, 'Download');
+    if (pick !== 'Download') return false;
     if (!(await getPython())) return false;
     return installCommand();
   }
