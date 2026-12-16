@@ -3457,10 +3457,13 @@ body[data-agent="Codex"] #outline {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 /* On a Claude Code or OpenCode page, as the Claude Code panel's new look draws it: VS Code's own drop colour over the
-   page, the dashed frame in the accent inside its edge, and a small label in regular weight on the raised fill. */
+   page with no frame, a dashed frame in the accent inside its edge only in a high contrast theme, and a small label in
+   regular weight on the raised fill. */
 body:not([data-agent="Codex"]) #dropCover {
   background: var(--vscode-editorGroup-dropBackground);
   border: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #dropCover {
   outline: 2px dashed var(--at-accent);
   outline-offset: -2px;
 }

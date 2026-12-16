@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The cover a drag with Shift held puts over a Claude Code or OpenCode page, as the Claude Code panel's new look draws
- * it: VS Code's editor-group drop colour over the page, a dashed frame in the accent drawn inside its edge, and a small
- * label in regular weight on a raised fill with no shadow. A Codex page keeps the cover it has.
+ * it: VS Code's editor-group drop colour over the page with no frame, a dashed frame in the accent inside its edge only
+ * in a high contrast theme, and a small label in regular weight on a raised fill with no shadow. A Codex page keeps the
+ * cover it has.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,11 +21,16 @@ const rule = (selector) => {
   return CSS.slice(at, CSS.indexOf('}', at));
 };
 
-test("a Claude Code or OpenCode page's drop cover: the drop colour and a dashed accent frame inside its edge", () => {
+test("a Claude Code or OpenCode page's drop cover: the drop colour and no frame", () => {
   const cover = rule('body:not([data-agent="Codex"]) #dropCover');
   assert.match(cover, /background: var\(--vscode-editorGroup-dropBackground\);/, "VS Code's own drop colour, a translucent grey in Dark Modern");
   assert.match(cover, /border: none;/);
-  assert.match(cover, /outline: 2px dashed var\(--at-accent\);\s*outline-offset: -2px;/, 'the frame in the accent, inside the edge');
+  assert.doesNotMatch(cover, /outline/);
+});
+
+test('in a high contrast theme, a dashed frame in the accent inside its edge', () => {
+  const cover = rule('body.vscode-high-contrast:not([data-agent="Codex"]) #dropCover');
+  assert.match(cover, /outline: 2px dashed var\(--at-accent\);\s*outline-offset: -2px;/);
 });
 
 test("its label: smaller padding, a small radius, regular weight on the raised fill, no shadow", () => {
