@@ -12,6 +12,11 @@
  * The first change left is open and the others start folded; once one is decided, the next one opens. A thread's
  * contextValue is `change:<key>`.
  *
+ * A change accepted keeps a mark of its own, as Claude Code's new look marks one: a green line down the left of its
+ * lines, and a green check in the gutter of the line its bar was under that says "Accepted" when hovered; for lines only
+ * removed, that line says after it how many were removed ("Accepted · 2 lines removed"). Those marks' types are made
+ * once a change is first accepted.
+ *
  * `reviews()` lists { uri, review } for the diffs under review now, whose documents have the scheme `scheme`; refresh()
  * draws them again, as it does when the visible editors change. Where VS Code has no comments API, only the marks are drawn.
  */
@@ -19,6 +24,18 @@ const { labelOf, barLineOf, marksOf } = require('./diff-review');
 
 const CONTROLLER = 'agenttower-changes';
 const PREFIX = 'change:';
+/* The check's colour on a dark theme and on a light one. */
+const CHECK_DARK = '#5fb983';
+const CHECK_LIGHT = '#217a48';
+const checkSvg = (color) => `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+/* What the line of an accepted change of lines only removed says after it. */
+const removedWords = (c) => `Accepted · ${c.removed.length} line${c.removed.length === 1 ? '' : 's'} removed`;
+/* The changes of `review` that were accepted, as the right side has them now. */
+const acceptedOf = (review) => {
+  const keys = review && review.accepted instanceof Set ? review.accepted : null;
+  if (!keys || !keys.size || typeof review.changes !== 'function') return [];
+  return review.changes().filter((c) => keys.has(c.key));
+};
 
 function createChangeBars(vscode, { reviews, scheme = '' }) {
   const w = vscode.window || {};
@@ -32,6 +49,23 @@ function createChangeBars(vscode, { reviews, scheme = '' }) {
   const mark = typeof w.createTextEditorDecorationType === 'function'
     ? w.createTextEditorDecorationType({ isWholeLine: true, borderWidth: '0 0 0 2px', borderStyle: 'solid', borderColor: new vscode.ThemeColor('editorGutter.modifiedBackground') })
     : null;
+  /* The two marks of a change accepted: { line, check }, null until one is. */
+  let kept = null;
+  const keptMarks = () => {
+    if (kept || typeof w.createTextEditorDecorationType !== 'function') return kept;
+    const icon = (color) => (vscode.Uri && typeof vscode.Uri.parse === 'function'
+      ? vscode.Uri.parse(`data:image/svg+xml;base64,${Buffer.from(checkSvg(color), 'utf8').toString('base64')}`) : undefined);
+    kept = {
+      line: w.createTextEditorDecorationType({ isWholeLine: true, borderWidth: '0 0 0 2px', borderStyle: 'solid', borderColor: new vscode.ThemeColor('editorGutter.addedBackground') }),
+      check: w.createTextEditorDecorationType({
+        isWholeLine: true,
+        after: { margin: '0 0 0 3ch', color: new vscode.ThemeColor('editor.foreground'), fontStyle: 'italic' },
+        dark: { gutterIconPath: icon(CHECK_DARK) },
+        light: { gutterIconPath: icon(CHECK_LIGHT) },
+      }),
+    };
+    return kept;
+  };
   /* uri -> key -> thread */
   const threads = new Map();
   const range = (line) => new vscode.Range(line, 0, line, 0);
@@ -72,11 +106,25 @@ function createChangeBars(vscode, { reviews, scheme = '' }) {
     if (next.size) threads.set(k, next); else threads.delete(k);
   }
 
+  /* The accepted changes' marks on editor `ed`, `done` being those of its document. */
+  function drawKept(ed, done) {
+    const marks = done.length ? keptMarks() : kept;
+    if (!marks) return;
+    ed.setDecorations(marks.line, done.filter((c) => c.lineCount > 0).map((c) => new vscode.Range(c.startLine, 0, barLineOf(c), 0)));
+    ed.setDecorations(marks.check, done.map((c) => ({
+      range: range(barLineOf(c)),
+      hoverMessage: 'Accepted',
+      ...(c.lineCount > 0 ? {} : { renderOptions: { after: { contentText: removedWords(c) } } }),
+    })));
+  }
+
   function refresh() {
     const shown = new Map();
+    const accepted = new Map();
     for (const { uri, review } of reviews()) {
       const left = review.left() || [];
       shown.set(uri.toString(), left);
+      accepted.set(uri.toString(), acceptedOf(review));
       drawThreads(uri, left, left.length ? review.changes().map((c) => c.key) : []);
     }
     for (const k of [...threads.keys()]) {
@@ -84,11 +132,12 @@ function createChangeBars(vscode, { reviews, scheme = '' }) {
       for (const t of threads.get(k).values()) t.dispose();
       threads.delete(k);
     }
-    if (!mark) return;
     for (const ed of w.visibleTextEditors || []) {
-      const left = ed && ed.document ? shown.get(ed.document.uri.toString()) : null;
+      const key = ed && ed.document ? ed.document.uri.toString() : '';
+      const left = key ? shown.get(key) : null;
       if (!left && !(ed && ed.document && ed.document.uri.scheme === scheme)) continue;
-      ed.setDecorations(mark, (left || []).map((c) => { const m = marksOf(c); return new vscode.Range(m.from, 0, m.to, 0); }));
+      drawKept(ed, accepted.get(key) || []);
+      if (mark) ed.setDecorations(mark, (left || []).map((c) => { const m = marksOf(c); return new vscode.Range(m.from, 0, m.to, 0); }));
     }
   }
 
@@ -108,6 +157,8 @@ function createChangeBars(vscode, { reviews, scheme = '' }) {
       if (controller) controller.dispose();
       controller = null;
       if (mark) mark.dispose();
+      if (kept) { kept.line.dispose(); kept.check.dispose(); }
+      kept = null;
     },
   };
 }

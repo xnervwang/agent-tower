@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The lines an Edit or MultiEdit call changed, numbered as they stand in the file, from the program's own account of
- * the call (tool_use_result while it runs, toolUseResult in a transcript). Its structuredPatch is a list of hunks, each
+ * The lines an Edit, MultiEdit or Write call changed, numbered as they stand in the file, from the program's own account
+ * of the call (tool_use_result while it runs, toolUseResult in a transcript). Its structuredPatch is a list of hunks, each
  * giving the line it starts at in the file before and after the edit (oldStart, newStart) and its lines, marked ' ',
  * '-' or '+' as in a unified diff.
  *
@@ -14,9 +14,11 @@
  * added, `o` and `n` being 1-based line numbers in the file before and after, with { k: '@', t: '' } between two hunks.
  * `added` and `removed` count all the lines added and removed. At most MAX_ROWS rows are given, and `more` then counts
  * the lines left out; a line longer than MAX_LINE characters is cut. null for any other tool's call, and for an account
- * with no hunks: a declined edit, or a transcript written by a program that kept none.
+ * with no hunks: a declined edit, a Write that made a new file, or a transcript written by a program that kept none.
+ * Those of a Write that replaced a file are the lines it changed, as Claude Code's panel shows them on its row and opens
+ * them in its diff.
  */
-const EDIT_TOOLS = new Set(['Edit', 'MultiEdit']);
+const EDIT_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
 const MAX_ROWS = 2000;
 const MAX_LINE = 1000;
 
