@@ -3739,8 +3739,15 @@
     entry.actions.prepend(entry.qCount);
     entry.qPage = 0;
     let timer = 0;
+    /* The answer just picked on the new look's card, filled until the card goes on from it (chat.css q-confirming). */
+    let confirming = null;
+    function unconfirm() {
+      if (confirming) confirming.classList.remove('q-confirming');
+      confirming = null;
+    }
     function show(n) {
       clearTimeout(timer);
+      unconfirm();
       entry.qPage = Math.max(0, Math.min(boxes.length - 1, n));
       boxes.forEach((b, i) => { b.hidden = i !== entry.qPage; });
       paintPages();
@@ -3801,7 +3808,13 @@
       if (!t || t.type !== 'radio' || !t.checked || t.dataset.other || entry.qPage >= boxes.length - 1) return;
       const from = entry.qPage;
       clearTimeout(timer);
+      unconfirm();
+      if (entry.ccTabs) {
+        confirming = t.closest('.q-option');
+        if (confirming) confirming.classList.add('q-confirming');
+      }
       timer = setTimeout(() => {
+        unconfirm();
         if (entry.qPage !== from || entry.sent) return;
         /* The focus on the question just answered goes on with it to the next one's picked answer, else its first, as
            the panel's does, rather than being lost with the question it hides. */
