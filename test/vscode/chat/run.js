@@ -3984,6 +3984,9 @@ async function main() {
        new look breaks it, and written whole with VS Code's screen reader mode on, in a dark and a light theme, on the
        stand-in claude program (lib/claude-status-breaks.js). */
     if (!real && step('claude-status-breaks')) await require('./lib/claude-status-breaks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A mouse button pressed on the menu of places of a Claude Code request moving no focus, as the Claude Code panel's
+       new look has it: on an item, on the menu's edge, the keys still moving the focus (lib/claude-place-menu-press.js). */
+    if (!real && step('claude-place-menu-press')) await require('./lib/claude-place-menu-press').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
