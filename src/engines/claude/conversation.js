@@ -73,8 +73,9 @@
  *
  * abort() asks the program to stop the turn; one still running after STOP_WAIT_MS is ended here and the process
  * stopped. A permission prompt (can_use_tool) becomes a `permission` event and AskUserQuestion's prompt a `question`
- * event; respondPermission() and respondQuestion() answer them. The model, the effort and the permission mode are
- * changed in the running process and kept for the next start. A change of channel stops the process, and the next
+ * event; respondPermission() and respondQuestion() answer them, an answered question's questionSettled carrying the
+ * answer given, which a replay of the transcript gives again (history.js). The model, the effort and the permission
+ * mode are changed in the running process and kept for the next start. A change of channel stops the process, and the next
  * message resumes the conversation on the new channel.
  *
  * Once started, and after the model or the effort changes, the program is asked which model and effort it applies
@@ -194,6 +195,7 @@ const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./
 const { switchedWords } = require('./program-dialogs');
 const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, mentions, withoutNamedFiles } = require('./attachments');
 const { approvalOf } = require('./cloud');
+const { questionForm } = require('./question-answer');
 
 const INIT_TIMEOUT_MS = 60000;
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
@@ -406,27 +408,6 @@ function callSubject(req) {
     .find((v) => typeof v === 'string' && v.trim());
   const line = found ? found.trim().split('\n')[0] : '';
   return line.length > SUBJECT_MAX ? `${line.slice(0, SUBJECT_MAX)}…` : line;
-}
-
-/*
- * AskUserQuestion's questions as a JSON Schema form: per question an enum property q<i> whose options also come as
- * { const, title, description } (oneOf, or anyOf under items for one with several answers), and an optional string
- * q<i>_custom for an answer of the user's own (Other).
- */
-function questionForm(input) {
-  const qs = Array.isArray(input && input.questions) ? input.questions : [];
-  const properties = {}, required = [];
-  qs.forEach((q, i) => {
-    const options = (Array.isArray(q && q.options) ? q.options : []).filter((o) => o && o.label)
-      .map((o) => ({ const: String(o.label), title: String(o.label), description: String(o.description || '') }));
-    const labels = options.map((o) => o.const);
-    const base = { title: String((q && q.question) || ''), description: String((q && q.header) || '') };
-    properties[`q${i}`] = q && q.multiSelect ? { ...base, type: 'array', items: { type: 'string', enum: labels, anyOf: options } }
-      : { ...base, type: 'string', enum: labels, oneOf: options };
-    properties[`q${i}_custom`] = { type: 'string', title: 'Other', description: String((q && q.question) || '') };
-    required.push(`q${i}`);
-  });
-  return { schema: { type: 'object', properties, required }, message: qs.map((q) => String((q && q.question) || '')).filter(Boolean).join('\n') };
 }
 
 /*
@@ -2130,6 +2111,10 @@ function createConversation(opts) {
       const all = Array.isArray(v) || (q && q.multiSelect) ? [...chosen, ...(own ? [own] : [])] : chosen.length ? chosen : own ? [own] : [];
       if (all.length && q && q.question) answers[q.question] = all.join(', ');
     });
+    /* The answer goes with its settling, by property as the page gave it: a page drawn again from the events the
+       conversation host keeps shows the form as it was filled in. */
+    const given = answer.content && typeof answer.content === 'object' && !Array.isArray(answer.content) ? answer.content : {};
+    ask.settled = ((was) => (d, c) => ({ ...was(d, c), answer: { ...given } }))(ask.settled);
     return settle(requestId, 'accept', { behavior: 'allow', updatedInput: { ...input, answers } });
   };
 
