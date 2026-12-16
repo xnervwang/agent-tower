@@ -269,8 +269,9 @@
   /* What Enter does with the slash menu open, as in Claude Code's panel and Codex's composer: `{ pick }`, the row lit
      (`index`: the one the user moved the highlight to, else the first when slashLit lights it), or with none lit a
      page command (`page`) whose whole name or one of its other names (`aliases`: /undo for /rewind, /continue for
-     Resume session) was typed, which runs here; else `{ send: true }`, the text goes as typed. So a command the menu
-     matches only by its description, which it does not light, does not run in place of the words. With `fills`, on a
+     Resume session) was typed, which runs here; else `{ send: true }`, the text goes as typed, or with no words after
+     the slash `{ stay: true }`, nothing happens and the menu stays. So a command the menu matches only by its
+     description, which it does not light, does not run in place of the words. With `fills`, on a
      page where taking an agent's command only puts it in the box, the agent's command lit and typed in full goes as
      typed instead, so that the agent runs it. */
   function slashEnter({ items, index, query, fills = false }) {
@@ -280,7 +281,8 @@
     const lit = list[index];
     if (lit) return fills && !lit.page && typeof lit.name === 'string' && named(lit) ? { send: true } : { pick: index };
     const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && named(c)) : -1;
-    return exact >= 0 ? { pick: exact } : { send: true };
+    if (exact >= 0) return { pick: exact };
+    return q ? { send: true } : { stay: true };
   }
 
   /* Up and Down in the message box go through the messages sent before, as in Claude Code's panel: `history` the texts,

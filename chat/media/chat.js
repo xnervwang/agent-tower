@@ -11010,7 +11010,8 @@
       const items = slashCommands('');
       if (!items.length) return;
       input.setSelectionRange(0, 0);
-      menu = { kind: 'slash', items, index: 0, token: { start: 0, end: 0, query: '' } };
+      /* No row is lit until the user moves to one, as on Claude Code's panel; Codex's composer lights its first. */
+      menu = { kind: 'slash', items, index: AGENT === 'Codex' ? 0 : -1, token: { start: 0, end: 0, query: '' } };
       renderMenu();
       return;
     }
@@ -11312,6 +11313,7 @@
       if (menu.kind === 'slash' && e.key === 'Enter') {
         /* Taking an agent's command only puts it in the box outside a Codex conversation (accept). */
         const how = C.slashEnter({ items: menu.items, index: menu.index, query: menu.token.query, fills: AGENT !== 'Codex' });
+        if (how.stay) return;
         if (how.send) { closeMenu(); submit(); return; }
         accept(how.pick);
         return;

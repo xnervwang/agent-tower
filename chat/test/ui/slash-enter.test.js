@@ -71,8 +71,23 @@ test('a highlight moved to a row is the row Enter takes; with none lit, a page c
   assert.deepEqual(C.slashEnter({ items: [], index: 0, query: 'x', fills: true }), { send: true });
 });
 
+test('with no row lit and no words after the slash, Enter does nothing and the menu stays, as on Claude Code\'s panel', () => {
+  for (const agentName of ['Claude Code', 'OpenCode']) {
+    const items = C.slashItems(AGENT_COMMANDS, PAGE_COMMANDS, '', { agentName });
+    assert.equal(C.slashLit(items, '', { agentName }), false, `${agentName}: no row lit for "/" alone`);
+    assert.deepEqual(C.slashEnter({ items, index: -1, query: '', fills: true }), { stay: true }, `${agentName}: "/" and Enter send nothing`);
+  }
+  assert.deepEqual(enter('Codex', ''), { how: { pick: 0 }, row: `${C.slashItems(AGENT_COMMANDS, PAGE_COMMANDS, '', { agentName: 'Codex' })[0].page ? 'page' : 'agent'}:${C.slashItems(AGENT_COMMANDS, PAGE_COMMANDS, '', { agentName: 'Codex' })[0].name}` },
+    "a Codex page's menu lights its first row and Enter takes it, as Codex's composer does");
+  assert.match(PAGE, /if \(how\.stay\) return;\n\s*if \(how\.send\) \{ closeMenu\(\); submit\(\); return; \}/);
+});
+
+test('the / button opens the menu over words in the box with no row lit outside a Codex page, as Claude Code\'s panel opens it', () => {
+  assert.match(PAGE, /if \(NEW_LOOK && !input\.value\.startsWith\('\/'\)\) \{\n\s*const items = slashCommands\(''\);[\s\S]*?menu = \{ kind: 'slash', items, index: AGENT === 'Codex' \? 0 : -1, token: \{ start: 0, end: 0, query: '' \} \};/);
+});
+
 test('the page gives slashEnter the row lit and whether taking an agent\'s command fills the box, and keeps no mark of a moved highlight', () => {
-  assert.match(PAGE, /if \(menu\.kind === 'slash' && e\.key === 'Enter'\) \{\n\s*\/\* Taking an agent's command only puts it in the box outside a Codex conversation \(accept\)\. \*\/\n\s*const how = C\.slashEnter\(\{ items: menu\.items, index: menu\.index, query: menu\.token\.query, fills: AGENT !== 'Codex' \}\);\n\s*if \(how\.send\) \{ closeMenu\(\); submit\(\); return; \}\n\s*accept\(how\.pick\);/);
+  assert.match(PAGE, /if \(menu\.kind === 'slash' && e\.key === 'Enter'\) \{\n\s*\/\* Taking an agent's command only puts it in the box outside a Codex conversation \(accept\)\. \*\/\n\s*const how = C\.slashEnter\(\{ items: menu\.items, index: menu\.index, query: menu\.token\.query, fills: AGENT !== 'Codex' \}\);\n\s*if \(how\.stay\) return;\n\s*if \(how\.send\) \{ closeMenu\(\); submit\(\); return; \}\n\s*accept\(how\.pick\);/);
   assert.match(PAGE, /const index = kept >= 0 \? kept : C\.slashLit\(items, slash\.query, \{ agentName: AGENT \}\) \? 0 : -1;\n\s*menu = \{ kind: 'slash', items, index, token: slash \};/,
     'typing more lets the highlight go, and lights the first row for a good match');
   assert.match(PAGE, /menu\.index = menu\.index < 0 \? \(e\.key === 'ArrowDown' \? 0 : n - 1\) : \(menu\.index \+ \(e\.key === 'ArrowDown' \? 1 : n - 1\)\) % n;\n\s*renderMenu\(\);/,

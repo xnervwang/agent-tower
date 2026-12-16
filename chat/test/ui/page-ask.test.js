@@ -124,7 +124,7 @@ test('on the first message the copy opens beside the conversation, which stays a
 });
 
 test('with words in the box the / button still opens the commands', () => {
-  assert.match(PAGE, /if \(NEW_LOOK && !input\.value\.startsWith\('\/'\)\) \{\n\s*const items = slashCommands\(''\);[\s\S]*?menu = \{ kind: 'slash', items, index: 0, token: \{ start: 0, end: 0, query: '' \}, moved: false \};/);
+  assert.match(PAGE, /if \(NEW_LOOK && !input\.value\.startsWith\('\/'\)\) \{\n\s*const items = slashCommands\(''\);[\s\S]*?menu = \{ kind: 'slash', items, index: AGENT === 'Codex' \? 0 : -1, token: \{ start: 0, end: 0, query: '' \} \};/);
 });
 
 test("the line once the code went back: no time, a dash, or a warning sign and its first words standing out", () => {
