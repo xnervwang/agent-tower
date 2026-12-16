@@ -201,6 +201,7 @@ const NEEDS = {
   'claude-diff-sides': [],
   'claude-write-own-text': [],
   'claude-row-state': [],
+  'composer-sides': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
