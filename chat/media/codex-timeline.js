@@ -715,11 +715,62 @@
       if (box.children[box.children.length - 1] !== note) box.append(note);
       box.hidden = false;
     }
+    /*
+     * The output of a command still running, as Codex's page shows it while the command runs, and after its turn was
+     * stopped while Codex runs it on: all it printed so far (the view model's result, which ends with a count of what
+     * it cut past the length of a result), in a box at most 9rem high (cx-live) that keeps to its last line as the
+     * output grows, unless the user scrolled up in it, and whose edges fade where lines run on past them (cx-fade-top,
+     * cx-fade-bottom), as Codex's page fades them. chat.js draws a command's output as its first lines and a count of
+     * the rest, which is how the card ends once the command has ended: that count and Open in editor are hidden while it
+     * runs. Only an open card is written to: a folded one is a line, as on Codex's page. What is written here is kept as
+     * chat.js's record of the text in the box (entry.outShown), so that chat.js writes the box again as the command
+     * ends, and the same text is not written twice. chat.js writes the box before each paint here, which brings it to
+     * its top, so where the user left it is kept from its scroll events (cxTop, cxPinned).
+     */
+    const LIVE_END_SLACK = 4;
+    const LIVE_CLASSES = ['cx-live', 'cx-fade-top', 'cx-fade-bottom'];
+    const scrollEnd = (pre) => Math.max(0, (Number(pre.scrollHeight) || 0) - (Number(pre.clientHeight) || 0));
+    function liveFade(entry) {
+      const top = Number(entry.outPre.scrollTop) || 0;
+      entry.outBox.classList.toggle('cx-fade-top', top > 0);
+      entry.outBox.classList.toggle('cx-fade-bottom', scrollEnd(entry.outPre) - top > LIVE_END_SLACK);
+    }
+    function paintLiveOutput(entry, item) {
+      const box = entry.outBox;
+      const pre = entry.outPre;
+      const text = String(item.result || '');
+      if (!(item.state === 'running' && entry.open && !box.hidden && text)) {
+        if (entry.cxLive) {
+          entry.cxLive = false;
+          for (const c of LIVE_CLASSES) box.classList.remove(c);
+        }
+        return;
+      }
+      if (!entry.cxLiveScroll) {
+        entry.cxLiveScroll = true;
+        pre.addEventListener('scroll', () => {
+          if (!entry.cxLive) return;
+          entry.cxTop = Number(pre.scrollTop) || 0;
+          entry.cxPinned = scrollEnd(pre) - entry.cxTop <= LIVE_END_SLACK;
+          liveFade(entry);
+        });
+      }
+      /* A box first drawn running, or opened again, starts at its last line. */
+      if (!entry.cxLive) entry.cxPinned = true;
+      entry.cxLive = true;
+      box.classList.add('cx-live');
+      if (entry.outMore) entry.outMore.hidden = true;
+      if (entry.outOpen) entry.outOpen.hidden = true;
+      if (entry.outShown !== text) { entry.outShown = text; pre.textContent = text; }
+      pre.scrollTop = entry.cxPinned ? scrollEnd(pre) : Math.min(entry.cxTop || 0, scrollEnd(pre));
+      liveFade(entry);
+    }
     /* What only Codex's page has on a call's row chat.js has just drawn from `item` as the Claude Code panel's new look
        draws a call: in the everyday detail mode a command's card and a file change's diff do not open; an MCP call's
        result in the parts Codex gives it, with its raw output; why a file change shows no lines (paintEmptyDiff); the images a turn looked at as one gallery; a command
-       whose turn was stopped before its end was known ending "Stopped"; Copy output over a command's output; and the
-       command it ran without the shell's wrapper round it, on its card and its row. */
+       whose turn was stopped before its end was known ending "Stopped"; Copy output over a command's output; what a
+       command still running has printed so far (paintLiveOutput); and the command it ran without the shell's wrapper
+       round it, on its card and its row. */
     function paintTool(entry, item) {
       if (!entry || !entry.head || !item) return;
       const mcp = item.mcp && typeof item.mcp === 'object' && item.mcp.serverTitle;
@@ -751,8 +802,8 @@
       if (item.name === 'apply_patch') paintEmptyDiff(entry, item);
       if (item.name === 'read' && entry.madeBox && !entry.madeBox.hidden) { paintCount(entry, galleryCounts.get(item.id) || 1); put(entry.summary, ''); }
       /* A command still running once the user stopped its turn ends its card with Stopped, as Codex's page ends the
-         card of a command it interrupted. Its output box is left as chat.js has it: this page gets a command's output
-         only once Codex says the command ended, so it cannot say the command printed nothing. Once Codex says it
+         card of a command it interrupted. Its output box shows what it printed so far (paintLiveOutput), and none
+         while it has printed nothing yet: it may still print, so the card does not say No output. Once Codex says it
          ended, the card ends as chat.js ends it. */
       if (shell && entry.endLine && entry.endWords) {
         const stopped = item.state === 'running' && stoppedNow.has(item.turn);
@@ -762,6 +813,8 @@
       }
       /* Copy output over a command's output while the pointer is over it, as Codex's Shell card has it. */
       if (shell && entry.outBox) copyOutput(entry, item);
+      /* What a command still running has printed so far, in a box that keeps to its last line. */
+      if (shell && entry.outBox && entry.outPre) paintLiveOutput(entry, item);
       /* The command it ran, without the shell's wrapper round it (`bash -lc '…'`), after the card's `$ `. chat.js keeps
          the text it shows for the call's input by the input it came from, so the line goes there, and an open card
          shows it now. */

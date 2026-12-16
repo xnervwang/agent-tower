@@ -653,6 +653,23 @@ body.cx-tl #log .tool-end.cx-stopped {
   border-top: 0;
   font-size: var(--vscode-font-size, 13px);
 }
+/* A command still running shows what it printed so far in a box at most 9rem high that keeps to its last line, its
+   edges fading over 2rem where lines run on past them, as Codex's page shows a running command's output
+   (codex-timeline.js paintLiveOutput). Its type is the card's own, as once the command has ended. */
+body.cx-tl #log .tool-out.cx-live pre {
+  --cx-fade-top: 0px;
+  --cx-fade-bottom: 0px;
+  max-height: 9rem;
+  overflow-y: auto;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--cx-fade-top), #000 calc(100% - var(--cx-fade-bottom)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--cx-fade-top), #000 calc(100% - var(--cx-fade-bottom)), transparent);
+}
+body.cx-tl #log .tool-out.cx-live.cx-fade-top pre {
+  --cx-fade-top: 2rem;
+}
+body.cx-tl #log .tool-out.cx-live.cx-fade-bottom pre {
+  --cx-fade-bottom: 2rem;
+}
 /* A model changed between turns, or a request routed to another model: its words centred on a line across the log,
    with an ⓘ whose tip says more. */
 body.cx-tl #log .tool.other.cx-divider > .tool-head,
