@@ -84,10 +84,13 @@ async function run(t) {
       await theme(idOf);
       return until(async () => { const x = await f.evaluate(readName, ['Write', madeName]); return x && x.theme.split(/\s+/).includes(kind) && !same(x.link, before) ? x : null; }, 15000, 200);
     };
+    /* Answers the open request with `decision` and waits until that request's card is settled; the next request may
+       open its own card at once. */
     const answer = async (decision) => {
-      const n = await f.evaluate((s) => document.querySelectorAll(s).length, CARD);
-      await f.locator(`${CARD} .perm-actions > button[data-decision="${decision}"]`).first().click();
-      return until(async () => (await f.evaluate((s) => document.querySelectorAll(s).length, CARD)) < n || null, 15000, 200);
+      const button = f.locator(`${CARD} .perm-actions > button[data-decision="${decision}"]`).first();
+      const request = await button.getAttribute('data-request');
+      await button.click();
+      return until(async () => (await f.evaluate(([s, r]) => ![...document.querySelectorAll(`${s} button[data-request]`)].some((b) => b.dataset.request === r), [CARD, request])) || null, 15000, 200);
     };
 
     const went = await k.send(f, log, MESSAGE);
@@ -130,7 +133,7 @@ async function run(t) {
     const still = await f.evaluate(readName, ['Write', madeName]);
     check(!!still && still.waiting && (await f.evaluate((s) => !!document.querySelector(s), CARD)), 'the request stays open, its row still waiting', still);
     await shot('claude-write-name-link-03-click-missing-dark', { features: ['claude-write-name-link'],
-      expect: 'The window in Dark 2026: the Claude Code chat tab with the row "Write waiting.txt", "waiting.txt" in the blue of links, and the card "Allow write to waiting.txt?" still open under it; at the bottom right a warning notification "Couldn’t find waiting.txt. It may have been moved or deleted.". Not: an editor tab named waiting.txt, an error notification, or the card gone.' });
+      expect: 'The window in Dark 2026: the Claude Code chat tab with the row "Write waiting.txt", "waiting.txt" in the blue of links and underlined under the pointer, and the card "Allow write to waiting.txt?" still open under it; at the bottom right a warning notification "Couldn’t find waiting.txt. It may have been moved or deleted.". Not: an editor tab named waiting.txt, an error notification, or the card gone.' });
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;');
 
     // WN3. Allowed: the file written, its name still a link, which opens it.
