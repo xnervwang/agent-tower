@@ -2204,6 +2204,8 @@ function reduce(s, ev, now) {
          `invalidInput`), which its row folds under a line (media/claude-tool-notes.js). */
       if (ev.forClaude === true) patch.forClaude = true;
       if (ev.invalidInput === true) patch.invalidInput = true;
+      /* A call that ran with input other than its own (Claude Code's `inputChanged`), which its row says. */
+      if (ev.inputChanged === true) patch.inputChanged = true;
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);

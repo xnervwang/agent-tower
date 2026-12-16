@@ -202,6 +202,9 @@
         d.className = line.chain ? 'cmd-line cmd-chain' : 'cmd-line';
         d.setAttribute('role', 'none');
         append(doc, d, line.parts);
+        /* An empty line holds a break, which a caret can be put before and which reads back as the empty line once
+           the box is typed in (media/claude-command-edit.js). */
+        if (!line.text) d.append(doc.createElement('br'));
         return d;
       }));
     }

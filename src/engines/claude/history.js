@@ -1008,8 +1008,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         if (how) Object.assign(ev, how);
         /* A failed call whose words are for the model, as while it ran (mapper.js forClaudeOf), from what the transcript keeps of
            the program's tool_result_meta. */
-        const notes = forClaudeOf(single ? transcriptResultMeta(r) : null, { tool: tools.get(id) || '', isError: ev.isError });
+        const entry = single ? transcriptResultMeta(r) : null;
+        const notes = forClaudeOf(entry, { tool: tools.get(id) || '', isError: ev.isError });
         if (notes) Object.assign(ev, notes);
+        /* A call that ran with input other than its own, as while it ran (mapper.js). */
+        if (entry && entry.input_changed === true) ev.inputChanged = true;
         /* Whether a WebFetch call got the page, as while it ran (mapper.js fetchedOf); the transcript keeps the call's
            account (toolUseResult) and not what a plugin did to the result, so a 2xx answer counts unless the account
            says it may have been rewritten. */

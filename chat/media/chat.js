@@ -2641,6 +2641,8 @@
      answering it (claude-request-card.js). The host says what a review in the diff tab left of a change ('diffReview'),
      kept by request until the request is answered. */
   const RC = AGENT === 'Claude Code' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  /* A Claude Code command the user can change on its card before allowing it (claude-command-edit.js). */
+  const CE = AGENT === 'Claude Code' && window.ClaudeCommandEdit ? window.ClaudeCommandEdit : null;
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
      its folder cut at its start (tool-file-row.js). */
   const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
@@ -6454,6 +6456,17 @@
     for (const b of entry.decide) b.classList.toggle('primary', b === on);
   }
 
+  /* The line over the box of a call that ran a command the user changed on its card; it shows while the row is open. */
+  function changedLine(entry, on) {
+    if (!on && !entry.changedEl) return;
+    if (!entry.changedEl) {
+      entry.changedEl = el('div', 'tool-changed');
+      entry.changedEl.append(el('span', 'tool-changed-words', 'Claude’s request, before it was changed'));
+      entry.el.insertBefore(entry.changedEl, entry.bodyBox);
+    }
+    entry.changedEl.hidden = !on;
+  }
+
   function setOpen(entry, open) {
     entry.open = open;
     entry.el.classList.toggle('open', open);
@@ -6612,6 +6625,9 @@
            again once the request is answered. */
         const shut = P.isShell(item.name) && !named && prompt == null && !asking;
         if (shut && entry.held !== waiting) { entry.held = waiting; setOpen(entry, !waiting); }
+        /* It opens on its own command, once, when the user changed the command on the card, which then shows another
+           (window.ClaudeCommandEdit). */
+        if (shut && waiting && !entry.openedForEdit && CE && CE.edited((nodes.get(item.permissionItem) || {}).what)) { entry.openedForEdit = true; setOpen(entry, true); }
         entry.el.classList.toggle('shut-row', (shut || !!(own && own.planFile)) && !entry.open);
         if (declined) entry.state.textContent = declined.label;
         else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
@@ -6765,6 +6781,9 @@
         if (view.focus && prev && prev.state !== item.state) scheduleSide();
         /* A failed call whose words are for the model folds them under the Claude Code panel's line (claude-tool-notes.js). */
         if (AGENT === 'Claude Code' && window.ClaudeToolNotes) window.ClaudeToolNotes.paint(entry, item, { refill: () => fill(entry, entry.item) });
+        /* A command the user changed on its card ran in place of the call's own, which the row shows: a line says so over
+           the row's box, as on the Claude Code panel (the engine's `inputChanged`). */
+        if (CE) changedLine(entry, /^(Bash|PowerShell)$/.test(String(item.name || '')) && item.inputChanged === true);
         if (CT) CT.paintTool(entry, item);
         break;
       }
@@ -6821,13 +6840,18 @@
         entry.fold.hidden = decided;
         entry.fold.setAttribute('aria-expanded', folded ? 'false' : 'true');
         entry.fold.title = folded ? 'Show the whole request' : 'Fold the request to its title';
-        /* A command on a Claude Code or OpenCode page in its lines, words and steps (window.CommandLines). */
+        /* A command on a Claude Code or OpenCode page in its lines, words and steps (window.CommandLines). On a Claude Code
+           page it is the call's own command, which the user can change before allowing it, and a box the user is typing
+           in is not filled again (window.ClaudeCommandEdit). */
+        const typed = CE && lines.mono && window.CommandLines ? CE.command(item.requestId, req, decided) : null;
         entry.what.classList.toggle('mono', lines.mono);
-        if (lines.mono && AGENT !== 'Codex' && window.CommandLines) window.CommandLines.fill(entry.what, inFolder(lines.what));
+        if (typed !== null) { if (!CE.typing(entry.what, item.requestId)) window.CommandLines.fill(entry.what, typed); }
+        else if (lines.mono && AGENT !== 'Codex' && window.CommandLines) window.CommandLines.fill(entry.what, inFolder(lines.what));
         else entry.what.textContent = inFolder(lines.what);
         entry.what.hidden = !lines.what;
         entry.desc.textContent = lines.desc;
         entry.desc.hidden = !lines.desc;
+        if (CE) CE.paint(entry, { requestId: item.requestId, req, open: typed !== null && !entry.sent, label: entry.heading.querySelector('.perm-label'), changed: () => commandChanged(entry) });
         const reason = decided ? '' : P.requestReason(req);
         put(entry.reason, reason);
         entry.reason.hidden = !reason;
@@ -6876,6 +6900,8 @@
           paintGrant(entry);
           if (RC && NEW_LOOK) paintLit(entry);
         }
+        /* A Claude Code command the user changed: the answers numbered as the command now reads (commandKeys). */
+        if (CE && !decided) { commandKeys(entry); if (RC && NEW_LOOK && !entry.choiceKey) paintLit(entry); }
         paintDeny(entry);
         paintAskPlan(entry, req, decided);
         paintPlanNotes(entry, req, decided);
@@ -7725,7 +7751,7 @@
      Claude Code panel, so that typing and Esc go on there. It stays where it is after a selection, a double click, or a
      click on words, a picture, a code block, or anything that acts on a click: a control, a link, or a row that opens
      (those show the pointer, chat.css). */
-  const LOG_CONTROLS = 'a, button, input, textarea, select, label, summary, [role="button"], [role="link"], [role="menuitem"], [contenteditable=""], [contenteditable="true"], img, video, svg, canvas, pre, code, [tabindex]:not([tabindex="-1"])';
+  const LOG_CONTROLS = 'a, button, input, textarea, select, label, summary, [role="button"], [role="link"], [role="menuitem"], [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], img, video, svg, canvas, pre, code, [tabindex]:not([tabindex="-1"])';
   function onWords(x, y) {
     const at = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
     const node = at && at.startContainer;
@@ -10253,8 +10279,27 @@
     entry.denyBox.disabled = true;
     const place = decision === 'allowSession' && (entry.places || []).includes(entry.place) ? entry.place : '';
     const read = decision !== 'deny' && !!CLOUD && CLOUD.readToEnd(entry);
-    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}), ...(place ? { destination: place } : {}), ...(read ? { readToEnd: true } : {}) });
+    /* An allow of a Claude Code command the user changed on the card runs it as changed (window.ClaudeCommandEdit). */
+    const command = decision !== 'deny' && CE ? CE.changedOf(entry.item.requestId, entry.item.request || {}) : null;
+    if (CE) CE.settle(entry);
+    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}), ...(place ? { destination: place } : {}), ...(command !== null ? { command } : {}), ...(read ? { readToEnd: true } : {}) });
     noteAsks();
+  }
+  /* The numbers of a Claude Code command card's answers once the user changed the command (CE.answerKeys): its second
+     answer goes while what that one grants does not cover the changed command, and No and the box for other words
+     move up. */
+  function commandKeys(entry) {
+    if (!CE || !entry.item || entry.choiceKey || entry.rejectsAll || entry.item.decision) return;
+    if (CE.answerKeys(entry, entry.item.requestId, entry.item.request || {}) && entry.placeMenu) entry.placeMenu.close();
+  }
+  /* The user typed in a Claude Code command's box: the card's answers are numbered again, and the call's row shows its
+     own command now that the card shows another. */
+  function commandChanged(entry) {
+    if (!entry.item || entry.item.decision) return;
+    commandKeys(entry);
+    if (RC && NEW_LOOK && !entry.choiceKey) paintLit(entry);
+    const call = entry.item.toolItem ? nodes.get(entry.item.toolItem) : null;
+    if (call && call.item && call.item.kind === 'tool') fill(call, call.item);
   }
   /* The deny box of an open request, for an agent that takes words with a denial. */
   function paintDeny(entry) {
@@ -10364,6 +10409,9 @@
       const declines = entry && entry.rejectsAll && RC ? RC.keyedButton(e.key, entry.decide, true) : null;
       if (declines) { e.preventDefault(); answer(entry, declines.dataset.decision); return; }
       if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); return; }
+      /* Once the second answer went for a changed command (CE.answerKeys), the box for what to do instead is 3, and 4
+         answers nothing. */
+      if (entry && entry.denyKey === '3' && (e.key === '3' || e.key === '4')) { if (e.key === '3' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); } return; }
       /* Claude Code's fourth answer: the box for what to do instead, after the three. */
       if (entry && AGENT === 'Claude Code' && !entry.choiceKey && e.key === '4' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); return; }
       /* The answer a key names on Claude Code's question card of one question. */
