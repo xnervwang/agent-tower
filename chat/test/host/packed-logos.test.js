@@ -163,7 +163,7 @@ test("an empty page's wordmark and the marks of its latest conversations' rows a
 test("the editor title bar's Codex buttons draw Codex's packed logo in one colour of each theme", () => {
   const pkg = JSON.parse(read(REPO, 'package.json'));
   const cmd = (id) => pkg.contributes.commands.find((c) => c.command === id);
-  for (const id of ['agentTower.chat.newCodexConversation', 'agentTower.chat.openCodexSidebar']) {
+  for (const id of ['agentTower.chat.newCodexConversation', 'agentTower.chat.tabBarOpenCodexSidebar']) {
     assert.deepEqual(cmd(id).icon, { light: 'chat/images/editor-title-codex-light.svg', dark: 'chat/images/editor-title-codex-dark.svg' }, id);
   }
   for (const [theme, colour] of [['light', '#424242'], ['dark', '#c5c5c5']]) {

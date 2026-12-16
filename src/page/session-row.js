@@ -38,7 +38,10 @@
   /* The stripe's hover. A grey stripe alone reads as a conversation that has stopped, so one whose turn or background
      work is still running says so. */
   const stripeWords = (row) => (row.stripe === 'closed' && row.runs ? 'Closed here lately, still running' : STRIPE_WORDS[row.stripe] || '');
-  const AWAY_WORDS = { window: 'Open in another VS Code window', terminal: 'Open in a terminal or another program' };
+  /* The hover of the icon at the row's end, by where else it is open (src/session-list.js awayOf); the background
+     process's has the terminal drawing. */
+  const AWAY_WORDS = { window: 'Open in another VS Code window', terminal: 'Open in a terminal or another program',
+    background: 'Open in the Agent Tower background process' };
 
   /* The index in `title` of the suffix an agent adds to a fork's title, " (fork)" from Claude Code or " (fork #2)" from
      OpenCode, or the title's length when it has none. The row keeps that suffix in view when it cuts the title short, so

@@ -24,6 +24,9 @@
  * on the panel, with no row lit while the box holds those words; Down lights the command and Enter puts it in the box
  * after them.
  *
+ * The menu floats over the conversation as the panel's does (lib/menu-float.js): the bottom bar keeps its height, the
+ * menu's foot 7px over the box, its left end on the box's.
+ *
  * Its words at the sizes of the panel's new look: a section's name at 12/13 of the rows' text in weight 500, the words
  * beside a row's name at .85 of it, Switch model's model at 12/13 of it. Scrolled down, closed with Esc and opened
  * again, the menu starts at its top; Up with no row lit shows the last row, and Down from it the first, at the top.
@@ -34,6 +37,7 @@
 const fs = require('fs');
 const path = require('path');
 const { helpers } = require('./window');
+const { readFloat, checkFloat } = require('./menu-float');
 const { TURN } = require('../helper/claude-stand-in');
 const PICKS = require('../helper/stand-in-profiles/t1-menu-picks');
 
@@ -194,9 +198,11 @@ async function run(t) {
     check(!!started, "with the folder trusted, the channel's stand-in program starts once the page is up", linesOf(log));
 
     // TM1. The menu's sections, Model's Switch model and Effort, Settings' Extension settings, Account's rows, the program's commands.
+    const shut = await f.evaluate(readFloat, 'menu');
     const m = await k.menuFor(f, '/', (x) => x.open && !!rowOf(x, 'Slash commands', '/init') && (rowOf(x, 'Model', 'Effort') || {}).effort === `(${EFFORT_NAMES[PICKS.FIRST]})`);
     const seen = m || await f.evaluate(readMenu);
     if (!check(!!m, `"/" opens the menu with the program's /init under Slash commands and Effort (${EFFORT_NAMES[PICKS.FIRST]}) under Model`, seen)) return;
+    checkFloat(check, shut, await f.evaluate(readFloat, 'menu'), { name: 'the command menu', gap: 7, left: true });
     const titles = m.sections.map((s) => s.title);
     check(JSON.stringify(titles) === JSON.stringify(SECTIONS.filter((s) => titles.includes(s))) && ['Session', 'Model', 'Settings', 'Account', 'Slash commands'].every((s) => titles.includes(s)),
       "its sections come in Claude Code's panel's order, the program's commands headed Slash commands in sentence case", titles);

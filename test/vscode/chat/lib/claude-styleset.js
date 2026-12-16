@@ -27,6 +27,8 @@
  *   the places       the menu of the second answer's places on the raised surface 5px over and under its rows inside a
  *                    hairline, corners of 8px, its rows 26px high, 5px in, corners of 6px
  *   an MCP tool      the tool's name in the second answer, longer than 30 characters, running on from the words before it
+ *   the sides        each card exactly as wide as the message box and over it, the box 16px from the page's sides, or
+ *                    centred in a page wider than its 1280px, as the panel keeps its chat
  *   the question     the same card; the fold and cancel buttons 24px square in the quiet ink; the headers without side
  *                    padding, a header's name 1.2em in after its ring or its tick; 17px from the last answer to the main
  *                    button and 8px from it to "Esc to cancel", which is at .85 of the chat's size in the quiet ink; the
@@ -124,7 +126,8 @@ function readCard(question) {
   };
   const q = (s) => card.querySelector(s);
   const all = (s) => [...card.querySelectorAll(s)].filter(shown);
-  const out = { innerWidth, em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13, focused: card.matches(':focus-within'), card: part(card) };
+  const out = { innerWidth, em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13, focused: card.matches(':focus-within'), card: part(card),
+    vw: document.documentElement.clientWidth, composer: part(document.getElementById('composer')) };
   if (question) {
     const options = all('.q-field .q-option');
     Object.assign(out, { head: part(q('.q-card-head')), fold: part(q('.q-card-fold')), close: part(q('.q-card-close')), tab: part(all('.q-tab')[0]), tabName: part(all('.q-tab .q-tab-label')[0]),
@@ -160,6 +163,12 @@ function readPlaces() {
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* Whether card `x.card` is as wide as the message box and over it, the box 16px from the page's sides or centred in a
+   page wider than its 1280px. */
+const onBox = (x) => {
+  const side = Math.max(16, (x.vw - 1280) / 2);
+  return !!x.composer && near(x.card.x, x.composer.x) && near(x.card.right, x.composer.right) && near(x.composer.x, side) && near(x.vw - x.composer.right, side);
+};
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -210,6 +219,8 @@ async function run(t) {
       const sides = x.innerWidth >= 400 ? 12 : 8;
       check(x.card.radius === '12px' && x.card.shadow === want.shadow && same(x.card.bg, want.raised) && same(x.card.edge, x.focused ? want.edge : want.hairline),
       `${what} (${name}): corners of 12px, the card's shadow, the raised surface, its edge the strong hairline or, with the focus in it, Claude's edge`, { card: x.card, focused: x.focused, want });
+      check(onBox(x), `${what} (${name}): as wide as the message box and over it, the box ${Math.max(16, (x.vw - 1280) / 2)}px from the page's sides in a page ${x.vw}px wide`,
+        { card: { x: x.card.x, right: x.card.right }, composer: x.composer && { x: x.composer.x, right: x.composer.right }, vw: x.vw });
       check(near(x.card.pad[0], 10) && near(x.card.pad[2], 10) && near(x.card.pad[1], sides) && near(x.card.pad[3], sides),
         `${what} (${name}): 10px over and under what is in it, ${sides}px at its sides in a page ${x.innerWidth}px wide`, x.card.pad);
       check(near(x.title.size, x.em + 1, 0.05) && x.title.weight === '600' && near(x.title.line, (x.em + 1) * 1.5, 0.05) && same(x.title.color, want.strong) && near(x.title.pad[1], 28),
@@ -317,6 +328,8 @@ async function run(t) {
         const x = await f.evaluate(readCard, true);
         check(x.card.radius === '12px' && x.card.shadow === want.shadow && same(x.card.bg, want.raised),
           `the question card (${name}): corners of 12px, the card's shadow and the raised surface`, { card: x.card, want });
+        check(onBox(x), `the question card (${name}): as wide as the message box and over it, the box ${Math.max(16, (x.vw - 1280) / 2)}px from the page's sides in a page ${x.vw}px wide`,
+          { card: { x: x.card.x, right: x.card.right }, composer: x.composer && { x: x.composer.x, right: x.composer.right }, vw: x.vw });
         check([x.fold, x.close].every((b) => !!b && near(b.w, 24) && near(b.h, 24) && b.radius === '6px' && same(b.color, want.quiet)) && near(x.close.x - x.fold.right, 8),
           `the question card (${name}): its fold and cancel buttons 24px square with corners of 6px in the quiet ink, 8px apart`, { fold: x.fold, close: x.close, want: want.quiet });
         check(!!x.tab && near(x.tab.pad[1], 0) && near(x.tab.pad[3], 0), `the question card (${name}): a header has no padding at its sides`, x.tab);

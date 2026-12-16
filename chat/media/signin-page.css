@@ -21,7 +21,7 @@
   overflow-y: auto;
   background: var(--signin-bg);
   color: var(--vscode-foreground);
-  font-family: var(--vscode-font-family);
+  font-family: inherit;
   font-size: var(--vscode-chat-font-size, 13px);
   line-height: 1.5;
 }

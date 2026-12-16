@@ -21,6 +21,9 @@
   --box-edge: var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
   /* The message box and an open request grow with the panel up to this width; the pages set their own further down. */
   --dock: 960px;
+  /* How far the log and the message box keep from the page's sides, as the Claude Code panel's new look keeps its chat
+     (its transcript's margin and its message box's place). */
+  --page-side: 16px;
   --faint: var(--muted);
   --fade: 24px;
 }
@@ -148,16 +151,25 @@ html, body {
   height: 100%;
 }
 
+/* The page's text is in its font (--at-page-font), which a rule takes again inside code. A Codex page's is the
+   workbench's font and size, as Codex's own page has. */
 body {
   position: relative;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  font-family: var(--vscode-font-family);
+  --at-page-font: var(--vscode-font-family);
+  font-family: var(--at-page-font);
   font-size: var(--vscode-font-size);
   color: var(--vscode-foreground);
   background: var(--page-bg);
+}
+/* A Claude Code or OpenCode page's is VS Code's chat font and size, as the Claude Code panel's: chat.fontFamily and
+   chat.fontSize, which the host writes into the page (src/ui/chat-fonts.js). */
+body:not([data-agent="Codex"]) {
+  --at-page-font: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-size: var(--vscode-chat-font-size, 13px);
 }
 
 button {
@@ -223,7 +235,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
-  padding: 12px 35px var(--float-h, var(--fade)) 20px;
+  padding: 12px 35px var(--float-h, var(--fade)) var(--page-side);
   scroll-padding-bottom: var(--float-h, var(--fade));
   line-height: 1.5;
 }
@@ -249,19 +261,35 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
 #log::-webkit-scrollbar-thumb:hover {
   background: var(--vscode-scrollbarSlider-hoverBackground);
 }
-/* Centred on the log above the message box (chat.js puts the height from the box's top to the page's bottom in --box-h),
-   so a list or popup opening over the box leaves it where it is. */
+/* Over the log above the message box (chat.js puts the height from the box's top to the page's bottom in --box-h), at
+   the height the Claude Code panel's new look puts its own empty page at, which the box's height does not change: 8px
+   under the log's top, after room of 45% of the page's height less 7.5 times the chat's text size, at least 1.5 times
+   it. What sits between the page's header and the log (--above-start, chat.js floatH) and a review offer that came in
+   after the page showed (--late-offer, claude-review-offer.js) come off that room, and it is the first to give way when
+   the log is too short for it and the words under it. */
 #welcome {
   position: absolute;
   inset: 0 0 var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)));
+  padding: 8px 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 12px;
   color: var(--muted);
   pointer-events: none;
   text-align: center;
+}
+#welcome::before {
+  content: "";
+  flex: 0 1000000000000 max(calc(var(--vscode-chat-font-size, 13px) * 1.5),
+    calc(45vh - var(--vscode-chat-font-size, 13px) * 7.5 - var(--above-start, 0px) - var(--late-offer, 0px)));
+  margin-bottom: -12px;
+}
+/* Learn Claude Code under the wordmark starts higher, as the panel's checklist does: 18 times the text size off. */
+#welcome:has(> #learn:not([hidden]))::before {
+  flex-basis: max(calc(var(--vscode-chat-font-size, 13px) * 1.5),
+    calc(45vh - var(--vscode-chat-font-size, 13px) * 18 - var(--above-start, 0px) - var(--late-offer, 0px)));
 }
 /* One line in an editor tab; it wraps only in a log too narrow for it. */
 #welcome p {
@@ -275,13 +303,15 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
    theme, down to .17); the reading ink of the titles of Recent sessions is it .07 lighter, up to .9 (.04 darker,
    down to .24). The quiet ink of the list's heading and times is the primary ink a fifth of the way into the page,
    held to at most .72, then a third of the way into the faint light that lifts a middling dark page; a light theme
-   holds it near .5. A high contrast theme keeps its foreground and its description colour. */
+   holds it near .5. A high contrast theme keeps its foreground and its description colour. The page is the colour
+   shown under the empty page, --page-bg as the empty page has it: a Codex page sets its own on its body, which the
+   root's --at-bg, worked out from the root's, does not follow. */
 #welcome {
   --welcome-ink: oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b);
   --welcome-ink-strong: oklab(from var(--welcome-ink) max(l, min(l + .13, .95)) a b / 1);
   --welcome-ink-read: oklab(from var(--welcome-ink) max(l, min(l + .07, .9)) a b / 1);
-  --welcome-faded: color-mix(in oklab, var(--welcome-ink) 80%, var(--at-bg));
-  --welcome-lift: oklch(from var(--at-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)));
+  --welcome-faded: color-mix(in oklab, var(--welcome-ink) 80%, var(--page-bg));
+  --welcome-lift: oklch(from var(--page-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)));
   --welcome-quiet: rgb(from color-mix(in srgb, oklab(from var(--welcome-faded) min(l, .72) a b / 1) 67%, var(--welcome-lift)) r g b / 1);
 }
 body.vscode-light #welcome {
@@ -1451,7 +1481,7 @@ body.vscode-high-contrast .exit-code {
 /* What keep planning sent, on the plan call's row (chat.js showPlanFeedback): its words, then its comments, in the
    page's own font. */
 .tool-out .plan-reason, .tool-out .plan-feedback {
-  font-family: var(--vscode-font-family);
+  font-family: var(--at-page-font);
 }
 .tool-out .plan-feedback {
   margin-top: 4px;
@@ -1550,7 +1580,7 @@ body.vscode-high-contrast .exit-code {
 .permission:focus {
   outline: none;
 }
-/* Centred on the panel like the message box: the log's right padding is 15px wider than its left. The sticky position
+/* Centred on the panel like the message box: the log's right padding is 35px, wider than its left. The sticky position
    counts the log's bottom padding, which is the bottom bar's height, so with the log scrolled away from its end the
    request still sits just above the bar's fading strip, as it does at the end. */
 .permission:not(.settled), .question:not(.settled) {
@@ -1561,7 +1591,7 @@ body.vscode-high-contrast .exit-code {
   align-self: center;
   width: 100%;
   max-width: var(--dock);
-  margin: auto calc(-15px - var(--sb, 0px)) 0 0;
+  margin: auto calc(var(--page-side) - 35px - var(--sb, 0px)) 0 0;
   padding: 8px;
   border: 1px solid var(--vscode-focusBorder);
   border-radius: 8px;
@@ -3836,7 +3866,7 @@ body[data-agent="Codex"] #outline {
   right: 0;
   bottom: 0;
   z-index: 20;
-  padding: var(--fade) 20px 16px;
+  padding: var(--fade) var(--page-side) 16px;
   background: linear-gradient(transparent, var(--page-bg) var(--fade)) left top / calc(100% - var(--sb, 0px)) 100% no-repeat;
   pointer-events: none;
 }
@@ -4474,14 +4504,61 @@ body.vscode-high-contrast .next-notice-btn:hover:not(:focus-visible) {
   width: calc(24px + 4.5em);
 }
 
+/* The message box as the Claude Code panel's new look draws its own, on every agent's page: the page's raised surface
+   (the page's ground .05 lighter and at least .195 in a dark theme, white 40% into it in a light one, the page's own in
+   high contrast), edged with the strong hairline, with 12px corners and no shadow. While the focus is in it the edge is
+   the colour of the mode (--box-mode): by default the page's own edge, Claude's orange on a Claude Code page (its clay
+   in a light theme) and the theme's accent on the others and in high contrast. On a Claude Code or OpenCode page it is
+   the text colour while edits are accepted, the theme's accent in plan mode, whose edge at rest takes 30% of it too,
+   and the panel's error red, one that leans to orange pulled back to red, while permissions are bypassed. High contrast
+   rings the focused box 2px in that colour, its edge at rest the contrast border. */
 #composer {
+  --box-raised: oklab(from var(--page-bg) max(calc(l + .05), .195) a b);
+  --box-mode: var(--cc-edge, var(--at-accent));
   margin: 0;
-  border: 1px solid var(--vscode-input-border, var(--rule));
-  border-radius: 8px;
-  background: var(--vscode-input-background);
+  border: 1px solid var(--box-at-rest, var(--at-hairline-strong));
+  border-radius: 12px;
+  background: var(--box-raised);
 }
 #composer:focus-within {
-  border-color: var(--vscode-focusBorder);
+  border-color: var(--box-mode);
+}
+body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="acceptEdits"], option[value="build:auto"]):checked) {
+  --box-mode: var(--cc-primary);
+}
+body:not([data-agent="Codex"]) #composer:has(#mode option[value="plan"]:checked) {
+  --box-mode: var(--at-accent);
+  --box-at-rest: color-mix(in srgb, var(--box-mode) 30%, var(--box-raised));
+}
+body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) {
+  --box-mode: oklch(from var(--box-error) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)));
+}
+/* The panel's error mark, from the theme's error colour: held to a lightness between .65 and .68 and a chroma of at least
+   .19 in a dark theme, at most .55 light in a light one; in a high contrast theme between .7 and .78 (the dark one) or
+   at most .47 (the light one). A grey or faint error colour first becomes a red. */
+body.vscode-dark #composer {
+  --box-error: oklch(from oklch(from var(--vscode-errorForeground) l max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1) clamp(.65, l, .68) max(c, .19) h / 1);
+}
+body.vscode-light #composer {
+  --box-raised: color-mix(in srgb, white 40%, var(--page-bg));
+  --box-error: oklab(from oklch(from var(--vscode-errorForeground) max(l, .5 * round(up, .07 - c, 1)) max(c, .17 * round(up, .07 - c, 1)) calc(h + (25 - h) * round(up, .07 - c, 1))) min(l, .55) a b / 1);
+}
+body.vscode-high-contrast #composer {
+  --box-raised: var(--page-bg);
+  --box-error: oklch(from oklch(from var(--vscode-errorForeground) calc(l + .01) max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1) clamp(.7, l, .78) max(c, .14) h / 1);
+}
+body.vscode-high-contrast-light #composer {
+  --box-error: oklab(from oklch(from var(--vscode-errorForeground) max(l, .5 * round(up, .07 - c, 1)) max(c, .17 * round(up, .07 - c, 1)) calc(h + (25 - h) * round(up, .07 - c, 1))) min(l, .47) a b / 1);
+}
+body.vscode-high-contrast #composer:focus-within {
+  outline: 2px solid var(--box-mode);
+  outline-offset: -1px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="acceptEdits"], option[value="build:auto"]):checked) {
+  --box-mode: var(--at-accent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #composer:has(#mode option[value="plan"]:checked) {
+  --box-at-rest: var(--at-hairline-strong);
 }
 #input {
   display: block;
@@ -5082,13 +5159,6 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty {
   background: var(--cc-tint);
   color: color-mix(in srgb, var(--cc-orange) 64%, transparent);
 }
-body[data-agent="Claude Code"]:not(.vscode-high-contrast) #composer:focus-within {
-  border-color: var(--cc-edge);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, .22);
-}
-body.vscode-light[data-agent="Claude Code"] #composer:focus-within {
-  box-shadow: 0 3px 14px rgba(0, 0, 0, .08);
-}
 .stop-mark {
   width: 10px;
   height: 10px;
@@ -5248,6 +5318,21 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   background: var(--at-raised);
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
   box-shadow: var(--at-float-shadow);
+}
+/* Both menus float over the conversation, as the Claude Code panel's new look stands its menus over its message box:
+   out of the bar's flow, their bottom on the top of the box's panel (chat.js floatH keeps how high that is over the
+   dock's foot in --over-box; over the dock until it does), so that an open one leaves the bar, and the fade it paints
+   over the log, as high as before and the conversation beside it in view. Each keeps the gap its margin gives it over
+   the panel. The / and @ lists run from the box's left end towards its right as far as their own widths let them; the
+   model menu goes where openModels in chat.js puts it. */
+#menu, #modelMenu {
+  position: absolute;
+  left: 0;
+  bottom: var(--over-box, 100%);
+  z-index: 20;
+}
+#menu {
+  right: 0;
 }
 .model-filter {
   display: block;
@@ -6783,11 +6868,11 @@ body.vscode-high-contrast .focus-line.tl.goes-on::before {
 #focusBtn[aria-pressed="true"].opened .fold-out {
   display: block;
 }
-/* Lined up with your messages in the log, whose left padding is 20px and right 35px beside the scrollbar. */
+/* Lined up with your messages in the log, whose left padding is the page's side and right 35px beside the scrollbar. */
 #pinned {
   position: absolute;
   top: 8px;
-  left: 20px;
+  left: var(--page-side);
   right: calc(35px + var(--sb, 0px));
   z-index: 4;
   display: flex;
@@ -7126,21 +7211,6 @@ button.fork.msg-actions.open {
   min-width: 0;
 }
 
-/* Rounder than Claude Code's panel. */
-#composer {
-  border-radius: 12px;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, .22);
-  transition: box-shadow .15s ease, border-color .15s ease;
-}
-body.vscode-light #composer {
-  box-shadow: 0 3px 14px rgba(0, 0, 0, .08);
-}
-#composer:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--vscode-focusBorder) 28%, transparent), 0 4px 18px rgba(0, 0, 0, .22);
-}
-body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-within {
-  box-shadow: none;
-}
 .msg.user .user-box {
   padding: 6px 10px 6px 12px;
   border-radius: 10px;
@@ -7292,7 +7362,7 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   gap: 8px;
   box-sizing: border-box;
   height: 35px;
-  padding: 0 max(20px, calc((100% - var(--dock)) / 2));
+  padding: 0 max(var(--page-side), calc((100% - var(--dock)) / 2));
   border-bottom: 1px solid var(--at-hairline);
   background: var(--page-bg);
 }
@@ -7498,7 +7568,7 @@ body #toBottom.has-new::after {
   top: 6px;
   left: 10px;
   right: auto;
-  font-family: var(--vscode-font-family);
+  font-family: var(--at-page-font);
   font-weight: 500;
   line-height: 1.4;
 }
@@ -7717,7 +7787,7 @@ body.read-only #welcome {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 8px max(20px, calc((100% - var(--dock, 1280px)) / 2)) 0;
+  margin: 8px max(var(--page-side), calc((100% - var(--dock)) / 2)) 0;
   padding: 8px 4px 8px 12px;
   color: var(--at-ink-strong, var(--vscode-foreground));
   background: color-mix(in srgb, var(--vscode-errorForeground) 12%, var(--page-bg));
@@ -8053,10 +8123,10 @@ body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting,
    than the log. A Codex page is laid out the same: these widths are the three agents' pages', not Codex's own. */
 body {
   --dock: 1280px;
-  --ask-w: min(var(--dock), calc(100% + 15px + var(--sb, 0px)));
+  --ask-w: min(var(--dock), calc(100% + 35px - var(--page-side) + var(--sb, 0px)));
 }
 body #log {
-  padding-left: max(20px, calc((100% - var(--dock)) / 2));
+  padding-left: max(var(--page-side), calc((100% - var(--dock)) / 2));
 }
 body .permission:not(.settled),
 body .question:not(.settled) {
@@ -8066,7 +8136,7 @@ body .question:not(.settled) {
   margin-right: calc(100% - var(--ask-w));
 }
 body #pinned {
-  left: max(20px, calc((100% - var(--dock)) / 2));
+  left: max(var(--page-side), calc((100% - var(--dock)) / 2));
 }
 /* The working line at the log's end (chat.js keepQueuedLast), after the rows and over the queue, as the Claude Code
    panel's new look has its spinner row: at the column's left edge, a row's height. */
@@ -8175,6 +8245,9 @@ body:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {
   font-family: var(--mono);
   font-size: var(--small);
   color: var(--faint);
+  /* On the words' line height its smaller font would make the first line taller than the others where the two fonts
+     sit differently on the baseline, as Consolas beside Segoe UI does. */
+  line-height: 1;
 }
 /* The date only where the day changes (chat.js markDays), between two straight thin lines; your messages and the
    thinking rows have their times, as Claude Code Plus writes them, the other rows none. */
@@ -8779,8 +8852,8 @@ body .perm-actions button .perm-more:hover {
 body .perm-actions button .perm-place.turns:hover, body .perm-actions button .perm-place[data-open] {
   text-decoration-style: solid;
 }
-/* Claude Code's edit or write request in the new look (chat.js paintFileCard): its folder in grey, what a write does to
-   the file under it and the lines added and removed after that, or at the right of the folder for an edit; then what a
+/* Claude Code's edit or write request in the new look (chat.js paintFileCard): its folder in grey and, at the right of
+   it, what a write does to the file followed by the lines added and removed, or an edit's counts alone; then what a
    review in the diff tab rejected, with Show Claude's version. The line is at 12/13 of the chat's text on lines 1.5
    high, as the panel's new look sets it. The folder takes the room the counts leave it and wraps after a slash
    (claude-request-card.js paintFolder puts a break after each), balanced over its lines, so that an edit's counts stay
@@ -8841,9 +8914,21 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+/* A write's words stay on the folder's line, at its right end, while the folder at its own width, up to 22em, leaves
+   them room; otherwise they go under it, starting at the line's left. Without calc-size() the folder asks for its whole
+   width, as the panel's new look falls back to. */
 .cc-file-line.has-words .cc-file-effect {
-  flex-basis: 100%;
   margin-left: 0;
+}
+@supports (flex-basis: calc-size(max-content, size)) {
+  .cc-file-line.has-words .cc-file-dir {
+    flex-basis: calc-size(max-content, min(size, 22em));
+  }
+}
+@supports not (flex-basis: calc-size(max-content, size)) {
+  .cc-file-line.has-words .cc-file-dir {
+    flex-basis: auto;
+  }
 }
 .cc-file-note {
   margin-top: 2px;
@@ -8882,7 +8967,7 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
   text-overflow: ellipsis;
 }
 .perm-diff.cc-card .diff-row.d-gap {
-  font-family: var(--vscode-font-family);
+  font-family: var(--at-page-font);
   font-style: normal;
 }
 .perm-diff.cc-card .diff-row.d-gap::before {
@@ -8964,8 +9049,9 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
   outline-offset: -1px;
 }
 /* The row of buttons under the message box keeps its buttons on one row however narrow the box, on every agent's page:
-   the model's name goes over them first (below), then is cut short, and only in a box narrower than a side bar ever is
-   do the changes, history and context buttons give way; the send button stays at the end. */
+   the model's name goes over them first (below), then is cut short, and only in a narrow box do the changes button
+   (under 290px) and the history button (under 250px, so that a 289px side bar keeps the Claude Code panel's two lines)
+   give way; the send button stays at the end. */
 body[data-agent] #tools {
   flex-wrap: nowrap;
   container: tools / inline-size;
@@ -9028,27 +9114,34 @@ body[data-agent] #composer {
 /* Where the buttons do not fit on their line even so, as in a side bar, composer-fit.js takes parts of it up to the
    model's line one at a time (#tools data-lowered), as the Claude Code panel's new look fits its footer: the prompt
    cache's minutes are left out while it is warm; the context ring and the cache's watch go after the model's name,
-   before the selection's pill; the pill says "3 lines" for "3 lines selected", whole; and the / button goes up after
-   the model's name as well. The model's name then takes the room its words need before the pill grows, and gives way
-   down to 40px before anything leaves the line. */
+   before the selection's pill; the pill says "3 lines" for "3 lines selected"; and the / button goes up after the
+   model's name as well, with the information, history, Focus view, sound and sub-agent buttons, as the buttons beside
+   the panel's / button go up with it. The lines are then drawn from the bottom, the buttons' line lowest, so that
+   what has no room on the model's line goes on a line over it, as in the panel; the model's name keeps its words
+   before the pill grows, and the pill, 52px with its padding, is cut short down to that before it leaves the line. */
 @container composer (max-width: 400px) {
+  body[data-agent] #tools[data-lowered] {
+    flex-wrap: wrap-reverse;
+  }
+  body[data-agent] #tools[data-lowered]::before {
+    order: 1;
+  }
+  body[data-agent] #tools[data-lowered] .model-pill {
+    order: 2;
+  }
+  body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),
+  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn) {
+    order: 3;
+  }
+  body[data-agent] #tools[data-lowered] .ctx-pill {
+    order: 4;
+    box-sizing: border-box;
+  }
   body[data-agent] #tools[data-lowered~="countdown"] .cl-cache[data-cache-window="warm"] {
     display: none;
   }
-  body[data-agent] #tools:is([data-lowered~="readings"], [data-lowered~="menu"]) .model-pill {
-    order: -4;
-    flex: 999999 1 40px;
-    max-width: max-content;
-  }
-  body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),
-  body[data-agent] #tools[data-lowered~="menu"] #slashBtn {
-    order: -3;
-  }
   body[data-agent] #tools[data-lowered~="word"] #addSelection .sel-word {
     display: none;
-  }
-  body[data-agent] #tools[data-lowered~="word"] .ctx-pill {
-    flex: none;
   }
 }
 @container tools (max-width: 290px) {
@@ -9056,13 +9149,8 @@ body[data-agent] #composer {
     display: none;
   }
 }
-@container tools (max-width: 240px) {
+@container tools (max-width: 250px) {
   body[data-agent] #tools #historyBtn {
-    display: none;
-  }
-}
-@container tools (max-width: 200px) {
-  body[data-agent] #tools #ring {
     display: none;
   }
 }

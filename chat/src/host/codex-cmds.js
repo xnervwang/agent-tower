@@ -14,9 +14,12 @@
  *                                           sidebar with `sidebar`, as New Chat in ChatGPT Sidebar, else in a tab, one
  *                                           that waits for its first message there too. It never brings forward one
  *                                           already open; the session list is where an open one is picked
- *   Open Codex Sidebar                      the editor title bar's Codex button with tabBarButton set to `sidebar`: the
- *                                           sidebar, with the Codex conversation it holds, else a new Codex
- *                                           conversation's page in it, as New Chat in ChatGPT Sidebar
+ *   Open Codex Sidebar                      the sidebar, with the Codex conversation it holds, else a new Codex
+ *                                           conversation's page in it, as New Chat in ChatGPT Sidebar. The editor title
+ *                                           bar's Codex button with tabBarButton set to `sidebar` runs it as Agent
+ *                                           Tower: Open Codex in Side Bar (tabBarSidebar), a name of the kind Claude
+ *                                           Code gives its title bar buttons: Codex's extension has a button named Open
+ *                                           Codex Sidebar on that bar
  *   Ctrl+N                                  in a Codex chat tab whose message box has the focus, a new Codex conversation
  *                                           in the sidebar, the tab staying as it is; elsewhere on a Codex tab, and in
  *                                           the sidebar while it shows a Codex conversation, the key is VS Code's. The
@@ -90,6 +93,7 @@ const COMMANDS = Object.freeze({
   newInSidebar: `${brand.prefix}.newCodexConversationInSidebar`,
   openCodex: `${brand.prefix}.openCodex`,
   openSidebar: `${brand.prefix}.openCodexSidebar`,
+  tabBarSidebar: `${brand.prefix}.tabBarOpenCodexSidebar`,
   addFile: `${brand.prefix}.addFileToConversation`,
   implementTodo: `${brand.prefix}.implementTodo`,
   commandMenu: `${brand.prefix}.openCodexCommandMenu`,
@@ -775,6 +779,7 @@ function createCodexCmds(deps) {
   reg(COMMANDS.openCodex, () => (tabBarButton() === 'sidebar' ? newInSidebar()
     : deps.newConversationId({ engine: 'codex', where: 'tab', waits: true }).then((id) => !!id)));
   reg(COMMANDS.openSidebar, () => codexPage({ keep: true }));
+  reg(COMMANDS.tabBarSidebar, () => codexPage({ keep: true }));
   reg(COMMANDS.addFile, (...args) => addFile(...args));
   reg(COMMANDS.implementTodo, (arg) => implementTodo(arg));
   /* Open Codex Command Menu, as Codex's own: VS Code's command palette. */

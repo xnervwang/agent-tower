@@ -867,7 +867,7 @@ async function main() {
       check(!!paged, 'with a chat page open, the window entry for Agent Tower gets a pageAt less than a minute old', { ownEntry, paged });
     }
     await shot('02-new-conversation', { features: ['new conversation', 'chat editor tab', 'send button dimmed while empty'],
-      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark with "OpenCode" beside it in large serif letters, and a one-line hint under them (or, once the folder has other conversations, "Recent sessions" and up to three rows, each a title and how long ago); at the bottom a rounded message box as wide as the page less a margin of about 20 pixels on each side, its placeholder "Ask OpenCode" and no line between the text and the row of buttons under it; in that row the model's name ${real ? '(the Grok model)' : 'Fake Small'} as plain words with no fill behind them and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
+      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark with "OpenCode" beside it in large serif letters, and a one-line hint under them (or, once the folder has other conversations, "Recent sessions" and up to three rows, each a title and how long ago); at the bottom a rounded message box as wide as the page less a margin of about 16 pixels on each side, its placeholder "Ask OpenCode" and no line between the text and the row of buttons under it; in that row the model's name ${real ? '(the Grok model)' : 'Fake Small'} as plain words with no fill behind them and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
       part: '#workbench\\.parts\\.editor' });
 
     let sessionId = tab ? tab.uri.replace(/^agenttowerchat-session:\//, '') : '';
@@ -2728,10 +2728,13 @@ async function main() {
               const r = [...document.querySelectorAll('#log .msg.reply')].pop();
               const box = r && r.querySelector('.image-missing.image-off');
               const meta = r && r.querySelector(':scope > .meta');
-              const lines = (p) => { const g = document.createRange(); g.selectNodeContents(p); const tops = []; for (const q of g.getClientRects()) { const t = Math.round(q.top); const x = tops.find((y) => Math.abs(y.top - t) < 3); if (x) x.left = Math.min(x.left, q.left); else tops.push({ top: t, left: q.left }); } return tops; };
+              /* A paragraph's lines from its text's boxes: two boxes are on one line when they overlap by more than half
+                 the lower one's height. A run in another font, as 「」 drawn in a CJK font beside Latin words, has a box
+                 whose top lies a few pixels off the words' on the same line, while two lines overlap by a pixel or two. */
+              const lines = (p) => { const g = document.createRange(); g.selectNodeContents(p); const out = []; for (const q of g.getClientRects()) { if (!q.height) continue; const x = out.find((y) => Math.min(y.bottom, q.bottom) - Math.max(y.top, q.top) > Math.min(y.bottom - y.top, q.height) / 2); if (x) { x.left = Math.min(x.left, q.left); x.top = Math.min(x.top, q.top); x.bottom = Math.max(x.bottom, q.bottom); } else out.push({ top: q.top, bottom: q.bottom, left: q.left }); } return out.sort((a, b) => a.top - b.top); };
               const wrapped = [...document.querySelectorAll('#log .msg.reply > .md > p:first-child')].filter((p) => !p.querySelector('img, .image-missing')).map((p) => ({ p, l: lines(p) })).filter((x) => x.l.length > 1);
               return box && meta ? { boxTop: Math.round(at(box).top), metaBottom: Math.round(at(meta).bottom), textLeft: Math.round(at(box.querySelector('.image-note-text')).left), pathLeft: Math.round(at(box.querySelector('.image-note-path')).left),
-                seconds: wrapped.map((x) => Math.round(x.l[1].left - at(x.p.parentElement).left)) } : null;
+                seconds: wrapped.map((x) => Math.round(x.l[1].left - at(x.p.parentElement).left)), wrapped: wrapped.map((x) => x.p.textContent.slice(0, 40)) } : null;
             });
             check(!!placed && placed.boxTop >= placed.metaBottom - 1 && placed.textLeft === placed.pathLeft && placed.seconds.every((d) => Math.abs(d) <= 1),
               "the box in the image's place starts under the reply's time line, its two lines at one left edge, and a wrapped first paragraph's second line starts at the reply's edge", placed);
@@ -3728,6 +3731,7 @@ async function main() {
     if (step('part-broken')) await require('./lib/part-broken').run({ page, call, check, shot, until, sleep, frameWith, real, logs: path.join(p.user, 'logs'), id: ID });
     if (!real && step('opencode-find')) await require('./lib/opencode-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('claude-look-sizes')) await require('./lib/claude-look-sizes').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('narrow-menus')) await require('./lib/narrow-menus').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     if (!real && step('claude-signin-look')) await require('./lib/t5-signin-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (step('walkthrough')) await require('./lib/walkthrough').run({ page, call, check, shot, until, sleep });
     if (!real && step('old-settings')) {
@@ -3854,6 +3858,9 @@ async function main() {
     /* Find in session on a Codex page, the conversation on the stand-in app-server (lib/cx-find.js). */
     if (!real && step('cx-find')) await require('./lib/cx-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('host-held')) await require('./lib/host-held').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front });
+    /* Conversations the conversation host still has after the setting is turned off, opened from the session list
+       (lib/host-held-list.js). */
+    if (!real && step('host-held-list')) await require('./lib/host-held-list').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front });
     /* A file's call rows on a narrow Claude Code page, its name whole and its folder cut at its start (lib/tool-file-row.js). */
     if (!real && step('tool-file-row')) await require('./lib/tool-file-row').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-styleset')) await require('./lib/claude-styleset').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -3861,6 +3868,11 @@ async function main() {
        one not applied, and a reply's code block in the same colours, in a dark and a light theme, on the stand-in claude
        program (lib/claude-row-diff.js). */
     if (!real && step('claude-row-diff')) await require('./lib/claude-row-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Each agent's page in its font at the Claude Code panel's measured width, and VS Code's chat fonts set while it is
+       open (lib/page-font.js); the readings are kept in the run's results. */
+    if (!real && step('page-font')) await require('./lib/page-font').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
+    /* The message box's ground, edge and shadow on each agent's empty page, in three themes (lib/composer-look.js). */
+    if (!real && step('composer-look')) await require('./lib/composer-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The room at the right of a long command on Claude Code's command card, as the Claude Code panel keeps it, in a dark,
        a light and a high contrast theme, on the stand-in claude program (lib/claude-command-room.js). */
     if (!real && step('claude-command-room')) await require('./lib/claude-command-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -3933,6 +3945,32 @@ async function main() {
        onto, its short hyphenated words and steps whole until the box is too wide, as the Claude Code panel wraps it, in a
        dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-command-wrap.js). */
     if (!real && step('claude-command-wrap')) await require('./lib/claude-command-wrap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code conversation that names no channel keeps the one it started on once another channel, with no sign-in
+       and a Claude Code folder of its own, is put first: no sign-in page, and the next message answered by the program
+       it started on; a new conversation then starts on the first channel (lib/claude-channel-pin.js). */
+    if (!real && step('claude-channel-pin')) await require('./lib/claude-channel-pin').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The line under a command on Claude Code's command card that says what it does, as the Claude Code panel keeps it
+       at least 1.5em high, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-command-desc.js). */
+    if (!real && step('claude-command-desc')) await require('./lib/claude-command-desc').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The word Error in a getDiagnostics call's box on a Claude Code page, in the Claude Code panel's error ink worked out
+       from the theme's error colour, in dark, light and high contrast themes, on the stand-in claude program
+       (lib/claude-error-ink.js). */
+    if (!real && step('claude-error-ink')) await require('./lib/claude-error-ink').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Where "Creates the file." sits on a Write's request card for a new file, beside the folder or under it as the Claude
+       Code panel's new look lays out the folder line, at several widths and in a dark, a light and a high contrast theme,
+       on the stand-in claude program (lib/claude-creates-file.js). */
+    if (!real && step('claude-creates-file')) await require('./lib/claude-creates-file').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The row of a Write that made its file drawn as the whole file though its result gives the lines as a hunk, in a dark,
+       a light and a high contrast theme, on the stand-in claude program (lib/claude-create-whole.js). */
+    if (!real && step('claude-create-whole')) await require('./lib/claude-create-whole').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The lines added and removed on Focus view's line for a turn's folded calls in the panel's green and red, in a dark,
+       a light and both high contrast themes, on the stand-in claude program (lib/claude-focus-counts.js). */
+    if (!real && step('claude-focus-counts')) await require('./lib/claude-focus-counts').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* "· Ultracode" on the model button while Ultracode is on, in the theme's purple held to the Claude Code panel's
+       lightness, in a dark, a light and both high contrast themes, on the stand-in claude program
+       (lib/claude-ultracode-pill.js). */
+    if (!real && step('claude-ultracode-pill')) await require('./lib/claude-ultracode-pill').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
