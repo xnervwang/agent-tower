@@ -25,7 +25,26 @@ const { createFakeConversation } = require('./fake-conversation');
 
 const ROOT = path.join(__dirname, '..', '..');
 const turnOver = () => new Promise((r) => setImmediate(r));
-const until = async (done) => { for (let i = 0; i < 300 && !done(); i++) await turnOver(); return done(); };
+/* The panel reads an edited file with fs.promises.readFile before it opens the diff of an edit's row; that read is done
+   off the event loop and can take longer than any number of turns of it on a busy machine. The reads it starts are
+   kept here, and until() lets each one settle before it turns the loop again, so no wait depends on how fast the disk
+   or the machine is. */
+const reads = new Set();
+const readFile = fs.promises.readFile;
+fs.promises.readFile = (...args) => {
+  const read = readFile(...args);
+  reads.add(read);
+  read.then(() => reads.delete(read), () => reads.delete(read));
+  return read;
+};
+test.after(() => { fs.promises.readFile = readFile; });
+const until = async (done) => {
+  for (let i = 0; i < 300 && !done(); i++) {
+    if (reads.size) await Promise.allSettled([...reads]);
+    await turnOver();
+  }
+  return done();
+};
 
 class TabInputText { constructor(uri) { this.uri = uri; } }
 class TabInputTextDiff { constructor(original, modified) { this.original = original; this.modified = modified; } }
