@@ -57,6 +57,9 @@ const VIEWS = Object.freeze([VIEW, VIEW_SECONDARY]);
 const NO_SECONDARY = 'agentTower.chat.noSecondarySidebar';
 /* True while the view holds a conversation, for its Close button. */
 const SHOWS = 'agentTower.chat.sidebarShows';
+/* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
+   in place of Show Conversation History, as Claude Code's sidebar has it. */
+const HISTORY = 'agentTower.chat.sidebarHistory';
 const KEY = 'agentTower.chat.sidebarConversation';
 /* The new conversation made for the empty view (deps.standby), as its start() gave it: { id, key, at, startsAnew?,
    picks? }, `picks` what was picked on its page (noteStandbyPicks()). */
@@ -569,6 +572,16 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     flagged = on;
     Promise.resolve(vscode.commands.executeCommand('setContext', SHOWS, on)).catch(() => { flagged = null; });
   };
+  /* Whether the history list is open on the view's page, as the page says (src/host/history-list.js); the context key
+     is set once it opens, and closed again after. */
+  let historyOpen = false;
+  const markHistory = (open) => {
+    if (open === historyOpen) return;
+    historyOpen = open;
+    Promise.resolve(vscode.commands.executeCommand('setContext', HISTORY, open ? 'open' : 'closed')).catch(() => { historyOpen = null; });
+  };
+  /* A page's word that its history list opened or closed; any page the view loads starts with it closed. */
+  const historyHeard = (m) => { if (m && (m.type === 'historyOpen' || m.type === 'historyClose' || m.type === 'historyReady')) markHistory(m.type === 'historyOpen'); };
   const remember = (id) => {
     shown = id;
     if (memo && typeof memo.update === 'function') Promise.resolve(memo.update(KEY, id || undefined)).catch(() => {});
@@ -655,6 +668,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     };
     blankSub = w.onDidReceiveMessage((m) => {
       if (!m || typeof m.type !== 'string') return;
+      historyHeard(m);
       if (m.type === 'start') {
         const text = typeof m.text === 'string' ? m.text.slice(0, 200000) : '';
         const codex = picked(m);
@@ -734,6 +748,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   function drop() {
     const p = holder;
     holder = null;
+    markHistory(false);
     standing = false;
     standAnew = false;
     offStand();
@@ -780,6 +795,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       viewSubs = [v.onDidChangeVisibility(() => lookChanged.fire()), v.onDidDispose(() => {
         if (view !== v) return;
         view = null;
+        markHistory(false);
         offBlank();
         /* The conversation leaves the view as with a closed tab, and opens again when the view is shown again: the
            empty view's own, as the empty view's. */
@@ -802,6 +818,10 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     /* Shows the view, which builds it when it has not been; then webview() is its page's, for the history list. */
     show: () => showView(),
     webview: () => (view ? view.webview : null),
+    /* Whether the history list is open on the view's page; noteHistory(m) hears a message of the conversation's page
+       the view holds (its chat page's own listener passes them on), as the home page's are heard here. */
+    historyOpen: () => historyOpen === true,
+    noteHistory: (m) => historyHeard(m),
     /* The view's webview once VS Code has built the view, or null after `ms`. */
     whenBuilt(ms = 5000) {
       if (view) return Promise.resolve(view.webview);
@@ -898,4 +918,4 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
 }
 
-module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, KEY, STANDBY_KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };
+module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, HISTORY, KEY, STANDBY_KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };

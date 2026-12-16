@@ -177,10 +177,10 @@ test("the row goes in front of the turn's first hidden row, with Run in backgrou
   assert.equal(line.title, '', 'no hover of its own, as the panel\'s row has none');
   const bg = s.log.children[2];
   assert.equal(bg.hidden, false);
-  const btn = bg.children[0];
+  const btn = bg.children.find((c) => c.className === 'focus-bg-btn');
   assert.equal(btn.textContent, 'Run in background');
   btn.click();
-  assert.deepEqual(s.posted, [{ type: 'runInBackground', toolId: 'tb' }]);
+  assert.deepEqual(s.posted, [{ type: 'runInBackground', toolId: 'tb', from: 'focus' }]);
   assert.equal(btn.disabled, true, 'once, until the call moves');
   btn.click();
   assert.equal(s.posted.length, 1);

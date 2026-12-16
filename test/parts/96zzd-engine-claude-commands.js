@@ -260,7 +260,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const cmds = h.x.pageCommands();
     eq(cmds.map((c) => [c.name, c.aliases || [], !!c.bare, !!c.args]), [
       ['permissions', ['allowed-tools'], false, false], ['plugin', ['plugins', 'marketplace'], false, false], ['rewind', ['checkpoint', 'undo'], false, false],
-      ['tasks', ['bashes'], false, false], ['model', [], true, false], ['effort', [], true, false], ['context', [], true, false],
+      ['tasks', ['bashes'], false, false], ['model', [], true, false], ['effort', [], true, false], ['context', [], true, false], ['terminal', [], false, false],
     ], 'the commands carry the panel\'s aliases; /model, /effort and /context stand in for the program\'s, typed alone');
     eq(cmds.every((c) => c.over === true), true, 'each stands in for the program\'s command of its name');
     eq(cmds.find((c) => c.name === 'tasks').description, "View and manage this session's background work", '/tasks in the panel\'s words');
@@ -271,7 +271,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       'each opens what the panel opens: /effort the model menu at its effort');
     eq(await h.x.run('model', 'claude-fake-2'), true, 'a bare command with words is sent on');
     eq(h.sent, ['/model claude-fake-2'], 'a bare command typed with words goes to the program as typed');
-    eq(hostOf({ program: [] }).x.pageCommands().map((c) => c.name), ['plugin', 'rewind', 'tasks'], 'without the program\'s commands only the ones of the page\'s own stand');
+    eq(hostOf({ program: [] }).x.pageCommands().map((c) => c.name), ['plugin', 'rewind', 'tasks', 'terminal'], 'without the program\'s commands only the ones of the page\'s own stand');
     eq(hostOf({}).x.runs('model'), false, 'and /model is the program\'s');
   }
 

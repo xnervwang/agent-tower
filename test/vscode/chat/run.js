@@ -1053,7 +1053,7 @@ async function main() {
         await chat.hover('#ring');
         const ringBox = await until(() => chat.evaluate(() => { const b = document.getElementById('ctxBox'); return b && !b.hidden ? b.innerText : null; }), 5000);
         await shot('04y3-ring-box', { features: ['context ring box'],
-          expect: 'Above the left end of the message box, its left edge at the ring, a framed box: "10% of context remaining." in grey, a "Compact now" button (the conversation offers /compact), then a bold line ending in "28.8k / 32.0k tokens (90%)"; no rows of categories under it. The box may lie over the message box\'s text.',
+          expect: 'Above the left end of the message box, its left edge at the ring, a framed box: "10% of context remaining." in grey, under it "Click to see usage or compact." in grey, then a bold line ending in "28.8k / 32.0k tokens (90%)"; no button, and no rows of categories under it. The box may lie over the message box\'s text.',
           part: '#workbench\\.parts\\.editor' });
         await chat.press('#ring', 'Escape');
         const ringBoxClosed = await until(() => chat.evaluate(() => document.getElementById('ctxBox').hidden), 5000);

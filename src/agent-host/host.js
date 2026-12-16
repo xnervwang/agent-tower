@@ -402,6 +402,9 @@ function createHost(deps) {
     if (records.get(rec.key) !== rec) return;
     /* A conversation that does something only while a window shows it (Codex's wake-ups) is told whether one does. */
     if (typeof rec.conv.setShown === 'function') { try { rec.conv.setShown(rec.clients.size > 0); } catch (e) { log(`${rec.key}: ${(e && e.message) || e}`); } }
+    /* And which, by their extension hosts' pids in the order they took it up, so that the session list names the window
+       its process is shown in (Claude Code's engine, src/engines/claude/index.js ownProcess). */
+    if (typeof rec.conv.setShownIn === 'function') { try { rec.conv.setShownIn([...rec.clients].map((x) => x.pid)); } catch (e) { log(`${rec.key}: ${(e && e.message) || e}`); } }
     const row = { engine: rec.engine, id: rec.id, state: stateOf(rec), title: String(rec.conv.title || ''), cwd: String(rec.conv.cwd || ''),
       attached: rec.clients.size, lastActiveAt: rec.lastActiveAt };
     /* When its last reply landed, so that a window's list marks a reply that came with no page of it unread at once. */

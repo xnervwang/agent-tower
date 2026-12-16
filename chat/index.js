@@ -73,6 +73,7 @@ const { engineOfModel } = require('../src/engines/index');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
+const { createClaudeTerminal } = require('./src/host/claude-terminal');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice, hadTurn } = require('./src/host/model-choice');
 const { gateTurns, createTrustReload } = require('./src/host/codex-turn-gate');
@@ -692,14 +693,8 @@ function start(context, log, gate, channel, core) {
   takePlusSettings({ vscode, state: context.globalState, log }).catch(() => {});
   /* Claude Code's work plan plugin (src/host/claude-work-plan.js). */
   /* The Supervisor panel's Stop the old process, while the Claude Code engine can stop one of its processes
-     (src/supervisors/process-stop.js). */
-  {
-    const claudeEngine = () => { try { return backend.engine('claude'); } catch (_) { return null; } };
-    subs.push(require('../src/supervisors/process-stop').offer(async (id, p) => {
-      const e = claudeEngine();
-      return !!e && typeof e.stopProcess === 'function' && (await e.stopProcess(id, p)) === true;
-    }, { can: () => { const e = claudeEngine(); return !!e && typeof e.stopProcess === 'function'; } }));
-  }
+     (src/host/claude-process-stop.js). */
+  subs.push(require('./src/host/claude-process-stop').offerClaudeStop({ engine: () => backend.engine('claude') }));
   const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
@@ -968,6 +963,7 @@ function start(context, log, gate, channel, core) {
        cards (src/host/claude-extras.js). */
     const clExtras = conv.engine === 'claude' ? require('./src/host/claude-extras').createClaudeExtras({ vscode, conversation: conv,
       engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log,
+      addMcpServer: (o) => claudeMcpAdd.add(o),
       /* /plan <description> and the words a command hands to the program go out as this tab's message box sends one. */
       send: (text) => deliverHere(entry.id, text), passesWords: true }) : null;
     /* Its Claude in Chrome beside them: /chrome, the dialog's data and changes, and the offer to install the extension
@@ -1009,6 +1005,8 @@ function start(context, log, gate, channel, core) {
         /* `args`: what is typed after /goal is the objective. */
         if (codex) list.push({ name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
+        /* Claude Code's Clear session, in place of the program's /clear, which a chat page does not run. */
+        if (engine === 'claude') list.push({ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true });
         if (cxComposer) {
           list.push(...cxComposer.pageCommands(), { name: 'mcp', description: 'Show MCP server status', icon: 'server' },
             { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
@@ -1037,6 +1035,7 @@ function start(context, log, gate, channel, core) {
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
         if (name === 'mcp') return showMcp(entry.id);
+        if (name === 'clear' && conv.engine === 'claude') return claudeClear.clear(conv, panel);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
         if (clExtras && clExtras.runs(name)) return clExtras.run(name, text);
         /* Codex Settings, at the section the page names (a plugin a message names opens Plugins). */
@@ -1147,6 +1146,8 @@ function start(context, log, gate, channel, core) {
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
        progress from them (media/codex-chrome.js). */
     const historyPage = history.attach(panel.webview, { where: () => (panel.inSidebar === true ? 'sidebar' : 'tab'), self: () => entry.id, always: conv.engine === 'codex' });
+    /* In the sidebar, whether its list is open names the view's history button (Hide Session History). */
+    const sideHistory = panel.inSidebar === true && typeof sidebar.noteHistory === 'function' ? panel.webview.onDidReceiveMessage((m) => { if (sidebar.isSidebar(panel)) sidebar.noteHistory(m); }) : null;
     /* The chat tab in front is the one the editor's commands add to. */
     const noteFront = () => { if (panel.active) { frontId = entry.id; otherChatLast(false); noteAddTarget(); } };
     noteFront();
@@ -1186,7 +1187,7 @@ function start(context, log, gate, channel, core) {
         claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || ''), conv).catch((e) => log(`Claude Code trust: ${e.message}`));
       }
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine })); chats.delete(chat); noteAddTarget(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
+    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine })); chats.delete(chat); noteAddTarget(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
     return chat;
   }
 
@@ -1706,6 +1707,9 @@ function start(context, log, gate, channel, core) {
     deliverHere(f.id, text);
     return true;
   }
+  /* Clear session on a Claude Code page: a new conversation in its place (src/host/claude-clear.js). */
+  const claudeClear = require('./src/host/claude-clear').createClaudeClear({ vscode, snapshot: (id) => manager.snapshot(id), asking: (st) => asking(st),
+    goesOn: () => backend.usesHost, create: (o) => newConversationId(o), log });
 
   /* The name of a conversation's agent, for the words the page and the commands show. */
   function engineLabel(id) {
@@ -1787,6 +1791,10 @@ function start(context, log, gate, channel, core) {
     if (engineSources && typeof engineSources.accountChanged === 'function') engineSources.accountChanged();
   };
   const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => { if (engineId === 'claude') claudeAccountChanged(); } });
+  /* Open Claude Code in Terminal: a new claude in a terminal, as Claude Code's panel opens one (src/host/claude-terminal.js). */
+  const claudeTerminal = createClaudeTerminal({ vscode, engine: () => (backend.engines() || []).find((x) => x && x.id === 'claude') || null, log });
+  /* The MCP servers dialog's Add server: `claude mcp add` (src/host/claude-mcp-add.js). */
+  const claudeMcpAdd = require('./src/host/claude-mcp-add').createMcpAdd({ engines: () => backend.engines(), log });
 
   const connectProvider = () => {
     logins.opened++;
@@ -2650,6 +2658,13 @@ function start(context, log, gate, channel, core) {
       log(webview ? 'history list: the session list gave no rows, so Open Conversation lists the conversations' : 'history list: the sidebar view was not built in time');
       return pickConversation('sidebar');
     }),
+    /* In the sidebar's title bar while its list is open, in place of the history button: the list closes, as Claude
+       Code's Hide Session History closes it. */
+    vscode.commands.registerCommand(`${brand.prefix}.hideHistory`, () => {
+      const webview = sidebar.webview();
+      if (!webview || !sidebar.historyOpen()) return false;
+      return history.show(webview, { at: 'top', toggle: true });
+    }),
     /* The editor title bar's button with agentTower.chat.tabBarButton set to sidebar: the view, with what it holds. As
        the Claude Code panel's Open in Side Bar, it sets agentTower.chat.preferredLocation to sidebar. */
     vscode.commands.registerCommand(`${brand.prefix}.openSidebar`, () => {
@@ -2826,6 +2841,9 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, () => Promise.resolve(view.setFocus(!view.focus())).then(() => view.focus())),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName) => signIn(engineId, channelName)),
+    /* From the Command Palette with no argument; a Claude Code page's /terminal names its folder and channel. */
+    vscode.commands.registerCommand(`${brand.prefix}.openClaudeInTerminal`, (arg) => claudeTerminal.open(arg && typeof arg === 'object' && !Array.isArray(arg)
+      ? { cwd: typeof arg.cwd === 'string' ? arg.cwd : '', channel: typeof arg.channel === 'string' ? arg.channel : '', location: arg.location === 'bottom' ? 'bottom' : '' } : {})),
     /* Cmd+Esc from an editor (`from` 'editor') takes the lines selected there along as an @ reference, as Claude Code's
        panel does; from the welcome page, an empty editor group, a list, a text box or the terminal it only moves the
        focus (package.json keybindings), opening a conversation when no chat tab is open. */

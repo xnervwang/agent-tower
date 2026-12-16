@@ -825,7 +825,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
   const subagentData = createSubagentData({ transcript: ownTranscript });
   /* A running `subagent` event for each subagent in `changed` (whose tokens or transcript a message changed) that has
-     not ended and has none in `out`, and on each in `out` what its events carry and `at`, when they happened. */
+     not ended and has none in `out`, and on each in `out` what its events carry and `at`, when they happened; a running
+     one of a subagent that handed back and waits on its own command says `parked` (background.js parked()). */
   const noteSubagents = (out, changed = [], at = now()) => {
     for (const id of changed) {
       const sub = subagents.get(id);
@@ -833,6 +834,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       out.push({ type: 'subagent', childId: id, title: sub.title, status: 'running', toolId: id });
     }
     decorate(out, subagentData.fields, at);
+    for (const e of out) if (e && e.type === 'subagent' && !e.event && e.status === 'running' && e.parked === undefined && work.parked(e.childId)) e.parked = true;
   };
   /* The last pending list sent, as JSON; null before the first. */
   let pendingKey = null;

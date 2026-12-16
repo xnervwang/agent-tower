@@ -250,33 +250,57 @@ function programAndPlace({ env = process.env, platform = process.platform, exist
 /* programAndPlace()'s file: the path of the engine's own program, or ''. */
 const findProgram = (o) => programAndPlace(o).file;
 
+/* Claude Code's own setting of the process wrapper, the one named where a window does not say which setting it read. */
+const WRAPPER_SETTING = 'claudeCode.claudeProcessWrapper';
+
+/* The window's settings that `ctx` reports (ctx.claudeSettings()), or null. */
+function settingsOf(ctx) {
+  try { return ctx && typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() || null : null; } catch (_) { return null; }
+}
+
 /*
- * Claude Code's process wrapper (claudeCode.claudeProcessWrapper) as the window that gave `ctx` reports it
- * (ctx.claudeSettings().processWrapper): the program Claude Code's VS Code extension starts instead of its own, '' for
- * none. Organizations use it to start the program in a container or with their own sign-in.
+ * Claude Code's process wrapper as the window that gave `ctx` reports it (ctx.claudeSettings().processWrapper): the
+ * program Claude Code's VS Code extension starts instead of its own, '' for none. Organizations use it to start the
+ * program in a container or with their own sign-in.
  */
 function processWrapperOf(ctx) {
-  let s = null;
-  try { s = ctx && typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; } catch (_) { s = null; }
+  const s = settingsOf(ctx);
   return s ? text(s.processWrapper) : '';
+}
+
+/*
+ * The setting the process wrapper of `ctx` comes from (ctx.claudeSettings().processWrapperSetting), such as
+ * agentTower.chat.claude.processWrapper; WRAPPER_SETTING when a wrapper is reported without it, '' with none.
+ */
+function processWrapperSettingOf(ctx) {
+  const s = settingsOf(ctx);
+  if (!s || !text(s.processWrapper)) return '';
+  return text(s.processWrapperSetting) || WRAPPER_SETTING;
 }
 
 /*
  * `channels` started the way Claude Code's VS Code extension starts its program when a process wrapper is set: a
  * channel that names no program starts `wrapper`, with `bundled` as its first argument (findProgram()'s, the program
- * inside the extension when there is one; none for ''), and says so with `wrapper: true`. A channel with a program of its own is left as it is, and so are
- * all of them without a wrapper.
+ * inside the extension when there is one; none for ''), and says so with `wrapper: true`, and with `wrapperSetting`
+ * the setting that names the wrapper when `setting` is given. A channel with a program of its own is left as it is, and
+ * so are all of them without a wrapper.
  */
-function withProcessWrapper(channels, wrapper, bundled = '') {
+function withProcessWrapper(channels, wrapper, bundled = '', setting = '') {
   const w = text(wrapper);
+  const named = text(setting);
   const list = Array.isArray(channels) ? channels : [];
   if (!w) return list;
-  return list.map((c) => (c && !text(c.program) ? { ...c, program: w, args: [...(bundled ? [bundled] : []), ...(Array.isArray(c.args) ? c.args : [])], wrapper: true } : c));
+  return list.map((c) => (c && !text(c.program)
+    ? { ...c, program: w, args: [...(bundled ? [bundled] : []), ...(Array.isArray(c.args) ? c.args : [])], wrapper: true, ...(named ? { wrapperSetting: named } : {}) }
+    : c));
 }
 
+/* The setting a channel started through the process wrapper names it by (withProcessWrapper()). */
+const wrapperSettingOf = (channel) => (channel && text(channel.wrapperSetting)) || WRAPPER_SETTING;
+
 /* What a chat page says when a channel starts the process wrapper and it cannot be started, as Claude Code's panel says
-   it. */
-const wrapperMissing = (wrapper) => 'Claude Code could not be started: its process wrapper cannot be found or run. Set claudeCode.claudeProcessWrapper '
+   it, naming `setting`, the setting the wrapper comes from. */
+const wrapperMissing = (wrapper, setting = '') => `Claude Code could not be started: its process wrapper cannot be found or run. Set ${text(setting) || WRAPPER_SETTING} `
   + `to a program that runs Claude Code, or clear it. It is now set to ${wrapper}.`;
 
 /* What a chat page says when no channel names a program and findProgram() finds none. */
@@ -286,5 +310,5 @@ const NOT_FOUND = 'Claude Code was not found: install Claude Code\'s VS Code ext
 module.exports = {
   STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, EXTENSION_ID, THINKING_BUDGET, argsFor, cleanEnv, atStart,
   sessionNamed, pythonActivated, findProgram, programAndPlace, extensionPrograms, programIn, givenExtension, installedPrograms, npmPrefix,
-  processWrapperOf, withProcessWrapper, wrapperMissing,
+  processWrapperOf, processWrapperSettingOf, withProcessWrapper, wrapperSettingOf, wrapperMissing, WRAPPER_SETTING,
 };

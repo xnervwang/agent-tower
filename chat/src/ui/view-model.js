@@ -517,14 +517,23 @@ function contextDetailOf(ev) {
   const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents, ...(model ? { model } : {}) };
   return d.used || d.window || d.autoCompactAt || categories.length || parts.length || memoryFiles.length || agents.length ? d : null;
 }
-/* What still holds of the agent's account once the context changed under it: the point where it compacts. */
+/* What still holds of the agent's account once the context changed under it: the window it counts in and the point
+   where it compacts. */
 function keptDetail(d) {
-  return d && d.autoCompactAt ? { used: 0, window: 0, autoCompactAt: d.autoCompactAt, categories: [], parts: [], memoryFiles: [], agents: [] } : null;
+  return d && (d.autoCompactAt || d.window) ? { used: 0, window: d.window || 0, autoCompactAt: d.autoCompactAt || 0, categories: [], parts: [], memoryFiles: [], agents: [] } : null;
 }
+
+/* A model's id without the mark of the window it is offered with: Claude Code names the model of a reply
+   "claude-opus-5-5[1m]" where the one picked is "claude-opus-5-5". */
+const unmarked = (id) => String(id || '').replace(/\[[^\]]*\]$/, '');
 
 function contextPct(used, window) {
   return window > 0 && typeof used === 'number' ? Math.round((used / window) * 100) : null;
 }
+
+/* The window a reply's share of the context is of: the one the agent's own account names, where it gives one (Claude
+   Code counts in a window that may be less than the model's, as its ring does), else the turn's. */
+const shareWindow = (s, turn) => (s.contextDetail && s.contextDetail.window > 0 ? s.contextDetail.window : turn.contextWindow);
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
    without usage are left out; they would show as 0s and ctx 0%. A Codex turn that took any time at all says it, 0s
@@ -564,7 +573,7 @@ function callFigures(s) {
   const own = s.engine !== 'claude' || turn.contextUsed != null;
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const facts = {
-    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, turn.contextWindow), costUsd: s.costKnown && own ? s.costUsd : null,
+    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, shareWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
     model: figureModel(turn.replyModel || turn.modelId, s.engine), effort: turn.effort || '', fast: turn.fast === true,
   };
   const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
@@ -585,7 +594,7 @@ function callShares(s) {
   if (!turn || !turn.unwindowed || !(turn.contextWindow > 0)) return s;
   for (const it of s.items) {
     if (!it || it.kind !== 'tool' || it.turn !== turn.id || !it.callFacts) continue;
-    s = replace(s, it.id, { callFigures: figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, turn.contextWindow) }, s.engine), callFacts: null });
+    s = replace(s, it.id, { callFigures: figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, shareWindow(s, turn)) }, s.engine), callFacts: null });
   }
   return { ...s, turn: { ...s.turn, unwindowed: false } };
 }
@@ -1076,8 +1085,8 @@ function endTurn(s, ev, at) {
     /* An engine that measured the turn (Codex's Turn.durationMs) says so; its start and end may be whole seconds. */
     durationMs: Number.isFinite(ev.durationMs) && ev.durationMs >= 0 ? ev.durationMs : Math.max(0, at - turn.startedAt),
     contextUsed: used || 0,
-    contextWindow: turn.contextWindow,
-    contextPct: contextPct(used, turn.contextWindow),
+    contextWindow: shareWindow(s, turn),
+    contextPct: contextPct(used, shareWindow(s, turn)),
     turnCostUsd: turn.costKnown ? turn.costUsd : null,
     costUsd: s.costKnown && own ? s.costUsd : null,
     /* The model the reply came from, as Claude Code Plus names it, where the agent says; else the one the turn started with. */
@@ -2325,8 +2334,13 @@ function reduce(s, ev, now) {
       return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}) };
     }
 
-    case 'context':
-      return { ...s, contextDetail: contextDetailOf(ev) };
+    /* The account counts the context as it is when it answers, as a call's usage does when it comes: the head takes
+       whichever came last. After a compaction, which leaves the count of the call before it, the account's count
+       stands until a call counts again. */
+    case 'context': {
+      const d = contextDetailOf(ev);
+      return { ...s, contextDetail: d, ...(d && d.used > 0 ? { contextUsed: d.used } : {}) };
+    }
 
     case 'subagent':
       return onSubagent(s, ev, at);
@@ -2477,7 +2491,9 @@ function reduce(s, ev, now) {
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
         ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
-      const moved = s.model && s.model.id !== m.id;
+      /* The account stays with the model: the same model with or without its window's mark is one model, as a Claude Code
+         conversation names it with the mark while a turn runs and without it between turns. */
+      const moved = s.model && unmarked(s.model.id) !== unmarked(m.id);
       return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}) };
     }
 

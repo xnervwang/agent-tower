@@ -80,6 +80,14 @@ function remoteWindow(vscode) {
   try { return !!(vscode.env && vscode.env.remoteName); } catch (_) { return true; }
 }
 
+/*
+ * Whether Claude Code's own machine settings (claudeCode.claudeProcessWrapper, claudeCode.environmentVariables) are read
+ * here: while Claude Code's extension is in this window, whose declaration makes them machine settings, or in a window
+ * that is not remote. A remote window keeps a value from the local machine's user settings of any setting not declared
+ * machine-scoped, so there it would be the other machine's.
+ */
+const officialMachineSettings = (vscode) => !!extensionPath(vscode) || !remoteWindow(vscode);
+
 /* The trimmed text setting `name` of `section` holds in the user's or the remote machine's settings, or ''. */
 function userText(vscode, section, name) {
   try {
@@ -93,14 +101,12 @@ function userText(vscode, section, name) {
  * The process wrapper and the setting it comes from, as { value, setting }, both '' for none: agentTower.chat.claude.
  * processWrapper when it is set, else claudeCode.claudeProcessWrapper. Only the user's and the remote machine's values
  * count, as for a machine setting: a workspace's settings do not choose a program to run. Claude Code's setting is read
- * only where its value is sure to be this machine's: while Claude Code's extension is in this window, whose declaration
- * makes it a machine setting, or in a window that is not remote. A remote window keeps a value from the local machine's
- * user settings of any setting not declared machine-scoped, so there it would name a program of the other machine.
+ * only where its value is sure to be this machine's (officialMachineSettings()).
  */
 function processWrapperFrom(vscode) {
   const own = userText(vscode, brand.prefix, 'claude.processWrapper');
   if (own) return { value: own, setting: KEYS.processWrapper };
-  if (!extensionPath(vscode) && remoteWindow(vscode)) return { value: '', setting: '' };
+  if (!officialMachineSettings(vscode)) return { value: '', setting: '' };
   const theirs = userText(vscode, OFFICIAL.section, OFFICIAL.wrapper);
   return theirs ? { value: theirs, setting: `${OFFICIAL.section}.${OFFICIAL.wrapper}` } : { value: '', setting: '' };
 }
@@ -194,5 +200,5 @@ async function noteChoice(memo, id, value) {
   return true;
 }
 
-module.exports = { claudeSettings, onDidChangeSettings, noteChoice, affects, extensionPath, processWrapper, processWrapperFrom, loginPromptOff, launchAffected,
-  loginPromptAffected, KEYS, OFFICIAL, MEMO, INITIAL_MODES, KEPT_MODES };
+module.exports = { claudeSettings, onDidChangeSettings, noteChoice, affects, extensionPath, officialMachineSettings, processWrapper, processWrapperFrom, loginPromptOff,
+  launchAffected, loginPromptAffected, KEYS, OFFICIAL, MEMO, INITIAL_MODES, KEPT_MODES };

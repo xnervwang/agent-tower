@@ -40,7 +40,7 @@ test('Fetched opens the address, a blank line and what the call got', () => {
   assert.equal(fetchedText(it), 'https://example.com/a\n\nAn example page.');
   assert.equal(fetchedText({ input: '{ "url": "https://x', summary: 'https://x.org', result: 'Body' }), 'https://x.org\n\nBody',
     'an input cut short names no address: the summary does');
-  assert.match(PANEL, /case 'openFetched': \{\n\s*const item = this\.state\.items\.find\(\(it\) => it\.id === String\(msg\.itemId \|\| ''\) && it\.kind === 'tool' && it\.fetched === true\);\n\s*if \(item\) openContent\(this\.vscode, \{ title: `\$\{item\.name \|\| 'WebFetch'\} OUT`, text: fetchedText\(item\), wraps: true \}\)/,
+  assert.match(PANEL, /case 'openFetched': \{\n\s*const item = this\.state\.items\.find\(\(it\) => it\.id === String\(msg\.itemId \|\| ''\) && it\.kind === 'tool' && it\.fetched === true\);\n\s*if \(item\) openContent\(this\.vscode, \{ title: `\$\{item\.name \|\| 'WebFetch'\} output`, text: fetchedText\(item\), wraps: true \}\)/,
     'by the row\'s id, only for a fetch that got the page, the text taken from the host\'s own copy, wrapped in a read-only editor');
 });
 
@@ -50,5 +50,5 @@ test('the page names the row "Web fetch" and says Fetched or Not fetched at its 
   assert.match(PAGE, /const opensPage = item\.fetched === true && item\.state === 'done' && !declined;\n\s*entry\.state\.classList\.toggle\('fetched-open', opensPage\);/);
   assert.match(PAGE, /const fetchedOpen = target\.closest\('\.tool-state\.fetched-open'\);\n\s*if \(fetchedOpen\) \{\n\s*const row = fetchedOpen\.closest\('\[data-id\]'\);\n\s*if \(row\) api\.postMessage\(\{ type: 'openFetched', itemId: row\.dataset\.id \}\);\n\s*return;/,
     'a click on it opens the page without opening or closing the row');
-  assert.match(CSS, /\.tool-head \.tool-state\.fetched-open \{\n\s*cursor: pointer;/);
+  assert.match(CSS, /\.tool-head \.tool-state\.fetched-open,\n\.tool-head \.tool-state\[data-opens\] \{\n\s*cursor: pointer;/);
 });

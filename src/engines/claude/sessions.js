@@ -942,9 +942,10 @@ function removeTranscript(file) {
 
 /*
  * The live processes that have a conversation open, by session id: a Map of id to [{ pid, kind, entrypoint, status,
- * cwd, waitingFor? }], in the order of their pids, read from the sessions folder. `kind` is 'interactive', 'bg' or a
- * daemon's, `status` 'busy' while a turn runs in it and 'waiting' while it waits for the user, `waitingFor` then the
- * record's phrase for what it waits for (turnOf). `alive(pid)` says whether a process runs, and `start(pid)` gives its start
+ * cwd, waitingFor?, startedAt?, statusUpdatedAt? }], in the order of their pids, read from the sessions folder. `kind`
+ * is 'interactive', 'bg' or a daemon's, `status` 'busy' while a turn runs in it and 'waiting' while it waits for the
+ * user, `waitingFor` then the record's phrase for what it waits for (turnOf), `statusUpdatedAt` when the record last
+ * changed its status. `alive(pid)` says whether a process runs, and `start(pid)` gives its start
  * time (processes.js startOf), '' where it cannot be read; a live process whose start time is not its record's
  * procStart (processes.js sameStart) is a later one with the same pid, and where the two cannot be compared (Windows,
  * which gives no start time here, or a procStart in a form not read) the pid alone decides. `ownPids` are the processes
@@ -971,7 +972,8 @@ function openProcesses({ env = process.env, alive = isAlive, start = startOf, ow
     found.push({ sessionId: rec.sessionId, pid, kind: String(rec.kind || ''), entrypoint: String(rec.entrypoint || ''), status: String(rec.status || ''),
       cwd: typeof rec.cwd === 'string' ? rec.cwd : '', machine: away,
       ...(rec.status === 'waiting' && typeof rec.waitingFor === 'string' && rec.waitingFor.trim() ? { waitingFor: rec.waitingFor.replace(/\s+/g, ' ').trim().slice(0, 80) } : {}),
-      ...(Number.isFinite(rec.startedAt) && rec.startedAt > 0 ? { startedAt: rec.startedAt } : {}), ...(typeof rec.jobId === 'string' && rec.jobId ? { jobId: rec.jobId } : {}) });
+      ...(Number.isFinite(rec.startedAt) && rec.startedAt > 0 ? { startedAt: rec.startedAt } : {}), ...(typeof rec.jobId === 'string' && rec.jobId ? { jobId: rec.jobId } : {}),
+      ...(Number.isFinite(rec.statusUpdatedAt) && rec.statusUpdatedAt > 0 ? { statusUpdatedAt: rec.statusUpdatedAt } : {}) });
   }
   for (const { sessionId, ...p } of found.sort((a, b) => a.pid - b.pid)) {
     if (!out.has(sessionId)) out.set(sessionId, []);
@@ -1328,15 +1330,16 @@ function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.home
 const HERE = Object.freeze({ kind: 'here', label: 'Agent Tower' });
 /*
  * A session list row's `procs` entry, for the supervisors: process `p` ({ pid, startedAt }, an openProcesses() entry or
- * the engine's own process) at place `e` (placeOf(), or HERE): { pid, startedAt, kind, label, host? }. `startedAt` is
- * when the process started, 0 where that is not known; `host` names the extension host that drives the engine's own
- * process or a process another window of this extension drives, as `hostOf(pid)` gives it, so that the window can be
- * found from it.
+ * the engine's own process) at place `e` (placeOf(), or HERE): { pid, startedAt, kind, label, host?, idle? }.
+ * `startedAt` is when the process started, 0 where that is not known; `host` names the extension host that drives the
+ * engine's own process or a process another window of this extension drives, as `hostOf(pid)` gives it, so that the
+ * window can be found from it; `idle` is there, true, when `idle` says the process is idle (index.js idleProcess).
  */
-function processRow(p, e, { hostOf = () => 0 } = {}) {
+function processRow(p, e, { hostOf = () => 0, idle = false } = {}) {
   const at = Number(p && p.startedAt);
   const row = { pid: p.pid, startedAt: Number.isFinite(at) && at > 0 ? at : 0, kind: String((e && e.kind) || 'other'), label: String((e && e.label) || '') };
   if (row.kind === 'here' || row.kind === 'vscode') { const h = Number(hostOf(p.pid)) || 0; if (h > 0) row.host = h; }
+  if (idle === true) row.idle = true;
   return row;
 }
 /* A row's processes, oldest first by start, those whose start is not known last. */

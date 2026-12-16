@@ -69,8 +69,9 @@
  * waits for the user stays under every choice. The menu lists each subagent the log has, finished ones too, for as long
  * as the log has it. Whether the list is open and what the filter shows live in the page's state.
  * The ring under the message box fills with the share of the context window in use. Hovered or focused, it opens a box
- * with what is left until the agent compacts on its own and what fills the context, and a Compact now button where the
- * agent has a compact command.
+ * with what is left until the agent compacts on its own and what fills the context; clicked, it opens the Context usage
+ * dialog (context-usage.js), with a Compact button where the agent has a compact command. On a Codex page a click
+ * compacts.
  *
  * Code blocks that name a language are coloured by highlight.js with the theme's colours; one without a language stays
  * plain, as guessing goes wrong on logs and output. A reply that is streaming is drawn again at a pace its drawing cost
@@ -935,12 +936,14 @@
   }
   /* Whether Tab takes the prompt suggestion: there is one, and the box is empty. */
   const takesSuggestion = (value, suggestion) => !!suggestion && !String(value || '');
-  /* The page command `text` names bare ("/model"), of those in `page` that stand in for the agent's (`over`); null for
-     anything else, a command with words after it included. */
+  /* The page command `text` names bare ("/model"), of those in `page` that stand in for the agent's (`over`), or one of
+     the page's by another of its names (`aliases`: /continue for Resume session), as Enter takes it with the menu open;
+     null for anything else, a command with words after it included. */
   function bareOver(text, page) {
     const m = /^\/([A-Za-z][\w:-]*)$/.exec(String(text == null ? '' : text).trim());
     if (!m) return null;
-    return (Array.isArray(page) ? page : []).find((c) => c && c.over === true && c.name === m[1]) || null;
+    const list = Array.isArray(page) ? page : [];
+    return list.find((c) => c && c.over === true && c.name === m[1]) || list.find((c) => c && Array.isArray(c.aliases) && c.aliases.includes(m[1])) || null;
   }
   /* What the box over the context ring says of the breakdown it asked for, as the Claude Code panel's Context usage
      says it: while it is read and none is shown yet, and when reading it failed, with why. */
@@ -1911,40 +1914,170 @@
     for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)) out += swap(segment);
     return out;
   }
-  /* A ReportFindings call's findings as the Claude Code panel's Code review card words them: the count, how many of
-     each severity, then each finding numbered, most severe first, with its place and its failure scenario; "Code
-     review found no issues." for none; undefined when a finding is not one the panel reads (a file and a summary that
-     are text, a line that is a number, text or none, a failure scenario that is text or none). */
+  /* The findings of a ReportFindings call's input as the Claude Code panel reads them, or null for an input it does not
+     read: at most 32 findings, each with a file of 1 to 200 characters, a summary and a failure scenario that are text,
+     and, if at all, a line that is a number, a short summary that is text, a category of at most 40 characters and one
+     of the panel's severities, verdicts and outcomes. */
   const REVIEW_SEVERITIES = Object.freeze(['important', 'pre_existing', 'nit']);
-  const REVIEW_LABELS = Object.freeze({ important: '\u{1F534} Important', pre_existing: '\u{1F7E3} Pre-existing', nit: '\u{1F7E1} Nit' });
-  function reviewFindingsText(findings) {
-    if (!Array.isArray(findings)) return undefined;
-    const list = [];
-    for (const f of findings) {
-      if (!f || typeof f !== 'object' || Array.isArray(f) || typeof f.file !== 'string' || typeof f.summary !== 'string') return undefined;
-      if (f.line != null && typeof f.line !== 'number' && typeof f.line !== 'string') return undefined;
-      if (f.failure_scenario != null && typeof f.failure_scenario !== 'string') return undefined;
-      const sev = typeof f.severity === 'string' ? f.severity.trim().toLowerCase().replace(/[-\s]+/g, '_') : '';
-      list.push({ file: f.file, line: f.line, summary: f.summary, failure: f.failure_scenario, severity: REVIEW_SEVERITIES.includes(sev) ? sev : '' });
-    }
-    if (!list.length) return 'Code review found no issues.';
-    const groups = [...REVIEW_SEVERITIES, ''].map((s) => list.filter((f) => f.severity === s));
-    const sorted = groups.flat();
-    const items = sorted.map((f, i) => {
-      const at = f.line ? `${f.file}:${f.line}` : f.file;
-      const lead = `${i + 1}. `;
-      const scenario = f.failure ? `\n\nFailure scenario: ${f.failure}` : '';
-      return visibleChars(`${lead}${f.severity ? `${REVIEW_LABELS[f.severity]} ` : ''}\`${at}\`: ${f.summary}${scenario}`).replace(/\n(?=[^\n])/g, `\n${' '.repeat(lead.length)}`);
-    });
-    const counts = groups.filter((g) => g.length).map((g) => `${g.length} ${g[0].severity ? REVIEW_LABELS[g[0].severity] : 'with no severity'}`);
-    const after = sorted.length === 1 ? '' : sorted.some((f) => f.severity) ? ` (${counts.join(', ')})` : ', most severe first';
-    return `${sorted.length} ${sorted.length === 1 ? 'finding' : 'findings'}${after}:\n\n${items.join('\n\n')}`;
+  const REVIEW_VERDICTS = Object.freeze(['CONFIRMED', 'PLAUSIBLE']);
+  const REVIEW_OUTCOMES = Object.freeze(['fixed', 'skipped', 'no_change_needed']);
+  const FINDINGS_MAX = 32;
+  function readFindings(input) {
+    let v = null;
+    try { v = typeof input === 'string' ? JSON.parse(input) : input; } catch (_) { return null; }
+    if (!v || typeof v !== 'object' || Array.isArray(v) || !Array.isArray(v.findings) || v.findings.length > FINDINGS_MAX) return null;
+    if (v.level !== undefined && typeof v.level !== 'string') return null;
+    const text = (x) => typeof x === 'string';
+    const maybe = (x, ok) => x === undefined || ok(x);
+    const read = (f) => !!f && typeof f === 'object' && !Array.isArray(f) && text(f.file) && f.file.length >= 1 && f.file.length <= 200
+      && text(f.summary) && text(f.failure_scenario) && maybe(f.line, (x) => typeof x === 'number' && !Number.isNaN(x))
+      && maybe(f.short_summary, text) && maybe(f.category, (x) => text(x) && x.length <= 40)
+      && maybe(f.severity, (x) => REVIEW_SEVERITIES.includes(x)) && maybe(f.verdict, (x) => REVIEW_VERDICTS.includes(x))
+      && maybe(f.outcome, (x) => REVIEW_OUTCOMES.includes(x));
+    return v.findings.every(read) ? v.findings : null;
   }
   /* What the program answers a ReportFindings call of `n` findings with. */
   const reviewResult = (n) => `${n || 'No'} ${n === 1 ? 'finding' : 'findings'} reported.`;
-  /* A Claude Code ReportFindings call's row: { head, text }, the head "Code review" and `text` its findings in words
-     (reviewFindingsText) when the call ended with the program's answer for them and none of them says how it was dealt
-     with (a report after fixes), else null; null for another call. */
+  /* The words a finding's severity is shown with on the Claude Code panel's card: an important one has none. */
+  const SEVERITY_WORDS = Object.freeze({ pre_existing: 'Pre-existing', nit: 'Nit', ungraded: 'Ungraded' });
+  /* A category the card names in place of the severity's words, and does not write before the summary. */
+  const categoryKind = (c) => (/secur|^(?:auth|(?:sql-)?injection|xss|[cs]srf)$/i.test(c || '') ? 'Security' : /review.?md/i.test(c || '') ? 'REVIEW.md' : '');
+  /* A category as the card writes it before the summary: its words apart and lower case, the first letter a capital. */
+  function categoryWords(c) {
+    const s = visibleChars(c);
+    const w = s.split(/[_-]/.test(s) ? /[_-]+/ : /(?<=[a-z\d])(?=[A-Z])|(?<=[A-Z]{2})(?=[A-Z][a-z]{2})/).filter(Boolean)
+      .map((t) => (/.[A-Z]/.test(t) ? t : t.toLowerCase())).join(' ') || s;
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }
+  /* The findings shown before the rest fold: at least this many, and every important one not yet dealt with. */
+  const FINDINGS_SHOWN = 3;
+  /* A path the card links when it is in the conversation's folder: relative to it (inFolder makes one under it so), or
+     null for one outside it or a page with no folder. */
+  function findingPath(file, inFolder, hasFolder) {
+    if (!hasFolder) return null;
+    const abs = /^(?:\/|[A-Za-z]:[\\/])/;
+    const rel = abs.test(file) && typeof inFolder === 'function' ? inFolder(file) : file;
+    return abs.test(rel) || /^\.\.(?:[\\/]|$)/.test(rel) ? null : rel;
+  }
+  /* A ReportFindings call's findings as the Claude Code panel's card draws them (findingsInto): { label, findings,
+     output }. `label` is what the row says at its right, "2 findings", or "No findings". Each finding has its number,
+     its place ("name:line"), the path it opens (`path`, '' for none), the folder after the name, its severity
+     ({ word, also, kind } or null: `kind` is what colours its dot, 'important' for a security finding, 'fixed' or
+     'no_change_needed' for one dealt with, else ''), the summary with its category (`said`), the failure scenario and
+     the fix the summary ends with ({ label, text } or null), and whether it is past the ones shown (`folded`) or its
+     failure scenario folds (`scenarioFolds`: all but an important one not yet dealt with). `more` is the words of the
+     button that unfolds them; `output` whether the call's result is not the program's answer for them, and shows
+     under them. */
+  function findingsView(findings, result, inFolder, hasFolder) {
+    const open = (f) => f.outcome === undefined || f.outcome === 'skipped';
+    const urgent = (f) => f.severity === 'important' && open(f);
+    let last = -1;
+    findings.forEach((f, i) => { if (urgent(f)) last = i; });
+    const keep = Math.max(FINDINGS_SHOWN, last + 1);
+    const shown = findings.length - keep > 1 ? keep : findings.length;
+    const rows = findings.map((f, i) => {
+      const file = visibleChars(f.file);
+      const inside = file === f.file ? findingPath(file, inFolder, hasFolder) : null;
+      const { name, dir } = pathParts(inside != null ? inside : file);
+      const line = Number.isSafeInteger(f.line) && f.line > 0 ? f.line : 0;
+      const kind = categoryKind(f.category);
+      const graded = [kind, f.severity === 'important' ? '' : SEVERITY_WORDS[f.severity || 'ungraded']].filter(Boolean).join(' · ');
+      const words = open(f) ? [graded, f.outcome === 'skipped' ? 'Skipped' : '', f.verdict === 'PLAUSIBLE' ? 'Plausible' : ''].filter(Boolean)
+        : [f.outcome === 'fixed' ? 'Fixed' : 'No change needed'];
+      const masked = f.summary.replace(/`([^`\n]+)`/g, (s) => '`'.repeat(s.length));
+      const at = masked.search(/\sFix: /);
+      const category = f.category && !(open(f) && kind) ? `${categoryWords(f.category)}:` : '';
+      return {
+        number: i + 1, place: `${name || file}${line ? `:${line}` : ''}`, path: inside != null && name ? inside : '', line,
+        folder: name && dir ? dir : '',
+        severity: words.length ? { word: words[0], also: words.slice(1).map((w) => w.toLowerCase()), kind: open(f) ? (graded === 'Security' ? 'important' : '') : f.outcome } : null,
+        said: { label: category, text: at < 0 ? f.summary : f.summary.slice(0, at) },
+        scenario: f.failure_scenario.trim() ? { label: 'Failure scenario:', text: f.failure_scenario } : null,
+        scenarioFolds: !urgent(f),
+        fix: at >= 0 ? { label: 'Fix:', text: f.summary.slice(at).replace(/\sFix: /, '') } : null,
+        folded: i >= shown,
+      };
+    });
+    const n = findings.length;
+    return {
+      label: n ? `${n} ${n === 1 ? 'finding' : 'findings'}` : 'No findings',
+      findings: rows,
+      more: shown < n ? `${n - shown} more findings` : 'Show more',
+      output: String(result == null ? '' : result).trim() !== reviewResult(n),
+    };
+  }
+  /* A ReportFindings card's findings (findingsView) into `box`: an item each, its number, its place (a link to the
+     file at its line where it has a path), the folder after it and the severity at the right, then its words, each
+     paragraph's label first; the parts that fold are marked `finding-folded`. When there are any, a line under the
+     list has the button that unfolds them and Open in editor, and `box` is marked `folds`. Returns that button, or
+     null. */
+  function findingsInto(box, view) {
+    const doc = box.ownerDocument;
+    const node = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+    const words = (part, folded) => {
+      const p = node('p', folded ? 'finding-text finding-folded' : 'finding-text');
+      if (part.label) p.append(node('span', 'finding-label', part.label), doc.createTextNode(' '));
+      const b = node('bdi');
+      for (const s of codeSpans(visibleChars(part.text.trim()))) b.append(s.code ? node('code', '', s.text) : doc.createTextNode(s.text));
+      p.append(b);
+      return p;
+    };
+    const list = node('ol', 'findings');
+    list.setAttribute('role', 'list');
+    list.dataset.digits = String(String(view.findings.length).length);
+    let folds = false;
+    for (const f of view.findings) {
+      const item = node('li', f.folded ? 'finding-folded' : '');
+      const head = node('p', 'finding-head');
+      const place = node('span', 'finding-place');
+      if (f.path) {
+        const a = node('a', 'file-link', f.place);
+        a.setAttribute('href', '#');
+        a.dataset.path = f.path;
+        if (f.line) a.dataset.line = String(f.line);
+        place.append(a);
+      } else place.append(doc.createTextNode(f.place));
+      if (f.folder) place.append(doc.createTextNode(' '), node('span', 'finding-folder', f.folder));
+      head.append(node('span', 'finding-number', `${f.number} `), place);
+      if (f.severity) {
+        const s = node('span', 'finding-severity', f.severity.word);
+        s.dataset.kind = f.severity.kind;
+        if (f.severity.also.length) s.append(node('span', 'finding-label', f.severity.also.map((w) => ` \u00b7\u00a0${w}`).join('')));
+        head.append(s);
+      }
+      item.append(head, words(f.said, false));
+      if (f.scenario) item.append(words(f.scenario, f.scenarioFolds));
+      if (f.fix) item.append(words(f.fix, false));
+      folds = folds || f.folded || (!!f.scenario && f.scenarioFolds);
+      list.append(item);
+    }
+    box.textContent = '';
+    box.append(list);
+    box.classList.toggle('folds', folds);
+    if (!folds) return null;
+    const foot = node('div', 'findings-foot');
+    const more = node('button', 'findings-more');
+    more.type = 'button';
+    more.dataset.more = view.more;
+    const open = node('button', 'findings-open', 'Open in editor');
+    open.type = 'button';
+    foot.append(more, open);
+    box.append(foot);
+    return more;
+  }
+  /* A card's findings folded or unfolded: the button says what is folded ("Show more", "2 more findings"), or Show less,
+     with an arrow that points the way it goes. */
+  function foldFindings(box, more, unfolded) {
+    box.classList.toggle('unfolded', !!unfolded);
+    if (!more) return;
+    const doc = box.ownerDocument;
+    const arrow = doc.createElement('i');
+    arrow.className = `codicon codicon-chevron-${unfolded ? 'up' : 'down'}`;
+    arrow.setAttribute('aria-hidden', 'true');
+    more.textContent = '';
+    more.append(doc.createTextNode(unfolded ? 'Show less' : more.dataset.more), arrow);
+    more.setAttribute('aria-expanded', unfolded ? 'true' : 'false');
+  }
   /* The tokens Claude Code estimates a thinking block has used, as its panel writes them: the number below 1000, then
      1.2k; "thinking" alone before the first estimate. */
   function thinkingWords(n) {
@@ -1952,18 +2085,21 @@
     return `thinking · ${n < 1000 ? n : `${(Math.round(n / 100) / 10).toFixed(1).replace(/\.0$/, '')}k`} tokens`;
   }
 
-  function codeReview(item) {
+  /* A Claude Code ReportFindings call's row as the Claude Code panel draws it: { head, view }, the head "Report
+     findings" and `view` its findings (findingsView) once the call is done with an input the panel reads (readFindings),
+     else null; null for another call. `inFolder` and `hasFolder` say which files are the conversation's (findingPath). */
+  function codeReview(item, inFolder, hasFolder) {
     const it = item && typeof item === 'object' ? item : {};
     if (it.name !== 'ReportFindings') return null;
-    const head = { name: 'Code review', summary: '' };
-    if (it.state !== 'done') return { head, text: null };
-    let input = null;
-    try { input = typeof it.input === 'string' ? JSON.parse(it.input) : it.input; } catch (_) { input = null; }
-    const findings = input && typeof input === 'object' && Array.isArray(input.findings) ? input.findings : null;
-    if (!findings || findings.some((f) => f && typeof f === 'object' && f.outcome !== undefined)) return { head, text: null };
-    if (String(it.result == null ? '' : it.result).trim() !== reviewResult(findings.length)) return { head, text: null };
-    const text = reviewFindingsText(findings);
-    return { head, text: text === undefined ? null : text };
+    const head = { name: 'Report findings', summary: '' };
+    const findings = it.state === 'done' ? readFindings(it.input) : null;
+    return { head, view: findings ? findingsView(findings, it.result, inFolder, hasFolder) : null };
+  }
+  /* A web fetch's address as the link its row makes of it, as the Claude Code panel does: an http or https URL as it was
+     given, '' for anything else. */
+  function webAddress(url) {
+    const s = typeof url === 'string' ? url : '';
+    try { const u = new URL(s); return u.protocol === 'http:' || u.protocol === 'https:' ? s : ''; } catch (_) { return ''; }
   }
 
   /* A turn's error as the Claude Code panel's new look draws a failed reply: { head, rest }, `head` the words it colours
@@ -1994,7 +2130,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue, enterAnswers, conversationHref, takeConversationLinks, remarkPicks };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, earlierDue, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress };
 }));
 
 (function () {
@@ -2276,14 +2412,14 @@
     userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at })),
     rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }),
     /* /tasks, /model and /effort, and /context, as the Claude Code panel opens them. */
-    openTasks: () => { if (bgEl.hidden) showNote(NO_TASKS); else bgEl.open = true; },
+    openTasks: () => openAfterPick(openMap),
     openModels: (page) => {
       if (modelSel.hidden || modelSel.disabled) return;
       if (modelMenu.hidden) openModels();
       const step = page === 'effort' && !effortBox.hidden ? effortBox.querySelector('.effort-step.current') || effortBox.querySelector('button') : null;
       if (step) step.focus();
     },
-    openContext: () => { if (head) openCtxBox(true); } }) : null;
+    openContext: () => { if (head) openUsage(null); } }) : null;
   /* A Claude Code page's Claude in Chrome: "+"'s Browse the web, the banner over the message box and the /chrome dialog
      (claude-chrome.js). */
   const CR = AGENT === 'Claude Code' && window.ClaudeChrome ? window.ClaudeChrome.create({ api, el, icon, dock, form, input }) : null;
@@ -5143,10 +5279,36 @@
         entry.endWords = el('span');
         entry.endLine.append(entry.endWords);
         entry.endLine.hidden = true;
-        /* A Claude Code ReportFindings call's findings in words, in place of its input and result (P.codeReview). */
-        entry.reviewBox = el('div', 'md code-review');
+        /* A Claude Code ReportFindings call's findings as the Claude Code panel's card draws them, in place of its input
+           (P.codeReview, P.findingsInto): a click on them or on Open in editor opens the input in an editor, and the
+           button beside that unfolds what folds. A link to a file is left to the page's links. */
+        entry.reviewBox = el('div', 'review-findings');
         entry.reviewBox.hidden = true;
-        entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.inBox, entry.outBox, entry.reviewBox, entry.endLine);
+        entry.reviewBox.addEventListener('click', (e) => {
+          const t = e.target;
+          if (!entry.item || !t.closest || t.closest('.file-link')) return;
+          e.stopPropagation();
+          if (t.closest('.findings-more')) { entry.findingsOpen = !entry.findingsOpen; P.foldFindings(entry.reviewBox, entry.findingsMore, entry.findingsOpen); return; }
+          const sel = window.getSelection && window.getSelection();
+          if (!t.closest('.findings-open') && sel && !sel.isCollapsed && entry.reviewBox.contains(sel.anchorNode)) return;
+          api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'input' });
+        });
+        entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.reviewBox, entry.inBox, entry.outBox, entry.endLine);
+        /* The words at the end of a row that open a part of the call (dataset.opens: "No problems reported" its result,
+           "No findings" its input) do so in an editor, as the Claude Code panel's do, and leave the row as it is. */
+        const opensPart = (e) => {
+          const part = entry.state.dataset.opens;
+          if (!part || !entry.item) return;
+          e.preventDefault();
+          e.stopPropagation();
+          api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part });
+        };
+        entry.state.addEventListener('click', opensPart);
+        entry.state.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') opensPart(e); });
+        /* A row that is a line with nothing under it (`tool-line`) does not open, though its links still work. */
+        entry.head.addEventListener('click', (e) => {
+          if (entry.el.classList.contains('tool-line') && !(e.target.closest && e.target.closest('a[href], .file-link, .fetched-open'))) e.stopPropagation();
+        });
         /* An image the call made shows under its row whether or not the row is open, as a reply's image shows. */
         entry.madeBox = el('div', 'md tool-image');
         entry.madeBox.hidden = true;
@@ -5850,8 +6012,8 @@
         const viewed = O.viewedImage(AGENT, item.name, item.file);
         /* Claude Code's call of the editor's problems is drawn as Claude Code's panel draws it (O.diagnosticsView). */
         const problems = O.diagnosticsView(item);
-        /* A ReportFindings call is the Claude Code panel's Code review card (P.codeReview). */
-        const review = AGENT === 'Claude Code' ? P.codeReview(item) : null;
+        /* A ReportFindings call is the Claude Code panel's Report findings card (P.codeReview). */
+        const review = AGENT === 'Claude Code' ? P.codeReview(item, inFolder, CWDS.length > 0) : null;
         const named = own || (review && review.head) || (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
         entry.name.textContent = asking ? 'Question' : named ? named.name : callName(item);
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
@@ -5862,6 +6024,15 @@
         put(entry.dir, parts ? parts.dir : '');
         entry.dir.hidden = !(parts && parts.dir);
         if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';
+        /* A web fetch's address is a link, in the colour of links, that opens the page outside the editor, as on the
+           Claude Code panel (P.webAddress; the page's links open it). */
+        const href = own && item.name === 'WebFetch' ? P.webAddress(item.summary) : '';
+        const webLink = entry.summary.firstElementChild;
+        if (href && !(webLink && webLink.getAttribute('href') === href)) {
+          const a = el('a', 'web-link', entry.summary.textContent);
+          a.setAttribute('href', href);
+          entry.summary.replaceChildren(a);
+        } else if (!href && webLink && webLink.classList.contains('web-link')) entry.summary.textContent = webLink.textContent;
         /* A shell command that ended with a non-zero exit code says which at the end of its row, in red. */
         const given = O.failedCode(item.display);
         const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
@@ -5882,7 +6053,9 @@
            is not shown. */
         const fed = own && 'planLink' in own && declined && item.outcome === 'kept' ? P.planFeedbackParts(declined.reason || item.result || '') : null;
         const feedback = fed && fed.comments.length ? { said: declined.reason ? fed.said : '', comments: fed.comments } : null;
-        const label = problems && problems.label ? problems.label : item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
+        /* The editor's problems say "No problems reported" when there are none, and nothing when they are listed under the
+           row, as on the Claude Code panel. */
+        const label = problems && problems.label ? (problems.none ? problems.label : '') : item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
         const change = item.change || null;
         const todos = Array.isArray(item.todos) ? item.todos : null;
         /* As in Claude Code, nothing follows a failed call's name; its red dot and its output show the failure. */
@@ -5905,6 +6078,8 @@
         else if (silent) entry.state.textContent = 'No output';
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
         else if (typeof item.fetched === 'boolean' && item.state === 'done') entry.state.textContent = item.fetched ? 'Fetched' : 'Not fetched';
+        /* A card of findings says how many, or No findings. */
+        else if (review && review.view) entry.state.textContent = review.view.label;
         else if (own && own.entered && item.state === 'done') entry.state.textContent = 'Entered';
         /* A call that runs has no word on any agent's page, as the Claude Code panel's new look draws one: its dot says
            it. */
@@ -5913,6 +6088,19 @@
            its lines. */
         else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label : '');
         else changeLabel(entry.state, change);
+        /* "No problems reported", Fetched, and No findings with nothing else to show are the whole of their row, as on the
+           Claude Code panel: a line with nothing to open, those words a link at its end (dataset.opens: the result, the
+           input; Fetched opens the page it got). No findings opens the input also above a result of its own. */
+        const oneLine = item.state === 'done' && !declined && AGENT !== 'Codex' && ((!!problems && problems.none)
+          || (!!own && item.name === 'WebFetch' && item.fetched === true) || (!!review && !!review.view && !review.view.findings.length && !review.view.output));
+        entry.el.classList.toggle('tool-line', oneLine);
+        const opensWords = oneLine && problems ? 'output' : !!review && !!review.view && !review.view.findings.length ? 'input' : '';
+        if (opensWords) { entry.state.dataset.opens = opensWords; entry.state.setAttribute('role', 'link'); entry.state.tabIndex = 0; }
+        else if (entry.state.dataset.opens) { delete entry.state.dataset.opens; entry.state.removeAttribute('role'); entry.state.removeAttribute('tabindex'); }
+        /* The editor's problems and a card of findings are open from the start, with their arrow only while the row is
+           pointed at; the problems' box has no OUT, as the Claude Code panel's new look draws them. */
+        entry.el.classList.toggle('diag-row', !!problems && AGENT !== 'Codex');
+        entry.el.classList.toggle('tool-card', AGENT !== 'Codex' && ((!!problems && problems.rows.length > 0) || (!!review && !!review.view)));
         if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change, !!change && change.rows.some((r) => r.k === '-')); }
         entry.diffBox.hidden = !change;
         if (entry.todos !== todos || entry.todoNote !== (item.explanation || '')) { entry.todos = todos; entry.todoNote = item.explanation || ''; drawTodos(entry.todoBox, todos, entry.todoNote); }
@@ -5928,11 +6116,20 @@
         /* An MCP call on a Codex page shows its result under its row once it has one, as the Claude Code panel's new look
            shows an MCP call's. */
         if (AGENT === 'Codex' && item.mcp && item.state !== 'running' && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
-        /* The findings in words show at once, without the call's input and result. */
-        const reviewed = !!(review && review.text);
-        if (reviewed && entry.reviewText !== review.text) { entry.reviewText = review.text; renderMarkdown(entry.reviewBox, review.text); }
-        entry.reviewBox.hidden = !reviewed;
-        if (reviewed && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
+        /* The findings show at once, without the call's input, with its result under them where that is not the
+           program's answer for them (P.findingsInto). */
+        const reviewed = !!(review && review.view);
+        const findings = reviewed && review.view.findings.length ? review.view : null;
+        if (findings) {
+          const key = JSON.stringify(findings);
+          if (entry.reviewKey !== key) {
+            entry.reviewKey = key;
+            entry.findingsMore = P.findingsInto(entry.reviewBox, findings);
+            P.foldFindings(entry.reviewBox, entry.findingsMore, !!entry.findingsOpen);
+          }
+        }
+        entry.reviewBox.hidden = !findings;
+        if (reviewed && (findings || review.view.output) && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT);
@@ -5950,7 +6147,7 @@
         /* A change that went through shows only its lines, as the Claude Code panel's new look draws an edit, without the
            sentence the call told the model. */
         entry.outBox.hidden = !(output || feedback) || (!!todos && item.state !== 'error') || silent || quiet || (!!change && item.state === 'done')
-          || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label) || (!!own && !!own.entered && item.state === 'done') || reviewed;
+          || (!!problems && problems.none) || (!!own && !!own.entered && item.state === 'done') || (reviewed && !review.view.output);
         entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
         entry.outBox.classList.remove('no-output');
         /* An image Codex made, or one it looked at, which shows small, as on Codex's own page. */
@@ -5988,6 +6185,8 @@
           else if (feedback) showPlanFeedback(entry, feedback);
           else showOutput(entry, result);
         }
+        /* A row that is a line opens nothing, so it says nothing of opening. */
+        if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
           entry.childC.box.hidden = false;
@@ -7103,7 +7302,38 @@
     post: (m) => api.postMessage(m),
     declined: (it) => { const o = P.outcomeOf(AGENT, it); return !!o && o.label === 'Declined'; },
     exitCode: (it) => O.failedCode(it.display) != null || P.exitCode(it.name, it.result) != null,
-  }) : { place() {}, paint() {}, clear() {} };
+    thinking: (turn) => focusThinkingTurn() === turn,
+    goOn: () => focusGoOn(),
+  }) : { place() {}, paint() {}, paintAll() {}, answer() {}, clear() {} };
+  /* The turn whose model thinks now between its calls, for Focus view's "Thinking…": the turn in progress while its last
+     row is a thought, or while Claude Code estimates the tokens of one it does not show; null for none. */
+  function focusThinkingTurn() {
+    if (!head || head.status === 'idle' || head.status === 'waiting') return null;
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      const it = ordered[i].item;
+      if (!it || it.subagent || it.turn == null) continue;
+      return it.kind === 'reasoning' || Number.isInteger(head.thinkingTokens) ? it.turn : null;
+    }
+    return null;
+  }
+  /* The rows of the calls whose command or agent still runs in the background (head.background), which Focus view says
+     were started. */
+  const focusGoOn = () => new Set(((head && head.background) || []).map((b) => b && b.itemId).filter(Boolean));
+  /* Focus view's rows read again once what the turn in progress does changes: who thinks, and what still runs in the
+     background. */
+  let focusLiveKey = '';
+  function paintFocusLive() {
+    if (!view.focus) { focusLiveKey = ''; return; }
+    const key = JSON.stringify([focusThinkingTurn(), [...focusGoOn()].sort()]);
+    if (key === focusLiveKey) return;
+    focusLiveKey = key;
+    focusLineOf.paintAll();
+  }
+  /* The host's answer to Focus view's Run in background (src/ui/chat-panel.js), which its row says beside the button. */
+  window.addEventListener('message', (e) => {
+    const m = e && e.data;
+    if (m && m.type === 'runInBackground' && m.toolId) focusLineOf.answer(m.toolId, m.outcome);
+  });
   /* A row drawn again keeps Focus view's mark, which its drawing may have taken off with its class names; a call or a
      thought, which Focus view always hides, has it from its first drawing on. */
   function markFocusOut(e) {
@@ -8014,6 +8244,7 @@
 
   function applyHead(h) {
     head = h;
+    paintFocusLive();
     if (h.status === 'idle') turnEnded();
     if (thinking.size) paintThinking(hostNow());
     document.title = h.title || 'New conversation';
@@ -8023,7 +8254,10 @@
     placeholder();
     applyExit(h.exited);
 
-    const pct = typeof h.contextPct === 'number' ? Math.max(0, Math.min(100, h.contextPct)) : null;
+    /* A Codex conversation's ring is its share of the window, as Codex Plus fills its meter; another's is its share of
+       the window the agent's own account names where it gives one (context-usage.js ringShare), which its name and the
+       head line of its box say too. */
+    const pct = AGENT !== 'Codex' && CU ? CU.ringShare(h) : typeof h.contextPct === 'number' ? Math.max(0, Math.min(100, h.contextPct)) : null;
     /* RING_CAPS comes off the dash, or the caps would close the gap of a nearly full window. Even a dash of length 0
        draws its caps as a dot, hence the hidden fill while nothing is used. */
     ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
@@ -8038,11 +8272,14 @@
     ring.classList.toggle('empty', pct == null);
     ringPct = pct;
     paintThreshold();
-    /* What the box over the ring says, read out for the ring itself; the box has the rest. */
-    ring.setAttribute('aria-label', pct == null ? 'Context usage' : AGENT === 'Codex'
+    /* What the box over the ring says, read out for the ring itself, as the Claude Code panel names its ring; the box has
+       the rest. */
+    ring.setAttribute('aria-label', AGENT !== 'Codex' && CU ? CU.ringName(pct, usageCompacts()) : pct == null ? 'Context usage' : AGENT === 'Codex'
       ? `Context: ${pct}% of the window in use.${caps.compact === true ? ' Click to compact this conversation now.' : ''}`
       : `${pct}% of the context window used. Context usage`);
     if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
+    if (usage) usage.refresh();
+    askAccount(h);
     paintRing();
 
     if (h.model && modelSel.dataset.current !== h.model.id) {
@@ -8061,6 +8298,7 @@
     headWaits = h.status === 'waiting';
     if (C.inTurnOf(h) !== inTurn || (inTurn && !agentMap)) { inTurn = C.inTurnOf(h); drawMap(); }
     else if (waitsChanged) drawMap();
+    else if (soloOpen) drawMap();
     renderBackground(h.background);
     chimeFor(h);
     renderStatus();
@@ -8129,8 +8367,6 @@
   const MAP_TICK_MS = 1000;
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
-  /* What /tasks says while the map has nothing to show. */
-  const NO_TASKS = 'Nothing is running in the background in this session.';
   const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec',
     claudeWorker: 'claude -p', claudeBg: 'claude --bg' };
   /* The kinds of a Claude Code conversation's background tasks (the map's `taskKind`, a shell when it gives none). */
@@ -8832,9 +9068,21 @@
     const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic);
     return own.length ? Number(own[own.length - 1].item.at) || 0 : 0;
   }
+  /* /workflows and /tasks open the agent map, also while nothing runs in the background, as Claude Code's panel opens
+     it then: with this conversation's card alone (C.soloMap) and no pill under the box, until it closes. */
+  let soloOpen = false;
+  function openMap() {
+    if (bgEl.hidden) { soloOpen = true; drawMap(); }
+    if (!bgEl.hidden) bgEl.open = true;
+  }
   function drawMap() {
     const m = C.pillMap(shownMap(agentMap), inTurn, head);
+    paintMap(m || (soloOpen ? C.soloMap(head) : null), !m);
+  }
+  /* Draws map `m`, `solo` for the one /workflows and /tasks open while nothing runs in the background. */
+  function paintMap(m, solo) {
     bgEl.hidden = !m;
+    bgEl.classList.toggle('solo', solo && !!m);
     /* The details of a subagent or a background task the map no longer lists give way to the list; the output of a task
        is asked for only while its details show. */
     if (mapDetail && !(m && (listOf(m.subagents).some((s) => s.key === mapDetail) || detailTask(m)))) mapDetail = '';
@@ -8917,6 +9165,7 @@
   }
   bgEl.addEventListener('toggle', () => {
     if (!bgEl.open) {
+      if (soloOpen) { soloOpen = false; drawMap(); }
       setMapTicker();
       /* The map opens again on its list. */
       if (mapDetail) { mapDetail = ''; drawMap(); }
@@ -9007,39 +9256,35 @@
 
   /* ---------- the box over the context ring ---------- */
 
-  /* As on the Claude Code panel, the ring shows a box while the pointer is on it or the keyboard's focus reaches it:
-     how much of the context is left until the agent compacts on its own, the model and the count, and, when the agent
-     gives them (head.contextDetail), what fills the window by category and the instruction files it read, then the
-     counts by kind of token and the cost so far. A click on the ring keeps the box open until a click elsewhere, Esc
-     or another click on the ring. Compact now sends /compact, as the slash menu would, and shows only when the agent
-     lists that command. A click on the ring does not compact by itself: compacting cannot be undone, and the ring is a
-     small button between the / button and the model pill, easy to hit on the way to either. On a Codex page it does,
-     as Codex's own meter does, and the box is Codex's (codex-chrome.js). */
+  /* As on the Claude Code panel with Claude Code Plus, the ring shows a box while the pointer is on it or the keyboard's
+     focus reaches it: how much of the context is left until the agent compacts on its own, what a click on the ring
+     does, the model and the count, and, when the agent gives them (head.contextDetail), what fills the window by
+     category and the instruction files it read, or else the counts by kind of token. A click on the ring opens the
+     Context usage dialog (context-usage.js), as the panel's does, with its Compact button where the agent has a compact
+     command. A click on the ring does not compact by itself: compacting cannot be undone, and the ring is a small
+     button between the / button and the model pill, easy to hit on the way to either. On a Codex page it does, as
+     Codex's own meter does, and the box is Codex's (codex-chrome.js). */
   const ctxBox = $('ctxBox');
   /* The swatch colours, one theme chart colour each (chat.css .sw-0 to .sw-5). */
   const SWATCHES = 6;
   let ctxPinned = false;
   let ctxTimer = 0;
-  /* Until when a click elsewhere leaves the box open: /context opens it from the slash menu, whose click comes after. */
-  let ctxKeepUntil = 0;
   /* The host's last word on the breakdown it was asked for ('contextUsage' { state, reason }): loading, failed or null. */
   let ctxAsk = null;
   /* Set while Esc in the box gives the focus back to the ring, which would open the box again. */
   let ctxRefocus = false;
   const agentHas = (name) => commands.some((c) => c && c.name === name);
+  /* Whether the dialog offers to compact: the agent has a compact command, or a request of its own for it. */
+  const usageCompacts = () => agentHas('compact') || caps.compact === true;
+  const CU = window.ChatUsage || null;
   function fillCtxBox() {
     if (CH && CH.fillCtxBox(ctxBox, meterPlan)) return;
-    const m = C.contextBox(head, { compact: agentHas('compact') || caps.compact, kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
-    const out = [el('div', 'ctx-remaining', m.remaining)];
+    const m = C.contextBox(head, { kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
+    const out = [el('div', 'ctx-remaining', CU ? CU.remainingLine(head) : m.remaining)];
+    /* The panel's line under it: Enter for the keyboard's focus, a click for the pointer. */
+    if (usage) out.push(el('div', 'ctx-remaining ctx-click', CU.hintLine(!ring.matches(':hover') && ring.matches(':focus-visible'), usageCompacts())));
     /* An agent's own counts beyond these, as Codex gives: where it compacts, the reasoning share, the totals. */
     for (const line of R.meterLines(head, optionSels.effort.dataset.current || '', meterPlan)) out.push(el('div', 'ctx-meter', line));
-    if (m.compact) {
-      const b = el('button', 'secondary ctx-compact', 'Compact now');
-      b.type = 'button';
-      b.disabled = m.compact.disabled;
-      b.title = m.compact.title;
-      out.push(b);
-    }
     if (m.figures) {
       const top = el('div', 'ctx-head');
       top.append(el('span', 'ctx-model', m.model), el('span', 'ctx-figures', m.figures));
@@ -9047,11 +9292,14 @@
     }
     const asked = P.ctxAskLine(ctxAsk, !!(head && head.contextDetail));
     if (asked) out.push(el('div', 'ctx-status', asked));
+    /* Each category's swatch as the Context usage dialog colours it (context-usage.js swatches), else by its place. */
+    const sws = CU ? CU.swatches(head) : null;
+    const swOf = (label, color) => (sws && sws.has(label) ? sws.get(label) : color >= 0 ? `sw-${color % SWATCHES}` : '');
     if (m.bar.length) {
       const bar = el('div', 'ctx-bar');
       bar.setAttribute('aria-hidden', 'true');
       bar.append(...m.bar.map((x) => {
-        const seg = el('span', `ctx-seg sw-${x.color % SWATCHES}`);
+        const seg = el('span', `ctx-seg ${swOf(x.label, x.color)}`);
         seg.style.width = `${x.width}%`;
         seg.title = x.label;
         return seg;
@@ -9060,16 +9308,16 @@
     }
     const row = (cls, sw, name, tokens, pct, title) => {
       const r = el('div', `ctx-row${cls ? ` ${cls}` : ''}`);
-      r.append(el('span', sw >= 0 ? `ctx-sw sw-${sw % SWATCHES}` : 'ctx-sw'), el('span', 'ctx-name', name), el('span', 'ctx-tokens', tokens), el('span', 'ctx-pct', pct));
+      r.append(el('span', sw ? `ctx-sw ${sw}` : 'ctx-sw'), el('span', 'ctx-name', name), el('span', 'ctx-tokens', tokens), el('span', 'ctx-pct', pct));
       r.title = title || name;
       return r;
     };
-    for (const r of m.rows) out.push(row(r.free ? 'free' : '', r.color, r.label, r.tokens, r.pct));
+    for (const r of m.rows) out.push(row(r.free ? 'free' : '', r.free ? '' : swOf(r.label, r.color), r.label, r.tokens, r.pct));
     for (const p of m.parts || []) {
       const sec = el('div', 'ctx-section');
       sec.append(el('span', 'ctx-section-name', p.label));
       if (p.since) sec.append(el('span', 'ctx-hint', p.since));
-      out.push(sec, row('', -1, p.line || p.label, p.tokens, p.pct));
+      out.push(sec, row('', '', p.line || p.label, p.tokens, p.pct));
     }
     if (m.memory.length) {
       const sec = el('div', 'ctx-section');
@@ -9079,7 +9327,7 @@
       /* A file in the conversation's folder is named from there, as in the tool rows. */
       for (const f of m.memory) {
         const near = inFolder(f.full);
-        out.push(row('file', -1, near !== f.full ? near : f.path, f.tokens, '', f.full));
+        out.push(row('file', '', near !== f.full ? near : f.path, f.tokens, '', f.full));
       }
     }
     if (m.agents.length) {
@@ -9087,14 +9335,14 @@
       sec.append(el('span', 'ctx-section-name', 'Custom agents'));
       if (agentHas('agents')) sec.append(el('span', 'ctx-hint', '/agents'));
       out.push(sec);
-      for (const a of m.agents) out.push(row('file', -1, a.name, a.tokens, ''));
+      for (const a of m.agents) out.push(row('file', '', a.name, a.tokens, ''));
     }
-    if (m.kinds.length) {
+    /* The last call's counts by kind of token, for an agent that gives no account (as the dialog has them). */
+    if (m.kinds.length && !(usage && caps.contextUsage)) {
       const kinds = el('div', 'ctx-kinds');
       kinds.append(...m.kinds.map((t) => el('div', 'ctx-kind', t)));
       out.push(kinds);
     }
-    if (m.cost) out.push(el('div', 'ctx-cost', m.cost));
     ctxBox.replaceChildren(...out);
   }
   /* 4px above the ring, from the ring's left edge, inside the dock; above the model pill while the ring is not drawn
@@ -9164,14 +9412,14 @@
   ctxBox.addEventListener('mouseenter', () => clearTimeout(ctxTimer));
   ctxBox.addEventListener('mouseleave', leaveCtxBox);
   ctxBox.addEventListener('focusout', leaveCtxBox);
-  /* A click keeps the box open, or closes one it kept open. From the keyboard it also takes the focus to Compact now. */
+  /* A click opens the Context usage dialog; from the keyboard the focus comes back to the ring once it closes. Where the
+     dialog is not there, it keeps the box open, or closes one it kept open. */
   ring.addEventListener('click', (e) => {
     if (CH && CH.ringClick(e)) return;
     e.stopPropagation();
+    if (usage) { openUsage(e.detail === 0 || ring.matches(':focus-visible') ? ring : null); return; }
     if (!ctxBox.hidden && ctxPinned) { closeCtxBox(); return; }
     openCtxBox(true);
-    const b = ctxBox.querySelector('.ctx-compact');
-    if (b && !b.disabled && e.detail === 0) b.focus();
   });
   ring.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !ctxBox.hidden) { e.preventDefault(); e.stopPropagation(); closeCtxBox(); }
@@ -9184,16 +9432,61 @@
     ctxRefocus = true;
     try { ring.focus(); } finally { ctxRefocus = false; }
   });
-  ctxBox.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const b = e.target.closest('.ctx-compact');
-    if (!b || b.disabled) return;
-    closeCtxBox();
+  ctxBox.addEventListener('click', (e) => e.stopPropagation());
+
+  /* ---------- the Context usage dialog ---------- */
+
+  /* The dialog's Compact button by what the conversation is doing (context-usage.js compactButton), and the latest
+     completed compaction, after which the dialog reads the breakdown again. */
+  const slashCompact = (t) => /^\/compact(\s|$)/.test(String(t || '').trim());
+  function usageState() {
+    const status = head ? head.status : 'idle';
+    const said = lastEntry((e) => e.item && (e.item.kind === 'compaction' || e.item.kind === 'user'));
+    const user = lastEntry((e) => e.item && e.item.kind === 'user');
+    const done = lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'completed');
+    return {
+      can: usageCompacts(),
+      any: !!(head && head.contextUsed > 0) || !!user,
+      compacting: !!lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running') || (status !== 'idle' && !!user && slashCompact(user.item.text)),
+      queued: !!(head && Array.isArray(head.queued) && head.queued.some((q) => q && slashCompact(q.text))),
+      waiting: status === 'waiting',
+      done: !!said && said.item.kind === 'compaction' && said.item.status === 'completed',
+      own: caps.compact === true,
+      busy: status !== 'idle',
+      last: done ? done.item.id : '',
+    };
+  }
+  /* Compact, as the dialog's button does it. */
+  function compactFromUsage() {
     /* Codex compacts on its own request; the others take /compact as the slash menu sends it. */
     if (caps.compact) api.postMessage({ type: 'compact' });
     else api.postMessage({ type: 'send', text: '/compact' });
     stick = true;
-  });
+  }
+  const usage = AGENT !== 'Codex' && CU ? CU.create({
+    el, icon, head: () => head, ask: () => ctxAsk, breakdown: () => caps.contextUsage === true,
+    request: () => api.postMessage({ type: 'contextUsage' }), state: usageState, near: (p) => inFolder(p),
+    memoryHint: () => (agentHas('memory') ? '/memory' : ''), compact: compactFromUsage, focusInput: () => input.focus(),
+  }) : null;
+  /* Opens the dialog, or where it is not there the box over the ring, kept open. */
+  function openUsage(opener) {
+    if (!usage) { openCtxBox(true); return; }
+    closeCtxBox();
+    usage.open(opener || null);
+  }
+  /* The window Claude Code counts in, which may be less than the model's, sets the ring's share, and where it compacts
+     the box's first line. As the panel reads them during the first turn it sees, the page asks for the account while a
+     turn runs: once for each model the head names, as the model with and without its window's mark ("[1m]") may count
+     in different windows, and again after each compaction, which leaves the count of the call before it. */
+  let accountAskedFor = null;
+  function askAccount(h) {
+    if (!usage || !caps.contextUsage || !h || h.status === 'idle') return;
+    const done = lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'completed');
+    const key = `${h.model ? h.model.id : ''}|${done ? done.item.id : ''}`;
+    if (accountAskedFor === key) return;
+    accountAskedFor = key;
+    api.postMessage({ type: 'contextUsage' });
+  }
 
   /* ---------- the info box ---------- */
 
@@ -9235,7 +9528,7 @@
   });
   document.addEventListener('click', (e) => {
     if (!infoBox.hidden) closeInfo();
-    if (!ctxBox.hidden && performance.now() > ctxKeepUntil && !ctxBox.contains(e.target) && !ring.contains(e.target)) closeCtxBox();
+    if (!ctxBox.hidden && !ctxBox.contains(e.target) && !ring.contains(e.target)) closeCtxBox();
     /* By the event's path, which still holds the map when the click redrew it (a subagent's card that opened its
        details, the back button) and so took the clicked element out of the page. */
     if (bgEl.open && !bgEl.contains(e.target) && !e.composedPath().includes(bgEl)) bgEl.open = false;
@@ -10713,15 +11006,21 @@
   const SD = AGENT === 'Claude Code' && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({ el, icon, post: (m) => api.postMessage(m),
     commands: (typed) => slashSection(typed), pick: (it) => setTimeout(() => pickSlash(it), 0), after: () => input.focus(),
     before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); } }) : null;
-  /* Whether the menu's row was picked with the mouse, which picks it on mousedown: the click that follows lands beside
-     the menu, so a box that closes on a click elsewhere opens after it (openAfterPick), and at once for the keyboard. */
-  let pickByMouse = false;
-  function openAfterPick(open) {
-    if (!pickByMouse) { open(); return; }
+  /* The menu's row is picked with the mouse on mousedown: the click that follows lands beside the menu, so a box that
+     closes on a click elsewhere opens once that click has gone through the page (openAfterPick), at the latest a
+     second on, and at once for the keyboard. A box the host opens for the pick (/tasks) waits for it as well, however
+     soon the host answers. `clickToCome` holds the boxes waiting, from the pick until then. */
+  let clickToCome = null;
+  function awaitClick() {
+    const waiting = [];
     let done = false;
-    const go = () => { if (!done) { done = true; open(); } };
+    const go = () => { if (done) return; done = true; if (clickToCome === waiting) clickToCome = null; for (const open of waiting) open(); };
+    clickToCome = waiting;
     document.addEventListener('click', () => setTimeout(go, 0), { capture: true, once: true });
     setTimeout(go, 1000);
+  }
+  function openAfterPick(open) {
+    if (clickToCome) clickToCome.push(open); else open();
   }
   function pageCommands() {
     const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon,
@@ -10737,7 +11036,7 @@
     button('model', 'Choose the model', 'sparkle', modelSel, cc);
     if (cc && asksAside()) own({ name: 'btw', description: 'Ask a side question without interrupting Claude', icon: 'comment-discussion', over: true, run: () => SQ.open() });
     if (cc && !modelSel.hidden && !modelSel.disabled && effortNow()) own({ name: 'effort', description: 'Choose the effort', icon: 'dashboard', section: 'Model', over: true, run: () => { if (modelMenu.hidden) openModels(); } });
-    if (cc) own({ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: () => { ctxKeepUntil = performance.now() + 500; openCtxBox(true); } });
+    if (cc) own({ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: () => openUsage(null) });
     /* Claude Code's command menu has the model's switches in its Model section, as its panel's has them: Thinking and
        Switch models when a message is flagged, each with its switch, when the conversation offers them. */
     if (AGENT === 'Claude Code') {
@@ -10756,14 +11055,14 @@
       list.push({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true, over: true,
         run: () => { if (SD) { SD.open(); return; } input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
       list.push({ name: 'workflows', description: 'View running workflows', icon: 'run-all', filterOnly: true, over: true,
-        run: () => openAfterPick(() => { if (bgEl.hidden) showNote(NO_TASKS); else bgEl.open = true; }) });
+        run: () => openAfterPick(openMap) });
       if (SD) list.push({ name: 'browse-slash-commands', description: 'Browse slash commands', icon: 'list-flat', run: () => SD.open() });
-      /* Its Bookmarks, the list of your messages and bookmarks the header's Bookmarks opens; its MCP servers, the
-         Status dialog, which lists the MCP servers with their switches, while the host offers it. */
+      /* Its Bookmarks, the list of your messages and bookmarks the header's Bookmarks opens; its MCP servers, the MCP
+         servers dialog (claude-extras.js), while the host offers the Status dialog it is a page of. */
       own({ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark', over: true,
         run: () => openAfterPick(() => { if (!outlineOpen) toggleOutline(); }) });
       if (hostCommands.some((c) => c.name === 'status')) {
-        own({ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: () => api.postMessage({ type: 'pageCommand', name: 'status' }) });
+        own({ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: () => { if (CL) CL.openMcp(); } });
       }
       /* Its Resume session is /resume and /continue too, which open it when typed in full. */
       const resume = list.find((c) => c.name === 'history');
@@ -11148,8 +11447,8 @@
     const row = e.target.closest('.menu-item');
     if (!row) return;
     e.preventDefault();
-    pickByMouse = true;
-    try { accept(Number(row.dataset.index)); } finally { pickByMouse = false; }
+    awaitClick();
+    accept(Number(row.dataset.index));
   });
   slashBtn.addEventListener('mousedown', (e) => e.preventDefault());
   slashBtn.addEventListener('click', () => {
@@ -12301,6 +12600,8 @@
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
       if (!ctxBox.hidden) fillCtxBox();
+      /* Whether the dialog offers to compact follows the agent's commands, and the ring's name says it. */
+      if (usage) { usage.refresh(); ring.setAttribute('aria-label', CU.ringName(ringPct, usageCompacts())); }
       historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       showReplyForks();
       placeholder();
@@ -12345,6 +12646,7 @@
     } else if (m.type === 'contextUsage') {
       ctxAsk = m.state === 'loading' || m.state === 'failed' ? { state: m.state, reason: typeof m.reason === 'string' ? m.reason.slice(0, 300) : '' } : null;
       if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
+      if (usage) usage.refresh();
     } else if (m.type === 'image') {
       const src = imageWaiting.get(m.id);
       if (!src) return;

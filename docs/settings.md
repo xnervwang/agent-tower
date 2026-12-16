@@ -152,6 +152,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Add File to Codex Chat** | yes, with an editor open and a Codex chat page used last | A file tab's right-click menu, while the chat page used last is a Codex conversation's | [Chat pages](chat.md#commands) |
 | **Implement with Codex** | no | The link above a TODO comment in a file | [Chat pages](chat.md#commands) |
 | **Show Conversation History** | yes | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Hide Session History** | yes, while the view's list is open | The history button in the title bar of the Agent Tower Chat view, while the list is open | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Open in New Window** | yes | | [Chat pages](chat.md#commands) |
 | **Open in Primary Editor** | yes | | [Chat pages](chat.md#commands) |
@@ -196,6 +197,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Log Out of Codex** | yes | **Log out** in Codex's part of Account & usage, while Codex is signed in with a ChatGPT account or an API key | [Chat pages](chat.md#commands) |
 | **Log Out of Claude Code** | yes | **Log out** in Claude Code's part of Account & usage, with a claude.ai account or a Console account | [Chat pages](chat.md#commands) |
 | **Claude Code Account and Usage** | yes | **View details** in Claude Code's part of Account & usage; `/usage` in a Claude Code conversation | [Chat pages](chat.md#commands) |
+| **Open Claude Code in Terminal** | yes | **Open Claude in Terminal** in a Claude Code conversation's command menu, and `/terminal` there | [Chat pages](chat.md#commands) |
 | **Cycle Codex Speed** | yes | The **Speed** rows of a Codex conversation's model list; `/fast` and the other speeds in a Codex conversation | [Chat pages](chat.md#commands) |
 | **Open Codex Command Menu** | yes, while a Codex program is found | VS Code's **Show All Commands** (Ctrl+Shift+P, Cmd+Shift+P on macOS), which it opens, as Codex's command of that name does | [Chat pages](chat.md#commands) |
 | **Focus the Message Box** | yes | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in an editor (with its selected lines as an @-reference), the welcome page, an empty editor group, a list, a text box or the terminal | [Chat pages](chat.md#commands) |

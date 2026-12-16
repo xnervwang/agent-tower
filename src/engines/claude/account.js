@@ -48,6 +48,7 @@ const path = require('path');
 const { pick } = require('../channels');
 const sessions = require('./sessions');
 const { managedSources, signInTier } = require('./managed');
+const { wrapperSettingOf } = require('./launch');
 
 const LABELS = Object.freeze({
   bedrock: 'Amazon Bedrock', vertex: 'Google Vertex AI', foundry: 'Microsoft Foundry', apiKey: 'API key', authToken: 'Auth token',
@@ -211,9 +212,10 @@ const wrapperOf = (channel) => {
   const p = channel && typeof channel.program === 'string' ? channel.program.trim() : '';
   return p && (channel.wrapper === true || !/^claude(\.exe|\.cmd)?$/i.test(path.basename(p))) ? p : '';
 };
-/* How the Sign-in hover names what starts the program of `channel` through `wrapper`. */
+/* How the Sign-in hover names what starts the program of `channel` through `wrapper`, with the setting that names
+   Claude Code's process wrapper. */
 const startedThrough = (channel, wrapper) => (channel && channel.wrapper === true
-  ? `Claude Code starts through its process wrapper ${wrapper} (claudeCode.claudeProcessWrapper)`
+  ? `Claude Code starts through its process wrapper ${wrapper} (${wrapperSettingOf(channel)})`
   : `The ${(channel && channel.name) || 'default'} channel starts Claude Code through ${wrapper}`);
 
 /*
