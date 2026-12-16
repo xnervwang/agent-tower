@@ -1800,9 +1800,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'attachPicked', images, ...(documents.length ? { documents } : {}), ...(refused.empty.length || refused.unsupported.length ? { refused } : {}) });
   }
 
-  /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string }. */
-  /* In a Claude Code conversation a reference whose path Claude Code would read as another mention is left out, and the
-     page says which (mentionRules.misreadByClaude), as Claude Code's panel does. */
+  /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string, dropped?: true }. */
+  /* In a Claude Code conversation a reference whose path Claude Code would read as another mention is left out, and a
+     VS Code warning says which (mentionRules.misreadByClaude), as Claude Code's panel does: one for each path a drop on
+     the page (`dropped`) left out, else one for them all. */
   compose(payload) {
     if (this.disposed || !payload) return;
     /* Lines of a file are @<path>#<from>-<to> on a Claude Code or OpenCode page, as the Claude Code panel writes them; a
@@ -1821,8 +1822,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       const refused = refs.filter((r) => mentionRules.misreadByClaude(r.rel)).map((r) => r.rel);
       if (refused.length) {
         refs = refs.filter((r) => !mentionRules.misreadByClaude(r.rel));
-        const note = { type: 'note', text: mentionRules.misreadNote(refused) };
-        if (this.ready) this.post(note); else this.waiting.push(note);
+        const notes = payload.dropped === true ? refused.map((p) => mentionRules.misreadNote([p])) : [mentionRules.misreadNote(refused)];
+        for (const text of notes) Promise.resolve(noticeTime.warning(this.vscode, text)).catch(() => {});
         if (!refs.length && !draft) return;
       }
     }
@@ -2771,7 +2772,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         const paths = [...new Set((Array.isArray(msg.paths) ? msg.paths : []).map(fileRef).filter((p) => p && path.isAbsolute(p)))].slice(0, MAX_FILES);
         if (!paths.length || !this.addFiles) break;
         Promise.resolve().then(() => this.addFiles(paths)).then((r) => {
-          if (r && Array.isArray(r.refs) && r.refs.length) this.compose({ refs: r.refs });
+          if (r && Array.isArray(r.refs) && r.refs.length) this.compose({ refs: r.refs, dropped: true });
           if (r && typeof r.note === 'string' && r.note) this.post({ type: 'note', text: r.note });
         }).catch((err) => this.showError(err));
         break;
