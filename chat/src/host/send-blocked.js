@@ -12,8 +12,9 @@
  *
  *   blockOf(conversation)   { title, message } when the conversation's sendBlocked() gives a reason, else null
  *   refusedOf(r)            the same for the turnEnd a send() resolved with, when the engine refused it for want of a
- *                           folder, or because an OpenCode program outside this window writes the conversation
- *                           (`outside`, src/opencode/index.js send()), else null
+ *                           folder, because an OpenCode program outside this window writes the conversation
+ *                           (`outside`, src/opencode/index.js send()), or while Codex's Windows sandbox is not set up
+ *                           (`windowsSandbox`, src/engines/codex/windows-sandbox.js), else null
  */
 const TITLE = 'Unable to send message';
 
@@ -25,7 +26,7 @@ function blockOf(conversation) {
 
 function refusedOf(r) {
   const e = r && r.type === 'turnEnd' && r.error;
-  return e && (e.noFolder === true || e.outside === true) && e.message ? { title: TITLE, message: String(e.message) } : null;
+  return e && (e.noFolder === true || e.outside === true || e.windowsSandbox === true) && e.message ? { title: TITLE, message: String(e.message) } : null;
 }
 
 module.exports = { blockOf, refusedOf, TITLE };

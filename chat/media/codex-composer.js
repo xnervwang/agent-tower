@@ -7,7 +7,8 @@
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog and the box it turns into once sent, the
  * Chat memories box of /memories, Persistent mode's list of models, the banners of a retiring model and of the
- * account's usage, and the card of a connector or plugin Codex suggests; and around
+ * account's usage, the banner of Codex's Windows sandbox setup (and the message it keeps back meanwhile), and the card
+ * of a connector or plugin Codex suggests; and around
  * approvals, the suggestion of Approve
  * for me with its two buttons, the row of a reply Codex holds back for a safety check, the banner over the message box
  * of a turn Codex stopped for a cybersecurity or biology request or as a precaution, and of Codex's report that the
@@ -657,6 +658,48 @@
   /* What /approve's list says above the denied actions, in Codex's words. */
   const APPROVE_WORDS = 'Select an auto-review denial to approve one retry. The retry will still go through auto-review.';
 
+  /* The banner of Codex's Windows sandbox setup, in the words of Codex's page (its codex.windowsSandboxBanner ones). */
+  const WIN_SANDBOX_WORDS = Object.freeze({
+    title: 'Finish Windows setup to continue', detail: 'Finish setup before creating files, editing code, or taking actions', setup: 'Continue',
+    pending: 'Finishing Windows setup', pendingDetail: 'ChatGPT is creating a sandbox needed to run on your computer. This can take a few minutes',
+    failed: 'Windows setup didn’t finish', retry: 'Retry setup', backup: 'Continue without administrator access',
+    success: 'Windows setup is complete', successDetail: 'ChatGPT can now create files, edit code, and take actions', dismiss: 'Dismiss Windows setup status',
+    checkFailed: 'Couldn’t check Windows setup', checkFailedDetail: 'Try again to continue Windows setup', tryAgain: 'Try again',
+    updateUnavailable: 'Sandbox update unavailable', updateUnavailableDetail: 'You can keep chatting, but ChatGPT can’t create files, edit code, or take actions',
+  });
+  /* Why a setup did not finish, by the first part of its error code, as Codex's page says it. */
+  const WIN_SANDBOX_ERRORS = Object.freeze({ config_load: 'Failed to load config', uac_canceled: 'Approval was canceled', helper_launch: 'Failed to start setup',
+    helper_failed: 'Setup could not complete', setup_timeout: 'Setup timed out', config_write: 'Failed to write config' });
+  /* The title of the dialog a message kept back is said in, as for any other the page does not send. */
+  const UNSENT_TITLE = 'Unable to send message';
+
+  /*
+   * What the banner shows for the engine's view `v` (src/engines/codex/windows-sandbox.js viewOf()), as Codex's page
+   * draws its card: { mark, title, detail, action, spinner, dismiss } or null for no banner. `mark` is the card's icon:
+   * 'windows' (Windows's logo), 'success' or 'error'; `action` { label, type } the button and the message it posts;
+   * `spinner` while the setup runs; `dismiss` the × of a finished setup.
+   */
+  function winSandboxWords(v) {
+    if (!v || typeof v !== 'object' || !v.show) return null;
+    const W = WIN_SANDBOX_WORDS;
+    if (v.readinessError || v.requirementsError) {
+      return { mark: 'error', title: W.checkFailed, detail: W.checkFailedDetail, action: { label: W.tryAgain, type: 'codexWinSandboxRetry' }, spinner: false, dismiss: false };
+    }
+    if (v.updateUnavailable) return { mark: 'error', title: W.updateUnavailable, detail: W.updateUnavailableDetail, action: null, spinner: false, dismiss: false };
+    const success = !!v.success && !v.pending;
+    const pending = !success && !!v.pending;
+    const retry = !!v.retry;
+    const failedWhy = () => WIN_SANDBOX_ERRORS[String(v.errorCode || 'setup_failed').split(':', 1)[0]] || 'Setup stopped';
+    return {
+      mark: success ? 'success' : retry ? 'error' : 'windows',
+      title: success ? W.success : pending ? W.pending : retry ? W.failed : W.title,
+      detail: pending ? W.pendingDetail : success ? W.successDetail : retry ? failedWhy() : v.requirement === 'update' ? '' : W.detail,
+      action: success || pending ? null : { label: v.backup ? W.backup : retry ? W.retry : W.setup, type: 'codexWinSandboxSetup' },
+      spinner: pending,
+      dismiss: success,
+    };
+  }
+
   /* The Chat memories box of /memories, in Codex's words for a conversation that has started. */
   const MEMORY_WORDS = Object.freeze({ title: 'Chat memories', subtitle: 'These switches apply to the current chat',
     subtitleNew: 'These switches apply to the chat started from this composer', use: 'Use memories',
@@ -986,6 +1029,72 @@
       box.append(icon('dashboard'), words, acts);
       deps.dock.insertBefore(box, overBox());
       upsellBox = box;
+    }
+
+    /* ---- the banner of Codex's Windows sandbox setup ---- */
+
+    /* Over the message box, as Codex's page draws its card (winSandboxWords): its icon, its title and words, and its
+       button, the spinner while the setup runs, or × once it finished. In a row while the banner is 434 pixels wide or
+       more; in a narrower one, as in the sidebar, the button goes under the words. While the engine says a message is
+       kept back (its `block`), the page does not send it and says why in its dialog (refuse()). */
+    let winView = null;
+    let winBox = null;
+    function winMark(mark) {
+      if (mark === 'success') return icon('pass-filled');
+      if (mark === 'error') return icon('error');
+      const logo = el('span', 'cx-win-logo');
+      logo.setAttribute('aria-hidden', 'true');
+      for (const k of ['a', 'b', 'c', 'd']) logo.append(el('span', `cx-win-logo-${k}`));
+      return logo;
+    }
+    function showWinSandbox(v) {
+      winView = v && typeof v === 'object' ? v : null;
+      if (winBox) winBox.remove();
+      winBox = null;
+      const w = winSandboxWords(winView);
+      if (!w) return;
+      const wrap = el('div', 'cx-winsandbox-wrap');
+      const box = el('div', `cx-winsandbox cx-winsandbox-${w.mark}`);
+      box.setAttribute('role', 'status');
+      box.setAttribute('aria-live', 'polite');
+      const visual = el('div', 'cx-winsandbox-visual');
+      visual.append(winMark(w.mark));
+      const words = el('div', 'cx-winsandbox-words');
+      words.append(el('div', 'cx-winsandbox-title', w.title));
+      if (w.detail) words.append(el('div', 'cx-winsandbox-desc', w.detail));
+      const acts = el('div', 'cx-winsandbox-acts');
+      if (w.spinner) {
+        const spin = icon('loading');
+        spin.classList.add('codicon-modifier-spin', 'cx-winsandbox-spin');
+        spin.setAttribute('aria-hidden', 'true');
+        acts.append(spin);
+      } else if (w.dismiss) {
+        const x = el('button', 'cx-icon-btn cx-winsandbox-x');
+        x.type = 'button';
+        x.title = 'Dismiss';
+        x.setAttribute('aria-label', WIN_SANDBOX_WORDS.dismiss);
+        x.append(icon('close'));
+        x.addEventListener('click', () => api.postMessage({ type: 'codexWinSandboxDismiss' }));
+        acts.append(x);
+      } else if (w.action) {
+        const b = el('button', 'primary', w.action.label);
+        b.type = 'button';
+        const type = w.action.type;
+        b.addEventListener('click', () => { if (!b.disabled) { b.disabled = true; api.postMessage({ type }); } });
+        acts.append(b);
+      }
+      box.append(visual, words, acts);
+      wrap.append(box);
+      deps.dock.insertBefore(wrap, overBox());
+      winBox = wrap;
+    }
+    /* Whether the message in the box is kept back, the dialog then saying why. */
+    function refuseWinSandbox() {
+      const why = winView && typeof winView.block === 'string' ? winView.block : '';
+      if (!why) return false;
+      if (typeof self !== 'undefined' && self.SendBlocked && typeof self.SendBlocked.show === 'function') self.SendBlocked.show({ title: UNSENT_TITLE, message: why });
+      else deps.showNote(why);
+      return true;
     }
 
     /* ---- the Chat memories box of /memories ---- */
@@ -1681,6 +1790,9 @@
       TERMINALS_NOTE,
       createSuggestion,
       fillSuggestion,
+      /* Whether the message in the box is kept back while Codex's Windows sandbox is not set up (chat.js asks before it
+         sends). */
+      refuse: refuseWinSandbox,
       /* The mentions that go with the message `text`; the picked ones are let go of. */
       take(text) {
         const out = mentionsIn(text, picked, skills || []);
@@ -1715,6 +1827,8 @@
           if (m.what === 'plugins') { plugins = null; pluginsAsked = 0; deps.refresh('plus'); }
         } else if (m.type === 'codexUpgrade') {
           showUpgrade(m.upgrade && m.upgrade.replacement ? m.upgrade : null);
+        } else if (m.type === 'codexWinSandbox') {
+          showWinSandbox(m.sandbox);
         } else if (m.type === 'codexUpsell') {
           showUpsell(m.upsell && typeof m.upsell === 'object' && Array.isArray(m.upsell.ctas) ? m.upsell : null);
         } else if (m.type === 'codexBuffering') {
@@ -1771,5 +1885,5 @@
   return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, upsellTime, upsellSameReset, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, FEEDBACK_ICONS, feedbackDialog, tokenOf, namedOptions,
     upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, STATUS_LOW, STATUS_CHATS_SHOWN,
     NUDGE_LEARN, BUFFERING_KIND, BUFFERING_WORDS, BUFFERING_LEARN, MEMORY_WORDS, FEEDBACK_DONE, feedbackIssueUrl, create,
-    matchScore, rankPlugins, agentItems, atSkills, appItems, SKILL_WORDS, AGENTS_SHOWN, STOP_ALL_FAILED };
+    matchScore, rankPlugins, agentItems, atSkills, appItems, SKILL_WORDS, AGENTS_SHOWN, STOP_ALL_FAILED, winSandboxWords, WIN_SANDBOX_WORDS, WIN_SANDBOX_ERRORS };
 }));

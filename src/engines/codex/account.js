@@ -42,11 +42,15 @@
  * the ChatGPT backend directly (the usage charts, connected app limits, auto-reload, the reset history), which the
  * app-server does not give and which are left out here.
  *
+ * The part also carries Codex's Windows sandbox setup (src/engines/codex/windows-sandbox.js): its engine methods, the
+ * wrapping of each conversation's calls that start a turn, and its notification.
+ *
  * api (src/engines/codex/features.js) is read for ctx (its channels(), and now() for the checks), log, server, open,
  * ownServers and pick.
  */
 
 const crypto = require('crypto');
+const windowsSandbox = require('./windows-sandbox');
 
 const RELOAD_MS = 60e3;
 /* The least time between a reading and the next one a notification asks for. */
@@ -594,8 +598,11 @@ function create(api) {
     fire();
   }
 
+  const sandbox = windowsSandbox.create(api);
+
   return {
     engine: {
+      ...sandbox.engine,
       /* Returns at once: the last reading of the channel of conversation `sessionId`, or of the default channel when
          it is '' or not open here, and reads it when it is old. */
       accountInfo(sessionId = '') {
@@ -705,8 +712,12 @@ function create(api) {
         return { dispose: () => { listeners.delete(fn); } };
       },
     },
-    onNotification,
-    dispose() { listeners.clear(); },
+    conversation: sandbox.conversation,
+    onNotification(method, p, channel) {
+      onNotification(method, p, channel);
+      sandbox.onNotification(method, p, channel);
+    },
+    dispose() { listeners.clear(); sandbox.dispose(); },
   };
 }
 

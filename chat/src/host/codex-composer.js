@@ -49,13 +49,14 @@
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexUpsell', 'codexNudge',
  * 'codexBuffering', 'codexDenials', 'codexApproveDone', 'codexPersistent', 'codexPersistentModels', 'codexMemoriesOpen',
  * 'codexMemoriesDone', 'codexToast' and 'codexStopAllDone'; the prompt to reconnect an MCP server whose sign-in
- * expired is src/host/codex-mcp-reauth.js's.
+ * expired is src/host/codex-mcp-reauth.js's, and the banner of Codex's Windows sandbox setup src/host/codex-winsandbox.js's.
  */
 const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
 const { createCodexChrome } = require('./codex-chrome');
 const { createCodexMcpReauth } = require('./codex-mcp-reauth');
+const { createCodexWinSandbox } = require('./codex-winsandbox');
 const { createCodexAgents } = require('./codex-agents');
 const { createCodexHooks } = require('./codex-hooks');
 
@@ -319,6 +320,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   const chrome = createCodexChrome({ conversation, engine, post: say, vscode, log, memo, tiers: () => speedsForPage(speeds) });
   /* The prompt to reconnect an MCP server whose sign-in expired (src/host/codex-mcp-reauth.js). */
   const reauth = createCodexMcpReauth({ conversation, engine, post: say, vscode, log });
+  /* The banner over the message box while Codex's Windows sandbox is not set up (src/host/codex-winsandbox.js). */
+  const winSandbox = createCodexWinSandbox({ conversation, engine, post: say, log });
   /* The conversation's sub-agents for the "@" menu and the background agents panel (src/host/codex-agents.js), and
      Review hooks (src/host/codex-hooks.js). */
   const agents = createCodexAgents({ conversation, engine, post: say, log });
@@ -728,12 +731,13 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (!msg || typeof msg.type !== 'string' || disposed) return false;
       if (undo && undo.onMessage(msg)) return true;
       if (reauth.onMessage(msg)) return true;
+      if (winSandbox.onMessage(msg)) return true;
       if (agents.onMessage(msg)) return true;
       if (hookReview.onMessage(msg)) return true;
       const seq = Number(msg.seq) || 0;
       /* The page has loaded: what the sign-in and the model offer is read, and sent to it. */
       if (msg.type === 'codexReady') {
-        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready(); reauth.ready(); readUpsell(); agents.ready(); hookReview.ready();
+        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready(); reauth.ready(); winSandbox.ready(); readUpsell(); agents.ready(); hookReview.ready();
         say({ type: 'codexNudge', off: nudgeOff() });
         say({ type: 'codexBuffering', retry: typeof conversation.retrySafetyBuffered === 'function', off: bufferingOff() });
         readDenials();
@@ -798,6 +802,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (offAccount) { try { offAccount.dispose(); } catch (_) { /* gone */ } offAccount = null; }
       if (offConv) { try { offConv(); } catch (_) { /* gone */ } offConv = null; }
       reauth.dispose();
+      winSandbox.dispose();
       agents.dispose();
       hookReview.dispose();
       chrome.dispose();

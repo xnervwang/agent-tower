@@ -115,7 +115,7 @@ const NOTIFICATIONS = Object.freeze({
   deprecationNotice: { in: 'native.js', handled: 'a line of Show Status for the channel, once for each text: it is about the app-server, not a conversation' },
   configWarning: { in: 'native.js', handled: 'a line of Show Status for the channel, once for each text: it is about config.toml, not a conversation' },
   'windows/worldWritableWarning': { ignored: 'the conversation shows only what its turns say' },
-  'windowsSandbox/setupCompleted': answersUnused('windowsSandbox/setupStart'),
+  'windowsSandbox/setupCompleted': { in: 'windows-sandbox.js', handled: 'ends the Windows sandbox setup the page\'s Continue started (windowsSandbox/setupStart): the banner says it is set up, or why it failed' },
   'fuzzyFileSearch/sessionUpdated': answersUnused('fuzzyFileSearch/sessionStart'),
   'fuzzyFileSearch/sessionCompleted': answersUnused('fuzzyFileSearch/sessionStart'),
   'thread/realtime/started': answersUnused('thread/realtime/start'),
