@@ -2,9 +2,9 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A Claude Code or OpenCode page's menus in a high contrast theme, as the Claude Code panel's new look draws its own
-   there, after chat.css, claude-look.css and claude-extras.css, whose rules for the rows it replaces. A Codex page keeps
-   Codex's. */
+/* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, as the Claude Code
+   panel's new look draws its own, after chat.css, claude-look.css and claude-extras.css, whose rules for the rows it
+   replaces. A Codex page keeps Codex's. */
 
 /* The lit row of the / and @ lists and of the model list ringed 2px wide inside its edge in the focus colour, and
    framed by a dashed 1px line of it instead while the pointer leads the list (media/claude-pointer-leads.js); the @

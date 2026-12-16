@@ -106,8 +106,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-command-rows.css'],
   /* The line about a folder Claude Code does not trust, docked on top of the message box, after the rules it replaces. */
   ['media', 'claude-trust-line.css'],
-  /* A Claude Code or OpenCode page's menus in a high contrast theme, after chat.css, claude-look.css and
-     claude-extras.css, whose rules for the rows it replaces. */
+  /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
+     claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
   ['media', 'claude-menu-hover.css'],
 ].map(Object.freeze));
 
