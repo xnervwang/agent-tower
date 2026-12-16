@@ -13,6 +13,7 @@
  * of Open diff's button on the row of a Write that replaced the file, in a dark, a light and a high contrast theme. That
  * last row keeps Open diff, its icon and its diff. The theme is put back.
  */
+const path = require('path');
 const C = require('./t2-cards');
 
 const MESSAGE = '[turn:claude-write-open] Write the plan and the notes.';
@@ -20,8 +21,8 @@ const CONTENT_SCHEME = 'agent-tower-content';
 
 /* The `nth` (0-based) row of a Write of `name`, marked for the mouse with data-wo-row (one row at a time): its state's
    words; whether the row is open and whether its call runs; its button's name, what it is called, its class, whether it is hidden, its opacity,
-   ink and box; the icons in it that show, each with its classes, box and ink; the head's box. Null when there is no
-   such row. */
+   ink and box; the icons in it that show, each with its classes, box and ink; the head's box; the log's width. Null when
+   there is no such row. */
 function readRow([name, nth]) {
   for (const x of document.querySelectorAll('[data-wo-row]')) x.removeAttribute('data-wo-row');
   const tool = [...document.querySelectorAll('#log .tool')].filter((t) => { const h = t.querySelector('.tool-head'); return h && /Write/.test(h.textContent) && h.textContent.includes(name); })[nth];
@@ -36,6 +37,7 @@ function readRow([name, nth]) {
     state: st ? st.textContent.trim() : '', open: tool.classList.contains('open'), running: tool.classList.contains('state-running'), whole: !!tool.querySelector('.tool-diff .diff-rows.whole-file'),
     button: b ? { title: b.title, aria: b.getAttribute('aria-label') || '', text: b.classList.contains('opens-text'), hidden: b.hidden, opacity: getComputedStyle(b).opacity,
       color: getComputedStyle(b).color, box: box(b), hovered: head.matches(':hover') } : null,
+    log: document.querySelector('#log') ? document.querySelector('#log').getBoundingClientRect().width : 0,
     icons, head: box(head), light: document.body.classList.contains('vscode-light'), contrast: document.body.classList.contains('vscode-high-contrast'),
   };
 }
@@ -76,7 +78,15 @@ async function run(t) {
     await f.locator('[data-wo-row] > .tool-head').hover({ position: { x: 10, y: 8 } }).catch(() => {});
     return until(async () => { const x = await rowOf(name, nth); return x && x.button && x.button.hovered && x.button.opacity === '1' ? x : null; }, 10000, 200) || rowOf(name, nth);
   };
+  /* A click on the row's button, the mouse brought onto the row again first: the button takes the mouse only while its
+     row is under it, and a row moves when the editors beside the conversation open or close. */
+  const clickButton = async (name, nth) => {
+    await hovered(name, nth);
+    await f.click('[data-wo-row] > .tool-head > .tool-open-diff', { timeout: 5000 }).catch(() => {});
+  };
   const away = () => t.page.mouse.move(5, 5);
+  /* The diff Open diff opens for a call of `name`, which VS Code names "<name> (Claude’s edit)"; not a request's. */
+  const toolDiff = async (name) => ((await C.diffTabs(call)) || []).find((x) => x.label.startsWith(`${name} (`)) || null;
   /* The ink and box of Open in editor's icon, as the button's: 16px, in the middle of the 24px button, in its ink. */
   const inksOf = (x) => !!x && !!x.button && x.icons.length === 1 && near(x.icons[0].box.w, 16) && near(x.icons[0].box.h, 16)
     && near(x.button.box.w, 24) && near(x.button.box.h, 24) && near(x.icons[0].box.x - x.button.box.x, 4) && near(x.icons[0].box.y - x.button.box.y, 4) && x.icons[0].color === x.button.color;
@@ -102,10 +112,10 @@ async function run(t) {
     check(inksOf(dark), 'the icon is 16px, in the middle of the 24px button, in the button\'s ink', dark && { button: dark.button.box, color: dark.button.color, icons: dark.icons });
     await shot('claude-write-open-01-declined-dark', { features: ['claude-write-open-editor'], part: C.EDITOR,
       expect: 'The row "Write plan.txt" marked Declined, open on its text with lines numbered from 1, the mouse on the row; at the row\'s right, before "Declined", a small grey icon of a square with an arrow out of its top right corner. Not: the icon of two columns side by side, or no icon.' });
-    await f.click('[data-wo-row] > .tool-head > .tool-open-diff', { timeout: 5000 }).catch(() => {});
+    await clickButton('plan.txt', 0);
     const opened = await until(async () => { const tabs = await textTabs(); return (tabs || []).find((x) => /^Write plan\.txt\b/.test(x.label) && x.text === PLAN.after) || null; }, 15000, 300);
     check(!!opened && opened.active, 'a click opens the text the Write would have written in an editor tab of its own, in front, titled "Write plan.txt"', { opened, tabs: await textTabs() });
-    check(((await C.diffTabs(call)) || []).length === 0, 'and no diff', await C.diffTabs(call));
+    check(!await toolDiff('plan.txt'), 'and no diff', await C.diffTabs(call));
     await away();
     await shot('claude-write-open-02-editor', { features: ['claude-write-open-editor'], part: C.EDITOR,
       expect: 'An editor tab titled "Write plan.txt" with a few letters after it, in front, holding twenty lines "step 01: item number 1" to "step 20: item number 20", line 10 reading "item number ten". Not: a diff with two sides, or the file plan.txt itself.' });
@@ -147,7 +157,7 @@ async function run(t) {
     check(!!made && made.whole && made.button.title === 'Open in editor' && made.button.text, 'the row of the file it made shows its text and has Open in editor', made && { state: made.state, whole: made.whole, button: made.button });
     const madeHover = await hovered('notes.md', 0);
     check(editorIcon(madeHover) && inksOf(madeHover) && madeHover.button.color === dark.button.color, 'with its icon, as on the declined row', madeHover && { button: madeHover.button, icons: madeHover.icons });
-    await f.click('[data-wo-row] > .tool-head > .tool-open-diff', { timeout: 5000 }).catch(() => {});
+    await clickButton('notes.md', 0);
     const openedNew = await until(async () => { const tabs = await textTabs(); return (tabs || []).find((x) => /^Write notes\.md\b/.test(x.label) && x.text === NEW.content) || null; }, 15000, 300);
     check(!!openedNew && openedNew.active, 'a click opens what it wrote in an editor tab titled "Write notes.md"', { openedNew, tabs: await textTabs() });
     await away();
@@ -159,6 +169,13 @@ async function run(t) {
     await answer(third.request, 'allowOnce');
     const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(DONE) ? r : null; }, 30000, 300);
     check(!!ended && !ended.broken.length && !C.BROKEN.test(ended.log) && !ended.errors.length, 'the turn ends with its reply, and the page logs no error', ended && { broken: ended.broken, errors: ended.errors });
+    /* The requests' diffs beside the conversation close once they are answered, and the conversation takes their room;
+       the file opened beside it, as those diffs were, keeps the log under 700px wide, where the button is drawn at the
+       row's end as on the rows above. */
+    await until(async () => (((await C.diffTabs(call)) || []).some((x) => x.label.endsWith(C.CLAUDE_TAB)) ? null : true), 15000, 300);
+    await call('await vscode.window.showTextDocument(vscode.Uri.file(arg), { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true, preview: true }); return true;', path.join(folder, PLAN.file));
+    const narrow = await until(async () => { const x = await rowOf('plan.txt', 1); return x && x.log > 0 && x.log < 700 ? x : null; }, 15000, 300);
+    check(!!narrow, 'with the file open beside it the log is under 700px wide', narrow && narrow.log);
     const replaced = await until(async () => { const x = await rowOf('plan.txt', 1); return x && !x.whole && x.button && !x.button.hidden ? x : null; }, 15000, 300) || await rowOf('plan.txt', 1);
     check(!!replaced && !replaced.whole && replaced.button.title === 'Open diff' && replaced.button.aria === 'Open diff' && !replaced.button.text,
       'the row of the Write that replaced the file, with the lines it changed, keeps Open diff', replaced && { whole: replaced.whole, button: replaced.button });
@@ -167,13 +184,14 @@ async function run(t) {
       "with Open diff's own icon, the only one in it, the button in the ink of Open in editor's", diffHover && { button: diffHover.button, icons: diffHover.icons });
     await shot('claude-write-open-05-replaced', { features: ['claude-write-open-editor'], part: C.EDITOR,
       expect: 'The second row "Write plan.txt" with "+1 −1", open on lines 9 to 11 of the file with line 10 removed and added, the mouse on it; at its right Open diff\'s icon, not the square with an arrow out of it.' });
-    await f.click('[data-wo-row] > .tool-head > .tool-open-diff', { timeout: 5000 }).catch(() => {});
-    const diff = await until(async () => { const tabs = await C.diffTabs(call); return (tabs || []).find((x) => /^plan\.txt \(/.test(x.label)) || null; }, 15000, 300);
-    check(!!diff && ((await textTabs()) || []).length === 0, 'a click on it opens the diff of the change, not a text', { diff, text: await textTabs() });
+    await clickButton('plan.txt', 1);
+    const diff = await until(() => toolDiff('plan.txt'), 15000, 300);
+    check(!!diff && ((await textTabs()) || []).length === 0, 'a click on it opens the diff of the change, not a text', { diff, text: await textTabs(), tabs: await C.diffTabs(call) });
     await away();
   } finally {
     if (changedTheme) await setTheme(themeWas).catch(() => {});
     await closeTextTabs().catch(() => {});
+    await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === arg)); return true;', path.join(folder, PLAN.file)).catch(() => {});
     await away().catch(() => {});
     await conv.close();
   }
