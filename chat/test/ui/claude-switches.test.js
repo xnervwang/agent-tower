@@ -22,9 +22,9 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const ON_OFF = [{ value: 'on', name: 'On' }, { value: 'off', name: 'Off' }];
 
-test('the page draws each of the three on/off options as a row with its words and a switch, and a click asks for the other value', () => {
+test('the page draws each of the three on/off options as a row with its name and a switch, its words as the tooltip, and a click asks for the other value', () => {
   for (const words of ["const SWITCH_IDS = Object.freeze(['ultracode', 'thinking', 'switchModelsOnFlag']);", "row.setAttribute('role', 'switch');",
-    "row.setAttribute('aria-checked', on ? 'true' : 'false');", "el('span', 'model-switch-name', o.name || o.id)", "el('span', 'model-switch-desc', o.description)",
+    "row.setAttribute('aria-checked', on ? 'true' : 'false');", "el('span', 'model-switch-name', o.name || o.id)", 'if (o.description) row.title = o.description;',
     "api.postMessage({ type: 'setOption', id: o.id, value: o.value === 'on' ? 'off' : 'on' });",
     "o.values.some((v) => v && v.value === 'on') && o.values.some((v) => v && v.value === 'off')",
     '    renderEffort();\n    renderSwitches();\n    markModel();', 'if (!modelMenu.hidden) renderModelMenu();']) {

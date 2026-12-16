@@ -50,7 +50,7 @@ test('the page opens /review as one menu: uncommitted changes, then the branches
   assert.match(PAGE, /api\.postMessage\(\{ type: 'reviewBranches', seq: \+\+branchSeq \}\);/);
   assert.match(PAGE, /const typed = \/\^\\\/review\(\?:\\s\+\(\[\\s\\S\]\*\)\)\?\$\/\.exec\(text\);/, 'the words typed keep the menu open and filter it');
   assert.match(PAGE, /if \(reviewState\.loading\) rows\.push\(el\('div', 'menu-empty', 'Loading branches…'\)\);/);
-  assert.match(PAGE, /retry\.before\(el\('div', 'menu-empty', 'Unable to load branches'\)\);/);
+  assert.match(PAGE, /rows\.splice\(retry, 0, el\('div', 'menu-empty', 'Unable to load branches'\)\);/);
   assert.match(PAGE, /if \(reviewState\.error\) items\.push\(\{ kind: 'retry', label: 'Retry' \}\);/);
   assert.doesNotMatch(PAGE, /'No branch to compare with'|'Looking for branches…'/);
 });
@@ -64,14 +64,15 @@ test('a request for a code review is marked Review mode', () => {
   const vm = require('../../src/ui/view-model.js');
   const s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'userMessage', text: 'Review the current code changes', review: true, at: 1 }]);
   assert.equal(s.items.find((i) => i.kind === 'user').review, true);
-  assert.match(PAGE, /entry\.reviewMark = el\('span', 'wake-badge review-badge', 'Review mode'\);/);
+  assert.match(PAGE, /entry\.reviewMark = el\('div', 'review-mark', 'Review mode'\); entry\.box\.after\(entry\.reviewMark\);/);
   assert.match(PAGE, /paintWakeup\(entry, item\);\n\s*paintReview\(entry, item\);/);
 });
 
 test('Review mode is small words in the description colour, with no box and no hover, as Codex\'s page writes it', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
-  const rule = CSS.slice(CSS.indexOf('.wake-badge.review-badge {'), CSS.indexOf('}', CSS.indexOf('.wake-badge.review-badge {')));
-  assert.match(rule, /padding: 0;\n\s+border: none;\n\s+color: var\(--vscode-descriptionForeground, var\(--muted\)\);/);
+  const rule = CSS.slice(CSS.indexOf('.review-mark {'), CSS.indexOf('}', CSS.indexOf('.review-mark {')));
+  assert.match(rule, /font-size: var\(--small\);\n\s+color: var\(--vscode-descriptionForeground, var\(--muted\)\);/);
+  assert.doesNotMatch(rule, /border|padding/);
   const paint = PAGE.slice(PAGE.indexOf('  function paintReview(entry, item) {'), PAGE.indexOf('  function paintWakeup(entry, item) {'));
   assert.ok(paint.length > 0 && !/\.title = /.test(paint), 'no title');
 });

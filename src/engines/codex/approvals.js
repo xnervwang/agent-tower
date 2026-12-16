@@ -17,10 +17,11 @@
  * is headed by its server and asks Codex's question as it is. Both carry Codex's rating of the risk (`riskLevel`), its
  * line under the question (`subtitle`) and the call's parameters one by one (`params`).
  *
- * An MCP server asking the user to open a web page (an elicitation of mode 'url') is a request too, urlRequestOf():
- * Codex's panel's Action required card, requested by the server, with its message and the page's address (`url`),
- * answered Open link (accept: the page opens `url` in the browser first, as Codex's panel does) or Not now (decline).
- * It asks the user to choose, not to let a tool run: it names no tool, and the conversation waits for a choice.
+ * An MCP server asking the user to open a web page (an elicitation of mode 'url') is a request too, urlRequestOf(),
+ * asked as the Claude Code panel asks it: MCP server "<name>" asks you to open a link, with the page's address (`url`)
+ * and the server's words (`message`), answered Open in browser (the page opens `url`, and answers nothing), I'm done,
+ * continue (accept) or Decline (decline). It asks the user to choose, not to let a tool run: it names no tool, and the
+ * conversation waits for a choice.
  *
  * reviewOf() is the row of one automatic review of an approval (item/autoApprovalReview/started and completed), its
  * parts as Codex's panel shows them: what the action was, how the review went, and the reviewer's rationale or, without
@@ -34,7 +35,11 @@
  * A turn Codex stops for a safety reason (an `error` notification whose codexErrorInfo is cyberPolicy,
  * misalignmentPolicyViolation or tooManyDenials, or whose message is Codex's refusal for biology, which Codex's panel
  * tells by the message: isBio()) gets an `other` row of that kind (bioPolicy for biology) before its end, saying what
- * Codex's panel says above its message box: what happened and what the user can do. A turn automatic review stops after
+ * Codex's panel says above its message box: what happened and what the user can do; for a cybersecurity one whose message
+ * carries Markdown's link to Daybreak's page, that message itself, as that panel tells it. Codex's report that the
+ * account's conversations were flagged for cybersecurity risk again and again (model/verification naming
+ * trustedAccessForCyber) gets an `other` row of kind repeatedBlocks with the words of the banner that panel draws for it,
+ * at most once a day for all the conversations, as that panel tells it. A turn automatic review stops after
  * too many denials, which Codex says with a guardianWarning ("rejected too many approval requests") before it
  * interrupts the turn, gets the tooManyDenials row too, naming what the last denial blocked when it is known and why,
  * as Codex's panel does.
@@ -134,25 +139,29 @@ function mcpApprovalOf(p) {
   return { tool: request.tool, request, choices, answerFor };
 }
 
-const URL_OPEN = Object.freeze({ id: 'open', label: 'Open link', description: 'Open the page in the browser and go on', decision: 'allowOnce', answer: Object.freeze({ action: 'accept', content: null, _meta: null }) });
-const URL_NOT_NOW = Object.freeze({ id: 'decline', label: 'Not now', decision: 'deny', answer: Object.freeze({ action: 'decline', content: null, _meta: null }) });
+/* The answers of a server's request to open a link, in the Claude Code panel's words and order. Open in browser only
+   opens the page on the page's side; sent as an answer, it goes on as I'm done, continue does. */
+const URL_ACCEPT = Object.freeze({ action: 'accept', content: null, _meta: null });
+const URL_OPEN = Object.freeze({ id: 'open', label: 'Open in browser', decision: 'allowOnce', answer: URL_ACCEPT });
+const URL_DONE = Object.freeze({ id: 'accept', label: 'I’m done, continue', decision: 'allowOnce', answer: URL_ACCEPT });
+const URL_DECLINE = Object.freeze({ id: 'decline', label: 'Decline', decision: 'deny', answer: Object.freeze({ action: 'decline', content: null, _meta: null }) });
 
 /* An MCP server's elicitation of mode 'url' as a permission request: { tool, request, choices, answerFor }, or null for
    any other elicitation. */
 function urlRequestOf(p) {
   const params = p && typeof p === 'object' ? p : {};
   if (params.mode !== 'url' || typeof params.url !== 'string' || !params.url.trim()) return null;
-  const server = String(params.serverName || '');
+  const server = String(params.serverName || '').trim();
   const url = params.url.trim();
-  const choices = [URL_OPEN, URL_NOT_NOW];
+  const choices = [URL_OPEN, URL_DONE, URL_DECLINE];
   /* The user is asked to choose, not to let a tool run: the request names no tool, and the conversation waits for a
-     choice (waitKind). */
-  const request = { kind: 'other', tool: '', summary: `Requested by ${serverLabel(server)}`, heading: 'Action required',
-    title: lineOf(params.message) || 'Open this page to go on', detail: `URL ${url}`, url, choices: choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) })) };
+     choice (waitKind). The page lays out the address and the server's words (`url`, `message`) under the title. */
+  const request = { kind: 'other', tool: '', title: server ? `MCP server “${server}” asks you to open a link` : 'An MCP server asks you to open a link',
+    serverName: server, message: String(params.message == null ? '' : params.message).trim(), url, choices: choices.map((c) => ({ id: c.id, label: c.label })) };
   const answerFor = (d) => {
-    const choice = choices.find((c) => c.id === d) || (d === 'allowOnce' || d === 'allowSession' ? URL_OPEN : null);
+    const choice = choices.find((c) => c.id === d) || (d === 'allowOnce' || d === 'allowSession' ? URL_DONE : null);
     if (choice) return { ...choice.answer };
-    return d === 'cancel' ? { action: 'cancel', content: null, _meta: null } : { ...URL_NOT_NOW.answer };
+    return d === 'cancel' ? { action: 'cancel', content: null, _meta: null } : { ...URL_DECLINE.answer };
   };
   return { tool: '', waitKind: 'choice', request, choices, answerFor };
 }
@@ -259,7 +268,9 @@ function declinedTitle(a) {
  * The row of one automatic review: { id, title, text, status, detail, action, verdict, explain, authorization?,
  * command? }, its parts as Codex's panel shows them: `action` what the action was, `verdict` how the review went,
  * `explain` the reviewer's rationale or, without one, the sentence of that outcome, `command` the command reviewed,
- * and `detail` Codex's own account of it. `title` is the verdict and `text` the action over the explanation; a denied
+ * and `detail` Codex's own account of it, with the id of the call it reviewed (`targetItemId`, the id of that call's
+ * row), by which the page tells a review of a call that has a row of its own. `title` is the verdict and `text` the
+ * action over the explanation; a denied
  * command or file change is titled as Codex's panel titles it, "Command declined by auto-review: <command>", its text
  * the reason under "Why it was denied", and `authorization` says why it needs the user. One review keeps one row (its
  * reviewId), from its start to its end.
@@ -279,7 +290,7 @@ function reviewOf(method, p) {
   const command = commandOf(params.action);
   return { id: `autoReview:${params.reviewId || params.targetItemId || params.turnId || ''}`, title: declined || verdict,
     text: declined ? ['Why it was denied', rationale || 'No denial reason was provided'].join('\n') : `${action}\n${explain}`, status: REVIEW_STATUS[status] || 'done',
-    detail: { action: params.action || null, review: r, decisionSource: params.decisionSource || null }, action, verdict, explain,
+    detail: { action: params.action || null, review: r, decisionSource: params.decisionSource || null, targetItemId: params.targetItemId == null ? null : String(params.targetItemId) }, action, verdict, explain,
     ...(declined ? { authorization: high ? AUTHORIZATION_HIGH : AUTHORIZATION } : {}), ...(command ? { command } : {}) };
 }
 
@@ -342,14 +353,33 @@ function isBio(message) {
   const said = e ? e.message : text;
   return BIO_STARTS.some((s) => said.startsWith(s));
 }
-/* The row of a turn stopped for a safety reason, or null for any other error. */
+/* The link to Daybreak's page that a cybersecurity refusal's message may carry in Markdown; with it, Codex's panel
+   tells that message itself under the banner's title, its links drawn as links. */
+const CYBER_PAGE_LINK = '](https://chatgpt.com/cyber)';
+/* The row of a turn stopped for a safety reason, or null for any other error. A cybersecurity one whose message carries
+   that link has the message as it is for its words. */
 function stopOf(p) {
   const e = p && p.error && typeof p.error === 'object' ? p.error : null;
   const info = e && typeof e.codexErrorInfo === 'string' ? e.codexErrorInfo : '';
   const kind = STOPS[info] && info !== 'bioPolicy' ? info : e && isBio(e.message) ? 'bioPolicy' : '';
   if (!kind || (p && p.willRetry)) return null;
-  const [title, text] = STOPS[kind];
+  const [title, words] = STOPS[kind];
+  const said = typeof e.message === 'string' ? e.message.trim() : '';
+  const text = kind === 'cyberPolicy' && said.includes(CYBER_PAGE_LINK) ? said : words;
   return { kind, title, text, id: `${kind}:${p.turnId || ''}`, status: 'failed' };
+}
+
+/* Codex's report that the account's conversations were flagged for possible cybersecurity risk again and again
+   (model/verification naming trustedAccessForCyber), in the words of the banner Codex's panel draws for it over the
+   message box; that panel draws it at most once a day, for all its conversations. */
+const FLAGGED_TITLE = 'Your conversations have multiple flags for possible cybersecurity risk';
+const FLAGGED_TEXT = 'Responses may take longer than usual because extra safety checks are on. Change to GPT-5.6 Terra to get faster responses now, or join the Trusted Access for Cyber program.';
+const FLAGGED_EVERY_MS = 24 * 60 * 60 * 1000;
+/* The row of that report, or null for a model/verification that names no such verification. */
+function flaggedOf(p) {
+  const v = p && Array.isArray(p.verifications) ? p.verifications : [];
+  if (!v.includes('trustedAccessForCyber')) return null;
+  return { kind: 'repeatedBlocks', title: FLAGGED_TITLE, text: FLAGGED_TEXT, id: `repeatedBlocks:${(p && p.turnId) || ''}`, status: 'done' };
 }
 
 /* Acronyms and names Codex's panel writes in its own case when it words a tool's name. */
@@ -417,6 +447,8 @@ function deniedEvent(n) {
 
 function create(api) {
   const denied = new Map();
+  /* When the report of repeated cybersecurity flags was last told, in any conversation. */
+  let flaggedAt = null;
   const note = (id, n) => {
     const list = (denied.get(id) || []).filter((x) => x.reviewId !== n.reviewId);
     list.unshift({ reviewId: String(n.reviewId), n, at: Number(n.completedAtMs) || Date.now() });
@@ -435,6 +467,13 @@ function create(api) {
         const row = stopOf(p);
         const conv = row && api && api.open ? api.open.get(id) : null;
         if (conv && typeof conv._emit === 'function') conv._emit({ type: 'other', ...row, at: Date.now() });
+      } else if (method === 'model/verification') {
+        const row = flaggedOf(p);
+        const conv = row && api && api.open ? api.open.get(id) : null;
+        const now = Date.now();
+        if (!conv || typeof conv._emit !== 'function' || (flaggedAt !== null && now - flaggedAt < FLAGGED_EVERY_MS)) return;
+        flaggedAt = now;
+        conv._emit({ type: 'other', ...row, at: now });
       }
       else if (method === 'thread/deleted') denied.delete(id);
     },
@@ -458,4 +497,4 @@ function create(api) {
 }
 
 module.exports = { create, mcpApprovalOf, urlRequestOf, settingsAskOf, stopOf, isBio, endedByReviewOf, blockedText, declinedTitle, reviewOf, actionText, sentenceName,
-  bufferingOf, createNudge, serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE };
+  bufferingOf, createNudge, serverLabel, deniedEvent, flaggedOf, NUDGE_AFTER, BUFFERING_TITLE, FLAGGED_TITLE, FLAGGED_EVERY_MS };

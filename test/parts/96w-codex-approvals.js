@@ -40,6 +40,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         ['Ledger', 'Allow the ledger MCP server to run tool "delete_rows"?', 'mcp__ledger__delete_rows', 'Rows: 2', ['Allow once', 'Allow this conversation', 'Always allow', 'Deny']],
         'Codex asking to approve an MCP tool\'s call is a permission request headed by the server, asking Codex\'s question, with the call\'s parameters and the answers Codex keeps for the tool');
       eq(evs.some((e) => e.type === 'question'), false, 'and not a form to fill in');
+      eq(ask && ask.toolId, 'mcp-1', 'it names the call it asks about, the running call of that server\'s tool, for the page to mark that call as waiting');
       eq([conv.status, conv.waitingKind, conv.waitingTool], ['waiting', 'permission', 'mcp__ledger__delete_rows'], 'the conversation waits for a permission, named as Codex\'s hooks name the tool');
       conv.respondPermission(ask.requestId, 'session');
       await end;
@@ -60,6 +61,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       conv.respondPermission(evs.find((e) => e.type === 'permission').requestId, 'deny');
       await third;
       eq(replyOf(evs), 'The tool call was {"action":"decline","content":null,"_meta":null}.', 'a plain Deny declines the call');
+
+      evs.length = 0;
+      const ended = conv.send('mcp-ended');
+      await until(() => evs.some((e) => e.type === 'permission'));
+      const late = evs.find((e) => e.type === 'permission');
+      eq(late && 'toolId' in late, false, 'a call of that tool that has ended is not the one asked about');
+      conv.respondPermission(late.requestId, 'deny');
+      await ended;
       conv.dispose();
     });
 
@@ -92,12 +101,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const end = conv.send('mcp-url');
       await until(() => evs.some((e) => e.type === 'permission'));
       const ask = evs.find((e) => e.type === 'permission');
-      eq(ask && [ask.request.heading, ask.request.title, ask.request.summary, ask.request.detail, ask.request.url, ask.request.choices.map((c) => c.label)],
-        ['Action required', 'Sign in to the ledger to continue.', 'Requested by Ledger', 'URL https://ledger.example.com/login', 'https://ledger.example.com/login', ['Open link', 'Not now']],
-        'a server asking the user to open a page is Codex\'s panel\'s Action required card, with the page\'s address');
-      conv.respondPermission(ask.requestId, 'open');
+      eq(ask && [ask.request.heading || null, ask.request.title, ask.request.summary || null, ask.request.detail || null, ask.request.url, ask.request.message, ask.request.choices.map((c) => c.label)],
+        [null, 'MCP server \u201cledger\u201d asks you to open a link', null, null, 'https://ledger.example.com/login', 'Sign in to the ledger to continue.', ['Open in browser', 'I\u2019m done, continue', 'Decline']],
+        'a server asking the user to open a page is the Claude Code panel\'s card, with the server\'s words and the page\'s address');
+      conv.respondPermission(ask.requestId, 'accept');
       await end;
-      eq(replyOf(evs), 'The page was {"action":"accept","content":null,"_meta":null}.', 'Open link accepts the request');
+      eq(replyOf(evs), 'The page was {"action":"accept","content":null,"_meta":null}.', 'I\u2019m done, continue accepts the request');
       conv.dispose();
     });
 

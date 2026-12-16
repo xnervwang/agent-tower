@@ -9,10 +9,12 @@
  *   urisOf(args, isUri)        the files a menu command was given: Uris, lists of them, the resource states of the
  *                              Source Control view (their resourceUri) and its resource groups (their resourceStates),
  *                              each once
- *   cellDraft(cell)            Add Cell to Conversation: the cell { index, text, outputs, error, file }, as the cell's
- *                              number, its notebook's reference, its source and what it printed
- *   testFixDraft(ref, failure) Fix with Agent Tower on a failed test: the failure { label, at, message, expected,
- *                              actual } after "Fix this test failure in" the test's reference
+ *   cellDraft(cell)            Add Cell to Chat on a page that takes no text files: the cell { index, text, outputs,
+ *                              error, file }, as the cell's number, its notebook's reference, its source and what it
+ *                              printed (a page that takes them gets a card, src/host/editor-attachments.js)
+ *   testFixDraft(ref, failure) Fix with Agent Tower on a failed test, on a page that takes no text files: the failure
+ *                              { label, at, message, expected, actual } after "Fix this test failure in" the test's
+ *                              reference
  *   mergeDraft(refs)           Resolve Merge Conflicts: "Resolve the merge conflicts in" and each file's reference
  *   codexLines(selection)      Add to Codex Chat: the lines it adds of an editor's selection { start, end, isEmpty }
  *                              (0-based positions { line, character }), as Codex's own command takes them: the lines

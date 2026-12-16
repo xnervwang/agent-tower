@@ -1,0 +1,64 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The auto mode line at the top of a Claude Code page's message box (claude-permission-mode.js), as Claude Code's panel
+   draws its notice lines there: an info sign, the words with their button, and a × on the right. */
+.cl-mode-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 6px 6px 11px;
+  border-bottom: 1px solid var(--at-hairline-strong, var(--rule));
+  border-radius: calc(var(--at-radius, 8px) - 1px) calc(var(--at-radius, 8px) - 1px) 0 0;
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.cl-mode-line > .codicon-info {
+  flex: none;
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--at-ink-quiet, var(--muted));
+}
+.cl-mode-line-text {
+  flex: 1;
+  min-width: 0;
+}
+.cl-mode-line-words {
+  margin-inline-end: 8px;
+}
+.cl-mode-line-more {
+  padding: 0 6px;
+  border: 1px solid var(--at-hairline-strong, var(--rule));
+  border-radius: 4px;
+  color: inherit;
+  background: none;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cl-mode-line-more:hover {
+  background: var(--at-fill-hover, var(--vscode-list-hoverBackground));
+}
+.cl-mode-line-link {
+  margin-inline-start: 8px;
+  color: var(--vscode-textLink-foreground);
+}
+.cl-mode-line-close {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 4px;
+  color: var(--at-ink-quiet, var(--muted));
+  background: none;
+  cursor: pointer;
+}
+.cl-mode-line-close:hover {
+  color: var(--at-fg, var(--vscode-foreground));
+  background: var(--at-fill-hover, var(--vscode-list-hoverBackground));
+}

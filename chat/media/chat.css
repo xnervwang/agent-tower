@@ -876,7 +876,7 @@ body.vscode-high-contrast .md pre code .code-line::after {
 }
 /* On every agent's page a table is drawn as the Claude Code panel's new look draws one: a rounded box with a code
    block's fill and an edge that shows only on a very dark page, no lines between its columns, a line over each row and
-   a stronger one under the head, the head in small strong type. On Codex's page it sits under Copy table (below). */
+   a stronger one under the head, the head in small strong type. On Codex's page it sits in a box of its own (below). */
 body .md table {
   margin: 0.85em 0 4px;
   border: 1px solid oklab(from var(--at-bg) 0.32 a b / clamp(0, (0.2 - l) * 99, 1));
@@ -931,30 +931,12 @@ body.vscode-high-contrast .md table {
   line-height: 1;
   vertical-align: -1px;
 }
-/* A reply's table on Codex's page (chat.js wrapTables): Copy table at its top right, the table scrolling sideways under
-   it, faded at a side that has more. */
+/* A reply's table on Codex's page (chat.js wrapTables): the table scrolling sideways in its box, faded at a side that
+   has more. */
 .md-table {
   display: flex;
   flex-direction: column;
   margin: 0 0 8px;
-}
-.md-table > .table-copy {
-  align-self: flex-end;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  margin-bottom: 2px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: none;
-  color: var(--vscode-icon-foreground, var(--vscode-foreground));
-  cursor: pointer;
-}
-.md-table > .table-copy:hover {
-  background: var(--vscode-toolbar-hoverBackground);
 }
 .md-table > .table-scroll {
   overflow-x: auto;
@@ -1431,6 +1413,10 @@ body.vscode-high-contrast .exit-code {
 
 /* ---------- requests: the open one sits right above the message box ---------- */
 
+/* A request's card takes the focus on a click, for Enter to answer it (chat.js P.enterAnswers), and draws no ring for it. */
+.permission:focus {
+  outline: none;
+}
 /* Centred on the panel like the message box: the log's right padding is 15px wider than its left. The sticky position
    counts the log's bottom padding, which is the bottom bar's height, so with the log scrolled away from its end the
    request still sits just above the bar's fading strip, as it does at the end. */
@@ -2150,6 +2136,27 @@ body .permission.settled {
 .notice.level-local.line-warning .warning-head {
   font-weight: 500;
   color: var(--at-ink-strong, var(--vscode-foreground));
+}
+/* The line that says a conversation's messages could not be read (chat.js applyHistoryFailed), at the top of the log:
+   its Retry a link after the words. */
+.notice.load-line[hidden] {
+  display: none;
+}
+.notice.load-line .load-retry {
+  margin-left: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.notice.load-line .load-retry:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.notice.load-line .load-retry:disabled {
+  color: var(--muted);
+  cursor: default;
 }
 /* Its inline code (chat.js codeSpans), as a reply's. */
 .notice.level-local code {
@@ -3697,18 +3704,58 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
 .goal-edit-cover[hidden] {
   display: none;
 }
+/* As Codex's own box: the goal's mark in a small rounded square over the title, × at the top right, the title larger. */
 .goal-edit {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: min(100%, 480px);
-  padding: 12px;
+  gap: 12px;
+  width: min(100%, 420px);
+  padding: 20px;
   border: 1px solid var(--vscode-widget-border, var(--rule));
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
 }
+.goal-edit-mark {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 10px;
+  color: var(--vscode-foreground);
+}
+.goal-edit-mark .codicon {
+  font-size: 18px;
+}
+.goal-edit-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
+}
+.goal-edit-close:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.goal-edit-close:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
 .goal-edit-title {
+  font-size: 16px;
   font-weight: 600;
 }
 .goal-edit-text {
@@ -4297,10 +4344,6 @@ button.pill:hover, .pill:hover {
   flex: 1 1 auto;
   min-width: 0;
 }
-.model-switch-desc {
-  font-size: var(--small);
-  color: var(--muted);
-}
 .switch-track {
   position: relative;
   flex: none;
@@ -4869,6 +4912,14 @@ body.vscode-high-contrast .menu-item.active {
 .menu-item.panel .menu-name {
   min-width: 7.5em;
 }
+/* A name too long for the row is cut with an ellipsis, as the panel cuts a command's name, rather than widening the
+   list past its box. */
+body[data-agent="Claude Code"] #menu[data-kind="slash"] .menu-name {
+  flex-shrink: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .menu-item.slash.panel .menu-desc {
   text-align: left;
 }
@@ -4993,6 +5044,17 @@ body.vscode-high-contrast .menu-item.active {
   width: 24px;
   height: 22px;
   padding: 0;
+}
+/* A Pasted text chip opens its words, as Claude Code's panel's does, with a focus ring of VS Code's colour. */
+.att-chip.att-pasted {
+  cursor: pointer;
+}
+.att-chip.att-pasted:focus {
+  outline: none;
+}
+.att-chip.att-pasted:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
 }
 
 /* Claude Code Plus's box: 400px of 11px text, 6px above the ℹ button (the page sets its bottom and left as it opens). */
@@ -5217,6 +5279,10 @@ button.ctx-compact {
   list-style: none;
 }
 #background > summary::-webkit-details-marker {
+  display: none;
+}
+/* The map /workflows and /tasks open while nothing runs in the background has no pill under the box. */
+#background.solo > summary {
   display: none;
 }
 #background > summary::before {
@@ -5759,14 +5825,166 @@ body[data-agent="Codex"] .map-full-wrap > .map-full {
   border-top: 0.5px solid var(--box-edge);
 }
 
-/* ---------- a Claude Code ReportFindings call's findings (the Code review card) ---------- */
+/* ---------- a Claude Code ReportFindings call's findings (the Report findings card, chat.js P.findingsInto) ---------- */
 
-.md.code-review {
+/* As the Claude Code panel's new look draws them: an item each, parted by a hairline, its number in a column of its
+   own; a click on them opens the call's input in an editor. */
+.review-findings {
   padding: 6px 10px;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.md.code-review > :first-child { margin-top: 0; }
-.md.code-review > :last-child { margin-bottom: 0; }
+.review-findings .findings {
+  --number-room: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--at-ink-read, var(--vscode-foreground));
+}
+.review-findings .findings:not([data-digits="1"]) {
+  --number-room: calc(18px + 1ch);
+}
+.review-findings .findings > li {
+  padding: 8px 0 8px var(--number-room);
+  border-top: 1px solid var(--at-hairline, var(--line));
+}
+.review-findings .findings > li:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.review-findings .findings > li:last-child {
+  padding-bottom: 2px;
+}
+/* Its number, its place, the folder after it, and its severity at the right. */
+.review-findings .finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0 0 0 calc(-1 * var(--number-room));
+}
+.review-findings .finding-number {
+  flex: 0 0 var(--number-room);
+}
+.review-findings .finding-number,
+.review-findings .finding-label,
+.review-findings .finding-folder {
+  color: var(--at-ink-quiet, var(--muted));
+}
+.review-findings .finding-folder {
+  font-size: var(--small);
+}
+.review-findings .finding-place {
+  flex: 8em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.review-findings .finding-place > .file-link {
+  margin-right: 2px;
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+.review-findings .finding-place > .file-link:hover,
+.review-findings .finding-place > .file-link:focus-visible {
+  text-decoration: underline;
+}
+/* A dot before the severity's words where it has a colour: red for a security finding, green for one fixed, grey for
+   one that needed no change; other words are grey, with no dot. */
+.review-findings .finding-severity {
+  flex: none;
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: var(--small);
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.review-findings .finding-severity::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--dot);
+}
+.review-findings .finding-severity[data-kind="important"] {
+  --dot: var(--fail);
+}
+.review-findings .finding-severity[data-kind="fixed"] {
+  --dot: var(--ok);
+}
+.review-findings .finding-severity[data-kind="no_change_needed"] {
+  --dot: var(--at-ink-quiet, var(--muted));
+}
+.review-findings .finding-severity[data-kind=""] {
+  color: var(--at-ink-quiet, var(--muted));
+}
+.review-findings .finding-severity[data-kind=""]::before {
+  content: none;
+}
+@media (forced-colors: active) {
+  .review-findings .finding-severity::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+.review-findings .finding-text {
+  margin: 3px 0 0;
+}
+.review-findings .finding-text code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+/* What folds: each paragraph past three lines, and the findings past the first ones and the failure scenarios, until
+   the button under them unfolds them; the second rule is after the first, which would show a folded paragraph. */
+.review-findings.folds:not(.unfolded) .finding-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.review-findings.folds:not(.unfolded) .finding-folded {
+  display: none;
+}
+/* A result that is not the program's answer for the findings shows under them, a line between (chat.js reviewed). */
+.review-findings:not([hidden]) ~ .tool-row:not([hidden]) {
+  border-top: 0.5px solid var(--box-edge);
+}
+.review-findings .findings-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.review-findings .findings-more,
+.review-findings .findings-open {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--small);
+  line-height: 20px;
+  cursor: pointer;
+}
+.review-findings .findings-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.review-findings .findings-more .codicon {
+  font-size: 12px;
+}
+.review-findings .findings-open {
+  margin: 0 0 0 auto;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.review-findings .findings-more:hover, .review-findings .findings-more:focus-visible,
+.review-findings .findings-open:hover, .review-findings .findings-open:focus-visible {
+  color: var(--vscode-foreground);
+}
 
 /* ---------- a todowrite call's list ---------- */
 
@@ -5929,6 +6147,16 @@ body:not(.focus-view) :is(.focus-line, .focus-bg, .focus-end) {
   opacity: 0.6;
   cursor: default;
 }
+/* Why a move to the background did not happen, beside the button, as the panel's new look says it there. */
+.focus-bg-note {
+  align-self: center;
+  margin-right: 8px;
+  min-width: 0;
+  color: var(--muted);
+}
+.focus-bg-note:empty {
+  display: none;
+}
 /* The working line's right end in Focus view (chat.js paintWorking), as Claude Code Plus places its clock beside the
    panel's spinner: small grey words at the line's right edge. */
 body #status.working .tool-clock.focus-clock {
@@ -5950,6 +6178,23 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.state-runn
 body.vscode-light[data-agent="Claude Code"] .focus-line.state-running:not(.waiting)::before {
   background: var(--cc-clay);
   box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cc-clay) 30%, transparent);
+}
+/* A turn whose command still runs in the background has a ring for its dot, as the panel's new look draws it. */
+.focus-line.tl.goes-on::before {
+  box-sizing: border-box;
+  background: transparent;
+  border: 1.5px solid var(--vscode-progressBar-background);
+  box-shadow: none;
+  animation: none;
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.tl.goes-on::before {
+  border-color: var(--cc-orange);
+}
+body.vscode-light[data-agent="Claude Code"] .focus-line.tl.goes-on::before {
+  border-color: var(--cc-clay);
+}
+body.vscode-high-contrast .focus-line.tl.goes-on::before {
+  border-width: 2px;
 }
 /* Lit in the same grey as a hovered button, which is how Claude Code Plus lights its own. */
 #focusBtn[aria-pressed="true"] {
@@ -6771,10 +7016,12 @@ details.reasoning.aside > summary .label {
   border-radius: 6px;
   white-space: nowrap;
 }
-/* Review mode under a message, as Codex's page writes it there: small words in the description colour, no box. */
-.wake-badge.review-badge {
-  padding: 0;
-  border: none;
+/* Review mode under a message at its right, as Codex's page writes it there: small words in the description colour,
+   no box, where a goal's Sent as goal is (.sent-goal). */
+.review-mark {
+  margin-top: 4px;
+  text-align: right;
+  font-size: var(--small);
   color: var(--vscode-descriptionForeground, var(--muted));
 }
 /* The explanation Codex gives with a plan update, under its list. */
@@ -7602,13 +7849,56 @@ body .out-foot {
 .out-open:hover, .out-open:focus-visible {
   color: var(--vscode-foreground);
 }
-/* A web fetch's Fetched opens the page it got (chat.js openFetched). */
-.tool-head .tool-state.fetched-open {
+/* The words at the end of a row that open something, underlined as the Claude Code panel's new look has them: a web
+   fetch's Fetched the page it got (chat.js openFetched), "No problems reported" the call's result and No findings its
+   input (chat.js dataset.opens). */
+.tool-head .tool-state.fetched-open,
+.tool-head .tool-state[data-opens] {
   cursor: pointer;
-}
-.tool-head .tool-state.fetched-open:hover {
   text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tool-head .tool-state.fetched-open:hover,
+.tool-head .tool-state[data-opens]:hover,
+.tool-head .tool-state[data-opens]:focus-visible {
   color: var(--at-ink-strong);
+}
+/* A web fetch's address is a link, in the colour of links (chat.js P.webAddress). */
+body .tool-head .tool-summary > a.web-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+body .tool-head .tool-summary > a.web-link:hover,
+body .tool-head .tool-summary > a.web-link:focus-visible {
+  text-decoration: underline;
+}
+/* A row that is a line with nothing to open, its words at the right end (chat.js tool-line). */
+body .tool.tool-line > .tool-head {
+  cursor: default;
+}
+body .tool.tool-line > .tool-head .chev,
+body .tool.tool-line > .tool-body {
+  display: none;
+}
+/* The editor's problems and a card of findings are open from the start, their arrow only while the row is pointed at
+   (chat.js tool-card). */
+body .tool.tool-card.open > .tool-head:not(:hover):not(:focus-visible) .chev::before {
+  opacity: 0;
+}
+/* The editor's problems: the tool's words after a dot, and a box without OUT, which a screen reader still reads
+   (chat.js diag-row). */
+body .tool.diag-row > .tool-head .tool-summary::before {
+  content: '\00b7\00a0';
+  color: var(--at-ink-quiet, var(--muted));
+}
+body .tool.diag-row .tool-out > .tool-row-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 /* A closed command's row says "Command ›", and a plan's file "+N ›", without a hover (chat.js shut, ownRow). */
 body .tool.shut-row:not(.open) > .tool-head .chev::before {

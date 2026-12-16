@@ -105,7 +105,7 @@ const NOTIFICATIONS = Object.freeze({
   'externalAgentConfig/import/completed': answersUnused('externalAgentConfig/import'),
   'fs/changed': answersUnused('fs/watch'),
   'model/rerouted': { in: 'native.js', handled: 'an `other` row saying the request was routed to the model Codex switched to, with Codex\'s warning for a cyber-abuse risk' },
-  'model/verification': { in: 'native.js', handled: 'an `other` row with the verifications Codex reports for the model' },
+  'model/verification': { in: 'approvals.js', handled: 'for trustedAccessForCyber, an `other` row the page draws only as the banner over the message box that Codex\'s panel draws for repeated cybersecurity flags, at most once a day' },
   'modelProvider/authRecoveryStarted': { in: 'native.js', handled: 'an `other` row while Codex signs in to the model provider again' },
   'modelProvider/authRecoveryCompleted': { in: 'native.js', handled: 'the end of that sign-in, in the row its start made' },
   'turn/moderationMetadata': { in: 'native.js', handled: 'left off the page on purpose: moderation data Codex\'s own panel does not show either' },

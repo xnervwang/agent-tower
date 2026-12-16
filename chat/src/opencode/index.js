@@ -181,7 +181,9 @@ function documentBlocks(documents, embedded) {
   if (!embedded) return { prompt, shown };
   for (const d of Array.isArray(documents) ? documents : []) {
     if (!d || (d.kind !== 'pdf' && d.kind !== 'text') || typeof d.data !== 'string' || !d.data) continue;
-    const name = String(d.name || '').split(/[\\/]/).pop() || 'Document';
+    /* A text an editor command attached (`context` 'editor') keeps its whole name, as its card shows it: a slash there
+       is part of a problem's message, not a folder. */
+    const name = (d.kind === 'text' && d.context === 'editor' ? String(d.name || '').trim() : String(d.name || '').split(/[\\/]/).pop()) || 'Document';
     const bytes = Buffer.from(d.data, 'base64');
     if (!bytes.length) continue;
     const mimeType = d.kind === 'pdf' ? 'application/pdf' : 'text/plain';
@@ -304,6 +306,16 @@ function createOpenCode(opts = {}) {
   /* The environment OpenCode and its subcommands start from: the extension host's, or what opts.baseEnv() gives. */
   const baseEnv = () => (typeof opts.baseEnv === 'function' && opts.baseEnv()) || process.env;
   const exportWaitMs = opts.exportWaitMs > 0 ? opts.exportWaitMs : EXPORT_WAIT_MS;
+  /* The `opencode run` outside this extension that writes session `id` now, as its place in the session list names it
+     (src/opencode/elsewhere.js writersIn), or '': read from /proc on Linux, where that takes no other program; ''
+     elsewhere, where the chat page's banner is all that keeps a message from going (src/opencode/outside.js). */
+  const outsideWriter = typeof opts.outsideWriter === 'function' ? opts.outsideWriter : (id) => {
+    if (process.platform !== 'linux') return '';
+    const { linuxProcesses, writersIn } = require('./elsewhere');
+    const os = require('os');
+    const found = writersIn(linuxProcesses('/proc', fs), [id], [os.homedir()]).get(id);
+    return found && found.length ? found[0].label : '';
+  };
   /* The session capabilities OpenCode last said it has, kept when its process stops. */
   let knownSessionCaps = null;
   let settings = { binaryPath: opts.binaryPath || '', env: { ...(opts.env || {}) }, permissions: opts.permissions !== false, config: opts.config || null,
@@ -1386,6 +1398,18 @@ function createOpenCode(opts = {}) {
         prompt.push(...files.prompt);
         attachments.push(...files.shown);
         if (h.disposed) return Promise.resolve(null);
+        /* A message that would start a turn while an `opencode run` writes the conversation is not sent: two programs
+           would write it at once. Its turnEnd says why, and the page shows that and puts the words back
+           (src/host/send-blocked.js). */
+        if (!h.running && !h.own && !queue.length) {
+          let writer = '';
+          try { writer = outsideWriter(id) || ''; } catch (_) { writer = ''; }
+          if (writer) {
+            log(`a message to ${id} was not sent: ${writer} writes it`);
+            return Promise.resolve({ type: 'turnEnd', reason: 'error', at: now(),
+              error: { kind: 'unavailable', outside: true, message: `This conversation runs in ${writer}. Send the message again once it has ended there.` } });
+          }
+        }
         return new Promise((resolve) => {
           /* Rejected by watchStop, or when the turn is stopped while it waits for a restart. */
           let giveUp;
@@ -1514,7 +1538,9 @@ function createOpenCode(opts = {}) {
         q.resolve(action === 'accept' ? { action, content } : { action });
         const k = h.turnAsks.get(q.rpcId);
         if (k) { k.action = action; if (action === 'accept') k.content = content; }
-        emit([{ type: 'questionSettled', requestId, action }]);
+        /* The answer goes with it: a page drawn again from the events the conversation host keeps shows the form as
+           it was filled in. */
+        emit([{ type: 'questionSettled', requestId, action, ...(action === 'accept' ? { answer: { ...content } } : {}) }]);
         settleStatus();
         ownArm();
         saveAfter();
@@ -1625,7 +1651,8 @@ function createOpenCode(opts = {}) {
         if (k.kind === 'question') {
           const ev = { type: 'question', requestId: k.requestId, message: String(params.message || ''), schema: params.requestedSchema };
           if (typeof params.toolCallId === 'string' && params.toolCallId) ev.toolId = params.toolCallId;
-          emit(k.action ? [ev, { type: 'questionSettled', requestId: k.requestId, action: k.action }] : [ev]);
+          const given = k.action === 'accept' && k.content && typeof k.content === 'object' && !Array.isArray(k.content) ? { answer: { ...k.content } } : {};
+          emit(k.action ? [ev, { type: 'questionSettled', requestId: k.requestId, action: k.action, ...given }] : [ev]);
         } else {
           const r = m.permission(k.requestId, params.toolCall);
           const from = subagentOf(params.toolCall && params.toolCall.toolCallId);
@@ -1794,8 +1821,8 @@ function createOpenCode(opts = {}) {
   /* What session/list returned at the last listing, by the folder asked for ('' for all), for a listing that starts no
      OpenCode (listSessions). */
   const listed = new Map();
-  /* When the user last wrote in a listed conversation, from OpenCode's database, which a conversation not opened here
-     has no other way to say; one opened here keeps the later of the two. */
+  /* When the user last wrote in a listed conversation, when its last turn ended with a reply, and when it started,
+     from OpenCode's database, which session/list does not say; one opened here keeps the later of the first two. */
   const userTimes = createUserTimes({ log, open: opts.openDatabase });
   /* OpenCode 2's database, found once for each OpenCode in use: { key, file }, '' when there is none. */
   let dbOf = { key: null, file: '' };
@@ -1814,8 +1841,16 @@ function createOpenCode(opts = {}) {
     const file = await databaseFile();
     if (!file) return rows;
     const updated = new Map(sessions.map((x) => [x.sessionId, String(x.updatedAt || '')]));
-    const at = userTimes.read(file, rows.map((r) => ({ id: r.id, updatedAt: updated.get(r.id) || '' })));
-    for (const r of rows) if (at.get(r.id) > r.lastUserAt) r.lastUserAt = at.get(r.id);
+    const keyed = rows.map((r) => ({ id: r.id, updatedAt: updated.get(r.id) || '' }));
+    const at = userTimes.read(file, keyed);
+    const replied = userTimes.replies(file, keyed);
+    /* When it started, which a supervisor's New conversations goes by; a row whose start is not known has none. */
+    const made = userTimes.created(file, rows.map((r) => r.id));
+    for (const r of rows) {
+      if (at.get(r.id) > r.lastUserAt) r.lastUserAt = at.get(r.id);
+      if (replied.get(r.id) > r.lastReplyAt) r.lastReplyAt = replied.get(r.id);
+      if (made.get(r.id) > 0) r.createdAt = made.get(r.id);
+    }
     return rows;
   }
   /* The rows of `sessions` (session/list's) and of the conversations open here in folder `cwd` (any when ''). */

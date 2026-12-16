@@ -30,7 +30,8 @@ test('the commands are in package.json, in the Command Palette of a trusted work
 
 test('a Codex tab has /settings and /mcp, the extension registers the commands, and Show MCP Servers lists Codex\'s', () => {
   assert.match(INDEX, /name: 'settings', description: 'Open Codex Settings/);
-  assert.match(INDEX, /executeCommand\(`\$\{brand\.prefix\}\.openCodexSettings`, \{ sessionId: entry\.id \}\)/, '/settings opens the tab for this conversation');
+  assert.match(INDEX, /executeCommand\(`\$\{brand\.prefix\}\.openCodexSettings`, \{ sessionId: entry\.id, \.\.\.\(text === 'plugins' \? \{ section: 'plugins' \} : \{\}\) \}\)/,
+    '/settings opens the tab for this conversation, at Plugins for a plugin a message names');
   assert.match(INDEX, /if \(name === 'mcp'\) return showMcp\(entry\.id\);/);
   assert.match(INDEX, /subs\.push\(\.\.\.codexCommands\.register\(\)\);/);
   assert.match(INDEX, /if \(of && backend\.engineOf\(of\) === 'codex'\) \{\n\s*const listed = await codexCommands\.mcpText\(of\);/);

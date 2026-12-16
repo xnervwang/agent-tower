@@ -68,8 +68,8 @@ test('the page loads highlight.js before its own script, and colours its classes
   const { panel, chat } = setup();
   try {
     assert.match(panel.webview.html, /cdn-assets\/highlight\.min\.js"><\/script>\n<script src="[^"]*media\/kit\.js/);
-    assert.match(PAGE, /window\.markdownit\(\{ html: false, linkify: true, breaks: document\.body\.dataset\.agent !== 'Codex', highlight: codeHtml \}\)/,
-      'a single line break is a line break, except on Codex\'s page');
+    assert.match(PAGE, /window\.markdownit\(\{ html: false, linkify: true, breaks: true, highlight: codeHtml \}\)/,
+      'a single line break is a line break on every agent\'s page');
     for (const [cls, v] of [['keyword', 'debugTokenExpression-boolean'], ['string', 'debugTokenExpression-string'], ['number', 'debugTokenExpression-number'],
       ['title', 'symbolIcon-functionForeground'], ['type', 'symbolIcon-classForeground'], ['variable', 'symbolIcon-variableForeground'], ['comment', 'charts-green']]) {
       assert.match(CSS, new RegExp(`\\.hljs-${cls}\\b[^{]*\\{[^}]*--vscode-${v}`), cls);
@@ -174,7 +174,7 @@ test('a frame spends SLICE_MS on the waiting replies in the log, the last first,
 test('an update lays the page out once: the log is scrolled back to its end a frame later, and the buttons of your messages and the times are written only when they change', () => {
   assert.match(PAGE, /m\.type === 'update'\) \{\n\s*const wasAtBottom = stick;\n\s*for \(const item of m\.items \|\| \[\]\) upsert\(item\);\n\s*if \(m\.head\) applyHead\(m\.head\);\n\s*if \(wasAtBottom\) scheduleEnd\(\);/);
   assert.match(PAGE, /endFrame = requestAnimationFrame\(\(\) => \{ endFrame = 0; if \(stick\) scrollEnd\(\); \}\);/, 'unless the user has scrolled away meanwhile');
-  assert.match(PAGE, /if \(key === rewindKey\) return;\n\s*rewindKey = key;\n\s*for \(const entry of userEntries\) showRewind\(entry\);/);
+  assert.match(PAGE, /if \(key === rewindKey && last === rewindLast\) return;\n\s*rewindKey = key;\n\s*rewindLast = last;\n\s*for \(const entry of userEntries\) showRewind\(entry\);/);
   assert.doesNotMatch(PAGE, /for \(const entry of nodes\.values\(\)\) showRewind\(entry\);/);
   assert.match(PAGE, /put\(target, shown \|\| stamp\(item\.at\)\);/);
   assert.match(PAGE, /stampIn\(entry\.time, item, item\.doneAt \? `\$\{stamp\(item\.at\)\}→\$\{clock\(item\.doneAt\)\}` : ''\);/, "a call's start and end times in one write");

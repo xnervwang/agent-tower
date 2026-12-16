@@ -144,11 +144,12 @@ test('Session History shows the sidebar with the list at its top, also with no c
     await until(() => view.webview.posted.some((m) => m.type === 'historyShow'));
     assert.deepStrictEqual(view.webview.posted.filter((m) => m.type === 'historyShow'), [{ type: 'historyShow', at: 'top', toggle: true }], 'the list opens at the top, and the button pressed again closes it');
     view.fromPage({ type: 'historyOpen' });
-    assert.strictEqual(control.state.context['agentTower.chat.sidebarHistoryOpen'], true, 'with it open, the title bar has Hide Session History');
+    assert.strictEqual(control.state.context['agentTower.chat.sidebarHistory'], 'open', 'with it open, the title bar has Hide Session History');
     assert.strictEqual(await control.state.handlers['agentTower.chat.hideHistory'](), true);
-    assert.deepStrictEqual(view.webview.posted.filter((m) => m.type === 'historyHide'), [{ type: 'historyHide' }], 'which closes it');
+    assert.deepStrictEqual(view.webview.posted.filter((m) => m.type === 'historyShow').pop(), { type: 'historyShow', at: 'top', toggle: true }, 'which closes it');
     view.fromPage({ type: 'historyClose' });
-    assert.strictEqual(control.state.context['agentTower.chat.sidebarHistoryOpen'], false, 'and then Session History again');
+    assert.strictEqual(control.state.context['agentTower.chat.sidebarHistory'], 'closed', 'and then Session History again');
+    assert.strictEqual(await control.state.handlers['agentTower.chat.hideHistory'](), false, 'with nothing open it has nothing to close');
     view.fromPage({ type: 'historyOpen' });
 
     view.fromPage({ type: 'historyPick', key: JSON.stringify([own, b]) });

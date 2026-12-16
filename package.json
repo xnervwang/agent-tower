@@ -519,6 +519,11 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.openClaudeInTerminal",
+        "title": "Open Claude Code in Terminal",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.cycleCodexSpeed",
         "title": "Cycle Codex Speed",
         "category": "Agent Tower"
@@ -555,9 +560,7 @@
       },
       {
         "command": "agentTower.chat.addCellToConversation",
-        "title": "Add Cell to Conversation",
-        "category": "Agent Tower",
-        "icon": "$(comment-discussion)"
+        "title": "Agent Tower: Add Cell to Chat"
       },
       {
         "command": "agentTower.chat.fixTestFailure",
@@ -590,6 +593,18 @@
         "title": "Deny",
         "category": "Agent Tower",
         "icon": "$(close)"
+      },
+      {
+        "command": "agentTower.chat.acceptProposedDiff",
+        "title": "Accept Proposed Changes",
+        "category": "Agent Tower",
+        "icon": "$(check)"
+      },
+      {
+        "command": "agentTower.chat.rejectProposedDiff",
+        "title": "Reject Proposed Changes",
+        "category": "Agent Tower",
+        "icon": "$(discard)"
       },
       {
         "command": "agentTower.chat.reviewSessionChanges",
@@ -779,12 +794,12 @@
         },
         {
           "command": "agentTower.chat.showHistory",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted && !agentTower.chat.sidebarHistoryOpen",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory != open && isWorkspaceTrusted",
           "group": "navigation@0"
         },
         {
           "command": "agentTower.chat.hideHistory",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted && agentTower.chat.sidebarHistoryOpen",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory == open && isWorkspaceTrusted",
           "group": "navigation@0"
         },
         {
@@ -854,7 +869,7 @@
         },
         {
           "command": "agentTower.chat.addCellToConversation",
-          "when": "notebookEditorFocused && isWorkspaceTrusted"
+          "when": "activeEditor == 'workbench.editor.notebook' && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.resolveMergeConflicts",
@@ -958,7 +973,7 @@
         },
         {
           "command": "agentTower.chat.diffAllowOnce",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && isWorkspaceTrusted"
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
@@ -966,7 +981,15 @@
         },
         {
           "command": "agentTower.chat.diffDeny",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && isWorkspaceTrusted"
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.acceptProposedDiff",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.rejectProposedDiff",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.reviewSessionChanges",
@@ -1038,7 +1061,7 @@
         },
         {
           "command": "agentTower.chat.hideHistory",
-          "when": "agentTower.chat.sidebarHistoryOpen && isWorkspaceTrusted"
+          "when": "agentTower.chat.sidebarHistory == open && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.chooseModel",
@@ -1197,6 +1220,10 @@
           "when": "isWorkspaceTrusted"
         },
         {
+          "command": "agentTower.chat.openClaudeInTerminal",
+          "when": "isWorkspaceTrusted"
+        },
+        {
           "command": "agentTower.chat.cycleCodexSpeed",
           "when": "isWorkspaceTrusted"
         },
@@ -1249,8 +1276,18 @@
           "group": "navigation@0"
         },
         {
+          "command": "agentTower.chat.acceptProposedDiff",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs",
+          "group": "navigation@1"
+        },
+        {
+          "command": "agentTower.chat.rejectProposedDiff",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs",
+          "group": "navigation@2"
+        },
+        {
           "command": "agentTower.chat.diffAllowOnce",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs",
           "group": "navigation@1"
         },
         {
@@ -1260,7 +1297,7 @@
         },
         {
           "command": "agentTower.chat.diffDeny",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs",
           "group": "navigation@3"
         },
         {
@@ -2399,6 +2436,24 @@
       {
         "id": "claude-changed-parts",
         "aliases": []
+      },
+      {
+        "id": "agentTower.chatTab.opencode",
+        "aliases": [],
+        "filenamePatterns": ["/ses_*/*"],
+        "icon": { "light": "./chat/images/tabs/opencode-light.svg", "dark": "./chat/images/tabs/opencode-dark.svg" }
+      },
+      {
+        "id": "agentTower.chatTab.claude",
+        "aliases": [],
+        "filenamePatterns": ["/????????-????-4???-????-????????????/*"],
+        "icon": { "light": "./chat/images/tabs/claude-light.svg", "dark": "./chat/images/tabs/claude-dark.svg" }
+      },
+      {
+        "id": "agentTower.chatTab.codex",
+        "aliases": [],
+        "filenamePatterns": ["/????????-????-7???-????-????????????/*"],
+        "icon": { "light": "./chat/images/tabs/codex-light.svg", "dark": "./chat/images/tabs/codex-dark.svg" }
       }
     ],
     "configurationDefaults": {

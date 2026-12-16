@@ -30,7 +30,25 @@
  * Tower has no setting of the same effect for. Once skillsListBudget and disabledSkills are carried over, the Codex engine
  * writes them into config.toml, where that extension left the same values, and keeps them as its own
  * (src/engines/codex/skill-settings.js), so that putting them back from here takes them out again.
+ *
+ * OpenCode Agent Plus named its settings opencodeAgentPlus.*, and each it had but loadRestoredTabs, which Agent Tower has
+ * no setting for, is carried to Agent Tower's of the same name under agentTower.chat (OPENCODE_TAKEN). A page setting
+ * more than one of the three had is carried from the first of Claude Code Plus, Codex Plus and OpenCode Agent Plus that
+ * set it: with OpenCode Agent Plus last, a user whose other settings were carried before its own were looked for ends
+ * with the same values as one who starts now. Its model is carried only as an OpenCode model (ACCEPTS): a Claude Code or
+ * Codex one there would start that agent.
+ *
+ * Agent Tower's machine settings (the OpenCode path, the permission switch, the environment, the Bedrock profile and
+ * Region) are, in a remote window, read from the remote machine's settings and written there, never to or from the local
+ * user settings, while the global state is the local one every window shares. So each machine is taken on its own
+ * (keptAs: the remote and its host name in the key), and the old value is the remote machine's: inspect()'s
+ * globalRemoteValue where VS Code gives it; else its globalValue while OpenCode Agent Plus runs in this extension host
+ * and declares the setting for the machine, as VS Code then reads it from the remote settings alone. Otherwise
+ * globalValue may be the local machine's, and nothing is carried.
  */
+const os = require('os');
+const { engineOfModel } = require('../../../src/engines/index');
+
 const PREFIXES = Object.freeze(['claudeCodePlus.', 'claudeCodeWorkPlan.', 'claudeCodeExtras.']);
 const OLD_ONLY = Object.freeze({ conversations: 'agentTower.conversationsView', webviewRequestLimit: 'agentTower.webviewRequestLimit' });
 const CODEX_PREFIXES = Object.freeze(['codexPlus.', 'codexExtras.']);
@@ -103,6 +121,20 @@ const CODEX_TAKEN = Object.freeze({
   infoButton: 'agentTower.chat.infoButton',
 });
 
+const OPENCODE_PREFIX = 'opencodeAgentPlus.';
+const OPENCODE_ID = 'xnervwang.opencode-agent-plus';
+
+/* Agent Tower's setting for each of OpenCode Agent Plus's, by the name after its prefix. */
+const OPENCODE_TAKEN = Object.freeze(Object.fromEntries(['model', 'openCodeModels', 'autosave', 'attachOpenFile', 'attachSelection',
+  'useCtrlEnterToSend', 'showFixActions', 'opencode.path', 'opencode.askPermissions', 'opencode.environment', 'todoList', 'bedrock.profile',
+  'bedrock.region', 'workPlan', 'planBar', 'conversationLinks', 'supervisorBadgeLanguage', 'foldedMessageLines', 'focusView', 'pinPrompt',
+  'conversationBrief', 'tellOpenCodeYourTimeZone'].map((name) => [name, `agentTower.chat.${name}`])));
+
+/* Values a setting here takes by its type but would read otherwise, by the setting. */
+const ACCEPTS = Object.freeze({ 'agentTower.chat.model': (v) => engineOfModel(v) === 'opencode' });
+
+const MACHINE = new Set(['machine', 'machine-overridable']);
+
 /*
  * codexPlus.deleteArchivedAfterDays, the days after which that extension deleted Codex's archived conversations, 0 for
  * never, as { to, value } for the setting it becomes, or { to, why } when it is not carried. Agent Tower's settings
@@ -137,10 +169,10 @@ function fits(v, schema) {
   return true;
 }
 
-/* The properties of Agent Tower's settings, from its package.json. */
-function propsOf(vscode) {
+/* The properties of the settings of the extension `id` running in this extension host, from its package.json. */
+function propsOf(vscode, id = SELF) {
   try {
-    const ext = vscode.extensions && vscode.extensions.getExtension(SELF);
+    const ext = vscode.extensions && vscode.extensions.getExtension(id);
     const conf = ext && ext.packageJSON && ext.packageJSON.contributes ? ext.packageJSON.contributes.configuration : null;
     return Object.assign({}, ...[].concat(conf || []).map((c) => (c && c.properties) || {}));
   } catch (_) { return {}; }
@@ -150,28 +182,43 @@ function propsOf(vscode) {
  * Carries the settings over. `state` is the extension's global state (get, update). Resolves to the chat pages'
  * settings it set, as [[from, to, value]]; never rejects.
  */
-async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf(vscode) }) {
+async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf(vscode), host = os.hostname() }) {
   const done = [];
   try {
     const conf = vscode.workspace.getConfiguration();
     const kept = new Set(Array.isArray(state.get(KEPT)) ? state.get(KEPT).filter((k) => typeof k === 'string') : []);
     const before = kept.size;
+    const remote = String((vscode.env && vscode.env.remoteName) || '');
+    const onMachine = (to) => !!remote && MACHINE.has(String((props[to] || {}).scope || ''));
+    const keptAs = (to) => (onMachine(to) ? `${to}@${remote}:${host}` : to);
+    const userValue = (key, to, ext) => {
+      const i = conf.inspect(key);
+      if (!i || !onMachine(to)) return i ? i.globalValue : undefined;
+      if ('globalRemoteValue' in i) return i.globalRemoteValue;
+      if (ext && MACHINE.has(String((propsOf(vscode, ext)[key] || {}).scope || ''))) return i.globalValue;
+      if (i.globalValue !== undefined) log(`not carried over: ${key}, as VS Code does not tell here whether it is set on this machine`);
+      return undefined;
+    };
     const all = [...Object.entries(TAKEN).map(([name, to]) => [name, to, PREFIXES]), ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, PREFIXES.slice(1)]),
       ...Object.entries(CODEX_TAKEN).map(([name, to]) => [name, to, CODEX_PREFIXES]),
-      ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, CODEX_PREFIXES.slice(1)])];
-    for (const [name, to, prefixes] of all) {
-      if (kept.has(to)) continue;
-      const found = prefixes.map((p) => { const i = conf.inspect(p + name); return { key: p + name, value: i ? i.globalValue : undefined }; })
-        .find((o) => o.value !== undefined);
+      ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, CODEX_PREFIXES.slice(1)]),
+      ...Object.entries(OPENCODE_TAKEN).map(([name, to]) => [name, to, [OPENCODE_PREFIX], OPENCODE_ID])];
+    for (const [name, to, prefixes, ext] of all) {
+      const as = keptAs(to);
+      if (kept.has(as)) continue;
+      const found = prefixes.map((p) => ({ key: p + name, value: userValue(p + name, to, ext) })).find((o) => o.value !== undefined);
       if (!found) continue;
       const now = conf.inspect(to);
-      kept.add(to);
+      kept.add(as);
       if (now && now.globalValue !== undefined) continue;
-      if (!fits(found.value, props[to])) { log(`not carried over: ${found.key} is ${JSON.stringify(found.value)}, which ${to} does not take`); continue; }
+      if (!fits(found.value, props[to]) || (ACCEPTS[to] && !ACCEPTS[to](found.value))) {
+        log(`not carried over: ${found.key} is ${JSON.stringify(found.value)}, which ${to} does not take`);
+        continue;
+      }
       try {
         await conf.update(to, found.value, vscode.ConfigurationTarget.Global);
         done.push([found.key, to, found.value]);
-      } catch (e) { kept.delete(to); log(`carrying ${found.key} over to ${to} failed: ${(e && e.message) || e}`); }
+      } catch (e) { kept.delete(as); log(`carrying ${found.key} over to ${to} failed: ${(e && e.message) || e}`); }
     }
     const days = CODEX_PREFIXES.map((p) => { const i = conf.inspect(p + CODEX_DELETE_DAYS); return { key: p + CODEX_DELETE_DAYS, value: i ? i.globalValue : undefined }; })
       .find((o) => o.value !== undefined);
@@ -194,4 +241,5 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
   return done;
 }
 
-module.exports = { takePlusSettings, fits, codexDeleteDays, TAKEN, OLD_ONLY, CODEX_TAKEN, PREFIXES, CODEX_PREFIXES, CODEX_PREFIX, KEPT };
+module.exports = { takePlusSettings, fits, codexDeleteDays, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, PREFIXES, CODEX_PREFIXES, CODEX_PREFIX,
+  OPENCODE_PREFIX, OPENCODE_ID, KEPT };

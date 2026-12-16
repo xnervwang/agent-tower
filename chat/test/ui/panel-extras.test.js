@@ -80,12 +80,13 @@ test('the title bar buttons are in package.json for those diffs only, and Fork s
   assert.deepEqual(buttons.map((b) => b.command), ['agentTower.chat.diffAllowOnce', 'agentTower.chat.diffAllowInProject', 'agentTower.chat.diffDeny']);
   for (const b of buttons) {
     /* Allow in This Project only where the diff is not a Claude Code conversation's, whose diff has Accept and Reject. */
-    assert.equal(b.when, `resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.${b.command === 'agentTower.chat.diffAllowInProject' ? 'grantDiffs' : 'openDiffs'}`);
+    /* Allow Once and Deny not on a Claude Code request's diff either, which has Accept and Reject Proposed Changes. */
+    assert.equal(b.when, `resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.${b.command === 'agentTower.chat.diffAllowInProject' ? 'grantDiffs' : 'openDiffs && resourcePath not in agentTower.chat.proposedDiffs'}`);
     assert.match(DIFF_SCHEME, /^agenttowerchat-diff$/i, "the condition names the scheme the diffs are opened under");
     assert.match(b.group, /^navigation@/);
   }
   const palette = pkg.contributes.menus.commandPalette.filter((m) => /^agentTower\.chat\.diff(AllowOnce|Deny)$/.test(m.command));
-  assert.deepEqual(palette.map((m) => m.when), ['resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && isWorkspaceTrusted', 'resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && isWorkspaceTrusted'], 'and in the Command Palette, as Claude Code\'s');
+  assert.deepEqual(palette.map((m) => m.when), Array(2).fill('resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && isWorkspaceTrusted'), 'and in the Command Palette, as Claude Code\'s');
   assert.match(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8'), /const granting = \[\.\.\.openDiffs\]\.filter\(\(\[, v\]\) => !\(v && v\.panel && v\.panel\.state && v\.panel\.state\.engine === 'claude'\)\)/);
   const titles = Object.fromEntries(pkg.contributes.commands.map((c) => [c.command, c.title]));
   assert.deepEqual(buttons.map((b) => titles[b.command]), ['Allow Once', 'Allow in This Project', 'Deny']);

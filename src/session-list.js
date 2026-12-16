@@ -142,6 +142,8 @@ function sessionOf(raw) {
     /* Open with no message yet, as a new conversation's page before its first one: Next and Previous Conversation pass
        over it unless it is in front. Kept only when true. */
     ...(g('blank') === true ? { blank: true } : {}),
+    /* When its latest turn ended answering with quiet replies only, which lastReplyAt leaves out; kept only when given. */
+    ...(moment(g('quietAt')) > 0 ? { quietAt: moment(g('quietAt')) } : {}),
     actions: (Array.isArray(g('actions')) ? g('actions') : []).filter((a) => typeof a === 'string').slice(0, 20),
     hover: lines(g('hover'), 6, 200),
   });
@@ -443,6 +445,23 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
   }
 
+  /* The newest reply the user has seen once they have seen row `r`: its last reply, or the end of its latest turn when
+     that turn answered with quiet replies only (`quietAt`) and so ended later. */
+  const seenUpTo = (r) => Math.max(+r.lastReplyAt || 0, +r.quietAt || 0);
+  /*
+   * A turn that answered with quiet replies only leaves nothing to read, and its source leaves its reply out of
+   * lastReplyAt while it can tell it from a reply. A row with such a turn (`quietAt`) and no reply nobody saw counts as
+   * seen up to that turn's end, so that the quiet reply does not show unread once the source no longer tells it apart,
+   * as after the conversation's tab closed or the window reloaded. A row marked unread is left as it is.
+   */
+  function seenQuiet() {
+    for (const r of rows.values()) {
+      if (!(r.quietAt > r.seenAt) || !r.detail || rules.unread(r)) continue;
+      store.seen(r.sourceId, r.sessionId, r.quietAt);
+      r.seenAt = r.quietAt;
+    }
+  }
+
   /* A source that keeps its own record of what was read is told what the list marks as seen (noteSeen). */
   function tellSeen(list, seen) {
     for (const e of entries()) {
@@ -489,8 +508,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (!seenTimer) seenTimer = setTimeout(() => { seenTimer = 0; schedule(0); }, wait + 20);
       return;
     }
-    store.seen(r.sourceId, r.sessionId, r.lastReplyAt || 0);
-    Object.assign(r, { seenAt: Math.max(+r.seenAt || 0, +r.lastReplyAt || 0), unreadMark: false });
+    store.seen(r.sourceId, r.sessionId, seenUpTo(r));
+    Object.assign(r, { seenAt: Math.max(+r.seenAt || 0, seenUpTo(r)), unreadMark: false });
     tellSeen([r], true);
   }
 
@@ -1176,7 +1195,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         if (ids.length) await Promise.resolve(vscode.env.clipboard.writeText(ids.join('\n'))).catch((err) => say(`session list: copying session ids: ${(err && err.message) || err}`));
         return 'done';
       }
-      case 'markRead': for (const k of list) { const r = rows.get(k); store.seen(r.sourceId, r.sessionId, r.lastReplyAt || 0); } tellSeen(list.map((k) => rows.get(k)), true); break;
+      case 'markRead': for (const k of list) { const r = rows.get(k); store.seen(r.sourceId, r.sessionId, seenUpTo(r)); } tellSeen(list.map((k) => rows.get(k)), true); break;
       case 'archive': if (!ro) store.archive(pairs, true); break;
       case 'makeTemp': if (!ro) return makeTemp(list); break;
       case 'unarchive': if (!ro) store.archive(pairs, false); break;
@@ -1521,6 +1540,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       tellDue();
       tellTemp();
       markSeen();
+      seenQuiet();
       placeNew();
       countsValue = rules.counts([...rows.values()].filter((r) => !r.hidden));
       modelValue = null;

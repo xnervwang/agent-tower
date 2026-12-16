@@ -77,7 +77,8 @@
  *              with its first line or the tab closes
  *   snapshot   () => the conversation's state in src/host/session-manager.js. Its background commands and subagents,
  *              with what `detached` found, make the agent map (src/host/agent-map.js), which the page gets as
- *              'agentMap' each time it changes
+ *              'agentMap' each time it changes; 'taskOutput' { key } from the page gets the end of the output of a
+ *              background command the map names a file for (agent-map.js taskOutputOf())
  *   stop       (entry) => { ok, said } or a promise of it: stops an entry of the agent map whose `stop` is 'signal'
  *              (src/host/agent-stop.js) or 'engine' when the page sends 'stopWork' { key }, and the page gets 'stopWork'
  *              { key, ok } back; without it no entry can be stopped. An entry is 'engine' for a Codex conversation
@@ -104,7 +105,9 @@
  *   readOnly   { text, retry }: the page shows a history only, of a conversation another program has open. It draws
  *              `text` in a banner above the log, with a Retry button when `retry` is set ('readOnly' { text, retry,
  *              busy }), and its message box sends nothing. setReadOnly({ text, retry, busy }) changes the banner;
- *              `busy` says the conversation is being opened again, and Retry waits meanwhile
+ *              `busy` says the conversation is being opened again, and Retry waits meanwhile. A page of an open
+ *              conversation is held the same way while a program outside this window writes it (hold(info, retry),
+ *              src/opencode/outside.js), and release() takes the banner down ('readOnly' { clear: true })
  *   retry      called when the banner's Retry is pressed ('retry')
  *   ideContext { on(), set(on), onDidChange(fn), text(cwd) }: the IDE context toggle for a conversation whose agent takes
  *              it (attachments().ideContext, Codex's): on() and set() keep the one setting every page shares, text(cwd)
@@ -130,14 +133,16 @@
  * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Tower
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
  *
- * compose({ refs, draft }) puts @ references or a draft into the message box, after any text already there, and
- * focuses it; before the page has loaded, it waits. prefill(text, ms) does the same when Agent Tower asks, and
+ * compose({ refs, draft, keepLines }) puts @ references or a draft into the message box, after any text already there,
+ * and focuses it; before the page has loaded, it waits. prefill(text, ms) does the same when Agent Tower asks, and
  * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok, noBox? } back). draftMessage(text, ms)
  * puts a message from another conversation in an empty box without taking the focus.
  *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
- * a permission card gets Allow once, Allow in this project and Deny in its editor's title bar (see answerFromDiff);
- * its right side's path is listed under the context key agentTower.chat.openDiffs while the request is open. That of a
+ * a permission card gets Allow once, Allow in this project and Deny in its editor's title bar (see answerFromDiff), and
+ * a Claude Code request's Accept Proposed Changes and Reject Proposed Changes instead, as Claude Code's own diff;
+ * its right side's path is listed under the context key agentTower.chat.openDiffs while the request is open, and a
+ * Claude Code request's under agentTower.chat.proposedDiffs too. That of a
  * Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js, change-bars.js,
  * decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an
  * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
@@ -171,6 +176,9 @@ const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview'
 /* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
 const MAX_PLAN_NOTES = 50;
 const MAX_NOTE_WORDS = 2000;
+/* The plan Implement this plan? answers, kept to as much of it as a Codex page's plan tab shows (src/host/codex-timeline.js
+   PLAN_MAX), so that the tab showing it is found. */
+const MAX_IMPLEMENTED_PLAN = 200000;
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
@@ -187,6 +195,9 @@ const PROBLEMS_TITLE = 'Diagnostics: editor problems';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
 /* The open diffs whose tab has Allow in This Project (publishDiffs). */
 const GRANT_DIFFS_KEY = 'agentTower.chat.grantDiffs';
+/* The open diffs of Claude Code's requests, whose tab has Accept Proposed Changes and Reject Proposed Changes in
+   place of Allow Once and Deny, as Claude Code's own diff has. */
+const PROPOSED_DIFFS_KEY = 'agentTower.chat.proposedDiffs';
 /* The right sides of the diffs whose changes can be accepted or rejected one at a time (diff-review.js). */
 const REVIEW_DIFFS_KEY = 'agentTower.chat.reviewDiffs';
 /* The tools whose requests' diffs a Claude Code conversation reviews one change at a time. */
@@ -372,6 +383,7 @@ function publishDiffs() {
      its grant is named on the request's card, not by this button. */
   const granting = [...openDiffs].filter(([, v]) => !(v && v.panel && v.panel.state && v.panel.state.engine === 'claude')).map(([k]) => k);
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', GRANT_DIFFS_KEY, granting)).catch(() => {});
+  Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', PROPOSED_DIFFS_KEY, [...openDiffs.keys()].filter((k) => !granting.includes(k)))).catch(() => {});
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', OPEN_DIFFS_KEY, [...openDiffs.keys()])).catch(() => {});
   const under = JSON.stringify([...reviews.keys()]);
   if (under !== reviewsShown) {
@@ -383,6 +395,15 @@ function publishDiffs() {
 /* How long an answer to contextUsage stands while the context in use keeps its size: the breakdown also moves when
    instruction files, skills or memory files change between turns, as Claude Code Plus counts it. */
 const CONTEXT_FRESH_MS = 20000;
+/* The id of the view's latest compaction that completed, '' for none. */
+function lastCompaction(state) {
+  const items = state && Array.isArray(state.items) ? state.items : [];
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it && it.kind === 'compaction' && it.status === 'completed') return String(it.id || '');
+  }
+  return '';
+}
 
 /* The view's `context` event (src/ui/view-model.js) from a conversation's contextUsage() answer (src/engines/contract.js):
    the categories it counts by their names, the space left marked `free`, those not loaded (deferred) left out; the
@@ -416,6 +437,16 @@ function closeDiffTabs(paths) {
     .filter((t) => t.input instanceof vscode.TabInputTextDiff && t.input.modified && t.input.modified.scheme === DIFF_SCHEME && paths.includes(t.input.modified.path));
   if (tabs.length) Promise.resolve(vscode.window.tabGroups.close(tabs, true)).catch(() => {});
 }
+/* The tab of an open diff whose right side is `right`, or null. */
+function diffTabOf(vscode, right) {
+  if (!vscode || !vscode.window || !vscode.window.tabGroups || typeof vscode.TabInputTextDiff !== 'function') return null;
+  const key = right.toString();
+  return vscode.window.tabGroups.all.flatMap((g) => g.tabs)
+    .find((t) => t.input instanceof vscode.TabInputTextDiff && t.input.modified && t.input.modified.toString() === key) || null;
+}
+/* The vscode.diff calls still running, by their right side's path, so that a second call for a diff waits for the tab
+   the first one opens instead of opening another beside it. */
+const diffsOpening = new Map();
 
 /*
  * Answers the permission request whose diff has `uri` as its right side. Returns false when no such request is open
@@ -443,7 +474,7 @@ function reviewedInput(panel, requestId) {
 /* What the status bar says when a change cannot be decided. */
 const CHANGE_NOTES = Object.freeze({
   noDiff: 'Click in the right side of a proposed change first.',
-  tooMany: 'This diff has too many changes to review one by one. Use Allow Once or Deny.',
+  tooMany: 'This diff has too many changes to review one by one. Use Accept Proposed Changes or Reject Proposed Changes.',
   none: 'No change at the cursor.',
   gone: 'That change was already decided.',
 });
@@ -511,10 +542,15 @@ const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\
 
 /* The PDF and text files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from the
    page's: of the kinds the agent takes (`takes`, its attachments()), each a file's name without a folder and the
-   base64 of a file that is not empty, within the page's limits (media/composer.js documentFits), counted again here. */
+   base64 of a file that is not empty, within the page's limits (media/composer.js documentFits), counted again here.
+   A text an editor command attached (`context` 'editor': a notebook cell, the problems at a place, a failed test)
+   keeps that mark and its whole name, as its card shows it: a slash there is part of a problem's message, not a
+   folder.
+   A Pasted text the page made of a long paste keeps its `pasted: true`. */
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const base64Bytes = (b64) => Math.floor(b64.length * 3 / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
 const documentName = (name) => String(name || '').split(/[\\/]/).pop().slice(0, 200) || 'Document';
+const editorTextName = (name) => String(name || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200) || 'Document';
 function documentsOf(list, takes) {
   const out = [];
   const sizes = [];
@@ -524,7 +560,9 @@ function documentsOf(list, takes) {
     const size = base64Bytes(d.data);
     if (!size || pageLogic.documentFits(size, sizes)) continue;
     sizes.push(size);
-    out.push({ kind: d.kind, name: documentName(d.name), mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data });
+    const editor = d.kind === 'text' && d.context === 'editor';
+    out.push({ kind: d.kind, name: editor ? editorTextName(d.name) : documentName(d.name), mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data,
+      ...(editor ? { context: 'editor' } : {}), ...(d.kind === 'text' && d.pasted === true ? { pasted: true } : {}) });
   }
   return out;
 }
@@ -929,6 +967,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
 <link rel="stylesheet" href="${media('claude-extras.css')}">
+<link rel="stylesheet" href="${media('claude-permission-mode.css')}">
 <link rel="stylesheet" href="${media('claude-tool-notes.css')}">
 <link rel="stylesheet" href="${media('claude-cloud.css')}">
 <link rel="stylesheet" href="${media('claude-chrome.css')}">
@@ -936,6 +975,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
 <link rel="stylesheet" href="${media('mermaid-view.css')}">
 <link rel="stylesheet" href="${media('agent-map-detail.css')}">
+<link rel="stylesheet" href="${media('context-usage.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
@@ -1000,6 +1040,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('goal-bar.js')}"></script>
 <script src="${media('codex-timeline.js')}"></script>
 <script src="${media('claude-extras.js')}"></script>
+<script src="${media('claude-permission-mode.js')}"></script>
 <script src="${media('claude-tool-notes.js')}"></script>
 <script src="${media('claude-cloud.js')}"></script>
 <script src="${media('claude-slash-dialog.js')}"></script>
@@ -1019,6 +1060,7 @@ ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
 <script src="${media('context-ring.js')}"></script>
+<script src="${media('context-usage.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
 <script src="${media('codex-turn.js')}"></script>
@@ -1263,8 +1305,11 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (ev && ev.type === 'permission') this.previewPlan(ev);
     if (ev && ev.type === 'permissionSettled') this.planSettled(String(ev.requestId || ''), ev.decision);
     /* A Claude Code request to edit a file opens its diff beside the conversation by itself, in front and with the focus,
-       as Claude Code's panel opens one, so that its title bar's answers show at once; View diff opens it the same way. */
-    if (ev && ev.type === 'permission' && this.state.engine === 'claude' && this.panel.visible && this.state.diffs[ev.requestId]) {
+       as Claude Code's panel opens one, so that its title bar's answers show at once; View diff opens it the same way.
+       Only a request that comes now: one in the history a tab draws when it opens (replay) was asked before, and is
+       answered by the time the history ends, or waits on its card's View diff. */
+    if (ev && ev.type === 'permission' && !this.replaying && this.state.engine === 'claude' && this.panel.visible && this.state.diffs[ev.requestId]
+      && this.state.pending[ev.requestId]) {
       this.openDiff(String(ev.requestId)).catch(() => {});
     }
     if (ev && (ev.type === 'turnStart' || ev.type === 'turnEnd')) this.lookForDetached(ev.type === 'turnStart' ? 3000 : 500);
@@ -1613,7 +1658,10 @@ ${hl}<script src="${media('kit.js')}"></script>
      not be the one the conversation uses now (`model`, a ModelInfo); the head and the model list then show `model`. */
   replay(events, model) {
     if (this.disposed) return;
-    for (const ev of Array.isArray(events) ? events : []) this.dispatch(ev);
+    this.replaying = true;
+    try {
+      for (const ev of Array.isArray(events) ? events : []) this.dispatch(ev);
+    } finally { this.replaying = false; }
     if (otherModel(this.state, model)) this.dispatch({ type: 'ui.model', model });
   }
 
@@ -1690,7 +1738,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       costUsd: figures && figures.costUsd != null ? figures.costUsd : 0,
       costKnown: !!figures && figures.costUsd != null,
     };
-    for (const [k, v] of openDiffs) if (v.panel === this && !shown.has(v.requestId)) openDiffs.delete(k);
+    /* The diffs of the requests no longer shown go with their tabs, which would be left with no answers in their title
+       bar. */
+    const gone = new Set([...openDiffs.values(), ...reviews.values()].filter((v) => v.panel === this && !shown.has(v.requestId)).map((v) => v.requestId));
+    for (const requestId of gone) forgetDiffs(this, requestId);
     publishDiffs();
     if (this.ready) this.sendReset();
     if (typeof draft === 'string' && draft) this.post({ type: 'draft', text: draft });
@@ -1824,16 +1875,18 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'attachPicked', images, ...(documents.length ? { documents } : {}), ...(refused.empty.length || refused.unsupported.length ? { refused } : {}) });
   }
 
-  /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string, dropped?: true }. */
+  /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string, keepLines?: boolean,
+     dropped?: true }. */
   /* In a Claude Code conversation a reference whose path Claude Code would read as another mention is left out, and a
      VS Code warning says which (mentionRules.misreadByClaude), as Claude Code's panel does: one for each path a drop on
      the page (`dropped`) left out, else one for them all. */
   compose(payload) {
     if (this.disposed || !payload) return;
     /* Lines of a file are @<path>#<from>-<to> on a Claude Code or OpenCode page, as the Claude Code panel writes them; a
-       Codex page keeps the #L form src/host/mentions.js gives, as Codex reads it. */
-    const codex = !!this.conversation && this.conversation.engine === 'codex';
-    const formOf = (token) => (codex ? token : token.replace(/#L(\d+)(-\d+)?$/, '#$1$2'));
+       Codex page keeps the #L form src/host/mentions.js gives, as Codex reads it, and so does any page for `keepLines`:
+       the place of a problem or a failed test, which the panel's Fix with Claude Code writes as @<path>#L<line>. */
+    const keep = payload.keepLines === true || (!!this.conversation && this.conversation.engine === 'codex');
+    const formOf = (token) => (keep ? token : token.replace(/#L(\d+)(-\d+)?$/, '#$1$2'));
     let draft = typeof payload.draft === 'string' ? payload.draft : '';
     let refs = (Array.isArray(payload.refs) ? payload.refs : []).filter((r) => r && typeof r.token === 'string' && typeof r.path === 'string' && path.isAbsolute(r.path))
       .slice(0, MAX_FILES).map((r) => {
@@ -2043,21 +2096,25 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Asks the conversation what fills its context window and gives the view the answer as a `context` event. One request
-     at a time, and none while the last answer is for the context's present size and under CONTEXT_FRESH_MS old: the
-     agent counts it all again for each, so the page asks only when the box over the context ring opens. */
+     at a time, and none while the last answer is for the context's present size, came after the latest compaction and
+     is under CONTEXT_FRESH_MS old: the agent counts it all again for each, so the page asks only when the box over the
+     context ring or its dialog opens. A compaction leaves the size as the call before it counted, so it is the
+     compaction that makes an answer stale. */
   askContextUsage() {
     if (typeof this.conversation.contextUsage !== 'function' || this.contextAsking) return;
     const size = this.state.contextUsed || 0;
+    const compaction = lastCompaction(this.state);
     const last = this.contextAnswered;
-    if (last && last.size === size && this.now() - last.at < CONTEXT_FRESH_MS) return;
+    if (last && last.size === size && last.compaction === compaction && this.now() - last.at < CONTEXT_FRESH_MS) return;
     this.contextAsking = true;
     this.post({ type: 'contextUsage', state: 'loading' });
     Promise.resolve().then(() => this.conversation.contextUsage({ estimate: true })).then((u) => {
       this.contextAsking = false;
-      this.contextAnswered = { size, at: this.now() };
       const ev = contextEventOf(u);
+      if (ev && !this.disposed) this.dispatch(ev);
+      /* The size the answer leaves, which its own count sets in the view. */
+      this.contextAnswered = { size: this.state.contextUsed || 0, at: this.now(), compaction };
       if (this.disposed) return;
-      if (ev) this.dispatch(ev);
       this.post(ev ? { type: 'contextUsage', state: 'done' } : { type: 'contextUsage', state: 'failed', reason: 'the agent gave no breakdown' });
     }, (err) => {
       this.contextAsking = false;
@@ -2506,6 +2563,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       }
       case 'retry':
+        if (this.readOnly && this.readOnly.outside) {
+          if (this.outsideRetry) Promise.resolve().then(() => this.outsideRetry()).catch((err) => this.showError(err));
+          break;
+        }
         if (this.readOnly && this.retryOpen) Promise.resolve().then(() => this.retryOpen()).catch((err) => this.showError(err));
         break;
       case 'openRecent': {
@@ -2597,7 +2658,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (this.ideContext && typeof this.ideContext.set === 'function') Promise.resolve().then(() => this.ideContext.set(msg.on === true)).catch(() => {});
         break;
       case 'implementPlan':
-        this.implementPlan();
+        this.implementPlan(typeof msg.plan === 'string' ? msg.plan.slice(0, MAX_IMPLEMENTED_PLAN) : '');
         break;
       case 'savePlan':
         this.savePlan(typeof msg.text === 'string' ? msg.text.slice(0, PLAN_MAX) : '').catch((err) => this.showError(err));
@@ -2605,19 +2666,32 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'openPlan':
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
-      /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js). */
+      /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js),
+         titled as the Claude Code panel titles it, such as "Bash input" or "Bash output". */
       case 'openToolPart': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
         const part = msg.part === 'output' ? 'output' : 'input';
         const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
-        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part === 'input' ? 'IN' : 'OUT'}`, text, wraps: partWraps({ tool: item.name, part, text }) }).catch((err) => this.showError(err));
+        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part}`, text, wraps: partWraps({ tool: item.name, part, text }) }).catch((err) => this.showError(err));
+        break;
+      }
+      /* A text an editor command attached, clicked on its card above the message box: the text in an editor of its own,
+         titled Attachment, as Claude Code's panel opens it (src/host/open-content.js). */
+      case 'openAttachment':
+        if (typeof msg.text === 'string' && msg.text) openContent(this.vscode, { title: 'Attachment', text: msg.text }).catch((err) => this.showError(err));
+        break;
+      /* A Pasted text card in the message box, clicked: its words in an editor, named Attachment as Claude Code's panel
+         names them (src/host/open-content.js). */
+      case 'openPasted': {
+        const text = typeof msg.text === 'string' ? msg.text : '';
+        if (text.trim()) openContent(this.vscode, { title: 'Attachment', text }).catch((err) => this.showError(err));
         break;
       }
       /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, wrapped in a read-only
          editor of its own, as the Claude Code panel opens a fetch's output. */
       case 'openFetched': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool' && it.fetched === true);
-        if (item) openContent(this.vscode, { title: `${item.name || 'WebFetch'} OUT`, text: fetchedText(item), wraps: true }).catch((err) => this.showError(err));
+        if (item) openContent(this.vscode, { title: `${item.name || 'WebFetch'} output`, text: fetchedText(item), wraps: true }).catch((err) => this.showError(err));
         break;
       }
       /* Editor problems' Found N new problems: the list, in an editor titled as the Claude Code panel titles it. */
@@ -2754,6 +2828,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'stopWork':
         this.stopEntry(String(msg.key || '').slice(0, 500));
         break;
+      /* The end of a background command's output, from the file the agent map names for it (agent-map.js taskOutputOf). */
+      case 'taskOutput':
+        if (this.ready) this.post(agentMap.taskOutputOf(this.map, String(msg.key || '').slice(0, 500)));
+        break;
       case 'mapAction':
         this.actOnMap(String(msg.key || '').slice(0, 500), String(msg.action || '').slice(0, 40));
         break;
@@ -2846,14 +2924,18 @@ ${hl}<script src="${media('kit.js')}"></script>
             .catch((err) => this.showError(err));
         }
         break;
-      /* Run in background on a call's row (view-model.js `movable`), as Claude Code's own. */
+      /* Run in background on a call's row (view-model.js `movable`), as Claude Code's own. Focus view's (`from: 'focus'`)
+         gets the engine's answer for each call back, { type: 'runInBackground', toolId, outcome }, and says why beside
+         its button, as the Claude Code panel does there. */
       case 'runInBackground': {
-        const toolId = String(msg.toolId || '');
+        const toolId = String(msg.toolId || '').slice(0, 200);
         if (!toolId || typeof this.conversation.runInBackground !== 'function') break;
+        const focus = msg.from === 'focus';
         Promise.resolve().then(() => this.conversation.runInBackground(toolId)).then((r) => {
+          if (focus) { this.post({ type: 'runInBackground', toolId, outcome: typeof r === 'string' ? r : 'failed' }); return; }
           const why = BACKGROUND_NOTES[r];
           if (why) this.post({ type: 'note', text: why });
-        }, (err) => this.showError(err));
+        }, (err) => (focus ? this.post({ type: 'runInBackground', toolId, outcome: 'failed' }) : this.showError(err)));
         break;
       }
       case 'openToolDiff':
@@ -2972,10 +3054,12 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Implement this plan?: the conversation leaves plan mode and carries out the plan it proposed. The page is sent the
-     options again, as the mode changed. */
-  implementPlan() {
+     options again, as the mode changed. The plan's tab, when it shows `plan`, the plan the question asked about,
+     closes, as a Claude Code page's does once its plan is allowed (src/host/plan-preview.js implemented). */
+  implementPlan(plan = '') {
     if (typeof this.conversation.implementPlan !== 'function') return;
     if (this.state.status !== 'idle') { this.showError(new Error('Wait for the turn to end before implementing the plan.')); return; }
+    if (this.planPreview && plan) this.planPreview.implemented(plan);
     const again = () => { if (!this.disposed) { this.options = this.readOptions(); this.postOptions(); } };
     Promise.resolve().then(() => this.conversation.implementPlan()).then(again, (err) => { this.showError(err); again(); });
     setTimeout(again, 0);
@@ -3206,13 +3290,20 @@ ${hl}<script src="${media('kit.js')}"></script>
     await focusGroupOf(this.vscode, right);
   }
 
+  /* A request's proposed change in a diff tab, named as Claude Code names its own for a Claude Code request: the file,
+     then the agent that proposes the change. A request that is open gets its answers in the tab's title bar; an
+     answered one opens only from its card's View diff, without them. A diff already open is brought to the front where
+     it is. */
   async openDiff(requestId, { focus = true } = {}) {
-    const diff = this.state.diffs[requestId];
-    if (!diff) return;
+    if (!this.state.diffs[requestId]) return;
     const { Uri, commands } = this.vscode;
-    const name = path.basename(diff.path || 'file') || 'file';
+    const name = path.basename(this.state.diffs[requestId].path || 'file') || 'file';
     const left = Uri.from({ scheme: DIFF_SCHEME, path: `/${requestId}/before/${name}` });
     const right = Uri.from({ scheme: DIFF_SCHEME, path: `/${requestId}/after/${name}` });
+    const opening = diffsOpening.get(right.path);
+    if (opening) await opening;
+    const diff = this.state.diffs[requestId];
+    if (!diff || this.disposed) return;
     /* A Claude Code request to edit or write a file, while it is open, is reviewed one change at a time, as Claude
        Code's own diff has it: its right side shows what is kept so far. */
     const tool = this.requestTool(requestId);
@@ -3228,9 +3319,22 @@ ${hl}<script src="${media('kit.js')}"></script>
       openDiffs.set(right.path, { panel: this, requestId });
       publishDiffs();
     }
-    /* Opens beside the conversation. */
+    /* Opens beside the conversation, or in the group of the tab it has already. */
+    const shown = diffTabOf(this.vscode, right);
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
-    await commands.executeCommand('vscode.diff', left, right, `${name} (proposed change)`, { preview: true, preserveFocus: !focus, ...(beside !== undefined ? { viewColumn: beside } : {}) });
+    const column = shown && shown.group && shown.group.viewColumn ? shown.group.viewColumn : beside;
+    const title = this.state.engine === 'claude' ? `${name} \u00b7 ${AGENT_NAMES.claude}` : `${name} (proposed change)`;
+    const run = Promise.resolve(commands.executeCommand('vscode.diff', left, right, title, { preview: true, preserveFocus: !focus, ...(column !== undefined ? { viewColumn: column } : {}) }));
+    const done = run.then(() => {}, () => {});
+    diffsOpening.set(right.path, done);
+    try {
+      await run;
+    } finally {
+      if (diffsOpening.get(right.path) === done) diffsOpening.delete(right.path);
+    }
+    /* Answered while its tab opened (at once from the page, or an edit allowed without asking): the tab, whose title
+       bar has no answers now, goes again. */
+    if (open && !openDiffs.has(right.path)) { closeDiffTabs([right.path]); return; }
     /* Focus from a webview leaves its editor group the active one, and VS Code draws editor actions only in the
        active group: the diff's group is made the active one. */
     if (focus) await focusGroupOf(this.vscode, right);
@@ -3266,6 +3370,25 @@ ${hl}<script src="${media('kit.js')}"></script>
 
   postReadOnly() {
     if (this.ready && this.readOnly) this.post({ type: 'readOnly', ...this.readOnly });
+  }
+
+  /* While a program outside this window writes the open conversation: the page shows `info` ({ text, retry }) in the
+     banner of a read-only page and sends nothing; its Retry calls `retry`. A page that shows a history only for
+     another reason keeps its own banner. */
+  hold(info, retry) {
+    const next = readOnlyOf(info);
+    if (this.disposed || !next || (this.readOnly && !this.readOnly.outside)) return;
+    this.readOnly = { ...next, outside: true };
+    this.outsideRetry = typeof retry === 'function' ? retry : null;
+    this.postReadOnly();
+  }
+
+  /* That program is done: the banner goes and the message box is in use again. */
+  release() {
+    if (this.disposed || !this.readOnly || !this.readOnly.outside) return;
+    this.readOnly = null;
+    this.outsideRetry = null;
+    if (this.ready) this.post({ type: 'readOnly', text: '', retry: false, clear: true });
   }
 
   /* The conversation that started this one, { id, title, agentName?, nickname?, ownTitle? }, when it is a sub-agent's
@@ -3331,4 +3454,4 @@ function readOnlyOf(info) {
   return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}) };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, PROPOSED_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };

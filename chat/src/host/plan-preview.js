@@ -122,6 +122,15 @@ class PlanPreview {
     this.post(this.state);
   }
 
+  /* The plan `plan`, shown without a request (view()), is to be carried out, as Codex's Yes, implement this plan
+     answers it: the tab closes, as it does for an allowed plan request (settle). A tab with another plan, or with a
+     request's, stays. Whether it closed. */
+  implemented(plan) {
+    if (!this.state || this.requestId || typeof plan !== 'string' || !plan.trim() || this.state.text !== plan) return false;
+    this.dispose();
+    return true;
+  }
+
   post(msg) {
     if (this.panel && this.ready) Promise.resolve(this.panel.webview.postMessage(msg)).catch(() => {});
   }

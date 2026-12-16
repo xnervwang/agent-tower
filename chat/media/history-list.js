@@ -7,9 +7,8 @@
  * The history list: the conversations of this window's session list, of every agent, in a box the page opens over
  * itself, as Codex's Recent chats and Claude Code's session history open in their panels. The chat page opens it from
  * the history button under its message box and from /history, above the message box; the sidebar's page also from the
- * history button in the view's title bar and from Session History, at its top, and the host closes it for that button's
- * Hide Session History. The sidebar's page without a conversation has it too. The rows come from the host
- * (src/host/history-list.js) while the box is open.
+ * history button in the view's title bar and from Session History, at its top. The sidebar's page without a
+ * conversation has it too. The rows come from the host (src/host/history-list.js) while the box is open.
  *
  * The box has a search field at its top, which has the focus while the box is open and narrows the rows to those whose
  * title and agent hold every word typed; a line saying how many conversations run and how many wait for the user; and
@@ -332,8 +331,7 @@
     if (m.type === 'historyShow') {
       if (m.toggle === true && opened) close();
       else { if (!opened) recent = false; open(m.at === 'bottom' ? 'bottom' : 'top'); }
-    } else if (m.type === 'historyHide') close();
-    else if (m.type === 'historyRows' && m.list && typeof m.list === 'object') {
+    } else if (m.type === 'historyRows' && m.list && typeof m.list === 'object') {
       list = m.list;
       if (opened) draw();
     }

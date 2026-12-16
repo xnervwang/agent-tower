@@ -292,5 +292,9 @@ test("the Other row of Claude Code's question card is a text box, and once it is
 
 test("an answered Claude Code question whose answer is words of the user's own shows its Other row picked", () => {
   assert.match(PAGE, /pick\.dataset\.other = f\.otherKey;/);
-  assert.match(PAGE, /if \(i\.dataset\.other\) i\.checked = typeof own === 'string' && !!own\.trim\(\);/);
+  assert.match(PAGE, /Object\.assign\(i, A\.answeredInput\(i, item\.answer, item\.requestId\)\)/, 'the form is filled as media/asks.js says');
+  const A = require('../../media/asks.js');
+  const other = { name: 'r1:q0', type: 'radio', value: '', dataset: { other: 'q0_custom' } };
+  assert.deepEqual(A.answeredInput(other, { q0_custom: 'Mint tea' }, 'r1'), { checked: true });
+  assert.deepEqual(A.answeredInput(other, { q0: 'Tea', q0_custom: '  ' }, 'r1'), { checked: false }, 'only words of the user\'s own pick it');
 });

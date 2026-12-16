@@ -20,7 +20,8 @@
  *   unwoken    the same, when only its background work had been running: that work ended and no turn ran since
  *   stalled    stopped for STALL_MS with plan rows in progress, no question for the user, no background work and nothing
  *              of its own to wake it (`alarm`), timed from the stop or, for one stopped when first seen, from when it was
- *              last active: its lead only, once per stop
+ *              last active, whether it was managed then or ticked later: its lead only, once per stop, counted as told
+ *              once the notice is sent
  *   closed     once it has stopped, the top-level rows of its plan it closed in turns that neither a supervisor nor the
  *              user started (closedOf): its lead only, each row once
  *   ended      a claude --bg session or claude -p worker it started ended without finishing, as its row's `work` says:
@@ -40,7 +41,9 @@
  * (turn/completed) whenever it came. A conversation first seen on
  * a pass sends nothing. A supervisor gets at most one notice per GAP_MS, which
  * gathers what changed meanwhile, and only while it is open in a window (`open`) and `actsFor(supervisor)` says this
- * place sends its notices. A question or wait given to one supervisor is not given to another one: GIVEN_FILE records
+ * place sends its notices. A notice the supervisor does not take, as while it waits on its own approval card, keeps its
+ * changes for the next one, as Claude Code Plus's inbox holds a notice until the supervisor's turn takes it. A question
+ * or wait given to one supervisor is not given to another one: GIVEN_FILE records
  * which supervisor was given each, and each supervisor's file in NOTICES_DIR what it was told, so that a restart does
  * not tell it again.
  *
@@ -302,6 +305,16 @@ function create(deps) {
     const plans = new Map();
     const plan = (k) => { if (!plans.has(k)) plans.set(k, planOf((byKey.get(k) || {}).plan)); return plans.get(k); };
     const leadOf = (k) => leads.leadNow(t, st.leads, k, leads.candidates(t, k));
+    /* When each conversation stopped, followed for every one, so that one stopped before a supervisor ticked it is
+       timed from its stop: from the pass that saw it stop, or, for one already stopped when this place first saw it (as
+       after a reload), from when it was last active, as Claude Code Plus counts from its transcript's last write. */
+    for (const [k, cur] of after) {
+      const was = ran.has(k) ? 'working' : states.get(k), c = byKey.get(k);
+      if (cur !== 'stopped') stoppedAt.delete(k);
+      else if (BUSY.has(was)) stoppedAt.set(k, at);
+      else if (!stoppedAt.has(k) && c && Number(c.lastActiveAt) > 0) stoppedAt.set(k, Number(c.lastActiveAt));
+    }
+    for (const k of [...stoppedAt.keys()]) if (!after.has(k)) stoppedAt.delete(k);
     for (const s of Object.keys(t)) {
       if (!deps.actsFor(s)) { pending.delete(s); continue; }
       const mine = toldOf(s);
@@ -330,11 +343,6 @@ function create(deps) {
             }
           }
         }
-        if (cur === 'stopped' && BUSY.has(was)) stoppedAt.set(k, at);
-        /* One already stopped when this place first saw it, as after a reload, counts from when it was last active, as
-           Claude Code Plus counts it. */
-        else if (cur === 'stopped' && was === undefined && !stoppedAt.has(k) && Number(c.lastActiveAt) > 0) stoppedAt.set(k, Number(c.lastActiveAt));
-        if (cur !== 'stopped') stoppedAt.delete(k);
         if (!lead) continue;
         const p = plan(k), before = mine.asked[k] || [];
         if (p.asks.some((q) => !before.includes(q)) && !out.some((x) => x.id === k)) out.push({ id: k, what: 'question' });
@@ -342,11 +350,10 @@ function create(deps) {
         if (gone.length) out.push({ id: k, what: 'answered', questions: gone });
         const since = stoppedAt.get(k);
         /* Not while something of its own will wake it (`alarm`: a scheduled prompt or an alarm), as Claude Code Plus waits for
-           the alarm. */
+           the alarm. The stop is recorded as told once the notice is sent, so that one that reaches no inbox is made
+           again. */
         if (cur === 'stopped' && c.running !== false && !c.alarm && since && at - since >= STALL_MS && p.rows.length && !p.asks.length && Number(mine.stalled[k]) !== since) {
           out.push({ id: k, what: 'stalled', since, now: at, rows: p.rows });
-          mine.stalled[k] = since;
-          saveTold(s);
         }
         /* Top-level rows it closed in turns that neither a supervisor nor the user started, looked for once it has
            stopped; the record moves on once the notice is sent, so one that reaches no inbox is made again. */
@@ -397,10 +404,7 @@ function create(deps) {
           saveTold(s);
         }
       }
-      if (out.length) {
-        const kept = (pending.get(s) || []).filter((x) => !out.some((y) => y.id === x.id && (y.what === x.what || (STATE.has(y.what) && STATE.has(x.what)))));
-        pending.set(s, kept.concat(out));
-      }
+      if (out.length) pending.set(s, gather(pending.get(s), out));
     }
     states.clear();
     for (const [k, v] of after) states.set(k, v);
@@ -454,9 +458,11 @@ function create(deps) {
       let ok = false;
       try { ok = (await deps.send(s, text)) === true; } catch (_) { ok = false; }
       say(`supervisor ${s}: ${shown.length} change(s) ${ok ? 'sent' : 'not sent'}`);
-      if (!ok) continue;
+      /* Not taken: its changes go in the next notice, after GAP_MS, with any newer one of the same in its place. */
+      if (!ok) { pending.set(s, gather(shown, pending.get(s))); continue; }
       sent.push(s);
       for (const c of shown) if (c.what === 'closed' && c.upTo) mine.closed[c.id] = c.upTo;
+      for (const c of shown) if (c.what === 'stalled') mine.stalled[c.id] = c.since;
       Object.assign(mine.asked, asks);
       for (const k of Object.keys(mine.asked)) if (!t[s].manages.includes(k)) delete mine.asked[k];
       saveTold(s);
@@ -473,5 +479,11 @@ function create(deps) {
 }
 
 const STATE = new Set(['done', 'typed', 'waiting', 'unwoken']);
+/* The changes `older` and `newer` hold for one supervisor, a newer change in place of an older one of the same kind for
+   the same conversation, and a newer change of state in place of any older one. */
+const gather = (older, newer) => {
+  const fresh = Array.isArray(newer) ? newer : [];
+  return (Array.isArray(older) ? older : []).filter((x) => !fresh.some((y) => y.id === x.id && (y.what === x.what || (STATE.has(y.what) && STATE.has(x.what))))).concat(fresh);
+};
 
 module.exports = { WAITING_OUTSIDE, UNWATCHED_IDLE_MS, UNWATCHED_AGAIN_MS, create, planOf, replyOf, typedOf, waitingWords, waitedOn, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };

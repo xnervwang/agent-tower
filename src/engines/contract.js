@@ -236,6 +236,15 @@
  *                              error }] }: each app-server the engine has started reads config.toml again, so that the
  *                              conversations it has loaded run the hooks trusted since from their next turn
  *                              (src/engines/codex/config-reload.js)
+ *   stopProcess(sessionId, proc)   optional (Claude Code, among its remoteCalls; src/engines/claude/process-stop.js): stops
+ *                              one of the processes that have the conversation open, the one `proc` names (an entry of a
+ *                              session row's `procs`: { pid, startedAt, kind, ... }), for the Supervisor panel's Stop the
+ *                              old process and the supervisors' stop of an idle one whose window is gone
+ *                              (src/supervisors/process-stop.js). Only once it is that process: the engine's own program
+ *                              of the conversation, stopped as the conversation stops it, or one whose session record still
+ *                              names the conversation with the row's start and the start its pid has now. Never rejects:
+ *                              Promise of { stopped: true, work } or { stopped: false, reason, work: [] }, `work` the
+ *                              background work that ran in it and stopped with it, [{ id, type, description, command }]
  *   forkBefore(id, messageId, opts)   optional, with canForkBefore(): a new conversation with the history before the
  *                              typed message `messageId` (a userMessage event's messageId); resolves to it, with id and
  *                              cwd. opts.code true (for an engine whose rewindModes() has 'code') also puts the files
@@ -752,7 +761,14 @@
  *                    thought in that thinking block (a positive whole number of milliseconds), when the program says,
  *                    live and replayed. A Claude Code reasoning with an empty `delta` is a thinking block of a signature
  *                    and no words (as Amazon Bedrock gives them), or, live, just after the words of a block that
- *                    streamed, how long that block thought (`durationMs`), its words not given again.
+ *                    streamed, how long that block thought (`durationMs`), its words not given again. A live one carries
+ *                    the time it came as `at` (see `at`).
+ *   replyId          on text, reasoning and toolCall: the model's reply the event is part of, the message one model call
+ *                    answered with (Claude Code's assistant message.id, OpenCode's assistant message id), live and
+ *                    replayed; the events of one reply have the same one. Left out where the engine cannot tell, as for
+ *                    an OpenCode call named after another call of its turn ended. A page tells by it whether a short
+ *                    text is a remark on a call of the same reply and writes the model on each reply's first row; an
+ *                    event without it is judged by its turn.
  *   thinkingTokens   (Claude Code) `estimate`, a whole number, says the model call is in a thinking block that shows
  *                    no thinking text yet, and how many tokens Claude Code estimates the block has used: 0 as the block
  *                    starts, then each time it changes, from the program's running count (a thinking_tokens system
@@ -762,7 +778,9 @@
  *                    and when the turn ends. Only while a turn runs, for the conversation's own model calls and not a
  *                    subagent's; a replay has none.
  *   at               in a replayed event, 0 says the engine does not know when it happened, and its row shows no time;
- *                    without `at`, a replayed event takes the time of the one before it.
+ *                    without `at`, a replayed event takes the time of the one before it. A window that attaches to the
+ *                    conversation host later is given the live events the host kept as such a replay, so a live event
+ *                    a row is drawn from carries `at` too: one without it would then show the time of the event before.
  *   permission       `toolId` names the call that asked. `permissionSettled.choice` is the id of the request's choice
  *                    it was answered with, when it was one, and `decision` then the decision closest to it.
  *                    `permissionSettled.backToPlan`, from Claude Code, says that a plan the user kept planning on
@@ -944,10 +962,11 @@
  *   { type: 'userMessageTaken', messageId: string } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
- *   { type: 'text', delta: string, at?: number, phase?: string } |
- *   { type: 'reasoning', delta: string, at?: number, durationMs?: number } |
+ *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
+ *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string } |
  *   { type: 'thinkingTokens', estimate: number | null } |
- *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string } } |
+ *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string },
+ *     replyId?: string } |
  *   { type: 'toolOutput', id: string, delta: string, at: number, skipped?: number } |
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string },
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,
@@ -1039,7 +1058,11 @@
  * text file is written, decoded to UTF-8, to a folder of the conversation's own and named by its path in the message's
  * list of files, after the files the message names and before its words, as Codex's panel sends a file attached; the
  * message's images go as their own items after its text, as ever (src/engines/codex/documents.js).
- * @typedef {{ kind: 'pdf' | 'text', name: string, mediaType: string, data: string }} DocumentAttachment
+ * `context` 'editor' marks a text an editor command attached (a notebook cell, the problems at a place, a failed
+ * test), named as its card shows it rather than by a file; a Claude Code message sends it with the context Claude
+ * Code's panel gives such a text (src/engines/claude/attachments.js EDITOR_CONTEXT), and the other engines as any text
+ * file.
+ * @typedef {{ kind: 'pdf' | 'text', name: string, mediaType: string, data: string, context?: 'editor' }} DocumentAttachment
  */
 
 /**
@@ -1147,6 +1170,11 @@
  *                    Code conversation with none stops its program once it has had nothing to do for five minutes (no
  *                    turn, no message waiting, no prompt waiting, an empty `pending` list) and stays open: the next
  *                    message resumes it in a program started anew.
+ *   setShownIn       optional (Claude Code): setShownIn(pids), the conversation host telling the conversation which
+ *                    windows are attached to it now, by their extension hosts' pids in the order they attached, with
+ *                    setShown(); its session row's own process (`procs`, kind 'here') then names the last of them as its
+ *                    `host`, and none while none is attached. Never told, as in a window, the row names the extension
+ *                    host that started the process.
  *   achievedGoal     optional (Codex): the Achievement of the goal achieved last while the conversation was open here,
  *                    null before one; setting a new goal keeps it, since the turn it labels is still there. Through the
  *                    conversation host it is a call, a Promise of the same.

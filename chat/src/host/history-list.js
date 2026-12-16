@@ -6,8 +6,7 @@
 /*
  * The host's side of the history list (media/history-list.js), the list of conversations a chat page opens over itself
  * from the history button under its message box, from /history, and in the sidebar from the history button in the view's
- * title bar or the Session History command. The sidebar's page without a conversation has the list too. While the
- * sidebar's list is open that button is Hide Session History, as Claude Code's (deps.sidebarOpen), which closes it.
+ * title bar or the Session History command. The sidebar's page without a conversation has the list too.
  *
  * The rows are the session list's, from Agent Tower's core (sessionHistory in src/host.js, src/session-history.js), so
  * the list holds what the Conversations view holds in this window, of every agent. A page gets them while its list is
@@ -20,7 +19,6 @@
  *                 historyArchive { key }    archive it, as the session list's Archive button does
  *   host -> page  historyShow { at, toggle } open the list, at the page's 'top' or at its 'bottom', above the message
  *                                           box; with `toggle`, close it when it is open
- *                 historyHide               close it
  *                 historyRows { list }      the rows: the core's snapshot, with `self` the page's own conversation
  *
  * The sidebar's home page (src/host/chat-sidebar.js) attaches with `always`: it gets the rows from the start and whenever
@@ -63,11 +61,10 @@ function pageParts(vscode, webview, extensionUri) {
  *   core            Agent Tower's interface, or null
  *   ownId()         the id of the chat pages' own OpenCode source
  *   openChat(id, where)   opens a conversation as the chat pages do, 'tab' or 'sidebar'
- *   sidebarOpen(open)     optional: told whether the list of the sidebar's page is open, each time that changes
  *   log(line)       optional
  *   now()           optional, the clock
  */
-function createHistoryList({ core, ownId = () => '', openChat, sidebarOpen = null, log = () => {}, now = Date.now }) {
+function createHistoryList({ core, ownId = () => '', openChat, log = () => {}, now = Date.now }) {
   const feed = () => { try { return core && core.sessionHistory && typeof core.sessionHistory.snapshot === 'function' ? core.sessionHistory : null; } catch (_) { return null; } };
   /* Every page with the list, newest last: { webview, where, self, ready, open, show, posted, subs }. */
   const pages = new Set();
@@ -88,15 +85,6 @@ function createHistoryList({ core, ownId = () => '', openChat, sidebarOpen = nul
     if (json === p.posted) return;
     p.posted = json;
     post(p, { type: 'historyRows', list });
-  };
-  /* Whether the sidebar's page has its list open, as last told to deps.sidebarOpen. */
-  let sideOpen = false;
-  const inSidebar = (p) => { try { return p.where() === 'sidebar'; } catch (_) { return false; } };
-  const sideNow = () => {
-    const on = [...pages].some((p) => p.open && inSidebar(p));
-    if (on === sideOpen) return;
-    sideOpen = on;
-    try { if (typeof sidebarOpen === 'function') sidebarOpen(on); } catch (e) { log(`history list: ${(e && e.message) || e}`); }
   };
   const showIn = (p) => {
     const o = p.show || {};
@@ -134,17 +122,14 @@ function createHistoryList({ core, ownId = () => '', openChat, sidebarOpen = nul
         p.posted = '';
         if (p.always) sendRows(p);
         if (p.show) showIn(p);
-        sideNow();
         break;
       case 'historyOpen':
         p.open = true;
         p.posted = '';
         sendRows(p);
-        sideNow();
         break;
       case 'historyClose':
         p.open = false;
-        sideNow();
         break;
       case 'historyPick':
         if (key) Promise.resolve().then(() => pick(p, key)).catch((e) => log(`history list: opening ${key}: ${(e && e.message) || e}`));
@@ -175,7 +160,7 @@ function createHistoryList({ core, ownId = () => '', openChat, sidebarOpen = nul
       const asked = pending.get(webview);
       pending.delete(webview);
       if (asked && now() - asked.at < PENDING_MS) p.show = asked.opts;
-      return { dispose: () => { pages.delete(p); try { if (p.sub) p.sub.dispose(); } catch (_) { /* gone */ } sideNow(); } };
+      return { dispose: () => { pages.delete(p); try { if (p.sub) p.sub.dispose(); } catch (_) { /* gone */ } } };
     },
     /* Opens the list on the page in `webview`, at once when its script has loaded, else once it has; a page still being
        built there gets it once it attaches. `opts`: { at: 'top' or 'bottom', toggle }. */
@@ -186,14 +171,6 @@ function createHistoryList({ core, ownId = () => '', openChat, sidebarOpen = nul
       if (!p) { pending.set(webview, { opts: o, at: now() }); return true; }
       p.show = o;
       if (p.ready) showIn(p);
-      return true;
-    },
-    /* Closes the list on the page in `webview`, as the sidebar's Hide Session History. False when that page has no
-       list loaded. */
-    hide(webview) {
-      const p = webview ? [...pages].reverse().find((x) => x.webview === webview) : null;
-      if (!p || !p.ready) return false;
-      post(p, { type: 'historyHide' });
       return true;
     },
     dispose() {

@@ -127,7 +127,7 @@ test('the page tells dropped, pasted and picked files apart the same way, and se
   assert.ok(doc.indexOf('documentsReading.push(file.size);') < doc.indexOf('reader.readAsDataURL(file);'), 'a read counts toward the limits from when it is asked for');
   assert.match(doc, /documents\.push\(\{ id: \+\+attSeq, kind, name, mediaType: kind === 'pdf' \? 'application\/pdf' : 'text\/plain', data, size: file\.size \}\);/,
     'the file\'s bytes in base64, as the data: URL gives them');
-  assert.match(PAGE, /if \(documents\.length\) msg\.documents = documents\.map\(\(d\) => \(\{ kind: d\.kind, name: d\.name, mediaType: d\.mediaType, data: d\.data \}\)\);/);
+  assert.match(PAGE, /if \(documents\.length\) msg\.documents = documents\.map\(\(d\) => \(\{ kind: d\.kind, name: d\.name, mediaType: d\.mediaType, data: d\.data, \.\.\.\(d\.editor \? \{ context: 'editor' \} : \{\}\), \.\.\.\(d\.pasted \? \{ pasted: true \} : \{\}\) \}\)\);/);
   assert.match(PAGE, /images\.length = 0;\n\s*documents\.length = 0;/, 'gone from the box once sent');
   assert.match(PAGE, /const attached = \(\) => images\.length > 0 \|\| documents\.length > 0 \|\|/, 'a message of files alone can be sent');
   assert.match(PAGE, /pdf: m\.pdf === true, text: m\.text === true/, 'the agent\'s switches come with its caps');

@@ -72,7 +72,7 @@ test('the page draws the toggles, the question and the plan\'s download, and loa
   assert.match(PAGE, /if \(!busy && T\.planOn\(lastOptions\)\) input\.placeholder = T\.PLAN_PLACEHOLDER;/);
   assert.match(PAGE, /if \(value\) api\.postMessage\(\{ type: 'setOption', id: T\.PLAN_OPTION, value \}\);/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'setIdeContext', on: ideState\.on \}\);/);
-  assert.match(PAGE, /if \(yes\) api\.postMessage\(\{ type: 'implementPlan' \}\);/);
+  assert.match(PAGE, /if \(yes\) api\.postMessage\(\{ type: 'implementPlan', plan: \(row && row\.item && row\.item\.text\) \|\| '' \}\);/);
   assert.match(PAGE, /button\('plan', [^\n]+, 'checklist', planBtn\);/, '/plan clicks the toggle');
   assert.match(PAGE, /button\('ide', [^\n]+\n[^\n]+, 'code', ideBtn\);/, '/ide clicks the toggle');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'savePlan', text: \(entry\.item && entry\.item\.text\) \|\| '' \}\);/);

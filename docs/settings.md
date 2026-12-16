@@ -152,7 +152,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Add File to Codex Chat** | yes, with an editor open and a Codex chat page used last | A file tab's right-click menu, while the chat page used last is a Codex conversation's | [Chat pages](chat.md#commands) |
 | **Implement with Codex** | no | The link above a TODO comment in a file | [Chat pages](chat.md#commands) |
 | **Session History** | yes | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
-| **Hide Session History** | yes, while the Agent Tower Chat view's list of conversations is open | The history button in the title bar of the Agent Tower Chat view, while that list is open | [Chat pages](chat.md#commands) |
+| **Hide Session History** | yes, while the view's list is open | The history button in the title bar of the Agent Tower Chat view, while the list is open | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Open in New Window** | yes | | [Chat pages](chat.md#commands) |
 | **Open in Primary Editor** | yes | | [Chat pages](chat.md#commands) |
@@ -197,6 +197,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Log Out of Codex** | yes | **Log out** in Codex's part of Account & usage, while Codex is signed in with a ChatGPT account or an API key | [Chat pages](chat.md#commands) |
 | **Log Out of Claude Code** | yes | **Log out** in Claude Code's part of Account & usage, with a claude.ai account or a Console account | [Chat pages](chat.md#commands) |
 | **Claude Code Account and Usage** | yes | **View details** in Claude Code's part of Account & usage; `/usage` in a Claude Code conversation | [Chat pages](chat.md#commands) |
+| **Open Claude Code in Terminal** | yes | **Open Claude in Terminal** in a Claude Code conversation's command menu, and `/terminal` there | [Chat pages](chat.md#commands) |
 | **Cycle Codex Speed** | yes | The **Speed** rows of a Codex conversation's model list; `/fast` and the other speeds in a Codex conversation | [Chat pages](chat.md#commands) |
 | **Open Codex Command Menu** | yes, while a Codex program is found | VS Code's **Show All Commands** (Ctrl+Shift+P, Cmd+Shift+P on macOS), which it opens, as Codex's command of that name does | [Chat pages](chat.md#commands) |
 | **Focus the Message Box** | yes | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in an editor (with its selected lines as an @-reference), the welcome page, an empty editor group, a list, a text box or the terminal | [Chat pages](chat.md#commands) |
@@ -209,11 +210,13 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Add to Conversation** | yes, with an editor open | The right-click menus of a file or folder in the Explorer and of a changed file in the Source Control view, and the editor's right-click menu unless the chat page you used last is a Codex conversation's | [Chat pages](chat.md#commands) |
 | **Add to Codex Chat** | yes, with an editor open and a Codex chat page used last | The editor's right-click menu, while the chat page used last is a Codex conversation's | [Chat pages](chat.md#commands) |
 | **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning; a failed test's message | [Chat pages](chat.md#commands) |
-| **Add Cell to Conversation** | yes, in a notebook | A notebook cell's title bar | [Chat pages](chat.md#commands) |
+| **Agent Tower: Add Cell to Chat** | yes, in a notebook | A notebook cell's title bar | [Chat pages](chat.md#commands) |
 | **Resolve Merge Conflicts** | yes | The title bar of a file with merge conflicts; the Merge Changes group of the Source Control view | [Chat pages](chat.md#commands) |
-| **Allow Once** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
-| **Allow in This Project** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
-| **Deny** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
+| **Allow Once** | yes, in such a diff | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Allow in This Project** | no | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Deny** | yes, in such a diff | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Accept Proposed Changes** | yes, in such a diff | The title bar of the diff a Claude Code permission request opens | [Chat pages](chat.md#commands) |
+| **Reject Proposed Changes** | yes, in such a diff | The title bar of the diff a Claude Code permission request opens | [Chat pages](chat.md#commands) |
 | **Review Session Changes** | yes | | [Chat pages](chat.md#what-a-claude-code-conversation-shows) |
 | **Show Latest Changes** | no | The title bar of a Claude Code conversation's changes | [Chat pages](chat.md#what-a-claude-code-conversation-shows) |
 | **Accept Change at Cursor** | yes, in such a diff | The context menu of the diff a Claude Code request to edit a file opens | [Chat pages](chat.md#commands) |

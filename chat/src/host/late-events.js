@@ -16,11 +16,18 @@
  *                                        events anew, and goes on keeping
  *                          Nothing is kept after opts.ms (by default LATE_MS), or once more than opts.max (LATE_MAX)
  *                          have come, as for a conversation no page takes up.
+ *
+ * A page draws an event that has no time of its own (an engine's text and reasoning as they stream) at the time it
+ * reaches the page; a kept one reaches it only when the page is made, which can be long after, as when a message kept
+ * by a closed window is answered with no page and the tab is clicked later. So each event kept without a time gets the
+ * time it came (opts.now).
  */
 const LATE_MS = 120000;
 const LATE_MAX = 5000;
 
-function keepLate(conv, { ms = LATE_MS, max = LATE_MAX, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+const timed = (ev, now) => (ev && typeof ev === 'object' && !(typeof ev.at === 'number' && isFinite(ev.at)) ? { ...ev, at: now() } : ev);
+
+function keepLate(conv, { ms = LATE_MS, max = LATE_MAX, setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now } = {}) {
   let late = [];
   let sub = null;
   let timer = null;
@@ -33,7 +40,7 @@ function keepLate(conv, { ms = LATE_MS, max = LATE_MAX, setTimer = setTimeout, c
   };
   sub = conv.on((ev) => {
     if (!late) return;
-    if (late.length < max) late.push(ev);
+    if (late.length < max) late.push(timed(ev, now));
     else stop();
   });
   timer = setTimer(stop, ms);

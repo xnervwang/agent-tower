@@ -17,9 +17,12 @@
  * session's message or an event from outside the conversation started (a synthetic message with that `origin`) does
  * not. A message that comes before its
  * turnStart, as Codex sends it, counts in that turn. A turn whose reply after its last tool call is quiet only (a dash or
- * [[quiet]]) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
+ * [[quiet]], src/host/quiet-turn.js) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read. The
+ * snapshot's `quietAt` says when such a turn, the latest that ended, ended here, and a later session list's lastReplyAt
+ * up to then is that quiet reply as the engine records it, which does not move lastReplyAt either.
  */
-const { supervisorOf, senderOf, isQuietReply } = require('../ui/view-model');
+const { supervisorOf, senderOf } = require('../ui/view-model');
+const { createQuietTurn } = require('./quiet-turn');
 const { createTurnOwner } = require('./turn-owner');
 const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
 const { receive } = require('../../../src/delivery-receipt');
@@ -45,8 +48,6 @@ const num = (v) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
-/* The longest reply text a turn's quiet check keeps; a longer one is not quiet. */
-const QUIET_MAX = 64;
 /* The events of a conversation's own words and work, which make it active whenever they come (onEvent). */
 const ACTIVITY_EVENTS = new Set(['text', 'reasoning', 'toolCall', 'toolResult', 'compaction', 'other']);
 /* How long a conversation opened with no page (openUnshown) and given no message stays open: a message for it is
@@ -118,15 +119,17 @@ const failureOf = (err) => {
 
 /* What the agent map shows of a background event of `kind` beyond its title and pid: a detached command's command line
    and the worker that left it, a worker's command line, session and state, a background command's command line when
-   the engine gives it (Claude Code's, whose title is the call's description), a claude --bg session's state, what it is
-   doing or waits for, its tokens, task, result and cost, or `costPending` while the engine still waits for the cost. */
+   the engine gives it (Claude Code's, whose title is the call's description) and the file of its output (`output`, an
+   absolute path), a claude --bg session's state, what it is doing or waits for, its tokens, task, result and cost, or
+   `costPending` while the engine still waits for the cost. */
 function detailsOf(kind, ev) {
   if (kind === 'detached') return { command: text(ev.command), ...(text(ev.byWorker, 200) ? { byWorker: text(ev.byWorker, 200) } : {}) };
   if (kind === 'worker') return { command: text(ev.command), sessionId: text(ev.sessionId, 200), state: text(ev.state, 40) };
   /* A background task other than a shell command (Claude Code's Monitor or workflow) keeps its kind, which the agent
      map names. */
   if (kind === 'command') {
-    return { ...(text(ev.kind, 40) && !SHELL_KINDS.has(ev.kind) ? { taskKind: text(ev.kind, 40) } : {}), ...(text(ev.command, MAX_COMMAND) ? { command: text(ev.command, MAX_COMMAND) } : {}) };
+    return { ...(text(ev.kind, 40) && !SHELL_KINDS.has(ev.kind) ? { taskKind: text(ev.kind, 40) } : {}), ...(text(ev.command, MAX_COMMAND) ? { command: text(ev.command, MAX_COMMAND) } : {}),
+      ...(text(ev.output, 1000) ? { output: text(ev.output, 1000) } : {}) };
   }
   if (kind !== 'session') return {};
   const out = { state: text(ev.state, 40) };
@@ -216,6 +219,7 @@ function createSessionManager(deps) {
       running: true,
       lastUserAt: e.lastUserAt,
       lastReplyAt: e.lastReplyAt,
+      ...(e.quietAt > 0 ? { quietAt: e.quietAt } : {}),
       background: [...e.background.values()].map((b) => ({ ...b })),
       detached: e.detached,
     };
@@ -277,7 +281,8 @@ function createSessionManager(deps) {
     switch (ev.type) {
       case 'turnStart':
         endWaitAfterTurn(e);
-        e.state = 'working'; e.lastActiveAt = at; e.reply = ''; e.loud = false;
+        e.state = 'working'; e.lastActiveAt = at;
+        e.quiet.event(ev);
         e.owner.event(ev);
         break;
       case 'userMessage': {
@@ -346,7 +351,9 @@ function createSessionManager(deps) {
         /* A question the reply left and nobody has answered: the conversation waits for it with no turn running. */
         if (ev.waitingFor === 'question') { e.state = 'waiting'; e.waitingKind = 'question'; e.waitingTool = 'question'; e.afterTurn = true; }
         e.lastTurnByUser = e.owner.byUser();
-        if (ev.reason !== 'aborted' && !(e.reply && !e.loud && isQuietReply(e.reply))) { e.lastReplyAt = at; e.unseen = !looking(e.id); }
+        /* When this window learned that the quiet turn ended, which is no earlier than any time the engine gives its reply. */
+        if (ev.reason !== 'aborted' && e.quiet.quiet()) e.quietAt = Math.max(at, now());
+        else if (ev.reason !== 'aborted') { e.lastReplyAt = at; e.unseen = !looking(e.id); e.quietAt = 0; }
         break;
       case 'title':
         if (typeof ev.title === 'string' && ev.title.trim()) e.title = ev.title.trim(); break;
@@ -356,6 +363,8 @@ function createSessionManager(deps) {
         const was = e.background.get(key) || e.ended.get(key);
         /* When it started: the process's own start where the engine gives it, else when it was first heard of. */
         const b = { kind, id: String(ev.id || ''), title: String(ev.title || ''), pid: num(ev.pid), since: num(ev.startedAt) || (was ? was.since : at), ...detailsOf(kind, ev) };
+        /* A command keeps the file of its output once named. */
+        if (kind === 'command' && !b.output && was && was.output) b.output = was.output;
         if (ev.status === 'running') { e.ended.delete(key); e.background.set(key, b); break; }
         const had = e.background.delete(key);
         /* A claude --bg session that ended stays in the map with how it ended, as Claude Code Plus keeps it. */
@@ -385,10 +394,12 @@ function createSessionManager(deps) {
           const transcript = text(ev.transcript, 1000) || (was ? text(was.transcript, 1000) : '');
           const model = text(ev.model, 200) || (was ? text(was.model, 200) : '');
           const since = num(ev.startedAt) || (was ? was.since : at);
+          /* Whether it handed back its report and waits on a command of its own (Claude Code's `parked`). */
+          const parked = ev.parked === true;
           if (was && was.title === title && !back && num(was.tokens) === tokens && text(was.transcript, 1000) === transcript
-            && text(was.model, 200) === model && was.since === since) return;
+            && text(was.model, 200) === model && was.since === since && (was.parked === true) === parked) return;
           e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title, pid: 0, since, ...(tokens ? { tokens } : {}),
-            ...(transcript ? { transcript } : {}), ...(model ? { model } : {}) });
+            ...(transcript ? { transcript } : {}), ...(model ? { model } : {}), ...(parked ? { parked: true } : {}) });
         } else {
           e.over.delete(key);
           e.over.add(key);
@@ -436,10 +447,7 @@ function createSessionManager(deps) {
         if (e.state === 'working' || e.state === 'waiting' || ACTIVITY_EVENTS.has(ev.type)) e.lastActiveAt = at;
         /* The turn's reply after its last tool call, for the quiet check at its end: a supervisor that reads a
            conversation and then answers with a dash has nothing for the user to read either. */
-        if (ev.type === 'text') {
-          e.reply = `${e.reply || ''}${typeof ev.delta === 'string' ? ev.delta : ''}`;
-          if (e.reply.length > QUIET_MAX) { e.reply = ''; e.loud = true; }
-        } else if (ev.type === 'toolCall') { e.reply = ''; e.loud = false; }
+        e.quiet.event(ev);
         return;
     }
     fire(e.id);
@@ -467,7 +475,7 @@ function createSessionManager(deps) {
         title: typeof info.title === 'string' ? info.title : '',
         lastUserAt: num(info.lastUserAt), lastReplyAt: num(info.lastReplyAt),
         lastActiveAt: num(info.lastActiveAt) || num(info.createdAt) || now(),
-        lastTurnByUser: true, owner: createTurnOwner(), reply: '', loud: false,
+        lastTurnByUser: true, owner: createTurnOwner(), quiet: createQuietTurn(), quietAt: 0,
         afterTurn: false,
         /* The receipts (src/delivery-receipt.js) of the messages sent to it that it is not known yet to have taken. */
         receipts: new Set(),
@@ -544,6 +552,7 @@ function createSessionManager(deps) {
       if (typeof info.title === 'string' && info.title.trim() && info.title !== e.title) { e.title = info.title; moved = true; }
       for (const k of ['lastUserAt', 'lastReplyAt', 'lastActiveAt']) {
         const v = num(info[k]);
+        if (k === 'lastReplyAt' && v <= e.quietAt) continue;
         if (v > e[k]) { e[k] = v; moved = true; }
       }
       if (moved) fire(e.id);
