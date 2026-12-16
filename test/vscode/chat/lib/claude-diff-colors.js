@@ -240,10 +240,13 @@ async function steps(t, setTheme) {
         `and in the panel's green and red, as its marks`, c && { add: c.add.color, del: c.del.color, want: [want.added, kind === 'hc' ? x.removedToken : want.removed] });
       if (kind === 'hc') continue;
       await bring();
-      await shot(`diff-colors-0${kind === 'dark' ? 4 : 5}-row-${kind}`, { features: ['claude-diff-colors'], part: C.EDITOR,
-        expect: kind === 'dark'
-          ? 'In Dark Modern the Edit row of pyproject.toml, open, "+1 −1" at its right end in green and red, its minus a long minus sign: the removed line "version = "0.4.0"" on a red fill with a pale red minus sign, the added "version = "0.5.0"" on a green fill with a pale green +. Not: "+1 -1" with a short hyphen, or a yellow-green fill.'
-          : 'In Light Modern the same Edit row: "+1 −1" in a dark green and a dark red, the removed line on a pale red fill with a dark red minus sign, the added one on a pale green fill with a dark green +. Not: fills as strong as in the dark theme, or light-coloured signs.' });
+      if (kind === 'dark') {
+        await shot('diff-colors-04-row-dark', { features: ['claude-diff-colors'], part: C.EDITOR,
+          expect: 'In Dark Modern the Edit row of pyproject.toml, open, "+1 −1" at its right end in green and red, its minus a long minus sign: the removed line "version = "0.4.0"" on a red fill with a pale red minus sign, the added "version = "0.5.0"" on a green fill with a pale green +. Not: "+1 -1" with a short hyphen, or a yellow-green fill.' });
+      } else {
+        await shot('diff-colors-05-row-light', { features: ['claude-diff-colors'], part: C.EDITOR,
+          expect: 'In Light Modern the same Edit row: "+1 −1" in a dark green and a dark red, the removed line on a pale red fill with a dark red minus sign, the added one on a pale green fill with a dark green +. Not: fills as strong as in the dark theme, or light-coloured signs.' });
+      }
     }
     await setTheme(themes.dark);
   } finally {
