@@ -15,12 +15,14 @@
  * The folder in the quiet ink and the words in the text colour, each the colour its theme variable resolves to in the
  * page (a channel off by one at most), in Dark Modern, Light Modern and Default High Contrast. Every length within half a
  * pixel. A short folder is beside its words at 354 and 270 pixels; a folder wider than 22em is under them at 354 and 270
- * pixels and beside them, wrapped, on a page wide enough for 22em of it but not for all of it. The channel setting, the
- * theme, the layout and the tab are put back as they were.
+ * pixels and beside them, wrapped, on a page wide enough for 22em of it but not for all of it. The folder shown is the
+ * one the write's path names relative to the conversation's folder, its names between the slashes the path has, so
+ * backslashes on Windows (folderAsked), and the folder's hover names the whole path. The channel setting, the theme, the
+ * layout and the tab are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
-const { CREATES } = require('../helper/stand-in-turns/claude-creates-file');
+const { CREATES, folderAsked } = require('../helper/stand-in-turns/claude-creates-file');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-creates-file] Create the two notes files.';
@@ -57,7 +59,7 @@ function readLine() {
     for (let i = 0; i < n.data.length; i++) { range.setStart(n, i); range.setEnd(n, i + 1); const r = range.getBoundingClientRect(); if (r.width > 0) tops.add(Math.round(r.top)); }
   }
   const c = getComputedStyle(line);
-  return { page: innerWidth, folder: dir.textContent, words: effect.textContent.replace(/\s+/g, ' ').trim(), hasWords: line.classList.contains('has-words'),
+  return { page: innerWidth, folder: dir.textContent, title: dir.title, words: effect.textContent.replace(/\s+/g, ' ').trim(), hasWords: line.classList.contains('has-words'),
     line: box(line), dir: box(dir), effect: box(effect), lineHeight: parseFloat(c.lineHeight), gap: parseFloat(c.columnGap), em: parseFloat(getComputedStyle(dir).fontSize),
     whole, dirLines: tops.size,
     ink: { dir: rgba(getComputedStyle(dir).color), effect: rgba(getComputedStyle(effect).color), quiet: tone('var(--cc-quiet)'), primary: tone('var(--cc-primary)') } };
@@ -135,8 +137,8 @@ async function run(t) {
     await widthTo(354);
     const went = await k.send(f, log, MESSAGE);
     check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-creates-file]')), 'the message goes to the stand-in program', sentIn(log));
-    const shortFolder = path.dirname(CREATES.short);
-    const longFolder = path.dirname(CREATES.long);
+    const shortFolder = folderAsked(CREATES.short);
+    const longFolder = folderAsked(CREATES.long);
 
     // CF1. A short folder: its words beside it, in each theme, at 354 and 270 pixels.
     const a = await lineOf(shortFolder);
@@ -163,6 +165,8 @@ async function run(t) {
     await answerYes();
     const asked = await lineOf(longFolder);
     if (!check(!!asked, `the turn then asks to write ${CREATES.long} and its card shows the folder ${longFolder}`, asked || await f.evaluate(() => document.body.innerText.slice(-400)))) return;
+    const filePart = path.join(CREATES.long);
+    check(asked.title.length > filePart.length && asked.title.endsWith(`${path.sep}${filePart}`), `the folder's hover names the whole path of the file, ending in ${filePart}`, asked.title);
     /* Allowing the first write closes the group its diff was in, so the page is set to its width again. */
     await widthTo(354);
     const b = await f.evaluate(readLine);
@@ -170,7 +174,7 @@ async function run(t) {
     check(need(b) > b.line.width, 'at 354 pixels 22em of the folder, the gap and the words do not fit in the line', brief(b));
     await placed('a folder wider than 22em at 354 pixels', longFolder, false);
     await shot('claude-creates-file-03-long-narrow-dark', { features: ['claude-creates-file'], part: EDITOR,
-      expect: 'A Claude Code chat tab about 354 pixels wide in Dark Modern, with the card "Allow write to notes.txt?" over the message box. Under the title the grey folder "created/quarterly-reports/regional-offices/north-east-branch" over two lines, the first ending in "/", and on the line straight under it "Creates the file." starting at the card\'s left, level with the folder. Not: "Creates the file." beside the folder or at the right end of a line.' });
+      expect: `A Claude Code chat tab about 354 pixels wide in Dark Modern, with the card "Allow write to notes.txt?" over the message box. Under the title the grey folder "${longFolder}" over two lines, the first ending in "${path.sep}", and on the line straight under it "Creates the file." starting at the card's left, level with the folder. Not: "Creates the file." beside the folder or at the right end of a line; not the folder's whole path from the drive or the root.` });
     await widthTo(270);
     await placed('a folder wider than 22em at 270 pixels', longFolder, false);
     /* A page wide enough for 22em of the folder beside the words, but not for all of it. Its side padding is the same
@@ -185,7 +189,7 @@ async function run(t) {
     const wide = await placed(`a folder wider than 22em at ${got} pixels`, longFolder, true);
     check(!!wide && wide.dirLines >= 2, 'the folder wraps over more lines beside the words rather than sending them under it', brief(wide));
     await shot('claude-creates-file-04-long-wide-dark', { features: ['claude-creates-file'], part: EDITOR,
-      expect: `A Claude Code chat tab about ${got} pixels wide in Dark Modern, with the card "Allow write to notes.txt?" over the message box. Under the title the grey folder "created/quarterly-reports/regional-offices/north-east-branch" over two lines at the left, and "Creates the file." at the right end of the folder's first line, level with it. Not: "Creates the file." on a line of its own under the folder.` });
+      expect: `A Claude Code chat tab about ${got} pixels wide in Dark Modern, with the card "Allow write to notes.txt?" over the message box. Under the title the grey folder "${longFolder}" over two lines at the left, and "Creates the file." at the right end of the folder's first line, level with it. Not: "Creates the file." on a line of its own under the folder.` });
     await widthTo(354);
     await answerYes();
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
