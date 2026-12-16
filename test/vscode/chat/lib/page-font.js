@@ -32,6 +32,8 @@ const PANEL_FAMILY = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', s
 /* The settings the pages are given, and what a Claude Code or OpenCode page then shows. */
 const SET = { 'chat.fontFamily': 'Georgia, serif', 'chat.fontSize': 16, 'chat.editor.fontFamily': '"Courier New", monospace', 'chat.editor.fontSize': 15 };
 const REPLY = 'The build runs from one script.';
+/* The dialog the stand-in app-server's conversation brings up, put away with Cancel before a picture. */
+const HOOKS_DIALOG = 'Trust the work plan hooks in Codex?';
 
 /* A font-family list as its names, without quotes or spaces around them. */
 const names = (list) => String(list || '').split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
@@ -89,6 +91,16 @@ async function run(t) {
     .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`).then((x) => x || [], () => []);
   const closeChat = (id) => call(`await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;`, id).catch(() => false);
   const unset = async () => { for (const k of Object.keys(SET)) await setting(k, undefined).catch(() => {}); };
+  /* VS Code's notifications and the Codex hooks' dialog out of the picture, and the pointer off the page. */
+  const putAway = async () => {
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    const box = page.locator('.monaco-dialog-box', { hasText: HOOKS_DIALOG }).first();
+    if (await box.isVisible().catch(() => false)) {
+      await box.locator('.dialog-buttons .monaco-button').filter({ hasText: /^Cancel$/ }).first().click({ timeout: 5000 }).catch(() => {});
+      await until(async () => !(await box.isVisible().catch(() => false)), 5000);
+    }
+    await page.mouse.move(2, 450);
+  };
 
   const pages = [
     { engine: 'codex', agent: 'Codex',
@@ -154,13 +166,15 @@ async function run(t) {
         const expect = own
           ? `The editor area: on the left a ${p.agent} conversation about 390 pixels wide in the ${which === 'hc' ? 'high contrast' : which} theme, on the right page-font-notes.txt. In the conversation: your message "Show me how the build starts.", then the reply "${REPLY} It installs, then builds:" over a code block headed "bash" with the two lines npm ci and npm run build in a fixed-width font, then "Both stop at the first error." The message, the reply, the code block's "bash" and the message box's placeholder are in one plain sans-serif font at the size of the chat's text; only the two lines of code are fixed-width.`
           : `The editor area: on the left a Codex conversation about 390 pixels wide in the ${which === 'hc' ? 'high contrast' : which} theme, on the right page-font-notes.txt. In the conversation: your message "Show me how the build starts.", then the reply "${REPLY} It installs, then builds:" over a code block with the two lines npm ci and npm run build in a fixed-width font, then "Both stop at the first error." The message, the reply and the message box's placeholder are in the workbench's own sans-serif font; only the two lines of code are fixed-width.`;
-        await page.mouse.move(2, 450);
+        await putAway();
         await p.shots[which]({ features: ['page font'], part: EDITOR, expect });
       }
       // Then VS Code's chat fonts are set while the page is open.
       await theme('dark');
       for (const [k, v] of Object.entries(SET)) await setting(k, v);
-      const changed = await until(async () => { const x = await read(); return x && (!own || (x.body && x.body.size === '16px' && same(x.code && x.code.family, SET['chat.editor.fontFamily']))) ? x : null; }, 15000, 300) || await read();
+      /* Each setting is sent to the page as it is written; the last one written is chat.editor.fontSize. */
+      const changed = await until(async () => { const x = await read(); return x && (!own || (x.body && x.body.size === '16px' && same(x.code && x.code.family, SET['chat.editor.fontFamily'])
+        && x.vars.editorSize === `${SET['chat.editor.fontSize']}px`)) ? x : null; }, 15000, 300) || await read();
       seen[`${p.engine}-set`] = changed;
       if (own) {
         check(want(changed, SET['chat.fontFamily'], '16px', SET['chat.editor.fontFamily']) && changed.vars.editorSize === '15px',
@@ -172,7 +186,7 @@ async function run(t) {
         check(want(f, f && f.vscode.family, f && f.vscode.size, f && f.vscode.editorFamily) && f.vars.editorSize === f.vscode.editorSize,
           'page font: the open Codex page keeps the workbench\'s font and size and the editor\'s, whatever VS Code\'s chat fonts are', f);
       }
-      await page.mouse.move(2, 450);
+      await putAway();
       await p.shots.set({ features: ['page font'], part: EDITOR,
         expect: own
           ? `The same ${p.agent} conversation in the dark theme with VS Code's chat font set to Georgia at 16 px and its code font to Courier New: the message, the reply, "bash" over the code block and the box's placeholder are now in a serif font and larger than before, and the two lines of code in Courier New; the page is not drawn again or emptied.`
