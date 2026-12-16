@@ -5906,6 +5906,16 @@ body:not(.focus-view) :is(.focus-line, .focus-bg, .focus-end) {
   opacity: 0.6;
   cursor: default;
 }
+/* Why a move to the background did not happen, beside the button, as the panel's new look says it there. */
+.focus-bg-note {
+  align-self: center;
+  margin-right: 8px;
+  min-width: 0;
+  color: var(--muted);
+}
+.focus-bg-note:empty {
+  display: none;
+}
 /* The working line's right end in Focus view (chat.js paintWorking), as Claude Code Plus places its clock beside the
    panel's spinner: small grey words at the line's right edge. */
 body #status.working .tool-clock.focus-clock {
@@ -5927,6 +5937,23 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.state-runn
 body.vscode-light[data-agent="Claude Code"] .focus-line.state-running:not(.waiting)::before {
   background: var(--cc-clay);
   box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cc-clay) 30%, transparent);
+}
+/* A turn whose command still runs in the background has a ring for its dot, as the panel's new look draws it. */
+.focus-line.tl.goes-on::before {
+  box-sizing: border-box;
+  background: transparent;
+  border: 1.5px solid var(--vscode-progressBar-background);
+  box-shadow: none;
+  animation: none;
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.tl.goes-on::before {
+  border-color: var(--cc-orange);
+}
+body.vscode-light[data-agent="Claude Code"] .focus-line.tl.goes-on::before {
+  border-color: var(--cc-clay);
+}
+body.vscode-high-contrast .focus-line.tl.goes-on::before {
+  border-width: 2px;
 }
 /* Lit in the same grey as a hovered button, which is how Claude Code Plus lights its own. */
 #focusBtn[aria-pressed="true"] {

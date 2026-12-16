@@ -2851,14 +2851,18 @@ ${hl}<script src="${media('kit.js')}"></script>
             .catch((err) => this.showError(err));
         }
         break;
-      /* Run in background on a call's row (view-model.js `movable`), as Claude Code's own. */
+      /* Run in background on a call's row (view-model.js `movable`), as Claude Code's own. Focus view's (`from: 'focus'`)
+         gets the engine's answer for each call back, { type: 'runInBackground', toolId, outcome }, and says why beside
+         its button, as the Claude Code panel does there. */
       case 'runInBackground': {
-        const toolId = String(msg.toolId || '');
+        const toolId = String(msg.toolId || '').slice(0, 200);
         if (!toolId || typeof this.conversation.runInBackground !== 'function') break;
+        const focus = msg.from === 'focus';
         Promise.resolve().then(() => this.conversation.runInBackground(toolId)).then((r) => {
+          if (focus) { this.post({ type: 'runInBackground', toolId, outcome: typeof r === 'string' ? r : 'failed' }); return; }
           const why = BACKGROUND_NOTES[r];
           if (why) this.post({ type: 'note', text: why });
-        }, (err) => this.showError(err));
+        }, (err) => (focus ? this.post({ type: 'runInBackground', toolId, outcome: 'failed' }) : this.showError(err)));
         break;
       }
       case 'openToolDiff':

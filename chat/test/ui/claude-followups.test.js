@@ -11,6 +11,9 @@
  *     from it (src/host/session-manager.js, src/ui/chat-panel.js);
  *   - a subagent that handed back and waits on a command of its own (`parked`) kept in the snapshot and not counted as
  *     at work in the pill's hover (src/host/session-manager.js, media/composer.js);
+ *   - Focus view's folded row: "Thinking…" while the model thinks between two calls, "Started a command" or "Started an
+ *     agent" while what a call started runs on in the background, and why Run in background did not move a call beside
+ *     its button (media/focus-view.js, media/chat.js, src/ui/chat-panel.js);
  * The ids and paths are made up.
  */
 const test = require('node:test');
@@ -25,8 +28,12 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const agentMap = require('../../src/host/agent-map');
 const C = require('../../media/composer');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const FV = require('../../media/focus-view.js');
+const { fakeEl, fakeDocument } = require('./codex-fake-page');
 
 const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const SID = '7d1c0000-0000-4000-8000-00000000a0b1';
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
@@ -177,6 +184,158 @@ test("the page's 'taskOutput' gets the end of the file the agent map names for t
     assert.deepEqual(got, { type: 'taskOutput', key, output: 'first line\nbg-done\n', totalBytes: 19, truncated: false });
     panel.fromPage({ type: 'taskOutput', key: 'command:0:other' });
     assert.equal(panel.posted.filter((m) => m.type === 'taskOutput').pop().error, true, 'a key the map does not have reads nothing');
+  } finally {
+    chat.dispose();
+  }
+});
+
+/* ---------- Focus view's folded row ---------- */
+
+let callN = 0;
+const call = (name, more = {}) => ({ id: `c${++callN}`, kind: 'tool', turn: 't1', toolId: `tool${callN}`, name, state: 'done', at: 1000 + callN, doneAt: 2000 + callN, ...more });
+const plain = (t) => t.replace(/\u00a0/g, ' ');
+
+test('while the model thinks between two calls the row says Thinking… and the count, as the panel writes it', () => {
+  const done = call('Bash');
+  const w = FV.lineWords([done], { thinking: true });
+  assert.deepEqual([w.live, w.rest, w.state, w.text, w.collapse], ['Thinking…', '1 tool call', 'running', 'Thinking… 1 tool call', 'Collapse 1 tool call']);
+  const failed = call('Read', { state: 'error' });
+  assert.equal(FV.lineWords([done, failed], { thinking: true }).text, 'Thinking… 2 tool calls · 1 failed');
+  assert.equal(FV.lineWords([done, call('Bash', { state: 'running' })], { thinking: true }).live, 'Running a command…', 'a call running is said first');
+  assert.equal(FV.lineWords([done], { thinking: false }).text, 'Ran a command', 'and once the model no longer thinks, what the calls did');
+});
+
+test('a command or an agent still running in the background was started, not done', () => {
+  const cmd = call('Bash');
+  const agent = call('Agent');
+  const read = call('Read', { file: { path: '/w/a.txt' } });
+  const on = (...its) => new Set(its.map((it) => it.id));
+  assert.equal(FV.lineWords([cmd], { goOn: on(cmd) }).text, 'Started a command');
+  assert.equal(FV.lineWords([agent], { goOn: on(agent) }).text, 'Started an agent');
+  assert.equal(FV.lineWords([read, cmd], { goOn: on(cmd) }).text, 'Read a file, started a command');
+  const cmd2 = call('Bash');
+  assert.equal(FV.lineWords([cmd, cmd2], { goOn: on(cmd) }).text, 'Ran 2 commands', 'only while every one of them still runs');
+  assert.equal(FV.lineWords([cmd, cmd2], { goOn: on(cmd, cmd2) }).text, 'Started 2 commands');
+  assert.equal(FV.lineWords([read], { goOn: on(read) }).text, 'Read a file', 'a read does not go on');
+  assert.deepEqual([FV.lineWords([cmd], { goOn: on(cmd) }).goesOn, FV.lineWords([agent], { goOn: on(agent) }).goesOn, FV.lineWords([cmd], {}).goesOn], [true, false, false],
+    'a command running on gives the row its ring');
+  assert.equal(FV.lineWords([cmd]).text, 'Ran a command', 'and with nothing said of the background, what it did');
+});
+
+/* A turn's rows as the page draws them, with what the page says of the turn in progress. */
+function focusStand(items, more = {}) {
+  const doc = fakeDocument();
+  doc.createElement = (tag) => fakeEl(tag);
+  const log = fakeEl('div');
+  doc.body.append(log);
+  const rows = {};
+  for (const it of items) { rows[it.id] = { el: fakeEl('div'), item: it }; log.append(rows[it.id].el); }
+  const posted = [];
+  const live = { thinking: null, goOn: new Set() };
+  const lines = FV.rows({ doc, entry: (id) => rows[id] || null, isOpen: () => false, toggle() {}, post: (m) => posted.push(m),
+    thinking: (turn) => live.thinking === turn, goOn: () => live.goOn, ...more });
+  const calls = items.filter((it) => it.kind === 'tool');
+  const map = () => new Map([['t1', { before: calls[0].id, last: calls[calls.length - 1].id, ids: calls.map((c) => c.id) }]]);
+  lines.place(map());
+  const line = log.children.find((c) => /^focus-line /.test(c.className));
+  const bg = log.children.find((c) => /^focus-bg /.test(c.className));
+  return { log, rows, posted, live, lines, map, line, bg, btn: bg.children.find((c) => c.className === 'focus-bg-btn'), note: bg.children.find((c) => c.className === 'focus-bg-note') };
+}
+
+test('the rows say Thinking… and Started as the turn goes on, painted again all at once', () => {
+  const a = call('Read', { file: { path: '/w/a' } });
+  const b = call('Bash');
+  const s = focusStand([a, b]);
+  assert.equal(plain(s.line.textContent), 'Read a file, ran a command');
+  s.live.thinking = 't1';
+  s.lines.paintAll();
+  assert.equal(s.line.textContent, 'Thinking…2 tool calls');
+  assert.match(s.line.className, /state-running live/);
+  s.live.thinking = null;
+  s.live.goOn = new Set([b.id]);
+  s.lines.paintAll();
+  assert.equal(plain(s.line.textContent), 'Read a file, started a command');
+  assert.match(s.line.className, /\bgoes-on\b/);
+  s.live.goOn = new Set();
+  s.lines.paintAll();
+  assert.equal(plain(s.line.textContent), 'Read a file, ran a command');
+  assert.doesNotMatch(s.line.className, /goes-on/);
+});
+
+test("Run in background says beside its button why the calls did not move, in the panel's words", () => {
+  const b = call('Bash', { state: 'running', movable: true });
+  const s = focusStand([b]);
+  assert.equal(s.bg.hidden, false);
+  assert.equal(s.bg.children.indexOf(s.note) < s.bg.children.indexOf(s.btn), true, 'the words come before the button');
+  assert.equal(s.note.getAttribute('role'), 'status');
+  s.btn.click();
+  assert.deepEqual(s.posted, [{ type: 'runInBackground', toolId: b.toolId, from: 'focus' }]);
+  s.lines.answer('elsewhere', 'notFound');
+  assert.equal(s.note.textContent, '', 'an answer for another call says nothing');
+  s.lines.answer(b.toolId, 'notFound');
+  assert.equal(s.note.textContent, 'Couldn’t move this to the background. It may have just finished or already be running in the background.');
+  assert.deepEqual([s.btn.hidden, s.btn.disabled], [true, false], 'and the button goes');
+  s.rows[b.id].item = { ...b, toolId: 'tool-later', id: b.id };
+  s.lines.paint('t1');
+  assert.deepEqual([s.note.textContent, s.btn.hidden], ['', false], 'calls that changed start afresh');
+
+  s.btn.click();
+  s.lines.answer('tool-later', 'failed');
+  assert.deepEqual([s.note.textContent, s.btn.hidden, s.btn.disabled], ['Couldn’t move this to the background. Try again.', false, false], 'after a failure the button stays, to try again');
+  s.btn.click();
+  assert.equal(s.note.textContent, '', 'a new try clears the words');
+  s.lines.answer('tool-later', 'disabled');
+  assert.equal(s.note.textContent, 'Moving to the background is turned off for this session.');
+
+  const c = call('Bash', { state: 'running', movable: true });
+  const t = focusStand([c]);
+  t.btn.click();
+  t.lines.answer(c.toolId, 'moved');
+  assert.deepEqual([t.note.textContent, t.btn.disabled], ['', true], 'a call that moved says nothing and waits for its row to change');
+});
+
+test('two calls moved at once say why only once both answered, and nothing if either moved', () => {
+  const b1 = call('Bash', { state: 'running', movable: true });
+  const b2 = call('Bash', { state: 'running', movable: true });
+  const s = focusStand([b1, b2]);
+  s.btn.click();
+  assert.deepEqual(s.posted.map((m) => m.toolId), [b1.toolId, b2.toolId]);
+  s.lines.answer(b1.toolId, 'notFound');
+  assert.equal(s.note.textContent, '');
+  s.lines.answer(b2.toolId, 'moved');
+  assert.equal(s.note.textContent, '');
+});
+
+test("the page wires the rows to what the turn in progress does and to the host's answers", () => {
+  assert.match(PAGE, /thinking: \(turn\) => focusThinkingTurn\(\) === turn,\n\s*goOn: \(\) => focusGoOn\(\),/);
+  assert.match(PAGE, /function applyHead\(h\) \{\n\s*head = h;\n\s*paintFocusLive\(\);/, 'each new head may change who thinks and what runs on');
+  assert.match(PAGE, /if \(m && m\.type === 'runInBackground' && m\.toolId\) focusLineOf\.answer\(m\.toolId, m\.outcome\);/);
+  assert.match(PAGE, /return it\.kind === 'reasoning' \|\| Number\.isInteger\(head\.thinkingTokens\) \? it\.turn : null;/, 'the turn whose last row is a thought thinks');
+  assert.match(PAGE, /new Set\(\(\(head && head\.background\) \|\| \[\]\)\.map\(\(b\) => b && b\.itemId\)\.filter\(Boolean\)\)/, 'what runs on is what the head lists in the background');
+  assert.match(CSS, /\.focus-line\.tl\.goes-on::before \{\n\s*box-sizing: border-box;\n\s*background: transparent;\n\s*border: 1\.5px solid/);
+  assert.match(CSS, /\.focus-bg-note:empty \{\n\s*display: none;/);
+});
+
+test("the panel answers Focus view's Run in background with each call's outcome, and the card's with a note", async () => {
+  const conv = fakeConversation();
+  const answers = { c1: 'notFound', c2: 'moved' };
+  conv.runInBackground = async (toolId) => { if (toolId === 'boom') throw new Error('gone'); return answers[toolId] || 'failed'; };
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {} });
+  try {
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    const before = panel.posted.length;
+    panel.fromPage({ type: 'runInBackground', toolId: 'c1', from: 'focus' });
+    panel.fromPage({ type: 'runInBackground', toolId: 'c2', from: 'focus' });
+    panel.fromPage({ type: 'runInBackground', toolId: 'boom', from: 'focus' });
+    await settle();
+    const got = panel.posted.slice(before).filter((m) => m.type === 'runInBackground' || m.type === 'note').map((m) => [m.type, m.toolId, m.outcome]);
+    assert.deepEqual(got, [['runInBackground', 'c1', 'notFound'], ['runInBackground', 'c2', 'moved'], ['runInBackground', 'boom', 'failed']]);
+    const mid = panel.posted.length;
+    panel.fromPage({ type: 'runInBackground', toolId: 'c1' });
+    await settle();
+    assert.deepEqual(panel.posted.slice(mid).filter((m) => m.type === 'runInBackground' || m.type === 'note').map((m) => m.type), ['note'], "the card's button gets the note it had");
   } finally {
     chat.dispose();
   }
