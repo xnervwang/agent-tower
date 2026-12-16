@@ -16,6 +16,12 @@
  *   WIDE pixels wide, 10 otherwise. Past that it is cut after those LINES (a whole file in a wide box after its first 6
  *   rows), and a cut after a removed line goes on to the line added in its place; an edit with a single unchanged line
  *   left after the cut shows it, and the cut is not left on a row that is not a line.
+ * - Before it is cut, the removed lines of a change that is cut take a part of their own: as many of the change's
+ *   removed lines as fit in REMOVED of its LINES (at least one). Each run of removed lines that goes on to lines added
+ *   in their place shows that many of them and, when more than one is left, one row in place of the rest ("N more
+ *   removed lines", "N more lines" not applied; foldRemoved). The button under the lines counts the lines left out but
+ *   those; pressing that row shows STEP, 3 STEP... more of the removed lines, and as many more lines, as the button does
+ *   lines, and once the button would count none it says Show more and shows them.
  * - Side by side, a removed line and the added line beside it are one row, as tall as the taller of them, and the
  *   characters a line takes are half the box's.
  * - The button adds STEP, then 3 STEP, 7 STEP... lines to those shown each time it is pressed, at least one row more
@@ -32,6 +38,8 @@
   /* A whole file in a wide box shows at most LINES.narrow rows of the lines it may take there. */
   const WHOLE_LINES = 10;
   const SLACK = 3;
+  /* The part of a cut change's LINES its removed lines take. */
+  const REMOVED = 1 / 3;
   const STEP = 40;
   /* The fewest characters a line is taken to hold; the pixels of a box that are not its text; a character's width in
      ems; the size of a change's text, as a part of the page's. */
@@ -59,10 +67,11 @@
     const w = split && width >= SIDES_WIDE ? width / 2 : width;
     return Math.max(LEAST_CHARS, (w - BOX_ROOM) / ((fontSize || 13 * META) * CHAR_EM));
   }
-  /* The lines a change takes before it is cut, and the most it takes with `more` pressings of the button. */
-  function budget({ whole = false, notApplied = false, width = 0, more = 0 } = {}) {
+  /* The lines a change takes before it is cut, and the most it takes with `more` pressings of the button and `removed`
+     of the rows in place of removed lines. */
+  function budget({ whole = false, notApplied = false, width = 0, more = 0, removed = 0 } = {}) {
     const lines = notApplied ? LINES.notApplied : whole || width < WIDE ? LINES.narrow : LINES.wide;
-    return { lines, most: lines + moreLines(more) };
+    return { lines, most: lines + moreLines(more) + moreLines(removed) };
   }
   /* How many of `rows` show in `most` lines of the screen, at least `least` of them; `tall(r)` the lines row r takes. */
   function fit(rows, most, tall, least = 2) {
@@ -72,6 +81,25 @@
       if (used > most && n >= least) break;
     }
     return n;
+  }
+
+  /* The rows of `rows` with each run of removed lines that goes on to an added line held to its first `shown`, one row
+     ({ k: 'r', count }) in place of the rest when that is more than one line; a row of `rows` by its index. */
+  function foldRemoved(rows, shown) {
+    const out = [];
+    for (let i = 0; i < rows.length;) {
+      let end = i;
+      while (rows[end] && rows[end].k === '-') end++;
+      const count = end - i - shown;
+      if (count > 1 && rows[end] && rows[end].k === '+') {
+        for (const stop = i + shown; i < stop; i++) out.push(i);
+        out.push({ k: 'r', count });
+        i = end;
+      } else {
+        for (const stop = Math.max(end, i + 1); i < stop; i++) out.push(i);
+      }
+    }
+    return out;
   }
 
   /* The rows side by side, as media/chat.js splitRows pairs them: a removed line and the added line in its place one
@@ -117,8 +145,10 @@
     const cuts = !o.more && LC ? LC.cut(given, { per, whole }) : null;
     const rows = cuts ? cuts.rows : given;
     const tall = (r) => (isLine(r) && (r.k !== ' ' || whole) ? Math.ceil((String(r.t || '').length || 1) / per) : 1);
-    const { lines, most } = budget({ whole, notApplied: !!o.notApplied, width: o.width || 0, more: o.more || 0 });
+    const { lines, most } = budget({ whole, notApplied: !!o.notApplied, width: o.width || 0, more: o.more || 0, removed: o.removed || 0 });
     let kept = rows.map((_, i) => i);
+    /* What is drawn: a row of `rows` by its index, or a row in place of removed lines. */
+    let units = kept;
     let behind = null;
     if (split) {
       const p = places(rows, tall);
@@ -129,15 +159,20 @@
         if (n > 0 && !isLine(tallest[n - 1])) n--;
       }
       kept = kept.filter((i) => p.of[i] <= n);
+      units = kept;
       behind = tallest.slice(n).filter(isLine).length;
     } else if (fit(rows, most + SLACK, tall) < rows.length) {
-      const cut = whole && !o.more && o.width >= WIDE ? Math.min(lines, fit(rows, WHOLE_LINES, tall)) : fit(rows, most, tall);
+      const dels = rows.filter((r) => r.k === '-');
+      const all = foldRemoved(rows, fit(dels, lines * REMOVED + moreLines(o.removed || 0), tall, 1));
+      const at = all.map((u) => (typeof u === 'number' ? rows[u] : u));
+      const cut = whole && !o.more && o.width >= WIDE ? Math.min(lines, fit(at, WHOLE_LINES, tall)) : fit(at, most, tall);
       let j = cut - 1;
-      while (rows[j] && rows[j].k === '-') j++;
-      let n = rows[j] && rows[j].k === '+' ? j + 1 : cut;
-      if (!whole && rows[rows.length - 1].k === ' ' && rows.length - n === 1) n = rows.length;
-      while (n > 1 && n < rows.length && !isLine(rows[n - 1])) n--;
-      kept = kept.slice(0, n);
+      while (at[j] && (at[j].k === '-' || at[j].k === 'r')) j++;
+      let n = at[j] && at[j].k === '+' ? j + 1 : cut;
+      if (!whole && rows[rows.length - 1].k === ' ' && at.length - n === 1) n = at.length;
+      while (n > 1 && n < at.length && !isLine(at[n - 1])) n--;
+      units = all.slice(0, n);
+      kept = units.filter((u) => typeof u === 'number');
     }
     const shown = new Set(kept);
     /* The rest's text: a whole file's lines as they are, any other's as cut, with an ellipsis where cut. */
@@ -145,33 +180,44 @@
     const left = out.length;
     const sign = !whole;
     const widest = whole ? kept.reduce((m, i) => Math.max(m, Number(rows[i].n) || 0), 0) : 0;
-    const drawn = kept.map((i) => rows[i]);
+    const drawn = units.map((u) => (typeof u === 'number' ? rows[u] : u));
+    /* The removed lines the rows in their place hold, which the button does not count. */
+    const folded = drawn.reduce((n, r) => (r.k === 'r' ? n + r.count : n), 0);
     return {
       change: { ...change, rows: drawn, more: left ? 0 : change && change.more },
-      index: kept,
+      index: units.map((u) => (typeof u === 'number' ? u : -1)),
       digits: Math.max(WHOLE_DIGITS, String(widest).length),
       left,
-      behind: (behind == null ? left : behind) + (left && change && change.more > 0 ? change.more : 0),
+      folded,
+      behind: (behind == null ? left - folded : behind) + (left && change && change.more > 0 ? change.more : 0),
       rest: out.map((r) => `${sign ? SIGNS[r.k] : ''}${r.t || ''}${r.cut ? '…' : ''}`).join('\n'),
       shortened: !!cuts && cuts.shortened,
-      /* What is drawn, for a change of the box's width to be followed only when it changes: the rows and the cuts. */
-      sig: `${kept.length}:${drawn.map((r) => (r && r.cut ? r.t.length : '')).join(',')}`,
+      /* What is drawn, for a change of the box's width to be followed only when it changes: the rows, the cuts and the
+         removed lines folded. */
+      sig: `${drawn.length}:${drawn.map((r) => (r.k === 'r' ? `r${r.count}` : r && r.cut ? r.t.length : '')).join(',')}`,
       opts: { ...o },
     };
   }
-  /* The pressings after `more` that show at least one line more than `kept` (a fold) does; once for a fold that cut its
-     long lines, which the first pressing shows whole. */
-  function nextMore(change, kept) {
-    if (kept.shortened) return (kept.opts.more || 0) + 1;
-    let more = (kept.opts.more || 0) + 1;
-    while (more < 30 && fold(change, { ...kept.opts, more }).left >= kept.left) more++;
-    return more;
+  /* The pressings of `key` ('more', the button's, or 'removed', a row's in place of removed lines) after those of
+     `kept` (a fold) that show at least one line more than it does; once for a fold that cut its long lines, which the
+     first pressing of the button shows whole. */
+  function nextMore(change, kept, key = 'more') {
+    const o = { ...kept.opts, [key]: (kept.opts[key] || 0) + 1 };
+    if (kept.shortened) return o[key];
+    while (o[key] < 30 && fold(change, o).left >= kept.left) o[key]++;
+    return o[key];
+  }
+  /* What the button under fold `kept` presses: 'more' while it counts lines of those the page has or the fold cut long
+     lines, else 'removed', the lines left being those of the rows in place of removed lines. */
+  function pressOf(kept) {
+    return kept.left - kept.folded > 0 || kept.shortened ? 'more' : 'removed';
   }
   /* The words of the button under fold `kept` after `more` pressings, its kind ('more' or 'less'), and whether a Show
-     less goes beside it; null when the change shows whole, no line of it cut, and the button was never pressed. A fold
-     that cut long lines but left none out says Show more. */
+     less goes beside it; null when the change shows whole, no line of it cut, and neither the button nor a row in place
+     of removed lines was pressed. A fold that cut long lines but left none out says Show more, as does one whose lines
+     left are all those of its rows in place of removed lines. */
   function footWords(kept) {
-    const more = kept.opts.more || 0;
+    const more = (kept.opts.more || 0) + (kept.opts.removed || 0);
     if (!kept.left && !kept.shortened && !more) return null;
     if (!kept.left && !kept.shortened) return { words: 'Show less', kind: 'less', less: false };
     const n = kept.left ? kept.behind : 0;
@@ -185,7 +231,8 @@
    * change is not applied; fold(box, change, split, whole) what a held box shows of `change` (as fold above, with the
    * box's width and text size and the pressings of its button, which are the row's, kept as the page draws its call
    * again, as the panel keeps them for its call), null for a box not held; foot(box, kept, draw) the
-   * rest's text and the buttons under what is drawn, `draw` drawing the change again; recheck(box) draws it again once
+   * rest's text and the buttons under what is drawn, `draw` drawing the change again; foldRow(box, r) the row drawn for
+   * a row in place of removed lines (k 'r') of what a held box shows; recheck(box) draws it again once
    * whether it is applied has changed; showAll(box) draws all its lines, as its button does pressed till the end, and
    * says whether it had any left out (for a search of the page to show a match in them). A held box's width is
    * followed: its change is drawn again when what it shows would change. `widthOf(box)`, where given, is the width of a
@@ -219,12 +266,12 @@
         s.width = width;
         s.page = page;
         s.measured = true;
-        if (s.change && fold(s.change, { ...s.opts, width, fontSize: fontOf(), more: s.more }).sig !== s.shown) redraw(s);
+        if (s.change && fold(s.change, { ...s.opts, width, fontSize: fontOf(), more: s.more, removed: s.removed }).sig !== s.shown) redraw(s);
       }
     };
     const stateOf = (box) => {
       let s = state.get(box);
-      if (!s) { s = { more: 0, width: 0, page: 0, measured: false, change: null, opts: null, draw: null, shown: '', due: false, open: null, opened: false }; state.set(box, s); }
+      if (!s) { s = { more: 0, removed: 0, width: 0, page: 0, measured: false, change: null, opts: null, draw: null, shown: '', due: false, open: null, opened: false }; state.set(box, s); }
       return s;
     };
     function hold(box, notApplied) {
@@ -252,8 +299,9 @@
       if (!s || !change) return null;
       s.change = change;
       s.opts = { split: !!split, whole: !!whole, notApplied: !!s.notApplied() };
-      const kept = fold(change, { ...s.opts, width: widthNow(box, s), fontSize: fontOf(), more: s.more });
+      const kept = fold(change, { ...s.opts, width: widthNow(box, s), fontSize: fontOf(), more: s.more, removed: s.removed });
       s.shown = kept.sig;
+      s.kept = kept;
       return kept;
     }
     /* Draws a held box again once whether its change is applied has changed, or whether it can be opened while its
@@ -272,9 +320,13 @@
       const s = state.get(box);
       if (!s || !s.change || !s.draw) return false;
       const o = { ...s.opts, width: widthNow(box, s), fontSize: fontOf() };
-      let kept = fold(s.change, { ...o, more: s.more });
+      let kept = fold(s.change, { ...o, more: s.more, removed: s.removed });
       if (!kept.left) return false;
-      while (kept.left && s.more < 30) { s.more = nextMore(s.change, kept); kept = fold(s.change, { ...o, more: s.more }); }
+      while (kept.left && s.more < 30 && s.removed < 30) {
+        const key = pressOf(kept);
+        s[key] = nextMore(s.change, kept, key);
+        kept = fold(s.change, { ...o, more: s.more, removed: s.removed });
+      }
       s.draw();
       return true;
     }
@@ -302,6 +354,47 @@
       return doc.scrollingElement;
     };
     const mainButton = (box) => box.querySelector(':scope > .diff-foot > .diff-fold-more');
+    /* A key held on a button does not press it again and again. */
+    const once = (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); };
+    /* The buttons in the rows drawn in box `box`, each with its place: the rows before it that are not removed lines and
+       hold no button. */
+    const rowButtons = (box) => {
+      const list = box.querySelector(':scope > .diff-rows');
+      const out = [];
+      let place = 0;
+      for (const row of list ? list.children : []) {
+        const b = row.querySelector('button');
+        if (b) out.push({ button: b, place });
+        else if (!row.classList.contains('d-del')) place++;
+      }
+      return out;
+    };
+    /* The row in place of removed lines `r` ({ k: 'r', count }) in box `box`'s change: its words the button that shows
+       them. Pressed with the pointer it leaves the focus on the button under the lines; with a key, on the first button
+       of the rows from its place on, else the one under them, scrolled into view. */
+    function foldRow(box, r) {
+      const s = state.get(box);
+      const notApplied = !!(s && s.opts && s.opts.notApplied);
+      const words = `${r.count.toLocaleString('en-US')} more ${notApplied ? '' : 'removed '}${r.count === 1 ? 'line' : 'lines'}`;
+      const row = make('div', 'diff-row d-removed');
+      row.dataset.hides = String(r.count);
+      const b = button(words, 'more');
+      b.setAttribute('aria-label', `Show ${words}${notApplied ? ' of the old text' : ''}`);
+      b.addEventListener('keydown', once);
+      b.addEventListener('click', (e) => {
+        if (!s || !s.draw || !s.kept) return;
+        const place = e.detail === 0 ? (rowButtons(box).find((x) => x.button === b) || { place: Infinity }).place : null;
+        s.removed = nextMore(s.change, s.kept, 'removed');
+        s.draw();
+        const next = place == null ? null : rowButtons(box).find((x) => x.place >= place);
+        const now = next ? next.button : mainButton(box);
+        if (!now) return;
+        now.focus({ preventScroll: true });
+        if (place != null && typeof now.scrollIntoView === 'function') now.scrollIntoView({ block: 'nearest' });
+      });
+      row.appendChild(b);
+      return row;
+    }
     function foot(box, kept, draw) {
       const s = state.get(box);
       if (!s) return;
@@ -323,6 +416,7 @@
         const btn = mainButton(box);
         const was = btn ? btn.getBoundingClientRect().top : 0;
         s.more = 0;
+        s.removed = 0;
         draw();
         const now = mainButton(box);
         if (!now) return;
@@ -333,7 +427,8 @@
       main.addEventListener('click', (e) => {
         if (w.kind === 'less') { less(); return; }
         const had = doc.activeElement === main;
-        s.more = nextMore(s.change, kept);
+        const key = pressOf(kept);
+        s[key] = nextMore(s.change, kept, key);
         draw();
         const now = mainButton(box);
         if (now && (had || e.detail === 0)) {
@@ -346,8 +441,7 @@
         b.addEventListener('click', less);
         row.appendChild(b);
       }
-      /* A key held on a button does not press it again and again. */
-      for (const b of row.children) b.addEventListener('keydown', (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); });
+      for (const b of row.children) b.addEventListener('keydown', once);
       /* At the right, what opens the change, as the panel's row has it under its buttons. */
       const o = s.open ? s.open() : null;
       if (o && o.label) {
@@ -359,7 +453,7 @@
       }
       box.appendChild(row);
     }
-    return { hold, opens, fold: foldBox, foot, recheck, showAll, painterOf, dressOf };
+    return { hold, opens, fold: foldBox, foot, foldRow, recheck, showAll, painterOf, dressOf };
   }
 
   /* The painter (media/chat.js drawChange's: the rows to what paints row i's text) of the rows a fold `kept` shows of a
@@ -373,6 +467,6 @@
     };
   }
 
-  return { WIDE, SIDES_WIDE, LINES, WHOLE_LINES, SLACK, STEP, LEAST_CHARS, BOX_ROOM, CHAR_EM, META, FOLLOW_STEP,
-    lineFont, perLine, budget, fit, places, fold, nextMore, footWords, moreLines, folds, painterOf };
+  return { WIDE, SIDES_WIDE, LINES, WHOLE_LINES, SLACK, REMOVED, STEP, LEAST_CHARS, BOX_ROOM, CHAR_EM, META, FOLLOW_STEP,
+    lineFont, perLine, budget, fit, foldRemoved, places, fold, nextMore, pressOf, footWords, moreLines, folds, painterOf };
 }));

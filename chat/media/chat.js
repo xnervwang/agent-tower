@@ -4248,6 +4248,7 @@
       if (r.k === '~') { rows.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`)); continue; }
       if (r.k === 'f') { rows.push(fileHead(r)); continue; }
       if (r.k === '@') { rows.push(el('div', 'diff-row d-hunk', r.t || '')); continue; }
+      if (r.k === 'r') { rows.push(DF.foldRow(box, r)); continue; }
       const row = el('div', `diff-row ${r.k === '+' ? 'd-add' : r.k === '-' ? 'd-del' : 'd-ctx'}`);
       if (numbered) row.append(el('span', 'diff-n', String((r.k === '-' ? r.o : r.n) || '')));
       const text = el('span', 'diff-text', r.t);
