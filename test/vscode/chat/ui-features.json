@@ -652,4 +652,6 @@
 ,{ "id": "claude-default-label", "what": "The model button under a Claude Code page's message box names the program's Default as the Claude Code panel's button does, by the model it resolves to: \"Opus 5.5 Medium\" with no model picked, and again once Default is picked from the model list after another model, never \"Default Medium\"; the model list still names that row Default and checks it, in a dark and a light theme",
   "steps": ["claude-default-label"], "looks": ["claude-default-label-01-dark", "claude-default-label-02-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-side-well", "what": "The well of a control on a Claude Code page by where the page is, as the Claude Code panel's new look lays its well on the page: in a light theme's side bar the editor's background, not the side bar's, a dark tint in a dark theme's, none in high contrast, and in a tab a faint dark tint over the editor's background; the model menu's Ultracode switch while off drawn on it, inside a thin ring, and the colours of code weighed against the same well",
+  "steps": ["claude-side-well"], "looks": ["claude-side-well-01-light", "claude-side-well-02-dark", "claude-side-well-03-light-tab"], "settings": [], "commands": [], "views": [] }
 ]

@@ -44,11 +44,8 @@ body {
   --cc-word-add: oklch(from var(--vscode-diffEditor-insertedTextBackground, transparent) l c calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / alpha);
   --cc-word-del: rgb(from var(--vscode-diffEditor-removedTextBackground, transparent) r g b / max(alpha * 0.7, min(alpha * 2, 0.14)));
   /* The well the colours of code are weighed against, laid over the page's background (claude-card-diff.js groundOf):
-     the page's well, but the editor's background in a light theme's side bar, where the panel's well is that. */
+     the page's well (claude-look.css). */
   --cc-code-well: var(--cc-well, transparent);
-}
-:root:not([data-place="tab"]) body.vscode-light {
-  --cc-code-well: var(--vscode-editor-background, transparent);
 }
 body.vscode-light, body.vscode-high-contrast-light {
   --cc-code-control: #af00db;
