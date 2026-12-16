@@ -145,7 +145,7 @@ async function run(t) {
           : '"second line" on a red fill and "second line, revised" on a green one, the green running to the box\'s bottom edge';
         const not = name === 'hc' ? 'a box with no edge, a box that touches the folder line' : 'a box that touches the folder line, a frame round the box, a strip of the box\'s colour between the green line and its bottom edge';
         const look = { features: ['claude-card-diffbox'], part: EDITOR,
-          expect: `A Claude Code chat tab in ${words} with the request card "Make this edit to notes.txt?": under the title the grey folder "box" and the counts; then the change in ${box}, its corners clearly rounded: "first line" unchanged with a little room over it inside the box, then ${lines}; then a small gap and the answers "1 Yes", "2 Yes, allow all edits…", "3 No". Not: ${not}.` };
+          expect: `A Claude Code chat tab in ${words} with the request card "Make this edit to notes.txt?": under the title the grey folder "box" and the counts; then the change in ${box}, its corners clearly rounded: "first line" unchanged with a little room over it inside the box, then ${lines}; then a small gap and the answers "1 Yes", a second Yes and "3 No". Not: ${not}.` };
         if (name === 'dark') await shot('card-diffbox-01-edit-dark', look);
         else if (name === 'light') await shot('card-diffbox-02-edit-light', look);
         else await shot('card-diffbox-03-edit-hc', look);
