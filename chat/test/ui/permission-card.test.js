@@ -171,8 +171,9 @@ test('the deny box: Enter denies with its words, Escape leaves it (on Claude Cod
   assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) input\.focus\(\); \}\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/,
     'Escape gives the focus back to the message box, where it does not decline the request (claude-deny-box-lit.test.js)');
   assert.match(PAGE, /e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);/, "the page's Esc, which stops the turn, does not see the box's");
-  const answer = /function answer\(entry, decision\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(answer, /const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(entry\.denyBox\.value, notes\) : '';/);
+  const answer = /function answer\(entry, decision, opts\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(answer, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(words, notes\) : '';/,
+    'the words, except for a denial by Esc on Claude Code\'s card (claude-stop-kinds.test.js)');
   assert.match(answer, /if \(document\.activeElement === entry\.denyBox\) entry\.denyBox\.blur\(\);/, 'so that the message box takes the focus back');
   assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);/);
   assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;/, 'only where the agent passes the words on');
@@ -299,7 +300,7 @@ test("a plan to review is headed by its card's question, keeps the deny box unde
   assert.equal(P.planFeedback('', [{ selectedText: 'a', comment: 'b'.repeat(P.DENY_MAX) }]).length, P.DENY_MAX);
 
   assert.match(PAGE, /list\.some\(\(c\) => c\.id === 'deny'\) \? \[entry\.denyRow \|\| entry\.denyBox\] : \[\]/, 'the answers an agent lists keep the deny box beside the one that denies');
-  assert.match(PAGE, /P\.planFeedback\(entry\.denyBox\.value, notes\)/, 'a denial sends the comments on the plan with the words');
+  assert.match(PAGE, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const message = [^\n]*P\.planFeedback\(words, notes\)/, 'a denial sends the comments on the plan with the words');
   assert.match(PAGE, /'Send feedback and keep planning'/);
   assert.match(CSS, /\.plan-note-btn \{/);
 });

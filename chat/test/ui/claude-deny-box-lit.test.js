@@ -11,8 +11,8 @@
  *     light back to the first answer, so that the focus comes back there rather than to the answer lit before
  *   - while it is lit, Enter from the empty message box denies with its words, and the focus comes back to the box
  *   - with words in it and the focus in it, "Enter" at its right, "Enter to send" on a page wider than 35em, its words
- *     kept clear of it; No's "Esc" says "Esc to cancel" while the focus is in it, and Esc there declines the request by
- *     stopping the turn and leaves its words to the message box
+ *     kept clear of it; No's "Esc" says "Esc to cancel" while the focus is in it, and Esc there declines the request as
+ *     No does with the box empty, which ends the turn, and leaves its words to the message box
  * The page's own code is run on stand-in elements.
  */
 const test = require('node:test');
@@ -228,11 +228,11 @@ test('Enter: from the empty message box, with the box lit, a denial with its wor
   entry.lit = 'allowSession';
   assert.equal(answerFirst(entry), true);
   assert.deepEqual(answered, ['allowSession'], 'otherwise the answer lit');
-  /* A denial carries the box's words (answer). */
-  assert.match(PAGE, /const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(entry\.denyBox\.value, notes\) : '';/);
+  /* A denial carries the box's words (answer), unless it is one by Esc. */
+  assert.match(PAGE, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(words, notes\) : '';/);
 });
 
-test('Esc in the box on a Claude Code page declines the request by stopping the turn and leaves its words to the message box', () => {
+test('Esc in the box on a Claude Code page declines the request as No does with the box empty and leaves its words to the message box', () => {
   const fn = slice('  function escapeFromDeny(entry) {', "\n  /* As in Claude Code's panel, the message box takes the focus back 100 ms");
   const run = (o = {}) => {
     const calls = [];
@@ -243,17 +243,17 @@ test('Esc in the box on a Claude Code page declines the request by stopping the 
     global.Event = global.Event || class { constructor(type) { this.type = type; } };
     const escapeFromDeny = new Function('RC', 'NEW_LOOK', 'C', 'head', 'composerSet', 'input', 'stopTurn', 'answer', `${fn}\nreturn escapeFromDeny;`)(
       o.rc === undefined ? RC : o.rc, true, C, { status: o.status || 'waiting' }, { escapeStops: o.stops === undefined ? true : o.stops }, input,
-      () => calls.push('stop'), (e, d) => calls.push(`answer ${d}`));
+      () => calls.push('stop'), (e, d, op) => calls.push(`answer ${d}${op && op.withoutWords ? ' without words' : ''}`));
     const took = escapeFromDeny(entry);
     return { took, calls, input, box: entry.denyBox.value };
   };
   const typed = run({ words: 'use t4', draft: 'draft words' });
-  assert.deepEqual([typed.took, typed.calls], [true, ['stop']], 'the turn is stopped, which declines the request, as Esc elsewhere on the page');
+  assert.deepEqual([typed.took, typed.calls], [true, ['answer deny without words']], 'the request is declined without the words, which ends the turn, rather than the turn stopped');
   assert.deepEqual([typed.input.value, typed.box, typed.input.focused, typed.input.sel, typed.input.events],
-    ['draft words\nuse t4', 'use t4', true, [18, 18], ['input']], 'the words go to the message box after its draft, with the focus at their end, the box keeping them for the denial');
+    ['draft words\nuse t4', 'use t4', true, [18, 18], ['input']], 'the words go to the message box after its draft, with the focus at their end, the box left as it was');
   const empty = run({});
-  assert.deepEqual([empty.took, empty.calls, empty.input.value, empty.input.focused], [true, ['stop'], '', true], 'an empty box: declined all the same');
-  assert.deepEqual(run({ words: 'x', stops: false }).calls, ['answer deny'], 'where Esc does not stop the turn it denies, as the page\'s Esc does');
+  assert.deepEqual([empty.took, empty.calls, empty.input.value, empty.input.focused], [true, ['answer deny without words'], '', true], 'an empty box: declined all the same');
+  assert.deepEqual(run({ words: 'x', stops: false }).calls, ['answer deny without words'], 'where Esc does not stop the turn, the same');
   for (const [o, why] of [[{ esc: '' }, 'No says nothing of Esc'], [{ rc: null }, 'not a Claude Code page'], [{ decided: 'allowOnce' }, 'an answered request']]) {
     const r = run({ ...o, words: 'kept' });
     assert.deepEqual([r.took, r.calls, r.box], [false, [], 'kept'], `${why}: Esc only leaves the box`);

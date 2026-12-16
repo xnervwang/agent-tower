@@ -185,7 +185,7 @@ test('the page loads the helpers before its script, and draws approvals and self
   assert.match(PAGE, /const A = window\.ChatAsks;/);
   assert.match(PAGE, /case 'question': \{\n\s+if \(A\.approvalChoices\(item\)\) \{ createApproval\(entry, item\); break; \}/);
   assert.match(PAGE, /case 'question': \{\n\s+if \(entry\.approvalCard\) \{ fillApproval\(entry, item\); break; \}/);
-  assert.match(PAGE, /function answer\(entry, decision\) \{\n\s+if \(entry\.approvalCard\) \{ answerApproval\(entry, decision\); return; \}/, 'Allow and Deny answer the question');
+  assert.match(PAGE, /function answer\(entry, decision, opts\) \{\n\s+if \(entry\.approvalCard\) \{ answerApproval\(entry, decision\); return; \}/, 'Allow and Deny answer the question');
   assert.match(PAGE, /e\.item\.kind === 'permission' \|\| e\.approvalCard\) && !e\.item\.decision/, 'the number keys answer an approval card');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'question', requestId: entry\.item\.requestId, action: c\.action, values: c\.values \}\);/);
   assert.match(PAGE, /entry\.el = el\('div', 'permission q-approval'\);/, 'drawn as a permission request');

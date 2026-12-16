@@ -9,7 +9,8 @@
  * its row ends in Interrupted and its change is named "Stopped: Diff of total.js: …" for a screen reader, as Claude
  * Code's panel ends and names such a row, where an Edit declined with No ends in Declined and is named "Not applied: …".
  * Both end words look the same. Read in a dark and a light theme, and again once the tab is closed and the
- * conversation opened from its transcript. The theme, the channels and the tabs are put back.
+ * conversation opened from its transcript, where both end in Declined and are named "Not applied: …", as the panel ends
+ * them there: the transcript says neither call ran. The theme, the channels and the tabs are put back.
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,6 +25,11 @@ const DIFF = 'Diff of total.js: 1 line added, 1 removed';
 const WANT = [
   { tool: 'Edit', state: 'Declined', label: `Not applied: ${DIFF}` },
   { tool: 'Edit', state: 'Interrupted', label: `Stopped: ${DIFF}` },
+];
+/* Opened again from the transcript. */
+const AGAIN = [
+  { tool: 'Edit', state: 'Declined', label: `Not applied: ${DIFF}` },
+  { tool: 'Edit', state: 'Declined', label: `Not applied: ${DIFF}` },
 ];
 
 /* The call rows with a change, in order: the tool's name, the word at the row's end and how it is drawn, the change's
@@ -94,12 +100,12 @@ async function run(t) {
     await C.tap(f, '#stop');
 
     /* The two rows' words, names and end words' look, in a theme. */
-    const judge = async (tag, kind) => {
+    const judge = async (tag, kind, want = WANT) => {
       const v = await settled(2, kind);
-      check(v.rows.length === WANT.length && v.rows.every((r, i) => r.tool === WANT[i].tool && r.state === WANT[i].state && r.role === 'group' && r.label === WANT[i].label),
-        `${tag}: the Edit answered No ends in Declined and is named "${WANT[0].label}"; the Edit stopped while its card waited ends in Interrupted and is named "${WANT[1].label}"`, v.rows);
+      check(v.rows.length === want.length && v.rows.every((r, i) => r.tool === want[i].tool && r.state === want[i].state && r.role === 'group' && r.label === want[i].label),
+        `${tag}: the Edit answered No ends in ${want[0].state} and is named "${want[0].label}"; the Edit stopped while its card waited ends in ${want[1].state} and is named "${want[1].label}"`, v.rows);
       const [a, b] = v.rows;
-      check(!!a && !!b && JSON.stringify(a.look) === JSON.stringify(b.look), `${tag}: Interrupted is drawn as Declined is`, v.rows.map((r) => r.look));
+      check(!!a && !!b && JSON.stringify(a.look) === JSON.stringify(b.look), `${tag}: the second end word is drawn as the first is`, v.rows.map((r) => r.look));
       check(v.cards === 0, `${tag}: no card is left open`, v.cards);
       return v;
     };
@@ -124,7 +130,7 @@ async function run(t) {
     try { for (const d of fs.readdirSync(projects)) if (fs.existsSync(path.join(projects, d, `${id}.jsonl`))) files.push(path.join(projects, d, `${id}.jsonl`)); } catch (_) { /* none */ }
     const records = files.length ? fs.readFileSync(files[0], 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return {}; } }) : [];
     const denied = records.filter((r) => r.toolDenialKind === 'user-rejected').map((r) => r.toolCallEnded || '');
-    check(files.length === 1 && JSON.stringify(denied) === JSON.stringify(['', 'stopped_before_run']), 'the transcript keeps the refusal, and the stop as stopped_before_run', { files, denied });
+    check(files.length === 1 && JSON.stringify(denied) === JSON.stringify(['refused', 'stopped_before_run']), 'the transcript keeps the refusal as refused, and the stop as stopped_before_run', { files, denied });
     const uri = ((await chatTabs()) || []).find((x) => x.id === id);
     await closeTab(id);
     const gone = await until(async () => (((await chatTabs()) || []).some((x) => x.id === id) ? null : true), 15000, 300);
@@ -132,11 +138,11 @@ async function run(t) {
     if (uri) await call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "agentTower.chat.chat", { preview: false }); return true;', uri.uri);
     f = await frameWith(page, '#input', 30000, id);
     if (!check(!!f, 'the conversation opens again in a tab of its own', { id })) return;
-    const again = await judge('opened again, dark', 'dark');
+    const again = await judge('opened again, dark', 'dark', AGAIN);
     check(again.ended === 2, 'opened again, each turn ends with its Interrupted row', again.ended);
     await page.mouse.move(5, 5);
     await shot('stopped-request-03-reopened', { features: ['claude-stopped-request'], part: C.EDITOR,
-      expect: 'The conversation opened again from its transcript, in the dark theme: the same two turns, the first "Edit total.js" ending in "Declined", the second in "Interrupted", both with their lines without colour. Not: "Declined" on the second row, "Stopped" at a row\'s end, or a card.' });
+      expect: 'The conversation opened again from its transcript, in the dark theme: the same two turns, both "Edit total.js" rows ending in "Declined", both with their lines without colour, each turn ending in a row "Interrupted". Not: "Interrupted" at the end of an Edit row, "Stopped" at a row\'s end, or a card.' });
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     if (id) await closeTab(id);
