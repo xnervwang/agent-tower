@@ -8532,12 +8532,26 @@
   }
   /* The keyboard's focus in the message box, as Focus the Message Box asks. VS Code gives the page the focus only after
      it has brought the tab forward, and a page that has not got it yet cannot take it: then the box takes it once the
-     page has it, if that comes within BOX_FOCUS_MS and nothing on the page has the focus by then. */
+     page has it, if that comes within BOX_FOCUS_MS and nothing on the page has the focus by then. VS Code gives the
+     focus to its own frame around the page and hands it on to the page as the page comes in; on a slow machine the
+     frame can get it only after that, and then keeps it. So while the box's focus is due, the page takes the focus
+     from that frame once the frame has it (handOn), and never from another part of the window. */
   const BOX_FOCUS_MS = 3000;
   let boxFocusUntil = 0;
+  let handTimer = 0;
   function focusBox() {
     input.focus();
     boxFocusUntil = document.hasFocus() && document.activeElement === input ? 0 : performance.now() + BOX_FOCUS_MS;
+    handOn();
+  }
+  function handOn() {
+    clearTimeout(handTimer);
+    handTimer = 0;
+    if (!boxFocusUntil || performance.now() > boxFocusUntil || document.hasFocus()) return;
+    let framed = false;
+    try { framed = window.parent !== window && window.parent.document.hasFocus(); } catch (_) { framed = false; }
+    if (framed) window.focus();
+    if (!document.hasFocus()) handTimer = setTimeout(handOn, 100);
   }
   window.addEventListener('focus', () => {
     const due = boxFocusUntil && performance.now() <= boxFocusUntil;
