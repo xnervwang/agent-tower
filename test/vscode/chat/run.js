@@ -1109,7 +1109,7 @@ async function main() {
         check(!!ringBox && /10% of context remaining\./.test(ringBox) && /28\.8k \/ 32\.0k tokens \(90%\)/.test(ringBox) && ringBoxClosed,
           'hovered, the ring opens a box with what is left of the window and the count; Esc closes it', { ringBox, ringBoxClosed });
         await chat.hover('#input');
-        /* The arc's round caps reach past each end of its dash. When the ring is nearly full, the dash is short enough
+        /* An arc with round caps reaches past each end of its dash. When the ring is nearly full, the dash is short enough
            that the caps leave a gap; with nothing used there is no arc at all. Each head carries the count and the window
            with the share, as the page's head does: the ring is the count's share of the window (context-usage.js
            ringShare). */
@@ -1118,7 +1118,9 @@ async function main() {
           await sleep(300);
           return chat.evaluate(() => {
             const f = document.querySelector('#ring .fill'), s = getComputedStyle(f);
-            return { dash: parseFloat((f.getAttribute('stroke-dasharray') || '').split(' ')[0]), round: 2 * Math.PI * Number(f.getAttribute('r')),
+            /* With a pathLength (the Claude Code and OpenCode pages' ring, drawn as the panel's new look draws it) the dash
+               is in its units. */
+            return { dash: parseFloat((f.getAttribute('stroke-dasharray') || '').split(' ')[0]), round: Number(f.getAttribute('pathLength')) || 2 * Math.PI * Number(f.getAttribute('r')),
               caps: s.strokeLinecap === 'round' ? parseFloat(s.strokeWidth) : 0, shown: s.visibility };
           });
         };
