@@ -3651,6 +3651,12 @@ async function main() {
     if (!real && step('cx-messages-chat')) await require('./lib/cx-messages').chatStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-messages-edit')) await require('./lib/cx-messages').editStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-messages-review')) await require('./lib/cx-messages').reviewStep({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* Codex's rows as its own page draws them, on Codex pages whose conversations the stand-in app-server runs. */
+    if (!real && step('cx-tl-plan')) await require('./lib/cx-timeline-rows').plan({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-tl-cards')) await require('./lib/cx-timeline-rows').cards({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-tl-commands')) await require('./lib/cx-timeline-rows').commands({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

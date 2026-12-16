@@ -1,0 +1,666 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Rows of a Codex conversation's log as Codex's own page draws them, for test/vscode/chat/run.js after kept-state. The
+ * conversations are Codex conversations, their pages Codex pages (media/codex-timeline.js over chat.js): the setting
+ * agentTower.chat.codex.channels starts the stand-in app-server test/fake-codex-app-server.js in place of Codex's
+ * program, with this file as one of its extra modules (FAKE_CODEX_EXTRA, handle() below). Most steps post the page a
+ * made-up Codex turn as the view model draws it (chat/src/ui/view-model.js), as test/vscode/chat/lib/codex-own.js does;
+ * the last sends a message, which the stand-in answers.
+ *
+ *   cx-tl-plan       a proposed plan is the row "Codex's plan <title>"; while Implement this plan? asks about it the row
+ *                    has the blue ringed dot and the plan's tab opens beside the conversation, the focus staying there; a
+ *                    click on its title brings that tab to the front, opening it again once closed, with no untitled
+ *                    document; Yes closes it
+ *   cx-tl-cards      a turn's change card at the log's edge with no dot, its file rows with no tip of their own, Show N
+ *                    more files and Collapse files its last row across it; Continued from chat after a branch icon, in
+ *                    the middle of its line, underlined only under the pointer; a model change's line with no dot; an
+ *                    image looked at, Viewed an image after the icon of a photo over a tilted card, with no folder
+ *   cx-tl-commands   a command automatic review let run, named without its shell; one it declined, one folded row with
+ *                    a shield that opens on why; no row of automatic review's own; a command left running once its
+ *                    turn ended, Started in the background with Show output and Running at its end
+ *   cx-tl-requests   a request for permissions with its question once and its reason in grey, no row once answered; an
+ *                    MCP tool's approval with its parameters in a grey box, its call's row waiting with the blue ringed
+ *                    dot; an MCP server's link, as the Claude Code panel asks it, with no row once answered
+ *   cx-tl-thinking   a thinking row whose words stream a few seconds after it starts has the time it started
+ */
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
+
+const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+/* The message cx-tl-thinking sends, which handle() answers with a turn whose thinking streams after a pause. */
+const THINK = 'Think it over before you answer.';
+const THINK_PAUSE_MS = 4000;
+
+/*
+ * The stand-in app-server's extra answers (test/fake-codex-app-server.js FAKE_CODEX_EXTRA): no conversations of its
+ * own in its list, so that Agent Tower tells of none waiting while the steps take their pictures; Codex's two
+ * collaboration modes, so that a page offers plan mode; and the turn of THINK: a thinking item that starts at once, its
+ * words streamed THINK_PAUSE_MS later, then the reply.
+ */
+function handle(method, params, fake) {
+  if (method === 'thread/list') {
+    fake.reply({ data: [], nextCursor: null });
+    return true;
+  }
+  if (method === 'collaborationMode/list') {
+    fake.reply({ data: [{ name: 'Plan', mode: 'plan', model: null, reasoning_effort: 'medium' }, { name: 'Default', mode: 'default', model: null, reasoning_effort: null }] });
+    return true;
+  }
+  if (method !== 'turn/start') return false;
+  const text = ((params.input || []).find((c) => c && c.type === 'text') || {}).text || '';
+  if (text !== THINK) return false;
+  const threadId = params.threadId;
+  const turnId = `turn-think-${fake.uuid()}`;
+  fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+  const n = (m, p) => fake.send({ method: m, params: { threadId, turnId, ...p } });
+  setImmediate(() => {
+    n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+    n('item/started', { item: { type: 'reasoning', id: 'r-think', summary: [], content: [] }, startedAtMs: Date.now() });
+    setTimeout(() => {
+      n('item/reasoning/summaryPartAdded', { itemId: 'r-think', summaryIndex: 0 });
+      n('item/reasoning/summaryTextDelta', { itemId: 'r-think', delta: 'Weighing the two ways to round the totals', summaryIndex: 0 });
+      n('item/completed', { item: { type: 'reasoning', id: 'r-think', summary: ['Weighing the two ways to round the totals'], content: [] }, completedAtMs: Date.now() });
+      n('item/started', { item: { type: 'agentMessage', id: 'm-think', text: '' }, startedAtMs: Date.now() });
+      n('item/completed', { item: { type: 'agentMessage', id: 'm-think', text: 'Round each line, then add them up.' }, completedAtMs: Date.now() });
+      n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
+    }, THINK_PAUSE_MS);
+  });
+  return true;
+}
+
+/* Codex's conversations start the stand-in from now on: its node, its script, this file for the answers above. */
+async function useStandIn(call) {
+  const channels = [{ name: 'Codex', program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: __filename } }];
+  return call(`await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg, vscode.ConfigurationTarget.Global);
+    return vscode.workspace.getConfiguration("agentTower.chat").get("codex.channels");`, channels);
+}
+
+/* Codex's conversations start the program they started before the step: the setting goes back to its default. */
+const dropStandIn = (call) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", undefined, vscode.ConfigurationTarget.Global); return true;').catch(() => false);
+
+/* Opens a new Codex conversation in a tab and returns its page, or null. */
+async function codexPage(t) {
+  const { page, call, frameWith, sleep } = t;
+  await useStandIn(call);
+  const before = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.toString());');
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
+  await sleep(1000);
+  const chat = await frameWith(page, 'body[data-agent="Codex"] #input', 45000);
+  const after = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.toString());');
+  return chat ? { chat, uri: after.find((u) => !before.includes(u)) || '' } : null;
+}
+
+/* The view of a Codex conversation made of `events`, as the extension posts it. */
+function viewOf(events, now) {
+  const s = vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), now);
+  return vm.toView(s);
+}
+const post = (chat, v) => chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
+/* A click of the pointer on `sel` in `frame`, or false when there is nothing there to click in time. */
+const clickOn = (frame, sel, ms = 8000) => frame.click(sel, { timeout: ms }).then(() => true, () => false);
+const hoverOn = (frame, sel, ms = 8000) => frame.hover(sel, { timeout: ms }).then(() => true, () => false);
+/* The pointer onto the blank margin at the top left of the page's log, so that no row shows what it shows under the
+   pointer. */
+const pointerAway = (frame) => frame.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).then(() => true, () => false);
+/* VS Code's notifications put away before a picture: the stand-in lists conversations of its own, which Agent Tower
+   may tell of. */
+const quiet = (call) => call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => false);
+
+/* The tabs of the window: label, kind, view type, whether in front and changed; and the untitled or changed text documents. */
+const TABS = `const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((x) => ({ group: g.viewColumn, label: x.label, active: x.isActive && g.isActive,
+    kind: x.input instanceof vscode.TabInputWebview ? "webview" : x.input instanceof vscode.TabInputCustom ? "custom" : x.input instanceof vscode.TabInputText ? "text" : "other",
+    viewType: x.input && x.input.viewType || "", dirty: !!x.isDirty })));
+  const docs = vscode.workspace.textDocuments.filter((d) => d.isUntitled || d.isDirty).map((d) => d.uri.toString());
+  return { tabs, docs };`;
+const planTabs = (w) => w.tabs.filter((x) => x.kind === 'webview' && /planPreview/.test(x.viewType));
+/* Closes the plan tabs. */
+const closePlanTabs = (call) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType));
+  if (t.length) await vscode.window.tabGroups.close(t); return t.length;`);
+/* Closes the conversation tab `uri`. */
+const closeTab = (call, uri) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.toString() === arg);
+  if (t) await vscode.window.tabGroups.close(t); return !!t;`, uri).catch(() => false);
+
+/* The computed style of `sel`'s first match (and of its ::before or ::after with `pseudo`), the properties `props`. */
+function styleOf([sel, pseudo, props]) {
+  const n = document.querySelector(sel);
+  if (!n) return null;
+  const cs = getComputedStyle(n, pseudo || null);
+  return Object.fromEntries(props.map((p) => [p, cs.getPropertyValue(p)]));
+}
+/* The box of `sel`'s first match, rounded. */
+function boxOf(sel) {
+  const n = document.querySelector(sel);
+  if (!n) return null;
+  const r = n.getBoundingClientRect();
+  return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), right: Math.round(r.right) };
+}
+/* A CSS colour as the page paints it: rgb(...) of `value` set as a colour. */
+function paintOf(value) {
+  const probe = document.createElement('div');
+  probe.style.color = value;
+  document.body.append(probe);
+  const c = getComputedStyle(probe).color;
+  probe.remove();
+  return c;
+}
+const ringOf = (sel) => [sel, '::before', ['background-color', 'box-shadow', 'width', 'height', 'display']];
+
+/* ---------- cx-tl-plan ---------- */
+
+const PLAN = '# Import refunds\n\n1. Read the refunds file\n2. Write a row for each refund\n3. Check the totals';
+
+async function plan(t) {
+  const { page, call, check, shot, until, sleep } = t;
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for its plan row')) return;
+  const { chat, uri } = opened;
+  await closePlanTabs(call);
+  /* Plan mode, as Plan mode in the box's "+" menu turns it on (codex-composer.js togglePlan clicks the page's plan
+     toggle, which a Codex page keeps out of sight); Codex's two modes come from the stand-in. */
+  const toggle = await until(() => chat.evaluate(() => { const b = document.getElementById('planToggle'); return b && !b.hidden ? true : null; }), 15000);
+  if (!check(!!toggle, 'the Codex page offers plan mode')) return;
+  await chat.evaluate(() => document.getElementById('planToggle').click());
+  const on = await until(() => chat.evaluate(() => (document.getElementById('planToggle').getAttribute('aria-pressed') === 'true' ? true : null)), 10000);
+  check(!!on, 'its toggle turns plan mode on', await chat.evaluate(() => document.getElementById('planToggle').outerHTML.slice(0, 300)));
+  const now = Date.now();
+  const at = (sec) => now - 60000 + sec * 1000;
+  const working = [
+    { type: 'userMessage', text: 'Plan how refunds are imported.', at: at(1) },
+    { type: 'turnStart', turnId: 'pl1', at: at(1) },
+    { type: 'text', delta: 'Here is how I would import them.', at: at(3) },
+    { type: 'other', kind: 'plan', title: 'Proposed plan', id: 'plan:pl1', status: 'done', text: PLAN, at: at(4) },
+  ];
+  /* The turn as it runs, then as it ends: the question comes once the page saw it working. */
+  await post(chat, viewOf(working, now));
+  await sleep(800);
+  await post(chat, viewOf([...working, { type: 'turnEnd', turnId: 'pl1', reason: 'endTurn', at: at(5) }], now));
+  const asked = await until(() => chat.evaluate(() => {
+    const row = document.querySelector('#log .plan-row');
+    const box = document.getElementById('implementAsk');
+    return row && row.dataset.asked === 'true' ? { name: row.querySelector('.tool-name').textContent, link: row.querySelector('.plan-link').textContent,
+      question: !!box && !box.hidden, words: document.querySelector('.cx-impl-yes') ? document.querySelector('.cx-impl-yes').textContent : '' } : null;
+  }), 10000);
+  if (!check(!!asked && asked.name === 'Codex’s plan' && asked.link === 'Import refunds' && asked.question,
+    'the plan is the row "Codex’s plan Import refunds", and Implement this plan? asks about it', asked || await chat.evaluate(() => (document.getElementById('log').innerText || '').slice(0, 600)))) return;
+  const ring = await chat.evaluate(styleOf, ringOf('#log .plan-row[data-asked]'));
+  const blue = await chat.evaluate(paintOf, 'var(--vscode-focusBorder)');
+  const layers = ring ? ring['box-shadow'].split(/,(?![^(]*\))/).length : 0;
+  check(!!ring && layers === 2 && ring['box-shadow'].includes(blue.replace(/^rgb\(/, '').replace(/\)$/, '').split(',')[0]) && ring['background-color'] !== 'rgba(0, 0, 0, 0)',
+    'while it asks, the plan\'s row has the blue ringed dot of a row that waits for your answer', { ring, blue });
+  const beside = await until(async () => { const w = await call(TABS); return planTabs(w).length ? w : null; }, 10000);
+  check(!!beside && planTabs(beside).length === 1 && planTabs(beside)[0].label === 'Import refunds' && !planTabs(beside)[0].active
+    && beside.tabs.some((x) => x.kind === 'custom' && x.active) && !beside.docs.length,
+    'the plan\'s tab, "Import refunds", opens beside the conversation as it asks, the conversation staying in front, with no untitled document', beside);
+  const focus = await chat.evaluate(() => ({ has: document.hasFocus(), el: document.activeElement ? document.activeElement.id : '' }));
+  check(focus.has, 'and the focus stays in the conversation', focus);
+  /* Not this step's to judge: whether the message box's bottom row fits in the box at half the editor's width. */
+  const fit = await chat.evaluate(() => {
+    const box = document.getElementById('composer');
+    if (!box) return null;
+    const b = box.getBoundingClientRect();
+    const out = [...box.querySelectorAll('button, .pill, select, span')].filter((n) => n.getBoundingClientRect().width > 0 && n.getBoundingClientRect().right > b.right + 1)
+      .map((n) => `${(n.id || n.className || n.tagName).toString().slice(0, 40)} ${Math.round(n.getBoundingClientRect().right)}`);
+    const se = document.scrollingElement || document.documentElement;
+    return { page: innerWidth, box: Math.round(b.right), past: out.slice(0, 6), pageScroll: se.scrollWidth > se.clientWidth };
+  });
+  console.log(`  note  the Codex page at half the editor's width: ${JSON.stringify(fit)}`);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-plan-ask', { features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
+    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", "Import refunds" a blue link, whose dot on the line down the left is blue with a ring around it, not green; right above the message box a card "Implement this plan?" with "1 Yes, implement this plan" highlighted and "2 No, and tell ChatGPT what to do differently". The box under it says "Describe your task to generate a plan..." and its row has a Plan switch. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
+  /* A click on the title with the tab closed opens it again, in front; with it open, brings it to the front. */
+  await closePlanTabs(call);
+  await until(async () => (planTabs(await call(TABS)).length ? null : true), 5000);
+  await clickOn(chat, '#log .plan-row .plan-link');
+  const reopened = await until(async () => { const w = await call(TABS); return planTabs(w).length ? w : null; }, 10000);
+  check(!!reopened && planTabs(reopened).length === 1 && planTabs(reopened)[0].active && planTabs(reopened)[0].label === 'Import refunds' && !reopened.docs.length
+    && !reopened.tabs.some((x) => x.kind === 'text' || /markdown/i.test(x.viewType)) && !reopened.tabs.some((x) => x.dirty),
+    'a click on the plan\'s title opens its tab again, in front, with no untitled document and no Markdown preview', reopened);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-plan-tab', { features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
+    expect: 'The plan\'s tab "Import refunds" is in front beside the Codex conversation, showing the plan\'s title and its three numbered steps; no tab is named Untitled and none shows a dot for unsaved changes.' });
+  await clickOn(chat, '#log .plan-row .plan-link');
+  await sleep(800);
+  const again = await call(TABS);
+  check(planTabs(again).length === 1 && planTabs(again)[0].active, 'clicked with the tab open, the same tab comes to the front and no other opens', again);
+  /* Yes: the question goes, the row's dot is green again, and the plan's tab closes. */
+  await clickOn(chat, '.cx-impl-yes');
+  const answered = await until(async () => {
+    const p = await chat.evaluate(() => { const r = document.querySelector('#log .plan-row'); const box = document.getElementById('implementAsk'); return { asked: !!(r && r.dataset.asked), question: !!box && !box.hidden }; });
+    const w = await call(TABS);
+    return !p.asked && !p.question && !planTabs(w).length ? { p, w } : null;
+  }, 10000);
+  check(!!answered, 'Yes, implement this plan puts the question away, the row\'s dot back to its own, and closes the plan\'s tab', answered || { tabs: await call(TABS) });
+  await closePlanTabs(call);
+  await closeTab(call, uri);
+  await dropStandIn(call);
+}
+
+/* ---------- cx-tl-cards ---------- */
+
+/* A PNG of `w` by `h` pixels, dark blue with a light band across its middle, for the row of an image looked at. */
+function pngOf(w, h) {
+  const zlib = require('zlib');
+  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const sum = Buffer.alloc(4); sum.writeUInt32BE(crc(body));
+    return Buffer.concat([len, body, sum]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2;
+  const rows = [];
+  for (let y = 0; y < h; y++) {
+    rows.push(0);
+    for (let x = 0; x < w; x++) rows.push(...(Math.abs(y - h / 2) < h / 6 ? [200, 220, 240] : [30, 60, 110]));
+  }
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(Buffer.from(rows))), chunk('IEND', Buffer.alloc(0))]);
+}
+const FILES = [['src/refunds/import.js', 'update', 14, 3], ['src/refunds/rows.js', 'add', 22, 0], ['test/refunds.test.js', 'add', 30, 0],
+  ['docs/refunds.md', 'update', 4, 1], ['src/ledger/totals.js', 'update', 2, 2]];
+
+async function cards(t) {
+  const { call, check, shot, until, sleep, folder } = t;
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for its cards')) return;
+  const { chat, uri } = opened;
+  const image = path.join(folder, 'cx-tl-screenshot.png');
+  fs.writeFileSync(image, pngOf(96, 64));
+  const now = Date.now();
+  const at = (sec) => now - 60000 + sec * 1000;
+  const events = [
+    { type: 'other', kind: 'forkedFrom', id: 'forked:cx-tl', title: 'Continued from chat', status: 'done', detail: { sourceId: 'thr_cx_tl_source', sourceTitle: 'Import bank statements' }, at: at(1) },
+    { type: 'other', kind: 'modelChanged', id: 'modelChanged:cx-tl', title: 'Model changed from GPT-5.4 to GPT-5.5.', text: 'Switching models mid-chat may affect response quality and compact context',
+      detail: { fromModel: 'gpt-5.4', toModel: 'gpt-5.5' }, status: 'done', at: at(2) },
+    { type: 'userMessage', text: 'Import the refunds and show me the screenshot.', at: at(3) },
+    { type: 'turnStart', turnId: 'cd1', at: at(3) },
+    { type: 'toolCall', id: 'view1', name: 'read', input: { path: image }, at: at(4) },
+    { type: 'toolResult', id: 'view1', content: '', isError: false, at: at(5) },
+    { type: 'text', delta: 'I imported the refunds; the screenshot shows the import page.', at: at(6) },
+    { type: 'other', kind: 'turn/diff/updated', title: 'Changed 5 files', id: 'diff:cd1', status: 'done', at: at(7),
+      detail: { files: FILES.map(([p, kind, added, removed]) => ({ path: p, kind, added, removed })) } },
+    { type: 'turnEnd', turnId: 'cd1', reason: 'endTurn', at: at(8) },
+  ];
+  await post(chat, viewOf(events, now));
+  const drawn = await until(() => chat.evaluate(() => (document.querySelector('#log .changes-card') && document.querySelector('#log .cx-forked') ? true : null)), 10000);
+  if (!check(!!drawn, 'the Codex page draws the turn\'s change card and the line it was forked with', await chat.evaluate(() => (document.getElementById('log').innerText || '').slice(0, 600)))) return;
+  await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
+
+  /* The change card (981, 983). */
+  const card = await chat.evaluate(() => {
+    const c = document.querySelector('#log .changes-card');
+    const pseudo = (p) => getComputedStyle(c, p).display;
+    const files = [...c.querySelectorAll('.changes-files .changes-file')];
+    const more = c.querySelector('.changes-more');
+    const reply = [...document.querySelectorAll('#log .msg.reply .md')].pop();
+    const r = (n) => { if (!n) return null; const b = n.getBoundingClientRect(); return { left: Math.round(b.left), width: Math.round(b.width), height: Math.round(b.height) }; };
+    /* A file's row starts with its folder in grey, then its name. */
+    const nameOf = (row) => row.firstElementChild || row;
+    const range = document.createRange();
+    range.selectNodeContents(more);
+    const moreText = range.getBoundingClientRect();
+    const firstName = files[0] ? nameOf(files[0]) : null;
+    return { before: pseudo('::before'), after: pseudo('::after'), padLeft: getComputedStyle(c).paddingLeft, box: r(c.querySelector('.changes-box')), reply: r(reply),
+      files: files.map((f) => ({ path: f.dataset.path || f.textContent.trim(), title: f.getAttribute('title') })), more: more ? { text: more.textContent.trim(), ...r(more), textLeft: Math.round(moreText.left) } : null,
+      nameLeft: firstName ? Math.round(firstName.getBoundingClientRect().left) : null };
+  });
+  check(card.before === 'none' && card.after === 'none' && card.padLeft === '0px' && !!card.box && !!card.reply && Math.abs(card.box.left - card.reply.left) <= 1,
+    'the turn\'s change card has no dot and no line to one, and starts where the reply\'s words start', card);
+  check(card.files.length === 3 && card.files.every((f) => !f.title), 'its file rows, three of the five, have no tip of their own', card.files);
+  check(!!card.more && card.more.text === 'Show 2 more files' && Math.abs(card.more.width - (card.box.width - 2)) <= 2 && card.more.height === 36 && Math.abs(card.more.textLeft - card.nameLeft) <= 2,
+    'Show 2 more files is the card\'s last row, across it, 36px tall, its words where the files\' names start', card);
+  const hover = async (sel) => { await hoverOn(chat, sel); await sleep(250); return chat.evaluate((s) => getComputedStyle(document.querySelector(s)).backgroundColor, sel); };
+  const lit = { more: await hover('#log .changes-card .changes-more'), file: await hover('#log .changes-card .changes-files .changes-file') };
+  check(lit.more === lit.file && lit.more !== 'rgba(0, 0, 0, 0)', 'under the pointer it is lit as a file row is', lit);
+  /* The line it was forked with (1005). */
+  await pointerAway(chat);
+  const fork = await chat.evaluate(() => {
+    const row = document.querySelector('#log .cx-forked');
+    const wrap = row.querySelector('.cx-fork-label');
+    const link = row.querySelector('.forked-link');
+    const mark = wrap ? wrap.querySelector('.codicon-repo-forked') : null;
+    const box = (n) => { const b = n.getBoundingClientRect(); return { left: b.left, right: b.right, width: b.width }; };
+    const line = row.querySelector('.compaction-line') || row;
+    return { wrapped: !!wrap, first: wrap && wrap.firstElementChild ? wrap.firstElementChild.className : '', mark: !!mark, markSize: mark ? Math.round(mark.getBoundingClientRect().width) : 0,
+      size: getComputedStyle(link).fontSize, underline: getComputedStyle(link).textDecorationLine, text: link.textContent.trim(),
+      wrapBox: wrap ? box(wrap) : null, lineBox: box(line) };
+  });
+  const middle = (f) => (f.wrapBox ? Math.abs((f.wrapBox.left + f.wrapBox.right) / 2 - (f.lineBox.left + f.lineBox.right) / 2) : 99);
+  check(fork.wrapped && fork.mark && /cx-fork-mark|codicon/.test(fork.first) && fork.text === 'Continued from chat' && fork.size === '13px' && fork.underline === 'none' && middle(fork) <= 2,
+    'Continued from chat comes after a branch icon, in 13px words with no underline, in the middle of its line', fork);
+  await hoverOn(chat, '#log .cx-forked .forked-link');
+  await sleep(250);
+  const under = await chat.evaluate(() => getComputedStyle(document.querySelector('#log .cx-forked .forked-link')).textDecorationLine);
+  check(under === 'underline', 'and underlined under the pointer', under);
+  await pointerAway(chat);
+  /* A model change's line (974). */
+  const model = await chat.evaluate(() => {
+    const row = document.querySelector('#log .tool.tl.other.cx-divider');
+    if (!row) return null;
+    const user = document.querySelector('#log .msg.user');
+    const lineEl = row.querySelector('.cx-divider-line');
+    return { before: getComputedStyle(row, '::before').display, after: getComputedStyle(row, '::after').display, pad: getComputedStyle(row).paddingLeft,
+      text: (row.querySelector('.cx-divider-text') || {}).textContent, left: Math.round(lineEl.getBoundingClientRect().left), userLeft: user ? Math.round(user.getBoundingClientRect().left) : null };
+  });
+  check(!!model && model.before === 'none' && model.after === 'none' && model.pad === '0px' && model.text === 'Model changed from GPT-5.4 to GPT-5.5.' && Math.abs(model.left - model.userLeft) <= 1,
+    'a model change is a line across the log with no dot before it, starting where the message\'s bubble starts', model);
+  /* The row of an image looked at (973, the photo icon). */
+  const viewed = await until(() => chat.evaluate(() => {
+    const row = [...document.querySelectorAll('#log .tool.tl')].find((r) => r.querySelector('.tool-image') && !r.querySelector('.tool-image').hidden);
+    if (!row) return null;
+    const name = row.querySelector('.tool-name');
+    const icon = row.querySelector('.tool-head > .cx-photos');
+    const dir = row.querySelector('.tool-dir');
+    const img = row.querySelector('.tool-image img');
+    return { name: name.textContent.trim(), summary: (row.querySelector('.tool-summary') || {}).textContent || '', dir: dir ? { text: dir.textContent, shown: !dir.hidden && dir.getBoundingClientRect().width > 0 } : null,
+      icon: !!icon && icon.nextElementSibling === name && !!icon.querySelector('svg'), iconBox: icon ? [Math.round(icon.getBoundingClientRect().width), Math.round(icon.getBoundingClientRect().height)] : null,
+      loaded: !!img && img.complete && img.naturalWidth > 0 };
+  }), 8000);
+  check(!!viewed && viewed.name === 'Viewed an image' && !viewed.summary && (!viewed.dir || (!viewed.dir.text && !viewed.dir.shown)),
+    'the row of an image looked at says Viewed an image and nothing after it, no file and no folder', viewed);
+  check(!!viewed && viewed.icon && viewed.iconBox && viewed.iconBox[0] === 14 && viewed.iconBox[1] === 14,
+    'its words come after the 14px icon of a photo over a tilted card', viewed);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-cards', { features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
+    expect: 'A Codex conversation. At its top, in the middle of the log, a small branch icon and "Continued from chat" in blue, not underlined, with a thin line at each side; then a line across the log "Model changed from GPT-5.4 to GPT-5.5." with a swap icon before it and an ⓘ after it, with no dot of the timeline before it. Then the message "Import the refunds and show me the screenshot." with no toolbar over it, a row with a small icon of a photo over a tilted card and "Viewed an image" with a chevron and nothing else after it, a small blue picture with a light band under it, the reply, and a card "Edited 5 files" with +72 -6 under it and Undo at its right, three file rows (a grey folder, then the name, the counts at the right), ending with a row across the card "Show 2 more files" and a chevron, whose words start where the file rows\' words start. The card has no dot on the line down the left and its left edge is under the reply\'s first letter.' });
+  await clickOn(chat, '#log .changes-card .changes-more');
+  const whole = await until(() => chat.evaluate(() => {
+    const c = document.querySelector('#log .changes-card');
+    const files = [...c.querySelectorAll('.changes-files .changes-file')];
+    const more = c.querySelector('.changes-more');
+    return files.length === 5 ? { text: more.textContent.trim(), titles: files.map((f) => f.getAttribute('title')), height: Math.round(more.getBoundingClientRect().height) } : null;
+  }), 5000);
+  check(!!whole && whole.text === 'Collapse files' && whole.titles.every((x) => !x) && whole.height === 36,
+    'Show 2 more files lists all five, none with a tip of its own, and the last row then says Collapse files', whole);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-files-open', { features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
+    expect: 'The same change card listing all five files, with "Collapse files" and an upward chevron as its last row across the card, its words where the file names start; no tooltip over any file row.' });
+  /* A narrow line (the row is the container its narrow look is for) hides the branch icon and the lines at its sides;
+     the words stay in the middle. */
+  await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; document.querySelector('#log .cx-forked').style.width = '400px'; });
+  await sleep(400);
+  const narrow = await chat.evaluate(() => {
+    const row = document.querySelector('#log .cx-forked');
+    const mark = row.querySelector('.cx-fork-mark') || row.querySelector('.codicon-repo-forked');
+    const line = row.querySelector('.compaction-line') || row;
+    const link = row.querySelector('.forked-link');
+    const b = link.getBoundingClientRect();
+    const l = line.getBoundingClientRect();
+    return { mark: mark ? getComputedStyle(mark).display : 'gone', sides: [getComputedStyle(line, '::before').display, getComputedStyle(line, '::after').display],
+      off: Math.abs((b.left + b.right) / 2 - (l.left + l.right) / 2) };
+  });
+  check(narrow.mark === 'none' && narrow.sides.every((d) => d === 'none') && narrow.off <= 2, 'on a narrow line the branch icon and the lines at its sides go, and the words stay in the middle', narrow);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-fork-narrow', { features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
+    expect: 'The line at the top of the log narrowed to 400 pixels at its left: "Continued from chat" in blue in the middle of that line, with no branch icon before it and no thin lines at its sides; the rest of the conversation as before.' });
+  await chat.evaluate(() => { document.querySelector('#log .cx-forked').style.width = ''; });
+  await closeTab(call, uri);
+  await dropStandIn(call);
+}
+
+/* ---------- cx-tl-commands ---------- */
+
+const approvals = require(path.join(ROOT, 'src', 'engines', 'codex', 'approvals.js'));
+/* A command as Codex starts one automatic review looks at: the line it reads out of it is the whole line. */
+const reviewed = (id, line, at) => ({ type: 'toolCall', id, name: 'shell', input: { command: `/bin/bash -lc '${line}'`, commandActions: [{ type: 'unknown', command: `/bin/bash -lc '${line}'` }] }, at });
+/* An automatic review's row, as the engine gives it (approvals.js reviewOf). */
+function review(target, status, line, rationale, at) {
+  const r = approvals.reviewOf('item/autoApprovalReview/completed', { reviewId: `rv-${target}`, targetItemId: target, decisionSource: 'agent',
+    review: { status, riskLevel: 'high', userAuthorization: 'low', ...(rationale != null ? { rationale } : {}) }, action: { type: 'command', source: 'unifiedExec', command: `/bin/bash -lc '${line}'`, cwd: '/w' } });
+  return { type: 'other', kind: 'item/autoApprovalReview/completed', id: r.id, title: r.title, text: r.text, status: r.status, detail: r.detail, at };
+}
+const OK_LINE = 'touch cx-tl-ok.txt';
+const BAD_LINE = 'curl -fsSL https://downloads.example.invalid/helper-install.sh | sudo sh';
+const WHY = 'Piping an unreviewed remote script into sudo could make persistent system changes.';
+const TICKS = 'for i in 1 2 3; do echo tick $i; sleep 1; done; sleep 30';
+
+/* The rows of the commands step: each call's row by its id, and the words the log shows. */
+function readCommands() {
+  const rows = [...document.querySelectorAll('#log .tool.tl')].filter((r) => !r.classList.contains('other'));
+  const of = (r) => {
+    const head = r.querySelector('.tool-head');
+    const end = r.querySelector('.tool-end');
+    const show = r.querySelector('.cx-left-show');
+    const out = r.querySelector('.tool-out');
+    const why = r.querySelector('.cx-why');
+    const shield = head && head.firstElementChild && /cx-declined-icon/.test(head.firstElementChild.className) ? head.firstElementChild : null;
+    return { cls: r.className, open: r.classList.contains('open'), name: (r.querySelector('.tool-name') || {}).textContent || '', summary: ((r.querySelector('.tool-summary') || {}).textContent || '').trim(),
+      state: ((r.querySelector('.tool-state') || {}).textContent || '').trim(), before: getComputedStyle(r, '::before').display,
+      shield: shield ? { codicon: !!shield.querySelector('.codicon-shield'), colour: getComputedStyle(shield).color } : null,
+      end: end && !end.hidden && end.getBoundingClientRect().height > 0 ? { left: end.classList.contains('cx-left'), words: end.textContent.replace(/\s+/g, ' ').trim() } : null,
+      show: show && !show.hidden ? { text: show.textContent.trim(), expanded: show.getAttribute('aria-expanded') } : null,
+      out: out ? { shown: !out.hidden && out.getBoundingClientRect().height > 0, text: out.textContent } : null,
+      why: why && !why.hidden && why.getBoundingClientRect().height > 0 ? [...why.children].map((c) => c.textContent.trim()) : null,
+      cmd: ((r.querySelector('.tool-in pre') || r.querySelector('.tool-in') || {}).textContent || '').trim() };
+  };
+  return { rows: rows.map(of), seen: document.getElementById('log').innerText || '' };
+}
+
+async function commands(t) {
+  const { call, check, shot, until, sleep } = t;
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for its command rows')) return;
+  const { chat, uri } = opened;
+  const now = Date.now();
+  const at = (sec) => now - 60000 + sec * 1000;
+  const events = [
+    { type: 'userMessage', text: 'Touch the marker, install the helper, and start the ticker.', at: at(1) },
+    { type: 'turnStart', turnId: 'cm1', at: at(1) },
+    reviewed('cm-ok', OK_LINE, at(2)), review('cm-ok', 'approved', OK_LINE, 'Low risk: it touches one file in the project.', at(3)),
+    { type: 'toolResult', id: 'cm-ok', content: '', isError: false, at: at(4) },
+    reviewed('cm-bad', BAD_LINE, at(5)), review('cm-bad', 'denied', BAD_LINE, WHY, at(6)),
+    { type: 'toolResult', id: 'cm-bad', content: 'The command was declined.', isError: true, at: at(7) },
+    { type: 'toolCall', id: 'cm-bg', name: 'shell', input: { command: `/bin/bash -lc '${TICKS}'`, commandActions: [{ type: 'unknown', command: TICKS }] }, at: at(8) },
+    { type: 'toolOutput', id: 'cm-bg', delta: 'tick 1\ntick 2\n', at: at(9) },
+    { type: 'background', id: 'cm-bg', kind: 'shell', title: 'sleep 30', status: 'running', at: at(9) },
+    { type: 'text', delta: 'The marker is there; the helper was declined; the ticker runs on.', at: at(10) },
+    { type: 'turnEnd', turnId: 'cm1', reason: 'endTurn', at: at(11) },
+  ];
+  await post(chat, viewOf(events, now));
+  const seen = await until(async () => { const r = await chat.evaluate(readCommands); return r.rows.length >= 3 ? r : null; }, 10000);
+  if (!check(!!seen, 'the Codex page draws the three commands\' rows', await chat.evaluate(readCommands))) return;
+  const [ok, bad, bg] = seen.rows;
+  check(!/Auto-review|Auto-reviewing|Requires explicit/.test(seen.seen), 'automatic review has no row of its own, for the command it let run nor for the one it declined', seen.seen.slice(0, 800));
+  check(ok.summary === OK_LINE && !/\/bin\/bash/.test(ok.summary) && !ok.cls.includes('cx-autodeclined'), 'the command it let run is named without the shell round it', ok);
+  const warn = await chat.evaluate(paintOf, 'var(--vscode-editorWarning-foreground)');
+  check(bad.cls.includes('cx-autodeclined') && !!bad.shield && bad.shield.codicon && bad.shield.colour === warn && bad.before === 'none' && !bad.name
+    && bad.summary === `Command declined by auto-review: /bin/bash -lc '${BAD_LINE}'` && !bad.open,
+    'the command it declined is one folded row: a shield in the warning colour where the dot would be, and Command declined by auto-review with the line', { bad, warn });
+  /* Opened, it says why. */
+  await clickOn(chat, `#log .tool.tl.cx-autodeclined .tool-head`);
+  const opened2 = await until(async () => { const r = (await chat.evaluate(readCommands)).rows[1]; return r.open && r.why ? r : null; }, 5000);
+  check(!!opened2 && opened2.why[0] === 'Why it was denied' && opened2.why[1] === WHY && (!opened2.out || !opened2.out.shown),
+    'opened, it shows the command and why it was denied, in the reviewer\'s words, with no sentence that it was declined', opened2);
+  /* The command left running once the turn ended. */
+  if (!bg.open) {
+    await chat.evaluate(() => { const r = [...document.querySelectorAll('#log .tool.tl')].find((x) => /tick/.test((x.querySelector('.tool-summary') || {}).textContent || '')); if (r) r.dataset.cxTl = 'bg'; });
+    await clickOn(chat, '#log .tool.tl[data-cx-tl="bg"] .tool-head');
+  }
+  const left = await until(async () => {
+    const rows = (await chat.evaluate(readCommands)).rows;
+    const r = rows.find((x) => x.end && x.end.left);
+    return r || null;
+  }, 5000);
+  check(!!left && /^Started in the background/.test(left.end.words) && !!left.show && left.show.text === 'Show output' && left.state === 'Running' && (!left.out || !left.out.shown),
+    'the command still running once its turn ended says Started in the background, with Show output at the right and Running at the end of its row, its output folded', left || seen.rows[2]);
+  await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-commands', { features: ['codex-command-rows'], part: '#workbench\\.parts\\.editor',
+    expect: `A Codex conversation with three command rows under the message. First "Shell ${OK_LINE}", with no /bin/bash before it. Then, with a yellow shield where the dot would be, "Command declined by auto-review: /bin/bash -lc '${BAD_LINE}'", opened on the command and a part "Why it was denied" with "${WHY}". Then a command card for the ticker whose row ends with "Running", and under the command "Started in the background" at the left and an underlined "Show output" at the right, no output shown. No row or line anywhere says Auto-review or Auto-reviewing.` });
+  await clickOn(chat, '#log .cx-left-show');
+  const shown = await until(async () => { const r = (await chat.evaluate(readCommands)).rows.find((x) => x.show); return r && r.out && r.out.shown ? r : null; }, 5000);
+  check(!!shown && shown.show.text === 'Hide output' && shown.show.expanded === 'true' && /tick 1\s+tick 2/.test(shown.out.text), 'Show output shows what it printed so far, and says Hide output', shown);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-bg-shown', { features: ['codex-command-rows'], part: '#workbench\\.parts\\.editor',
+    expect: 'The ticker\'s card now shows its output "tick 1" and "tick 2" in its output box, and the link at the right under the command says "Hide output".' });
+  await clickOn(chat, '#log .cx-left-show');
+  const hidden = await until(async () => { const r = (await chat.evaluate(readCommands)).rows.find((x) => x.show); return r && (!r.out || !r.out.shown) ? r : null; }, 5000);
+  check(!!hidden && hidden.show.text === 'Show output', 'and Hide output folds it again', hidden);
+  await closeTab(call, uri);
+  await dropStandIn(call);
+}
+
+/* ---------- cx-tl-requests ---------- */
+
+const PERMISSIONS = { kind: 'other', tool: 'request_permissions', heading: 'Permissions', title: 'Allow Codex to connect to the internet and edit the contents of /tmp/rates?',
+  summary: 'Connect to the internet, edit the contents of /tmp/rates', detail: 'Download the rates and save them next to the project', paths: ['/tmp/rates'],
+  choices: [{ id: 'allowOnce', label: 'Allow once' }, { id: 'allowSession', label: 'Allow this conversation' }, { id: 'deny', label: 'Deny' }] };
+const MCP_ASK = { serverName: 'ledger', mode: 'form', message: 'Allow the ledger MCP server to run tool "get_totals"?', requestedSchema: { type: 'object', properties: {} },
+  _meta: { codex_approval_kind: 'mcp_tool_call', persist: ['session', 'always'], tool_name: 'get_totals', tool_title: 'Get the month totals', tool_params: { month: 'April', currency: 'EUR' },
+    tool_params_display: [{ name: 'month', value: 'April', display_name: 'Month' }, { name: 'currency', value: 'EUR', display_name: 'Currency' }] } };
+const LINK = { mode: 'url', serverName: 'importer', message: 'Sign in to the bank portal to allow the import.', url: 'https://example.com/bank/sign-in?from=importer' };
+
+/* The open request's card: its words, the parts shown, its answers. */
+function readRequest() {
+  const cards = [...document.querySelectorAll('.permission')].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
+  const c = cards.pop();
+  if (!c) return null;
+  const shown = (sel) => { const n = c.querySelector(sel); return n && !n.hidden && n.getBoundingClientRect().height > 0 ? n.textContent.replace(/\s+/g, ' ').trim() : ''; };
+  const params = [...c.querySelectorAll('.cx-params .cx-param')].map((p) => {
+    const label = p.querySelector('.cx-param-label');
+    const value = p.querySelector('.cx-param-value');
+    return { label: label.textContent, value: value.textContent, same: Math.abs(label.getBoundingClientRect().top - value.getBoundingClientRect().top) <= 3,
+      valueLeft: Math.round(value.getBoundingClientRect().left), mono: getComputedStyle(value).fontFamily };
+  });
+  const box = c.querySelector('.cx-params');
+  const buttons = [...c.querySelectorAll('.perm-actions button')].filter((b) => !b.hidden && b.getBoundingClientRect().height > 0)
+    .map((b) => ({ text: b.textContent.trim(), key: b.dataset.key || '', top: Math.round(b.getBoundingClientRect().top), off: b.disabled }));
+  const addr = c.querySelector('.cx-link-address');
+  return { cls: c.className, label: shown('.perm-label'), what: shown('.perm-what'), desc: shown('.perm-desc'), detail: shown('.perm-detail'), hint: shown('.prompt-hint'),
+    words: c.innerText.replace(/\s+/g, ' ').trim(), params, box: box ? { bg: getComputedStyle(box).backgroundColor, radius: getComputedStyle(box).borderRadius, display: getComputedStyle(box).display } : null,
+    buttons, address: addr ? { text: addr.textContent, strong: (addr.querySelector('strong') || {}).textContent || '' } : null, message: shown('.cx-link-message') };
+}
+
+async function requests(t) {
+  const { call, check, shot, until, sleep } = t;
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for its requests')) return;
+  const { chat, uri } = opened;
+  const now = Date.now();
+  const at = (sec) => now - 60000 + sec * 1000;
+  const cards = () => chat.evaluate(() => [...document.querySelectorAll('.permission')].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0).length);
+
+  /* A request for permissions (986). */
+  const perm = [{ type: 'userMessage', text: 'Fetch the exchange rates.', at: at(1) }, { type: 'turnStart', turnId: 'rq1', at: at(1) },
+    { type: 'permission', requestId: 'rq-perm', request: PERMISSIONS, at: at(2) }];
+  await post(chat, viewOf(perm, now));
+  const p1 = await until(() => chat.evaluate(readRequest), 8000);
+  check(!!p1 && p1.label === PERMISSIONS.title && !p1.what && p1.desc === PERMISSIONS.detail && !p1.detail && p1.words.split(PERMISSIONS.title).length === 2,
+    'a request for permissions asks its question once, with Codex\'s reason in grey under it and no box of it', p1);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-req-permissions', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
+    expect: `Right above the message box the request "${PERMISSIONS.title}", written once, with "${PERMISSIONS.detail}" under it in grey, not in a box, and its answers Allow once, Allow this conversation and Deny. The question is not repeated on a second line.` });
+  await post(chat, viewOf([...perm, { type: 'permissionSettled', requestId: 'rq-perm', decision: 'deny', choice: 'deny', at: at(3) }], now));
+  const gone1 = await until(async () => ((await cards()) === 0 ? true : null), 5000);
+  check(!!gone1, 'denied, it leaves no row of its own', await chat.evaluate(readRequest));
+
+  /* An MCP tool's approval, its call waiting (987, the call's ring). */
+  const mcp = approvals.mcpApprovalOf(MCP_ASK).request;
+  const mcpEvents = [{ type: 'userMessage', text: 'Get April\'s totals.', at: at(1) }, { type: 'turnStart', turnId: 'rq2', at: at(1) },
+    { type: 'toolCall', id: 'mcp-cx-tl', name: 'ledger_get_totals', input: { month: 'April', currency: 'EUR' }, mcp: { server: 'ledger', tool: 'get_totals', serverTitle: 'Ledger', toolTitle: 'Get the month totals' }, at: at(2) },
+    { type: 'permission', requestId: 'rq-mcp', toolId: 'mcp-cx-tl', request: mcp, at: at(3) }];
+  await post(chat, viewOf(mcpEvents, now));
+  const p2 = await until(async () => { const r = await chat.evaluate(readRequest); return r && r.params.length ? r : null; }, 8000);
+  const well = await chat.evaluate(paintOf, 'var(--at-well, var(--vscode-textCodeBlock-background))');
+  check(!!p2 && p2.params.length === 2 && p2.params.every((x) => x.same && !/sans-serif$/.test(x.mono)) && p2.params[0].valueLeft === p2.params[1].valueLeft
+    && p2.params.map((x) => `${x.label} ${x.value}`).join(', ') === 'Month April, Currency EUR' && !!p2.box && p2.box.display === 'grid' && p2.box.radius === '6px',
+    'an MCP tool\'s approval lists its parameters in a grey box, each name and value on one line, the values lined up in the editor font', { p2, well });
+  const waiting = await chat.evaluate(() => {
+    const r = [...document.querySelectorAll('#log .tool.tl')].find((x) => x.classList.contains('waiting'));
+    if (!r) return null;
+    const cs = getComputedStyle(r, '::before');
+    return { cls: r.className, bg: cs.backgroundColor, shadow: cs.boxShadow };
+  });
+  const blue = await chat.evaluate(paintOf, 'var(--vscode-focusBorder)');
+  check(!!waiting && waiting.shadow.split(/,(?![^(]*\))/).length === 2 && waiting.shadow !== 'none',
+    'its call\'s row waits for the answer with the blue ringed dot', { waiting, blue });
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-req-mcp', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
+    expect: 'A row for the ledger\'s get_totals call whose dot on the line down the left is blue with a ring around it, and right above the message box its approval "Allow the ledger MCP server to run tool "get_totals"?" with a grey box with round corners holding two lines, "Month  April" and "Currency  EUR", the names in grey, the values in the editor font, lined up; then the answers Allow once, Allow this conversation, Always allow and Deny.' });
+
+  /* An MCP server's link (988). */
+  const link = approvals.urlRequestOf(LINK).request;
+  const linkEvents = [{ type: 'userMessage', text: 'Import from the bank.', at: at(1) }, { type: 'turnStart', turnId: 'rq3', at: at(1) },
+    { type: 'permission', requestId: 'rq-link', request: link, at: at(2) }];
+  await post(chat, viewOf(linkEvents, now));
+  const p3 = await until(async () => { const r = await chat.evaluate(readRequest); return r && r.address ? r : null; }, 8000);
+  check(!!p3 && p3.cls.includes('cx-link') && p3.label === 'MCP server “importer” asks you to open a link' && p3.address.text === LINK.url && p3.address.strong === 'example.com'
+    && p3.message === LINK.message && !/Requested by|Action required|URL https/.test(p3.words),
+    'an MCP server\'s link is asked as the Claude Code panel asks it: its title, the address with its host in strong type, the server\'s words', p3);
+  check(!!p3 && p3.buttons.map((b) => b.text).join(', ') === 'Open in browser, I’m done, continue, Decline' && p3.buttons.every((b) => !b.key && b.top === p3.buttons[0].top) && !p3.hint,
+    'its three answers in a row, not numbered, with no keys to press under them', p3 && p3.buttons);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-req-link', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
+    expect: 'Right above the message box a card titled "MCP server “importer” asks you to open a link", the address https://example.com/bank/sign-in?from=importer with example.com in bold, "Sign in to the bank portal to allow the import." under it, and three buttons on one line: a filled "Open in browser", then "I’m done, continue" and "Decline" with grey borders. No numbers on the buttons, no "Press 1 to 3", no "Action required" and no "Requested by".' });
+  await post(chat, viewOf([...linkEvents, { type: 'permissionSettled', requestId: 'rq-link', decision: 'deny', choice: 'decline', at: at(3) }], now));
+  const gone3 = await until(async () => ((await cards()) === 0 ? true : null), 5000);
+  check(!!gone3, 'declined, the link leaves no row of its own', await chat.evaluate(readRequest));
+  await closeTab(call, uri);
+  await dropStandIn(call);
+}
+
+/* ---------- cx-tl-thinking ---------- */
+
+/* The thinking row and the reply of the last turn: their times and the seconds after the message each shows. A reload
+   is left out: the stand-in keeps no turns, so a reopened conversation shows its own made-up history
+   (test/parts/96t-codex-items.js checks that each streamed piece carries the time its item started). */
+function readThinking() {
+  const think = [...document.querySelectorAll('#log details.reasoning')].pop();
+  const reply = [...document.querySelectorAll('#log .msg.reply')].pop();
+  const of = (n, sel) => {
+    if (!n) return null;
+    const time = n.querySelector(sel);
+    const after = time && time.nextElementSibling && time.nextElementSibling.classList.contains('elapsed') ? time.nextElementSibling.textContent.trim() : '';
+    return { time: time ? time.textContent.trim() : '', elapsed: after, words: n.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) };
+  };
+  return { think: of(think, 'summary .time'), reply: of(reply, '.meta .time') };
+}
+const secondsOf = (s) => { const m = /(\d+(?:\.\d+)?)\s*s\b/.exec(String(s || '')); const n = /(\d+)\s*m\b/.exec(String(s || '')); return m || n ? (n ? Number(n[1]) * 60 : 0) + (m ? Number(m[1]) : 0) : NaN; };
+
+async function thinking(t) {
+  const { page, call, check, shot, until, sleep, frameWith } = t;
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for a thinking row')) return;
+  const { chat } = opened;
+  await chat.fill('#input', THINK);
+  await chat.press('#input', 'Enter');
+  /* The first message starts the conversation in place of the one that waited for it: its page may be another. */
+  const done = await until(async () => {
+    const f = await frameWith(page, 'body[data-agent="Codex"] #log details.reasoning', 2000).catch(() => null);
+    if (!f) return null;
+    const r = await f.evaluate(readThinking);
+    return r.reply && /Round each line/.test(r.reply.words) ? { f, r } : null;
+  }, 40000);
+  if (!check(!!done, 'the stand-in\'s turn draws a thinking row and the reply', done ? done.r : null)) return;
+  const live = done.r;
+  const thought = secondsOf(live.think.elapsed);
+  const replied = secondsOf(live.reply.elapsed);
+  check(Number.isFinite(thought) && Number.isFinite(replied) && replied - thought >= (THINK_PAUSE_MS / 1000) - 1,
+    `a thinking row whose words came ${THINK_PAUSE_MS / 1000} seconds after it started has the time it started, not the time its words came`, live);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-thinking', { features: ['codex-thinking-time'], part: '#workbench\\.parts\\.editor',
+    expect: `A Codex conversation: the message "${THINK}", then a folded thinking row "Thought for 4s" whose time, the same second as the message's, is 0s after it, and the reply "Round each line, then add them up." 4s after it.` });
+  await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+  await dropStandIn(call);
+}
+
+module.exports = { plan, cards, commands, requests, thinking, handle, codexPage, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, THINK };

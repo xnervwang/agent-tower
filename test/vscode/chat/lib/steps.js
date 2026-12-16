@@ -90,6 +90,11 @@ const NEEDS = {
   'cx-messages-chat': [],
   'cx-messages-edit': [],
   'cx-messages-review': [],
+  'cx-tl-plan': [],
+  'cx-tl-cards': [],
+  'cx-tl-commands': [],
+  'cx-tl-requests': [],
+  'cx-tl-thinking': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
