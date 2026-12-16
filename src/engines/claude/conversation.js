@@ -174,6 +174,7 @@ const childProcess = require('child_process');
 const { startLink, adoptLink } = require('./link');
 const crypto = require('crypto');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
@@ -536,6 +537,30 @@ function contextOf(u) {
     agents: (Array.isArray(u.agents) ? u.agents : []).filter((a) => a && (a.agentType || a.name))
       .map((a) => ({ name: String(a.agentType || a.name), tokens: n(a.tokens) })),
   };
+}
+
+/*
+ * `folder` as the information box writes it, as Claude Code Plus's box writes ~/.claude/projects/<name>: under the home
+ * folder, "~" followed by the rest of the path in the separators it has; elsewhere, as when CLAUDE_CONFIG_DIR names a
+ * folder outside home, the path as it is. Home is the folder the Claude Code folder is found under when
+ * CLAUDE_CONFIG_DIR is not set (sessions.js claudeDir), matched by its real path too, since CLAUDE_CONFIG_DIR may name
+ * either; on Windows letters match in either case and either slash separates. A home that is the root of a drive or of
+ * the file system shortens nothing.
+ */
+function homeShown(folder, { home = os.homedir(), platform = process.platform, realpath = fs.realpathSync } = {}) {
+  const f = String(folder || '');
+  const win = platform === 'win32';
+  const norm = (s) => (win ? s.replace(/\//g, '\\').toLowerCase() : s);
+  const isSep = (c) => c === '/' || (win && c === '\\');
+  const homes = [String(home || '')];
+  try { homes.push(String(realpath(homes[0]))); } catch (_) { /* as given */ }
+  for (const given of homes) {
+    const h = given.replace(win ? /[\\/]+$/ : /\/+$/, '');
+    if (!h || (win && /^[A-Za-z]:$/.test(h))) continue;
+    const rest = f.slice(h.length);
+    if (norm(f.slice(0, h.length)) === norm(h) && (rest === '' || isSep(rest[0]))) return `~${rest}`;
+  }
+  return f;
 }
 
 /*
@@ -2784,8 +2809,8 @@ function createConversation(opts) {
   };
   /*
    * The rows of the conversation's information box (contract.js info): the program's process, the folder that keeps
-   * the transcript, and the size on disk of the transcript with the conversation's folder beside it (its subagents and
-   * tool results).
+   * the transcript (written from ~ when under the home folder, homeShown), and the size on disk of the transcript with
+   * the conversation's folder beside it (its subagents and tool results). The box copies a value as it shows it.
    */
   conv.info = async () => {
     const file = ownTranscript();
@@ -2803,7 +2828,7 @@ function createConversation(opts) {
     return [
       ...(started ? [{ label: 'Program', value: version ? `${started} (${version})` : started }] : []),
       { label: 'Process', value: proc ? `pid ${proc.pid}` : 'not running' },
-      { label: 'Transcripts', value: file ? path.dirname(file) : 'none yet' },
+      { label: 'Transcripts', value: file ? homeShown(path.dirname(file)) : 'none yet' },
       { label: 'On disk', value: file ? shown : 'nothing yet' },
     ];
   };
@@ -2819,4 +2844,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP, LIVE_FORMAT };
+module.exports = { createConversation, contentOf, questionForm, contextOf, homeShown, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP, LIVE_FORMAT };

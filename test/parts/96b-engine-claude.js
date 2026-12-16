@@ -1295,10 +1295,41 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
         fs.writeFileSync(path.join(proj, c.id, 'subagents', 'a.jsonl'), 'y'.repeat(2048));
       }
       const rows = await c.info();
+      /* The same conversation as seen with the home folder above its Claude Code folder. */
+      const homeWas = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+      let fromHome = '';
+      process.env.HOME = process.env.USERPROFILE = path.dirname(config);
+      try { fromHome = ((await c.info()).find((r) => r.label === 'Transcripts') || {}).value || ''; } finally {
+        for (const [k, v] of Object.entries(homeWas)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+      }
       if (!hadTranscript) fs.rmSync(tfile, { force: true });
       eq([rows.map((r) => r.label), rows[0].value === `${process.execPath} (Claude Code 2.1.346)`, /checked with/.test(rows[1].value), /^pid \d+$/.test(rows[2].value), rows[3].value, hadTranscript || rows[4].value === '4 KB', c.programInfo() !== null],
         [['Program', 'Version', 'Process', 'Transcripts', 'On disk'], true, true, true, proj, true, true],
-        'the information box gets the program and its version, whether the engine was checked with it, its process, the folder of the transcript and its size, and the answer to initialize stays at hand');
+        'the information box gets the program and its version, whether the engine was checked with it, its process, the folder of the transcript (outside the home folder, as it is) and its size, and the answer to initialize stays at hand');
+      eq(fromHome, `~${path.sep}${path.relative(path.dirname(config), proj)}`, 'with the Claude Code folder under the home folder, the information box writes the folder of the transcript from ~');
+      {
+        const { homeShown } = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
+        const same = (x) => x;
+        eq([
+          homeShown('/home/u/.claude/projects/-w', { home: '/home/u', platform: 'linux', realpath: same }),
+          homeShown('/home/u/.claude/projects/-w', { home: '/home/u/', platform: 'linux', realpath: same }),
+          homeShown('/home/u', { home: '/home/u', platform: 'linux', realpath: same }),
+          homeShown('/data/home/u/.claude/projects/-w', { home: '/home/u', platform: 'linux', realpath: () => '/data/home/u' }),
+          homeShown('/home/user2/.claude/projects/-w', { home: '/home/u', platform: 'linux', realpath: same }),
+          homeShown('/opt/claude-config/projects/-w', { home: '/home/u', platform: 'linux', realpath: same }),
+          homeShown('/srv/claude/projects/-w', { home: '/', platform: 'linux', realpath: same }),
+          homeShown('/home/U/.claude/projects/-w', { home: '/home/u', platform: 'darwin', realpath: same }),
+          homeShown('C:\\Users\\Ann\\.claude\\projects\\C--w', { home: 'c:\\users\\ann', platform: 'win32', realpath: same }),
+          homeShown('C:\\Users\\Ann\\.claude\\projects\\C--w', { home: 'C:/Users/Ann', platform: 'win32', realpath: same }),
+          homeShown('D:\\claude\\projects\\C--w', { home: 'C:\\Users\\Ann', platform: 'win32', realpath: same }),
+          homeShown('C:\\claude\\projects\\C--w', { home: 'C:\\', platform: 'win32', realpath: same }),
+          homeShown('/home/u/.claude/projects/-w', { home: '/home/u', platform: 'linux', realpath: () => { throw new Error('gone'); } }),
+        ], [
+          '~/.claude/projects/-w', '~/.claude/projects/-w', '~', '~/.claude/projects/-w', '/home/user2/.claude/projects/-w', '/opt/claude-config/projects/-w',
+          '/srv/claude/projects/-w', '/home/U/.claude/projects/-w', '~\\.claude\\projects\\C--w', '~\\.claude\\projects\\C--w', 'D:\\claude\\projects\\C--w',
+          'C:\\claude\\projects\\C--w', '~/.claude/projects/-w',
+        ], 'a folder under the home folder, given by its path or its real path, is written from ~ in its own separators, Windows matching either case and either slash; one beside it, outside it, or under a home that is a root, as it is');
+      }
       const fromInit = c.runsUnasked();
       await c.setOption('mode', 'bypassPermissions');
       const bypass = c.runsUnasked();
