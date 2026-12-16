@@ -47,9 +47,10 @@ function readContext() {
 }
 
 /*
- * Starts a Claude Code conversation on the stand-in with the channel variables `env` and returns { id, f, send, read,
- * received, close }: its id, its chat page's frame, send(text, done) typing `text` in the box and resolving, once the
- * turn has ended and done(page) holds, what readContext() reads then (null when it did not), read() reading the page
+ * Starts a Claude Code conversation on the stand-in with the channel variables `env` and returns { id, f, type, send,
+ * read, received, close }: its id, its chat page's frame, type(text) sending `text` from the box and resolving whether
+ * the program read it, send(text, done) sending it and resolving, once the turn has ended and done(page) holds, what
+ * readContext() reads then (null when it did not), read() reading the page
  * now, received() the messages the stand-in has read, and close() closing the tab and putting the channel setting
  * back. Null, with a failed check, when the tab or its page does not come.
  */
@@ -85,17 +86,31 @@ async function openClaude(t, env, name) {
   if (!check(!!f && agent === 'Claude Code', `${name}: New Claude Code Conversation opens a tab with a Claude Code chat page`, { id, agent })) { await close(); return null; }
   const read = () => f.evaluate(readContext);
   const received = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => typeof l.received === 'string').map((l) => l.received); } catch (_) { return []; } };
-  const send = async (text, done = () => true, ms = 60000) => {
+  /* Types `text` in the box and presses Enter; whether the program read a message since. Enter is pressed again while the
+     box still holds the words and the program has read nothing, at most three times, since a page that has just opened
+     can let the first one go by. */
+  const type = async (text) => {
     const before = received().length;
     await f.fill('#input', text);
-    await f.press('#input', 'Enter');
+    for (let i = 0; i < 3; i++) {
+      await f.press('#input', 'Enter');
+      const went = await until(async () => (received().length > before ? 'read'
+        : (await f.evaluate(() => document.getElementById('input').value)) !== text ? 'taken' : null), 5000, 200);
+      if (went === 'read') return true;
+      if (went === 'taken') return !!await until(() => (received().length > before ? true : null), 15000);
+    }
+    return false;
+  };
+  const send = async (text, done = () => true, ms = 60000) => {
+    const before = received().length;
+    if (!await type(text)) return null;
     return until(async () => {
       if (received().length <= before) return null;
       const r = await read();
       return r.status === 'idle' && done(r) ? r : null;
     }, ms, 300);
   };
-  return { id, f, send, read, received, close };
+  return { id, f, type, send, read, received, close };
 }
 
 /* The box over the ring once `fn(box)` holds, the pointer on the ring; null when it does not within `ms`. */

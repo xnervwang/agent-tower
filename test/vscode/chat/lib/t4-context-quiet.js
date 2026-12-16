@@ -65,10 +65,7 @@ async function run(t) {
    */
   const behind = async (gate, text, quiet) => {
     const at = Date.now();
-    const before = conv.received().length;
-    await f.fill('#input', text);
-    await f.press('#input', 'Enter');
-    await until(() => (conv.received().length > before ? true : null), 15000);
+    await conv.type(text);
     untitled = (await hide().catch(() => '')) || '';
     const hidden = await until(async () => { const x = await tabOf(); return x && !x.active ? x : null; }, 10000);
     fs.writeFileSync(path.join(gates, gate), '');
