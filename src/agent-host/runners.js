@@ -31,6 +31,8 @@ const { runnerDirs, RUNNER_PROTOCOL } = require('./dirs');
 const { privateDir, readJson, writeAtomic } = require('./files');
 
 const START_MS = 15000;
+/* How long a program may take to start before the host's log says so. */
+const SLOW_START_MS = 5000;
 const STOP_GRACE_MS = 10000;
 const CHECKPOINT_FORMAT = 1;
 /* How long a runner asked to start another program has to say whether it did. */
@@ -206,9 +208,9 @@ function wire(child, conn, { log, onGone, name }) {
 
 /*
  * deps: d (dirs.js dirs()), node (the Node to run runners with), nodeEnv (variables the runner itself needs, such as
- * ELECTRON_RUN_AS_NODE), log, spawnProcess (test seam).
+ * ELECTRON_RUN_AS_NODE), log, spawnProcess and startMs (test seams: in place of child_process.spawn and START_MS).
  */
-function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {}, spawnProcess = childProcess.spawn }) {
+function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {}, spawnProcess = childProcess.spawn, startMs = START_MS }) {
   const live = new Map();
   /* Called each time one of this host's runners is gone (onGone()). */
   const goneListeners = new Set();
@@ -266,7 +268,14 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     child.runnerId = id;
     child.checkpointFile = rd.checkpoint;
     const key = crypto.randomBytes(32).toString('hex');
+    const name = path.basename(String(command));
+    const asked = Date.now();
+    /* A start fails once: the runner process that could not be started, say, is not looked for as started after. */
+    let failed = false;
     const fail = (e) => {
+      if (failed) return;
+      failed = true;
+      log(`${name} (runner ${id}) did not start after ${Date.now() - asked} ms: ${(e && e.message) || e}`);
       const h = child.hub;
       if (h && h.settle && !h.members.size) h.settle(false);
       left(id);
@@ -287,6 +296,7 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
 
     let until = 0;
     const attempt = () => {
+      if (failed) return;
       const meta = readJson(rd.meta);
       const exitNow = readJson(rd.exit);
       if (exitNow && !meta) { fail(new Error(`${path.basename(String(command))} did not start: ${String(exitNow.stderr || '').trim().split('\n').pop() || 'no reason given'}`)); return; }
@@ -303,10 +313,12 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
         }
         follow(0);
         for (const msg of child.queue.splice(0)) conn.send(msg);
+        /* A start this slow is worth a line: what was written to the program meanwhile waited for it. */
+        if (Date.now() - asked >= SLOW_START_MS) log(`${name} (runner ${id}, process ${child.pid}) started ${Date.now() - asked} ms after it was asked for`);
         child.emit('spawn');
       }, (e) => { if (Date.now() > until) fail(e); else setTimeout(attempt, 100); });
     };
-    const begin = () => { until = Date.now() + START_MS; setTimeout(attempt, 30); };
+    const begin = () => { until = Date.now() + startMs; setTimeout(attempt, 30); };
     /* A runner process of its own, which later programs may be started in. Its folder is the host's, so that it holds
        no conversation's folder for longer than that conversation's program runs. */
     const own = () => {
@@ -328,6 +340,7 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
       hub.slots += 1;
       child.hub = hub;
       carryInto(hub, rd.dir, spec, env).then((r) => {
+        if (r === 'unknown') log(`${name} (runner ${id}): the runner asked to start it too did not answer; looking for it as started`);
         if (child.exitCode !== null) return;
         if (r === 'refused') { leaveHub(child); own(); } else begin();
       }, () => { leaveHub(child); own(); });

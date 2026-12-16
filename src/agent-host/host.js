@@ -259,6 +259,10 @@ function createHost(deps) {
      on (adoptLeft). */
   let leftStopped = Promise.resolve();
   let leftDone = true;
+  /* The requests that waited for that (answer()): how many, since when, of which methods, for the host's log. */
+  const gated = { n: 0, first: 0, methods: new Map(), timer: null };
+  /* How long the gate stays shut before the log says that it still waits. */
+  const GATE_LOG_MS = 30000;
   /* Resolves once the first configure has offered the runners and journals an earlier host left to the engines. */
   let adopted = null;
   let adoptedDone = () => {};
@@ -567,16 +571,21 @@ function createHost(deps) {
   function hand(rec, text, extra) {
     /* Noted before the send, which may give the message back at once. */
     const handing = {};
-    handedAt.set(handing, { at: now(), rec });
+    const at = now();
+    handedAt.set(handing, { at, rec });
     const got = receive(rec.conv, () => (extra ? rec.conv.send(text, extra) : rec.conv.send(text)), { engine: rec.engine, text, log: (l) => log(`${rec.key}: ${l}`) });
     rec.receipts.add(got);
     /* The latest ones, for deliver() to find what a window handed on through this host (module-api.js). */
     rec.handed.push({ seq: ++rec.handedSeq, text, got });
     while (rec.handed.length > HANDED_KEPT) rec.handed.shift();
+    /* Still nothing either way after the receipt's wait: its program is starting, busy, or never got it. */
+    got.result.then((r) => { if (r && r.how === 'waiting' && !got.decided) log(`${rec.key}: a message handed ${Math.round((now() - at) / 1000)} s ago has not reached the conversation yet, which is ${rec.conv.status || 'idle'}`); });
     got.done.then((r) => {
       rec.receipts.delete(got);
       if (handedAt.delete(handing)) listings.nudge();
-      if (r && r.taken === false) log(`${rec.key} did not take a message: ${r.reason}`);
+      if (r && r.taken === true) log(`${rec.key}: the conversation took a message (${r.how}) ${now() - at} ms after it was handed`);
+      else if (r && r.unsure) log(`${rec.key}: whether the conversation took a message is not known: ${r.reason}`);
+      else if (r && r.taken === false) log(`${rec.key} did not take a message: ${r.reason}`);
       if (records.get(rec.key) === rec) review(rec);
     });
     return got;
@@ -592,6 +601,10 @@ function createHost(deps) {
     if (records.get(rec.key) !== rec) return;
     records.delete(rec.key);
     for (const r of [...rec.receipts]) r.cancel(why || 'the conversation host let go of the conversation before it started on it', { stopping: why === STOPPING, now: keep });
+    /* A window's message the conversation took, or may have, is noted now in the journal the next host takes on: the
+       send's own note comes after the receipt's answer, once the journal is closed, and the next host would then answer
+       the window's second try at once as over rather than with the end of the turn its program runs. */
+    if (keep) for (const r of rec.receipts) { const x = r.decided; if (r.op && x && (x.taken || x.unsure)) rec.journal.noteOp(r.op); }
     if (rec.idleTimer) { clearTimeout(rec.idleTimer); rec.idleTimer = null; }
     if (rec.sideAsking) { rec.sideAsking.abort(); rec.sideAsking = null; }
     if (abort && !keep && busy(rec)) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } }
@@ -730,6 +743,7 @@ function createHost(deps) {
    * back for are let go of.
    */
   async function adoptLeft() {
+    const began = now();
     const folders = new Map();
     for (const f of journal.list()) { const m = readJson(path.join(d.conversations, f, 'meta.json')); if (m && m.key) folders.set(m.key, f); }
     const taken = new Set();
@@ -738,6 +752,7 @@ function createHost(deps) {
     const ids = typeof backend.engines === 'function' ? backend.engines().map((x) => x.id) : [];
     for (const eid of ids) {
       const e = typeof backend.engine === 'function' ? backend.engine(eid) : null;
+      const engineBegan = now();
       const children = byEngine.get(eid) || [];
       byEngine.delete(eid);
       if (!e || typeof e.adopt !== 'function') { for (const c of children) c.stop(3000); continue; }
@@ -761,10 +776,12 @@ function createHost(deps) {
         n += 1;
       }
       log(`${eid} took on ${n} conversation(s) and ${children.length} program(s) an earlier host left`);
+      log(`${eid} took ${now() - engineBegan} ms to take on what an earlier host left`);
       if (r && typeof r.start === 'function') { try { r.start(); } catch (err) { log(`${eid} could not go on reading its programs: ${(err && err.message) || err}`); } }
     }
     for (const children of byEngine.values()) for (const c of children) c.stop(3000);
     for (const f of journal.list()) if (!taken.has(f)) journal.remove(f);
+    log(`took on what an earlier host left in ${now() - began} ms`);
   }
 
   /* The turnId of the last turn `events` ([{ ev }]) begin and do not end, or ''. */
@@ -860,13 +877,19 @@ function createHost(deps) {
     send(p, c) {
       const rec = recordOrThrow(p && p.key);
       const op = typeof p.op === 'string' && p.op ? p.op : '';
-      if (op && rec.ops.has(op)) return rec.ops.get(op);
+      if (op && rec.ops.has(op)) { log(`${rec.key}: message ${op} came again from a window; it has the answer of the first`); return rec.ops.get(op); }
       /* A message an earlier host took: answered with the end of the turn that runs, if one does, not sent again; with
          none, `taken` says it was taken. */
-      if (op && rec.journal.hasOp(op)) return turnOver(rec.conv) ? { end: null, taken: true } : new Promise((resolve) => rec.endWaiters.push((end) => resolve({ end: end || null, taken: true })));
+      if (op && rec.journal.hasOp(op)) {
+        log(`${rec.key}: message ${op} came again from a window; an earlier host took it, so it is not sent again`);
+        return turnOver(rec.conv) ? { end: null, taken: true } : new Promise((resolve) => rec.endWaiters.push((end) => resolve({ end: end || null, taken: true })));
+      }
       /* One an earlier host said the conversation took (`taken`), whose conversation this host opened anew (its engine
          cannot suspend, so the turn stopped with that host): over and taken, not sent again. */
-      if (op && p.again === true) return { end: null, taken: true };
+      if (op && p.again === true) { log(`${rec.key}: message ${op} came again from a window, which an earlier host said it took; not sent again`); return { end: null, taken: true }; }
+      /* The message's length and parts only, never its words. */
+      const parts = p.extra && typeof p.extra === 'object' ? Object.keys(p.extra).filter((k) => Array.isArray(p.extra[k]) ? p.extra[k].length : !!p.extra[k]) : [];
+      log(`${rec.key}: message ${op || '(no id)'} from a window, ${String(p.text || '').length} characters${parts.length ? ` with ${parts.join(', ')}` : ''}`);
       const extra = p.extra && typeof p.extra === 'object' && Object.keys(p.extra).length ? p.extra : undefined;
       rec.lastActiveAt = now();
       /* The message counts as this host's once the conversation took it, or may have (src/delivery-receipt.js), so
@@ -874,6 +897,8 @@ function createHost(deps) {
          message is answered as `stopping`. The window hears `taken` then, before the turn's end, so that it marks the
          message `again` if it has to send it to a next host, which does not send it to the agent a second time. */
       const got = hand(rec, String(p.text || ''), extra);
+      /* For closeRecord(), which notes it in a journal kept for the next host before that journal closes. */
+      got.op = op;
       got.done.then((x) => {
         if (!(x.taken || x.unsure) || !op) return;
         rec.journal.noteOp(op);
@@ -1076,6 +1101,14 @@ function createHost(deps) {
 
   function answer(c, id, method, params) {
     if (!leftDone && !UNGATED.has(method)) {
+      if (!gated.n) {
+        gated.first = now();
+        log(`a window's ${method} waits until what an earlier host left is taken on or stopped`);
+        gated.timer = setTimeout(() => { if (!leftDone) log(`what an earlier host left is still not taken on after ${GATE_LOG_MS / 1000} s; ${gated.n} request(s) wait`); }, GATE_LOG_MS);
+        if (typeof gated.timer.unref === 'function') gated.timer.unref();
+      }
+      gated.n += 1;
+      gated.methods.set(method, (gated.methods.get(method) || 0) + 1);
       inflight += 1;
       leftStopped.then(() => { inflight -= 1; if (closing) send(c, { id, error: { message: 'the conversation host is stopping', code: 'stopping' } }); else answer(c, id, method, params); });
       return;
@@ -1260,7 +1293,12 @@ function createHost(deps) {
       leftStopped = inventory.then(() => {
         if (!kept.length && !journal.list().length) adoptedDone();
         return waiting;
-      }).then(() => { leftDone = true; reviewHost(); });
+      }).then(() => {
+        leftDone = true;
+        if (gated.timer) clearTimeout(gated.timer);
+        if (gated.n) log(`${gated.n} request(s) waited up to ${now() - gated.first} ms for what an earlier host left: ${[...gated.methods].map(([m, k]) => `${m} x${k}`).join(', ')}`);
+        reviewHost();
+      });
     }
     /* An engine may learn that a background command ended only when asked (OpenCode looks for its process): with no
        window to ask, the host does, so that `pending` empties. */
