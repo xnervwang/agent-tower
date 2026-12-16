@@ -142,4 +142,19 @@ test('an action automatic review allows has no row, as the Claude Code panel dra
   assert.ok(rows[0].el.classList.contains('cx-unshown'), 'the approval is not drawn');
   assert.ok(!rows[1].el.classList.contains('cx-unshown'), 'the denial is');
   assert.equal(findAll(log, /\bcx-review-words\b/).filter((w) => !w.closest('.cx-unshown')).map((w) => w.textContent).join(), 'Requires explicit authorization');
+  /* chat.js draws a row again with its classes written anew (fillOther), without the log being drawn again: a review
+     that reached its verdict while its turn runs. */
+  const refill = (r, it) => { r.item = it; r.el.className = `tool other tl state-${it.state}`; page.paintOther(r, it); };
+  refill(rows[0], { ...review('Auto-review approved', 'done'), id: 'autoReview:r0' });
+  assert.ok(rows[0].el.classList.contains('cx-unshown'), 'an approval drawn again is still not drawn');
+  const late = { r: { el: el('div', 'tool other tl'), head: el('div', 'tool-head'), name: el('span', 'tool-name'), summary: el('span', 'tool-summary') } };
+  late.r.head.append(late.r.name, late.r.summary);
+  late.r.el.append(late.r.head);
+  log.append(late.r.el);
+  rows.push(late.r);
+  refill(late.r, { ...review('Auto-reviewing', 'running', 'touch a.txt\nChecking whether this action can proceed'), id: 'autoReview:r2' });
+  page.paintTimeline();
+  assert.ok(late.r.el.classList.contains('cx-unshown'), 'nor one still deciding');
+  refill(late.r, { ...review('Command declined by auto-review: touch a.txt', 'failed', 'Why it was denied\nNot asked for'), id: 'autoReview:r2' });
+  assert.ok(!late.r.el.classList.contains('cx-unshown'), 'one that then denies its action is drawn at once');
 });

@@ -677,7 +677,7 @@ body.cx-tl .permission.cx-link:not(.settled) .perm-actions > button {
   font-weight: 400;
   color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
   background: var(--vscode-button-secondaryBackground, var(--at-fill));
-  border: 1px solid var(--vscode-button-border, var(--rule));
+  border: 1px solid var(--rule);
 }
 body.cx-tl .permission.cx-link:not(.settled) .perm-actions > button:hover {
   border-color: var(--vscode-focusBorder);

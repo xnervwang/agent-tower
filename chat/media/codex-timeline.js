@@ -1186,6 +1186,11 @@
        request is a line across the log with an ⓘ. */
     function paintOther(entry, item) {
       if (!entry || !entry.el) return;
+      /* chat.js wrote the row's classes anew: the marks the log's drawing gave it go back, and whether it is drawn is
+         judged again at once, as paintTimeline judges it, since a row that changes (a review that reaches its verdict)
+         is drawn again without the log being drawn again. */
+      marksBack(entry.el);
+      mark(entry.el, 'cx-unshown', unshown(item) || stopNote(item, stoppedNow) || item.quietTurn === true);
       if (entry.detailBox && !otherDetailShown(item)) entry.detailBox.hidden = true;
       paintAutoReview(entry, item);
       if (entry.head) tip(entry.head, entry.head.getAttribute('title') || entry.head.dataset.tip || '');
