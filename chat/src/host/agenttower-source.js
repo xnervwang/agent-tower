@@ -326,8 +326,8 @@ function createAgentTowerSource(deps) {
     /* The sidebar's conversation while the sidebar is on the screen, also beside a tab in front: the session list
        counts its replies seen. */
     onScreen(sessionId) {
-      if (typeof sessionId !== 'string' || !sessionId || !ownsId(sessionId) || typeof deps.sidebarFront !== 'function') return false;
-      return sidebarOne() === sessionId;
+      if (typeof sessionId !== 'string' || !sessionId || typeof deps.sidebarFront !== 'function') return false;
+      return sidebarOne() === sessionId && ownsId(sessionId);
     },
     onDidChangeScreen: screened.event,
 
