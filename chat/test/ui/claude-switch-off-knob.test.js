@@ -158,10 +158,11 @@ const KNOB = ['background', 'scale', 'left', 'top', 'width', 'height', 'transiti
 
 /* ---------- the knob ---------- */
 
-test('every rule that names the knob is one this test reads, and none of them is under a condition', () => {
+test('every rule that names the knob is one this test reads, and none of them is under a condition but the forced colours', () => {
   assert.ok(KNOB_RULES.length >= 4, 'the knob\'s own rule, the knob of a switch that is on, and the two for one that is off');
   for (const r of KNOB_RULES) {
-    assert.equal(r.media, '', `${r.sheet}: ${r.selector} outside any @media or other condition`);
+    /* The system's forced colours have rules of their own (claude-switch-parts.test.js); the rest are unconditional. */
+    assert.ok(r.media === '' || r.media === '@media (forced-colors: active)', `${r.sheet}: ${r.selector} outside any other @media or condition`);
     assert.doesNotThrow(() => selector(r.selector), `${r.sheet}: ${r.selector}`);
   }
 });
@@ -198,7 +199,7 @@ test('a switch that is on keeps its knob whole at the right, in every theme; it 
     const page = pageWith('Claude Code', kind);
     for (const knob of [page.model(true, true), page.model(true, false), page.slash(true)]) {
       const s = styleOf(knob, KNOB);
-      assert.deepEqual([s.background, s.scale, s.left, s.width], ['var(--vscode-foreground)', undefined, '16px', '14px'], kind);
+      assert.deepEqual([s.background, s.scale, s.left, s.width], ['var(--vscode-button-foreground)', undefined, '16px', '14px'], kind);
       assert.equal(s.transition, 'left 0.15s', 'only its place moves over time, as the panel has it');
     }
   }

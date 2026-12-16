@@ -695,8 +695,8 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-s
    rows in the menu's ink: each row 5px in from the menu's sides, 7px round its words, corners of 4px; the lit one on
    the faint fill, its name in the strong ink and its line a step over the quiet one; "Model", the lines under the
    names and the level in use after Effort in the menu's quiet ink. The list fades out over its last 16px (1.75em on a
-   wide page) while there is more under it, and over its first 16px once it is scrolled. The Ultracode switch is off in
-   the page's well inside the control's edge; Effort's slider is drawn by effort-slider.css. */
+   wide page) while there is more under it, and over its first 16px once it is scrolled. Its switches are drawn as the
+   command menu's are (below); Effort's slider is drawn by effort-slider.css. */
 /* The menu is 29em wide over a message box 35em wide or more inside its edges, and as wide as the box under that: the
    panel's own formula, with the box's width inside its 1px edges for the panel's 100% (here 100% is the box's whole
    width). */
@@ -782,17 +782,46 @@ body:not([data-agent="Codex"]) #modelMenu > .model-list {
 @keyframes cc-fade-bottom {
   0%, to { --fade-bottom: var(--fade, 16px); --fade-clear: transparent; }
 }
-body:not([data-agent="Codex"]) #modelMenu .model-switch .switch-track:not(.on) {
+/* A switch, here and in the command menu, as the panel's new look draws all its switches. Its track has the edge of a
+   control's fill drawn inside it, which only a high contrast theme gives a colour. Off, the track is the page's well
+   inside the control's edge (no fill and the contrast border in a high contrast theme) and the knob is in the page's
+   quiet ink, drawn at four fifths of its size round its middle outside a high contrast theme. On, the knob is in the
+   button's text colour inside a ring of the page's colour, as the effort slider's (effort-slider.css). */
+body:not([data-agent="Codex"]) .switch-track {
+  box-shadow: inset 0 0 0 1px var(--cc-fill-border);
+}
+body:not([data-agent="Codex"]) .switch-track:not(.on) {
   background: var(--cc-well);
   box-shadow: inset 0 0 0 1px var(--cc-control-border);
 }
-/* A switch that is off, here and in the command menu, has its knob in the page's quiet ink, drawn at four fifths of its
-   size round its middle outside a high contrast theme: the panel's new look for all its switches. */
 body:not([data-agent="Codex"]) .switch-track:not(.on) > .switch-thumb {
   background: var(--cc-quiet);
 }
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) .switch-track:not(.on) > .switch-thumb {
   scale: 0.8;
+}
+body:not([data-agent="Codex"]) .switch-track.on > .switch-thumb {
+  background: var(--vscode-button-foreground);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--at-bg) 60%, transparent);
+}
+/* With the system's forced colours, which would draw the track and the knob in the page's own colour, the panel's
+   system colours: the track framed in the text colour and the knob in the text colour; on, the track filled in the
+   selection colour and the knob in the selection's text colour inside a ring of the selection colour. */
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .switch-track {
+    outline: 1px solid CanvasText !important;
+    outline-offset: -1px !important;
+  }
+  body:not([data-agent="Codex"]) .switch-track > .switch-thumb {
+    background: CanvasText !important;
+  }
+  body:not([data-agent="Codex"]) .switch-track.on {
+    background: Highlight !important;
+  }
+  body:not([data-agent="Codex"]) .switch-track.on > .switch-thumb {
+    outline: 1px solid Highlight;
+    background: HighlightText !important;
+  }
 }
 
 /* ---------- dialogs ---------- */

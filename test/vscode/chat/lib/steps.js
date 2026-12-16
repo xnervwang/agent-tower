@@ -220,6 +220,7 @@ const NEEDS = {
   'claude-place-menu-press': [],
   'page-quiet-ink': [],
   'claude-card-fill': [],
+  'claude-switch-parts': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
