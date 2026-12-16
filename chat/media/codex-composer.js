@@ -1052,12 +1052,7 @@
         trustWaitLine.setAttribute('aria-live', 'polite');
       }
       trustWaitLine.textContent = `Waiting for your answer to \u201c${words}\u201d`;
-      /* Over the panel joined to the top of the box, the goal's row and Work locally (goal-bar.js, codex-chrome.js), not
-         between that panel and the box. */
-      let at = overBox();
-      const joined = (n) => !!n && !!n.classList && (n.classList.contains('cx-where') || n.classList.contains('goal-bar'));
-      while (at && joined(at.previousElementSibling)) at = at.previousElementSibling;
-      deps.dock.insertBefore(trustWaitLine, at);
+      deps.dock.insertBefore(trustWaitLine, overBox());
     }
 
     /* ---- the banner of Codex's Windows sandbox setup ---- */
@@ -1279,8 +1274,15 @@
       || !!(STOP_BANNERS[item.otherKind] && STOP_BANNERS[item.otherKind].owned));
     /* A card that appears now, rather than one drawn again from the log, takes the focus. */
     const fresh = (item) => typeof deps.now === 'function' && Number(item && item.at) > 0 && Math.abs(deps.now() - Number(item.at)) < FRESH_MS;
-    /* What a banner over the message box goes before: the suggestion's card while it takes the message box's place. */
-    const overBox = () => (nudgeShown ? nudgeShown.card : deps.form);
+    /* What a banner over the message box goes before: the suggestion's card while it takes the message box's place, and
+       over the panel joined to the top of either, the goal's row and Work locally (goal-bar.js, codex-chrome.js), not
+       between that panel and the box. */
+    const joinedToBox = (n) => !!n && !!n.classList && (n.classList.contains('cx-where') || n.classList.contains('goal-bar'));
+    const overBox = () => {
+      let at = nudgeShown ? nudgeShown.card : deps.form;
+      while (at && joinedToBox(at.previousElementSibling)) at = at.previousElementSibling;
+      return at;
+    };
     /* The message box is hidden while a stop's banner closes it or the suggestion's card is in its place. */
     const paintForm = () => { deps.form.hidden = !!(stopBox && stopBox.closes) || !!nudgeShown; };
     function createOther(entry, item) {

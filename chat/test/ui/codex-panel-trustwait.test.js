@@ -285,6 +285,11 @@ test('the page says it over its message box, in the words of its other waiting l
   assert.deepEqual(order(), ['cx-upgrade-wrap', 'line', 'cx-where', 'form'], 'with Work locally alone, over it');
   part.onMessage({ type: 'codexTrustWait', question: '' });
 
+  /* The banners over the message box go over that panel too, as the retiring model's does. */
+  banner.remove();
+  part.onMessage({ type: 'codexUpgrade', upgrade: { model: 'gpt-a', modelName: 'GPT-A', replacement: { model: 'gpt-b', displayName: 'GPT-B' } } });
+  assert.deepEqual(dock.children.map((c) => c.className), ['cx-upgrade-wrap', 'cx-where', 'form'], 'a banner goes over Work locally, which stays joined to the box');
+
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-composer.css'), 'utf8');
   const rule = (sel) => { const m = new RegExp(`(^|\\n)${sel.replace(/[.:()]/g, '\\$&')} \\{([^}]*)\\}`).exec(css); return m ? m[2] : ''; };
   assert.match(rule('.cx-trust-wait::before'), /content: '\\ea71';/, 'the dot of the page\'s line that waits for you');
