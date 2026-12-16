@@ -315,3 +315,76 @@ test('the page takes the banner down and puts the message box back in use when i
   assert.match(rel, /form\.removeAttribute\('aria-disabled'\);/);
   assert.match(rel, /placeholder\(\);/);
 });
+
+/* ---------- a message sent meanwhile: src/opencode/index.js send() ---------- */
+
+const { EventEmitter } = require('events');
+const { PassThrough } = require('stream');
+const { createOpenCode } = require('../../src/opencode');
+const sendBlocked = require('../../src/host/send-blocked');
+
+/* A stand-in for `opencode acp` that answers a prompt once the test says so. */
+function fakeAcp() {
+  const child = new EventEmitter();
+  child.stdin = new PassThrough();
+  child.stdout = new PassThrough();
+  child.stderr = new PassThrough();
+  child.pid = fakePid(40);
+  child.exitCode = null;
+  child.signalCode = null;
+  const got = [];
+  const prompts = new Map();
+  const send = (m) => { if (child.exitCode === null) child.stdout.write(`${JSON.stringify(m)}\n`); };
+  const reply = (id, result) => send({ jsonrpc: '2.0', id, result });
+  const alive = setInterval(() => {}, 1 << 30);
+  const exit = (code, signal) => {
+    if (child.exitCode !== null) return;
+    clearInterval(alive);
+    child.exitCode = code === null ? 1 : code;
+    setImmediate(() => { child.stdout.end(); child.emit('exit', code, signal || null); });
+  };
+  child.kill = (signal) => { exit(null, signal || 'SIGTERM'); return true; };
+  let buf = '';
+  child.stdin.setEncoding('utf8');
+  child.stdin.on('data', (d) => {
+    buf += d;
+    for (let i = buf.indexOf('\n'); i >= 0; i = buf.indexOf('\n')) {
+      const msg = JSON.parse(buf.slice(0, i));
+      buf = buf.slice(i + 1);
+      got.push(msg);
+      const p = msg.params || {};
+      if (msg.method === 'initialize') reply(msg.id, { protocolVersion: 1, agentCapabilities: { loadSession: true, sessionCapabilities: {} } });
+      else if (msg.method === 'session/new') reply(msg.id, { sessionId: SESSION, configOptions: [] });
+      else if (msg.method === 'session/prompt') prompts.set(p.sessionId, msg.id);
+      else if (msg.id !== undefined) reply(msg.id, {});
+    }
+  });
+  child.stdin.on('finish', () => exit(0));
+  return { child, prompts: () => got.filter((m) => m.method === 'session/prompt').length, finish: (id) => reply(prompts.get(id), { stopReason: 'end_turn' }) };
+}
+
+test('a message that would start a turn while an opencode run writes the conversation is not sent: the page says why and gets it back', { timeout: 15000 }, async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-outside-send-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  let writer = '';
+  const asked = [];
+  const agent = fakeAcp();
+  const oc = createOpenCode({ root, findOpenCode: () => ({ path: '/fake/bin/opencode', version: { major: 2, minor: 4, patch: 1, text: '2.4.1' } }),
+    startAcp: () => ({ child: agent.child, stderrTail: () => '', args: ['acp'] }), execFile: (file, args, o, cb) => cb(new Error('not expected')),
+    idleStopMs: 0, stopWaitMs: 2000, log: () => {}, outsideWriter: (id) => { asked.push(id); return writer; } });
+  t.after(() => oc.dispose());
+  const s = await oc.createSession('/w/p');
+  writer = 'opencode run in ~/p';
+  const r = await s.send('Hello.');
+  assert.deepEqual([r.type, r.reason, r.error.outside], ['turnEnd', 'error', true]);
+  assert.equal(r.error.message, 'This conversation runs in opencode run in ~/p. Send the message again once it has ended there.');
+  assert.deepEqual(sendBlocked.refusedOf(r), { title: 'Unable to send message', message: r.error.message }, "the page's dialog, with the words back in the box");
+  assert.equal(agent.prompts(), 0, 'nothing went to OpenCode');
+  assert.deepEqual(asked, [SESSION]);
+  writer = '';
+  const next = s.send('Hello.');
+  for (let i = 0; i < 300 && !agent.prompts(); i++) await settle(10);
+  assert.equal(agent.prompts(), 1, 'once the run has ended, it goes');
+  agent.finish(SESSION);
+  assert.equal((await next).reason, 'endTurn');
+});
