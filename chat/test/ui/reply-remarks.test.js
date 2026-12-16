@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Tests for what the page judges by the reply of the model each row came from (contract.js replyId), as the Claude Code
- * panel's new look and Claude Code Plus judge by the answer: whether a short text is a remark on the calls after it,
- * and which row of each reply has the model after its time. Rows of no reply are judged by their turn, as before.
+ * panel's new look judges by the answer whether a short text is a remark on the calls after it; rows of no reply are
+ * judged by their turn. The view keeps each row's reply, and the words of two replies are two rows.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,50 +40,38 @@ const claude = [{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', tur
 const rows = (events) => vm.reduceAll([...claude, ...events], vm.initialState(), 9000).items
   .filter((it) => ['text', 'reasoning', 'tool', 'question'].includes(it.kind));
 
-test("the model goes after the time of each reply's first row of words or thinking, as Claude Code Plus writes it", () => {
+test('a row keeps the reply it came from, and every row of words or thinking has the model, as Claude Code Plus writes it on each row', () => {
   const got = rows([
     { type: 'reasoning', delta: 'Let me look.', at: 1100, replyId: 'msg_1' },
     { type: 'text', delta: 'Checking the folder now.', at: 1200, replyId: 'msg_1' },
     { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' }, at: 1300, replyId: 'msg_1' },
     { type: 'toolResult', id: 'c1', content: 'a', isError: false, at: 1400 },
+    { type: 'reasoning', delta: '', durationMs: 12000, at: 1450, replyId: 'msg_2' },
     { type: 'text', delta: 'Two files.', at: 1500, replyId: 'msg_2' },
   ]);
   assert.deepEqual(got.map((it) => [it.kind, it.replyId, it.rowModel]), [
     ['reasoning', 'msg_1', 'opus-5-5 medium'],
-    ['text', 'msg_1', ''],
+    ['text', 'msg_1', 'opus-5-5 medium'],
     ['tool', 'msg_1', undefined],
+    ['reasoning', 'msg_2', 'opus-5-5 medium'],
     ['text', 'msg_2', 'opus-5-5 medium'],
   ]);
 });
 
-test("a reply that follows a thinking row of another reply has the model, which the turn's rule left out", () => {
-  const got = rows([
-    { type: 'reasoning', delta: 'Search first.', at: 1100, replyId: 'msg_1' },
-    { type: 'toolCall', id: 'c1', name: 'ToolSearch', input: { query: 'x' }, at: 1200, replyId: 'msg_1' },
-    { type: 'toolResult', id: 'c1', content: 'found', isError: false, at: 1300 },
-    { type: 'text', delta: 'Found it.', at: 1400, replyId: 'msg_2' },
-  ]);
-  assert.deepEqual(got.map((it) => [it.kind, it.rowModel]), [['reasoning', 'opus-5-5 medium'], ['text', 'opus-5-5 medium']], 'the hidden call shows no row between them');
-});
-
-test("two replies' words are two rows, each with the model", () => {
+test("two replies' words are two rows", () => {
   const got = rows([
     { type: 'text', delta: 'First answer.', at: 1100, replyId: 'msg_1' },
     { type: 'text', delta: 'Second answer.', at: 1200, replyId: 'msg_2' },
     { type: 'text', delta: ' Still the second.', at: 1250, replyId: 'msg_2' },
   ]);
-  assert.deepEqual(got.map((it) => [it.text, it.rowModel]), [['First answer.', 'opus-5-5 medium'], ['Second answer. Still the second.', 'opus-5-5 medium']]);
+  assert.deepEqual(got.map((it) => [it.text, it.replyId]), [['First answer.', 'msg_1'], ['Second answer. Still the second.', 'msg_2']]);
   assert.equal(rows([{ type: 'text', delta: 'One', at: 1100, replyId: 'msg_1' }, { type: 'text', delta: ' row.', at: 1200 }]).length, 1, 'a delta of no reply goes on the row');
 });
 
-test("a thinking row without words of a reply after the first has none; a question has its call's reply", () => {
+test("a question has its call's reply", () => {
   const got = rows([
-    { type: 'text', delta: 'Thinking it over.', at: 1100, replyId: 'msg_1' },
-    { type: 'reasoning', delta: '', durationMs: 12000, at: 1200, replyId: 'msg_1' },
     { type: 'toolCall', id: 'q1', name: 'AskUserQuestion', input: { questions: [{ question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }] }, at: 1300, replyId: 'msg_1' },
     { type: 'question', requestId: 'r1', toolId: 'q1', message: 'Which?', schema: { type: 'object', properties: { a: { type: 'string', title: 'Which?' } } }, at: 1300 },
   ]);
-  const thought = got.find((it) => it.kind === 'reasoning');
-  assert.equal(thought.rowModel, '');
   assert.equal(got.find((it) => it.kind === 'question').replyId, 'msg_1');
 });

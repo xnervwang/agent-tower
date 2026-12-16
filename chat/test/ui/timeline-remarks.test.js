@@ -65,14 +65,14 @@ test("a remark has a grey dot at its time and its words where a call's are, on t
   assert.match(rule('body .msg.reply.tl::before,\nbody .msg.reply.tl::after'), /display: none;/, 'any other reply stays at the edge without one');
 });
 
-test("a row of text has the turn's model with its effort, unless it follows the turn's thinking row, which has it", () => {
+test("a row of text has the turn's model with its effort, the row right after the turn's thinking row too", () => {
   const start = [{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'medium' }];
   let st = vm.reduceAll([...start, { type: 'text', delta: 'Checking the samples folder now.', at: 1100 }], vm.initialState(), 1200);
   assert.equal(st.items.find((it) => it.kind === 'text').rowModel, 'opus-5-5 medium');
   st = vm.reduceAll([...start, { type: 'text', delta: 'Checking', at: 1100 }, { type: 'text', delta: ' now.', at: 1150 }], vm.initialState(), 1200);
   assert.equal(st.items.find((it) => it.kind === 'text').rowModel, 'opus-5-5 medium', 'taken once');
   st = vm.reduceAll([...start, { type: 'reasoning', delta: 'Let me see.', at: 1050 }, { type: 'text', delta: 'Done.', at: 1100 }], vm.initialState(), 1200);
-  assert.equal(st.items.find((it) => it.kind === 'text').rowModel, '', 'the same answer of the model as the thinking row');
+  assert.equal(st.items.find((it) => it.kind === 'text').rowModel, 'opus-5-5 medium', 'as Claude Code Plus writes it on each row of the panel');
   const oc = [{ type: 'ui.agent', engine: 'opencode' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'amazon-bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0', effort: 'high' }];
   const said = vm.reduceAll([...oc, { type: 'text', delta: 'Reading it.', at: 1100 }], vm.initialState(), 1200).items.find((it) => it.kind === 'text');
   const thought = vm.reduceAll([...oc, { type: 'reasoning', delta: 'Hm.', at: 1100 }], vm.initialState(), 1200).items.find((it) => it.kind === 'reasoning');

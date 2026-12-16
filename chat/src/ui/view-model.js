@@ -971,22 +971,6 @@ function addDelta(s, kind, delta, at, phase = '', replyId = '') {
 }
 /* The model's reply an event names (src/engines/contract.js replyId), '' for none. */
 const replyIdOf = (ev) => (typeof ev.replyId === 'string' && ev.replyId ? ev.replyId.slice(0, 200) : '');
-/* Whether `item` is the first row of its reply: no row before it in its turn came from the same reply. The page writes
-   the model there, as Claude Code Plus writes it after the first row of each answer of the model. Of a row whose event
-   named no reply, whether it is the turn's first row of its model's words: not right after the turn's thinking row. */
-function firstOfReply(s, item) {
-  const at = indexOf(item.id);
-  if (!item.replyId) {
-    const prev = s.items[at - 1];
-    return item.kind === 'reasoning' || !(prev && prev.kind === 'reasoning' && prev.turn === item.turn);
-  }
-  for (let i = at - 1; i >= 0; i--) {
-    const it = s.items[i];
-    if (!it || it.turn !== item.turn) break;
-    if (it.replyId === item.replyId) return false;
-  }
-  return true;
-}
 /* A Stop hook sent the agent on after its reply (a synthetic userMessage with `hook: true` and origin 'stop-hook'):
    what it says next is another reply, as Claude Code Plus draws it, and the hook's words are not drawn. */
 function hookWentOn(s, at) {
@@ -2078,10 +2062,11 @@ function reduce(s, ev, now) {
 
     case 'text': {
       s = { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev), replyIdOf(ev)), retry: null };
-      /* The model that wrote it, which the page writes after the row's time on the first row of each reply
-         (firstOfReply). */
+      /* The model that wrote it, which the page writes after the row's time as Claude Code Plus writes it after the
+         delay of each row of the Claude Code panel, a row of words right after the thinking row of the same answer
+         included. */
       const last = s.items[s.items.length - 1];
-      if (last && last.kind === 'text' && last.rowModel == null) s = replace(s, last.id, { rowModel: firstOfReply(s, last) ? rowModel(s) : '' });
+      if (last && last.kind === 'text' && last.rowModel == null) s = replace(s, last.id, { rowModel: rowModel(s) });
       return s;
     }
 
@@ -2101,17 +2086,15 @@ function reduce(s, ev, now) {
         if (ev.durationMs < THOUGHT_SHOWN_MS) return s;
         s = ensureTurn(s, at);
         const reply = replyIdOf(ev);
-        s = append({ ...s, retry: null }, { kind: 'reasoning', turn: s.turn.id, at, text: '', durationMs: ev.durationMs, ...(reply ? { replyId: reply } : {}) }).s;
-        const row = s.items[s.items.length - 1];
-        return replace(s, row.id, { rowModel: firstOfReply(s, row) ? rowModel(s) : '' });
+        return append({ ...s, retry: null }, { kind: 'reasoning', turn: s.turn.id, at, text: '', durationMs: ev.durationMs, rowModel: rowModel(s), ...(reply ? { replyId: reply } : {}) }).s;
       }
       s = { ...addDelta(s, 'reasoning', ev.delta, at, '', replyIdOf(ev)), retry: null };
       /* How long the model thought, where the engine says (Claude Code's thinking_duration_ms): the page writes
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
       if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
-      /* The model that thought, which the page writes after the row's time on the first row of each reply. */
-      if (last && last.kind === 'reasoning' && last.rowModel == null) s = replace(s, last.id, { rowModel: firstOfReply(s, last) ? rowModel(s) : '' });
+      /* The model that thought, which the page writes after the row's time as Claude Code Plus writes it there. */
+      if (last && last.kind === 'reasoning' && last.rowModel == null) s = replace(s, last.id, { rowModel: rowModel(s) });
       return s;
     }
 
