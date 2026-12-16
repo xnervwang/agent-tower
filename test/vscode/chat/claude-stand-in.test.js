@@ -116,6 +116,10 @@ test('a message that asks for one word or for [[quiet]] gets that reply alone, k
   const recs = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.deepStrictEqual(recs.map((r) => r.type), ['user', 'assistant', 'user', 'assistant'], 'each message and answer is a record of the transcript');
   assert.ok(recs.every((r) => r.sessionId === c.id && Date.parse(r.timestamp) > 0), 'each with the conversation and its time');
+  /* The row reads the time the stand-in wrote the word's record, which can be a millisecond after the engine heard the
+     word, so it is checked against that record and against the quiet one after it. */
   const [row] = await engine.listSessions({ folders: [cwd] });
-  assert.deepStrictEqual([row && row.id, row && row.lastReplyAt], [c.id, reply], "the engine's row from the transcript has the word's reply as the last one");
+  const wordAt = Date.parse(recs[1].timestamp), quietAt = Date.parse(recs[3].timestamp);
+  assert.deepStrictEqual([row && row.id, row && row.lastReplyAt, wordAt < quietAt], [c.id, wordAt, true],
+    "the engine's row from the transcript has the word's reply as the last one, not the quiet one after it");
 });
