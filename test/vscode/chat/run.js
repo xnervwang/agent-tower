@@ -3852,6 +3852,9 @@ async function main() {
        one not applied, and a reply's code block in the same colours, in a dark and a light theme, on the stand-in claude
        program (lib/claude-row-diff.js). */
     if (!real && step('claude-row-diff')) await require('./lib/claude-row-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Claude Code's prompt suggestion only in the idle message box, not in a request card's box for what to do instead
+       nor in a question card's Other box, on the stand-in claude program (lib/claude-suggestion-boxes.js). */
+    if (!real && step('claude-suggestion-boxes')) await require('./lib/claude-suggestion-boxes').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
