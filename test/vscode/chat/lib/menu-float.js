@@ -8,17 +8,24 @@
  * menus over its message box, for the steps of test/vscode/chat/run.js that open one: read with the menu shut and
  * again with it open, the bottom bar is as high and as far down the page as it was, and the log keeps the room it had
  * under its last row, so the bar's fade does not grow under the menu and the conversation beside it stays in view; the
- * menu's foot is its gap over the box's top, and the / list starts at the box's left end.
+ * menu's foot is its gap over the top of the box's panel (the box, and on a Codex page Work locally and the goal bar
+ * over it while they show), and the / list starts at the box's left end.
  */
 
-/* In the page: the menu with id `id` (its box while it is open), the message box, the bottom bar and the log's room
-   under its last row. */
+/* In the page: the menu with id `id` (its box while it is open), the message box with the top of its panel, the bottom
+   bar and the log's room under its last row. */
 function readFloat(id) {
   const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height }; };
   const m = document.getElementById(id);
   const open = !!m && !m.hidden && m.getClientRects().length > 0;
   const log = document.getElementById('log');
-  return { open, menu: open ? box(m) : null, position: m ? getComputedStyle(m).position : '', box: box(document.getElementById('composer')),
+  const form = document.getElementById('composer');
+  let top = form;
+  for (let n = form && form.previousElementSibling; n && (n.classList.contains('cx-where') || n.classList.contains('goal-bar')); n = n.previousElementSibling) {
+    if (n.getClientRects().length) top = n;
+  }
+  const panel = form ? { ...box(form), top: top.getBoundingClientRect().top, joined: top === form ? '' : top.className } : null;
+  return { open, menu: open ? box(m) : null, position: m ? getComputedStyle(m).position : '', box: panel,
     bar: box(document.getElementById('bottom')), room: log ? log.style.paddingBottom : '' };
 }
 
@@ -31,7 +38,7 @@ function checkFloat(check, shut, open, { name, gap, left = false }) {
   if (!check(read && open.position === 'absolute', `${name} opens out of the bottom bar's flow`, seen)) return false;
   check(near(open.bar.height, shut.bar.height) && near(open.bar.top, shut.bar.top) && open.room === shut.room,
     `with ${name} open the bottom bar is as high as before (${Math.round(shut.bar.height)}px) and the log keeps its room under its last row, so the conversation beside the menu stays in view`, seen);
-  check(near(open.box.top - open.menu.bottom, gap), `${name}'s foot is ${gap}px over the message box`, seen);
+  check(near(open.box.top - open.menu.bottom, gap), `${name}'s foot is ${gap}px over the message box${open.box.joined ? ' and the parts joined to its top' : ''}`, seen);
   if (left) check(near(open.menu.left, open.box.left), `${name} starts at the message box's left end`, seen);
   return true;
 }
