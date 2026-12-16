@@ -9,8 +9,8 @@
  * read from the page's rows of the requests (media/chat.js childWaits()), and an update draws its items in the order
  * they are shown, the call's row first and the request's below it: an answer and the subagent's next steps, which come
  * in one update, would draw the call's row while the request's row is still unanswered, and nothing drew it again. So
- * once a request of a subagent is drawn, asked or answered, the call's row is drawn again (refillChildCalls()). The
- * page's part runs here with the rows the view model gives in one update each. Ids are made up.
+ * once a request of a subagent is drawn, asked or answered, the call's row is drawn again (refillChildCalls(), at the
+ * end of fill()). The page's part runs here with the rows the view model gives in one update each. Ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,8 +29,9 @@ const EDIT_CALL = 'toolu_bg7k3n';
 const FROM = PAGE.indexOf('  /* Whether the subagent `childId` waits on a request of its own that is not answered yet. */');
 const TO = PAGE.indexOf('  /* Whether subagent `e` waits on a request of its own', FROM);
 
-/* The page's rows: `upsert` draws an item as the page's upsert() does, with `refill` false leaving out the drawing again
-   of the subagent's call, to show what the page did without it. A call's row keeps the line it says (`line`). */
+/* The page's rows: `upsert` draws an item as the page's upsert() and fill() do, with `refill` false leaving out the
+   drawing again of the subagent's call, to show what the page did without it. A call's row keeps the line it says
+   (`line`). */
 function page(agent = 'Claude Code', { refill = true } = {}) {
   assert.ok(FROM > 0 && TO > FROM, 'the page has childWaits() and refillChildCalls()');
   const nodes = new Map();
@@ -144,8 +145,8 @@ test("a question is the same; another subagent's request and another agent's pag
   assert.deepEqual(codex.drawn, ['i5'], 'not on a Codex page, whose call has no such line');
 });
 
-test('the page draws the call again from upsert(), after the row it drew, and the line itself is read as before', () => {
-  const upsert = PAGE.slice(PAGE.indexOf('  function upsert(item) {'), PAGE.indexOf('  /* ---------- a part that could not be drawn ---------- */'));
-  assert.match(upsert, /if \(brokenTurns\.has\(brokenKey\(item\)\)\) hideTurn\(brokenKey\(item\)\);\n\s*refillChildCalls\(item\);/);
+test('the page draws the call again at the end of fill(), once the row it drew is drawn, and the line itself is read as before', () => {
+  const fill = PAGE.slice(PAGE.indexOf('  function fill(entry, item) {'), PAGE.indexOf('  function upsert(item) {'));
+  assert.match(fill, /else if \(view\.pin\) schedulePin\(\);\n(?:\s*\/\*.*\*\/\n)?\s*refillChildCalls\(item\);\n {2}\}\n/);
   assert.match(PAGE, /const line = AGENT === 'Claude Code' && item\.state !== 'running' \? C\.backgroundAgentLine\(item\.child, childWaits\(item\.child\.childId\)\) : '';/);
 });

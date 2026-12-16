@@ -6715,6 +6715,8 @@
     /* A row that grows can still move where a turn ends under the pinned prompt. */
     if (side) scheduleSide();
     else if (view.pin) schedulePin();
+    /* A subagent's request asked or answered draws again the call that started the subagent (refillChildCalls()). */
+    refillChildCalls(item);
   }
 
   /* Shows Rewind and Fork from here on a user message only while the conversation is idle, and Edit message on the
@@ -7463,7 +7465,6 @@
       return;
     }
     if (brokenTurns.has(brokenKey(item))) hideTurn(brokenKey(item));
-    refillChildCalls(item);
     if (thinking.size) paintThinking(item.at);
   }
 
