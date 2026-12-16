@@ -74,7 +74,8 @@ const OPEN = `
 /* In the page: from now on, each frame's time and gap, each keydown's wait as the page saw it, the page's long
    animation frames, and when a reset came. */
 function probe() {
-  const p = { frames: [], keys: [], loaf: [], resets: [], origin: performance.timeOrigin };
+  const p = { frames: [], keys: [], loaf: [], long: [], resets: [], origin: performance.timeOrigin,
+    types: typeof PerformanceObserver === 'function' ? (PerformanceObserver.supportedEntryTypes || []).slice() : [] };
   window.__longHistory = p;
   let last = performance.now();
   const tick = (t) => { p.frames.push([t, t - last]); last = t; if (!p.stop) requestAnimationFrame(tick); };
@@ -84,6 +85,9 @@ function probe() {
     new PerformanceObserver((list) => { for (const x of list.getEntries()) p.loaf.push([x.startTime, x.duration, x.blockingDuration || 0]); })
       .observe({ type: 'long-animation-frame', buffered: false });
   } catch (_) { p.noLoaf = true; }
+  try {
+    new PerformanceObserver((list) => { for (const x of list.getEntries()) p.long.push([x.startTime, x.duration]); }).observe({ type: 'longtask', buffered: false });
+  } catch (_) { p.noLong = true; }
   window.addEventListener('message', (e) => { if (e.data && e.data.type === 'reset') p.resets.push([e.timeStamp, performance.now()]); });
   return true;
 }
@@ -183,7 +187,12 @@ async function run(t) {
         replayMs: opened.replayMs, items: opened.items, rows: opened.rows, viewBytes: opened.bytes,
         firstRowsMs: first ? first - goAt : null, allRowsMs: drawn ? steady - goAt : null,
         longestFrameMs: round(max(seen.frames.filter(([at]) => during(at)).map(([, gap]) => gap))),
-        longestAnimationFrameMs: round(max(seen.loaf.filter(([at]) => during(at)).map(([, d]) => d))),
+        longestAnimationFrameMs: seen.types.includes('long-animation-frame') ? round(max(seen.loaf.filter(([at]) => during(at)).map(([, d]) => d))) : null,
+        longestTaskMs: seen.types.includes('longtask') ? round(max(seen.long.filter(([at]) => during(at)).map(([, d]) => d))) : null,
+        /* When the view reached the page and when the page's own handling of it was over, from go(). */
+        resetArrivedMs: seen.resets.length ? Math.round(wall(seen.resets[0][0]) - goAt) : null,
+        resetHandledMs: seen.resets.length ? Math.round(wall(seen.resets[0][1]) - goAt) : null,
+        framesOver100: seen.frames.filter(([at, gap]) => during(at) && gap > 100).length,
         clickMs, clicked,
         longestKeyWaitMs: round(max(keysSeen.map((k) => k.wait))),
         longestKeyWaitFromDriverMs: round(max(keysSeen.map((k, i) => (sentAt[i] ? wall(k.at) - sentAt[i] : 0)))),
