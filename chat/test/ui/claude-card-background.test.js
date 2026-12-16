@@ -35,10 +35,12 @@ function stand() {
   const listeners = [];
   const window = { FocusView: FV, addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); } };
   const nodes = new Map();
-  const pg = new Function('nodes', 'api', 'window', `${PAGE.slice(FROM, TO)}\nreturn { paintCardBg, askCardBg };`)(nodes, { postMessage: (m) => posted.push(m) }, window);
+  const el = (tag, cls) => ({ tag, className: cls, textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } });
+  const pg = new Function('nodes', 'api', 'window', 'el', `${PAGE.slice(FROM, TO)}\nreturn { paintCardBg, askCardBg };`)(nodes, { postMessage: (m) => posted.push(m) }, window, el);
   const hear = (m) => { for (const fn of listeners) fn({ data: m }); };
   const card = (id, toolId, more = {}) => {
-    const entry = { item: { id, kind: 'tool', name: 'Bash', toolId, state: 'running', movable: true, ...more }, bgBtn: { hidden: true, disabled: false }, bgNote: { textContent: '' } };
+    const head = { next: null, after(k) { this.next = k; } };
+    const entry = { item: { id, kind: 'tool', name: 'Bash', toolId, state: 'running', movable: true, ...more }, head, bgBtn: { hidden: true, disabled: false } };
     nodes.set(id, entry);
     pg.paintCardBg(entry);
     return entry;
@@ -48,7 +50,7 @@ function stand() {
   return { posted, listeners, nodes, hear, card, update, click: (entry) => pg.askCardBg(entry) };
 }
 /* What a card shows: the words under its head, whether its button is hidden, whether it is disabled. */
-const look = (e) => [e.bgNote.textContent, e.bgBtn.hidden, e.bgBtn.disabled];
+const look = (e) => [e.bgNote ? e.bgNote.textContent : '', e.bgBtn.hidden, e.bgBtn.disabled];
 const answer = (toolId, outcome) => ({ type: 'runInBackground', toolId, outcome });
 
 test("the card's words are Focus view's, the three the Claude Code panel says", () => {
@@ -63,6 +65,8 @@ test('a click asks for its call from the card and waits; the answer for its call
   const s = stand();
   const a = s.card('row-a', 'toolu_card_a1');
   assert.deepEqual(look(a), ['', false, false], 'a call that can move offers the button and says nothing');
+  assert.equal(a.head.next, a.bgNote, 'its line for the words comes right after the head');
+  assert.deepEqual([a.bgNote.tag, a.bgNote.className, a.bgNote.attrs.role], ['div', 'tool-bg-note focus-bg-note', 'status'], "in Focus view's grey, read out when words come");
   s.click(a);
   assert.deepEqual(s.posted, [{ type: 'runInBackground', toolId: 'toolu_card_a1', from: 'card' }]);
   assert.deepEqual(look(a), ['', false, true], 'the button waits for the answer');
@@ -101,6 +105,15 @@ test("after 'failed' the button stays to try again; a call that moved loses it a
   assert.deepEqual(look(b), ['', true, false], 'moved: no words and no button');
   s.update(b, { state: 'done' });
   assert.deepEqual(look(b), ['', true, false]);
+});
+
+test('a row whose call never can move gets no line for the words, as on a Codex or OpenCode page', () => {
+  const s = stand();
+  const a = s.card('row-a', 'call_card_x1', { movable: undefined });
+  s.update(a, { state: 'done' });
+  assert.deepEqual([a.bgNote, a.head.next, a.bgBtn.hidden], [undefined, null, true]);
+  s.hear(answer('call_card_x1', 'disabled'));
+  assert.deepEqual([a.bgNote, a.bgBtn.hidden], [undefined, true]);
 });
 
 test('a row that holds another call afterwards starts afresh', () => {
@@ -147,10 +160,8 @@ test("a 'disabled' answer to Focus view's button takes the button off the cards 
   assert.deepEqual(s.posted, []);
 });
 
-test('the page wires the card to it: the button asks, the words sit under the head, each drawing paints both', () => {
+test('the page wires the card to it: the button asks, and each drawing of the row paints the button and the words', () => {
   assert.match(PAGE, /entry\.bgBtn\.addEventListener\('click', \(e\) => \{\n\s*e\.stopPropagation\(\);\n\s*askCardBg\(entry\);\n\s*\}\);/);
-  assert.match(PAGE, /entry\.bgNote = el\('div', 'tool-bg-note focus-bg-note'\);\n\s*entry\.bgNote\.setAttribute\('role', 'status'\);/);
-  assert.match(PAGE, /entry\.el\.append\(meta, entry\.head, entry\.madeBox, entry\.bodyBox\);\n\s*entry\.head\.after\(entry\.bgNote\);/);
   assert.match(PAGE, /if \(entry\.bgBtn\) paintCardBg\(entry, item\);/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'runInBackground', toolId: it\.toolId, from: 'card' \}\);/);
   assert.doesNotMatch(PAGE, /type: 'runInBackground', toolId: entry\.item\.toolId \}/, 'no request goes without saying where it came from');

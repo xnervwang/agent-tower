@@ -4830,9 +4830,6 @@
           e.stopPropagation();
           askCardBg(entry);
         });
-        /* Why the call did not move, on a line of its own under the row's head, in the grey of Focus view's words. */
-        entry.bgNote = el('div', 'tool-bg-note focus-bg-note');
-        entry.bgNote.setAttribute('role', 'status');
         /* Open diff on an edit's or a write's row, as Claude Code's panel has it: that change in VS Code's diff. */
         entry.diffAct = el('button', 'tool-act tool-open-diff');
         entry.diffAct.type = 'button';
@@ -4897,7 +4894,6 @@
         entry.madeBox = el('div', 'md tool-image');
         entry.madeBox.hidden = true;
         entry.el.append(meta, entry.head, entry.madeBox, entry.bodyBox);
-        entry.head.after(entry.bgNote);
         break;
       }
       case 'permission': {
@@ -5050,7 +5046,8 @@
      the button; one that did not says why under the row's head, and keeps the button only after 'failed'. Once the
      engine answers 'disabled' for a call still on the page, a card with no answer of its own shows no button, as the
      panel shows none for the rest of the session. `entry.bgAsk` is the call last asked about, { toolId, outcome },
-     `outcome` '' until the host answers. */
+     `outcome` '' until the host answers; `entry.bgNote`, the line with the words, is made once the call can move, so
+     that a row whose call never can (every row on a Codex or OpenCode page) stays as it was. */
   let bgRefusedBy = null;
   const bgRefused = () => !!bgRefusedBy && !!bgRefusedBy.item && nodes.get(bgRefusedBy.item.id) === bgRefusedBy;
   function paintCardBg(entry, it = entry.item || {}) {
@@ -5059,9 +5056,16 @@
     const said = entry.bgAsk ? entry.bgAsk.outcome : '';
     const words = (window.FocusView && window.FocusView.NOT_MOVED) || {};
     const why = said && said !== 'moved' ? (words[said] ? said : 'failed') : '';
+    if (can && !entry.bgNote) {
+      /* Under the row's head, in the grey of Focus view's words, and there before any words are, so that they are read
+         out when they come. */
+      entry.bgNote = el('div', 'tool-bg-note focus-bg-note');
+      entry.bgNote.setAttribute('role', 'status');
+      entry.head.after(entry.bgNote);
+    }
     /* Written only when it changes: the row is drawn again with each piece of a command's output. */
     const note = (why && words[why]) || '';
-    if (entry.bgNote.textContent !== note) entry.bgNote.textContent = note;
+    if (entry.bgNote && entry.bgNote.textContent !== note) entry.bgNote.textContent = note;
     entry.bgBtn.hidden = !can || said === 'moved' || (!!why && why !== 'failed') || (!said && bgRefused());
     entry.bgBtn.disabled = !!entry.bgAsk && !said;
   }
