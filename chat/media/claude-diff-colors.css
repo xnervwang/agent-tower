@@ -15,6 +15,14 @@ body:not([data-agent="Codex"]) .tool-diff:not(.not-applied) .d-del .diff-sign,
 body:not([data-agent="Codex"]) .tool-state > .n-del {
   color: var(--cc-removed-text);
 }
+/* Focus view's line for a turn's folded calls (media/focus-view.js) writes the lines they added and removed in the
+   same green and red, as the panel's folded row does. */
+body:not([data-agent="Codex"]) .focus-line .focus-added {
+  color: var(--cc-added-text);
+}
+body:not([data-agent="Codex"]) .focus-line .focus-removed {
+  color: var(--cc-removed-text);
+}
 /* A change that is not applied marks its lines in the quiet ink. */
 body:not([data-agent="Codex"]) .tool-diff.not-applied .diff-sign {
   color: var(--cc-quiet);
