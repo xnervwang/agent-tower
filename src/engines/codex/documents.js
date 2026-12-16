@@ -12,9 +12,10 @@
  * is given with no path, dropped or pasted into its box, it does not take. A document comes from the page with no path,
  * so a text one goes as Codex's panel sends an attached file: written to a folder of the conversation's own,
  * <CODEX_HOME>/scratch/<its working folder, every character but a letter or digit made "-">/<its id>/documents/<a new
- * id>/<its name>, and named by that path in the message, after the files the message names. A long paste is kept the
- * same way, under attachments/ (chat/src/host/codex-files.js); documents/ keeps the two apart. A PDF is not taken:
- * Codex has no way to read one, so attachments() gives no `pdf` and the page takes none.
+ * id>/<its name, each of < > : " | ? * made "_">, and named by its own name and that path in the message, after the
+ * files the message names. A long paste is kept the same way, under attachments/ (chat/src/host/codex-files.js);
+ * documents/ keeps the two apart. A PDF is not taken: Codex has no way to read one, so attachments() gives no `pdf`
+ * and the page takes none.
  *
  * The file holds the document's words as UTF-8, decoded as Claude Code's panel decodes a text file it attaches:
  * UTF-16 big- or little-endian by its byte-order mark, otherwise UTF-8, or windows-1252 when the bytes read as a
@@ -25,7 +26,8 @@
  * that shape, is what makes it a document rather than a file the user named: nothing else writes there.
  *
  *   write(docs, folder)        writes each text document of `docs` (DocumentAttachment) under `folder` (folderOf);
- *                              resolves [{ path, name, size }] in their order, `size` the bytes written
+ *                              resolves [{ path, name, shown, size }] in their order, `name` the file's name
+ *                              (fileNameOf), `shown` the document's own (shownNameOf), `size` the bytes written
  *   folderOf(codexHome, cwd, id)  the conversation's documents/ folder, '' for an id that is not a Codex conversation's
  *   documentOf(path)           { name, size? } of a file write() made, by its path (`size` while it is there), or null
  *   foldersOf(codexHome, id)   the folders write() made for conversation `id`, under any working folder
@@ -75,11 +77,17 @@ function decode(bytes) {
   return new TextDecoder('utf-8').decode(b);
 }
 
-/* A document's name as a file name: its last part, without control characters, cut to NAME_BYTES with its extension
-   kept; UNNAMED for none. */
+/* A document's name as its card shows it: its last part, without control characters; UNNAMED for none. */
+function shownNameOf(name) {
+  const n = String(name == null ? '' : name).split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  return !n || n === '.' || n === '..' ? UNNAMED : n;
+}
+
+/* A document's name as a file name: shownNameOf, each of < > : " | ? * made "_" on every platform (a card's name, such
+   as a problem's or a failed test's, often holds a colon or quotes, which a Windows file name cannot, and a colon there
+   names a stream), cut to NAME_BYTES with its extension kept. */
 function fileNameOf(name) {
-  let n = String(name == null ? '' : name).split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f]/g, '').trim();
-  if (!n || n === '.' || n === '..') return UNNAMED;
+  const n = shownNameOf(name).replace(/[<>:"|?*]/g, '_');
   if (Buffer.byteLength(n) <= NAME_BYTES) return n;
   const ext = path.extname(n).slice(0, 16);
   let base = n.slice(0, n.length - path.extname(n).length);
@@ -104,7 +112,7 @@ async function write(docs, folder) {
     const file = path.join(dir, name);
     const words = Buffer.from(decode(Buffer.from(d.data, 'base64')), 'utf8');
     await fs.promises.writeFile(file, words);
-    out.push({ path: file, name, size: words.length });
+    out.push({ path: file, name, shown: shownNameOf(d.name), size: words.length });
   }
   return out;
 }
@@ -152,4 +160,4 @@ async function drop(codexHome, id) {
   return removed;
 }
 
-module.exports = { write, folderOf, documentOf, foldersOf, drop, decode, fileNameOf, UNNAMED, DIR };
+module.exports = { write, folderOf, documentOf, foldersOf, drop, decode, fileNameOf, shownNameOf, UNNAMED, DIR };
