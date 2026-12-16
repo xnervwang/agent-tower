@@ -159,6 +159,20 @@ test('JavaScript\'s built-in names are told as any other name, its own types of 
   assert.equal(kindIn(kindsOf('this.a = super.b;', 'ts'), 0, 'this'), 'self');
 });
 
+test("Rust's own types of value are primitives whatever highlight.js takes them for, and a C number's minus an operator", { skip: NO_HL }, () => {
+  const rs = kindsOf('fn f(v: i32) -> Option<i32> {\n    if v > 0 { Some(v) } else { None }\n}', 'rust');
+  assert.equal(kindIn(rs, 1, 'Some'), 'primitive', 'Some, which highlight.js calls a function');
+  assert.equal(kindIn(rs, 1, 'None'), 'primitive', 'None, which highlight.js calls a literal');
+  assert.equal(kindIn(rs, 0, 'i32'), 'primitive', 'i32, which highlight.js calls a type');
+  assert.equal(kindIn(rs, 0, 'Option'), 'type');
+  const cpp = kindsOf('int f(int a) { return a ? -1 : a - 2; }', 'cpp');
+  assert.ok(cpp[0].some(([t, k]) => t === '?' && k === 'operator'));
+  const minus = CK.refine([{ text: 'return ', kind: 'control', scope: 'keyword' }, { text: '-1', kind: 'number', scope: 'number' }, { text: ';', kind: '', scope: '' }], 'C++');
+  assert.deepEqual(minus, [{ text: 'return ', kind: 'control' }, { text: '-', kind: 'operator' }, { text: '1', kind: 'number' }, { text: ';', kind: '' }]);
+  const py = CK.refine([{ text: 'x = ', kind: '', scope: '' }, { text: '-1', kind: 'number', scope: 'number' }], 'Python');
+  assert.equal(py[py.length - 1].text, '-1', "Python's number keeps its minus");
+});
+
 test('other languages keep the pieces highlight.js gives them', { skip: NO_HL }, () => {
   for (const [code, lang] of [['{"a": 1, "b": [true]}', 'json'], ['x=1\necho "$x" | wc -l', 'bash'], ['a = 1\n[b]\nc = "d"', 'toml'], ['a { color: red; }', 'css'],
     ['SELECT a FROM t WHERE b = 1', 'sql'], ['key: value\nlist:\n  - one', 'yaml']]) {

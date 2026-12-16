@@ -18,7 +18,9 @@
  *   script's colon, is one only with a space on each side.
  * - In Python a minus right before a number is part of the number, a decorator is a function, and an expression set
  *   into a string is a variable from its opening brace to its closing one, but for a conversion or a format after an
- *   exclamation mark, a colon or an equals sign, which is a string.
+ *   exclamation mark, a colon or an equals sign, which is a string. In the other languages a number's minus is an
+ *   operator.
+ * - The names of a language's own types of value (PRIMITIVES) are primitives, whatever highlight.js takes them for.
  *
  * refine(line, name) takes the pieces of a line ({ text, kind, scope, sub }: highlight.js's scope of the text, '' for
  * none, and its node of the expression set into a string the text is in, if any) in highlight.js's language `name` and
@@ -152,6 +154,12 @@
       if (!kind) { out.push(...cut(p.text, start, whole, id, '', list[i + 1])); continue; }
       if (scope === 'subst') { out.push(...cut(p.text, start, whole, id, kind, list[i + 1])); continue; }
       if (id === 'python' && scope === 'meta') { out.push({ text: p.text, kind: 'function' }); continue; }
+      const member = whole[start - 1] === '.' && whole[start - 2] !== '.';
+      if (PRIMITIVES[id] && !member && kind !== 'string' && kind !== 'comment' && PRIMITIVES[id].test(p.text)) { out.push({ text: p.text, kind: 'primitive' }); continue; }
+      if (kind === 'number' && id !== 'python' && /^-[\d.]/.test(p.text)) {
+        out.push({ text: '-', kind: marksKind('-', whole, start, start + 1, id) }, { text: p.text.slice(1), kind });
+        continue;
+      }
       const builtIn = (scope === 'built_in' && kind !== 'primitive') || (scope === 'variable.language' && !SELF.test(p.text)) || /^title\.class\b/.test(scope);
       if (builtIn && PLAIN_BUILT_INS.has(id) && ONE_NAME.test(p.text)) { out.push({ text: p.text, kind: nameKind(p.text, whole, start, at, id) }); continue; }
       out.push({ text: p.text, kind });
