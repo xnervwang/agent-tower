@@ -5,8 +5,9 @@
 /* The marks of a change's lines and the counts of a call's row on a Claude Code or OpenCode page, in the green and red
    the Claude Code panel's new look writes them in (--cc-added-text and --cc-removed-text, claude-look.css): the + and
    the minus sign at the start of a line added or removed, in a call's row and on a request card, and the +N and the
-   minus N at the end of an edit's or a write's row, those counts at the size the panel writes them. The lines' own
-   fills are the page's --at-diff-add-bg and --at-diff-del-bg (chat.css). A Codex page keeps its own. */
+   minus N at the end of an edit's or a write's row, those counts at the size the panel writes them; and on a request
+   card the numbers of the lines added and removed, in the text colour. The lines' own fills are the page's
+   --at-diff-add-bg and --at-diff-del-bg (chat.css). A Codex page keeps its own. */
 body:not([data-agent="Codex"]) .tool-diff:not(.not-applied) .d-add .diff-sign,
 body:not([data-agent="Codex"]) .tool-state > .n-add {
   color: var(--cc-added-text);
@@ -44,6 +45,12 @@ body.vscode-light:not([data-agent="Codex"]) .permission .perm-diff:not(.not-appl
 }
 body:not([data-agent="Codex"]) .permission .perm-diff.not-applied :is(.d-add, .d-del) .diff-sign {
   color: var(--cc-primary);
+}
+/* On a request card the number of a line added or removed is in the text colour, applied or not, as the panel's card
+   draws it; an unchanged line keeps the page's colour for a number (chat.css .diff-n). */
+body:not([data-agent="Codex"]) .permission .perm-diff :is(.d-add, .d-del) .diff-n {
+  color: var(--cc-primary);
+  opacity: 1;
 }
 /* A high contrast theme draws the marks semibold. */
 body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff .diff-sign {
