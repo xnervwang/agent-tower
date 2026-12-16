@@ -958,8 +958,8 @@ function start(context, log, gate, channel, core) {
       undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo }) : null;
     /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior (src/host/codex-cmds.js). */
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m) });
-    /* Its log's conversation detail mode, and Retry under a turn a busy server failed (src/host/codex-timeline.js). */
-    if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv });
+    /* Its log's conversation detail mode, Retry under a turn a busy server failed, and its plans in the page's plan tab (src/host/codex-timeline.js). */
+    if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv, planTab: () => chat.planTab() });
     /* The answers to the model's questions in a reply, sent at once (src/host/codex-ask.js). */
     if (cxComposer) require('./src/host/codex-ask').answerPage(cxComposer, { conversation: conv, post: (m) => chat.post(m), log });
     /* A Claude Code page's session changes, prompt cache, /status, /sandbox, /skills and /plugin dialogs and auto mode

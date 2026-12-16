@@ -6,7 +6,7 @@
 /*
  * The plan of an open plan request in a tab of its own, as the Claude Code panel opens one ("Ready for review"):
  * beside the conversation, without the focus, titled with the plan's first line when that is a heading of one #, else
- * "Claude’s Plan", cut to 30 characters. Its text takes comments as the plan card's does (media/plan-notes.js); the
+ * "Claude’s Plan" (or the name a Codex page gives, view()), cut to 30 characters. Its text takes comments as the plan card's does (media/plan-notes.js); the
  * comments are the conversation's, which ChatPanel (src/ui/chat-panel.js) keeps and gives to the chat page and to this
  * tab after each change. Answered with an allow, the tab closes; answered otherwise, it stays with its comments off and
  * its banner gone, the room it took kept; the conversation's next plan request takes the tab over. The plan's row on
@@ -29,16 +29,16 @@ const TITLE_MAX = 30;
 const FROM_PAGE = Object.freeze(['planNote', 'openFile', 'openLink']);
 
 /* The plan's title as the Claude Code panel names the tab: the plan's first line that has words, when it is a heading
-   of one # of at most 200 characters, else DEFAULT_TITLE. */
-function titleOf(plan) {
+   of one # of at most 200 characters, else `untitled`, DEFAULT_TITLE unless another agent's page names it. */
+function titleOf(plan, untitled = DEFAULT_TITLE) {
   for (const raw of String(plan || '').split('\n')) {
     const line = raw.trim();
     if (!line) continue;
     const m = /^#(?!#)\s+(.+?)(?:\s+#+)?\s*$/.exec(line);
     const t = m ? m[1].trim() : '';
-    return !t || /^#+$/.test(t) || t.length > 200 ? DEFAULT_TITLE : t;
+    return !t || /^#+$/.test(t) || t.length > 200 ? untitled : t;
   }
-  return DEFAULT_TITLE;
+  return untitled;
 }
 
 /* `text` cut to `max` characters, at a word when that keeps more than half of them, with an ellipsis. */
@@ -75,15 +75,16 @@ class PlanPreview {
   }
 
   /* Shows a plan whose request is no longer open, as the plan's row opens it: its words only, no banner and no
-     comments, with the focus. */
-  view(plan) {
-    this.open('', { type: 'plan', text: String(plan || ''), enabled: false, inPlace: false, notes: [] }, true);
+     comments, with the focus unless `focus` is false. `untitled` names the tab of a plan with no title of one #, as a
+     page whose plans are another agent's names it (titleOf). */
+  view(plan, { focus = true, untitled = '' } = {}) {
+    this.open('', { type: 'plan', text: String(plan || ''), enabled: false, inPlace: false, notes: [] }, focus !== false, untitled);
   }
 
-  open(requestId, state, focus) {
+  open(requestId, state, focus, untitled = '') {
     this.requestId = requestId;
     this.state = state;
-    const title = cut(titleOf(state.text));
+    const title = cut(titleOf(state.text, untitled || DEFAULT_TITLE));
     if (this.panel) {
       this.panel.title = title;
       if (focus) this.panel.reveal(this.panel.viewColumn, false);
