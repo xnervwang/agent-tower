@@ -77,6 +77,10 @@ const NEEDS = {
   't7-bg-ring': [],
   't7-bg-map': [],
   't7-bg-focus': [],
+  't1-menu-picks': [],
+  't1-menu-account': [],
+  't1-menu-session': [],
+  't1-menu-mcp': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

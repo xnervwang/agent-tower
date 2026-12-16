@@ -1,0 +1,214 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What a Claude Code conversation's command menu does to the session, for test/vscode/chat/run.js, on the stand-in
+ * claude program (helper/claude-stand-in.js) of a channel of agentTower.chat.claude.channels:
+ *
+ *   - /help in a conversation whose program has not started (the folder not trusted for Claude Code, its question
+ *     answered with Cancel) opens the Slash commands dialog, its filter box and the commands, and starts no program;
+ *   - with nothing running in the background, /workflows and /tasks open the Agent map with this conversation's card
+ *     alone, and leave no pill under the box once it closes;
+ *   - Open Claude in Terminal, the Customize section's last row, opens a terminal named Claude Code that runs the
+ *     channel's program with the channel's arguments alone (no --resume) in the conversation's folder;
+ *   - Clear session, while a turn runs, first asks "Start a new session?", and Cancel leaves the tab and its turn as they
+ *     were; with the conversation idle it opens a new, empty Claude Code conversation in the same tab group and closes
+ *     the old one's tab.
+ *
+ * The turn that runs is the stand-in's t1-menu-hold (helper/stand-in-turns/t1-menu-hold.js), which goes on until the
+ * file it names exists. The folder is trusted again, and the channel setting, the tabs and the terminals put back.
+ */
+const fs = require('fs');
+const path = require('path');
+const { kit, readMenu, rowOf, sectionOf, startsIn, sentIn, linesOf, STAND_IN, EDITOR } = require('./t1-menu');
+const HOLD = require('../helper/stand-in-turns/t1-menu-hold');
+
+const TRUST = 'Trust this folder in Claude Code?';
+const ASK = 'Start a new session?';
+const READY = 'Ready.';
+
+/* What the page shows of the Slash commands dialog: its title, filter box, rows and whether it still loads the skills. */
+function readHelp() {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const box = [...document.querySelectorAll('.cl-dialog-box')].find((b) => b.getClientRects().length > 0);
+  if (!box) return { open: false };
+  const filter = box.querySelector('.cl-search');
+  return { open: true, title: text(box.querySelector('.cl-dialog-title')), filter: filter ? filter.placeholder : '',
+    rows: [...box.querySelectorAll('.cl-skill-name')].map(text), loading: [...box.querySelectorAll('.cl-help')].some((p) => /Loading skills/.test(p.textContent)),
+    message: text(box.querySelector('.cl-dialog-message')) };
+}
+
+/* What the page shows of its agent map: whether it is open, its title, its sections and cards, and its pill. */
+function readMap() {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const bg = document.getElementById('background');
+  const dlg = bg ? bg.querySelector('.map-dialog') : null;
+  const sum = bg ? bg.querySelector('summary') : null;
+  return { shown: !!bg && !bg.hidden, open: !!bg && !bg.hidden && bg.open && !!dlg && dlg.getClientRects().length > 0,
+    title: text(dlg && dlg.querySelector('.map-title')),
+    sections: dlg ? [...dlg.querySelectorAll('.map-section')].map((s) => ({ cls: [...s.classList].filter((c) => c !== 'map-section').join(' '), label: text(s.querySelector('.map-label')),
+      cards: [...s.querySelectorAll('.map-card')].map((c) => text(c)),
+      dots: [...s.querySelectorAll('.map-card .map-dot')].map((d) => [...d.classList].find((x) => x.startsWith('dot-')) || '') })) : [],
+    pill: !!sum && sum.getClientRects().length > 0 && getComputedStyle(sum).display !== 'none' && sum.getBoundingClientRect().height > 0 };
+}
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until, sleep, folder, root } = t;
+  const k = kit(t);
+  const was = await k.channels();
+  const log = path.join(root, 't1-menu-session.jsonl');
+  const ids = [];
+  let listening = false;
+  try {
+    await k.standIn('Stand-in session', 't1-menu-picks', log);
+
+    // TS1. /help in a conversation whose program has not started.
+    const untrusted = await k.untrust(folder);
+    check(!!untrusted && !untrusted.trusted, 'the workspace folder is no longer trusted for Claude Code, as Claude Code records it', untrusted);
+    const a = await k.open();
+    if (a.id) ids.push(a.id);
+    if (check(!!a.f, 'New Claude Code Conversation opens a chat page in a tab of its own', a.id)) {
+      const trustBox = page.locator('.monaco-dialog-box', { hasText: TRUST });
+      if (await until(async () => ((await trustBox.count()) > 0) || null, 20000)) {
+        await trustBox.locator('.monaco-button', { hasText: 'Cancel' }).first().click();
+        check(!!await until(async () => ((await trustBox.count()) === 0) || null, 5000), "Cancel puts Claude Code's question about the folder away", await trustBox.count());
+      } else {
+        console.log('  note  Claude Code did not ask whether it trusts the folder here');
+      }
+      const before = startsIn(log).length;
+      check(before === 0, 'with the folder not trusted and its question cancelled, the conversation\'s program has not started', linesOf(log));
+      await a.f.fill('#input', '/help');
+      await a.f.press('#input', 'Enter');
+      const help = await until(async () => { const x = await a.f.evaluate(readHelp); return x.open && !x.loading ? x : null; }, 15000);
+      const seen = help || await a.f.evaluate(readHelp);
+      check(!!help && help.title === 'Slash commands' && help.filter === 'Filter commands…' && help.rows.length > 0 && !help.rows.includes('/help'),
+        '/help opens the Slash commands dialog: its title, Filter commands… and the commands of the menu\'s Slash commands section, /help not among them', seen);
+      check(startsIn(log).length === before, 'and starts no program for it, as Claude Code\'s panel opens it from /help', linesOf(log));
+      if (help) {
+        await shot('t1-menu-session-01-help', { features: ['claude-menu-session'], part: EDITOR,
+          expect: 'A Claude Code chat tab with a dialog near its top titled "Slash commands", a close button at the right of the title; under it a box "Filter commands…" with a blue focus border, then a list of commands in order of name, each a name starting with a slash and a grey description at its right, "/init" and "/pr-comments" of the program among them; no "/help" row, no "Loading skills…" line and no error. Behind the dimmed dialog, at the top of the page, a yellow banner begins "This folder isn\'t trusted", and the model button under the empty message box reads "Default model Auto", no program having started.' });
+      }
+      await a.f.press('.cl-search', 'Escape').catch(() => {});
+      await until(async () => !(await a.f.evaluate(readHelp)).open || null, 5000);
+      await k.close(a.id);
+    }
+    const trusted = await k.trust(folder);
+    check(!!trusted && trusted.trusted, 'the workspace folder is trusted for Claude Code again', trusted);
+
+    // TS2. With nothing in the background, /workflows and /tasks open the agent map with this conversation's card alone.
+    const startsThen = startsIn(log).length;
+    const b = await k.open();
+    if (b.id) ids.push(b.id);
+    if (!check(!!b.f, 'another New Claude Code Conversation opens a chat page', b.id)) return;
+    const f = b.f;
+    /* The message goes once its program has started, as a message typed while it starts may come back to the box. */
+    check(!!await until(() => (startsIn(log).length > startsThen ? true : null), 30000), 'with the folder trusted, its stand-in program starts once the page is up', linesOf(log));
+    check(await k.send(f, log, `[turn:echo] ${READY}`), 'the first message goes to the stand-in program', { sent: sentIn(log), box: (await f.evaluate(readMenu)).input });
+    /* The message holds READY too: the reply is its second time in the log. */
+    const replied = await until(async () => { const x = await f.evaluate(readMenu); return x.status === 'idle' && x.log.split(READY).length > 2 ? x : null; }, 30000, 500);
+    check(!!replied, "a first message plays the stand-in's turn, which ends with its reply", (await f.evaluate(readMenu)).log.slice(0, 500));
+    for (const name of ['workflows', 'tasks']) {
+      await f.fill('#input', '');
+      await f.fill('#input', `/${name}`);
+      await f.press('#input', 'Enter');
+      const map = await until(async () => { const x = await f.evaluate(readMap); return x.open ? x : null; }, 10000);
+      const got = map || await f.evaluate(readMap);
+      check(!!map && map.title === 'Agent map' && map.sections.length === 1 && /\bmap-me\b/.test(map.sections[0].cls) && map.sections[0].cards.length === 1
+        && /Main agent/.test(map.sections[0].cards[0]) && map.sections[0].dots[0] === 'dot-stopped' && !map.pill,
+      `/${name} with nothing in the background opens the Agent map with this conversation's card alone, "Main agent" on it, its dot that of an idle conversation, and no pill`, got);
+      if (map && name === 'workflows') {
+        await shot('t1-menu-session-02-map', { features: ['claude-menu-session'], part: EDITOR,
+          expect: 'A Claude Code chat tab, dimmed, with the message "[turn:echo] Ready." and the reply "Ready.", and in the middle of the page a dialog titled "Agent map" with a close button. It has one section, headed "THIS CONVERSATION", holding one card: the conversation\'s title "[turn:echo] Ready." with an empty space at its left where a dot would show the conversation working or waiting, and under it the grey lines "Main agent · claude-stand-in-1" and the tokens in context. No other section (no background tasks, no sessions), no "Nothing is running" text, and no pill under the message box.' });
+      }
+      await f.locator('#background .map-close').first().click({ timeout: 5000 }).catch(() => f.press('#input', 'Escape'));
+      const shut = await until(async () => { const x = await f.evaluate(readMap); return !x.shown ? x : null; }, 5000);
+      check(!!shut, `closed, the map of /${name} leaves nothing under the box: no pill`, shut || await f.evaluate(readMap));
+    }
+
+    // TS3. Open Claude in Terminal: a terminal named Claude Code running the channel's program, without --resume, in the folder.
+    await call(`globalThis.__t1MenuTerminals = [];
+      globalThis.__t1MenuTerminalsSub = vscode.window.onDidOpenTerminal((x) => {
+        const o = x.creationOptions || {};
+        globalThis.__t1MenuTerminals.push({ name: x.name, shellPath: o.shellPath || "", shellArgs: Array.isArray(o.shellArgs) ? o.shellArgs : o.shellArgs ? [String(o.shellArgs)] : [],
+          cwd: o.cwd ? (typeof o.cwd === "string" ? o.cwd : o.cwd.fsPath) : "" });
+      });
+      return true;`);
+    listening = true;
+    const customize = await k.menuFor(f, '/', (x) => x.open && !!rowOf(x, 'Customize', 'Open Claude in Terminal'), 10000);
+    const custom = sectionOf(customize || await f.evaluate(readMenu), 'Customize');
+    check(!!customize && custom.length > 0 && custom[custom.length - 1].name === 'Open Claude in Terminal',
+      'Open Claude in Terminal is the last row of Customize', custom.map((r) => r.name));
+    await k.scrollTo(f, 'Customize');
+    await shot('t1-menu-session-03-customize', { features: ['claude-menu-session'], part: EDITOR,
+      expect: 'A Claude Code chat tab with the command menu open over the message box ("/"), scrolled so that the grey heading "Customize" is at its top: "MCP servers" (grey "Connected tools" at its right), "Plugins", "Slash commands", "Hooks", "Instructions" ("CLAUDE.md files"), "Memory" ("What Claude remembers"), "Permissions", "Sandbox" ("Limits for commands"), and "Open Claude in Terminal" last, with nothing at its right; then the heading "Settings" over "Extension settings".' });
+    const startsBefore = linesOf(log).length;
+    await k.viaUi('agentTower.chat.openClaudeInTerminal', () => f.locator('#menu .menu-item', { hasText: 'Open Claude in Terminal' }).first().click({ timeout: 5000 }));
+    const term = await until(async () => ((await call('return globalThis.__t1MenuTerminals;')) || []).find((x) => x.name === 'Claude Code') || null, 15000);
+    const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
+    check(!!term && term.shellPath === process.execPath && JSON.stringify(term.shellArgs) === JSON.stringify([STAND_IN]) && real(term.cwd) === real(folder),
+      "it opens a terminal named Claude Code that runs the channel's program with the channel's arguments alone, in the conversation's folder", { term, folder });
+    const ran = await until(() => linesOf(log).slice(startsBefore).find((l) => Array.isArray(l.args) && !l.args.includes('--input-format')) || null, 15000);
+    check(!!ran && !ran.args.includes('--resume') && real(ran.cwd) === real(folder), 'the program in the terminal starts a new session (no --resume) in the folder', ran || linesOf(log).slice(startsBefore));
+
+    // TS4. Clear session while a turn runs asks first; Cancel leaves everything as it was.
+    const release = path.join(root, 't1-menu-release');
+    const held = await k.send(f, log, `[turn:t1-menu-hold] ${release}`);
+    const holding = await until(async () => { const x = await f.evaluate(readMenu); return x.log.includes(HOLD.HOLDING) && x.status !== 'idle' ? x : null; }, 30000, 300);
+    if (check(held && !!holding, "a message plays the stand-in's turn that runs until the step lets it go", { sent: held, status: (await f.evaluate(readMenu)).status })) {
+      await k.menuFor(f, '/', (x) => x.open && !!rowOf(x, 'Session', 'Clear session'), 10000);
+      await f.locator('#menu .menu-item', { hasText: 'Clear session' }).first().click({ timeout: 5000 });
+      const box = page.locator('.monaco-dialog-box', { hasText: ASK });
+      const asked = await until(async () => ((await box.count()) > 0) || null, 10000);
+      check(!!asked, `Clear session while the turn runs asks "${ASK}" first`, await page.evaluate(() => [...document.querySelectorAll('.monaco-dialog-box')].map((d) => d.innerText)));
+      if (asked) {
+        const buttons = (await box.locator('.monaco-button').allTextContents()).map((x) => x.trim());
+        check(buttons.includes('Start new session') && buttons.includes('Cancel'), 'with Start new session and Cancel', buttons);
+        await shot('t1-menu-session-04-ask', { features: ['claude-menu-session'],
+          expect: `The whole VS Code window, dimmed, with VS Code's modal dialog in its middle: a warning sign, the bold title "${ASK}", under it a line beginning "Claude is still working in this session." that says what a new session does to it, and the buttons "Cancel" and a blue "Start new session". Behind it the Claude Code chat tab shows the message "[turn:t1-menu-hold] …" and the reply "${HOLD.HOLDING}", the turn still running (its working line under the reply, the stop button in the message box).` });
+        await box.locator('.monaco-button', { hasText: 'Cancel' }).first().click();
+        await until(async () => ((await box.count()) === 0) || null, 5000);
+        const tabs = (await k.tabs()) || [];
+        const still = await f.evaluate(readMenu).catch(() => null);
+        check(tabs.some((x) => x.id === b.id && x.active) && !!still && still.status !== 'idle' && !still.log.includes(HOLD.RELEASED),
+          'Cancel leaves the tab in front with its turn still running', { tabs, status: still && still.status });
+      }
+    }
+    fs.writeFileSync(release, '');
+    const released = await until(async () => { const x = await f.evaluate(readMenu); return x.status === 'idle' && x.log.includes(HOLD.RELEASED) ? x : null; }, 30000, 300);
+    check(!!released, 'the turn ends once the step lets it go', (await f.evaluate(readMenu)).status);
+
+    // TS5. Clear session with the conversation idle: a new, empty conversation in the same group; the old tab closes.
+    const groupBefore = ((await k.tabs()) || []).find((x) => x.id === b.id);
+    const known = ((await k.tabs()) || []).map((x) => x.id);
+    await k.menuFor(f, '/', (x) => x.open && !!rowOf(x, 'Session', 'Clear session'), 10000);
+    await f.locator('#menu .menu-item', { hasText: 'Clear session' }).first().click({ timeout: 5000 });
+    const fresh = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x : null; }, 20000);
+    if (fresh) ids.push(fresh.id);
+    const left = (await k.tabs()) || [];
+    check(!!fresh && !!groupBefore && fresh.column === groupBefore.column && !left.some((x) => x.id === b.id),
+      'Clear session with the conversation idle opens a new conversation\'s tab in the same group and closes the old one\'s, asking nothing', { fresh, before: groupBefore, tabs: left });
+    const fp = fresh ? await until(() => k.pageOf(fresh.id), 30000) : null;
+    const newPage = fp ? await fp.evaluate(readMenu) : null;
+    check(!!newPage && newPage.agent === 'Claude Code' && !newPage.log.includes(READY) && !newPage.log.includes(HOLD.RELEASED),
+      'its page is a new, empty Claude Code conversation', newPage && { agent: newPage.agent, log: newPage.log.slice(0, 300) });
+    if (newPage) {
+      await shot('t1-menu-session-05-cleared', { features: ['claude-menu-session'], part: EDITOR,
+        expect: `The editor area with a Claude Code chat tab titled "Claude Code" in front, a new conversation: an empty page with the Claude Code mark in its middle and under it "Recent sessions" with one row, "(untitled)" with the OpenCode mark, the window's first conversation; no messages (no "${READY}", no "${HOLD.RELEASED}"), the message box empty with its "Ask Claude" hint. The tab strip has no tab titled "[turn:echo] Ready." any more.` });
+    }
+  } finally {
+    if (listening) {
+      await call(`if (globalThis.__t1MenuTerminalsSub) globalThis.__t1MenuTerminalsSub.dispose();
+        for (const x of vscode.window.terminals) if (x.name === "Claude Code") x.dispose();
+        delete globalThis.__t1MenuTerminalsSub; delete globalThis.__t1MenuTerminals; return true;`).catch(() => {});
+    }
+    for (const id of ids) await k.close(id);
+    await k.trust(folder).catch(() => {});
+    await k.putBack(was).catch(() => {});
+    await sleep(500);
+  }
+}
+
+module.exports = { run, readHelp, readMap };
