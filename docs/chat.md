@@ -286,7 +286,7 @@ In Agent Tower, your OpenCode and Claude Code conversations use the same chat pa
 | A rewind asks for confirmation in a VS Code dialog | It asks at the top of the chat page and quotes the message; a VS Code dialog asks only when the page cannot |
 | Clicking a subagent's card in the Agent map scrolls to the call that started it | Clicking it opens the subagent's details. The card shows the subagent's latest step (`Working` before its first), how long it has run and its tokens, updated every second. The conversation's own card reads `Main agent · <model> · <tokens> tokens in context`. A background command's card still scrolls to its call |
 | The copy of your current message pinned at the top folds to `agentTower.chat.foldedMessageLines` | It shows two lines; **Show more of the message** unfolds it to that height |
-| A dot marks each line of a reply, with a line from the first dot to the last | Reply text has no dot; a line joins only tool calls and requests that follow one another |
+| A dot marks each line of a reply, with a line from the first dot to the last | Reply text has no dot, except a short one-line remark just before a tool call, which has a grey dot; a line joins only the tool calls, requests and remarks that follow one another |
 | A date line sits above the first message of each day | There is none above the conversation's first message, only where the day changes |
 | A finished edit row is folded, and unfolds into red and green lines in one column | It starts unfolded, and a change that deletes lines shows the two versions side by side |
 | A compaction shows `Compacting the conversation…` | It shows `Compacting conversation` |
@@ -424,7 +424,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.tabBarButton` | `tab` | What the button with the OpenCode mark in an editor's title bar opens: `tab`, the chat tab you used last, or a new conversation in a tab when none is open; `sidebar`, the chat sidebar with the conversation it holds; `off`, neither that button nor the one with Codex's mark. With `tab`, the Codex button is left out while the first one starts Codex as well; with `sidebar`, the Codex button is **Open Codex Sidebar**. **Open Codex** follows it too |
 | `agentTower.chat.openOnStartup` | `false` | Shows the chat sidebar once the window has started |
 | `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and each block of a reply |
-| `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model. Each tool call's row shows the context share, cost and model at that call |
+| `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model. Each tool call's row shows the context share, cost and model at that call, and each other row of reply text shows the model |
 | `agentTower.chat.replyDuration` | `true` | Shows how long a turn took, at the front of its figures |
 | `agentTower.chat.contextShare` | `true` | Shows the share of the context window among a turn's figures, such as `ctx 5%` |
 | `agentTower.chat.cost` | `true` | Shows the cost among a turn's figures, such as `cost $0.19` |

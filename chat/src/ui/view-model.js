@@ -2056,8 +2056,17 @@ function reduce(s, ev, now) {
       return s;
     }
 
-    case 'text':
-      return { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev)), retry: null };
+    case 'text': {
+      s = { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev)), retry: null };
+      /* The model that wrote it, which the page writes after the row's time as Claude Code Plus writes it after each
+         answer's first row: none when it follows the turn's thinking row, the first row of the same answer. */
+      const last = s.items[s.items.length - 1];
+      if (last && last.kind === 'text' && last.rowModel == null) {
+        const prev = s.items[s.items.length - 2];
+        s = replace(s, last.id, { rowModel: prev && prev.kind === 'reasoning' && prev.turn === last.turn ? '' : rowModel(s) });
+      }
+      return s;
+    }
 
     /* Claude Code's estimate of the tokens a thinking block has used while it shows no thinking text yet, as its
        panel's new look writes it in the working row; null when that block ends or its text starts. */

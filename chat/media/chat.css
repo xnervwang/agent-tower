@@ -654,6 +654,10 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
 .call-figures:empty {
   display: none;
 }
+/* A row of text has the model there (chat.js callFiguresInto), except the reply whose turn's figures name it. */
+.with-figures > .call-figures {
+  display: none;
+}
 
 
 /* The rows of a reply, spaced as Claude Code's: a dot on a line down the left side, the time first. */
@@ -1126,6 +1130,33 @@ details.reasoning > summary .label::after {
 }
 details.reasoning[open] > summary .label::after {
   content: ' \eab4';
+}
+/* On a Claude Code or OpenCode page the arrow is the new look's caret (chat.js thoughtCaret): a small icon 4px after
+   the words, turned down while the row is open; under the pointer the words and the caret take the text's colour. */
+details.reasoning > summary:has(> .thought-caret) .label::after {
+  content: none;
+}
+details.reasoning > summary > .thought-caret {
+  width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  margin-left: 5px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.67;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) details.reasoning > summary > .thought-caret {
+    transition: transform 0.12s cubic-bezier(0.165, 0.84, 0.44, 1);
+  }
+}
+details.reasoning[open] > summary > .thought-caret {
+  transform: rotate(90deg);
+}
+details.reasoning > summary:has(> .thought-caret):hover > :is(.label, .thought-caret) {
+  color: var(--vscode-foreground);
 }
 details.reasoning .time, details.reasoning .elapsed {
   margin-right: 6px;
@@ -7296,6 +7327,21 @@ body .msg.reply.tl {
 body .msg.reply.tl::before,
 body .msg.reply.tl::after {
   display: none;
+}
+/* Except a remark on the call after it (chat.js remarkRows marks it .remark), as the new look draws one: a grey dot at
+   its time and its words where a call's are, on the line down to that call, with the room the panel gives it. */
+body .msg.reply.tl.remark {
+  padding: 15px 0 16px 20px;
+}
+body .msg.reply.tl.remark::before {
+  display: block;
+  top: 21px;
+}
+body .msg.reply.tl.remark[data-steps]::after {
+  display: block;
+}
+body .msg.reply.tl.remark[data-steps="first"]::after {
+  top: 25px;
 }
 body .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: none;
