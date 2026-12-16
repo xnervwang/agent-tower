@@ -215,5 +215,6 @@ test("a Claude Code Edit's row keeps the change of its own strings while its req
   const other = ask('opencode', 'edit', { filePath: '/w/pyproject.toml', oldString: 'version = "0.4.0"', newString: 'version = "0.5.0"' });
   assert.equal(other.call.change, other.perm.change, "another agent's call still shows the whole file's change, numbered");
   const write = ask('claude', 'Write', { file_path: '/w/pyproject.toml', content: AFTER });
-  assert.equal(write.call.change, write.perm.change, "and so does a Claude Code Write, which has no strings of its own");
+  assert.deepEqual([write.call.change.kind, write.call.requestChange], ['write', write.perm.change],
+    "a Claude Code Write's row keeps the text it writes, the whole file's change kept beside it (claude-write-own-text.test.js)");
 });

@@ -6604,8 +6604,13 @@
         const shut = P.isShell(item.name) && !named && prompt == null && !asking;
         if (shut && entry.held !== waiting) { entry.held = waiting; setOpen(entry, !waiting); }
         entry.el.classList.toggle('shut-row', (shut || !!(own && own.planFile)) && !entry.open);
+        /* A write's row showing the text it writes counts its lines until the call's result comes, its request waiting
+           or not, as the Claude Code panel's row of a Write's text does (WF.linesWord, claude-write-lines.css). */
+        const lines = WF && item.state === 'running' && !declined ? WF.linesWord(item.change) : '';
+        entry.state.classList.toggle('write-lines', !!lines);
         if (declined) entry.state.textContent = declined.label;
         else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
+        else if (lines) entry.state.textContent = lines;
         else if (item.state === 'error' || waiting) entry.state.textContent = '';
         else if (silent) entry.state.textContent = 'No output';
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */

@@ -76,6 +76,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-whole-file.css'],
   /* An edit's or a write's row's count of unchanged lines left out, after chat.css, whose rules for it it replaces. */
   ['media', 'claude-row-context.css'],
+  /* The count of a write's lines at its row's right before its result, after chat.css, whose colour for a running row's
+     words it replaces. */
+  ['media', 'claude-write-lines.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
   /* The effort slider of a Claude Code or OpenCode page, after chat.css and claude-look.css, whose rules for the
