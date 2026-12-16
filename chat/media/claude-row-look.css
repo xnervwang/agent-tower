@@ -53,6 +53,23 @@ body:not([data-agent="Codex"]) .tool.mcp-row > .tool-head .tool-summary {
 body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary:not(.file-link):not(.plan-link) {
   color: var(--cc-primary, var(--at-ink-read));
 }
+/* A search's words (a Grep's or a Glob's, Claude Code's or OpenCode's) are in the text's weight and the quiet ink, as
+   the panel writes the folder searched, and only its pattern (claude-search-row.js) is in weight 500 and the text's
+   colour, in the editor's monospaced font at 0.9 of the words' size, as the panel's pattern is. */
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary {
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary:not(.file-link):not(.plan-link) {
+  color: var(--cc-quiet, var(--at-ink-quiet));
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-pattern {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary:not(.file-link) > .tool-pattern {
+  color: var(--cc-primary, var(--at-ink-read));
+}
 
 /* The arrow that opens a row. The panel draws one only after the words that fold the row's box (a change's counts,
    Command while the request waits, a plan's +N), 3px after them and always; a row with no such words has none and

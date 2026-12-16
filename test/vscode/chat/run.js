@@ -4023,6 +4023,21 @@ async function main() {
        3px as the Claude Code panel leaves it, in a dark and a light theme, on the stand-in claude program
        (lib/claude-name-gap.js). */
     if (!real && step('claude-name-gap')) await require('./lib/claude-name-gap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A search's row, a Grep's or a Glob's, as Claude Code's panel draws it in its new look: the pattern in weight 500 and
+       the editor's monospaced font, the folder searched in weight 400 and the quiet ink, in a dark, a light and a high
+       contrast theme, on the stand-in claude program (lib/claude-search-row.js). */
+    if (!real && step('claude-search-row')) await require('./lib/claude-search-row').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The row of Claude Code's request card that says how many unchanged lines of its change are left out, drawn as a call
+       row's is, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-card-fold.js). */
+    if (!real && step('claude-card-fold')) await require('./lib/claude-card-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The line between the two columns of an edit drawn side by side and the stripes of a cell with no line across from
+       it, in a dark, a light and a high contrast theme and in forced colours, on the stand-in claude program
+       (lib/claude-diff-sides.js). */
+    if (!real && step('claude-diff-sides')) await require('./lib/claude-diff-sides').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code Write's row over a file that is there, before its result: the text it writes, numbered from 1, and
+       its count of lines in the quiet ink, while its request waits and once declined, in a dark, a light and a high
+       contrast theme; once allowed, the lines it changed, on the stand-in claude program (lib/claude-write-own-text.js). */
+    if (!real && step('claude-write-own-text')) await require('./lib/claude-write-own-text').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

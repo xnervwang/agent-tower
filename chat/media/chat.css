@@ -8740,11 +8740,31 @@ body .diff-split > .diff-cell {
   padding: 2px 10px;
   font-size: var(--vscode-editor-font-size, 13px);
 }
-body .diff-split > .diff-cell + .diff-cell {
+body .tool-diff:not(.cc-row) .diff-split > .diff-cell + .diff-cell {
   border-left: 1px solid var(--at-hairline);
 }
 body .diff-split > .d-none {
   background: transparent;
+}
+/* Side by side in an edit's row on a Claude Code or OpenCode page (chat.js gives the box cc-row there), as the Claude
+   Code panel's new look draws it: the two columns 1px apart, the left cell of each pair casting the hairline into that
+   gap, and a cell with no line across from a change striped at -45 degrees in the panel's text colour, a stripe every
+   half line. Forced colours take shadows and gradients away, so there an unchanged line's right cell draws the line as
+   its own left edge. */
+.tool-diff.cc-row .diff-split {
+  column-gap: 1px;
+}
+.tool-diff.cc-row .diff-split > .diff-cell:first-child {
+  box-shadow: 1px 0 var(--at-hairline);
+}
+.tool-diff.cc-row .diff-split > .d-none {
+  --cc-hatch: color-mix(in srgb, var(--cc-primary, var(--at-fg)) 14%, transparent);
+  background: linear-gradient(-45deg, var(--cc-hatch) 12.5%, transparent 0 50%, var(--cc-hatch) 0 62.5%, transparent 0) 0 0 / .5lh .5lh;
+}
+@media (forced-colors: active) {
+  .tool-diff.cc-row .diff-split > .d-ctx + .d-ctx {
+    border-left: 1px solid;
+  }
 }
 
 /* An open request or question over the message box: a raised card with a thin edge, no time, the command in a dark box
