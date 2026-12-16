@@ -149,6 +149,37 @@ test('a pick in a tab opens it in a tab and one in the sidebar in the sidebar; t
   h.dispose();
 });
 
+test('whether the sidebar\'s list is open is told as it opens and closes, for the history button in the view\'s title bar; hide() closes it', async () => {
+  const f = fakeCore([row({ id: 'a' })]);
+  const told = [];
+  const h = H.createHistoryList({ core: f.core, openChat: () => {}, sidebarOpen: (on) => told.push(on) });
+  const tab = fakeWebview(), side = fakeWebview();
+  h.attach(tab, { where: () => 'tab' });
+  const page = h.attach(side, { where: () => 'sidebar' });
+  assert.strictEqual(h.hide(side), false, 'nothing to hide before the page\'s script has loaded');
+  tab.fromPage({ type: 'historyReady' });
+  side.fromPage({ type: 'historyReady' });
+  tab.fromPage({ type: 'historyOpen' });
+  assert.deepStrictEqual(told, [], 'a tab\'s list is not the sidebar\'s');
+  side.fromPage({ type: 'historyOpen' });
+  side.fromPage({ type: 'historyOpen' });
+  assert.deepStrictEqual(told, [true], 'the sidebar\'s opening is told once');
+  assert.strictEqual(h.hide(side), true);
+  await settle();
+  assert.deepStrictEqual(of(side, 'historyHide'), [{ type: 'historyHide' }], 'hide() asks its page to close it');
+  side.fromPage({ type: 'historyClose' });
+  assert.deepStrictEqual(told, [true, false], 'and its closing is told');
+  side.fromPage({ type: 'historyOpen' });
+  side.fromPage({ type: 'historyReady' });
+  assert.deepStrictEqual(told, [true, false, true, false], 'a page loaded again has it closed');
+  side.fromPage({ type: 'historyOpen' });
+  page.dispose();
+  assert.deepStrictEqual(told, [true, false, true, false, true, false], 'as has a page that goes with its list open');
+  assert.strictEqual(h.hide(side), false, 'nor is there a list to hide on it then');
+  assert.strictEqual(h.hide(null), false);
+  h.dispose();
+});
+
 test('without the core\'s rows the list is not there, and its callers fall back to their own', () => {
   assert.strictEqual(H.createHistoryList({ core: null, openChat: () => {} }).available(), false);
   assert.strictEqual(H.createHistoryList({ core: {}, openChat: () => {} }).available(), false);

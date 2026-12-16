@@ -78,6 +78,11 @@ test('the box: Esc closes it before the page takes Esc to stop a turn, its keys 
   assert.match(PAGE, /send\(\{ type: 'historyReady' \}\);\n\}\(\)\);\s*$/, 'the host hears when the list\'s script has loaded');
 });
 
+test('the host\'s historyHide closes the box, as the sidebar\'s Hide Session History asks, and does nothing while it is closed', () => {
+  assert.match(PAGE, /\} else if \(m\.type === 'historyHide'\) close\(\);/);
+  assert.match(PAGE, /function close\(\) \{\n    if \(!opened\) return;/);
+});
+
 test('the heading is never cut: where the counts do not fit beside it, they wrap to a line of their own', () => {
   const rule = (sel) => (CSS.match(new RegExp(`^\\${sel} \\{([^}]*)\\}`, 'm')) || [])[1] || '';
   assert.match(rule('.hl-head'), /flex-wrap: wrap;/);

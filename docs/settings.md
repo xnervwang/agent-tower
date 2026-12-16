@@ -147,7 +147,8 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Open Codex Sidebar** | yes, once Codex's program has been found | The button with the Codex mark in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
 | **Add File to Codex Chat** | yes, with an editor open and a Codex chat page used last | A file tab's right-click menu, while the chat page used last is a Codex conversation's | [Chat pages](chat.md#commands) |
 | **Implement with Codex** | no | The link above a TODO comment in a file | [Chat pages](chat.md#commands) |
-| **Show Conversation History** | yes | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Session History** | yes | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Hide Session History** | yes, while the Agent Tower Chat view's list of conversations is open | The history button in the title bar of the Agent Tower Chat view, while that list is open | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Open in New Window** | yes | | [Chat pages](chat.md#commands) |
 | **Open in Primary Editor** | yes | | [Chat pages](chat.md#commands) |

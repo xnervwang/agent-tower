@@ -74,7 +74,7 @@ The Agent Tower Chat view shows one OpenCode, Claude Code or Codex conversation 
 
 - To start a conversation from the [Conversations sidebar](conversations.md), click `New in sidebar` on the New bar.
 - To open an existing conversation, right-click its row in the Conversations sidebar and select `Open in Sidebar`.
-- To switch to another conversation, click the history button in the Agent Tower Chat title bar or run **Show Conversation History**, and pick it from the list.
+- To switch to another conversation, click the history button in the Agent Tower Chat title bar or run **Session History**, and pick it from the list. While the list is open, the button is **Hide Session History** and closes it.
 - Run **New Conversation in the Sidebar** or click the `+` button in the Agent Tower Chat title bar. Both start a conversation with the same agent as **New Conversation** (see [Start a conversation](#start-a-conversation)).
 
 Opening a different conversation in the view closes the previous one just as closing its chat tab would. With `agentTower.chat.runInBackground` on (the default), a turn it was running goes on. A conversation has only one page per window: if it's already open in a tab, that tab comes to the front; if it's open in the sidebar, opening it again brings it to the front there, including when you use **Open Conversation** or follow a link in a reply. If another VS Code window has the conversation open, the view offers to take it over, just as a chat tab does.
@@ -490,7 +490,8 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Add File to Codex Chat** (a file tab's right-click menu, while the chat page you used last is a Codex conversation's) | Adds the whole file to that chat page's message box, as Codex's own command of that name does; Codex's page shows it as a card |
 | **Implement with Codex** (the link above a TODO comment) | Starts a Codex conversation in the sidebar and asks it to implement the comment and remove it |
 | **Close the Sidebar's Conversation** (also the close button in the title bar of the Agent Tower Chat view) | Closes the conversation the sidebar shows |
-| **Show Conversation History** (also the history button in the title bar of the Agent Tower Chat view) | Shows the Agent Tower Chat view with the list of your conversations open; the one you pick opens in the sidebar |
+| **Session History** (also the history button in the title bar of the Agent Tower Chat view) | Shows the Agent Tower Chat view with the list of your conversations open; the one you pick opens in the sidebar |
+| **Hide Session History** (also that button while the list is open) | Closes the list |
 | **Open Conversation** | [Open a conversation](#open-a-conversation) |
 | **Rename Conversation** | Renames the conversation of the active chat tab |
 | **Fork Conversation** | Starts a copy of the conversation of the active chat tab |

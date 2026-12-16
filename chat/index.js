@@ -2251,7 +2251,9 @@ function start(context, log, gate, channel, core) {
   gate.useEditor(editor);
   /* The history list of the chat pages (src/host/history-list.js): the session list's rows; a pick opens the
      conversation as a chat page does, in the sidebar for the sidebar's page. */
-  const history = historyList.createHistoryList({ core, ownId: () => ap.ID, openChat: (id, where) => openSession(id, where, { fromList: true }), log });
+  /* While the sidebar's list is open, its title bar's history button is Hide Session History (package.json view/title). */
+  const history = historyList.createHistoryList({ core, ownId: () => ap.ID, openChat: (id, where) => openSession(id, where, { fromList: true }),
+    sidebarOpen: (on) => { Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.sidebarHistoryOpen', on)).catch(() => {}); }, log });
   subs.push(history);
   /* The sidebar's empty view as a new conversation's page, as Claude Code's panel has its sidebar, while New Conversation
      starts Claude Code or Codex. A Claude Code one is made with no program, which Claude Code's engine starts with the
@@ -2574,6 +2576,8 @@ function start(context, log, gate, channel, core) {
       log(webview ? 'history list: the session list gave no rows, so Open Conversation lists the conversations' : 'history list: the sidebar view was not built in time');
       return pickConversation('sidebar');
     }),
+    /* The same button while the sidebar's list is open, as Claude Code's Hide Session History: it closes the list. */
+    vscode.commands.registerCommand(`${brand.prefix}.hideHistory`, () => { const webview = sidebar.webview(); return !!webview && history.hide(webview); }),
     /* The editor title bar's button with agentTower.chat.tabBarButton set to sidebar: the view, with what it holds. */
     vscode.commands.registerCommand(`${brand.prefix}.openSidebar`, () => vscode.commands.executeCommand(`${sidebar.viewId}.focus`)),
     /* `arg` is the conversation's id, or { id, fromList } from the Conversations list's Open in Agent Tower Chat. */
