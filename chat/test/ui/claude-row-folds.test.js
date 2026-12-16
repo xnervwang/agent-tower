@@ -30,12 +30,12 @@ const WRITE = { file_path: '/w/proj/levels2.py', content: 'LEVEL_A = 1\nLEVEL_B 
    (engine events): the state after each. */
 function steps(engine, tool, input, after = []) {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
-  s = vm.reduce(s, { type: 'turnStart', turnId: 't-72' }, 1);
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't-417' }, 1);
   const out = [];
-  s = vm.reduce(s, { type: 'toolCall', id: 'c-72', name: tool, input }, 2);
+  s = vm.reduce(s, { type: 'toolCall', id: 'c-417', name: tool, input }, 2);
   out.push(s);
   const request = tool === 'Bash' ? { kind: 'command', tool, command: input.command } : { kind: 'edit', tool, path: input.file_path || FILE };
-  s = vm.reduce(s, { type: 'permission', requestId: 'p-72', toolId: 'c-72', request }, 3);
+  s = vm.reduce(s, { type: 'permission', requestId: 'p-417', toolId: 'c-417', request }, 3);
   out.push(s);
   for (const [i, ev] of after.entries()) { s = vm.reduce(s, ev, 4 + i); out.push(s); }
   return out;
@@ -49,38 +49,38 @@ test('cardOf reads the card of the request a call waits on, as the page knows it
   const [made, asked] = steps('claude', 'Edit', EDIT);
   const call = callOf(asked);
   assert.equal(HR.cardOf(callOf(made), nodesOf(made), []), null, 'a call waiting on no request has no card');
-  assert.equal(HR.cardOf(call, nodesOf(asked, [call.permissionItem]), ['p-72']), null, 'nor while the page has not drawn it');
+  assert.equal(HR.cardOf(call, nodesOf(asked, [call.permissionItem]), ['p-417']), null, 'nor while the page has not drawn it');
   assert.deepEqual(HR.cardOf(call, nodesOf(asked), []), { decided: false, folded: false }, 'drawn and open');
-  assert.deepEqual(HR.cardOf(call, nodesOf(asked), ['p-72']), { decided: false, folded: true }, 'folded by its request id');
+  assert.deepEqual(HR.cardOf(call, nodesOf(asked), ['p-417']), { decided: false, folded: true }, 'folded by its request id');
   assert.deepEqual(HR.cardOf(call, nodesOf(asked), ['p-other']), { decided: false, folded: false }, "another card's fold is not its");
-  assert.equal(HR.cardOf(call, null, ['p-72']), null, 'no entries, no card');
+  assert.equal(HR.cardOf(call, null, ['p-417']), null, 'no entries, no card');
   assert.equal(HR.cardOf(null, nodesOf(asked), []), null);
 });
 
 test('an Edit or a Write whose card is folded and not answered is freed, not held; open, answered or run, it is not', () => {
   for (const [tool, input] of [['Edit', EDIT], ['Write', WRITE]]) {
     const [made, asked, settled, done] = steps('claude', tool, input, [
-      { type: 'permissionSettled', requestId: 'p-72', decision: 'allowOnce' },
-      { type: 'toolResult', id: 'c-72', content: 'The file has been updated.', isError: false },
+      { type: 'permissionSettled', requestId: 'p-417', decision: 'allowOnce' },
+      { type: 'toolResult', id: 'c-417', content: 'The file has been updated.', isError: false },
     ]);
     const call = callOf(asked);
     assert.ok(call.change && call.permissionItem && call.state === 'running', `${tool}: the call has its change and waits on its request`);
     const open = HR.cardOf(call, nodesOf(asked), []);
-    const folded = HR.cardOf(call, nodesOf(asked), ['p-72']);
+    const folded = HR.cardOf(call, nodesOf(asked), ['p-417']);
     assert.equal(HR.freed(call, open), false, `${tool}: not with its card open`);
     assert.equal(HR.holds(call, open), true, `${tool}: held then`);
     assert.equal(HR.freed(call, folded), true, `${tool}: freed with its card folded to its title`);
     assert.equal(HR.holds(call, folded), false, `${tool}: and not held`);
     assert.equal(HR.freed(call, null), false, `${tool}: not while the card is not drawn, which shows open once it is`);
     assert.equal(HR.freed(call, { decided: true, folded: true }), false, `${tool}: not once the card is answered`);
-    assert.equal(HR.freed(callOf(made), HR.cardOf(callOf(made), nodesOf(made), ['p-72'])), false, `${tool}: not before the request comes`);
-    assert.equal(HR.freed(callOf(settled), HR.cardOf(callOf(settled), nodesOf(settled), ['p-72'])), false, `${tool}: not once answered, the call no longer waiting`);
-    assert.equal(HR.freed(callOf(done), HR.cardOf(callOf(done), nodesOf(done), ['p-72'])), false, `${tool}: nor once run`);
+    assert.equal(HR.freed(callOf(made), HR.cardOf(callOf(made), nodesOf(made), ['p-417'])), false, `${tool}: not before the request comes`);
+    assert.equal(HR.freed(callOf(settled), HR.cardOf(callOf(settled), nodesOf(settled), ['p-417'])), false, `${tool}: not once answered, the call no longer waiting`);
+    assert.equal(HR.freed(callOf(done), HR.cardOf(callOf(done), nodesOf(done), ['p-417'])), false, `${tool}: nor once run`);
   }
   const s = steps('opencode', 'edit', { filePath: FILE, oldString: 'A', newString: 'B' })[1];
-  assert.equal(HR.freed(callOf(s), HR.cardOf(callOf(s), nodesOf(s), ['p-72'])), true, "OpenCode's edit, on the page it shares");
+  assert.equal(HR.freed(callOf(s), HR.cardOf(callOf(s), nodesOf(s), ['p-417'])), true, "OpenCode's edit, on the page it shares");
   const sh = steps('claude', 'Bash', { command: 'ls' })[1];
-  assert.equal(HR.freed(callOf(sh), HR.cardOf(callOf(sh), nodesOf(sh), ['p-72'])), false, 'a command has no change: its row is as before');
+  assert.equal(HR.freed(callOf(sh), HR.cardOf(callOf(sh), nodesOf(sh), ['p-417'])), false, 'a command has no change: its row is as before');
   assert.equal(HR.freed({ kind: 'text', state: 'running', permissionItem: 'x', change: {} }, { decided: false, folded: true }), false, 'only a call');
 });
 
