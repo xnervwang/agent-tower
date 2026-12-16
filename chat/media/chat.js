@@ -3668,6 +3668,15 @@
       const ready = next >= 0 ? isAnswered(entry.qPage) : done === boxes.length;
       if (entry.ccTabs) {
         if (entry.qCount.parentNode !== entry.submit) entry.submit.append(entry.qCount);
+        /* Its words in a span of their own, over a hidden copy of the button's words that keeps their room
+           (claude-look.css): the count shows on the words' line at the button's right end while both fit, and not at
+           all once they do not. */
+        entry.qCount.dataset.besideLabel = next >= 0 ? 'Next question' : 'Submit answers';
+        const said = entry.qCount.textContent;
+        if (said && !entry.qCount.querySelector('.q-count-words')) {
+          entry.qCount.textContent = '';
+          entry.qCount.append(el('span', 'q-count-words', said));
+        }
         entry.submit.disabled = !!entry.sent || !ready;
       }
       if (entry.hint && !(entry.item && entry.item.decision)) {
