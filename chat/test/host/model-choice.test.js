@@ -51,10 +51,12 @@ test('a dismissed picker or a failed list sends nothing and says why', async () 
   const c = inner();
   const told = [];
   const f = withModelChoice(c, { needsChoice: true, choose: async () => null, tell: (t) => told.push(t) });
-  assert.strictEqual(await f.send('hi'), undefined);
+  /* null, a message not taken: the page puts its words back in the box, and one handed on is not counted as delivered
+     (src/delivery-receipt.js). */
+  assert.strictEqual(await f.send('hi'), null);
   assert.strictEqual(f.needsChoice, true, 'it asks again next time');
   const broken = withModelChoice(inner(), { needsChoice: true, choose: async () => { throw new Error('expired token'); }, tell: (t) => told.push(t) });
-  await broken.send('hi');
+  assert.strictEqual(await broken.send('hi'), null);
   assert.deepStrictEqual(c.sent, []);
   assert.deepStrictEqual(told, ["Couldn't send the message: choose a model first.", "Couldn't send the message: listing the models failed (expired token)."]);
 });
