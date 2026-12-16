@@ -1,0 +1,63 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A card that waits for an answer, folded to its title, on a Claude Code or OpenCode page: a blue dot before the title
+   of a request's card, and before the headers of a Claude Code question's card, as the Claude Code panel's new look
+   marks a folded card. The dot is 6px across and 8px before what follows it; it is not drawn on an open card nor on an
+   answered one. */
+
+/* The panel's blue for what waits for you, and the mark drawn in it: at a lightness of .7 and a chroma of .16 in a dark
+   and a high contrast dark theme, at a lightness of .55 in a light and a high contrast light one. */
+body:not([data-agent="Codex"]) {
+  --cc-status-pending: #3b82f6;
+  --cc-waiting-mark: oklch(from var(--cc-status-pending) .7 .16 h);
+}
+body.vscode-light:not([data-agent="Codex"]),
+body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+  --cc-waiting-mark: oklab(from var(--cc-status-pending) .55 a b);
+}
+
+/* The folded title: one line cut with an ellipsis, 4px under the card's top padding and none under it. The fold button
+   inside it is placed in the card, so the title is not positioned: the dot floats at the start of the line, centred on
+   it, where the panel places it. */
+body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title {
+  padding-top: 4px;
+  padding-bottom: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* What the title names runs on in its one line, cut by the ellipsis where the line ends: the panel sets it apart as a
+   block of balanced lines only while the card is open (claude-look.css .perm-title .tool-name). */
+body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title .tool-name {
+  display: inline;
+  text-wrap: inherit;
+}
+body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title::before {
+  content: '';
+  float: left;
+  width: 6px;
+  height: 6px;
+  margin: calc(.5lh - 3px) 8px 0 0;
+  border-radius: 50%;
+  background: var(--cc-waiting-mark);
+}
+/* A folded question's card keeps the row of its headers, whose items are centred on it: the dot is the first of them. */
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.q-folded > .q-card-head::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--cc-waiting-mark);
+}
+/* With forced colours the dot keeps its fill, in the text colour. */
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title::before,
+  body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.q-folded > .q-card-head::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

@@ -165,6 +165,9 @@ const STYLES = Object.freeze([
   /* The details group of an open request's card on a Claude Code or OpenCode page, after chat.css, whose rule for a
      folded card's parts it gives way to. */
   ['media', 'claude-card-groups.css'],
+  /* The dot before a folded card's title on a Claude Code or OpenCode page, after chat.css and claude-look.css, whose
+     rules for the folded title it adds to. */
+  ['media', 'claude-folded-dot.css'],
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
   ['media', 'claude-menu-hover.css'],
