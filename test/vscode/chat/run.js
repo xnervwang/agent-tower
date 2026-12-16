@@ -3865,6 +3865,9 @@ async function main() {
        in the kinds of a change's lines, in the Dark 2026, Light 2026 and high contrast themes, on the stand-in claude
        program and the fake backend (lib/code-block-ink.js). */
     if (!real && step('code-block-ink')) await require('./lib/code-block-ink').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Where an MCP tool's request card wraps its question and its second answer, the card 230, 300 and 393 pixels wide,
+       in a dark and a light theme, on the stand-in claude program (lib/claude-mcp-wrap.js). */
+    if (!real && step('claude-mcp-wrap')) await require('./lib/claude-mcp-wrap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
