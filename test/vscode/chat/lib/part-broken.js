@@ -103,7 +103,11 @@ async function run(t) {
   }
   /* The reply comes again with words that draw: it is drawn where it was and the card goes. */
   await post([{ id: 'pb3', kind: 'text', turn, text: 'The second reply is drawn now.' }]);
-  const redrawn = await until(async () => { const r = await rows(); return !r.some((x) => x.card) && r.filter((x) => x.id && x.shown).length === 5 ? r : null; }, 10000, 100);
+  /* Its words are drawn a frame after the row comes back. */
+  const redrawn = await until(async () => {
+    const r = await rows();
+    return !r.some((x) => x.card) && r.filter((x) => x.id && x.shown).length === 5 && r[2].text.includes('The second reply is drawn now.') ? r : null;
+  }, 10000, 100);
   check(!!redrawn && ids(redrawn) === 'pb1 pb2 pb3 pb4 pb5' && redrawn[2].text.includes('The second reply is drawn now.'),
     'posted again with words that draw, the reply is drawn in its place and the card goes', { rows: redrawn || await rows() });
   if (redrawn) {
