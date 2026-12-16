@@ -15,7 +15,9 @@
  * (chat/src/host/logo.js logoFiles); the title bar's Codex button draws Codex's logo in one colour and the Agent Tower
  * button Agent Tower's own icon. Last, each agent's empty page at the width the Claude Code panel's was measured at, in
  * a dark, a light and a high contrast theme: the wordmark's name and Recent sessions in the inks, sizes and box the
- * panel's new look gives its own, worked out here from the theme's colours as the panel works them out.
+ * panel's new look gives its own, worked out here from the theme's colours as the panel works them out; then the same
+ * page with its first message answered: its rows, its header's title and its message box 16px from the page's sides, as
+ * the panel keeps its chat at that width.
  */
 const fs = require('fs');
 const path = require('path');
@@ -108,6 +110,17 @@ function readLook() {
     rows: rows.map(box), titles: rows.map((r) => (r.querySelector('.recent-title') || {}).textContent || ''),
     row: row ? { pad: cs(row).padding, radius: cs(row).borderRadius, fs: parseFloat(cs(row).fontSize), title: title ? paint(cs(title).color) : null,
       titleX: title ? textX(title) : 0, meta: meta ? { color: paint(cs(meta).color), fs: parseFloat(cs(meta).fontSize) } : null } : null };
+}
+
+/* How far a chat page keeps its parts from its sides: the page's width, the log's left padding, the left edge of your
+   message's row and of the reply's, the header's left padding, and the message box's two edges. */
+function readSides() {
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const box = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: r1(b.left), right: r1(b.right) }; };
+  const log = document.getElementById('log'), head = document.getElementById('pageHead');
+  return { body: document.body.className, vw: document.documentElement.clientWidth, logPad: log ? getComputedStyle(log).paddingLeft : '',
+    user: box(document.querySelector('#log .msg.user')), reply: box(document.querySelector('#log .msg.reply')),
+    headPad: head && head.getClientRects().length ? getComputedStyle(head).paddingLeft : null, composer: box(document.getElementById('composer')) };
 }
 
 /* 8-bit sRGB to Oklab and back (Bjorn Ottosson's matrices). */
@@ -498,6 +511,52 @@ async function run(t) {
         await picture(`${agent} ${which}`, { on: page, part: '[data-test-look]', features: ['empty page look'],
           expect: `A new ${NAMES[agent]} conversation's chat tab in a ${which === 'hc' ? 'high contrast' : which} theme, a little under 400 pixels wide, empty. In the middle the wordmark: ${logo} followed by "${NAMES[agent]}" in large serif letters, in ${ink}. Under it "Recent sessions" in small ${which === 'hc' ? 'light' : 'grey'} letters, then the folder's latest conversations${seen && seen.titles ? `, ${seen.titles.map((x) => `"${x}"`).join(', ')},` : ''} one row right under another with no space between them, each starting with an agent's small logo, then its title${which === 'hc' ? '' : ` in a stronger colour than the heading (${which === 'light' ? 'darker' : 'lighter'})`} and at its right end how long ago, in small letters like the heading's. The heading's letters line up with the rows' logos, both about 35 pixels from the page's left side, and the times end about 35 pixels from its right side; no row is framed or filled, and no title is cut short at this width but the longest. The message box is at the bottom, and no dialog covers or dims the page.` });
       }
+
+      // AL8. The same page with its first message answered: the log's rows, the header's title and the message box
+      // 16px from the page's sides, as the Claude Code panel's new look keeps its chat (16px, or the column centred in a
+      // page wider than it), in a dark, a light and a high contrast theme. A new Codex conversation takes the id of the
+      // thread Codex starts for it, so the tab in front is read again.
+      await theme('dark');
+      await f.fill('#input', ASKS[agent]).catch(() => {});
+      await f.press('#input', 'Enter').catch(() => {});
+      const answered = await until(async () => {
+        const x = ((await tabs()) || []).find((y) => y.active);
+        const s = x ? await snapshot(x.id) : null;
+        return s && s.activity === 'stopped' && Number(s.lastReplyAt) > 0 ? x.id : null;
+      }, 60000, 500);
+      if (answered && answered !== id) made.push(answered);
+      const g = answered ? (await pageOf(answered)) || f : f;
+      if (check(!!answered, `page sides: the ${NAMES[agent]} conversation's first message is answered`, { tabs: await tabs() })) {
+        for (const which of ['dark', 'light', 'hc']) {
+          await theme(which);
+          const sides = await until(async () => {
+            const v = await g.evaluate(readSides).catch(() => null);
+            return v && v.body.split(' ').includes(BODY[which]) && v.user && v.composer ? v : null;
+          }, 15000);
+          const v = sides || await g.evaluate(readSides).catch(() => null);
+          const side = v ? Math.max(16, (v.vw - 1280) / 2) : 16;
+          const at = (x, want) => typeof x === 'number' && Math.abs(x - want) <= 0.5;
+          if (v && v.composer) console.log(`  note  page sides, ${agent} ${which}, ${v.vw}px: log padding ${v.logPad}; your message at ${v.user && v.user.left}, the reply at ${v.reply && v.reply.left}; header padding ${v.headPad}; message box ${v.composer.left} to ${v.composer.right} (${Math.round((v.vw - v.composer.right) * 10) / 10} from the right)`);
+          check(!!v && !!v.user && !!v.composer && v.logPad === `${side}px` && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headPad === null || v.headPad === `${side}px`)
+            && at(v.composer.left, side) && at(v.vw - v.composer.right, side),
+          `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: the log's rows and the header's title start ${side}px from the page's left side and the message box keeps ${side}px from both sides, as the Claude Code panel's new look keeps its chat`, v);
+          await page.mouse.move(5, 5);
+          await clear();
+          await markGroup();
+          const opts = { on: page, part: '[data-test-look]', features: ['page sides'],
+            expect: `${agent === 'opencode' ? 'An' : 'A'} ${NAMES[agent]} conversation's chat tab in a ${which === 'hc' ? 'high contrast' : which} theme, a little under 400 pixels wide, with the message "${ASKS[agent]}" and the agent's answer under it. Your message and the answer start about 16 pixels from the page's left side, as the title in the header over them does, and the message box at the bottom keeps the same 16 pixels from both sides of the page; to the right of the rows is the space the page keeps for its scrollbar. Nothing in the log is cut at the left.` };
+          if (agent === 'claude' && which === 'dark') await shot('agent-logos-22-sides-claude-dark', opts);
+          else if (agent === 'claude' && which === 'light') await shot('agent-logos-23-sides-claude-light', opts);
+          else if (agent === 'claude') await shot('agent-logos-24-sides-claude-hc', opts);
+          else if (agent === 'codex' && which === 'dark') await shot('agent-logos-25-sides-codex-dark', opts);
+          else if (agent === 'codex' && which === 'light') await shot('agent-logos-26-sides-codex-light', opts);
+          else if (agent === 'codex') await shot('agent-logos-27-sides-codex-hc', opts);
+          else if (which === 'dark') await shot('agent-logos-28-sides-opencode-dark', opts);
+          else if (which === 'light') await shot('agent-logos-29-sides-opencode-light', opts);
+          else await shot('agent-logos-30-sides-opencode-hc', opts);
+        }
+      }
+      if (answered && answered !== id) await closeTab(answered);
       await closeTab(id);
     }
     await oneGroup();
