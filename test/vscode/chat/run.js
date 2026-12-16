@@ -64,7 +64,11 @@
  * bar (lib/diff-answers.js), a conversation in the chat page in the side bar (lib/sidebar.js), and Agent Tower's Next
  * and Previous Conversation stepping past the sidebar's conversation (lib/next-conversation.js). A Claude Code
  * conversation on a stand-in claude program (helper/claude-stand-in.js) draws a row for each of its turn's Bash, Read
- * and Agent calls (lib/claude-bash.js).
+ * and Agent calls (lib/claude-bash.js). On the fake backend, the parts the Claude Code and OpenCode pages share: an
+ * untitled header, the send button's name, a long paste as a Pasted text card, the drop cover, a problem's card, the
+ * page's right-click menu, an answered question over a closed tab and the model asked for when none is set
+ * (lib/page-tonight.js); and the timeline's background rows as each command ended, remarks by the reply they belong to,
+ * a thinking row's room and a subagent's details (lib/timeline-tonight.js).
  * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
@@ -3632,6 +3636,8 @@ async function main() {
     if (step('slow-reload')) await require('./lib/slow-reload').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatUris, front, user: p.user });
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('page-tonight')) await require('./lib/page-tonight').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('timeline-tonight')) await require('./lib/timeline-tonight').run({ page, call, check, shot, until, sleep, frameWith });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
