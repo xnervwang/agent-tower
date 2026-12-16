@@ -26,14 +26,14 @@ module.exports = async ({ eq, tmp, root }) => {
   const places = {
     'claude-code': { kind: 'exec', label: 'a claude -p run', detail: [`pid ${fakePid(1)}, running for 2m`, 'in ~/proj'], running: true },
     codex: { kind: 'exec', label: 'codex exec in ~/proj', detail: [`process ${fakePid(2)}`, 'folder /w/proj', 'command codex exec resume'], running: true },
-    opencode: { kind: 'exec', label: 'opencode run in ~/proj', detail: [`Process ${fakePid(3)}`, 'Folder: /w/proj'], running: true },
+    opencode: { kind: 'exec', label: 'opencode run in ~/proj', detail: [`Process ${fakePid(3)}, started 2026-12-01 09:00`], running: true },
   };
   const ids = { 'claude-code': CC, codex: CX, opencode: OC };
   const labels = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
   const said = {
     'claude-code': ['Runs in a claude -p run', `  pid ${fakePid(1)}, running for 2m`, '  in ~/proj'],
     codex: ['Runs in codex exec in ~/proj', `  process ${fakePid(2)}`, '  folder /w/proj', '  command codex exec resume'],
-    opencode: ['Runs in opencode run in ~/proj', `  Process ${fakePid(3)}`, '  Folder: /w/proj'],
+    opencode: ['Runs in opencode run in ~/proj', `  Process ${fakePid(3)}, started 2026-12-01 09:00`],
   };
 
   const { vscode } = fake.create({ trusted: true });

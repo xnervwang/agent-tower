@@ -180,7 +180,15 @@ const short = (dir, homes) => {
   for (const h of homes) if (h && (dir === h || dir.startsWith(h + path.sep))) return `~${dir.slice(h.length)}`;
   return dir;
 };
-const when = (ms) => (ms ? new Date(ms).toISOString().replace('T', ' ').slice(0, 16) : '');
+/* A time as the session list's hover writes a conversation's own (src/session-list.js stampOf): local, to the minute. */
+const when = (ms) => {
+  if (!ms) return '';
+  const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+/* The line of a place's hover for its process: `words` name it, then when it started, so that the time is not read as
+   the conversation's own Started. Its folder is in the place's label. */
+const processLine = (words, p) => `${words}${p.startedAt ? `, started ${when(p.startedAt)}` : ''}`;
 
 /* Whether OpenCode process `p`, with its role read (roleOf), writes session `id` now: an `opencode run` given it with
    -s that does not fork it. */
@@ -191,7 +199,7 @@ function runPlace(p, folder, homes) {
   return {
     kind: 'exec',
     label: (folder ? `opencode run in ${short(folder, homes)}` : 'opencode run').slice(0, 80),
-    detail: [`Process ${p.pid}${p.tty ? ` on ${p.tty}` : ''}`, ...(folder ? [`Folder: ${folder}`] : []), ...(p.startedAt ? [`Started ${when(p.startedAt)}`] : [])],
+    detail: [processLine(`Process ${p.pid}${p.tty ? ` on ${p.tty}` : ''}`, p)],
     running: true,
     pid: p.pid,
   };
@@ -298,7 +306,7 @@ function createElsewhere(deps) {
       out.push({
         kind: 'terminal',
         label: `terminal${p.tty ? ` ${p.tty}` : ''} in ${short(p.folder, homes)}`.slice(0, 80),
-        detail: [`OpenCode's terminal interface, process ${p.pid}`, `Folder: ${p.folder}`, ...(p.startedAt ? [`Started ${when(p.startedAt)}`] : [])],
+        detail: [processLine(`OpenCode's terminal interface, process ${p.pid}`, p)],
         running,
       });
     }
@@ -309,7 +317,7 @@ function createElsewhere(deps) {
         out.push({
           kind: 'exec',
           label: `opencode run in ${short(p.folder, homes)}`.slice(0, 80),
-          detail: [`Process ${p.pid}${p.tty ? ` on ${p.tty}` : ''}`, `Folder: ${p.folder}`, ...(p.startedAt ? [`Started ${when(p.startedAt)}`] : [])],
+          detail: [processLine(`Process ${p.pid}${p.tty ? ` on ${p.tty}` : ''}`, p)],
           running: true,
         });
       }
