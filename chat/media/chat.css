@@ -1537,11 +1537,8 @@ body.vscode-high-contrast .exit-code {
 .perm-title .perm-summary {
   font-weight: 400;
 }
-/* "Allow MCP tool <tool> from <server>?", as Claude Code's panel asks about an MCP tool: all of it bold and in the
-   title's colour, the tool and the server in the editor's font. */
-.perm-title .perm-summary.perm-from {
-  font-weight: 700;
-}
+/* "Allow MCP tool <tool> from <server>?", as Claude Code's panel asks about an MCP tool: one bold run in the title's
+   colour, the tool and the server in the editor's font. */
 .perm-title .perm-mono {
   font-family: var(--mono);
   font-size: inherit;
