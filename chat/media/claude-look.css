@@ -509,9 +509,13 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked .prompt-hint {
    names and the level in use after Effort in the menu's quiet ink. The list fades out over its last 16px (1.75em on a
    wide page) while there is more under it, and over its first 16px once it is scrolled. Effort's slider sits on the
    strong hairline, the Ultracode switch off in the page's well inside the control's edge. */
+/* The menu is 29em wide over a message box 35em wide or more inside its edges, and as wide as the box under that: the
+   panel's own formula, with the box's width inside its 1px edges for the panel's 100% (here 100% is the box's whole
+   width). */
 body:not([data-agent="Codex"]) #modelMenu {
   --at-ink-quiet: var(--cc-menu-quiet);
   --muted: var(--cc-menu-quiet);
+  width: clamp(min(29em, 100%), 34965em - 999 * (100% - 2px), 100%);
   margin-bottom: 8px;
   color: var(--cc-menu-ink);
   box-shadow: var(--cc-menu-shadow);
@@ -625,6 +629,10 @@ body:not([data-agent="Codex"]) .cl-cover .cl-section-title {
 }
 body:not([data-agent="Codex"]) .cl-cover .cl-rows {
   line-height: 1.4;
+}
+/* Status's facts 6px apart, as the panel's. */
+body:not([data-agent="Codex"]) .cl-cover .cl-status-box .cl-rows {
+  row-gap: 6px;
 }
 body:not([data-agent="Codex"]) .cl-cover .cl-value {
   color: var(--at-ink-read);

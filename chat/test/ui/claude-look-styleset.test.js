@@ -8,8 +8,8 @@
  * claude-look.css): the panel's colour formulas as tokens, worked out from the theme's colours alone; the request card,
  * its answers, its menu of places and its box for other words; the question card; the model menu (with its left edge
  * on the model button's, media/chat.js openModels); the dialogs and the Slash commands dialog's width
- * (media/claude-slash-dialog.js); and the sign-in page's ground in a tab. The sheet comes after the sheets whose rules
- * it replaces, and none of its rules reaches a Codex page.
+ * (media/claude-slash-dialog.js) and the Status dialog's facts (media/claude-extras.js); and the sign-in page's ground in a
+ * tab. The sheet comes after the sheets whose rules it replaces, and none of its rules reaches a Codex page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -21,6 +21,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const SLASH = fs.readFileSync(path.join(ROOT, 'media', 'claude-slash-dialog.js'), 'utf8');
+const EXTRAS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
 /* The chat's text size the measures below are taken at, the usual one. */
 const TEXT = 13;
 
@@ -226,6 +227,11 @@ test('a name longer than 30 characters in the second answer runs on with the wor
 test('the model menu: 8px over the box, its left edge on the model button\'s, its rows 5px in with corners of 4px, its list fading where it scrolls', () => {
   const m = of(`${P} #modelMenu`);
   assert.deepEqual([m['margin-bottom'], m['box-shadow'], m['--at-ink-quiet']], ['8px', 'var(--cc-menu-shadow)', 'var(--cc-menu-quiet)']);
+  /* The panel's width: 29em over a box 35em wide or more inside its edges, the box's width under that; 100% here is the
+     box's whole width, the panel's is inside its 1px edges. */
+  assert.equal(m.width, 'clamp(min(29em, 100%), 34965em - 999 * (100% - 2px), 100%)');
+  assert.equal(29 * TEXT, 377, '377px at the usual size, as the panel\'s');
+  assert.equal(34965 / 999, 35, 'the box\'s width inside its edges where the menu stops filling it');
   const row = of(`${P} #modelMenu .menu-item`);
   assert.deepEqual([row['margin-inline'], row['padding-inline'], row['border-radius']], ['5px', '7px', '4px']);
   assert.equal(of(`${P}:not(.vscode-high-contrast) #modelMenu .menu-item.active`).background, 'var(--at-fill)');
@@ -238,13 +244,15 @@ test('the model menu: 8px over the box, its left edge on the model button\'s, it
     'the menu\'s left edge on the model button\'s, 4px left of it on a Codex page');
 });
 
-test('the dialogs: the panel\'s scrim, the dialog\'s quiet ink, Slash commands 600px wide; the sign-in page on the editor\'s background in a tab', () => {
+test('the dialogs: the panel\'s scrim, the dialog\'s quiet ink, Slash commands 600px wide, Status\'s facts 6px apart; the sign-in page on the editor\'s background in a tab', () => {
   assert.equal(of(`${P} .cl-cover`).background, 'var(--cc-scrim)');
   assert.equal(of(`${P} .cl-cover > .cl-dialog-box`)['--at-ink-quiet'], 'var(--cc-dialog-quiet)');
   assert.equal(of(P)['--cc-dialog-quiet'], 'oklab(from color-mix(in oklab, var(--cc-primary) 86%, var(--at-raised)) min(l, .76) a b / 1)');
   assert.equal(of(`${P} .cl-cover > .cl-dialog-box > .cl-dialog-head + *`)['margin-top'], '3px');
   assert.equal(of(`${P} .cl-dialog-box.cl-slash-box`).width, 'min(600px, calc(100vw - 32px))');
   assert.match(SLASH, /el\('div', 'cl-dialog-box cl-slash-box'\)/, 'the Slash commands dialog\'s box is marked');
+  assert.deepEqual([of(`${P} .cl-cover .cl-rows`)['line-height'], of(`${P} .cl-cover .cl-status-box .cl-rows`)['row-gap']], ['1.4', '6px'], 'Status\'s facts on lines 1.4 high, 6px apart');
+  assert.match(EXTRAS, /if \(kind === 'status'\) box\.classList\.add\('cl-status-box'\);/, 'the Status dialog\'s box is marked');
   assert.equal(of(':root[data-place="tab"] .signin-root.cl-signin')['--signin-bg'], 'var(--vscode-editor-background, var(--vscode-sideBar-background))');
 });
 

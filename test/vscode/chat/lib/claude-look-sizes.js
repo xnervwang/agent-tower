@@ -12,7 +12,8 @@
  *                          the font and 2px; the popup 60% of the view high, at least 34em and at most 44em, within the
  *                          room over the box; the list, "Model" at its top in 12px and weight 500, scrolling in what
  *                          Effort and Ultracode under it leave, 62px at that size, the line over them set in by 12px;
- *                          its left edge on the model button's, 8px over the message box, under the panel's menu
+ *                          its left edge on the model button's, 8px over the message box, 29em wide over a box 35em
+ *                          wide or more and as wide as a narrower one, under the panel's menu
  *                          shadow, "Model" and the models' lines in the menu's quiet ink, the lit row on the faint fill
  *                          with corners of 4px and 5px in, the list fading out where it scrolls
  *   an MCP call's box      a turn (helper/stand-in-turns/claude-look-sizes.js) runs a Bash command and then the editor's
@@ -21,6 +22,7 @@
  *                          the strong ink, × 28px square in the dialog's quiet ink, its answers 28px high with corners of
  *                          6px, the page dimmed under it by the panel's scrim; Slash commands (/help) 600px wide, 43px
  *                          under its top in a view at least 600px high, 8px in a lower one
+ *   Status                 its facts on lines 1.4 high, 6px apart
  * The channel setting and the tab are put back as they were.
  */
 const path = require('path');
@@ -57,7 +59,8 @@ function readModels() {
   const pill = document.querySelector('#tools .model-pill'), composer = document.getElementById('composer');
   const lit = list.querySelector('.menu-item.model-row.active'), plain = list.querySelector('.menu-item.model-row:not(.active) .menu-desc');
   const look = { left: menu.getBoundingClientRect().left, bottom: menu.getBoundingClientRect().bottom, pill: pill ? pill.getBoundingClientRect().left : null,
-    box: composer ? composer.getBoundingClientRect().top : null, listLeft: list.getBoundingClientRect().left, shadow: cs.boxShadow,
+    box: composer ? composer.getBoundingClientRect().top : null, boxWidth: composer ? composer.getBoundingClientRect().width : null, width: menu.getBoundingClientRect().width,
+    listLeft: list.getBoundingClientRect().left, shadow: cs.boxShadow,
     title: title ? rgba(getComputedStyle(title).color) : null, desc: plain ? rgba(getComputedStyle(plain).color) : null,
     lit: lit ? { left: lit.getBoundingClientRect().left, bg: rgba(getComputedStyle(lit).backgroundColor), radius: getComputedStyle(lit).borderTopLeftRadius } : null };
   return { open: true, look, menu: box(menu), maxHeight: cs.maxHeight, em: parseFloat(cs.fontSize), view: window.innerHeight,
@@ -178,6 +181,9 @@ async function run(t) {
       const L = m.look;
       check(L.pill !== null && Math.abs(L.left - L.pill) <= 0.5, 'the popup\'s left edge is on the model button\'s, as the panel puts its model menu', L);
       check(L.box !== null && Math.abs(L.box - L.bottom - 8) <= 0.5, 'and its foot 8px over the message box', L);
+      /* 29em over a box 35em wide or more inside its 1px edges, the box's width under that. */
+      const wide = L.boxWidth - 2 >= 35 * m.em;
+      check(Math.abs(L.width - (wide ? 29 * m.em : L.boxWidth)) <= 0.5, `and ${wide ? '29em wide over a wide message box' : 'as wide as a narrow message box'}, as the panel's`, { width: L.width, box: L.boxWidth, em: m.em });
       check(L.shadow === 'rgba(0, 0, 0, 0.2) 0px 1px 3px 0px, rgba(0, 0, 0, 0.32) 0px 8px 24px 0px', 'under the panel\'s menu shadow', L.shadow);
       check(same(L.title, want.menuQuiet) && same(L.desc, want.menuQuiet), '"Model" and the lines under the names in the menu\'s quiet ink', { title: L.title, desc: L.desc, want: want.menuQuiet });
       check(!!L.lit && same(L.lit.bg, want.fill) && L.lit.radius === '4px' && Math.abs(L.lit.left - L.listLeft - 5) <= 0.5,
@@ -244,6 +250,26 @@ async function run(t) {
     await shot('claude-look-sizes-04-help', { features: ['claude-look-sizes'], part: EDITOR,
       expect: 'The page dimmed under a dialog titled "Slash commands" with a close button at the right of the title and a box "Filter commands…" under it, an orange line "Unsupported: get_skills_dialog" (the stand-in program lists no skills), then a list of commands with their grey descriptions. The dialog stands near the top of the page, its top edge a little lower than the conversation\'s header line at the top of the tab (about 43px down), not in the middle of the page.' });
     await f.press('.cl-search', 'Escape').catch(() => {});
+    await until(async () => !(await f.evaluate(readDialog)).open || null, 5000);
+
+    // LS4. Status: its facts on lines 1.4 high, 6px apart, as the panel's.
+    await f.fill('#input', '/status');
+    await f.press('#input', 'Enter');
+    const facts = await until(() => f.evaluate(() => {
+      const box = document.querySelector('.cl-cover .cl-dialog-box.cl-status-box');
+      const dts = box ? [...box.querySelectorAll('.cl-rows > dt')].filter((e) => e.getClientRects().length > 0) : [];
+      if (dts.length < 2) return null;
+      const c = getComputedStyle(dts[0]);
+      return { size: parseFloat(c.fontSize), line: parseFloat(c.lineHeight), rows: dts.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, h: r.height }; }) };
+    }), 15000);
+    if (check(!!facts, '/status opens the Status dialog with its facts', facts || await f.evaluate(readDialog))) {
+      /* Two facts one after the other, the first on a single line. */
+      const i = facts.rows.findIndex((r, k) => k + 1 < facts.rows.length && Math.abs(r.h - facts.line) <= 0.5);
+      const gap = i >= 0 ? facts.rows[i + 1].top - facts.rows[i].top - facts.rows[i].h : null;
+      check(Math.abs(facts.line - facts.size * 1.4) <= 0.1 && gap !== null && Math.abs(gap - 6) <= 0.5,
+        'Status\'s facts are on lines 1.4 high, 6px apart, as the panel\'s', { ...facts, gap });
+    }
+    await page.keyboard.press('Escape');
     await until(async () => !(await f.evaluate(readDialog)).open || null, 5000);
     await f.fill('#input', '');
   } finally {
