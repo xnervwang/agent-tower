@@ -972,8 +972,8 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   font-weight: 400;
 }
 
-/* Codex's suggestion of Approve for me, as its panel draws it: the question with its shield, why, then Keep manual
-   approvals and Approve for me at the right; once chosen, what was chosen. */
+/* The row of a reply Codex holds back for a safety check, in the log: its head with an icon, why, then its buttons at
+   the right. The suggestion of Approve for me (.cx-nudge-card) shares its head, words and buttons. */
 .cx-nudge {
   margin: 8px 0;
   padding: 10px 12px;
@@ -1008,6 +1008,45 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   color: inherit;
   text-decoration: underline;
   cursor: pointer;
+}
+/* Codex's suggestion of Approve for me, in the message box's place as its panel draws it: a card with the message
+   box's border and corners, the question small and dim with its shield over why, and under a rule at its foot Keep
+   manual approvals (outlined) and Approve for me at the right. */
+.cx-nudge-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 12px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+}
+.cx-nudge-card .cx-nudge-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px 16px 20px;
+}
+.cx-nudge-card .cx-nudge-head {
+  font-size: 0.92em;
+}
+.cx-nudge-card .cx-nudge-text {
+  margin: 0;
+  line-height: 1.5;
+}
+.cx-nudge-card .cx-nudge-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding: 8px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--vscode-input-border, var(--rule)) 50%, transparent);
+}
+.cx-nudge-card .cx-nudge-actions button {
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.cx-nudge-card .cx-nudge-actions button.secondary {
+  border: 1px solid var(--vscode-button-border, var(--rule));
+  background: transparent;
+  color: inherit;
 }
 /* Approve for me's key, as Codex's button shows ⏎. */
 .cx-key {

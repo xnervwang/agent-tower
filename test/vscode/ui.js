@@ -3523,7 +3523,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const menu = await slMenu();
     check(!!menu && ['Open in Tab', 'Rename', 'Title Color', 'Unpin', 'New Group from Conversation', 'Mark as Unread', 'Archive'].every((x) => menu.includes(x))
       && !menu.includes('Add to Group') && !menu.includes('Delete...'),
-    'a row\'s menu offers to open, rename, set a title colour, unpin, make a new group, mark unread and archive; it has no Add to Group while there is no group, and no Delete outside Archived', menu);
+    'a row\'s menu offers to open, rename, set a title colour, unpin, make a new group, mark unread and archive; it has no Add to Group while there is no group, and no Delete while it is pinned', menu);
+    check(!!menu && menu[0] === 'Resume Session' && !menu.includes('Switch to Session'), 'a closed conversation\'s menu starts with Resume Session, as in the Claude Code panel', menu);
     await slItem('Title Color').click();
     await slItem('Green', true).click();
     check(!!await slWait((r) => /charts-green/.test((slFind(r, SLT.quiet) || {}).color || '')), 'Title Color colours the title');
@@ -3534,6 +3535,15 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!await until(async () => (await calls('codex')).some((c) => c[0] === 'goal.pause' && sameList(c[1], ['sl-run'])), 8000, 300), 'and goes to that agent');
     await slRowLoc(SLT.ask).click();
     check(!!await frontIs(SLT.ask), 'clicking a conversation opens it in a tab');
+    /* The list marks the row open here at its next refresh after the tab opens. */
+    await slWait((r) => (slFind(r, SLT.ask) || {}).stripe === 'here');
+    await slRowLoc(SLT.ask).click({ button: 'right' });
+    const openMenu = await slMenu();
+    check(!!openMenu && openMenu[0] === 'Switch to Session' && !openMenu.includes('Resume Session') && !openMenu.includes('Open in Tab'),
+      'once it is open here, its menu starts with Switch to Session instead of Resume Session', openMenu);
+    await look('sessions-switch-menu', { pointer: true, expect: 'A row menu over the Conversations list whose first item is Switch to Session, followed by a separator and items such as Rename and Title Color; no Open in Tab.' }, sidebarBox());
+    await slItem('Switch to Session').click();
+    check(!!await frontIs(SLT.ask), 'and Switch to Session keeps it in front');
     await slRowLoc(SLT.other).click();
     const told = await toastWith('which did not answer', 12000);
     check(!!told && !(await calls('codex')).some((c) => c[0] === 'open' && c[1][0] === 'sl-other'),
@@ -3910,30 +3920,34 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('sessions-delete', async () => {
     needs('sessions-rows');
     await showSessions('agentTower.sessions');
+    /* A closed conversation is deleted from its own menu without being archived first, as in the Claude Code panel. */
     await slRowLoc(SLT.ccStop).click({ button: 'right' });
-    await slItem('Archive').click();
-    await slOpen('Archived');
-    await slWait((r) => slFind(r, SLT.ccStop, 'archived'));
-    await slRowLoc(SLT.ccStop, 'archived').click({ button: 'right' });
     const m = await slMenu();
-    check(!!m && m.includes('Delete...'), 'an archived conversation\'s menu offers Delete', m);
+    check(!!m && m.includes('Delete...'), 'a closed conversation\'s menu offers Delete, though it is not archived', m);
     await slItem('Delete...').click();
     const d = await until(dialog, 8000, 200);
-    check(!!d && /Delete "Claude Code, stopped" from disk\?/.test(d.text) && /cannot be undone/.test(d.text), 'deleting asks first, naming the conversation and saying it cannot be undone', d);
-    await look('sessions-delete-confirm', { expect: 'A VS Code confirmation dialog: Delete "Claude Code, stopped" from disk?, a line naming it with (Claude Code), the line "This cannot be undone.", and Delete and Cancel buttons.' },
+    check(!!d && d.text.includes('Delete “Claude Code, stopped”?') && d.text.includes('This removes it from this computer. You can’t undo this. Files that Claude changed stay as they are.')
+      && sameList(d.buttons.slice().sort(), ['Cancel', 'Delete']), 'deleting asks first, in the Claude Code panel\'s words, naming the conversation', d);
+    await look('sessions-delete-confirm', { expect: 'A VS Code confirmation dialog titled Delete “Claude Code, stopped”? with the title in curly quotes, the line "This removes it from this computer. You can’t undo this. Files that Claude changed stay as they are.", and Delete and Cancel buttons.' },
       page.locator('.monaco-dialog-box').first());
     await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Delete$/ }).first().click();
     const gone = await until(async () => (await calls('claude-code')).some((c) => c[0] === 'delete' && sameList(c[1], ['cc-2'])), 8000, 300);
     check(!!gone && !!await slWait((r) => !slFind(r, SLT.ccStop)), 'and on Delete the agent deletes it and it leaves the list');
+    /* One open in another window keeps Delete..., which says why it waits and deletes nothing. */
     otherWindow(['sl-other']);
+    await slWait((r) => (slFind(r, SLT.other) || {}).stripe === 'elsewhere');
     await slRowLoc(SLT.other).click({ button: 'right' });
-    await slItem('Archive').click();
-    await slWait((r) => slFind(r, SLT.other, 'archived'));
-    await slRowLoc(SLT.other, 'archived').click({ button: 'right' });
     const m2 = await slMenu();
-    check(!!m2 && !m2.includes('Delete...'), 'one open in another window cannot be deleted: its menu has no Delete', m2);
-    await slClose();
-    await slAct(SLT.other, 'unarchive', 'archived');
+    check(!!m2 && m2.includes('Delete...'), 'one open in another window still has Delete on its menu', m2);
+    await slItem('Delete...').click();
+    const held = await until(dialog, 8000, 200);
+    check(!!held && held.text.includes('Can’t delete “Open in another window” yet') && held.text.includes('It’s open in the VS Code window "proj-b [SSH: host-b]". Close it there first.')
+      && sameList(held.buttons, ['OK']), 'and Delete says it cannot delete it yet and where it is open, with only OK, as the Claude Code panel does', held);
+    await look('sessions-delete-held', { expect: 'A VS Code dialog titled Can’t delete “Open in another window” yet, with the line "It’s open in the VS Code window "proj-b [SSH: host-b]". Close it there first." and a single OK button.' },
+      page.locator('.monaco-dialog-box').first());
+    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^OK$/ }).first().click();
+    check(!(await calls('codex')).some((c) => c[0] === 'delete' && c[1].includes('sl-other')) && !!slFind(await slRows(), SLT.other),
+      'nothing is deleted and the row stays', await calls('codex'));
   });
 
   await step('sessions-closed', async () => {
@@ -4295,6 +4309,20 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await sleep(1500);
     const kept = await sl.evaluate(() => document.querySelector('.sl-new-agent').getAttribute('aria-label'));
     check(/Codex/.test(kept), 'after the Codex conversation starts, the New bar still shows Codex', kept);
+    /* The view's title bar ends with New Session and New Group, as the Claude Code panel's Sessions view has them. */
+    const titleButton = (name) => page.locator(`#workbench\\.parts\\.sidebar .title-actions .action-label[aria-label="${name}"]`).first();
+    const icons = await until(async () => {
+      const got = await Promise.all(['New Session', 'New Group'].map((n) => titleButton(n).getAttribute('class', { timeout: 1000 }).catch(() => '')));
+      return got.every(Boolean) && got;
+    }, 8000, 300);
+    check(!!icons && /\bcodicon-add\b/.test(icons[0]) && /\bcodicon-new-folder\b/.test(icons[1]),
+      'the title bar has New Session with the plus icon and New Group with the folder icon, named so when hovered', icons);
+    await look('sessions-title-bar', { expect: 'The top of the Conversations sidebar: after the view\'s name, the search and filter icons, then a plus icon and a folder icon with a small plus, then the "..." icon; the New bar below.' },
+      sidebarBox());
+    const made = (await calls('codex')).filter((c) => c[0] === 'create').length;
+    await viaUi('agentTower.newSession', () => titleButton('New Session').click({ timeout: 10000 }));
+    check(!!await until(async () => (await calls('codex')).filter((c) => c[0] === 'create' && c[2].where === 'tab').length > made, 8000, 300),
+      'New Session in the title bar starts a conversation in the agent and half of the New bar in the button colour, Codex in a tab');
   });
 
   await step('sessions-temporary', async () => {
@@ -4889,8 +4917,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         ticked: li.querySelector('input[data-key]').checked, role: (li.querySelector('.role') || { textContent: '' }).textContent })));
       const before = await until(async () => { const r = await rows(); return r.length === 2 && r; }, 15000, 300);
       check(!!before && before.every((r) => !r.ticked) && sameList(before.map((r) => r.title).sort(), ['Docs pass', 'Port the parser']),
-        'it lists the other two open conversations under the window that shows them, none ticked', before);
-      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its first line reads Managed by Release supervisor: 0, followed on the same line, or the next where it is narrow, by two switches, All, including new ones and New conversations, both off, and the buttons Select all and Clear. Under it a group headed by this VS Code window\'s name, with an unticked box before the name and 0/2 after it, holds two rows, Docs pass and Port the parser, each with an unticked checkbox, its title in the link colour and, at the right end of the row in grey, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
+        'it lists the other two open conversations in their agent\'s group, none ticked', before);
+      const heads = await f.evaluate(() => [...document.querySelectorAll('.ghead .gname')].map((g) => g.textContent));
+      check(sameList(heads, ['Codex']), 'a Codex conversation is grouped under its agent, whichever window shows it, as in Claude Code Plus\'s panel', heads);
+      const box = await f.evaluate(() => { const b = document.querySelector('select[data-subject]'); return b ? { title: b.title, chosen: b.options[b.selectedIndex].text, all: [...b.options].map((o) => o.text) } : null; });
+      check(!!box && box.title === 'The conversation whose list this is' && box.chosen === 'The conversation in front' && box.all[0] === 'The conversation in front'
+        && sameList(box.all.slice(1).sort(), ['Docs pass (Codex)', 'Port the parser (Codex)', 'Release supervisor (Codex)']),
+      'a Supervisor box at the top offers The conversation in front, chosen, and each conversation that can supervise as its title and agent', box);
+      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows The conversation in front. The next line reads Managed by Release supervisor: 0, where the line is narrow with the title cut short by an ellipsis and the count kept, followed on the same line, or the next where it is narrow, by two switches, All, including new ones and New conversations, both off, and the buttons Select all and Clear. Under it a group headed Codex, the agent of the stand-in conversations, with an unticked box before the name and 0/2 after it, holds two rows, Docs pass and Port the parser, each with an unticked checkbox, its title in the link colour and, at the right end of the row in grey, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
         page.locator('#workbench\\.parts\\.panel'));
       await f.click('input[data-key="codex:svp-a"]');
       const after = await until(async () => { const r = await rows(); const a = r.find((x) => x.title === 'Port the parser'); return a && a.ticked && a.role === 'Lead' && r; }, 15000, 300);
@@ -4899,10 +4933,29 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         'a tick in the panel makes the conversation in front its lead supervisor, which the core\'s stewardsOf() reports', { after, stewards });
       const count = await f.evaluate(() => document.querySelector('.who').textContent);
       check(/^Managed by Release supervisor 👑: 1/.test(count), 'and the heading counts it, the supervisor now with its crown', count);
-      await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the first line now reads Managed by Release supervisor 👑: 1, the crown after the title. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
+      await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor 👑: 1, the crown after the title; where the line is narrow the title is cut short by an ellipsis and the crown and the count stay. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
       await f.click('button[data-act="clear"]');
       await until(async () => (await rows()).every((r) => !r.ticked), 15000, 300);
+      /* Another supervisor chosen in the box: the panel is about it, and its ticks are its own. */
+      const heading = () => f.evaluate(() => (document.querySelector('#body .who .t') || { textContent: '' }).textContent);
+      await f.selectOption('select[data-subject]', 'codex:svp-b');
+      /* The heading first: the rows read after it are of the same list or a later one. */
+      const chosen = await until(async () => { if ((await heading()) !== 'Docs pass') return null; const r = await rows(); return r.length === 2 && r; }, 15000, 300);
+      check(!!chosen && sameList(chosen.map((r) => r.title).sort(), ['Port the parser', 'Release supervisor']),
+        'choosing Docs pass there shows its list, with the conversation in front one of the rows', chosen);
+      await f.click('input[data-key="codex:svp-a"]');
+      const theirs = await until(async () => { const s = await call(`${API} return api.stewardsOf('codex', 'svp-a');`); return s && s.length === 1 && s[0].sessionId === 'svp-b' && s; }, 15000, 300);
+      check(!!theirs, 'a tick there makes the chosen conversation its supervisor, not the one in front', theirs);
+      await until(async () => { const r = await rows(); const a = r.find((x) => x.title === 'Port the parser'); return a && a.ticked && a.role === 'Lead'; }, 15000, 300);
+      await look('supervisor-panel-chosen', { expect: 'The same Supervisor view: the box after Supervisor now shows Docs pass (Codex), and the line under it reads Managed by Docs pass 👑: 1. '
+        + 'Port the parser is ticked, with an orange bold Lead before its dot; Release supervisor is unticked and a little fainter; the group\'s count reads 1/2.' },
+        page.locator('#workbench\\.parts\\.panel'));
+      await f.click('button[data-act="clear"]');
+      await until(async () => (await rows()).every((r) => !r.ticked), 15000, 300);
+      await f.selectOption('select[data-subject]', '');
+      const back = await until(async () => (await heading()) === 'Release supervisor', 15000, 300);
+      check(!!back, 'choosing The conversation in front again shows the list of the conversation in front', await heading());
     } finally {
       if (!roomy) await exec('workbench.action.toggleMaximizedPanel');
       await src('return src.configure({ supervise: false });');

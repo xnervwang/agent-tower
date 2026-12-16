@@ -32,6 +32,8 @@ To switch agents, click the logo. The menu lists the agents that can start conve
 
 The half you used last has your theme's primary button colour. The other half has the secondary button colour. Before you use either half, `New in tab` has the primary colour. If the agent can't open a conversation in one of the two places, that half is disabled. When the sidebar is narrow, the half with the secondary colour shows only its icon.
 
+In the **Conversations** sidebar's title bar, click `New Session` (the plus button after the search and filter icons) to start a conversation with the agent shown by the New bar's logo. `New Session` uses the half with the primary button colour to open the conversation in a tab or in the sidebar unless that half is disabled, in which case it uses the other half. If the hourglass is on, the conversation is temporary and the hourglass turns off. `New Session` is not in the Command Palette.
+
 If the conversation doesn't start, you see `No new conversation: <reason>`. To start one in a group, use `New Conversation in This Group` in the [group's menu](organize-conversations.md#group-conversations).
 
 ## Sections of the list
@@ -111,6 +113,8 @@ Click a row or press Enter on a highlighted row to open its conversation. If it'
 
 To choose where to open a conversation, use `Open in Tab` or `Open in Sidebar` in the row's right-click menu, or, for a Claude Code or Codex conversation, `Open in Agent Tower Chat` ([chat pages](chat.md)). Opening an [archived conversation](archive-and-delete.md) leaves it in `Archived`. In a trusted workspace, sending it a message from an Agent Tower tab or another program moves it to **Ungrouped**.
 
+When you select one row and its conversation is open in this or another VS Code window, the right-click menu starts with `Switch to Session`, which brings the conversation to the front in that window. If the conversation isn't open and its agent can open conversations from the list, the menu starts with `Resume Session`, which opens it where you last had it just as clicking the row does.
+
 ## Narrow the list
 
 You can narrow the list with the filter menu, the search box and the agent filter. To open the filter menu, click the funnel button at the right end of its own row under the New bar. The button is hidden when the list has no conversations.
@@ -151,7 +155,9 @@ You can choose from up to 200 conversations, with open conversations first, foll
 
 This command uses the same search rules as the search box. If you enter part of a session ID, the list highlights that text in each matching ID.
 
-In the Command Palette, **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** open the conversation after or before the one in front, following the Conversations sidebar's group order and then **Ungrouped**, wrapping between the last and first conversations and skipping **Recently closed** and **Archived**. If none of those conversations is in front, **Agent Tower: Next Conversation** opens the first and **Agent Tower: Previous Conversation** opens the last.
+In the Command Palette, **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** open the conversation after or before the one in front, following the Conversations sidebar's group order and then **Ungrouped**, wrapping between the last and first conversations and skipping **Recently closed** and **Archived**. If none of those conversations is in front, **Agent Tower: Next Conversation** opens the first and **Agent Tower: Previous Conversation** opens the last. Bringing the chat sidebar forward or clicking into it puts its conversation in front even if a chat tab is still the active editor tab; bringing a chat tab forward, clicking the tab, or clicking into its page puts that tab's conversation in front again.
+
+Both commands skip a conversation that has no message yet, such as the new conversation shown in the empty chat sidebar, unless it is the one in front.
 
 ![Find Conversation by Title or ID with "budget" typed](../images/shots/conversations-find.png)
 
@@ -165,7 +171,7 @@ Run **Agent Tower: Reopen Closed Conversation** from the view's `...` menu or th
 
 ## Organize, archive and delete conversations
 
-You can pin, rename, colour or group conversations and mark them as read. See [Organize conversations](organize-conversations.md) to select several at once, use the keyboard and row menu, or show background runs. You can also [archive a conversation](archive-and-delete.md) by hand or have the list archive it when it goes idle, and delete it once it is archived.
+You can pin, rename, colour or group conversations and mark them as read. See [Organize conversations](organize-conversations.md) to select several at once, use the keyboard and row menu, or show background runs. You can also [archive a conversation](archive-and-delete.md) by hand or have the list archive it when it goes idle, and you can delete it whether it is archived or not.
 
 ## Account & usage
 
@@ -185,7 +191,7 @@ The crown appears whichever agent the [supervisor](supervisor.md) runs in.
 
 In an untrusted workspace, you can view and open conversations without changing them. You can use the chips, search, the agent filter and **Agent Tower: Find Conversation by Title or ID...**. `Mark as Unread` and `Mark as Read` apply in this window; the marks are saved once you trust the workspace.
 
-You don't see the New bar, the hourglass or the row buttons. You can't drag or rename conversations. The row menu offers only `Open in Tab`, `Open in Sidebar`, `Mark as Unread` and `Mark as Read`. No conversations are archived or deleted automatically.
+You don't see the New bar, the hourglass or the row buttons. You also see the `New Session` and `New Group` buttons disabled in the view's title bar. You can't drag or rename conversations. The row menu offers only `Switch to Session`, `Resume Session`, `Open in Tab`, `Open in Sidebar`, `Mark as Unread` and `Mark as Read`. No conversations are archived or deleted automatically.
 
 Above the list you see `Restricted Mode: the list shows conversations and changes nothing. Some agents start only in a trusted workspace.` The notice includes a **Manage Workspace Trust** button.
 

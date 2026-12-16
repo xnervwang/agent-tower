@@ -26,14 +26,16 @@ const CLOSED_KEY = 'agentTower.lastClosedWasConversation';
 const ASKS_DAYS = 14;
 
 /* The key of the conversation Next Conversation (`dir` 1) or Previous Conversation (-1) opens, as the Claude Code
-   panel's Next and Previous Session step through its list: the row after or before the one in front (`model.front`),
-   in the order the list shows its groups and Ungrouped, from the last round to the first; with none of them in front,
-   the first or the last. '' for a list with no such row. */
-function stepped(model, dir) {
+   panel's Next and Previous Session step through its list: the row after or before the one in front (`front`, else
+   `model.front`), in the order the list shows its groups and Ungrouped, from the last round to the first; with none of
+   them in front, the first or the last. A row `skip(key)` holds for, one with no message yet, is passed over unless it
+   is the one in front, as the Claude Code panel lists a new session's page only on the page that shows it. '' for a
+   list with no such row. */
+function stepped(model, dir, { front = model ? model.front : '', skip = null } = {}) {
   const keys = ((model && model.sections) || []).filter((s) => s.kind === 'group' || s.kind === 'ungrouped')
-    .flatMap((s) => (s.rows || []).map((r) => r && r.key)).filter(Boolean);
+    .flatMap((s) => (s.rows || []).map((r) => r && r.key)).filter((k) => k && (k === front || !(skip && skip(k))));
   if (!keys.length) return '';
-  const at = keys.indexOf(model.front);
+  const at = keys.indexOf(front);
   if (at < 0) return dir < 0 ? keys[keys.length - 1] : keys[0];
   return keys[(at + (dir < 0 ? -1 : 1) + keys.length) % keys.length];
 }
@@ -106,6 +108,14 @@ function startSessionList(host, opts = {}) {
   keep({ dispose: () => clearInterval(tick) });
 
   const reveal = () => Promise.resolve(vscode.commands.executeCommand(`${VIEW_ID}.focus`)).catch(() => {});
+  /* Next and Previous Conversation: from the conversation in front now, which the model has only from its last refresh,
+     past the conversations with no message yet, which their source marks `blank` or of kind 'empty'. */
+  const step = (dir) => {
+    const byKey = new Map(list.rows().map((r) => [r.key, r]));
+    const skip = (key) => { const r = byKey.get(key); return !!r && (r.blank === true || r.kind === 'empty'); };
+    const k = stepped(list.model(), dir, { front: list.frontNow(), skip });
+    return k ? list.open(k) : undefined;
+  };
   const commands = {
     searchSessions: async () => { if (!view.visible) await reveal(); view.tell({ type: 'search' }); },
     filterSessions: async () => { if (!view.visible) await reveal(); view.tell({ type: 'filter' }); },
@@ -113,6 +123,16 @@ function startSessionList(host, opts = {}) {
       if (!view.visible) await reveal();
       const r = await list.groupAct('newGroup');
       if (r && r.renameGroup) view.tell({ type: 'startRenameGroup', groupId: r.renameGroup });
+    },
+    /* New Session in the title bar, as the Claude Code panel's Sessions view has it: what a click on the New bar's half
+       in the button colour does. The page starts it, so that the hourglass and a disabled half count; a view not drawn
+       yet starts one in the agent and place the bar would use. */
+    newSession: async () => {
+      if (view.visible && view.tell({ type: 'newSession' })) return 'asked';
+      await reveal();
+      await list.refresh();
+      const m = list.model();
+      return m.newSource ? list.create(m.newSource, m.newWhere, '') : 'nowhere';
     },
     /* Find Conversation: the list's conversations of every agent, by title, branch, or four or more characters of the
        id (src/session-rules.js matches); picking one opens it. The box shows each conversation's id on its detail line,
@@ -149,8 +169,8 @@ function startSessionList(host, opts = {}) {
       }
       return list.create(src.id, m.newWhere, '', { temporary: true });
     },
-    nextConversation: () => { const k = stepped(list.model(), 1); return k ? list.open(k) : undefined; },
-    previousConversation: () => { const k = stepped(list.model(), -1); return k ? list.open(k) : undefined; },
+    nextConversation: () => step(1),
+    previousConversation: () => step(-1),
     /* Ctrl+Shift+T after a conversation was closed reopens it; when no closed conversation is left, it reopens the
        editor VS Code would have. */
     reopenClosedConversation: async () => {

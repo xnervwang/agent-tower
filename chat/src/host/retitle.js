@@ -18,9 +18,11 @@
  * title back. The title is cleaned of the marks this extension draws and of extra white space, but never
  * shortened; then title-record.js's rules apply:
  *
- *   asked     the user asked for this rename: the user's latest message typed here (not a supervisor's, not one a plugin
- *             added, not one from another conversation) is at most ASKED_MS old, else it is refused.
- *             Only the width is checked, and the rename is recorded as the user's.
+ *   asked     the user asked for this rename: the latest message here before the call that speaks for the user is one
+ *             the user typed, at most ASKED_MS old, else it is refused. One a supervisor passed on for the user speaks
+ *             for the user but is not the user asking, so it refuses the rename too (as Claude Code Plus has it); one a
+ *             plugin added or another conversation sent is passed over. Only the width is checked, and the rename is
+ *             recorded as the user's.
  *   suggest   nothing is renamed: a title that passes the width and stale-word checks goes into the conversation's
  *             suggestions (outcome `suggested`), and one already there is refused.
  *   neither   the record of who set the current title (not the user's, and not renamed by the conversation or a
@@ -126,11 +128,21 @@ function typedText(r) {
   return c.filter((b) => b && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n');
 }
 const typedByUser = (text) => !!String(text || '').trim() && !supervisorOf(text) && !notTyped(text) && !senderOf(text) && !taskNoticeOf(text);
+/* Going back from a call over messages' texts (`textAt(j)`, j down from `from`): when the user typed the latest one
+   that speaks for the user, or 0 when that is one a supervisor passed on or there is none. */
+function typedBefore(from, textAt, timeAt) {
+  for (let j = from; j >= 0; j--) {
+    const text = textAt(j);
+    if (supervisorOf(text)) return 0;
+    if (typedByUser(text)) return timeAt(j) || 0;
+  }
+  return 0;
+}
 
 /*
  * The Bash call in Claude Code transcript `file` that ran retitle.py for `want` ({ title, asked, suggest }), no older
- * than SEEN_MS and not in `used`: { id, at, typedAt }, typedAt when the user last typed a message before it (0 for
- * never), or null.
+ * than SEEN_MS and not in `used`: { id, at, typedAt }, typedAt when the user typed the latest message before it that
+ * speaks for the user (typedBefore), or null.
  */
 function transcriptCall(file, want, { now = Date.now(), used = new Set() } = {}) {
   const recs = tailRecords(file);
@@ -143,8 +155,7 @@ function transcriptCall(file, want, { now = Date.now(), used = new Set() } = {})
     const hit = blocks.find((b) => b && b.type === 'tool_use' && b.name === 'Bash' && b.input && typeof b.input.command === 'string'
       && !used.has(b.id) && commandCalls(b.input.command).some((c) => c.title === want.title && c.asked === want.asked && c.suggest === want.suggest));
     if (!hit) continue;
-    let typedAt = 0;
-    for (let j = i - 1; j >= 0 && !typedAt; j--) if (typedByUser(typedText(recs[j]))) typedAt = Date.parse(recs[j].timestamp) || 0;
+    const typedAt = typedBefore(i - 1, (j) => typedText(recs[j]), (j) => Date.parse(recs[j].timestamp));
     return { id: String(hit.id || ''), at, typedAt };
   }
   return null;
@@ -182,12 +193,11 @@ function rolloutCall(file, want, { now = Date.now(), used = new Set() } = {}) {
     const made = tool ? args.title === want.title && (args.asked === true) === want.asked && (args.suggest === true) === want.suggest
       : SHELLS.has(p.name) && commandCalls(commandText(args)).some((c) => c.title === want.title && c.asked === want.asked && c.suggest === want.suggest);
     if (!made) continue;
-    let typedAt = 0;
-    for (let j = i - 1; j >= 0 && !typedAt; j--) {
-      const q = recs[j];
-      const e = q.type === 'event_msg' && q.payload && typeof q.payload === 'object' ? q.payload : null;
-      if (e && e.type === 'user_message' && typedByUser(typeof e.message === 'string' ? e.message : '')) typedAt = Date.parse(q.timestamp) || 0;
-    }
+    const userText = (j) => {
+      const e = recs[j].type === 'event_msg' && recs[j].payload && typeof recs[j].payload === 'object' ? recs[j].payload : null;
+      return e && e.type === 'user_message' && typeof e.message === 'string' ? e.message : '';
+    };
+    const typedAt = typedBefore(i - 1, userText, (j) => Date.parse(recs[j].timestamp));
     return { id, at, typedAt };
   }
   return null;
@@ -212,6 +222,8 @@ function cleanTitle(title, strip) {
 
 /* `synthetic` marks a message a plugin added; one `held` behind the running turn comes again once a turn takes it up. */
 const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && ev.held !== true && !supervisorOf(ev.text) && !notTyped(ev.text) && !senderOf(ev.text) && !taskNoticeOf(ev.text);
+/* A message a supervisor passed on for the user, which speaks for the user without being the user's own words. */
+const relayed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && ev.held !== true && !!supervisorOf(ev.text);
 
 /*
  * deps:
@@ -246,12 +258,15 @@ function createRetitles(deps) {
   const engine = Object.prototype.hasOwnProperty.call(ENGINES, deps.engine || 'opencode') ? (deps.engine || 'opencode') : 'opencode';
   const pollMs = deps.pollMs || (engine === 'codex' ? CODEX_POLL_MS : POLL_MS);
   const spec = ENGINES[engine];
-  /* id -> the set_title calls seen in it lately: [{ title, asked, suggest, at }], newest last. */
+  /* id -> the set_title calls seen in it lately: [{ title, asked, suggest, at, typedAt }], newest last, typedAt as
+     typedNow() gave it when the call was seen. */
   const calls = new Map();
   /* id -> the set_title calls of the last SEEN_MS in its history as it was read (track()), apart from those seen since. */
   const earlier = new Map();
-  /* id -> when the user last typed a message in it, from its history and its events. */
+  /* id -> when the user last typed a message in it, and when a supervisor last passed one on in it for the user, from
+     its history and its events. */
   const lastTyped = new Map();
+  const lastRelayed = new Map();
   const busy = new Set();
   /* A request of a conversation not shown here, by file name -> when this window first saw it. */
   const firstSeen = new Map();
@@ -275,13 +290,17 @@ function createRetitles(deps) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const same = (c, w) => c.title === w.title && c.asked === w.asked && c.suggest === w.suggest;
 
+  /* When the user typed the latest message in conversation `id` that speaks for the user, or 0 when that is one a
+     supervisor passed on or there is none (typedBefore). */
+  const typedNow = (id) => { const t = lastTyped.get(id) || 0; return t > (lastRelayed.get(id) || 0) ? t : 0; };
   function saw(id, call, into = calls, at = now()) {
     const list = (into.get(id) || []).filter((c) => now() - c.at < SEEN_MS);
-    list.push({ ...call, at });
+    list.push({ ...call, at, typedAt: typedNow(id) });
     into.set(id, list.slice(-CALLS_KEPT));
   }
-  const called = (id, want, from = calls) => (from.get(id) || []).some((c) => same(c, want) && now() - c.at < SEEN_MS);
-  const noteTyped = (id, at) => { if (at > (lastTyped.get(id) || 0)) lastTyped.set(id, at); };
+  /* The newest call in `from` that asked for `want` in the last SEEN_MS, or null. */
+  const matched = (id, want, from = calls) => (from.get(id) || []).filter((c) => same(c, want) && now() - c.at < SEEN_MS).pop() || null;
+  const noteTyped = (id, at, into = lastTyped) => { if (at > (into.get(id) || 0)) into.set(id, at); };
 
   /* The set_title calls of a toolCall event `ev`. */
   const callsOf = (ev) => {
@@ -296,18 +315,21 @@ function createRetitles(deps) {
   };
 
   /* Watches `conversation` for set_title calls and the user's messages, until the returned function is called.
-     `history`, the stored events, gives the time of the user's last message. The set_title calls in it of the last
-     SEEN_MS are kept apart (`earlier`): they belong to earlier requests, which have had their answers, except for a
-     conversation this window opened with no page for its request (take() below), which made its call before then. */
+     `history`, the stored events, gives the times of the user's last message and of a supervisor's. The set_title calls
+     in it of the last SEEN_MS are kept apart (`earlier`): they belong to earlier requests, which have had their answers,
+     except for a conversation this window opened with no page for its request (take() below), which made its call
+     before then. */
   function track(id, conversation, history) {
     for (const ev of Array.isArray(history) ? history : []) {
       if (typed(ev)) noteTyped(id, Number(ev.at) || 0);
+      else if (relayed(ev)) noteTyped(id, Number(ev.at) || 0, lastRelayed);
       const at = Number(ev && ev.at) || 0;
       if (at > 0 && now() - at < SEEN_MS) for (const c of callsOf(ev)) saw(id, c, earlier, at);
     }
     const take = (ev) => {
       if (!ev || typeof ev !== 'object') return;
       if (typed(ev)) { noteTyped(id, Number(ev.at) || now()); return; }
+      if (relayed(ev)) { noteTyped(id, Number(ev.at) || now(), lastRelayed); return; }
       for (const c of callsOf(ev)) saw(id, c);
     };
     let off = null;
@@ -356,9 +378,10 @@ function createRetitles(deps) {
         : 'the conversation\'s transcript has no retitle.py command with this title in the last 5 minutes';
     let seen = null;
     if (here) {
-      const seenIt = () => called(id, want) || (opened && called(id, want, earlier));
+      const seenIt = () => matched(id, want) || (opened ? matched(id, want, earlier) : null);
       for (let waited = 0; !seenIt() && waited < confirmMs && !gone; waited += CONFIRM_POLL_MS) await sleep(CONFIRM_POLL_MS);
-      if (!seenIt()) return refused(unseen);
+      seen = seenIt();
+      if (!seen) return refused(unseen);
       calls.set(id, (calls.get(id) || []).filter((c) => !same(c, want)));
       earlier.set(id, (earlier.get(id) || []).filter((c) => !same(c, want)));
     } else {
@@ -379,7 +402,7 @@ function createRetitles(deps) {
     if (want.asked) {
       const tooWide = titles.checkWidth(title);
       if (tooWide) return refused(tooWide);
-      const at = here ? lastTyped.get(id) || 0 : seen.typedAt;
+      const at = seen.typedAt;
       if (!at || now() - at > ASKED_MS) return refused(NOT_ASKED);
       if ((await stored(id)) === title) return { outcome: 'done', reason: '', title };
       return renamed(id, title, 'user');
@@ -482,6 +505,7 @@ function createRetitles(deps) {
     for (const id of [...calls.keys()]) if (!open.has(id)) calls.delete(id);
     for (const id of [...earlier.keys()]) if (!open.has(id)) earlier.delete(id);
     for (const id of [...lastTyped.keys()]) if (!open.has(id)) lastTyped.delete(id);
+    for (const id of [...lastRelayed.keys()]) if (!open.has(id)) lastRelayed.delete(id);
   }
 
   return {

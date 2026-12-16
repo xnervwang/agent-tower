@@ -100,12 +100,10 @@ test('an edit whose turn ends with an error adds no notice of its own: the turn\
   } finally { chat.dispose(); }
 });
 
-test('the page offers Edit message, its pencil alone, on the latest message of yours while idle but not on the one that asked to implement a plan, in a box with Cancel and a Send that waits for words', () => {
-  assert.match(PAGE, /entry\.editBtn\.hidden = !\(caps\.editMessage && idle && own\[own\.length - 1\] === entry && !entry\.editing && !P\.implementsPlan\(entry\.item\.text\)\);/);
+test('the page offers Edit message, its pencil alone, on the latest message of yours while idle, the one that asked to implement a plan too, in a box with Cancel and a Send that waits for words', () => {
+  assert.match(PAGE, /entry\.editBtn\.hidden = !\(caps\.editMessage && idle && own\[own\.length - 1\] === entry && !entry\.editing\);/);
   assert.match(PAGE, /entry\.editBtn\.append\(icon\('edit'\)\);\n\s*entry\.editBtn\.title = 'Edit message';\n\s*entry\.editBtn\.setAttribute\('aria-label', 'Edit message'\);/);
   assert.match(PAGE, /const canSend = \(\) => \{ send\.disabled = !area\.value\.trim\(\); \};/);
-  assert.deepEqual(['Please implement the plan.', 'PLEASE IMPLEMENT THIS PLAN:\n1. Fix it', 'Please implement the plan. Then test.', 'please implement the plan.'].map(require('../../media/chat.js').implementsPlan),
-    [true, true, false, false], "Codex's own words for a plan's implementation, as its page tells them");
   assert.match(PAGE, /area\.placeholder = 'Edit message';/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'editMessage', itemId: entry\.item\.id, text: area\.value \}\);/);
   assert.match(PAGE, /const cancel = el\('button', 'secondary edit-cancel', 'Cancel'\);/);

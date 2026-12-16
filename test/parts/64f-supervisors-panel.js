@@ -34,10 +34,28 @@ module.exports = async ({ eq, tmp, root }) => {
   const windows = [{ pid: 11, name: 'budget [SSH: box]', folders: ['/w/budget'], sessions: ['codex:S1', 'codex:A1', 'codex:A2'] },
     { pid: 12, name: '', folders: [], sessions: ['codex:W1'] }];
 
-  /* ── Only the open ones, by window ── */
+  /* ── Only the open ones; another agent's under its agent ── */
   const m0 = view.model(svc({ 'codex:S1': sup(['codex:C1']) }, { 'codex:C1': { lead: 'codex:S1', term: 1 } }), front, { windows });
-  eq(m0.groups.map((g) => [g.name, g.rows.map((r) => r.title)]), [['budget', ['Alpha open', 'Zeta open']], ['Window with no folder', ['In window two']], ['Codex', ['Other supervisor']]],
-    'only open conversations are listed: by the window that shows them, the front one\'s first and its name without [SSH: …], one with no folder so named, then by agent');
+  eq(m0.groups.map((g) => [g.name, g.rows.map((r) => r.title)]), [['Codex', ['Zeta open', 'Other supervisor', 'In window two', 'Alpha open']]],
+    'only open conversations are listed; a Codex conversation goes in the group of its agent, whichever window shows it, the last active first');
+
+  /* ── Claude Code conversations by window ── */
+  {
+    const cid = (n) => `c0de0000-0000-4000-8000-00000000000${n}`;
+    const cl = (n, title, minutes, extra = {}) => ({ key: cid(n), sourceId: 'claude-code', sessionId: cid(n), label: 'Claude Code', title, open: true, activity: 'stopped',
+      lastActiveAt: NOW - minutes * 60000, supervises: true, ...extra });
+    const rowsOf = [conv('S1', 'Lead desk', true, 0), cl(1, 'Here, older', 30), cl(2, 'Here, newer', 2), cl(3, 'In window two', 5), cl(4, 'In no window', 1), cl(5, 'Here, ticked', 40),
+      conv('A1', 'Codex in budget', true, 1),
+      { key: 'opencode:O1', sourceId: 'opencode', sessionId: 'O1', label: 'OpenCode', title: 'OpenCode in budget', open: true, activity: 'stopped', lastActiveAt: NOW, supervises: true }];
+    const wins2 = [{ pid: 11, name: 'budget [SSH: box]', folders: ['/w/budget'], sessions: ['codex:S1', cid(1), cid(2), cid(5), 'codex:A1', 'opencode:O1'] },
+      { pid: 12, name: '', folders: [], sessions: [cid(3)] }];
+    const mg = view.model({ ...svc({ 'codex:S1': sup([cid(5)]) }), sessions: () => rowsOf }, front, { windows: wins2 });
+    eq(mg.groups.map((g) => [g.name, g.rows.map((r) => r.title)]),
+      [['budget', ['Here, ticked', 'Here, newer', 'Here, older']], ['Window with no folder', ['In window two']], ['Claude Code', ['In no window']], ['Codex', ['Codex in budget']],
+        ['OpenCode', ['OpenCode in budget']]],
+      'Claude Code conversations go by the window that shows them, the front one\'s first and named without [SSH: …], one with no folder so named; after them '
+        + 'a group per agent, Codex and OpenCode ones in theirs although a window shows them; ticked first, then the last active');
+  }
   eq([m0.count, m0.closed], [1, 1], 'a ticked one that is not open is counted, not listed');
   const h0 = view.body(m0);
   eq([/Managed by <\/span><b><span class="t">Lead desk<\/span><span class="crown"> 👑<\/span><\/b><span>: 1, <span class="not-open" title="1 of the 1 conversations on this list is not open and not listed below\. They still count toward the list&#39;s limit of 100\.">1 not open<\/span><\/span>/.test(h0),
@@ -61,11 +79,13 @@ module.exports = async ({ eq, tmp, root }) => {
   const tbl1 = { 'codex:S1': sup(['codex:A1']), 'codex:O2': sup(['codex:A2']) };
   const m1 = view.model(svc(tbl1), front, { windows });
   const h1 = view.body(m1);
-  eq([/<input type="checkbox" data-group="w:11" data-mixed="1" title="Every conversation in budget that is not a supervisor"><span class="gname">budget<\/span><span class="count">1\/2<\/span>/.test(h1),
-    /<label class="ghead" title="Every conversation here is a supervisor"><input type="checkbox" data-group="s:Codex" disabled>/.test(h1)], [true, true],
+  const hs1 = view.body(view.model({ ...svc(tbl1), sessions: () => [list[0], list[5]] }, front, { windows }));
+  eq([/<input type="checkbox" data-group="s:Codex" data-mixed="1" title="Every conversation in Codex that is not a supervisor"><span class="gname">Codex<\/span><span class="count">1\/4<\/span>/.test(h1),
+    /<label class="ghead" title="Every conversation here is a supervisor"><input type="checkbox" data-group="s:Codex" disabled>/.test(hs1)], [true, true],
   'a group\'s box with its count, part ticked, and greyed out when every conversation in it is a supervisor');
-  eq(/<span class="box" title="This conversation is a supervisor, and a supervisor is not managed by another"><input type="checkbox" data-key="codex:O2" disabled/.test(h1), true,
-    'a supervisor\'s box is greyed out, its hover on a wrapper');
+  eq([/<span class="box" title="This conversation is a supervisor, and a supervisor is not managed by another"><input type="checkbox" data-key="codex:O2" disabled/.test(h1),
+    /data-open="codex:O2"[^>]*>[^<]*<\/a><span class="by" title="This conversation is a supervisor, and a supervisor is not managed by another">a supervisor<\/span>/.test(h1)], [true, true],
+  'a supervisor\'s box is greyed out, its hover on a wrapper, and its row says "a supervisor" after the title, with the same hover');
 
   /* ── A ticked row ── */
   list.find((c) => c.key === 'codex:A1').plan = planFile('A1', [{ title: 'Port the lexer', state: 'doing' }, { title: 'Pick a name', state: 'waiting', waitingOn: 'user', question: 'Which name?' }]);
@@ -85,6 +105,22 @@ module.exports = async ({ eq, tmp, root }) => {
   const hp = view.body(pending);
   eq([/title="Being handed over to this supervisor; it leads it once &quot;Other supervisor&quot; has sent its hand-over note">Observer/.test(hp), /<button data-lead="codex:A2" disabled>/.test(hp)], [true, true],
     'while it is being handed over to this supervisor the hover says so and the button is greyed out');
+
+  /* ── An unread reply as the session list has it ── */
+  {
+    const marked = view.model(svc({}), front, { windows, unreadOf: (rows) => new Set(rows.filter((c) => c.key === 'codex:A2').map((c) => c.key)) });
+    const a2 = marked.groups.flatMap((g) => g.rows).find((r) => r.key === 'codex:A2');
+    eq([a2.unseen, /data-open="codex:A2"[^>]*>Alpha open<\/a><span class="env" title="Reply not read yet"/.test(view.body(marked))], [true, true],
+      'a conversation the session list shows unread, marked so by the user or with a reply nobody has seen, has the envelope in the panel too');
+    const asked = [];
+    const many = Array.from({ length: 60 }, (_, i) => conv('M' + i, 'Many ' + i, true, i));
+    const p = view.create({ vscode: { commands: { executeCommand: async () => {} }, window: {} },
+      host: { api: { unreadOf: (src, ids) => { asked.push([src, ids.length]); return ids.filter((id) => id === 'M7'); } } },
+      front: () => front, service: () => ({ ...svc({}), sessions: () => [list[0], ...many] }) });
+    const m7 = p.model().groups.flatMap((g) => g.rows).find((r) => r.key === 'codex:M7');
+    eq([m7 && m7.unseen, asked.map((a) => a[0]), asked.every((a) => a[1] <= 50), asked.reduce((n, a) => n + a[1], 0)], [true, ['codex', 'codex'], true, 60],
+      'the panel asks the session list, through the core, about the rows it draws, at most 50 at a time');
+  }
 
   /* ── A title wraps in its place ── */
   eq(/\.name\{[^}]*flex:0 1 auto[^}]*white-space:normal;overflow-wrap:anywhere\}/.test(fs.readFileSync(path.join(root, 'src', 'supervisors', 'view.js'), 'utf8'))
@@ -107,10 +143,50 @@ module.exports = async ({ eq, tmp, root }) => {
     'a full list says so, with what counts as in use');
 
   /* ── Empty states ── */
-  eq([view.body(view.model(svc({}), null)), /No other conversation is open\./.test(view.body(view.model({ ...svc({}), sessions: () => [list[0]] }, front)))],
-    ['<p class="empty">Open a conversation. The conversations ticked here are the ones it manages.</p>', true], 'with nothing in front, and with no other open conversation');
+  const alone = { ...svc({}), sessions: () => [list[0]] };
+  eq([view.body(view.model({ ...svc({}), sessions: () => [] }, null)), view.body(view.model(alone, front)).includes('<p class="empty">No other conversation is open in a VS Code window or running in the background.</p>')],
+    ['<p class="empty">Open a conversation. The conversations ticked here are the ones it manages.</p>', true],
+    'with nothing in front, and with no other open conversation, which counts the ones that run in the background with no window');
   eq(/<span class="t">this new conversation<\/span>/.test(view.body(view.model({ ...svc({}), sessions: () => [{ ...list[0], title: '' }], titleOf: () => '' }, front))), true,
     'a conversation in front with no title yet is "this new conversation"');
+
+  /* ── Supervisor at the top: whose list the panel shows ── */
+  {
+    const tblS = { 'codex:O2': sup(['codex:A2']) };
+    const ms = view.model(svc(tblS), front, { windows });
+    eq(ms.choose && [ms.choose.subject, ms.choose.list.map((c) => [c.key, c.name, c.agent])],
+      ['', [['codex:O2', 'Other supervisor', 'Codex'], ['codex:S1', 'Lead desk', 'Codex'], ['codex:A1', 'Zeta open', 'Codex'], ['codex:W1', 'In window two', 'Codex']]],
+      'Supervisor offers the supervisors first, then the open conversations that can supervise, the last active first; not one another supervisor manages, nor one that is not open');
+    const hs = view.body(ms);
+    eq([hs.startsWith('<div class="pick"><label>Supervisor <select data-subject title="The conversation whose list this is"><option value="" selected>The conversation in front</option>'),
+      hs.includes('<option value="codex:O2">Other supervisor (Codex)</option>'), /<span class="who"><span>Managed by /.test(hs)], [true, true, true],
+    'it comes first, with "The conversation in front" chosen and each other one as "<title> (<agent>)", the hover on the box rather than on the heading');
+    const chosen = view.model(svc(tblS), front, { windows, subject: 'codex:O2' });
+    const hc = view.body(chosen);
+    eq([chosen.front.key, chosen.choose.subject, chosen.count, chosen.groups.flatMap((g) => g.rows.map((r) => [r.key, r.ticked])).filter((x) => x[0] === 'codex:S1' || x[1]),
+      hc.includes('<option value="codex:O2" selected>Other supervisor (Codex)</option>'), /Managed by <\/span><b><span class="t">Other supervisor<\/span>/.test(hc)],
+    ['codex:O2', 'codex:O2', 1, [['codex:A2', true], ['codex:S1', false]], true, true],
+    'once one is chosen the panel is about it: its heading and its ticks, with the conversation in front a row to tick');
+    const gone = view.model(svc(tblS), front, { windows, subject: 'codex:nowhere' });
+    eq([gone.front.key, gone.choose && gone.choose.subject], ['codex:S1', ''], 'a chosen one that can no longer supervise leaves the panel about the conversation in front');
+    const none = view.model(alone, front);
+    eq([none.choose, /data-subject/.test(view.body(none))], [null, false], 'with no other conversation to choose, there is no Supervisor box');
+    const empty = view.body(view.model(svc(tblS), null, { windows }));
+    eq(/^<div class="pick">.*<\/div><p class="empty">Open a conversation\./s.test(empty), true, 'with nothing in front it is offered above the line that says so');
+  }
+
+  /* ── A conversation in front that cannot be a supervisor ── */
+  {
+    const plainCodex = { ...conv('N1', 'Plain Codex', true, 0), supervises: false };
+    const cs = (c) => ({ ...svc({}), sessions: () => [c], titleOf: () => '' });
+    eq([view.body(view.model(cs(plainCodex), { sourceId: 'codex', sessionId: 'N1' })),
+      view.body(view.model(cs({ ...plainCodex, title: '' }), { sourceId: 'codex', sessionId: 'N1' })),
+      view.body(view.model(cs({ key: 'other-agent:Z1', sourceId: 'other-agent', sessionId: 'Z1', label: 'Other Agent', title: '', open: true, supervises: false }), { sourceId: 'other-agent', sessionId: 'Z1' }))],
+    ['<p class="empty">"Plain Codex" is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there.</p>',
+      '<p class="empty">The tab in front is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there.</p>',
+      '<p class="empty">The tab in front is an Other Agent conversation, which can neither be a supervisor nor be managed.</p>'],
+    'it is named by its title, or "The tab in front" with none, with its agent, and whether a supervisor can manage it');
+  }
 
   /* ── What the user does ── */
   const opened = [], ticks = [], picked = [], said = [];
@@ -137,4 +213,17 @@ module.exports = async ({ eq, tmp, root }) => {
   await panel.act({ type: 'tick', key: 'codex:A1', on: true });
   eq([said.length, said[0] && said[0][0], said[0] && stamp.test(said[0][1]), said[0] && said[0][1].replace(stamp, '')], [1, 'info', true, 'Not ticked: this list is full.'],
     'a tick refused says so with the time before it');
+  /* Supervisor at the top: a choice there is where the ticks go, until "The conversation in front" is chosen again. */
+  const ticked = [];
+  acting.panel.tick = async (me, k, on) => { ticked.push([me, k, on]); return { outcome: 'ticked' }; };
+  await panel.act({ type: 'subject', key: 'codex:O2' });
+  await panel.act({ type: 'tick', key: 'codex:S1', on: true });
+  const whose = panel.model().front.key;
+  await panel.act({ type: 'subject', key: '' });
+  await panel.act({ type: 'tick', key: 'codex:A1', on: true });
+  eq([ticked, whose, panel.model().front.key], [[['codex:O2', 'codex:S1', true], ['codex:S1', 'codex:A1', true]], 'codex:O2', 'codex:S1'],
+    'a tick goes to the supervisor chosen under Supervisor, and to the conversation in front once that is chosen again');
+  const page = view.shell('', 'n0nce', 'csp');
+  eq([/select\[data-subject\]'\)\) \{[^}]*vscode\.postMessage\(\{ type: 'subject', key: t\.value \}\)/.test(page), /if \(picking\(\)\) held = e\.data\.html/.test(page)], [true, true],
+    'the page sends the choice, and keeps a new list back while the box is open so that it does not close under the pointer');
 };

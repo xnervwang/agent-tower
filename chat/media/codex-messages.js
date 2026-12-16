@@ -46,7 +46,7 @@
   /* A long paste an older message sent as a file of its own: the file's name, and the words on its card (sentPasteCard). */
   const PASTE_NAME = 'Pasted text.txt';
   const PASTE_TITLE = 'Pasted text';
-  /* A message that asks Codex to carry out its plan, and what Codex's panel shows in its place. */
+  /* What Codex's panel shows in place of a message that carries out a changed plan (implementsChangedPlan). */
   const IMPLEMENT_PLAN = 'Yes, implement this plan';
   /* The words of an image written into the reply as data, turned off and with no alt text. */
   /* The first message of a sub-agent that carries on its parent's turns, and the card it shows above it. */
@@ -75,17 +75,15 @@
     const m = /^\/goal[ \t]+(\S[\s\S]*)$/i.exec(String(text == null ? '' : text).trim());
     return m ? m[1].trim() : '';
   }
-  /* Whether a message is the one Codex's panel sends to carry out the plan Codex proposed: "Please implement the plan.",
-     or the plan after "PLEASE IMPLEMENT THIS PLAN:". */
-  const implementsPlan = (text) => {
-    const t = String(text == null ? '' : text);
-    return t.trim() === 'Please implement the plan.' || t.trimStart().startsWith('PLEASE IMPLEMENT THIS PLAN:');
-  };
+  /* Whether a message carries out a plan that was changed before it went: the plan after "PLEASE IMPLEMENT THIS PLAN:".
+     "Please implement the plan." itself, clicked or typed, is no such message: Codex's panel sends those words from its
+     message box with a line break at the end, and its own check wants the bare words, so it draws them as written. */
+  const implementsChangedPlan = (text) => String(text == null ? '' : text).trimStart().startsWith('PLEASE IMPLEMENT THIS PLAN:');
   /* A user message as the page draws it: one that set a goal shows its objective, marked as a goal; one that carries out
-     the plan shows "Yes, implement this plan" in place of its words, marked so that it offers no Edit message. */
+     a changed plan shows "Yes, implement this plan" in place of its words, marked so that it offers no Edit message. */
   function userItem(item) {
     if (!item || item.kind !== 'user' || item.supervisor || item.sender) return item;
-    if (implementsPlan(item.text)) return { ...item, text: IMPLEMENT_PLAN, implementPlan: true };
+    if (implementsChangedPlan(item.text)) return { ...item, text: IMPLEMENT_PLAN, implementPlan: true };
     const objective = goalObjective(item.text);
     return objective ? { ...item, text: objective, goal: true } : item;
   }
@@ -747,7 +745,7 @@
       viewerZoomKey, withoutTokens, pasteFiles, takeRanges, rangeChips, rangeFiles, hasCards, sent, fileTile };
   }
 
-  return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, replyParts, implementsPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
+  return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, replyParts, implementsChangedPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
     viewerArrows, viewerZoomKey, resourceParts, mentionParts, codeCommentOf, takeCodeComments, create,
     CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_NAME };
 }));

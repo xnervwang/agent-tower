@@ -281,7 +281,8 @@ body[data-agent="Codex"] .att-paste .cx-paste-sub {
 
 /* ---------- your messages, a supervisor's and another conversation's ---------- */
 
-/* A message that carries out the plan offers no Edit message, as on Codex's panel. */
+/* A message that carries out a changed plan (codex-messages.js implementsChangedPlan) offers no Edit message, as on
+   Codex's panel. */
 body[data-agent="Codex"] .msg.user.cx-implement .edit-msg {
   display: none !important;
 }

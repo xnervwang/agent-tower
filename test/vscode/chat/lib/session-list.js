@@ -13,8 +13,8 @@
  *   dots       each of the five, from what another VS Code window reports of its conversations (the window states
  *              chat/src/host/window-states.js reads) and from the plans' questions; one open in that window is dimmed,
  *              and its hover names the window.
- *   actions    rename, the source's own Fork, archive and unarchive, and delete from Archived, carried out by OpenCode;
- *              no Delete for the one open here.
+ *   actions    rename, the source's own Fork, archive and unarchive, and delete, carried out by OpenCode; Delete on the one
+ *              open here says it cannot delete it yet.
  *   reopening  a row of Recently closed, and Find Conversation by part of the id.
  *   New        the New bar's agent of the chat's source, in a tab.
  *   usage      the chat's part of Account & usage.
@@ -262,8 +262,8 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     check(!!renamed && !!await h.wait((r) => (h.find(r, green, 'ungrouped') || {}).title === 'Renamed from the list'), 'Rename on a row changes the title in OpenCode');
     await h.row(green).click({ button: 'right' });
     const items = await h.menu();
-    check(!!items && items.includes('Fork Conversation') && items.includes('Rename') && items.includes('Archive') && !items.includes('Delete...'),
-      'an OpenCode row\'s menu has its own Fork Conversation, Rename and Archive, and no Delete outside Archived', items);
+    check(!!items && items.includes('Fork Conversation') && items.includes('Rename') && items.includes('Archive') && items.includes('Delete...'),
+      'an OpenCode row\'s menu has its own Fork Conversation, Rename and Archive, and Delete though it is not archived', items);
     const before = await h.frontId();
     await h.item('Fork Conversation').click();
     const fork = await until(async () => { const f = await h.frontId(); return f && f !== before && !made.includes(f) ? f : null; }, 20000);
@@ -287,8 +287,13 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.wait((r) => h.find(r, sessionId, 'archived'));
     await h.row(sessionId, 'archived').click({ button: 'right' });
     const hereItems = await h.menu();
-    check(!!hereItems && !hereItems.includes('Delete...'), 'the menu of a conversation open in this window has no Delete', hereItems);
-    await page.keyboard.press('Escape');
+    check(!!hereItems && hereItems.includes('Delete...'), 'the menu of a conversation open in this window has Delete too', hereItems);
+    await h.item('Delete...').click();
+    const held = await until(() => page.evaluate(() => { const d = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return d ? d.innerText : null; }), 8000);
+    check(!!held && /Can’t delete “.*” yet/.test(held) && held.includes('A chat has it open. Close that chat, or start a new session there.'),
+      'which says it cannot delete it yet, since a chat has it open, as the Claude Code panel does', held);
+    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^OK$/ }).first().click().catch(() => {});
+    check(!!await h.wait((r) => h.find(r, sessionId, 'archived')), 'and it stays');
     await h.act(red, 'archive');
     await h.wait((r) => h.find(r, red, 'archived'));
     await h.away();

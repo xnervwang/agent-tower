@@ -958,8 +958,8 @@ function start(context, log, gate, channel, core) {
       undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo }) : null;
     /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior (src/host/codex-cmds.js). */
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m) });
-    /* Its log's conversation detail mode, and Retry under a turn a busy server failed (src/host/codex-timeline.js). */
-    if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv });
+    /* Its log's conversation detail mode, Retry under a turn a busy server failed, and its plans in the page's plan tab (src/host/codex-timeline.js). */
+    if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv, planTab: () => chat.planTab() });
     /* The answers to the model's questions in a reply, sent at once (src/host/codex-ask.js). */
     if (cxComposer) require('./src/host/codex-ask').answerPage(cxComposer, { conversation: conv, post: (m) => chat.post(m), log });
     /* A Claude Code page's session changes, prompt cache, /status, /sandbox, /skills and /plugin dialogs and auto mode
@@ -968,6 +968,9 @@ function start(context, log, gate, channel, core) {
       engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log,
       /* /plan <description> and the words a command hands to the program go out as this tab's message box sends one. */
       send: (text) => deliverHere(entry.id, text), passesWords: true }) : null;
+    /* Its Claude in Chrome beside them: /chrome, the dialog's data and changes, and the offer to install the extension
+       (src/host/claude-chrome.js). */
+    if (clExtras) require('./src/host/claude-chrome').addChrome(clExtras, { vscode, conversation: conv, post: (m) => chat.post(m), log, memo });
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
@@ -990,8 +993,8 @@ function start(context, log, gate, channel, core) {
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
         const codex = engine === 'codex';
-        /* A Codex conversation's /new and /goal are worded as Codex's own, and it has no /rename, /archive or
-           /extension-settings, which Codex's own page does not have either: Codex's Rename is in its header. The
+        /* A Codex conversation's /new and /goal are worded as Codex's own, and it has no /rename or /archive,
+           which Codex's own page does not have either: Codex's Rename is in its header. The
            sidebar's Codex conversation that waits for its first message has /rename, as Claude Code's new conversation
            page has, for its page draws no header (nameStandby). */
         const list = [{ name: 'new', description: codex ? 'Start a blank chat in the same workspace' : `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
@@ -1013,7 +1016,8 @@ function start(context, log, gate, channel, core) {
           list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
-        if (!codex) list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' });
+        /* Every agent's page opens this extension's settings, as the Claude Code panel's Settings section does. */
+        list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' });
         list.push({ name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
           /* `over`: Claude Code's own are commands of its terminal (src/host/transcript.js). */
           { name: 'copy', description: 'Copy the latest reply, or with a number N the N-th latest', icon: 'copy', args: true, over: true },
@@ -1140,6 +1144,16 @@ function start(context, log, gate, channel, core) {
     const noteFront = () => { if (panel.active) { frontId = entry.id; otherChatLast(false); noteAddTarget(); } };
     noteFront();
     const offFront = panel.onDidChangeViewState(noteFront);
+    /* A chat tab coming forward puts the sidebar behind it, and a page taking the focus puts its own in front
+       (src/host/chat-sidebar.js aheadOne()). */
+    {
+      const tell = (fn) => { try { fn(); } catch (_) { /* no sidebar yet */ } };
+      const tabAhead = () => { if (panel.inSidebar !== true && panel.active) tell(() => sidebar.tabInFront()); };
+      const offAhead = [panel.onDidChangeViewState(tabAhead),
+        panel.webview.onDidReceiveMessage((m) => { if (m && m.type === 'pageFocused') tell(() => sidebar.pageFocused(panel)); })];
+      tabAhead();
+      panel.onDidDispose(() => { for (const d of offAhead) d.dispose(); });
+    }
     const draft = drafts.get(entry.id);
     if (draft) { drafts.delete(entry.id); chat.compose({ draft }); }
     /* Another page of this conversation has the turns this window ran since it opened, which conv.saved lacks. */
@@ -1425,16 +1439,26 @@ function start(context, log, gate, channel, core) {
     }
     return staging;
   };
-  /* Whether conversation `id` of `engine` is to be archived now: a Codex one once the user says so (archiveQuestion),
-     its running turn stopped first; any other at once. */
+  /* Whether conversation `id` of `engine` is to be archived now: a Codex one that runs or has a wake-up once the user
+     says so (archiveQuestion), its running turn stopped and its wake-up removed first, so that neither goes on in the
+     archived conversation; any other at once. */
   const archiveAsked = async (id, engine) => {
     const live = id ? manager.get(id) : null;
     const running = !!live && (live.state === 'working' || live.state === 'waiting');
-    const asked = archiving.archiveQuestion(engine, running);
+    let codex = null;
+    if (engine === 'codex' && id) { try { codex = backend.engine('codex'); } catch (_) { codex = null; } }
+    const wakeup = await archiving.hasWakeup(codex, id);
+    const asked = archiving.archiveQuestion(engine, running, wakeup);
     /* Without a conversation or a way to archive it, archiveHere() says why at once. */
     if (!asked || !id || !archiving.canArchive(core)) return true;
     if ((await showModal('warning', asked.question, asked.detail, asked.button)) !== asked.button) return false;
     if (running) { try { if (typeof live.conversation.abort === 'function') await live.conversation.abort(); } catch (_) { /* already stopped */ } }
+    /* The one asked about, or one a running turn set while the question was open: archiving removes it, as Codex's
+       removes the chat's scheduled task. Left in place, it would go on waking the archived conversation. */
+    if (wakeup || await archiving.hasWakeup(codex, id)) {
+      const gone = await archiving.removeWakeup(codex, id);
+      if (gone.error) { fail("Couldn't archive the conversation", new Error(`its wake-up could not be removed: ${gone.error}`)); return false; }
+    }
     return true;
   };
   /* A modal message of `kind` ('warning' or 'info'); resolves with the button picked, or undefined. */
@@ -1806,13 +1830,19 @@ function start(context, log, gate, channel, core) {
     tell('This conversation was taken over by another VS Code window.');
   });
 
+  /* Brings page `p` of a conversation forward. A chat tab's puts the sidebar behind it, which revealing a tab already in
+     front does not tell by itself; the sidebar's page tells the sidebar (src/host/chat-sidebar.js viewPanel). */
+  function bringForward(p) {
+    if (!sidebar.isSidebar(p)) sidebar.tabInFront();
+    p.reveal(p.viewColumn);
+  }
   /* Brings the conversation's tab or the sidebar showing it in this window to the front, or opens it in a new tab or,
      with `where` 'sidebar', in the sidebar. A tab or sidebar there that shows only why the conversation did not open
      tries to open it again. Returns false when another window has it open and does not let go. A new tab goes where
      placeChat() puts it, `fromList` for a conversation picked in a list. */
   async function openSession(id, where = 'tab', { fromList = false, viewColumn = 0 } = {}) {
     const panel = manager.panelOf(id);
-    if (panel) { panel.reveal(panel.viewColumn); return true; }
+    if (panel) { bringForward(panel); return true; }
     if (locks.holder(id) && !(await takeOver(id))) return false;
     if (where === 'sidebar') {
       const shown = await sidebar.open(id);
@@ -3199,6 +3229,8 @@ function start(context, log, gate, channel, core) {
     openUnshown: (id) => openUnshown(id),
     show: (id) => showPage(id),
     sidebarFront: () => sidebar.visibleOne(),
+    sidebarAhead: () => sidebar.aheadOne(),
+    onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn),
     isOwn: (id) => { const e = backend.engineOf(id) || hostEngine(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
     planDir: () => workplan.planDir(),
@@ -3216,7 +3248,7 @@ function start(context, log, gate, channel, core) {
        as openSession() brings it. */
     reveal: async (id) => {
       const p = manager.panelOf(id);
-      if (p) { p.reveal(p.viewColumn); return true; }
+      if (p) { bringForward(p); return true; }
       return chatTabs(id).length > 0 ? (await openSession(id)) === true : false;
     },
     openHere: (id) => openSession(id),
@@ -3400,7 +3432,7 @@ function start(context, log, gate, channel, core) {
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
-        closeTabs: (id) => closeShown(id), shownIn, goesOn: () => backend.usesHost, sidebarFront: () => sidebar.visibleOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
+        closeTabs: (id) => closeShown(id), shownIn, goesOn: () => backend.usesHost, sidebarFront: () => sidebar.visibleOne(), sidebarAhead: () => sidebar.aheadOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */

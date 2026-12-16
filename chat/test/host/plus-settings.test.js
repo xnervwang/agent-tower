@@ -128,9 +128,10 @@ test('a setting chosen in the Codex extension is carried over unless the user se
     ['codexPlus.disabledSkills', 'agentTower.chat.codex.disabledSkills', ['x']],
     ['codexPlus.wakeUps', 'agentTower.chat.codex.wakeUps', false],
     ['codexPlus.timestamps', 'agentTower.chat.timestamps', false],
-  ], 'one the user set here is left; one alike only in name, or with no counterpart, is not carried');
+    ['codexPlus.deleteArchivedAfterDays', 'agentTower.sessions.deleteArchived', false],
+  ], 'one the user set here is left; one alike only in name, or with no counterpart, is not carried; 0 days, never delete, turns deleting off');
   assert.equal(f.user['agentTower.chat.codex.detachedEndNotices'], true);
-  assert.equal(['agentTower.chat.contextMeter', 'agentTower.sessions.deleteAfterDays', 'agentTower.sessions.deleteArchived', 'agentTower.chat.tabBarButton'].some((k) => k in f.user), false,
+  assert.equal(['agentTower.chat.contextMeter', 'agentTower.sessions.deleteAfterDays', 'agentTower.chat.tabBarButton'].some((k) => k in f.user), false,
     'nor one whose counterpart here also governs what is not Codex\'s, as the tab bar button does');
   assert.equal(f.user['codexPlus.skillsListBudget'], 5000, 'the Codex extension\'s own value stays');
   assert.ok(f.writes.every(([, , t]) => t === 1), 'written to the user\'s settings');
@@ -139,6 +140,30 @@ test('a setting chosen in the Codex extension is carried over unless the user se
   f.user['agentTower.chat.codex.disabledSkills'] = [];
   assert.deepEqual(await takePlusSettings(f), [], 'each is carried over once');
   assert.deepEqual(['agentTower.chat.codex.skillsListBudget' in f.user, f.user['agentTower.chat.codex.disabledSkills']], [false, []]);
+});
+
+test('the days after which the Codex extension deleted archived conversations carry over only where they keep them longer than Agent Tower would', async () => {
+  const run = async (user) => { const f = fake(user); const lines = []; const done = await takePlusSettings({ ...f, log: (l) => lines.push(l) }); return { f, lines, done: done.map(([a, b, c]) => [a, b, c]) }; };
+  assert.deepEqual([PROPS['agentTower.sessions.deleteAfterDays'].default, PROPS['agentTower.sessions.deleteAfterDays'].maximum], [90, 3650]);
+  const never = await run({ 'codexPlus.deleteArchivedAfterDays': 0 });
+  assert.deepEqual(never.done, [['codexPlus.deleteArchivedAfterDays', 'agentTower.sessions.deleteArchived', false]], '0, never, turns deleting off');
+  const longer = await run({ 'codexPlus.deleteArchivedAfterDays': 120 });
+  assert.deepEqual(longer.done, [['codexPlus.deleteArchivedAfterDays', 'agentTower.sessions.deleteAfterDays', 120]], 'more days than Agent Tower\'s 90 are taken');
+  const huge = await run({ 'codexPlus.deleteArchivedAfterDays': 9999 });
+  assert.deepEqual(huge.done, [['codexPlus.deleteArchivedAfterDays', 'agentTower.sessions.deleteAfterDays', 3650]], 'at most the 3650 days Agent Tower takes');
+  for (const days of [30, 45, 90]) {
+    const fewer = await run({ 'codexPlus.deleteArchivedAfterDays': days });
+    assert.deepEqual([fewer.done, 'agentTower.sessions.deleteAfterDays' in fewer.f.user, 'agentTower.sessions.deleteArchived' in fewer.f.user], [[], false, false],
+      `${days} days, no longer than Agent Tower\'s 90, are left: Agent Tower\'s setting governs every agent\'s conversations`);
+    assert.ok(fewer.lines.some((l) => l.startsWith(`not carried over: codexPlus.deleteArchivedAfterDays is ${days}:`)), 'and the output channel says so');
+  }
+  const unset = await run({});
+  assert.deepEqual([unset.done, Object.keys(unset.f.user)], [[], []], 'not set there, its default of 30 days, is not carried');
+  const own = await run({ 'codexPlus.deleteArchivedAfterDays': 0, 'agentTower.sessions.deleteArchived': true });
+  assert.deepEqual([own.done, own.f.user['agentTower.sessions.deleteArchived']], [[], true], 'one the user set here stays');
+  const again = await takePlusSettings({ ...never.f });
+  never.f.user['agentTower.sessions.deleteArchived'] = undefined;
+  assert.deepEqual([again, await takePlusSettings({ ...never.f })], [[], []], 'and it is carried once, so a later reset stays');
 });
 
 test('a page setting both replaced extensions had: the Claude one is carried, and one taken before is not taken again from the Codex one', async () => {

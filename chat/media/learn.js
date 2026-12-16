@@ -13,6 +13,13 @@
  * The page loads this file as window.Learn before chat.js, which calls mount() on a Claude Code page and tells it of
  * the calls and messages it draws (noteCall, noteSent, noteMode). doneBy(), the milestones and their words are the
  * logic, for the tests.
+ *
+ * It shows only where Claude Code's panel shows it by default: for the claude.ai account the program keeps, while the
+ * program sends analytics; not with Amazon Bedrock, Google Vertex AI, Microsoft Foundry, an API key or a token. The
+ * engine says which (src/engines/claude/account.js onboardingOf) in the `onboarding` of the Account and usage dialog's
+ * data, which gate() asks the page's host for (chat/src/host/claude-extras.js 'claudeDialog' { kind: 'usage' }) and
+ * asks again when the program's options or the sign-in card change. Until it answers, the checklist is not shown, as
+ * the panel shows it only once it knows how the program signs in.
  */
 (function (root, factory) {
   const api = factory();
@@ -56,6 +63,35 @@
   /* The milestone a permission mode chosen does: one that asks less than Manual. */
   const doneByMode = (mode) => (mode === 'acceptEdits' || mode === 'auto' ? ['auto-accept'] : []);
 
+  /* The number gate() asks under: no dialog of the page's uses it, as theirs count up from 1, so none of them takes the
+     answer for its own. */
+  const GATE_SEQ = -1;
+  /* The page's messages after which how the program signs in may have changed. */
+  const RECHECK = Object.freeze(['options', 'claudeSignIn', 'reset']);
+  /* Whether the Account and usage dialog's data says the checklist is shown. */
+  const offeredBy = (data) => !!data && typeof data === 'object' && data.onboarding === true;
+
+  /*
+   * Whether the checklist is shown for the page's conversation, kept from the host's answers: `post(m)` sends the page's
+   * host a message, `listen(fn)` has fn hear each message the host sends. Returns { now(), onChange(fn) }.
+   */
+  function gate({ post, listen }) {
+    let offered = false;
+    const fns = new Set();
+    const ask = () => { try { post({ type: 'claudeDialog', kind: 'usage', seq: GATE_SEQ }); } catch (_) { /* the page is going */ } };
+    listen((m) => {
+      if (!m || typeof m !== 'object') return;
+      if (m.type === 'claudeDialog' && m.kind === 'usage' && Number(m.seq) === GATE_SEQ) {
+        const now = offeredBy(m.data);
+        if (now === offered) return;
+        offered = now;
+        for (const fn of [...fns]) { try { fn(); } catch (_) { /* the listener's own */ } }
+      } else if (RECHECK.includes(m.type)) ask();
+    });
+    ask();
+    return { now: () => offered, onChange: (fn) => { if (typeof fn === 'function') fns.add(fn); } };
+  }
+
   function read(store, key, fallback) {
     try { const v = store.getItem(key); return v == null ? fallback : v; } catch (_) { return fallback; }
   }
@@ -66,10 +102,12 @@
   /*
    * Draws the checklist into `box` (the empty page's) and keeps it: `deps` gives el(tag, cls, text), icon(name),
    * store (localStorage), hidden() (the setting), since (when the page started: earlier calls, which a reload draws
-   * again, do not count), put(text) (a prompt into the message box) and open(url).
+   * again, do not count), put(text) (a prompt into the message box) and open(url); `offered`, optional, is gate()'s
+   * answer, without which the checklist is shown.
    */
   function mount(box, deps) {
     const { el, icon, store, put, open } = deps;
+    const offered = deps.offered && typeof deps.offered.now === 'function' ? deps.offered : null;
     let shown = '';
     const done = () => doneIn(store);
     const setDone = (list) => { try { store.setItem(DONE_KEY, JSON.stringify(list)); } catch (_) { /* no storage */ } paint(); };
@@ -81,7 +119,7 @@
     };
     function paint() {
       const list = done();
-      const off = deps.hidden() || read(store, HIDDEN_KEY, '') === 'true';
+      const off = deps.hidden() || read(store, HIDDEN_KEY, '') === 'true' || (offered !== null && offered.now() !== true);
       box.hidden = off;
       box.replaceChildren();
       if (off) return;
@@ -133,6 +171,7 @@
       try { store.setItem(HIDDEN_KEY, 'true'); } catch (_) { /* no storage */ }
       paint();
     }
+    if (offered && typeof offered.onChange === 'function') offered.onChange(() => paint());
     paint();
     return {
       paint,
@@ -142,5 +181,5 @@
     };
   }
 
-  return { MILESTONES, doneBy, doneByMode, doneIn, mount, DONE_KEY, HIDDEN_KEY, DOCS, FEEDBACK };
+  return { MILESTONES, doneBy, doneByMode, doneIn, mount, gate, offeredBy, GATE_SEQ, RECHECK, DONE_KEY, HIDDEN_KEY, DOCS, FEEDBACK };
 }));

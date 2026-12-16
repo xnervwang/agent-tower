@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { TAKEN } = require('../../src/host/plus-settings');
+const pack = require('../../../shared/build/pack-vsix');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
@@ -45,9 +46,25 @@ test('Toggle Focus View works from a chat in the sidebar, and the sidebar\'s his
 test('the walkthrough of the chat pages, and Open Walkthrough, which opens it', () => {
   const [walk] = PKG.contributes.walkthroughs;
   assert.equal(walk.id, 'agentTower.chatWalkthrough');
-  assert.deepEqual(walk.steps.map((s) => s.id), ['agentTower.chatWalkthrough.start', 'agentTower.chatWalkthrough.chat', 'agentTower.chatWalkthrough.conversations']);
-  for (const s of walk.steps) assert.ok(s.media && fs.existsSync(path.join(ROOT, '..', s.media.image)), `${s.id}: its picture is in the package`);
-  assert.match(walk.steps[0].description, /\(command:agentTower\.chat\.newConversation\)/);
+  assert.deepEqual(walk.steps.map((s) => s.id), ['agentTower.chatWalkthrough.welcome', 'agentTower.chatWalkthrough.start',
+    'agentTower.chatWalkthrough.chat', 'agentTower.chatWalkthrough.conversations']);
+  const rules = pack.ignoreRules(path.join(ROOT, '..'));
+  const shipped = (rel) => fs.existsSync(path.join(ROOT, '..', rel)) && !pack.ignored(rules, rel);
+  for (const s of walk.steps) {
+    const file = s.media && (s.media.image || s.media.markdown);
+    assert.ok(file && shipped(file), `${s.id}: its media is in the package`);
+    if (!s.media.markdown) continue;
+    const md = fs.readFileSync(path.join(ROOT, '..', file), 'utf8');
+    const pictures = [...md.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)].map((m) => m[1]);
+    assert.ok(pictures.length, `${s.id}: its markdown shows a picture`);
+    for (const p of pictures) assert.ok(shipped(path.posix.join(path.posix.dirname(file), p)), `${s.id}: ${p} is in the package`);
+  }
+  /* Claude Code's first step introduces it, with no button; this one says that Agent Tower runs three agents. */
+  const [welcome, start] = walk.steps;
+  assert.doesNotMatch(welcome.description, /\(command:/);
+  assert.equal(welcome.completionEvents, undefined);
+  for (const agent of ['Claude Code', 'Codex', 'OpenCode']) assert.ok(welcome.description.includes(agent), `the first step names ${agent}`);
+  assert.match(start.description, /\(command:agentTower\.chat\.newConversation\)/);
   assert.ok(PKG.contributes.commands.some((c) => c.command === 'agentTower.chat.openWalkthrough' && c.title === 'Open Walkthrough'));
   assert.match(INDEX, /executeCommand\('workbench\.action\.openWalkthrough',\n\s*`\$\{context\.extension \? context\.extension\.id : 'xnervwang\.agent-tower'\}#agentTower\.chatWalkthrough`, false\)/);
 });
