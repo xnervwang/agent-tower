@@ -367,7 +367,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 /* The count of resets on hand, as the Available tab of Codex's page shows it. */
 .reset-count {
-  align-self: flex-start;
+  width: fit-content;
   margin-top: 8px;
   padding: 4px 10px;
   border-radius: 8px;

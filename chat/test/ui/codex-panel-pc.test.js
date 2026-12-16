@@ -83,4 +83,5 @@ test('Usage limit resets shows how many are on hand, as Codex\'s Available tab d
   const tab = p.main.querySelector('.reset-count');
   assert.ok(tab, 'the count above the resets');
   assert.equal(tab.textContent, 'Available 1');
+  assert.match(CSS, /\.reset-count\s*\{[^}]*width:\s*fit-content/, 'as wide as its words, a tab rather than a bar');
 });
