@@ -1,65 +1,69 @@
 # Known limits
 
-These limits apply across Agent Tower features; for limits specific to one feature, use the chapter links at the end.
+These limits apply across Agent Tower; for those specific to one feature, see its chapter in the list at the end.
 
 ## Windows of one machine
 
-Your VS Code windows keep each other up to date on each conversation's state, notifications and the status bar count through files in `~/.agent-work-plan`, in your home folder on the machine where Agent Tower runs. The windows also pass along answers you send from the [Answer view](conversations-panel.md#answer-a-question), deliver messages between conversations and request that another window open a conversation. VS Code Stable and VS Code Insiders share that folder when both run on the same machine.
+Your VS Code windows use files in `~/.agent-work-plan`, in your home folder on the machine where Agent Tower runs, to keep each other up to date on each conversation's state, notifications, and the status bar count.
 
-In a Remote-SSH window, Agent Tower uses the remote machine's folder, so the window shares updates only with windows connected to that machine.
+Your windows also use this folder to pass on answers you send from the [Answer view](conversations-panel.md#answer-a-question), deliver messages between conversations, and ask another window to open a conversation. VS Code and VS Code Insiders share the folder when both run on the same machine.
+
+In a Remote-SSH window, Agent Tower uses `~/.agent-work-plan` on the remote machine. The window shares all of this only with windows connected to that machine.
 
 ## Bringing another window to the front
 
-When a conversation is open in another window, you can bring that window to the front by choosing **Open** on a notification, clicking its row in the **Conversations** sidebar or choosing **Go to the conversation**. Agent Tower uses VS Code's `code` command with the window's folder or saved workspace.
+If a conversation is open in another window, you can bring that window to the front by choosing **Open** on a notification, clicking the conversation's row in the **Conversations** sidebar, or choosing **Go to the conversation**. Agent Tower uses VS Code's `code` command with the window's folder or saved workspace.
 
-Agent Tower cannot bring a window to the front if it has no folder, has an untitled workspace or uses a remote folder. The command also cannot reach a VS Code instance you start with its own `--user-data-dir`. In each case, the conversation still appears in that window.
+Agent Tower cannot bring the window to the front if it has no folder, has an untitled workspace, or has a remote folder open. It also cannot reach a VS Code instance you started with its own `--user-data-dir`. In each case, the conversation still comes to the front inside its window.
 
 ## Remote-SSH
 
-If a Remote-SSH window reloads before reconnecting, Agent Tower reopens any chat tab you closed during the disconnection. Close it again after the window reconnects. Turning off `agentTower.chat.reopenDroppedTabs` prevents this, but Agent Tower also skips reopening any chat tabs that VS Code did not restore.
-
+If a Remote-SSH window reloads before it reconnects, Agent Tower reopens any chat tabs you closed while the connection was down. You can close them again once the connection is back. To prevent Agent Tower from reopening them, turn off `agentTower.chat.reopenDroppedTabs`. It also turns off the reopening of chat tabs that VS Code did not restore.
 
 ## Restricted Mode
 
-In an untrusted workspace, Agent Tower reads and displays information. In the [**Conversations** sidebar](conversations.md#restricted-mode), you can open, search and filter conversations and mark them read or unread. Rows in the **Work plan** view have no pen. You cannot send answers from the [**Answer** view](conversations-panel.md#restricted-mode).
+In an untrusted workspace, Agent Tower shows existing information and limits what you can do to a few actions. In the [**Conversations** sidebar](conversations.md#restricted-mode), you can open, search, and filter conversations and mark them read or unread. Rows in the **Work plan** view have no pen, and you cannot send answers from the [**Answer** view](conversations-panel.md#restricted-mode).
 
-Agent Tower does not send or accept answers or messages, archive or delete conversations automatically, or change VS Code's [request limit](request-limit.md). Agent Tower starts its [chat pages](chat.md) only once you trust the workspace.
+Agent Tower does not send or accept answers or messages, archive or delete conversations on its own, or change VS Code's [request limit](request-limit.md) in an untrusted workspace. It starts its [chat pages](chat.md) only after you trust the workspace.
 
-VS Code can disable another extension in an untrusted window. If it does, Agent Tower stops showing that agent's conversations in its views until you trust the workspace.
+VS Code can disable another extension in an untrusted window. If it does, Agent Tower stops showing that extension's conversations in its views until you trust the workspace.
 
 ## Languages
 
+Most of Agent Tower is in English; the following parts are also available in Chinese.
+
 | Part | Languages |
 | --- | --- |
-| The Conversations panel and its Answer view, the status bar entry, the waiting words of plan rows (`waiting for ...`), and the pen's text and title | English, or Simplified Chinese when VS Code's display language is Simplified Chinese |
-| The [plan bar](plan-bar.md)'s supervisor label, `to decide` and waiting words | English, Simplified Chinese or Traditional Chinese, as `agentTower.chat.supervisorBadgeLanguage` picks: at `auto`, VS Code's display language |
-| The supervisors line in a row's details in the Conversations sidebar | English, Simplified Chinese or Traditional Chinese, following VS Code's display language |
-| Everything else: the Conversations sidebar, the notifications, the dialogs, the other command titles | English |
+| The Conversations panel and its Answer view, the status bar count, the waiting words on plan rows (`waiting for ...`), and the pen's text and title | Simplified Chinese when VS Code's display language is Simplified Chinese |
+| The [plan bar](plan-bar.md)'s supervisor label, `to decide` and its waiting words | Simplified or Traditional Chinese, set by `agentTower.chat.supervisorBadgeLanguage`, which follows VS Code's display language at `auto` |
+| The supervisors line in a row's details in the Conversations sidebar | Simplified or Traditional Chinese, following VS Code's display language |
 
 ## What depends on the agent's extension
 
-Agent Tower supports the features below for its own Claude Code, Codex and OpenCode conversations. For conversations another extension lists through Agent Tower's [protocol](protocol.md), you can use only the features that extension provides.
+Agent Tower's own Claude Code, Codex, and OpenCode conversations support all the features below. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
 
-- In the Conversations sidebar: opening a new conversation in VS Code's sidebar with **New in sidebar**, temporary conversations, renaming and deleting conversations, account and usage information, and the agent's own menu items
-- In the work plan and the Conversations panel: the pen on a plan row, the brief, and a supervisor's suggested answers
-- Messages between conversations
+- In the **Conversations** sidebar: **New in sidebar** to start a conversation in VS Code's sidebar, temporary conversations, renaming and deleting conversations, account and usage information, and the agent's own menu items.
+- In the **Work plan** view and the **Conversations** panel: the pen on a plan row, the brief, and a supervisor's suggested answers.
+- Messages between conversations.
 
 ## Terminal
 
-You can view conversations in Agent Tower only in editor chat tabs or in the **Agent Tower Chat** view in the sidebar. Claude Code's own VS Code extension lets you run Claude Code in VS Code's integrated terminal with `claudeCode.useTerminal`; Agent Tower has no terminal mode or setting for it. To use Claude Code in a terminal, run `claude` yourself; those conversations appear in Agent Tower's **Conversations** sidebar.
+Agent Tower opens a conversation's chat page only in an editor tab or in the **Agent Tower Chat** view. The Claude Code extension can run Claude Code in VS Code's integrated terminal with `claudeCode.useTerminal`. Agent Tower has no terminal mode or setting.
+
+To use Claude Code in a terminal, run `claude` yourself or choose **Open Claude Code in Terminal** ([Claude Code](claude.md)). Conversations you run in a terminal appear in the **Conversations** sidebar.
 
 ## Only on Linux
 
-Agent Tower finds the processes a conversation left running by reading `/proc`, which only Linux has. On macOS and Windows:
+Agent Tower finds processes that a conversation left running by reading `/proc`, which is available only on Linux. On macOS and Windows:
 
-- The Agent map does not list commands a conversation left running detached, and the background pill does not count them. It lists a `claude -p` worker a Claude Code conversation started only when the Bash command that started it shows the worker's session ID. Stop the others from a terminal.
+- The Agent map does not list commands a conversation left running detached, and the background pill does not count them; you can stop them from a terminal. The Agent map lists a `claude -p` worker started by a Claude Code conversation only if the command that started it shows the worker's session ID.
 - A Codex conversation is not told when one of its detached commands ends.
 
-Work the agent itself keeps running in the background is listed on every system: [Chat pages](chat.md#macos-and-windows).
+Agent Tower lists work the agent itself keeps running in the background on every system. See [macOS and Windows](chat.md#macos-and-windows).
 
 ## VS Code versions
 
-You need VS Code 1.96 or later to use Agent Tower. The [request limit](request-limit.md) is in VS Code's files in version 1.130 and later.
+Agent Tower requires VS Code 1.96 or later. The [request limit](request-limit.md) is present in VS Code's files starting with version 1.130.
 
 ## Limits in other chapters
 
@@ -69,8 +73,7 @@ You need VS Code 1.96 or later to use Agent Tower. The [request limit](request-l
 - In a remote window, the times in a row's details use the remote machine's time zone: [Conversations sidebar](conversations.md#limits).
 - Agent Tower shows no plan for a plan file over 8 MB: [Work plan](work-plan.md#limits).
 - Notifications appear only in a focused VS Code window, and there are no system notifications: [Notifications and the status bar](notifications.md#which-window-shows-a-notification).
-- OpenCode 1 lacks several features, and a conversation that Agent Tower reads back from OpenCode shows fewer details: [OpenCode](opencode.md#limits).
-- With every VS Code window closed, supervisors cannot tell what Codex and OpenCode conversations are doing: [Supervisor panel](supervisor.md#limits).
+- OpenCode 1 lacks several features, and a conversation Agent Tower reads back from OpenCode shows fewer details: [OpenCode](opencode.md#limits).
 - A Codex or OpenCode supervisor's tools need Python 3.7 or later: [Supervisor panel](supervisor.md#limits).
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).
-- Limits of Claude Code or Codex conversations alone: [Claude Code](claude.md) and [Codex](codex.md).
+- Claude Code's and Codex's own limits: [Claude Code](claude.md), [Codex](codex.md).

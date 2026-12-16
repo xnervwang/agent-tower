@@ -2,27 +2,27 @@
 
 ### Do I need the Claude Code or Codex VS Code extension?
 
-No. Agent Tower runs `claude` and `codex` itself. If you have the Claude Code extension installed, Agent Tower uses the copy of `claude` that comes with it. See [Claude Code](claude.md) and [Codex](codex.md) for where Agent Tower looks for each program.
+No. Agent Tower starts the `claude` and `codex` programs itself. If you have the Claude Code or Codex extension installed, Agent Tower uses the program that comes with it. For the locations Agent Tower checks, see [Claude Code](claude.md) and [Codex](codex.md).
 
 ### Where did my data and settings from Claude Code Plus, Codex Plus or OpenCode Agent Plus go?
 
-The first time Agent Tower started on your machine, it backed up those extensions' folders under `~/.agent-tower-migration/<time>/` and copied their work plans and other data into its own folders. It also carried over the settings you had changed in those extensions. See [Coming from another extension](migrate.md).
+The first time Agent Tower starts on your machine, it backs up those extensions' folders under `~/.agent-tower-migration/<time>/`. It copies your work plans and other data into its own folders and carries over the settings you changed in those extensions. See [Coming from another extension](migrate.md).
 
 ### Does a turn keep running if I close its tab?
 
-Yes. With `agentTower.chat.runInBackground` on by default, a turn keeps running after you close its tab. The Conversations sidebar shows the conversation as working until the turn ends, then marks it unread. If you turn the setting off, [closing a conversation's chat tab stops its running turn](background.md).
+Yes, if `agentTower.chat.runInBackground` is on, as it is by default. The **Conversations** sidebar shows the conversation as working until the turn ends, then marks it unread. If you turn it off, [closing the chat tab stops the turn](background.md).
 
 ### A conversation is missing from the Conversations sidebar. Where is it?
 
-In the **Conversations** sidebar, check the filter menu, the search box and the agent filter. To open the filter menu, click the funnel button below the New bar. The list leaves out temporary conversations and, by default, background runs, sub-agents and empty conversations. Look in **Archived**, which is collapsed, or check another workspace. The sidebar shows [conversations that started in this window's folders](conversations.md#what-the-list-shows).
+The **Conversations** sidebar leaves out temporary conversations and, by default, background runs, sub-agents and empty conversations. Check the filter menu (the funnel button below the **New** bar), the search box and the agent filter. Expand **Archived**, which starts collapsed. The sidebar also shows only [the conversations that started in this window's folders](conversations.md#what-the-list-shows), so the one you want may be in another workspace.
 
 ### Why did I get no notification?
 
-Only the focused window shows notifications, and it skips conversations you can see in that window. You get at most one notification for a question in the plan, and none for a reply to a turn you didn't start. Check the three settings in [Turn notifications off](notifications.md#turn-notifications-off), and see [when you get a notification](notifications.md#when-a-notification-is-shown).
+Only the focused window shows notifications, and it skips conversations you can already see in that window. You get at most one notification for a question in a plan and none for the reply to a turn you did not start. Check `agentTower.notifications.enabled`, `agentTower.notifications.finished` and `agentTower.notifications.waiting` as described in [Turn notifications off](notifications.md#turn-notifications-off).
 
 ### Why do the status bar and the sidebar's badge show different numbers?
 
-The [status bar](notifications.md#the-status-bar-count) counts conversations that need you across all projects on this machine. The sidebar's badge and its **Needs you** chip count only conversations in this window's project.
+The sidebar's badge and its **Needs you** chip count only this window's project. To see the count across all projects on this machine, check the [status bar](notifications.md#the-status-bar-count).
 
 ### Where is a conversation's plan file?
 
@@ -30,28 +30,28 @@ In the **Work plan** view's title bar, select **Agent Tower: Open the Work Plan 
 
 ### My Agent Tower chat tab stays blank.
 
-VS Code allows 32 requests in flight across all webview tabs in all windows, including Agent Tower's chat tabs. A blank chat tab is likely waiting for a free request slot. [Raise the request limit, then quit and reopen VS Code](request-limit.md).
+A blank chat tab is most likely waiting for a free request slot. VS Code allows 32 requests at once across all webview tabs in all windows, including Agent Tower chat tabs. [Raise the request limit, then quit and reopen VS Code](request-limit.md).
 
-### How do I keep the agent from spending tokens on these features?
+### How do I keep the agent from spending tokens on Agent Tower's features?
 
-Click the token mode entry in the status bar, which shows a dashboard icon and the mode's short name. Choose **Interface features** to add nothing to the agent's context, or **Essential features** to leave out the brief, wake-ups and detached-command notices. To turn features off one by one, choose **Custom**. See [token costs](token-costs.md).
+Click the token mode entry in the status bar, which shows a dashboard icon and the mode's short name. Choose **Interface features** to add nothing to the agent's context. **Essential features** leaves out the brief, wake-ups and detached-command notices; **Custom** lets you turn features off one at a time. See [token costs](token-costs.md).
 
 ### Does it work over Remote-SSH?
 
-Yes. Install Agent Tower on the remote machine. Both the extension and the agent programs it starts run there. Windows share notifications and conversation states only with [other windows connected to the same machine](known-limits.md#windows-of-one-machine).
+Yes. Install Agent Tower on the remote machine. It runs there and starts the agent programs there too. Windows share notifications and conversation states only with [windows connected to the same machine](known-limits.md#windows-of-one-machine).
 
 ### What happens to an archived conversation?
 
-You can still open the conversation from **Archived**. Agent Tower deletes it 90 days after you archive it or 90 days after its last message, whichever is later, unless the conversation is pinned, open, running or waiting for you. You can also [delete it by hand](archive-and-delete.md) sooner.
+You can still open it from **Archived**. Agent Tower deletes the conversation 90 days after you archive it or 90 days after its last message, whichever is later. It keeps the conversation if it is pinned, open, running or waiting for you. You can [delete it by hand](archive-and-delete.md) sooner.
 
 ### How do I get back a conversation I just closed?
 
-Open **Recently closed** in the sidebar and choose the conversation. Right after you close it, you can also press Ctrl+Shift+T (Cmd+Shift+T on macOS) to [reopen the conversation](conversations.md#reopen-a-closed-conversation).
+Open **Recently closed** in the sidebar and choose the conversation. Right after you close the conversation, Ctrl+Shift+T (Cmd+Shift+T on macOS) [reopens it](conversations.md#reopen-a-closed-conversation) with the **Agent Tower: Reopen Closed Conversation** command.
 
 ### A row says "this version of Agent Tower does not know this state".
 
-A newer version of Agent Tower wrote the plan. Your version leaves that row out of the counts by state. Update Agent Tower; see [when the plan looks wrong](work-plan.md#when-the-plan-looks-wrong).
+A newer version of Agent Tower wrote that plan. Your version does not count that row in any state. Update Agent Tower; see [When the plan looks wrong](work-plan.md#when-the-plan-looks-wrong).
 
 ### Can I answer a question in another window's conversation?
 
-Yes. The **Answer** view sends your answer to the window that shows the conversation. If the conversation isn't running, the view opens it first so you can [answer the question](conversations-panel.md#answer-a-conversation-that-is-in-another-window-or-not-running).
+Yes. Use the **Answer** view to send your answer to the window that shows the conversation. If the conversation is not running, the view opens it first so you can [answer the question](conversations-panel.md#answer-a-conversation-that-is-in-another-window-or-not-running).
