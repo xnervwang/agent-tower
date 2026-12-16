@@ -5134,7 +5134,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const boxLeft = await f.evaluate(() => !!document.querySelector('select[data-subject]'));
       check(!!alone && alone.includes('No other conversation is open in a VS Code window or running in the background.') && !boxLeft,
         'with the other conversations closed, the panel says no other conversation is open in a VS Code window or running in the background, with no Supervisor box', alone || await panelText());
-      await look('supervisor-panel-alone', { expect: 'The Supervisor view, with no drop-down box at the top. Its first line reads Managed by Release supervisor: 0, the title in full, then the two switches and the buttons Select all and Clear, on the same line or together on the line under it; under them one line reads "No other conversation is open in a VS Code window or running in the background." There is no row and no checkbox.' },
+      await look('supervisor-panel-alone', { expect: 'The Supervisor view, with no drop-down box at the top. Its first line reads Managed by Release supervisor: 0, the title in full, then the two switches and the buttons Select all and Clear, on the same line or together on the line under it; under them one line reads "No other conversation is open in a VS Code window or running in the background." There is no row, and no checkbox but the two switches.' },
         page.locator('#workbench\\.parts\\.panel'));
       /* Its agent no longer offers it as a supervisor: the panel says so of it by its title, as Claude Code Plus's does. */
       await src('return src.configure({ supervise: false });');
