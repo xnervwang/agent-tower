@@ -32,10 +32,12 @@ function slice(from, to) {
 const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 /* The page's openPlaces, with `RC` standing for the menu's file (null for a page without it) and `turnPlace` for the
-   page's own. */
+   page's own, on a page that has the focus. */
 function openPlacesOver(RC, turnPlace) {
+  const doc = fakeDocument();
+  doc.hasFocus = () => true;
   return new Function('RC', 'document', 'el', 'P', 'turnPlace', `${slice('  function openPlaces(entry, anchor) {', '  function paintGrant(entry) {')}\nreturn openPlaces;`)(
-    RC, fakeDocument(), el, { PLACE_TIPS: {} }, turnPlace);
+    RC, doc, el, { PLACE_TIPS: {} }, turnPlace);
 }
 /* A menu's file that records each menu it is asked for, with the second answer's min-height at that moment. */
 function menus(entryOf) {
@@ -98,8 +100,9 @@ test('a click on the arrow or on the place of the second answer holds its height
   let entry = null;
   const { opened, RC } = menus(() => entry);
   const openPlaces = openPlacesOver(RC, () => {});
-  const putGrant = new Function('el', 'document', 'RC', 'openPlaces', 'PLACE_KEYS', `${slice('  function putGrant(entry, grant) {', '  const PLACE_KEYS')}\nreturn putGrant;`)(
-    el, fakeDocument(), RC, openPlaces, 'Left or Right arrow changes where this is saved');
+  /* Without the name's places to wrap (NB), which this fake document cannot make. */
+  const putGrant = new Function('el', 'document', 'RC', 'openPlaces', 'PLACE_KEYS', 'NB', `${slice('  function putGrant(entry, grant) {', '  const PLACE_KEYS')}\nreturn putGrant;`)(
+    el, fakeDocument(), RC, openPlaces, 'Left or Right arrow changes where this is saved', null);
   const COMMAND = M.permissionOf({ tool_name: 'Bash', input: { command: 'touch hold.txt' }, permission_suggestions: [
     { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'touch hold.txt' }], behavior: 'allow', destination: 'localSettings' },
   ] });
