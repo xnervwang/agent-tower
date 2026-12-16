@@ -6249,8 +6249,9 @@
   /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts), and at its
      end an arrow that opens the list of each rule and folder in full under it. */
   /* Where the request offers more than one place to keep the grant (entry.places), a click on the underlined place,
-     or on the arrow, opens the menu of those places, and Left or Right on the answer changes it, as on Claude Code's
-     panel; the place chosen is kept for the next request. */
+     or on the arrow, opens the menu of those places under what was clicked, and Left or Right on the answer changes
+     it, as on Claude Code's panel; the place chosen is kept for the next request. The place's words are in a span of
+     their own, the box the menu is put under, as the panel's are. */
   function putGrant(entry, grant) {
     const b = entry.decide[1];
     const places = entry.places || [];
@@ -6267,7 +6268,10 @@
       /* A name longer than 30 characters is marked long: it then runs on with the words around it (claude-look.css). */
       if (p.k === 'b' && p.t.length > 30) s.dataset.long = '';
       if (p.k === 'u' && places.length > 1) {
-        s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, s); });
+        const at = el('span', 'perm-place-at');
+        at.append(s);
+        s.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, at); });
+        return at;
       }
       return s;
     }));
@@ -6275,7 +6279,7 @@
       /* The arrow says what the place means, as the place does; the keys that change it are told to a screen reader. */
       more.title = (grant.parts.find((p) => p.k === 'u') || {}).title || '';
       more.classList.add('opens-places');
-      more.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, words.querySelector('.perm-place') || more); });
+      more.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, more); });
     }
     b.replaceChildren(words, more);
     if (places.length > 1) b.setAttribute('aria-description', PLACE_KEYS);
@@ -6295,12 +6299,13 @@
     try { window.localStorage.setItem(PLACE_KEY, entry.place); } catch (_) { /* no storage */ }
     fill(entry, entry.item);
   }
-  /* The menu of the places open request `entry` may keep its grant in, under `anchor` (RC.openPlaceMenu); once closed,
-     the second answer has the focus again. Without the menu's file, a click goes to the next place. */
+  /* The menu of the places open request `entry` may keep its grant in, under `anchor`, the place or the arrow it is
+     opened from, and kept there as the card changes size (RC.openPlaceMenu); once closed, the second answer has the
+     focus again. Without the menu's file, a click goes to the next place. */
   function openPlaces(entry, anchor) {
     if (!entry || !entry.item || entry.item.decision || entry.sent) return;
     if (!RC) { turnPlace(entry, 1); return; }
-    entry.placeMenu = RC.openPlaceMenu({ doc: document, el, anchor, places: entry.places, place: entry.place, tips: P.PLACE_TIPS,
+    entry.placeMenu = RC.openPlaceMenu({ doc: document, el, anchor, card: entry.el, places: entry.places, place: entry.place, tips: P.PLACE_TIPS,
       onPick: (to) => turnPlace(entry, 0, to),
       onClose: () => {
         entry.placeMenu = null;

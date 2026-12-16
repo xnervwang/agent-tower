@@ -69,6 +69,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-card-diff.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
+  /* What opened the menu of places marked while it is open, after claude-look.css, whose arrow it lights. */
+  ['media', 'claude-place-menu.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([

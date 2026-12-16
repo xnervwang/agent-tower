@@ -141,7 +141,8 @@ test("the second answer's place opens a menu of the places offered, in the panel
   ]);
   assert.deepEqual(RC.menuPlaces(['userSettings', 'session'], 'session').map((p) => p.place), ['session', 'userSettings'], 'only the places offered');
   assert.deepEqual(RC.menuSpot({ left: 900, top: 300, bottom: 320 }, { width: 200, height: 100 }, { width: 1000, height: 800 }), { left: 792, top: 322 }, 'under the place, kept on the page');
-  assert.deepEqual(RC.menuSpot({ left: 10, top: 700, bottom: 720 }, { width: 200, height: 100 }, { width: 1000, height: 800 }), { left: 10, top: 598 }, 'over it when there is no room under it');
+  assert.deepEqual(RC.menuSpot({ left: 10, top: 700, bottom: 720 }, { width: 200, height: 100 }, { width: 1000, height: 800 }, 44), { left: 10, top: 666 },
+    'without room under it, moved up until its checked row is level with the place');
   assert.deepEqual([RC.menuStep(-1, 'ArrowDown', 4), RC.menuStep(3, 'ArrowDown', 4), RC.menuStep(0, 'ArrowUp', 4), RC.menuStep(2, 'End', 4), RC.menuStep(1, 'x', 4)], [0, 0, 3, 3, -1]);
 
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -174,8 +175,8 @@ test("the second answer's place opens a menu of the places offered, in the panel
 });
 
 test('a click on the place, or on the arrow, opens the menu; a grant of all edits for this session alone is plain words', () => {
-  assert.match(PAGE, /s\.addEventListener\('click', \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); openPlaces\(entry, s\); \}\);/);
-  assert.match(PAGE, /more\.addEventListener\('click', \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); openPlaces\(entry, words\.querySelector\('\.perm-place'\) \|\| more\); \}\);/);
+  assert.match(PAGE, /s\.addEventListener\('click', \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); openPlaces\(entry, at\); \}\);/);
+  assert.match(PAGE, /more\.addEventListener\('click', \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); openPlaces\(entry, more\); \}\);/);
   assert.match(PAGE, /onPick: \(to\) => turnPlace\(entry, 0, to\),/, 'the place picked is kept as a turn of it is');
   assert.match(PAGE, /entry\.place = to && entry\.places\.includes\(to\) \? to : P\.stepPlace\(entry\.place, step, entry\.places\);/);
   assert.match(PAGE, /if \(NEW_LOOK && grant && grant\.parts && !\(RC && RC\.plainGrant\(req\)\)\) putGrant\(entry, grant\);/);

@@ -1,0 +1,17 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The second answer of Claude Code's request card while its menu of places is open, as the Claude Code panel's new
+   look marks what opened it (claude-request-card.js openPlaceMenu sets data-open on it): the arrow at the answer's end
+   lit as it is under the pointer, whether the menu was opened from it or from the place, and the place underlined
+   solid when it was opened from the place. The sheet comes after claude-look.css, whose rule for the lit arrow it
+   follows. A Codex page offers no places. */
+
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] > .perm-more[data-open],
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:has(.perm-place-at[data-open]) > .perm-more {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+body:not([data-agent="Codex"]) .perm-actions button .perm-place-at[data-open] > .perm-place {
+  text-decoration-style: solid;
+}
