@@ -39,5 +39,5 @@ test('a Claude Code or Codex page draws no filter box; a Claude Code one no In u
 test('the keys move through a Claude Code menu with no filter, and choosing the checked model changes nothing', () => {
   assert.match(PAGE, /\n {4}\(modelFilter\.hidden \? modelMenu : modelFilter\)\.focus\(\);\n {2}\}/, 'the menu itself takes the keys');
   assert.match(PAGE, /modelFilter\.addEventListener\('keydown', modelKeys\);\n\s*if \(modelFilter\.hidden\) modelMenu\.addEventListener\('keydown', modelKeys\);/);
-  assert.match(PAGE, /\} else if \(row\.dataset\.modelId && row\.dataset\.modelId !== menuCurrent\(\)\) \{/, 'Default checked for the settings\' model is not sent as a pick');
+  assert.match(PAGE, /\n\s*if \(row\.dataset\.modelId !== menuCurrent\(\)\) api\.postMessage\(\{ type: 'setModel', id: row\.dataset\.modelId \}\);/, 'Default checked for the settings\' model is not sent as a pick');
 });
