@@ -33,10 +33,11 @@ const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark', '#1
   ['hc', 'Default High Contrast', 'vscode-high-contrast', '#000000']]);
 /* Ultracode's colour as the panel works it out: its --app-ultracode-color, its fifth chart colour, the theme's purple. */
 const ULTRACODE = 'var(--vscode-charts-purple, #a855f7)';
-const SHOTS = Object.freeze({
-  dark: ['claude-slash-ultracode-01-dark', 'The command menu open over the message box, which holds "/", in Default Dark Modern, its Model section showing Ultracode\'s row turned on: a light purple track with a white round knob at its right end. The "Switch models when a message is flagged" switch below it stays blue; Ultracode\'s is not blue and not a grey bar.'],
-  light: ['claude-slash-ultracode-02-light', 'The same command menu in Default Light Modern with Ultracode turned on: a dark purple track with a white round knob at its right end. It is not the blue of an ordinary switch that is on.'],
-  hc: ['claude-slash-ultracode-03-hc', 'The same command menu in Default High Contrast with Ultracode turned on: a purple track with a thin line of the theme\'s contrast colour (light blue) round its inside edge and a white round knob at its right end. The track is not black, nor lost against the black page.'],
+/* What each theme's picture of the command menu with Ultracode on shows. */
+const EXPECT = Object.freeze({
+  dark: 'The command menu open over the message box, which holds "/", in Default Dark Modern, its Model section showing Ultracode\'s row turned on: a light purple track with a white round knob at its right end. The "Switch models when a message is flagged" switch below it stays blue; Ultracode\'s is not blue and not a grey bar.',
+  light: 'The same command menu in Default Light Modern with Ultracode turned on: a dark purple track with a white round knob at its right end. It is not the blue of an ordinary switch that is on.',
+  hc: 'The same command menu in Default High Contrast with Ultracode turned on: a purple track with a thin line of the theme\'s contrast colour (light blue) round its inside edge and a white round knob at its right end. The track is not black, nor lost against the black page.',
 });
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
@@ -123,7 +124,10 @@ async function run(t) {
         check(others.every((s) => !same(s.track.bg, want.ultracode)), `(${name}) no other switch of the command menu that is on is in Ultracode's colour`,
           others.map((s) => ({ name: s.name, bg: s.track.bg })));
         await f.evaluate(() => { const r = [...document.querySelectorAll('#menu .menu-item.menu-switch')].find((e) => /Ultracode/.test(e.textContent)); if (r) r.scrollIntoView({ block: 'nearest' }); });
-        await shot(SHOTS[name][0], { features: ['claude-slash-ultracode'], part: EDITOR, expect: SHOTS[name][1] });
+        const look = { features: ['claude-slash-ultracode'], part: EDITOR, expect: EXPECT[name] };
+        if (name === 'dark') await shot('claude-slash-ultracode-01-dark', look);
+        else if (name === 'light') await shot('claude-slash-ultracode-02-light', look);
+        else await shot('claude-slash-ultracode-03-hc', look);
 
         // SU3. The model popup's Ultracode track, on, has the same colour.
         check(await shut(), `(${name}) the command menu closes once the box is empty`);
