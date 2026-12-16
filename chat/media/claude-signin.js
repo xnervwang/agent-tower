@@ -111,6 +111,8 @@
         return;
       }
       if (was === 'none') cover(true);
+      const focused = doc.activeElement;
+      const hadFocus = !focused || focused === doc.body || (typeof box.contains === 'function' && box.contains(focused));
       const at = K.el('div', `signin-page ${view}`);
       if (view === 'start') paintStart(at);
       else at.append(K.signing(back, s.step === 'pending' ? WORDS.terminal : ''));
@@ -119,8 +121,9 @@
       const head = K.el('div', 'signin-head');
       head.append(logo);
       box.replaceChildren(head, at);
-      /* The heading takes the focus on each step, as the panel's does, for the keys to reach the page. */
-      if (view !== was && typeof logo.focus === 'function') logo.focus();
+      /* The heading takes the focus on each step, as the panel's does, for the keys to reach the page, and keeps it when
+         the step is drawn again. */
+      if ((view !== was || hadFocus) && typeof logo.focus === 'function') logo.focus();
     }
 
     function onMessage(m) {

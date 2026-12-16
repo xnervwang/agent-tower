@@ -798,9 +798,11 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* The page's Cancel put the page away ('claudeSignInClose'): it is not shown again until a turn fails for want of a
      sign-in, as Claude Code's panel asks again after each such turn; it still hears that a sign-in was found. */
   let signInClosed = false;
-  /* A sign-in started from the page runs in a terminal: the page says so until the account is read again, as it is when
-     that terminal closes (chat/index.js), and then hears whether one was found. */
+  /* A sign-in started from the page runs in a terminal: the page says so until that terminal closes, and then hears
+     whether one was found. `signInTerminals` are the terminals the sign-in opened; with none known, the account read
+     again ends it, as it is when a sign-in's terminal closes (chat/index.js). */
   let signingIn = false;
+  let signInTerminals = null;
   /* The command menu's Switch account showed the page, as Claude Code's panel shows its sign-in page over the session:
      until its Cancel, or until a sign-in from it ends with one found. */
   let signInAsked = false;
@@ -827,15 +829,27 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     signInClosed = false;
     say({ type: 'claudeSignIn', needed: want, ...(failed ? { failed: true } : {}) });
   }
-  /* The account read again: a sign-in from the page's terminal ended, and the page goes back to its ways in unless one
-     was found; one found after Switch account showed the page puts it away. */
-  function accountRead() {
-    if (signingIn && signInAsked && !signInMissing()) signInAsked = false;
-    paintSignIn();
+  /* A sign-in from the page's terminal ended: the page goes back to its ways in, unless a sign-in is found, which puts
+     away the page Switch account showed. */
+  function signInEnded() {
     if (!signingIn) return;
     signingIn = false;
+    signInTerminals = null;
+    if (signInAsked && !signInMissing()) signInAsked = false;
+    paintSignIn();
     say({ type: 'claudeSignInState', state: 'idle' });
   }
+  function accountRead() {
+    paintSignIn();
+    if (signingIn && !(signInTerminals && signInTerminals.length)) signInEnded();
+  }
+  const terminalsNow = () => (vscode.window && Array.isArray(vscode.window.terminals) ? vscode.window.terminals.slice() : []);
+  let terminalSub = null;
+  try {
+    if (vscode.window && typeof vscode.window.onDidCloseTerminal === 'function') {
+      terminalSub = vscode.window.onDidCloseTerminal((t) => { if (!disposed && signInTerminals && signInTerminals.includes(t)) signInEnded(); });
+    }
+  } catch (_) { terminalSub = null; }
   let accountSub = null;
   let promptSub = null;
   function followAccount() {
@@ -862,9 +876,11 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   function signIn(method) {
     const channel = channelNow();
     const how = SIGN_IN_METHODS.includes(method) ? [channel || undefined, { method }] : channel ? [channel] : [];
+    const before = new Set(terminalsNow());
     const opened = (ok) => {
       if (disposed) return;
       signingIn = ok === true;
+      signInTerminals = signingIn ? terminalsNow().filter((t) => !before.has(t)) : null;
       say({ type: 'claudeSignInState', state: signingIn ? 'pending' : 'idle' });
     };
     Promise.resolve(vscode.commands.executeCommand(SIGN_IN, 'claude', ...how)).then(opened, (e) => { log(`signing in to Claude Code failed: ${messageOf(e)}`); opened(false); });
@@ -1187,6 +1203,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       publishTabs(vscode);
       if (accountSub && typeof accountSub.dispose === 'function') { try { accountSub.dispose(); } catch (_) { /* gone */ } }
       if (promptSub && typeof promptSub.dispose === 'function') { try { promptSub.dispose(); } catch (_) { /* gone */ } }
+      if (terminalSub && typeof terminalSub.dispose === 'function') { try { terminalSub.dispose(); } catch (_) { /* gone */ } }
       release();
     },
   });

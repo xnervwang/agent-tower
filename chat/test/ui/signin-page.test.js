@@ -176,6 +176,9 @@ test('Claude Code\'s page covers the conversation with the panel\'s name, questi
   const logo = byCls(box, 'signin-logo');
   assert.deepEqual([logo.getAttribute('role'), logo.getAttribute('aria-level'), logo.getAttribute('aria-label')], ['heading', '2', 'Sign in to Claude Code']);
   assert.equal(p.doc.activeElement, logo, 'the heading has the focus');
+  p.part.onMessage({ type: 'claudeSignIn', needed: true, failed: true });
+  assert.equal(p.doc.activeElement, byCls(p.box(), 'signin-logo'), 'and keeps it when the step is drawn again');
+  p.part.onMessage({ type: 'claudeSignIn', needed: true });
   const cards = byCls(box, 'signin-methods').children.filter((n) => cls(n, 'signin-method'));
   assert.deepEqual(cards.map((n) => n.className), ['signin-method main', 'signin-method', 'signin-method']);
   assert.ok(byCls(cards[2], 'signin-external'), 'the guide is marked as opening outside');
@@ -296,8 +299,14 @@ test('a Codex page draws none of Claude Code\'s sign-in page: only a Claude Code
 const settle = () => new Promise((r) => setImmediate(r));
 /* The host's part of a Claude Code page; `config()` gives the settings by "<section>.<key>", each as the user's value,
    and changed(key) tells the host one of them changed. */
-function host({ channel = 'Work', opens = true, account = null, env = {}, config = () => ({}) } = {}) {
+function host({ channel = 'Work', opens = true, account = null, env = {}, config = () => ({}), terminals = false } = {}) {
   const vscode = createFakeVscode();
+  /* With `terminals`, the window has VS Code's terminals: Sign In to Claude Code opens one, and closed(i) closes it. */
+  const closes = new Set();
+  if (terminals) {
+    vscode.window.terminals = [{ name: 'bash' }];
+    vscode.window.onDidCloseTerminal = (fn) => { closes.add(fn); return { dispose: () => closes.delete(fn) }; };
+  }
   const has = (k) => Object.prototype.hasOwnProperty.call(config(), k);
   vscode.workspace.getConfiguration = (section) => ({
     get: (k, d) => (has(`${section}.${k}`) ? config()[`${section}.${k}`] : d),
@@ -308,6 +317,7 @@ function host({ channel = 'Work', opens = true, account = null, env = {}, config
   vscode.commands.executeCommand = async (...args) => {
     vscode.rec.commands.push(args);
     if (opens instanceof Error) throw opens;
+    if (opens === true && terminals && args[0] === 'agentTower.chat.signIn') vscode.window.terminals.push({ name: `Claude Code: Sign In (${args[2] || 'Default'})` });
     return opens;
   };
   const c = createFakeConversation();
@@ -319,6 +329,7 @@ function host({ channel = 'Work', opens = true, account = null, env = {}, config
   const x = H.createClaudeExtras({ vscode, conversation: c, engine: () => e, post: (m) => posted.push(m), passesWords: true, env });
   return { vscode, x, posted, read: () => { for (const fn of [...listeners]) fn(); }, of: (type) => posted.filter((m) => m.type === type),
     changed: (key) => { for (const fn of [...changes]) fn({ affectsConfiguration: (k) => k === key }); },
+    closed: (i) => { const [t] = vscode.window.terminals.splice(i, 1); for (const fn of [...closes]) fn(t); },
     signIns: () => vscode.rec.commands.filter((a) => a[0] === 'agentTower.chat.signIn') };
 }
 const SIGN_IN_LINK = Object.freeze([{ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: ['claude'] }]);
@@ -363,6 +374,31 @@ test('the account read again after the terminal\'s sign-in takes the page away w
   t.read();
   assert.deepEqual(t.posted.slice(-2), [{ type: 'claudeSignIn', needed: false }, { type: 'claudeSignInState', state: 'idle' }], 'one found: the page goes');
   t.x.dispose();
+});
+
+test('where the account is read again only when it changed, the sign-in\'s own terminal closing ends "Signing in…": back to the ways in, or Switch account\'s page put away', async () => {
+  const t = host({ terminals: true, account: () => ({ rows: [], links: SIGN_IN_LINK }) });
+  t.x.onMessage({ type: 'claudeReady' });
+  t.x.onMessage({ type: 'claudeSignIn', method: 'console' });
+  await settle();
+  assert.deepEqual(t.of('claudeSignInState'), [{ type: 'claudeSignInState', state: 'pending' }]);
+  t.read();
+  t.closed(0);
+  assert.deepEqual(t.of('claudeSignInState'), [{ type: 'claudeSignInState', state: 'pending' }], 'neither an account read nor another terminal closing ends it');
+  t.closed(0);
+  assert.deepEqual(t.of('claudeSignInState').pop(), { type: 'claudeSignInState', state: 'idle' }, 'its own terminal closing does: none was found');
+  assert.deepEqual(t.of('claudeSignIn'), [{ type: 'claudeSignIn', needed: true }], 'and the page stays');
+  t.x.dispose();
+
+  const sw = host({ terminals: true, account: () => ({ rows: [], links: [], details: { signIn: { method: 'claudeAi', label: '', plan: '' } } }) });
+  sw.x.onMessage({ type: 'claudeReady' });
+  assert.equal(sw.x.run('login', ''), true);
+  assert.deepEqual(sw.of('claudeSignIn'), [{ type: 'claudeSignIn', needed: true }], 'Switch account shows the page');
+  sw.x.onMessage({ type: 'claudeSignIn' });
+  await settle();
+  sw.closed(1);
+  assert.deepEqual(sw.posted.slice(-2), [{ type: 'claudeSignIn', needed: false }, { type: 'claudeSignInState', state: 'idle' }], 'its terminal closing puts the page away');
+  sw.x.dispose();
 });
 
 test('after Cancel the page stays away until a turn is refused for want of a sign-in, even one refused as the last was', () => {
