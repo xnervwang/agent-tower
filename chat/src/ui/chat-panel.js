@@ -995,6 +995,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('learn.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
 <script src="${media('created-elsewhere.js')}"></script>
+<script src="${media('notice-queue.js')}"></script>
 <script src="${media('view-state.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
 ${md}
@@ -1004,7 +1005,6 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
 <script src="${media('codex-turn.js')}"></script>
-<script src="${media('notice-queue.js')}"></script>
 <script src="${media('asks.js')}"></script>
 <script src="${media('plan-notes.js')}"></script>
 <script src="${media('chat.js')}"></script>
