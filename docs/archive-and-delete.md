@@ -53,9 +53,11 @@ For one conversation, the dialog asks `Delete “<title>”?` and shows up to 60
 
 For several conversations, the dialog asks `Delete <N> conversations?`. The message says `This removes them from this computer.` and names each agent once, as in `Files that Claude and Codex changed stay as they are.` You see one line per conversation with its title, its agent and what the agent removes. The dialog lists any pinned conversation as left alone and gives the reason `it is pinned`.
 
+If any conversation you select is still running or is open in this window, in another VS Code window, in a terminal, in Claude Desktop or in another program, you see `Can’t delete “<title>” yet`. The dialog tells you why, for example `A chat has it open. Close that chat, or start a new session there.`, `It’s open in a terminal. Close it there first.` or `It’s still running. Delete it once it stops.` The only button is `OK`. Nothing is deleted.
+
 The list drops the deleted conversations as soon as you confirm.
 
-If any conversation you select is still running or is open in this window, in another VS Code window, in a terminal, in Claude Desktop or in another program, you see `Can’t delete “<title>” yet`. The dialog tells you why, for example `A chat has it open. Close that chat, or start a new session there.`, `It’s open in a terminal. Close it there first.` or `It’s still running. Delete it once it stops.` The only button is `OK`. Nothing is deleted.
+After you confirm, the agent can still refuse or fail to delete a conversation, for example if another program has opened it in the meantime. If one conversation isn't deleted, you see an error notification with the reason: `Couldn’t delete “<title>”: <reason>`; if two or more aren't deleted, you see one error notification: `Couldn’t delete <N> conversations. The Agent Tower output channel lists them with the reasons.` In either case, the **Agent Tower** channel of the **Output** panel lists each conversation that wasn't deleted on its own line, with its title and the reason.
 
 A minute after a window starts, Agent Tower also deletes the work plans that Codex conversations deleted elsewhere left behind, once such a plan has not changed for a week.
 

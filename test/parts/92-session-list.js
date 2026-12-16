@@ -640,9 +640,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await list.refresh();
     t.control.answer('Delete “', 'Delete');
     await list.act('delete', ['["codex","a"]']);
-    const told = t.control.state.said.filter((x) => /Not deleted/.test(x.message)).map((x) => x.message);
-    eq(told, ['Not deleted: "Held": it is open in codex exec (pid 1). Close it there first.'],
-      'an agent\'s refusal that begins with "Not deleted:" is told with those words once');
+    const told = t.control.state.said.filter((x) => /Couldn’t delete|Not deleted/.test(x.message)).map((x) => x.message);
+    eq(told, ['Couldn’t delete “Held”: it is open in codex exec (pid 1). Close it there first.'],
+      'an agent\'s refusal is told once, in the Claude Code panel\'s words, without the "Not deleted:" it begins with');
     list.dispose();
   }
 
@@ -666,8 +666,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     };
     t.control.answer('Delete 2', 'Delete');
     await list.act('delete', ['["codex","a"]', '["codex","b"]']);
-    const told = t.control.state.said.filter((x) => /Not deleted/.test(x.message)).map((x) => x.message);
-    eq([codex.calls.filter((c) => c[0] === 'delete'), told], [[['delete', ['b'], {}]], ['Not deleted: "Taken": it is open in codex exec']],
+    const told = t.control.state.said.filter((x) => /Couldn’t delete|Not deleted/.test(x.message)).map((x) => x.message);
+    eq([codex.calls.filter((c) => c[0] === 'delete'), told], [[['delete', ['b'], {}]], ['Couldn’t delete “Taken”: it is open in codex exec']],
       'a row that became held while the confirmation was up is left alone and told, not skipped silently');
     list.dispose();
   }

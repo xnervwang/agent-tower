@@ -1056,7 +1056,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
     const blocked = want.map((r) => [r, rules.deleteBlocker(r)]).filter(([, why]) => why);
     const go = want.filter((r) => !rules.deleteBlocker(r));
-    if (!go.length) { if (blocked.length) tell(`Not deleted: "${blocked[0][0].title}": ${blocked[0][1]}.`); return 'nothing'; }
+    if (!go.length) { if (blocked.length) notDeleted([[blocked[0][0], blocked[0][1]]]); return 'nothing'; }
     const one = go.length === 1;
     const lines2 = [`This removes ${one ? 'it' : 'them'} from this computer. You can’t undo this. `
       + `Files that ${listed([...new Set(go.map((r) => agentWord(r.sourceId)))])} changed stay as they are.`];
@@ -1085,18 +1085,29 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (pick !== 'Delete') return 'cancelled';
     const failed = [];
     /* A row that came to be held, pinned or running while the confirmation was up is left alone, and said so. */
-    for (const r of go) { const why = rules.deleteBlocker(rows.get(r.key) || r); if (why) failed.push(`"${r.title || r.sessionId}": ${why}`); }
+    for (const r of go) { const why = rules.deleteBlocker(rows.get(r.key) || r); if (why) failed.push([r, why]); }
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id && !rules.deleteBlocker(rows.get(r.key) || r));
       if (!mine.length) continue;
       const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), {});
       /* An agent's own refusal may already begin with the words the message begins with. */
-      for (const res of results) if (res.outcome !== 'done') failed.push(`"${(rows.get(keyOf(e.id, res.sessionId)) || {}).title || res.sessionId}": ${String(res.reason || res.outcome).replace(/^Not deleted:\s*/, '')}`);
+      for (const res of results) if (res.outcome !== 'done') failed.push([rows.get(keyOf(e.id, res.sessionId)) || { sessionId: res.sessionId }, String(res.reason || res.outcome).replace(/^Not deleted:\s*/, '')]);
       dropDeleted(e, results);
     }
-    if (failed.length) warn(`Not deleted: ${failed.join('; ')}`);
+    if (failed.length) notDeleted(failed);
     schedule();
     return failed.length ? 'partly' : 'done';
+  }
+  /*
+   * Tells the user of the conversations not deleted, [[row, reason]]. One is told as the Claude Code panel tells each,
+   * "Couldn't delete <title>: <reason>"; several, as Codex Plus tells a batch, in one error that counts them, with each
+   * and its reason in the Agent Tower output channel, so that the notification stays short.
+   */
+  function notDeleted(failed) {
+    const each = failed.map(([r, why]) => `${quoted(r)}: ${why}`);
+    for (const line of each) say(`session list: couldn’t delete ${line}`);
+    const text = each.length === 1 ? `Couldn’t delete ${each[0]}` : `Couldn’t delete ${each.length} conversations. The Agent Tower output channel lists them with the reasons.`;
+    try { noticeTime.error(vscode, text); } catch (_) { /* nothing to show it in */ }
   }
 
   /* Make Temporary on open, ordinary conversations: once the user confirms, they leave the list. */
