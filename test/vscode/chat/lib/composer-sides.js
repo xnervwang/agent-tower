@@ -169,7 +169,14 @@ async function run(t) {
     'codex dark': (o) => shot('composer-sides-07-codex-dark', o),
     'codex light': (o) => shot('composer-sides-08-codex-light', o),
     'codex hc': (o) => shot('composer-sides-09-codex-hc', o),
+    'claude find': (o) => shot('composer-sides-10-find-claude', o),
+    'opencode find': (o) => shot('composer-sides-11-find-opencode', o),
+    'codex find': (o) => shot('composer-sides-12-find-codex', o),
   };
+  /* The find bar shown (`arg` true) or hidden again as it was, for its picture. */
+  const showFind = (f, on) => f.evaluate((v) => { const bar = document.getElementById('claudeFind'); if (!bar) return false;
+    if (v) { bar.dataset.testWas = bar.hidden ? '1' : ''; bar.hidden = false; } else if (bar.dataset.testWas !== undefined) { bar.hidden = bar.dataset.testWas === '1'; delete bar.dataset.testWas; }
+    return true; }, on).catch(() => false);
   const made = [];
   /* The side bars an earlier step left open closed, so that the editor area has room for the widest chat, and opened
      again at the end. */
@@ -239,6 +246,14 @@ async function run(t) {
           const fe = await f.evaluate(readFindEdge).catch(() => null);
           check(!!fe && near(fe.bar, 16) && near(fe.bar, fe.log), `composer sides, ${where}: the Find in session bar's row starts 16px in, where the log's column starts`,
             fe && { bar: round(fe.bar), log: round(fe.log), vw: fe.vw });
+          if (which === 'dark' && await showFind(f, true)) {
+            await page.mouse.move(5, 5);
+            await clear();
+            await markGroup();
+            await SHOTS[`${agent} find`]({ on: page, part: '[data-test-look]', features: ['composer sides'],
+              expect: `A new ${NAMES[agent]} conversation's chat tab in Dark Modern, about 393 pixels wide, its Find in session bar shown at the top of the conversation: a rounded box at the right with a search icon and the field "Find in session". The row it sits in starts 16 pixels in from the page's left edge, the same as the conversation's column under it.` });
+            await showFind(f, false);
+          }
           if (ownSides) {
             check(near(v.textStart, 12) && near(v.textEnd, 12) && v.gutter === 8 && v.gutterRule === 'stable' && !!v.marks && near(v.marks.start, 12) && near(v.marks.end, 12),
               `composer sides, ${where}: the words and the @ marks start 12px in from the box's outer edge and end 12px from its right one, the 8px of the words' scroll bar kept`,
