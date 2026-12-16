@@ -124,7 +124,7 @@ async function run(t) {
     await f.press('.cl-slash-box .cl-search', 'Escape').catch(() => {});
     return until(async () => !(await f.evaluate(readSlash)).open || null, 10000, 200);
   };
-  /* The checks for the dialog of page `f` in each theme, at `where` ('side bar' or 'tab'); `shots` the pictures to take,
+  /* The checks for the dialog of page `f` in each theme, at `where` ('side bar' or 'tab'); `shots` what takes a picture,
      by theme. */
   const measure = async (f, where, shots) => {
     for (const [name, id, kind] of THEMES) {
@@ -145,7 +145,7 @@ async function run(t) {
       check(same(x.box.bg, ground) && (name !== 'light' || where === 'tab' || (!same(x.editor, x.side) && !same(x.box.bg, x.want.overSide))),
         `(${where}, ${name}) the dialog stands on ${says}, as the panel's${name === 'light' && where !== 'tab' ? ", not over the side bar's" : ''}`,
         { box: x.box.bgText, got: x.box.bg, want: ground, overSide: x.want.overSide, editor: x.editor, side: x.side });
-      if (shots[name]) await shot(shots[name].name, { features: ['claude-slash-filter'], part: where === 'tab' ? EDITOR : SIDE, expect: shots[name].expect });
+      if (shots[name]) await shots[name]();
     }
   };
   try {
@@ -166,8 +166,10 @@ async function run(t) {
 
     // SF1. The side bar.
     await measure(f, 'side bar', {
-      light: { name: 'claude-slash-filter-01-light', expect: 'The secondary side bar in Default Light Modern, the page dimmed under a dialog titled "Slash commands" with a close button at the right of its title. Under the title a box "Filter commands…" with a thin blue edge (it has the focus); inside the edge the box is the same pure white as the dialog around it, with no grey tint of its own, and it is a little lower than a line of the list is tall. The dialog itself is pure white, a shade lighter than the side bar\'s light grey ground showing dimmed at its sides; it is not a very light grey.' },
-      dark: { name: 'claude-slash-filter-02-dark', expect: 'The same side bar and dialog in Default Dark Modern. The box "Filter commands…" is a little darker than the dialog around it, a soft dark tint inside its thin edge, not black and not lighter than the dialog; the dialog is a dark grey a little lighter than the side bar\'s ground.' },
+      light: () => shot('claude-slash-filter-01-light', { features: ['claude-slash-filter'], part: SIDE,
+        expect: 'The secondary side bar in Default Light Modern, the page dimmed under a dialog titled "Slash commands" with a close button at the right of its title. Under the title a box "Filter commands…" with a thin blue edge (it has the focus); inside the edge the box is the same pure white as the dialog around it, with no grey tint of its own. The dialog itself is pure white, a shade lighter than the side bar\'s light grey ground showing dimmed at its sides; it is not a very light grey.' }),
+      dark: () => shot('claude-slash-filter-02-dark', { features: ['claude-slash-filter'], part: SIDE,
+        expect: 'The same side bar and dialog in Default Dark Modern. The box "Filter commands…" is a little darker than the dialog around it, a soft dark tint inside its thin edge, not black and not lighter than the dialog; the dialog is a dark grey a little lighter than the side bar\'s ground.' }),
     });
     check(!!await shut(f), '(side bar) Esc closes the dialog', await f.evaluate(readSlash));
 
@@ -179,7 +181,8 @@ async function run(t) {
     if (!check(!!g && (await g.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code page in a tab', c.id)) return;
     await until(async () => /Medium/.test(await g.evaluate(() => (document.querySelector('#model') || {}).textContent || '')) || null, 30000, 300);
     await measure(g, 'tab', {
-      light: { name: 'claude-slash-filter-03-light-tab', expect: 'A Claude Code page in a tab in Default Light Modern, dimmed under the "Slash commands" dialog near its top. The box "Filter commands…" under the title has a thin blue edge and inside it the same white as the dialog, with no grey tint of its own; the dialog is white.' },
+      light: () => shot('claude-slash-filter-03-light-tab', { features: ['claude-slash-filter'], part: EDITOR,
+        expect: 'A Claude Code page in a tab in Default Light Modern, dimmed under the "Slash commands" dialog near its top. The box "Filter commands…" under the title has a thin blue edge and inside it the same white as the dialog, with no grey tint of its own; the dialog is white.' }),
     });
     await shut(g);
   } finally {
