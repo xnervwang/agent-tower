@@ -23,7 +23,8 @@
  * high, the one shown in a brighter ink than the one not; each answer 48px high with its description, Other 32px, the
  * name in a medium weight and brighter than the page's text, the description at 12.09px, the round button 16px; Next
  * question, held, 28px high in a medium weight on a faint fill with no edge; 12px at the card's sides on a page 400px
- * wide or more, and 8px on a page narrower than that.
+ * wide or more, and 8px on a page narrower than that; 10px above and below while it is not folded, and not when it is;
+ * the second header 2px and 3% of the head row's width less 3px (from .3 to .9 of the headers' 12px) after the first.
  */
 const { open } = require('./t6-asks-claude');
 const Q = require('../helper/stand-in-turns/t6-asks-questions');
@@ -126,7 +127,13 @@ function readSizes() {
   }) : [];
   const submit = card.querySelector('.q-submit');
   const sb = submit ? cs(submit) : null;
+  const head = card.querySelector('.q-card-head');
+  const shownTabs = [...card.querySelectorAll('.q-card-head .q-tab')].filter(shown);
+  const [t1, t2] = shownTabs;
   return {
+    block: { top: cs(card).paddingTop, bottom: cs(card).paddingBottom }, folded: card.classList.contains('q-folded'),
+    spacing: t2 ? { row: head.clientWidth, margin: parseFloat(cs(t2).marginLeft), gap: cs(t1.parentElement).columnGap, container: cs(head).containerType,
+      between: Math.round((t2.getBoundingClientRect().left - t1.getBoundingClientRect().right) * 10) / 10 } : null,
     text: contrast(cs(document.body).color), page: document.documentElement.clientWidth, side: { left: cs(card).paddingLeft, right: cs(card).paddingRight },
     tabs, options,
     submit: submit ? { words: submit.textContent.replace(/\s+/g, ' ').trim(), off: submit.disabled, height: h(submit), weight: Number(sb.fontWeight), fill: rgba(sb.backgroundColor)[3],
@@ -200,9 +207,20 @@ async function run(t) {
         'Next question, held while nothing is picked, is 28px high in a medium weight on a faint fill, with no edge and no dashed line', b);
       const wantSide = look.page >= 400 ? '12px' : '8px';
       check(look.side.left === wantSide && look.side.right === wantSide, `on a page ${look.page}px wide the card keeps ${wantSide} at its sides`, look.side);
+      check(!look.folded && look.block.top === '10px' && look.block.bottom === '10px', 'not folded, the card keeps 10px above and below', look.block);
+      const sp = look.spacing;
+      const want = sp ? Math.min(Math.max(0.3 * 12, (3 * sp.row) / 100 - 3), 0.9 * 12) : 0;
+      check(!!sp && sp.container === 'inline-size' && sp.gap === '2px' && near(sp.margin, want, 0.3) && near(sp.between, want + 2, 0.6),
+        `the second header is 2px and ${Math.round(want * 10) / 10}px after the first: 3% of the ${sp ? sp.row : '?'}px head row less 3px, between .3 and .9 of the 12px text`, sp);
     }
+    await f.locator('.question.docked .q-card-fold').first().click();
+    const folded = await until(async () => { const r = await f.evaluate(readSizes); return r && r.folded ? r : null; }, 5000, 100);
+    check(!!folded && folded.block.top !== '10px' && folded.block.bottom !== '10px', 'folded to its head row, it does not keep the 10px above and below', folded && folded.block);
+    await f.locator('.question.docked .q-card-fold').first().click();
+    const unfolded = await until(async () => { const r = await f.evaluate(readCard); return r.card && r.question === 'Which drink?' && r.options.length === 2 ? r : null; }, 5000, 100);
+    check(!!unfolded, 'unfolded again, the card shows its question and choices', unfolded || await cardNow());
     await picture('claude-ask-07-sizes', { features: ['claude-question-card-sizes'],
-      expect: 'The question card right above the message box, nothing picked yet. Its first row: "○ Drink" underlined and in a brighter white than "○ Color", both in small text, the row taller than the text with room above and below the words. Under the question "Which drink?" the answers "1 ○ Tea" with "Tea" under it in grey, "2 ○ Coffee" with "Hot and strong", and "3 ○ Other": each name a little heavier and brighter than plain text, the grey description well under its name, the number and the small round button level with the name, not centred between the name and its description. The main button "Next question" across the card on a faint grey fill with rounded corners, its words grey. Not: a dashed or solid outline round the main button.' });
+      expect: 'The question card right above the message box, nothing picked yet, with as much room above its first row as below its last. Its first row: "○ Drink" underlined and in a brighter white than "○ Color", both in small text with about 13 pixels between them on this wide card, the row taller than the text with room above and below the words. Under the question "Which drink?" the answers "1 ○ Tea" with "Tea" under it in grey, "2 ○ Coffee" with "Hot and strong", and "3 ○ Other": each name a little heavier and brighter than plain text, the grey description well under its name, the number and the small round button level with the name, not centred between the name and its description. The main button "Next question" across the card on a faint grey fill with rounded corners, its words grey. Not: a dashed or solid outline round the main button.' });
 
     // Q2. Tea answers the first and goes on to the second by itself; back on the first, Next question holds the count.
     await f.locator('.question.docked .q-field:not([hidden]) label.q-option', { hasText: 'Tea' }).first().click();
