@@ -6,9 +6,9 @@
 /*
  * What a Codex page draws over and around its message box as Codex's own page does (media/codex-composer.js): the
  * banners of a retiring model, of the account's usage and of a turn stopped for a safety reason; the rows of the
- * suggestion of Approve for me and of a reply Codex holds back for a safety check; the suggestion card; the /status
- * box, /approve's list while one is approved, Persistent mode's list, the Chat memories box, and the box the Share
- * feedback dialog turns into once sent.
+ * suggestion of Approve for me and of a reply Codex holds back for a safety check; the suggestion card; the Status
+ * dialog of /status, /approve's list while one is approved, Persistent mode's list, the Chat memories box, and the
+ * box the Share feedback dialog turns into once sent.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -266,11 +266,12 @@ test('a limit resets "now" once due, at a time of day within a day, else on a da
   assert.equal(CX.resetText(new Date(2026, 11, 16, 9, 0).getTime(), now), 'Dec 16');
 });
 
-test('the /status box lists five subagents, +N shows the rest and folds them again; a bar warns at 10% left', () => {
+test('the Status dialog lists five subagents, +N shows the rest and folds them again; a bar warns at 10% left', () => {
   const { part, dock } = makePart();
   part.onMessage({ type: 'codexStatus', now: Date.now(), status: { sessionId: 's', threadIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], context: null,
     limits: [{ label: '5 hour limit', remainingPercent: 15, resetsAt: 0 }, { label: 'Weekly limit', remainingPercent: 10, resetsAt: 0 }] } });
-  const box = byClass(dock, 'cx-status');
+  assert.equal(dock.find((c) => c.id === 'codexStatus'), null, 'a dialog over the page, not a box over the message box');
+  const box = BODY.find((c) => c.id === 'codexStatus');
   const ids = () => box.all((c) => c.classList.contains('cx-status-id')).map((c) => c.textContent);
   assert.deepEqual(ids(), ['a', 'b', 'c', 'd', 'e']);
   const more = byClass(box, 'cx-status-more');

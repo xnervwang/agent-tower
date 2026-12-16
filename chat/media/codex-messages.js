@@ -7,13 +7,13 @@
  * How a Codex conversation's page draws the messages and replies that Codex's own panel draws its own way: a reply's
  * link to a file (its file's icon and "(line N)") and only to what reads as a file, inline code that is not a link, a
  * reply's images as small pictures side by side and their larger view, an image at a relative path as an empty square
- * with an image's icon, images turned off as "[Image]", the review comments a reply leaves (::code-comment) as a card,
- * a message that set a goal (/goal <objective>) as its objective and one that carries out the plan as "Yes, implement
- * this plan", what went with a message above it (its pictures, then Parent chat, a pill for each file and selection and a card for
- * each paste), the message box's cards for a selection added from the editor and for a picture, and a long paste that
- * goes with the message as a file of its own. The functions with no DOM are for the tests; create() gives the page
- * (media/chat.js) what it calls. The page loads this as window.CodexMessages before chat.js, and uses it only in a
- * Codex conversation.
+ * with an image's icon, images turned off as "[Image]", the review comments a reply leaves (::code-comment) as a card
+ * whose rows show Codex's card on hover, a message that set a goal (/goal <objective>) as its objective and one that
+ * carries out the plan as "Yes, implement this plan", a plugin a message names as the plugin's icon and name, what went
+ * with a message above it (its pictures, then Parent chat, a pill for each file and selection and a card for a paste
+ * an older message sent as a file), and the message box's cards for a file or selection added from the editor. The
+ * functions with no DOM are for the tests; create() gives the page (media/chat.js) what it calls. The page loads this
+ * as window.CodexMessages before chat.js, and uses it only in a Codex conversation.
  */
 (function (root, factory) {
   const api = factory();
@@ -43,16 +43,9 @@
   const CODE_ICON = 'file-code';
   /* Codex's panel's words in its larger view of an image. */
   const CLOSE_IMAGE = 'Close image preview';
-  /* A paste this long goes with the message as a file, as in Codex's panel, under this name. */
-  const PASTE_ATTACH_CHARS = 5000;
+  /* A long paste an older message sent as a file of its own: the file's name, and the words on its card (sentPasteCard). */
   const PASTE_NAME = 'Pasted text.txt';
   const PASTE_TITLE = 'Pasted text';
-  const PASTE_SHOW = 'Show in text field';
-  const PASTE_ADDING = 'Adding pasted text\u2026';
-  const PASTE_REMOVE = 'Remove pasted text attachment';
-  const PASTE_PREVIEW_CHARS = 80;
-  /* A paste longer than this can no longer be put back in the message box. */
-  const PASTE_RESTORE_MAX = 25000;
   /* What Codex's panel shows in place of a message that carries out a changed plan (implementsChangedPlan). */
   const IMPLEMENT_PLAN = 'Yes, implement this plan';
   /* The words of an image written into the reply as data, turned off and with no alt text. */
@@ -337,21 +330,37 @@
     return { name, lines, type: ext ? ext.toUpperCase() : '', path: typeof x.path === 'string' ? x.path : '', line: lines ? Number(lines.split('-')[0]) : 0 };
   }
 
-  /* Whether a paste of `text` goes as a file of its own: at PASTE_ATTACH_CHARS characters or more. */
-  const pasteAttaches = (text) => typeof text === 'string' && text.length >= PASTE_ATTACH_CHARS;
-  /* A pasted file's card title, as Codex's panel writes it: the paste trimmed, every run of white space as one space,
-     cut to PASTE_PREVIEW_CHARS characters, the last of them "…"; "Pasted text" for one with no words. The message names
-     the paste to Codex by the same words (src/engines/codex/pasted.js previewOf). */
-  function pastePreview(text) {
-    let out = '';
-    for (let rest = String(text == null ? '' : text).trim(); rest && out.length <= PASTE_PREVIEW_CHARS;) {
-      const c = rest.charAt(0).trim();
-      out += c || ' ';
-      rest = c ? rest.slice(1) : rest.trimStart();
+  /*
+   * The words of a message you sent, split where they name a plugin the message went with (`names`, each as many times
+   * as it went): [{ text } | { mention: name }], a mention being "@<name>" at the start or after white space, and not
+   * running on into a letter or digit. Words that name nothing stay one { text }.
+   */
+  function mentionParts(text, names) {
+    const t = String(text == null ? '' : text);
+    const left = new Map();
+    for (const n of Array.isArray(names) ? names : []) if (typeof n === 'string' && n) left.set(n, (left.get(n) || 0) + 1);
+    if (!left.size) return [{ text: t }];
+    const out = [];
+    let from = 0;
+    for (let at = 0; at < t.length; at++) {
+      if (t[at] !== '@' || (at > 0 && !/\s/.test(t[at - 1]))) continue;
+      const name = [...left.keys()].filter((n) => left.get(n) > 0 && t.startsWith(n, at + 1) && !/[\p{L}\p{N}_]/u.test(t.charAt(at + 1 + n.length)))
+        .sort((a, b) => b.length - a.length)[0];
+      if (!name) continue;
+      if (at > from) out.push({ text: t.slice(from, at) });
+      out.push({ mention: name });
+      left.set(name, left.get(name) - 1);
+      from = at + 1 + name.length;
+      at = from - 1;
     }
-    if (!out) return PASTE_TITLE;
-    return out.length > PASTE_PREVIEW_CHARS ? out.replace(/[\uD800-\uDBFF]?..$/, '…') : out;
+    if (from < t.length) out.push({ text: t.slice(from) });
+    return out.length ? out : [{ text: t }];
   }
+  /* Whether what went with a message is a plugin or an app it named (plugin://<id>, app://<id>), which its words show. */
+  const isMention = (a) => !!a && /^(?:plugin|app):\/\//.test(String(a.path || ''));
+  const isPlugin = (a) => !!a && /^plugin:\/\//.test(String(a.path || '')) && typeof a.name === 'string' && !!a.name;
+  /* A click on a plugin a message names: the Plugins section of Codex Settings. */
+  const PLUGIN_SETTINGS = Object.freeze({ type: 'pageCommand', name: 'settings', text: 'plugins' });
 
   /* `text` without the @-tokens of the selections that go with it as cards (`tokens`, such as @budget.py#L2-3), as Codex's
      panel sends only the words around them: each token goes with the spaces after it, or the one before it when
@@ -370,10 +379,10 @@
 
   /*
    * What the page calls in a Codex conversation. deps: el(tag, cls, text), icon(name), linkFile(href) (media/chat.js),
-   * api (the webview's), input (the message box), render() to draw the message box's cards again, note(text) to say
-   * why a paste could not be attached, and inFolder(path) to write a path relative to the conversation's folder.
+   * api (the webview's), render() to draw the message box's cards again, and inFolder(path) to write a path relative
+   * to the conversation's folder.
    */
-  function create({ el, icon, linkFile, api, input, render, note, inFolder } = {}) {
+  function create({ el, icon, linkFile, api, render, inFolder } = {}) {
     /* The card of a sub-agent's first message that carries on its parent's turns, as Codex's panel puts it among what
        went with the message: Parent chat, which opens the conversation that started it. */
     function parentPill() {
@@ -404,13 +413,40 @@
     }
     /* What went with message `entry` (media/chat.js), above its words in its box as the Claude Code panel draws it: a
        chip each, drawn by `card` (the page's attachmentEl), Parent chat first. Only Codex's own kinds keep Codex's
-       look: Parent chat, which opens the conversation a sub-agent carries on, and a long paste sent as a file. */
+       look: Parent chat, which opens the conversation a sub-agent carries on, and a long paste sent as a file. A plugin
+       or an app the message named has no card: its words show it (userEntry). */
     function userAttachments(entry, list, card) {
       const att = entry && entry.att;
       if (!att) return;
-      const all = (Array.isArray(list) ? list : []).filter(Boolean);
+      const all = (Array.isArray(list) ? list : []).filter((a) => a && !isMention(a));
       all.sort((a, b) => (b.kind === PARENT_KIND) - (a.kind === PARENT_KIND));
       att.replaceChildren(...all.map((a) => (a.kind === PARENT_KIND ? parentPill() : a.kind === 'paste' ? sentPasteCard(a) : card(a))));
+    }
+    /* A plugin a message names, as Codex's page draws it in the message's words: the plugin's mark and its name in the
+       link colour, with no @; it opens the Plugins section of Codex Settings. */
+    function pluginMention(name) {
+      const m = el('span', 'cx-plugin-mention');
+      m.setAttribute('role', 'link');
+      m.tabIndex = 0;
+      m.append(icon('extensions'), el('span', 'cx-plugin-name', name));
+      const open = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } if (api) api.postMessage({ ...PLUGIN_SETTINGS }); };
+      m.addEventListener('click', open);
+      m.addEventListener('keydown', (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) open(e); });
+      return m;
+    }
+    /* The words of message `entry` with each "@<name>" of a plugin it went with drawn as the plugin (pluginMention);
+       the page draws the words anew on each fill, and code in them is left alone. */
+    function dressMentions(entry) {
+      const item = entry.item || {};
+      const names = (Array.isArray(item.attachments) ? item.attachments : []).filter(isPlugin).map((a) => a.name);
+      if (!names.length || !entry.body || item.supervisor || typeof document === 'undefined') return;
+      for (const n of [...entry.body.childNodes]) {
+        if (n.nodeType !== 3) continue;
+        const parts = mentionParts(n.textContent, names);
+        for (const p of parts) if (p.mention) names.splice(names.indexOf(p.mention), 1);
+        if (parts.some((p) => p.mention)) n.replaceWith(...parts.map((p) => (p.mention ? pluginMention(p.mention) : document.createTextNode(p.text))));
+        if (!names.length) break;
+      }
     }
     /*
      * Lays message `entry` (media/chat.js) out once it is drawn: the heading only a screen reader reads before it. The
@@ -439,6 +475,9 @@
       entry.el.classList.toggle('cx-implement', !!(entry.item && entry.item.implementPlan));
       const parts = entry.item && entry.body ? replyParts(entry.item.questionReply) : null;
       if (parts) entry.body.replaceChildren(...parts.map((x) => el('span', x.question ? 'cx-reply-q' : 'cx-reply-a', x.text)));
+      else dressMentions(entry);
+      /* The page shows the row of cards when the message went with anything; a plugin it named has no card. */
+      if (entry.att) entry.att.hidden = !entry.att.children.length;
       wakeTime(entry);
     }
     /* A wake-up's badge, the first thing in the message's words (media/chat.js paintWakeup), heads the message on a line
@@ -494,16 +533,6 @@
       else if (typeof remove === 'function') x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); remove(); });
       card.append(top, bar, x);
       return card;
-    }
-    /* Puts `text` back in the message box where its caret is, as if typed there. */
-    function insertText(text) {
-      if (!input) return;
-      const at = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length;
-      const end = typeof input.selectionEnd === 'number' ? input.selectionEnd : at;
-      input.value = input.value.slice(0, at) + text + input.value.slice(end);
-      input.selectionStart = input.selectionEnd = at + text.length;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.focus();
     }
     /*
      * Draws a rendered reply as Codex's panel does, after the page has drawn it (media/chat.js renderMarkdown): each
@@ -569,9 +598,44 @@
       try { return String(inFolder(p) || p); } catch (_) { return p; }
     };
     /*
+     * The card a review comment's row shows while the pointer or the focus is on it, as Codex's page draws it over the
+     * row: its priority and where it is, a line, then its title and its words; as wide as the comments' card less
+     * HOVER_INSET at each side, HOVER_GAP above the row, or under it where there is no room above. One card serves
+     * every row, on the page's body so that no reply's edge cuts it.
+     */
+    const HOVER_INSET = 32;
+    const HOVER_GAP = 12;
+    let hoverCard = null;
+    const hideHover = () => { if (hoverCard) hoverCard.hidden = true; };
+    function showHover(row, c, path) {
+      if (!hoverCard) {
+        if (typeof document === 'undefined' || !document.body) return;
+        hoverCard = el('div', 'cx-comment-hover');
+        hoverCard.setAttribute('role', 'tooltip');
+        document.body.append(hoverCard);
+        if (typeof document.addEventListener === 'function') document.addEventListener('scroll', hideHover, true);
+      }
+      const head = el('div', 'cx-comment-hover-head');
+      if (c.priority) head.append(el('span', 'cx-comment-badge', c.priority));
+      head.append(el('span', 'cx-comment-hover-where', commentWhere(c, path)));
+      hoverCard.replaceChildren(head, el('div', 'cx-comment-hover-title', c.title), el('div', 'cx-comment-hover-body', c.body));
+      hoverCard.hidden = false;
+      const card = (typeof row.closest === 'function' && row.closest('.cx-comments')) || row;
+      const at = card.getBoundingClientRect();
+      const r = row.getBoundingClientRect();
+      const vw = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : at.right + 6;
+      const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : r.bottom + 6;
+      const width = Math.min(Math.max(240, at.width - 2 * HOVER_INSET), vw - 12);
+      hoverCard.style.width = `${width}px`;
+      hoverCard.style.left = `${Math.max(6, Math.min(at.left + HOVER_INSET, vw - width - 6))}px`;
+      const h = hoverCard.offsetHeight;
+      const above = r.top - h - HOVER_GAP;
+      hoverCard.style.top = `${above >= 6 ? above : Math.max(6, Math.min(r.bottom + HOVER_GAP, vh - h - 6))}px`;
+    }
+    /*
      * The card of a run of review comments, as Codex's panel draws it in the reply: "N comments", then a row each with
      * its priority, its title and where it is; past COMMENTS_SHOWN of them Show N more comments, and once they are all
-     * shown Collapse comments. A row opens its file at its first line; its title and words show on pointing at it.
+     * shown Collapse comments. A row opens its file at its first line, and shows its card (showHover) on pointing at it.
      */
     function commentsCard(list) {
       const card = el('div', 'cx-comments');
@@ -587,7 +651,11 @@
         const b = el('button', 'cx-comment');
         b.type = 'button';
         b.setAttribute('aria-label', commentLabel(c, path));
-        b.dataset.tip = `${c.title}\n\n${c.body}`;
+        const show = () => showHover(b, c, path);
+        b.addEventListener('mouseenter', show);
+        b.addEventListener('focus', show);
+        b.addEventListener('mouseleave', hideHover);
+        b.addEventListener('blur', hideHover);
         const pri = el('span', 'cx-comment-pri');
         if (c.priority) pri.append(el('span', 'cx-comment-badge', c.priority));
         const where = el('span', 'cx-comment-where');
@@ -596,6 +664,7 @@
         b.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
+          hideHover();
           if (api) api.postMessage({ type: 'openFile', path: c.file, line: c.start, col: 0 });
         });
         return b;
@@ -642,14 +711,6 @@
       view.count.textContent = a.count;
       view.count.hidden = true;
     }
-    /*
-     * Long pastes waiting in the message box, each { id, text, path, name, pending } until the message goes: a card
-     * each (pasteChips), with its first line and Show in text field, which puts its words back in the box (for a paste
-     * of at most PASTE_RESTORE_MAX characters; a longer one says Pasted text), and a click on it opens the pasted file;
-     * the file goes with the message (pasteFiles) once the extension has written it ('pastedFile').
-     */
-    const pastes = [];
-    let pasteSeq = 0;
     const redraw = () => { if (typeof render === 'function') render(); };
     /* Files and selections the editor added to the message box ('compose' refs): a card each rather than their token
        in the box's words, as Codex's panel adds a context file (Add to Codex Chat, Add File to Codex Chat); a selection
@@ -674,83 +735,17 @@
     }
     const rangeChips = () => ranges.map((r) => (r.startLine ? resourceCard : fileTile)(r, () => { const i = ranges.indexOf(r); if (i >= 0) ranges.splice(i, 1); redraw(); }));
     const rangeFiles = () => ranges.filter((r) => r.startLine > 0).map((r) => ({ ...r }));
-    const wholeFiles = () => ranges.filter((r) => !r.startLine).map((r) => ({ path: r.path, name: r.name }));
-    function takeBack(p, restore) {
-      const i = pastes.indexOf(p);
-      if (i < 0) return;
-      pastes.splice(i, 1);
-      if (p.path && api) api.postMessage({ type: 'pasteDrop', path: p.path });
-      if (restore) insertText(p.text);
-      redraw();
-    }
-    function pasteCard(p) {
-      const card = el('span', 'att-card att-paste');
-      card.title = p.path || PASTE_NAME;
-      card.append(icon('note'));
-      const words = el('span', 'cx-paste-words');
-      words.append(el('span', 'att-name', pastePreview(p.text)));
-      if (p.pending) words.append(el('span', 'cx-paste-sub', PASTE_ADDING));
-      else if (String(p.text).length > PASTE_RESTORE_MAX) words.append(el('span', 'cx-paste-sub', PASTE_TITLE));
-      else {
-        const show = el('button', 'cx-paste-show', PASTE_SHOW);
-        show.type = 'button';
-        show.append(icon('chevron-right'));
-        show.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); takeBack(p, true); });
-        words.append(show);
-      }
-      card.append(words);
-      const x = el('button', 'att-remove', '\u00d7');
-      x.type = 'button';
-      x.title = PASTE_REMOVE;
-      x.setAttribute('aria-label', PASTE_REMOVE);
-      x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); takeBack(p, false); });
-      card.append(x);
-      if (p.path && !p.pending) card.classList.add('opens');
-      card.addEventListener('click', (e) => {
-        if (!p.path || p.pending || !api) return;
-        e.preventDefault();
-        api.postMessage({ type: 'openFile', path: p.path, line: 0, col: 0 });
-      });
-      return card;
-    }
-    /* A paste into the message box: a long one goes as a file of its own (true), anything else is left to the box. */
-    function onPaste(e) {
-      const text = e && e.clipboardData && typeof e.clipboardData.getData === 'function' ? e.clipboardData.getData('text/plain') : '';
-      if (!pasteAttaches(text) || !api) return false;
-      e.preventDefault();
-      const p = { id: `paste${++pasteSeq}`, text, path: '', name: PASTE_NAME, pending: true };
-      pastes.push(p);
-      api.postMessage({ type: 'pasteFile', id: p.id, text });
-      redraw();
-      return true;
-    }
-    function pasteAnswered(m) {
-      const p = pastes.find((x) => x.id === String((m && m.id) || ''));
-      if (!p) { if (m && typeof m.path === 'string' && m.path && api) api.postMessage({ type: 'pasteDrop', path: m.path }); return; }
-      if (m.error || typeof m.path !== 'string' || !m.path) {
-        pastes.splice(pastes.indexOf(p), 1);
-        if (typeof note === 'function') note(String(m.error || 'The pasted text could not be attached.'));
-        insertText(p.text);
-      } else {
-        p.path = m.path;
-        p.name = typeof m.name === 'string' && m.name ? m.name : PASTE_NAME;
-        p.pending = false;
-      }
-      redraw();
-    }
-    const pasteChips = () => pastes.map(pasteCard);
-    /* The files the box's cards send whole: its written pastes and the files the editor added. */
-    const pasteFiles = () => [...pastes.filter((p) => p.path && !p.pending).map((p) => ({ path: p.path, name: p.name })), ...wholeFiles()];
-    const hasPastes = () => pastes.length > 0;
-    /* Whether a card of this file waits in the message box: a paste, a file or a selection. */
-    const hasCards = () => pastes.length > 0 || ranges.length > 0;
-    /* The message went: its pastes, files and selections went with it. */
-    const sent = () => { pastes.length = 0; ranges.length = 0; };
+    /* The files the box's cards send whole: those the editor added. */
+    const pasteFiles = () => ranges.filter((r) => !r.startLine).map((r) => ({ path: r.path, name: r.name }));
+    /* Whether a card of this file waits in the message box: a file or a selection. */
+    const hasCards = () => ranges.length > 0;
+    /* The message went: its files and selections went with it. */
+    const sent = () => { ranges.length = 0; };
     return { userItem, userEntry, fileLinks, latestReplyHeading, takeComments, userAttachments, resourceCard, dressViewer, paintViewer,
-      viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent, fileTile };
+      viewerZoomKey, withoutTokens, pasteFiles, takeRanges, rangeChips, rangeFiles, hasCards, sent, fileTile };
   }
 
   return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, replyParts, implementsChangedPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
-    viewerArrows, viewerZoomKey, resourceParts, pasteAttaches, pastePreview, codeCommentOf, takeCodeComments, create,
-    CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_ATTACH_CHARS, PASTE_RESTORE_MAX, PASTE_NAME, PASTE_SHOW };
+    viewerArrows, viewerZoomKey, resourceParts, mentionParts, codeCommentOf, takeCodeComments, create,
+    CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_NAME };
 }));

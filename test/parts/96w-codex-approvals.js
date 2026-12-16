@@ -92,12 +92,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const end = conv.send('mcp-url');
       await until(() => evs.some((e) => e.type === 'permission'));
       const ask = evs.find((e) => e.type === 'permission');
-      eq(ask && [ask.request.heading, ask.request.title, ask.request.summary, ask.request.detail, ask.request.url, ask.request.choices.map((c) => c.label)],
-        ['Action required', 'Sign in to the ledger to continue.', 'Requested by Ledger', 'URL https://ledger.example.com/login', 'https://ledger.example.com/login', ['Open link', 'Not now']],
-        'a server asking the user to open a page is Codex\'s panel\'s Action required card, with the page\'s address');
-      conv.respondPermission(ask.requestId, 'open');
+      eq(ask && [ask.request.heading || null, ask.request.title, ask.request.summary || null, ask.request.detail || null, ask.request.url, ask.request.message, ask.request.choices.map((c) => c.label)],
+        [null, 'MCP server \u201cledger\u201d asks you to open a link', null, null, 'https://ledger.example.com/login', 'Sign in to the ledger to continue.', ['Open in browser', 'I\u2019m done, continue', 'Decline']],
+        'a server asking the user to open a page is the Claude Code panel\'s card, with the server\'s words and the page\'s address');
+      conv.respondPermission(ask.requestId, 'accept');
       await end;
-      eq(replyOf(evs), 'The page was {"action":"accept","content":null,"_meta":null}.', 'Open link accepts the request');
+      eq(replyOf(evs), 'The page was {"action":"accept","content":null,"_meta":null}.', 'I\u2019m done, continue accepts the request');
       conv.dispose();
     });
 
