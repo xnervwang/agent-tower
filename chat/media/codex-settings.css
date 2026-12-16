@@ -128,9 +128,10 @@ h1 {
   padding: 12px 0;
   border-bottom: 1px solid var(--rule);
 }
-/* A row's words keep at least this much of it beside a wide choice, which shrinks instead. */
+/* A row's words take the room its control leaves, and keep at least this much of it beside a wide choice, which
+   shrinks instead. */
 .row-text {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: min(40%, 160px);
   display: flex;
   flex-direction: column;
@@ -388,6 +389,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .tabs {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 .tab {

@@ -212,4 +212,6 @@ test('narrow, the tabs wrap under one another and a row keeps room for its words
   assert.match(CSS, /\.row-ctrl:has\(> \.pick\) \{[^}]*min-width: 0;/, 'only a list choice gives way');
   assert.match(CSS, /\.row-ctrl \{[^}]*flex: none;/, 'switches and segmented choices keep their size');
   assert.match(CSS, /\.pick \{[^}]*min-width: 0;/);
+  assert.match(CSS, /\.row-text \{[^}]*flex: 1 1 0;[^}]*min-width: min\(40%, 160px\);/, 'the words give way first, down to their share');
+  assert.match(CSS, /\.tabs \{[^}]*flex-wrap: wrap;/);
 });
