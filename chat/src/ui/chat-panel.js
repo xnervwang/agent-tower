@@ -1064,8 +1064,8 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('view-state.js')}"></script>
 <script src="${media('focus-view.js')}"></script>
 <script src="${media('slash-match.js')}"></script>
-<script src="${media('mermaid-view.js')}"${mermaid}></script>
 <script src="${media('claude-request-card.js')}"></script>
+<script src="${media('mermaid-view.js')}"${mermaid}></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
