@@ -39,11 +39,14 @@ const FILES = {
 };
 const SLOWLY = `Slowly: ${Array.from({ length: 70 }, (_, i) => `word${i + 1}`).join(' ')}`;
 
+/* The stand-ins' version, above any the Marketplace has, so that VS Code finds no update to put in their place. */
+const STAND_IN_VERSION = '999.0.0';
+
 /* A .vsix of stand-in `id` with no code, holding `files` ({ path under extension/: text }), packed into `dir`. */
 function pack(dir, id, files) {
   const [publisher, name] = id.split('.');
   const stage = path.join(dir, id);
-  const all = { 'package.json': JSON.stringify({ name, publisher, version: '1.0.0', displayName: `Stand-in of ${id}`, description: 'A stand-in of a window test.',
+  const all = { 'package.json': JSON.stringify({ name, publisher, version: STAND_IN_VERSION, displayName: `Stand-in of ${id}`, description: 'A stand-in of a window test.',
     engines: { vscode: '^1.80.0' } }, null, 2), 'README.md': '# Stand-in\n', 'LICENSE.txt': 'For a window test only.\n', ...files };
   for (const [rel, text] of Object.entries(all)) {
     const to = path.join(stage, 'extension', ...rel.split('/'));
@@ -51,7 +54,7 @@ function pack(dir, id, files) {
     fs.writeFileSync(to, text);
   }
   require(path.join(ROOT, 'shared', 'build', 'make-manifest.js')).write(stage);
-  const file = path.join(dir, `${id}-1.0.0.vsix`);
+  const file = path.join(dir, `${id}-${STAND_IN_VERSION}.vsix`);
   const r = cp.spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-I', '-c', [
     'import os, sys, zipfile',
     'stage, dst = sys.argv[1:3]',
@@ -113,6 +116,10 @@ async function run(t) {
       };
       const theme = (which) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', THEMES[which]);
       const snapshot = (id) => ext('return api.test.snapshot(arg);', id).catch(() => null);
+      /* The installed copies of Claude Code and Codex: their versions, by id. */
+      const officials = () => call('return Object.fromEntries(["anthropic.claude-code", "openai.chatgpt"].map((id) => [id, (vscode.extensions.getExtension(id) || { packageJSON: {} }).packageJSON.version || ""]).filter(([, v]) => v));');
+      /* No notification over the window in the pictures, such as the first start's question about the token mode. */
+      const clear = () => call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
       const drawAs = () => Promise.all(['claude', 'codex'].map((e) => ext('return api.test.drawTabAs(arg.id, arg.engine);', { id: ids[e], engine: e })));
       await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
 
@@ -159,6 +166,7 @@ async function run(t) {
       };
       await theme('light');
       await icons('light', 'stopped');
+      await clear();
       await pics[0]({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
         expect: `A row of three tabs in a light theme, titled "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}". ${words.claude('stopped')} ${words.codex} ${words.opencode} Each icon is clear on the light tab background. The icons at the right end of the row are the editor's own buttons, not tabs.` });
 
@@ -169,11 +177,15 @@ async function run(t) {
       for (const [n, which] of [[1, 'dark'], [2, 'light']]) {
         await theme(which);
         await icons(which, 'working');
+        await clear();
         await pics[n]({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
           expect: `A row of three tabs in a ${which} theme, titled "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}". ${words.claude('working')} ${words.codex} ${words.opencode} Each icon and dot is clear on the ${which} tab background. The icons at the right end of the row are the editor's own buttons, not tabs.` });
       }
       const ended = await until(async () => { const s = await snapshot(ids.claude); return s && s.activity === 'stopped' ? s : null; }, 60000);
       check(!!ended, `${name}: Claude Code's turn ends`, await snapshot(ids.claude));
+      const kept = await officials();
+      check(Object.keys(kept).length === more.length && Object.values(kept).every((v) => v === STAND_IN_VERSION),
+        `${name}: ${more.length ? 'the stand-ins are still the ones installed: nothing updated them from the Marketplace' : 'still neither is installed'}`, kept);
     } finally {
       await w.close().catch(() => {});
     }

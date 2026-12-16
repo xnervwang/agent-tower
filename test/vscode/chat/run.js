@@ -3503,7 +3503,10 @@ async function main() {
           const r = code(['--install-extension', x, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
           if (r.status !== 0) throw new Error(`installing ${x} for window ${name} failed: ${r.out}`);
         }
-        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
+        /* With the Marketplace in reach, VS Code puts Claude Code's own release in the place of its stand-in a few seconds
+           after the start, with its updates turned off as well: the window gets a proxy that answers nothing. */
+        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
+          'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'] });
         const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-icons-${name}.log`) });
         const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
         await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
