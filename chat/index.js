@@ -75,7 +75,7 @@ const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoi
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
 const { createModels, visibleModels } = require('./src/host/models');
-const { withModelChoice, hadTurn } = require('./src/host/model-choice');
+const { withModelChoice, hadTurn, allowExtras } = require('./src/host/model-choice');
 const { gateTurns, createTrustReload } = require('./src/host/codex-turn-gate');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor, keepEarlier } = require('./src/host/history');
@@ -1072,7 +1072,7 @@ function start(context, log, gate, channel, core) {
       modelsError: () => backend.modelErrors().then((e) => String(e[conv.engine || 'opencode'] || '')),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
       respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts)
-        : saveEdited().then(() => (opts && opts.input ? conv.respond(requestId, decision, { input: opts.input }) : conv.respond(requestId, decision)))),
+        : saveEdited().then(() => { const extras = allowExtras(opts); return extras ? conv.respond(requestId, decision, extras) : conv.respond(requestId, decision); })),
       beforeSend: saveEdited,
       history: conv.saved ? conv.saved.records : [],
       /* Earlier turns a tab loaded are kept, for the conversation's tabs opened later in this window. */
