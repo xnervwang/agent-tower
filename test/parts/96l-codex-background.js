@@ -222,6 +222,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
 
     drop(FP(21)); drop(FP(20));
     await withProc.scanLeftRunning();
+    await wait(20);
+    eq(turnTexts().filter((t) => t.startsWith(NOTICE_HEAD)).length, 0, 'an end waits for others that may follow it');
+    clock += bg.BATCH_QUIET_MS;
+    tick();
     await until(() => turnTexts().some((t) => t.startsWith(NOTICE_HEAD)));
     const notice = turnTexts().find((t) => t.startsWith(NOTICE_HEAD)) || '';
     eq(notice.split('\n'), [`${NOTICE_HEAD} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`,
@@ -236,7 +240,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(typeof tick, 'function', 'a timer runs while some conversation has detached work or ends to tell');
     tick();
     await until(() => turnTexts().filter((t) => t.startsWith(NOTICE_HEAD)).length === 2);
-    eq(turnTexts().filter((t) => t.startsWith(NOTICE_HEAD)).pop().split('\n')[1], `- sleep 200 (pid ${FP(30)}, started 2026-12-11 14:40 UTC, ran for about 8m 17s)`,
+    eq(turnTexts().filter((t) => t.startsWith(NOTICE_HEAD)).pop().split('\n')[1], `- sleep 200 (pid ${FP(30)}, started 2026-12-11 14:40 UTC, ran for about 8m 32s)`,
       'and is told once the minute has passed');
     await until(() => conv.status === 'idle');
 
