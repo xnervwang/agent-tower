@@ -167,6 +167,7 @@ const NEEDS = {
   'claude-diff-colors': [],
   'claude-row-context': [],
   'claude-mode-line-look': [],
+  'claude-default-label': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
