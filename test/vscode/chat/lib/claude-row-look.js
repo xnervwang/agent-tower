@@ -198,7 +198,7 @@ async function run(t) {
           `${tag}: ${r ? r.tool : 'a call'}'s row has no state words and its arrow has no width and is not drawn`, r && { chev: r.chev, state: r.state });
       }
       check(!!read && !!read.dir && near(read.dir.right, read.content.right - 4), `${tag}: the Read's folder runs to the row's end, 4px short of it as the panel's`, read && { dir: read.dir, content: read.content });
-      check(!!edit && !!edit.chev && /^\+1 -1$/.test(edit.state.text) && near(edit.chev.box.width, 12) && near(edit.chev.box.left - edit.state.box.right, 3) && edit.chev.opacity === '1',
+      check(!!edit && !!edit.chev && /^\+1 −1$/.test(edit.state.text) && near(edit.chev.box.width, 12) && near(edit.chev.box.left - edit.state.box.right, 3) && edit.chev.opacity === '1',
         `${tag}: the Edit's arrow is drawn 3px after its counts`, edit && { state: edit.state, chev: edit.chev });
 
       /* Under the pointer the Read's arrow shows; the window's picture does not follow the pointer inside the page, so this
