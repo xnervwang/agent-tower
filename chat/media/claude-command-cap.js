@@ -10,7 +10,9 @@
  *
  * - The card is given the height it may take (`--view` on it, viewOf): the log's, with the strip over the log the panel
  *   lets a card rise into, at most the page's, less the blocks shown in the bar under the log (underOf), as the panel
- *   takes away its message box's stack and not the room around it. The card is at most its room (`--room`); the
+ *   takes away its message box's stack and not the room around it, and less the button to the latest message inside
+ *   its edge (jumpOf), which the panel lays out among those blocks even while it is hidden. The card is at most its room
+ *   (`--room`); the
  *   command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a command taller than that is
  *   held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
  * - A command at most half the view and 39px tall, each line that chains commands counted as one row (fullOf), is first
@@ -45,8 +47,8 @@
   const CHAR_EM = 0.61;
   const END_CUT = '\u2026\u2060';
 
-  /* The height a card may take on a page `pageHeight` tall whose log is `logHeight` tall with `under` of it behind the
-     bar under the log. */
+  /* The height a card may take on a page `pageHeight` tall whose log is `logHeight` tall with `under` of it taken by what
+     is under the card (underOf, jumpOf). */
   function viewOf(logHeight, pageHeight, under) {
     return Math.max(0, Math.min(logHeight + OVER_TOP, pageHeight) - under);
   }
@@ -62,6 +64,21 @@
       sum += e.clientHeight || 0;
     }
     return sum;
+  }
+  /* The height inside its edge of a box of computed style `c`, from its style, which a box that is not laid out keeps:
+     its height less its edge when the height is its border box's, else its height and padding. */
+  function innerOf(c) {
+    const px = (v) => parseFloat(v) || 0;
+    const height = parseFloat(c.height);
+    if (!(height > 0)) return 0;
+    return c.boxSizing === 'border-box' ? Math.max(0, height - px(c.borderTopWidth) - px(c.borderBottomWidth)) : height + px(c.paddingTop) + px(c.paddingBottom);
+  }
+  /* The button to the latest message (`jump`) inside its edge, as the panel takes it from a card's view with the blocks
+     of its message box's stack: the panel keeps its button laid out there, 28px high with a 1px edge, while it is
+     hidden. The page's button is not laid out while it is hidden, so its height is read from its style. None without a
+     button. */
+  function jumpOf(jump, win) {
+    return jump && win && typeof win.getComputedStyle === 'function' ? innerOf(win.getComputedStyle(jump)) : 0;
   }
   /* Whether a command `full` pixels tall is given more room on a card of view `view` whose text is `scale` times 13px. */
   function wantsRoom(full, view, scale = 1) {
@@ -246,12 +263,13 @@
       editable: s.box.isContentEditable === true, edited: s.box.hasAttribute('data-edited') };
   }
 
-  /* The card's view, from the page around it. */
+  /* The card's view, from the page around it: the log, less the blocks of the bar under the log and the button to the
+     latest message. */
   function viewNow(s) {
     const log = s.doc.getElementById('log');
     const bar = s.doc.getElementById('bottom');
     const win = s.doc.defaultView;
-    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, underOf(bar, win));
+    return viewOf(log ? log.clientHeight : win.innerHeight, win.innerHeight, underOf(bar, win) + jumpOf(s.doc.getElementById('toBottom'), win));
   }
   const setTakes = (card, v) => { if (v) card.dataset.commandTakes = v; else delete card.dataset.commandTakes; };
   /* Whether the box shown whole still leaves a line under it on the card: the card's answers less what the card is
@@ -488,6 +506,6 @@
     } else soon(s);
   }
 
-  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, viewOf, underOf, wantsRoom, endWidth, endPiece, endLines, endWords, firstAt, offsetAt,
-    rowState, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
+  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, viewOf, underOf, innerOf, jumpOf, wantsRoom, endWidth, endPiece, endLines, endWords,
+    firstAt, offsetAt, rowState, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
 }));
