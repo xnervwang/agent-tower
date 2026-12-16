@@ -49,9 +49,8 @@ const thin = (...list) => short(RX.rowContext(edit(rows(...list))).rows);
 
 test('one unchanged line is kept on each side of a change, as the panel keeps them, the same as on the request card', () => {
   const list = rows('1:a', '2:b', '-3:c', '+3:C', '4:d', '5:e', '6:f', '7:g', '-8:h', '9:i', '10:j');
-  /* The row's kept lines also carry the line above them (claude-row-above.test.js). */
-  const without = (r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'above'));
-  assert.deepEqual(RX.rowContext(edit(list)).rows.map(without), RC.cardRows(list), "a change of one hunk is thinned as the card's");
+  /* The kept lines of both also carry the line above them (claude-row-above.test.js, claude-card-above.test.js). */
+  assert.deepEqual(RX.rowContext(edit(list)).rows, RC.cardRows(list), "a change of one hunk is thinned as the card's");
   assert.deepEqual(thin('1:a', '2:b', '3:c', '-4:d', '+4:D', '5:e', '6:f', '7:g'), ['3:c', '-4:d', '+4:D', '5:e'],
     'of the three lines Claude Code gives around the change, the one next to it on each side');
   assert.deepEqual(thin('-1:a', '+1:A', '2:b', '3:c'), ['-1:a', '+1:A', '2:b'], 'a change on the first line has nothing above it');
