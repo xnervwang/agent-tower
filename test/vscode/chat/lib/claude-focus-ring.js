@@ -157,6 +157,10 @@ async function run(t) {
       const over = (await c.f.evaluate(readPart, { what: 'last', focus: false })).part;
       check(!!over && over.hover && same(over.bg, want.hover), `${name}: under the pointer the request card's last answer is on the panel's hover fill`, { over, want: want.hover });
       if (tag.startsWith('high-contrast')) check(!!over && same(over.frame, want.ring), `${name}: and is framed 1px inside it in the focus colour`, { frame: over && over.frame, want: want.ring });
+      const look = { features: ['claude-focus-ring'], part: common.EDITOR,
+        expect: `A Claude Code chat tab in ${name}: the reply "See the notes before the command runs." with "notes" a link, a request card "Allow this bash command?" with "ls -la" and its answers "1 Yes", "2 Yes, and don't ask again…" and "3 No" over the message box, the pointer on "3 No", which sits on a ${tag === 'high-contrast' ? 'black (no) fill with an orange frame' : 'faint fill'}${tag === 'high-contrast-light' ? ' of the list\'s pale blue-grey' : ''}. No answer drawn twice, nothing cut at the card's edges.` };
+      if (name === 'Default Dark Modern') await shot('claude-focus-ring-02-hover-dark', look);
+      else if (tag === 'high-contrast-light') await shot('claude-focus-ring-03-hover-high-contrast-light', look);
       /* A quiet button, put on the page for the pointer and taken away again. */
       await c.f.evaluate(() => { const b = document.createElement('button'); b.id = 'ringQuietProbe'; b.className = 'secondary'; b.textContent = 'Quiet';
         b.style.cssText = 'position: fixed; left: 40px; top: 260px; z-index: 99999'; document.body.append(b); });
@@ -164,10 +168,6 @@ async function run(t) {
       const quiet = (await c.f.evaluate(readPart, { what: 'quiet', focus: false })).part;
       await c.f.evaluate(() => { const b = document.getElementById('ringQuietProbe'); if (b) b.remove(); });
       check(!!quiet && quiet.hover && same(quiet.bg, want.quiet), `${name}: under the pointer a quiet button is on ${tag.startsWith('high-contrast') ? 'no fill' : "the theme's hover colour for one"}`, { quiet, want: want.quiet });
-      const look = { features: ['claude-focus-ring'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in ${name}: the reply "See the notes before the command runs." with "notes" a link, a request card "Allow this bash command?" with "ls -la" and its answers "1 Yes", "2 Yes, and don't ask again…" and "3 No" over the message box, the pointer on "3 No", which sits on a ${tag === 'high-contrast' ? 'black (no) fill with an orange frame' : 'faint fill'}${tag === 'high-contrast-light' ? ' of the list\'s pale blue-grey' : ''}. No answer drawn twice, nothing cut at the card's edges.` };
-      if (name === 'Default Dark Modern') await shot('claude-focus-ring-02-hover-dark', look);
-      else if (tag === 'high-contrast-light') await shot('claude-focus-ring-03-hover-high-contrast-light', look);
       await away();
     }
     await theme('Default Dark Modern');
