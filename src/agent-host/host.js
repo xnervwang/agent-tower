@@ -579,6 +579,10 @@ function createHost(deps) {
     if (records.get(rec.key) !== rec) return;
     records.delete(rec.key);
     for (const r of [...rec.receipts]) r.cancel(why || 'the conversation host let go of the conversation before it started on it', { stopping: why === STOPPING, now: keep });
+    /* A window's message the conversation took, or may have, is noted now in the journal the next host takes on: the
+       send's own note comes after the receipt's answer, once the journal is closed, and the next host would then answer
+       the window's second try at once as over rather than with the end of the turn its program runs. */
+    if (keep) for (const r of rec.receipts) { const x = r.decided; if (r.op && x && (x.taken || x.unsure)) rec.journal.noteOp(r.op); }
     if (rec.idleTimer) { clearTimeout(rec.idleTimer); rec.idleTimer = null; }
     if (rec.sideAsking) { rec.sideAsking.abort(); rec.sideAsking = null; }
     if (abort && !keep && busy(rec)) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } }
@@ -861,6 +865,8 @@ function createHost(deps) {
          message is answered as `stopping`. The window hears `taken` then, before the turn's end, so that it marks the
          message `again` if it has to send it to a next host, which does not send it to the agent a second time. */
       const got = hand(rec, String(p.text || ''), extra);
+      /* For closeRecord(), which notes it in a journal kept for the next host before that journal closes. */
+      got.op = op;
       got.done.then((x) => {
         if (!(x.taken || x.unsure) || !op) return;
         rec.journal.noteOp(op);
