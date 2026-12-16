@@ -9,8 +9,9 @@
  * and changeLabel in media/chat.js): an added line on the theme's inserted fill turned towards green, a removed line on
  * its removed fill, each with the panel's alpha, a light theme's from its line fills and a high contrast theme's none;
  * the marks of the lines and the counts in the panel's green and red, a removed line's mark lifted in a dark theme and
- * every mark held dark in a light one, a change not applied marked in the quiet ink; and the counts written "+1 −1"
- * with a minus sign and the thousands grouped. A Codex page keeps its own.
+ * every mark held dark in a light one, a change not applied marked in the quiet ink, on a request card held to a
+ * lightness that reads on the card and, not applied, in the text colour, semibold in a high contrast theme; and the
+ * counts written "+1 −1" with a minus sign and the thousands grouped, at 12/13 of the text. A Codex page keeps its own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -153,6 +154,28 @@ test("in a dark theme a removed line's mark is drawn lighter and less vivid, and
   assert.equal(flat(light['-webkit-text-fill-color']), flat('oklab(from currentColor min(l, .48) a b / alpha)'));
   assert.equal(RULES.filter((r) => r.decl['-webkit-text-fill-color']).length, 2, 'only those two marks are drawn so');
   assert.ok(RULES.filter((r) => r.decl['-webkit-text-fill-color']).every((r) => r.at === FILL), 'only where forced colours are off and the colour can be worked out');
+});
+
+const CARD = (theme, k) => `body.vscode-${theme}:not([data-agent="Codex"]) .permission .perm-diff:not(.not-applied) .d-${k} .diff-sign`;
+const CARD_NOT_APPLIED = `${P} .permission .perm-diff.not-applied :is(.d-add, .d-del) .diff-sign`;
+
+test("on a request card the marks are held to a lightness that reads on the card, and a change not applied is marked in the text colour", () => {
+  assert.equal(flat(setBy(RULES, CARD('dark', 'add')).color), flat('oklab(from var(--cc-added-text) max(l, .76) a b)'));
+  assert.equal(flat(setBy(RULES, CARD('dark', 'del')).color), flat('oklab(from var(--cc-removed-text) max(l, .76) a b)'));
+  assert.equal(flat(setBy(RULES, CARD('light', 'add')).color), flat('oklab(from var(--cc-added-text) min(l, .47) a b)'));
+  assert.equal(flat(setBy(RULES, CARD('light', 'del')).color), flat('oklab(from var(--cc-removed-text) min(l, .47) a b)'));
+  assert.equal(setBy(RULES, CARD_NOT_APPLIED).color, 'var(--cc-primary)', "Show Claude's version on a card: its added and removed lines' marks in the text colour");
+  for (const [card, row] of [[CARD('dark', 'add'), ADD_SIGN], [CARD('dark', 'del'), DEL_SIGN], [CARD('light', 'add'), ADD_SIGN], [CARD('light', 'del'), DEL_SIGN], [CARD_NOT_APPLIED, NOT_APPLIED]]) {
+    assert.ok(beats(card, row), `${card} over ${row}`);
+  }
+});
+
+test('in a high contrast theme the marks are semibold, and a row writes its counts at 12/13 of the text with figures of one width', () => {
+  assert.equal(setBy(RULES, `body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff .diff-sign`)['font-weight'], '600');
+  const counts = `${P} .tool-state:has(> .n-add, > .n-del)`;
+  assert.deepEqual(setBy(RULES, counts), { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)', 'font-variant-numeric': 'tabular-nums' });
+  assert.ok(beats(counts, 'body .tool-head .tool-state') && beats(counts, '.tool-state'), "over the page's size for a row's state");
+  assert.equal(setBy(rulesOf(CHAT_CSS), '.tool-state')['font-size'], 'var(--small)', 'a row\'s other words keep the page\'s small size');
 });
 
 test("the sheet's rules win over the page's and the card's rules for the same marks", () => {
