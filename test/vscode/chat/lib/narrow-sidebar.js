@@ -6,13 +6,17 @@
 /*
  * The row under the message box in a narrow side bar, for test/vscode/chat/run.js, on the fake backend. The secondary
  * side bar is dragged by its edge to 289 pixels, as wide as the Claude Code panel's side bar is in a window of common
- * size, and then to 240. A Claude Code page there with its prompt cache warm, and an OpenCode page, with and without
- * lines selected in the editor: two lines in all, as the panel's new look lays out a footer with no room for one row
- * (chat/media/composer-fit.js). On the first line the model's name, the context ring after it and the selection's pill
- * after that, the pill "3 lines" where "3 lines selected" has no room and never cut short with an ellipsis; on the
- * second the other buttons with the mode and the send button at their end. The cache's minutes are left out, as the
- * panel leaves them out of such a footer; the model's tooltip still has them. Then the history list in the side bar
- * with words that match none of its rows, in the panel's words: "Search sessions…", no heading, "No sessions found".
+ * size, and then to 240. A Claude Code page there, and an OpenCode page, with and without lines selected in the editor,
+ * laid out as the panel's new look lays out a footer with no room for one row (chat/media/composer-fit.js): the
+ * buttons' line at the bottom with the mode and the send button at its end, the model's name over it with what went up
+ * after it, and over that what had no room there. 289 pixels wide two lines: with the cache warm the ring after the
+ * model's name and the / button left on the buttons' line where the mode loses no more of its words than it shows;
+ * with lines selected the pill "3 lines" after the ring; with the cache cold the watch after the ring too, and the pill
+ * cut short before the model's name is. 240 pixels wide three lines, each part whole: the information, Focus view and
+ * sound buttons (and the pill) over the model's name with the / button and the ring, and under them + and the mode
+ * with the send button. The cache's minutes are left out, as the panel leaves them out of such a footer; the model's
+ * tooltip still has them. Then the history list in the side bar with words that match none of its rows, in the
+ * panel's words: "Search sessions…", no heading, "No sessions found".
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,7 +26,8 @@ const TRUST = 'Trust this folder in Claude Code?';
 const SIDE = 289;
 const NARROWER = 240;
 
-/* Where the parts of the row under the message box are, and on how many lines its shown parts sit. */
+/* Where the parts of the row under the message box are: its shown parts by line, top to bottom, each line's parts
+   left to right by id (or class), and whether the model's name, the pill's words and the mode's words are cut short. */
 function rowNow() {
   const box = (e) => {
     if (!e || e.hidden || !e.getClientRects().length) return null;
@@ -30,21 +35,35 @@ function rowNow() {
     return b.width > 0 && b.height > 0 ? { left: Math.round(b.left), right: Math.round(b.right), top: Math.round(b.top), bottom: Math.round(b.bottom), mid: Math.round(b.top + b.height / 2) } : null;
   };
   const tools = document.getElementById('tools');
-  const shown = [...tools.children].filter((e) => !e.classList.contains('spacer') && box(e));
-  const mids = shown.map((e) => box(e).mid).sort((a, b) => a - b);
-  let lines = 0;
-  for (let i = 0; i < mids.length; i++) if (i === 0 || mids[i] - mids[i - 1] > 8) lines++;
-  const model = box(tools.querySelector('.model-pill'));
-  const btn = document.getElementById('addSelection');
-  /* The parts on the line under the model's, left to right. */
-  const under = shown.map((e) => ({ e, b: box(e) })).filter((x) => model && x.b.mid > model.bottom).sort((a, b) => a.b.left - b.b.left);
-  const send = box(document.getElementById('send'));
+  const name = (e) => e.id || ['model-pill', 'send-group', 'cl-cache'].find((c) => e.classList.contains(c))?.replace('model-pill', 'model') || e.classList[0] || e.tagName;
+  const shown = [...tools.children].filter((e) => !e.classList.contains('spacer') && box(e)).map((e) => ({ e, b: box(e) })).sort((a, b) => a.b.mid - b.b.mid);
+  const rows = [];
+  for (const x of shown) {
+    const last = rows[rows.length - 1];
+    if (last && x.b.mid - last.mid <= 8) last.parts.push(x); else rows.push({ mid: x.b.mid, parts: [x] });
+  }
+  const lines = rows.map((r) => r.parts.sort((a, b) => a.b.left - b.b.left).map((x) => name(x.e)));
+  const lineOf = (n) => lines.findIndex((l) => l.includes(n));
+  const label = document.getElementById('addSelection');
+  const model = document.getElementById('model');
+  const select = tools.querySelector('.send-group .mode-pick select');
+  let modeCut = 0, modeShown = 0, mode = '';
+  if (select && select.selectedIndex >= 0 && box(select)) {
+    const ctx = document.createElement('canvas').getContext('2d');
+    const s = getComputedStyle(select);
+    ctx.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    mode = select.options[select.selectedIndex].text;
+    modeShown = select.clientWidth;
+    modeCut = Math.max(0, Math.round(ctx.measureText(mode).width - modeShown - 1));
+  }
   const clock = tools.querySelector('.cl-cache');
-  return { composer: document.getElementById('composer').clientWidth, lines, agent: document.body.dataset.agent || '', model,
-    pill: box(document.getElementById('ctxPill')), label: btn && !btn.hidden ? btn.innerText.trim() : '', cut: !!btn && !btn.hidden && btn.scrollWidth > btn.clientWidth + 1,
-    ring: box(document.getElementById('ring')), clock: box(clock), clockWords: clock ? clock.textContent : '', modelTip: (tools.querySelector('#model') || {}).title || '',
-    send, mode: box(tools.querySelector('.send-group .mode-pick')), first: under.length ? under[0].b : null,
-    last: under.length ? under[under.length - 1].e.className || under[under.length - 1].e.id : '', under: under.map((x) => x.e.id || x.e.className) };
+  return { composer: document.getElementById('composer').clientWidth, lines, count: lines.length, agent: document.body.dataset.agent || '',
+    lowered: tools.dataset.lowered || '', model: lineOf('model'), buttons: lineOf('send-group'), first: lines.length ? lines[lines.length - 1][0] : '',
+    last: lines.length ? lines[lines.length - 1][lines[lines.length - 1].length - 1] : '', pillLine: lineOf('ctxPill'), ringLine: lineOf('ring'),
+    clockLine: lineOf('cl-cache'), slashLine: lineOf('slashBtn'), infoLine: lineOf('infoBtn'),
+    label: label && !label.hidden ? label.innerText.trim() : '', pillCut: !!label && !label.hidden && label.scrollWidth > label.clientWidth + 1,
+    modelWords: model ? model.innerText.trim() : '', modelCut: !!model && model.scrollWidth > model.clientWidth + 1, mode, modeCut, modeShown,
+    clockWindow: clock ? clock.dataset.cacheWindow || '' : '', clockWords: clock ? clock.textContent : '', modelTip: (model || {}).title || '' };
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, folder } */
@@ -92,12 +111,13 @@ async function run(t) {
     }
     return page.evaluate(() => Math.round(document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect().width));
   };
-  const same = (a, b) => !!a && !!b && Math.abs(a.mid - b.mid) <= 4;
-  /* Two lines: the model's name, the ring after it and the pill after that on the first; the send button last on the
-     second, the mode just before it. */
-  const twoLines = (r, withPill) => !!r && r.lines === 2 && !!r.model && !!r.first && !!r.send && same(r.send, r.first) && r.last === 'send-group'
-    && (!r.ring || (same(r.ring, r.model) && r.ring.left >= r.model.right)) && (!withPill || (!!r.pill && same(r.pill, r.model) && r.pill.left >= (r.ring || r.model).right))
-    && (!withPill || (/^3 lines( selected)?$/.test(r.label) && !r.cut));
+  /* Two lines: the model's name on the upper one, whole unless `cutModel`, with the ring after it where it is shown and
+     the pill after that where `withPill`, the pill "3 lines" (or "3 lines selected"); on the lower one the buttons from
+     + to the mode and the send button at their end. */
+  const twoLines = (r, withPill, cutModel = false) => !!r && r.count === 2 && r.model === 0 && r.buttons === 1 && r.last === 'send-group' && (cutModel || !r.modelCut)
+    && (r.ringLine < 0 || r.ringLine === 0) && (!withPill || (r.pillLine === 0 && /^3 lines( selected)?$/.test(r.label)));
+  const after = (r, line, a, b) => r.lines[line].indexOf(a) >= 0 && r.lines[line].indexOf(a) < r.lines[line].indexOf(b);
+  const cache = (anchorAt) => f.evaluate((at) => window.postMessage({ type: 'claudeCache', record: { anchorAt: at, ttl: '5m' } }, '*'), anchorAt);
 
   await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
   await call(`await vscode.commands.executeCommand("${where.viewId}.focus"); return true;`).catch(() => {});
@@ -110,7 +130,7 @@ async function run(t) {
     ed.selection = new vscode.Selection(2, 0, 4, 10); return true;`, file);
   const unselect = () => call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;');
 
-  // NS1. A Claude Code page in the side bar, its prompt cache warm, no lines selected.
+  // NS1. A Claude Code page in the side bar, its prompt cache warm, no lines selected, in its first mode, Manual.
   await setEngine('claude');
   const standby = await until(async () => ((await state()) || {}).standby || null, 20000);
   let f = standby ? await inView('#input', 30000, 'Claude Code') : null;
@@ -122,20 +142,22 @@ async function run(t) {
   const signIn = f.locator('.signin-root:visible');
   if (await until(async () => ((await signIn.count()) > 0) || null, 5000)) await signIn.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
   check(!!await until(async () => ((await signIn.count()) === 0) || null, 5000), "the page's message box shows, its sign-in page put away", await signIn.count());
-  await f.evaluate(() => window.postMessage({ type: 'claudeCache', record: { anchorAt: Date.now(), ttl: '5m' } }, '*'));
+  await cache(Date.now());
   await until(() => f.evaluate(() => { const c = document.querySelector('#tools .cl-cache'); return !!c && c.dataset.cacheWindow === 'warm'; }), 10000);
   const row = (test) => until(async () => { const r = await f.evaluate(rowNow); return test(r) ? r : null; }, 10000);
-  const r1 = (await row((r) => twoLines(r, false) && !r.clock)) || await f.evaluate(rowNow);
-  check(twoLines(r1, false) && !r1.clock && /Prompt cache expires in about \d+ min\./.test(r1.modelTip),
-    `${SIDE} pixels wide, a Claude Code page with no lines selected has two lines: the model's name with the context ring after it, then the buttons with the mode and the send button at their end, and no cache minutes (they are in the model's tooltip)`, r1);
+  /* The / button stays on the buttons' line where the mode's words are cut by no more than they show. */
+  const slashStays = (r) => r.slashLine === r.buttons && after(r, r.buttons, 'attach', 'slashBtn') && r.modeCut <= r.modeShown;
+  const r1 = (await row((r) => twoLines(r, false) && r.clockLine < 0 && slashStays(r))) || await f.evaluate(rowNow);
+  check(twoLines(r1, false) && r1.clockLine < 0 && r1.mode === 'Manual' && slashStays(r1) && r1.ringLine === 0 && /Prompt cache expires in about \d+ min\./.test(r1.modelTip),
+    `${SIDE} pixels wide, a Claude Code page in Manual with no lines selected has two lines: the model's name whole with the context ring after it, then +, the / button, the other buttons and the mode, cut short by no more than it shows, with the send button at their end; no cache minutes (they are in the model's tooltip)`, r1);
   await picture('ns1-claude-side-dark', { features: ['narrow side bar message box'],
-    expect: `The secondary side bar, ${SIDE} pixels wide, with a Claude Code page and no message yet. The message box at the bottom has two lines under its text field: the model's name with its effort, then the / button and the round context ring after it where the line has room for them; under them +, the information, Focus view and sound buttons, and at the right end the mode, its words whole, and the send button. No watch or minutes of the prompt cache, and no third line.` });
+    expect: `The secondary side bar, ${SIDE} pixels wide, with a Claude Code page and no message yet. The message box at the bottom has two lines under its text field: the model's name with its effort, whole, and the round context ring after it; under them +, the / button, the information, Focus view and sound buttons, and at the right end the mode Manual, its words whole or cut short with an ellipsis, and the send button. No watch or minutes of the prompt cache, and no third line.` });
 
   // NS2. Three lines selected in the editor.
   await select();
-  const r2 = (await row((r) => twoLines(r, true) && !r.clock)) || await f.evaluate(rowNow);
-  check(twoLines(r2, true) && !r2.clock,
-    `with 3 lines selected it still has two lines: the model's name, the ring and the selection's pill "3 lines" (or "3 lines selected" where it has room), never cut short, then the buttons with the mode and the send button at their end`, r2);
+  const r2 = (await row((r) => twoLines(r, true) && r.clockLine < 0 && !r.pillCut)) || await f.evaluate(rowNow);
+  check(twoLines(r2, true) && r2.clockLine < 0 && !r2.pillCut && after(r2, 0, 'ring', 'ctxPill'),
+    `with 3 lines selected it still has two lines: the model's name whole, the ring and the selection's pill "3 lines" (or "3 lines selected" where it has room), whole, then the buttons with the mode and the send button at their end`, r2);
   await picture('ns2-claude-side-selection-dark', { features: ['narrow side bar message box'],
     expect: `The secondary side bar, ${SIDE} pixels wide, with a Claude Code page and narrow-side.txt in the editor, lines 3 to 5 selected. Under the message box's field: on one line the model's name, the round context ring and a pill "3 lines" with its lines icon and a × (the words whole, no ellipsis); on the line under it +, /, the information, Focus view and sound buttons, and the mode (its words maybe cut short) and the send button at the right end. No third line.` });
 
@@ -147,20 +169,48 @@ async function run(t) {
   await picture('ns3-claude-side-selection-light', { features: ['narrow side bar message box'],
     expect: `As the dark picture with lines selected, in the light theme: the model's name, the ring and the pill "3 lines" on one line, the buttons with the mode and the send button under them, two lines in all.` });
   await unselect();
-  const r4 = (await row((r) => twoLines(r, false) && !r.pill)) || await f.evaluate(rowNow);
-  check(twoLines(r4, false) && !r4.pill, 'with nothing selected in the light theme, two lines', r4);
+  const r4 = (await row((r) => twoLines(r, false) && r.pillLine < 0)) || await f.evaluate(rowNow);
+  check(twoLines(r4, false) && r4.pillLine < 0, 'with nothing selected in the light theme, two lines', r4);
   await picture('ns4-claude-side-light', { features: ['narrow side bar message box'],
-    expect: `As the dark picture with nothing selected, in the light theme: the model's name, the / button and the ring on one line, the buttons with the mode and the send button under them, two lines in all, no cache minutes.` });
+    expect: `As the dark picture with nothing selected, in the light theme: the model's name and the ring on one line, + and the / button first among the buttons with the mode and the send button under them, two lines in all, no cache minutes.` });
   await theme('Default Dark Modern');
   await until(() => f.evaluate(() => document.body.classList.contains('vscode-dark')), 15000);
 
-  // NS5. Narrower still.
-  const narrower = await widthTo(NARROWER);
+  // NS8. The cache gone cold, the lines selected: its watch goes after the ring, and the pill gives way before the
+  // model's name does.
+  await cache(Date.now() - 20 * 60000);
+  await until(() => f.evaluate(() => { const c = document.querySelector('#tools .cl-cache'); return !!c && c.dataset.cacheWindow === 'cold'; }), 10000);
   await select();
-  const r5 = (await row((r) => twoLines(r, true))) || await f.evaluate(rowNow);
-  check(Math.abs(narrower - NARROWER) <= 1 && twoLines(r5, true), `${NARROWER} pixels wide with the lines selected, still two lines, the send button at the end of the second`, { narrower, r5 });
+  const coldTwo = (r) => twoLines(r, true) && r.clockWindow === 'cold' && r.clockLine === 0 && after(r, 0, 'ring', 'cl-cache') && after(r, 0, 'cl-cache', 'ctxPill');
+  const r8 = (await row(coldTwo)) || await f.evaluate(rowNow);
+  check(coldTwo(r8) && !r8.modelCut,
+    `${SIDE} pixels wide with the cache cold and 3 lines selected, two lines: the model's name whole, the ring, the cache's watch and the pill after them (the pill cut short where the line has no room for it, not the name), then the buttons with the mode and the send button at their end`, r8);
+  await picture('ns8-claude-side-cold-selection-dark', { features: ['narrow side bar message box'],
+    expect: `The secondary side bar, ${SIDE} pixels wide, with a Claude Code page whose prompt cache has gone cold and lines 3 to 5 of narrow-side.txt selected. Under the message box's field: on one line the model's name and effort whole, the round context ring, a small watch in the error colour, and the pill with its × (its words "3 lines" maybe cut short with an ellipsis); under it +, /, the information, Focus view and sound buttons, the mode and the send button at the right end. Two lines in all.` });
+  await unselect();
+  await cache(Date.now());
+  await until(() => f.evaluate(() => { const c = document.querySelector('#tools .cl-cache'); return !!c && c.dataset.cacheWindow === 'warm'; }), 10000);
+
+  // NS5. Narrower still, the cache warm: three lines, each part whole.
+  const narrower = await widthTo(NARROWER);
+  check(Math.abs(narrower - NARROWER) <= 1, `the secondary side bar is dragged to ${NARROWER} pixels`, narrower);
+  /* Three lines: the information, Focus view and sound buttons (and the pill after them where `withPill`) on the top
+     one, the model's name with the / button and the ring after it in the middle, + and the mode with the send button
+     at the bottom; the model's name, the pill's "3 lines" and the mode's words whole. */
+  const threeLines = (r, withPill) => !!r && r.count === 3 && r.model === 1 && r.buttons === 2 && r.first === 'attach' && r.last === 'send-group'
+    && r.lines[1][0] === 'model' && after(r, 1, 'slashBtn', 'ring') && r.infoLine === 0 && after(r, 0, 'infoBtn', 'focusBtn') && after(r, 0, 'focusBtn', 'sound')
+    && !r.modelCut && r.modeCut === 0 && r.clockLine < 0
+    && (withPill ? r.pillLine === 0 && after(r, 0, 'sound', 'ctxPill') && r.label === '3 lines' && !r.pillCut : r.pillLine < 0);
+  await select();
+  const r5 = (await row((r) => threeLines(r, true))) || await f.evaluate(rowNow);
+  check(threeLines(r5, true), `${NARROWER} pixels wide with the lines selected, three lines, each part whole: the information, Focus view and sound buttons and the pill "3 lines" on top, the model's name, / and the ring under them, + and the mode with the send button at the bottom`, r5);
   await picture('ns5-claude-narrower-dark', { features: ['narrow side bar message box'],
-    expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and lines 3 to 5 of narrow-side.txt selected. The message box has two lines under its field: the model's name (maybe cut short), the / button that went up beside it and the pill "3 lines" with its ×, whole; the context ring is left out at this width; under them the rest of the buttons with the mode (maybe only its icon or a letter of it) and the send button at the right end. Nothing on a third line.` });
+    expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and lines 3 to 5 of narrow-side.txt selected. The message box has three lines under its field: on top the information, Focus view and sound buttons and the pill "3 lines" with its lines icon and ×, whole; under them the model's name and effort, whole, the / button and the round context ring; at the bottom + at the left and the mode, its words whole, with the send button at the right end. No ellipsis anywhere, no cache minutes.` });
+  await unselect();
+  const r9 = (await row((r) => threeLines(r, false))) || await f.evaluate(rowNow);
+  check(threeLines(r9, false), `${NARROWER} pixels wide with nothing selected, the same three lines without the pill`, r9);
+  await picture('ns9-claude-narrower-nosel-dark', { features: ['narrow side bar message box'],
+    expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and nothing selected. Three lines under the message box's field: on top the information, Focus view and sound buttons; under them the model's name and effort, whole, the / button and the round context ring; at the bottom + at the left and the mode, its words whole, with the send button at the right end.` });
   await widthTo(SIDE);
 
   // NS6. An OpenCode page, with the lines selected.
@@ -169,10 +219,15 @@ async function run(t) {
   f = await inView('#input', 30000, 'OpenCode');
   if (check(!!f, 'an OpenCode conversation in the side bar')) {
     await select();
-    const r6 = (await row((r) => twoLines(r, true))) || await f.evaluate(rowNow);
-    check(twoLines(r6, true), `an OpenCode page ${SIDE} pixels wide with 3 lines selected has the same two lines`, r6);
+    /* OpenCode's mode, Ask before edits, is longer than Claude Code's: where the buttons' line cuts it by more than it
+       shows, the / button and its neighbours go up as at 240 pixels, and what has no room goes on a third line. */
+    const opencode = (r) => !!r && r.count >= 2 && r.count <= 3 && r.buttons === r.count - 1 && r.model === r.count - 2 && r.first === 'attach' && r.last === 'send-group'
+      && r.lines[r.model][0] === 'model' && r.pillLine >= 0 && r.pillLine <= r.model && /^3 lines( selected)?$/.test(r.label) && !r.pillCut && r.modeCut <= r.modeShown
+      && (r.count === 2 || (r.lowered.split(' ').includes('menu') && r.slashLine === r.model));
+    const r6 = (await row(opencode)) || await f.evaluate(rowNow);
+    check(opencode(r6), `an OpenCode page ${SIDE} pixels wide with 3 lines selected: the buttons' line at the bottom from + to the send group, the model's name over it, the pill "3 lines" whole, the mode cut by no more than it shows; a third line only where the / button went up`, r6);
     await picture('ns6-opencode-side-selection-dark', { features: ['narrow side bar message box'],
-      expect: `The secondary side bar, ${SIDE} pixels wide, with an OpenCode page and lines 3 to 5 of narrow-side.txt selected. Under the message box's field: the model's name (maybe cut short), the / button, the ring and the pill "3 lines" with a × on one line, the pill never cut short with an ellipsis; under them the other buttons and the mode (maybe cut short) and the send button at the right end. Two lines in all.` });
+      expect: `The secondary side bar, ${SIDE} pixels wide, with an OpenCode page and lines 3 to 5 of narrow-side.txt selected. At the bottom of the message box + at the left and the mode Ask before edits with the send button at the right end; over them the model's name with the / button, the ring and some of the information, Focus view and sound buttons after it; on top the rest of those buttons and the pill "3 lines selected" (or "3 lines") with a ×, whole. Where the mode's line has room for / and the buttons, two lines instead.` });
     /* A turn, so that the history list has a row for the words below to match none of. */
     await unselect();
     await f.fill('#input', 'Reply with only the word narrow.');
