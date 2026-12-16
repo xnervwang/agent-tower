@@ -540,10 +540,11 @@ test("the page draws a question once in its call's place and keeps a subagent ca
   assert.match(PAGE, /target\.closest\('\.tool\.has-prompt:not\(\.open\) > \.tool-body > \.tool-in'\)/, 'a click on the folded prompt opens it');
 });
 
-test('in a light theme the times are lighter; an open request has a paler frame; the rail is one strip against the right edge', () => {
-  assert.match(CSS, /body\.vscode-light \{\s*--faint: color-mix\(/, 'in a light theme the times and figures are lighter');
+test('in a light theme the fainter grey is lighter; the times are their row\'s ink at .6; an open request has a paler frame; the rail is one strip against the right edge', () => {
+  assert.match(CSS, /body\.vscode-light \{\s*--faint: color-mix\(/, 'in a light theme the effort and how a subagent ended are lighter');
   assert.doesNotMatch(CSS, /body\.vscode-light \{\s*--muted:/, 'other grey text keeps the theme\'s colour');
-  assert.match(CSS, /\.time, \.figures \{[^}]*color: var\(--faint\);/);
+  assert.match(CSS, /\.time, \.figures \{[^}]*opacity: var\(--at-stamp-opacity\);/, "the times and figures in their row's ink at .6 of its strength");
+  assert.doesNotMatch(CSS.match(/\n\.time, \.figures \{[^}]*\}/)[0], /\bcolor:/, "of their row's ink");
   assert.match(CSS, /\n\.permission:not\(\.settled\), \.question:not\(\.settled\) \{\s*border-color: color-mix\(/);
   assert.match(CSS, /#log \{\s*scrollbar-color: auto;/, "VS Code's scrollbar-color would turn the log's own thin bar off");
   assert.match(CSS, /\.tool\.state-running \.tool-state \{\s*color: var\(--vscode-foreground\);/);

@@ -6,8 +6,8 @@
 /*
  * The grey of a page's quieter words (--at-ink-quiet, media/chat.css): the Claude Code panel's quiet foreground, worked
  * out of the theme's text colour and the page's ground by the formulas of the panel's new look, in a dark, a light
- * and a high contrast theme, on the pages of all three agents; and the grey words of a getDiagnostics box and of a
- * folded output in it.
+ * and a high contrast theme, on the pages of all three agents; the grey words of a getDiagnostics box and of a folded
+ * output in it; and the rows' times, drawn as Claude Code Plus stamps a row of the panel.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -94,4 +94,29 @@ test('under a folded output the count and Open in editor are in the quiet ink; a
   assert.equal(declsOf(CSS, '.out-open').color, 'var(--at-ink-quiet)', 'Open in editor beside it');
   assert.equal(declsOf(CSS, 'body.vscode-high-contrast .out-open').color, 'var(--at-fg)', 'in a high contrast theme the text colour, as the new look has it there');
   assert.equal(declsOf(CSS, '.out-open:hover, .out-open:focus-visible').color, 'var(--vscode-foreground)', 'the text colour under the pointer');
+});
+
+/* Claude Code Plus stamps a row of the panel with its time in the editor's font at .8 of the chat's font size, in the
+   colour of the row's words at .6 of its opacity, and at full opacity in a high contrast theme; the panel's new look draws
+   a reply's words in its reading ink and your message's in its strong ink. */
+test("a row's time and figures are drawn as Claude Code Plus stamps a row: the row's own ink at .6, at .8 of the chat's font size", () => {
+  const root = declsOf(CSS, ':root');
+  assert.equal(root['--at-stamp-size'], 'calc(var(--vscode-chat-font-size, 13px) * 0.8)');
+  assert.equal(root['--at-stamp-opacity'], '0.6');
+  assert.equal(declsOf(CSS, 'body.vscode-high-contrast')['--at-stamp-opacity'], '1', 'at full strength in a high contrast theme');
+  for (const sel of ['.time, .figures', '.elapsed', '.call-figures']) {
+    const d = declsOf(CSS, sel);
+    assert.equal(d['font-family'], 'var(--mono)', `${sel}: in the editor's font`);
+    assert.equal(d['font-size'], 'var(--at-stamp-size)', `${sel}: at .8 of the chat's font size`);
+    assert.equal(d.opacity, 'var(--at-stamp-opacity)', `${sel}: at .6 of its strength`);
+    assert.equal(d.color, undefined, `${sel}: in its row's own ink`);
+  }
+  const STAMP = ':is(.time, .elapsed, .call-figures, .figures)';
+  assert.equal(declsOf(CSS, `.msg.reply > .meta > ${STAMP}`).color, 'var(--at-ink-read)', "a reply's in the reading ink of its words");
+  assert.equal(declsOf(CSS, `.msg.user .meta > ${STAMP}`).color, 'var(--at-ink-strong)', "a message's in the strong ink of its words");
+  assert.equal(declsOf(CSS, `.msg.user:not(.peer) .meta > ${STAMP}`).color, 'var(--own-text, var(--at-ink-strong))',
+    "your own message's in the colour agentTower.chat.userMessageColor gives its words, another conversation's keeping the strong ink");
+  const pinned = declsOf(CSS, 'body:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before');
+  assert.deepEqual([pinned['font-size'], pinned.color, pinned.opacity], ['var(--at-stamp-size)', 'var(--own-text, var(--at-ink-strong))', 'var(--at-stamp-opacity)'],
+    'and your pinned message\'s as your message\'s');
 });
