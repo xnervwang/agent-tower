@@ -3182,13 +3182,23 @@
   /* True while a reset's rows are made a slice at a time (makeRows): the staged rows go into the log once the last is
      made, in the order the rows of a reset made at once would. */
   let makingRows = false;
-  /* Runs `fn` in a task of its own after the ones already due, so that a frame and the user's input come first. */
+  /* Runs `fn` in a task of its own after the ones already due, so that a frame and the user's input come first. The
+     channel is made when a task is due and closed once none is, so that an idle page holds no open port (a port with
+     a listener keeps a Node process that loads this code, as the page's checks do, from ending). */
   const nextTask = (() => {
     if (typeof MessageChannel !== 'function') return (fn) => setTimeout(fn, 0);
-    const channel = new MessageChannel();
+    let channel = null;
     const due = [];
-    channel.port1.onmessage = () => { const fn = due.shift(); if (fn) fn(); };
-    return (fn) => { due.push(fn); channel.port2.postMessage(0); };
+    const run = () => {
+      const fn = due.shift();
+      if (!due.length && channel) { channel.port1.close(); channel = null; }
+      if (fn) fn();
+    };
+    return (fn) => {
+      due.push(fn);
+      if (!channel) { channel = new MessageChannel(); channel.port1.onmessage = run; }
+      channel.port2.postMessage(0);
+    };
   })();
   /* Makes the rows of a reset's `items` (upsert) as staged rows, as many as SLICE_MS lets at a time, then calls `done`.
      A short conversation's are all made at once, as the reset comes; a long one's leave the page to the user's clicks
