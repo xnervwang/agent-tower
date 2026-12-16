@@ -1375,15 +1375,17 @@ function createConversation(opts) {
    * Claude Code Plus writes on the line of the newest reply the cost the panel has while that reply is the newest, and a
    * call that waited for its answer gets the count the program gives once it is answered, which by then has the reply
    * that made the call. So the program is asked for its figures when a request is answered, and the count is taken as
-   * what the turn has cost so far (mapper costReport()) unless that turn has ended by the time it comes. Not with a
-   * claude.ai account, for which Claude Code's host does not read the session's figures.
+   * what the turn has cost so far (mapper costReport()) unless that turn has ended by the time it comes. It is taken as
+   * its line is read (the request's onAnswer), in its place among the program's messages: the reply the program sends
+   * next, which may come in the same read, is not yet on the page. Not with a claude.ai account, for which Claude
+   * Code's host does not read the session's figures.
    */
   const readCost = () => {
     const turnId = mapper.turnId;
     if (!turnId || muted || replaying || !proto || proto.closed) return;
     const way = info && info.account ? methodOfAccount(info.account) : null;
     if (!way || way.method === 'claudeAi' || way.method === 'none') return;
-    Promise.resolve(conv.usage()).then((r) => {
+    const took = (r) => {
       const s = r && typeof r === 'object' && r.session && typeof r.session === 'object' ? r.session : null;
       if (!s || muted) return;
       for (const ev of mapper.costReport(s.total_cost_usd, turnId)) {
@@ -1391,7 +1393,8 @@ function createConversation(opts) {
         turnCostRead = Math.round((turnCostRead + ev.costUsd) * 1e6) / 1e6;
         emit(ev);
       }
-    }, () => { /* the turn's result has the cost */ });
+    };
+    proto.request('get_usage', { skip_behaviors: true }, { timeout: 10000, onAnswer: took }).catch(() => { /* the turn's result has the cost */ });
   };
 
 

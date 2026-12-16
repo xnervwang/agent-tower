@@ -16,8 +16,9 @@ const path = require('path');
 
 /* The stand-in program: one turn of a reply with two Edit calls that each ask for permission, then a reply of text.
    Its count grows by 0.04 with the reply that made the calls and by 0.006 with the last one; get_usage answers with the
-   count. With FAKE_HOLD it goes on after an answer only once a get_usage request came after that call was asked. A
-   denied call ends the turn as Claude Code ends one the user declined. FAKE_ACCOUNT is the account its answer to
+   count. With FAKE_HOLD it goes on after an answer only once a get_usage request came after that call was asked. With
+   FAKE_CHAIN the second call comes in a reply of its own, sent the moment the first call's result is, which adds 0.004.
+   A denied call ends the turn as Claude Code ends one the user declined. FAKE_ACCOUNT is the account its answer to
    initialize gives. */
 function costProgram() {
   const args = process.argv.slice(2);
@@ -25,6 +26,7 @@ function costProgram() {
   const sid = opt('--resume') || opt('--session-id') || '00000000-0000-4000-8000-000000000000';
   const account = JSON.parse(process.env.FAKE_ACCOUNT || '{}');
   const hold = process.env.FAKE_HOLD === '1';
+  const chain = process.env.FAKE_CHAIN === '1';
   const out = (m) => process.stdout.write(JSON.stringify(m) + '\n');
   let seq = 0, cost = 0, reads = 0, buf = '', played = false;
   const base = () => ({ session_id: sid, uuid: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}` });
@@ -49,10 +51,12 @@ function costProgram() {
     out({ type: 'system', subtype: 'init', cwd: process.cwd(), tools: ['Edit'], model: 'claude-fake-1', permissionMode: 'default', ...base() });
     out({ type: 'user', message: m.message, parent_tool_use_id: null, session_id: sid, uuid: m.uuid, isReplay: true });
     const calls = [['toolu_fake_a', 'a.toml'], ['toolu_fake_b', 'b.toml']].map(([id, f]) => ({ id, input: { file_path: `${process.cwd()}/${f}`, old_string: 'x', new_string: 'y' } }));
-    reply('msg_fake_1', calls.map((c) => ({ type: 'tool_use', id: c.id, name: 'Edit', input: c.input })),
+    const made = (list, mid) => reply(mid, list.map((c) => ({ type: 'tool_use', id: c.id, name: 'Edit', input: c.input })),
       { input_tokens: 10, output_tokens: 40, cache_read_input_tokens: 0, cache_creation_input_tokens: 20000 });
+    made(chain ? calls.slice(0, 1) : calls, 'msg_fake_1');
     cost += 0.04;
-    for (const c of calls) {
+    for (const [n, c] of calls.entries()) {
+      if (chain && n === 1) { made([c], 'msg_fake_1b'); cost += 0.004; }
       const before = reads;
       const r = await ask({ subtype: 'can_use_tool', tool_name: 'Edit', display_name: 'Edit', input: c.input, description: path(c.input.file_path), tool_use_id: c.id });
       if (hold) await readAfter(before);
@@ -162,7 +166,7 @@ module.exports = async ({ eq, tmp, root }) => {
   fs.writeFileSync(fake, `'use strict';\n(${costProgram.toString()})();\n`);
   /* A conversation whose program's answer to initialize gives `account`, with what the engine writes to the program, its
      events and the replies' figures it keeps. */
-  const run = async (name, account, decide, hold) => {
+  const run = async (name, account, decide, hold, more = {}) => {
     const config = tmp(`call-cost-config-${name}`);
     const cwd = tmp(`call-cost-cwd-${name}`);
     const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
@@ -175,7 +179,7 @@ module.exports = async ({ eq, tmp, root }) => {
       return child;
     };
     const kept = [];
-    const chan = { name: 'Cost', program: process.execPath, args: [fake], env: { FAKE_ACCOUNT: JSON.stringify(account), ...(hold ? { FAKE_HOLD: '1' } : {}) } };
+    const chan = { name: 'Cost', program: process.execPath, args: [fake], env: { FAKE_ACCOUNT: JSON.stringify(account), ...(hold ? { FAKE_HOLD: '1' } : {}), ...more } };
     const c = createConversation({ ctx: { env, channels: () => [chan] }, cwd, spawn, elsewhere: () => null, figures: { of: () => null, keep: (f) => kept.push(f) } });
     const events = [];
     /* What the engine wrote to the program in the same tick as each answer, which is when an answer asks for the count. */
@@ -202,6 +206,13 @@ module.exports = async ({ eq, tmp, root }) => {
       [['Edit: ctx 10% · cost $0.040 · fake-1', 'Edit: ctx 10% · cost $0.040 · fake-1'], ['ctx 10% · cost $0.046 · fake-1']],
       'the page writes the cost on the calls that asked, and the turn\'s whole cost under its reply');
     eq(bedrock.kept.map((k) => [k.costUsd, k.turnCostUsd]), [[0.046, 0.046]], 'the reply kept for the conversation has the cost so far and what the whole turn cost');
+
+    /* The program's answer to get_usage comes before the reply it sends next, in the same read or not: the count is the
+       answered call's. */
+    const chained = await run('chain', { apiProvider: 'bedrock' }, () => 'allowOnce', false, { FAKE_CHAIN: '1' });
+    eq([costs(chained.events), calls(page(chained.events))],
+      [[[0.04, false], [0.004, false], [0.006, true]], ['Edit: ctx 10% · cost $0.040 · fake-1', 'Edit: ctx 10% · cost $0.044 · fake-1']],
+      'a call answered just before the program sends its next reply takes the count read then, and the next reply\'s call the count once it is answered');
 
     const claudeAi = await run('claude-ai', { tokenSource: 'claude.ai', subscriptionType: 'max' }, () => 'allowOnce', false);
     eq([claudeAi.atAnswer, claudeAi.written.filter((w) => w.request && w.request.subtype === 'get_usage').length, costs(claudeAi.events)],

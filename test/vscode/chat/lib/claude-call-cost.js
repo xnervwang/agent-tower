@@ -117,8 +117,6 @@ async function run(t) {
     await c.f.locator(ALLOW).first().click();
     const edited = await lineWith('Edit', editName, /cost \$0\.043/);
     check(!!edited, 'once the Edit is allowed, its line has "cost $0.043", the count the program gives then', edited ? edited.text : (await lineOf('Edit', editName) || {}).text);
-    const order = edited && edited.parts.filter((p) => /\bfig\b/.test(p.cls) && !/fig-sep/.test(p.cls)).map((p) => p.cls.replace(/^fig /, ''));
-    check(!!order && order.join(' ') === 'contextShare cost modelName', 'the cost goes between the share of the context and the model, as Claude Code Plus writes them', order);
 
     const asking2 = await until(() => c.f.evaluate((s) => !!document.querySelector(s), ALLOW), 30000, 300);
     check(!!asking2, 'the Write waits for its answer', asking2);
@@ -133,6 +131,9 @@ async function run(t) {
     check(!!after.edit && /cost \$0\.043/.test(after.edit.text) && !!after.write && /cost \$0\.047/.test(after.write.text),
       'once the turn has ended the Edit and the Write keep the cost each was answered at', { edit: after.edit && after.edit.text, write: after.write && after.write.text });
     check(/cost \$0\.049/.test(after.reply || ''), 'the reply\'s line has the turn\'s whole cost, "cost $0.049"', after.reply);
+    /* The share of the context shows once the turn's result has given the window. */
+    const order = after.edit && after.edit.parts.filter((p) => /\bfig\b/.test(p.cls) && !/fig-sep/.test(p.cls)).map((p) => p.cls.replace(/^fig /, ''));
+    check(!!order && order.join(' ') === 'contextShare cost modelName', 'the Edit\'s cost goes between the share of the context and the model, as Claude Code Plus writes them', order);
 
     /* The Edit's line: wrapped between its figures, each one whole, no line beginning with a "·", nothing past the
        row; the cost in the figures' ink and size. */
