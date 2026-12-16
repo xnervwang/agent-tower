@@ -4262,6 +4262,10 @@ async function main() {
        its words rather than in the part that scrolls, in a dark, a light and two high contrast themes and in a window
        too low for the dialog, on the stand-in claude program (lib/claude-bypass-ring.js). */
     if (!real && step('claude-bypass-ring')) await require('./lib/claude-bypass-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The track of a switch that is on as the Claude Code panel fills it, the effort slider's fill, and Ultracode's in
+       its purple in the model menu and the command menu, in a dark, a light and two high contrast themes, on the
+       stand-in claude program (lib/claude-switch-on.js). */
+    if (!real && step('claude-switch-on')) await require('./lib/claude-switch-on').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
