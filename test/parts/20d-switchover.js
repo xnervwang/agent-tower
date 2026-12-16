@@ -228,11 +228,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'of two old folders, the one with the plan gives it, though the other has a newer title record of the conversation');
     eq(read(`${chatTower}/${OC}.json`), plan('Agent Tower plan'), 'a plan Agent Tower wrote later than the old one is left as it is');
     const report = fs.readFileSync(at(`.agent-tower-migration/${r.stamp}/report.txt`), 'utf8');
-    eq(/every target has all \d+ items of its sources$/m.test(report), true, 'and the gather\'s own check finds every plan in place');
+    eq([/^ {4}2 conversations' plans to copy into plans\//m.test(report), /^ {2}note: 1 JSON file that does not parse was left out: /m.test(report),
+      /every target has all \d+ items of its sources$/m.test(report)], [true, true, true],
+    'the report counts them in the plural, a JSON file that does not parse in the singular, and its own check finds every plan in place');
     put(home, { [`.opencode-agent-plus/plans/${OB}.title.json`]: { format: 1, title: 'renamed', by: 'user', at: NOW + 60000 } }, NOW + 60000);
     const last = await R.gatherHere({ userDir: at('.vscode-server/data/User'), extensionsDir: at('.vscode-server/extensions'), installed: [], local: false }, { home, env: {} });
-    eq([last.outcome, last.problems, (read(`${chatTower}/${OB}.title.json`) || {}).title, read(`${chatTower}/${OB}.json`)],
-      ['gathered', 0, 'renamed', plan('OpenCode plan')], 'once Agent Tower has the plan, a conversation the old folder wrote to since comes over as a whole');
+    const lastReport = fs.readFileSync(at(`.agent-tower-migration/${last.stamp}/report.txt`), 'utf8');
+    eq([last.outcome, last.problems, (read(`${chatTower}/${OB}.title.json`) || {}).title, read(`${chatTower}/${OB}.json`), /^ {4}1 conversation's plans to copy into plans\//m.test(lastReport)],
+      ['gathered', 0, 'renamed', plan('OpenCode plan'), true], 'once Agent Tower has the plan, a conversation the old folder wrote to since comes over as a whole, and the report says so in the singular');
     const only = tmp('switch-title-only');
     put(only, { [`${OB}.title.json`]: listed, [`closed/${OA}.json`]: plan('closed') });
     eq(G.missingOf({ kind: 'plans', target: only, items: [OB, OA] }), [OB],

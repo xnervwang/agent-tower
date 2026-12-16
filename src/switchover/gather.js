@@ -827,6 +827,8 @@ function makeRun(c, command, apply, { print = () => {}, stopAt = '', exit = (cod
 }
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/* plural() as the owner of what follows it: 1 conversation's, 2 conversations'. */
+const possessive = (n, one, many = `${one}s`) => `${plural(n, one, many)}${n === 1 ? '\'s' : '\''}`;
 const listOf = (items) => (items.length ? items.join(', ') : 'none');
 
 /* ---------------------------------------------------------------------------------------------------------------- */
@@ -1460,7 +1462,7 @@ function gatherChat(run, finishing) {
   const useOap = !c.opts.noOpencodeAgentPlus;
   const planSources = [path.join(c.apChat, 'plans'), useOap ? path.join(c.oap, 'plans') : ''];
   const plans = mergeChatPlans(run, path.join(c.towerChat, 'plans'), planSources);
-  run.say(`    ${plural(plans.copied.length, 'conversation')}' plans to copy into plans/${useOap ? ` (with ${path.join(c.oap, 'plans')})` : ''}${plans.loose.copied.length ? `, and ${plural(plans.loose.copied.length, 'other file')}` : ''}`);
+  run.say(`    ${possessive(plans.copied.length, 'conversation')} plans to copy into plans/${useOap ? ` (with ${path.join(c.oap, 'plans')})` : ''}${plans.loose.copied.length ? `, and ${plural(plans.loose.copied.length, 'other file')}` : ''}`);
   run.count('chat', plans.copied.length);
   run.count('files', plans.loose.copied.length);
   run.expects.push({ kind: 'files', what: 'the chat page\'s folder', target: c.towerChat, items: rest.expect });
@@ -1631,7 +1633,8 @@ function verifyGather(run) {
     const missing = missingOf(x);
     if (missing.length) { run.problem(`${x.what}: ${x.target} lacks ${relList(missing)}`); bad++; }
   }
-  if (run.unparsed.length) run.say(`  note: ${plural([...new Set(run.unparsed)].length, 'JSON file')} that do not parse were left out: ${relList([...new Set(run.unparsed)], 6)}`);
+  const unparsed = [...new Set(run.unparsed)];
+  if (unparsed.length) run.say(`  note: ${plural(unparsed.length, 'JSON file')} that ${unparsed.length === 1 ? 'does' : 'do'} not parse ${unparsed.length === 1 ? 'was' : 'were'} left out: ${relList(unparsed, 6)}`);
   run.say(bad ? `  ${plural(bad, 'check')} failed` : `  every written JSON file parses, and every target has all ${plural(run.expects.reduce((n, x) => n + x.items.length, 0), 'item')} of its sources`);
 }
 
