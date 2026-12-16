@@ -998,6 +998,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('claude-export.css')}">
 <link rel="stylesheet" href="${media('claude-review-offer.css')}">
 <link rel="stylesheet" href="${media('signin-page.css')}">
+<link rel="stylesheet" href="${media('claude-signin.css')}">
 <link rel="stylesheet" href="${media('send-blocked.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
 <link rel="stylesheet" href="${media('mermaid-view.css')}">

@@ -1,0 +1,225 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Claude Code conversation's sign-in page (media/claude-signin.js) in the colours of the Claude Code panel's new look
+ * (media/claude-signin.css over media/signin-page.css): the first way in in Claude's clay a shade darker with white
+ * words, the quiet ink under the other ways from the foreground and the page, the focus ring in the page's accent; and
+ * its keys: the heading keeps the focus while a step is drawn again, and Esc works with the focus on nothing, Back while
+ * signing in and Cancel on the ways in. Codex's sign-in page keeps the shared colours.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const Claude = require('../../media/claude-signin.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+const SHARED = read('media', 'signin-page.css');
+const OWN = read('media', 'claude-signin.css');
+const PAGE = read('media', 'chat.css');
+
+const quote = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/* The declarations of each rule whose selector is exactly `sel` in `css`, comments taken out. */
+function rules(css, sel) {
+  const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [...bare.matchAll(new RegExp(`(?:^|\\n|\\})\\s*${quote(sel)}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]);
+  assert.ok(out.length, sel);
+  return out;
+}
+const rule = (css, sel) => rules(css, sel).join('\n');
+/* The value `css` gives property `prop` in a rule `sel`. */
+function value(css, sel, prop) {
+  const re = new RegExp(`(?:^|[;{\\s])${quote(prop)}:\\s*([^;]+);`);
+  const m = rules(css, sel).map((r) => re.exec(r)).find(Boolean);
+  assert.ok(m, `${sel} ${prop}`);
+  return m[1].trim();
+}
+
+test('the first way in on a Claude Code page is the clay of its send button a shade darker, with white words, in every theme', () => {
+  const main = '.cl-signin .signin-method.main';
+  assert.equal(value(OWN, main, 'background-color'), 'color-mix(in srgb, var(--cc-clay, #c6613f) 92%, black)');
+  assert.equal(value(OWN, main, '--signin-ink-strong'), 'white');
+  assert.equal(value(OWN, main, '--signin-quiet'), 'white');
+  const clay = value(PAGE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)', '--cc-clay');
+  assert.equal(clay, '#c6613f', 'the clay the page\'s send button is filled with, the same as the fallback');
+  assert.equal(value(PAGE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) .send-btn', 'background'), 'var(--cc-clay)');
+  /* 92% of the clay and 8% black, as the panel's main card: about RGB 182, 89, 58. */
+  const rgb = [1, 3, 5].map((i) => Math.round(parseInt(clay.slice(i, i + 2), 16) * 0.92));
+  assert.deepEqual(rgb, [182, 89, 58]);
+  /* No theme puts the clay back to the shared card's button colour; a high contrast theme frames it in its contrast
+     border, and in its focus colour while the pointer is on it. */
+  assert.doesNotMatch(OWN, /vscode-button-background/);
+  const hc = 'body.vscode-high-contrast .cl-signin .signin-method.main, body.vscode-high-contrast-light .cl-signin .signin-method.main';
+  assert.equal(value(OWN, hc, 'border-color'), 'var(--vscode-contrastBorder)');
+  assert.doesNotMatch(rule(OWN, hc), /background/);
+  assert.equal(value(OWN, 'body.vscode-high-contrast .cl-signin .signin-method.main:hover, body.vscode-high-contrast-light .cl-signin .signin-method.main:hover', 'border-color'), 'var(--vscode-focusBorder)');
+  /* Codex's page keeps the theme's button colours. */
+  assert.equal(value(SHARED, '.signin-method.main', 'background-color'), 'var(--vscode-button-background)');
+});
+
+test('pointed at, the first way in is a tenth darker, as the panel\'s, its words still white; there is no colour of its own for a press', () => {
+  assert.equal(value(SHARED, '.signin-method.main', '--signin-fill-hover'), '#0000001a');
+  assert.equal(value(SHARED, '.signin-method:hover', 'background-image'), 'linear-gradient(var(--signin-fill-hover) 0 0)');
+  assert.doesNotMatch(rule(OWN, '.cl-signin .signin-method.main'), /fill-hover/, 'the shared tenth');
+  assert.equal(value(OWN, '.cl-signin .signin-method.main:hover', '--signin-quiet'), 'white');
+  assert.doesNotMatch(SHARED + OWN, /\.signin-(?:method|way)[^{]*:active/);
+});
+
+test('the focus ring on a Claude Code page is the page\'s accent, 2px wide in a high contrast theme, outside the first way in', () => {
+  assert.equal(value(OWN, '.signin-root.cl-signin', '--signin-focus-outline'), '1px solid var(--at-accent, var(--vscode-focusBorder))');
+  const hc = 'body.vscode-high-contrast .signin-root.cl-signin, body.vscode-high-contrast-light .signin-root.cl-signin';
+  assert.equal(value(OWN, hc, '--signin-focus-outline'), '2px solid var(--at-accent, var(--vscode-focusBorder))');
+  assert.match(value(PAGE, ':root', '--at-accent'), /^oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.64, l, 0\.8\) a b\)$/);
+  assert.equal(value(OWN, '.cl-signin .signin-way:focus-visible::after', 'outline'), 'var(--signin-focus-outline)');
+  assert.equal(value(OWN, '.cl-signin .signin-button:focus-visible, .cl-signin .signin-link:focus-visible', 'outline'), 'var(--signin-focus-outline)');
+  assert.equal(value(SHARED, '.signin-method.main .signin-way:focus-visible::after', 'outline-offset'), '2px');
+});
+
+test('the quiet ink under the other ways is the panel\'s, from the foreground and the page; a light theme holds it near .5, a high contrast theme keeps its description colour', () => {
+  const sel = '.signin-root.cl-signin';
+  assert.equal(value(OWN, sel, '--signin-primary-ink'), 'oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b)');
+  assert.equal(value(OWN, sel, '--signin-faded'), 'color-mix(in oklab, var(--signin-primary-ink) 80%, var(--signin-bg))');
+  assert.equal(value(OWN, sel, '--signin-lift'), 'oklch(from var(--signin-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))');
+  assert.equal(value(OWN, sel, '--signin-quiet'), 'rgb(from color-mix(in srgb, oklab(from var(--signin-faded) min(l, .72) a b / 1) 67%, var(--signin-lift)) r g b / 1)');
+  assert.equal(value(OWN, 'body.vscode-light .signin-root.cl-signin', '--signin-primary-ink'), 'oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b)');
+  assert.equal(value(OWN, 'body.vscode-light .signin-root.cl-signin', '--signin-quiet'), 'oklab(from var(--signin-faded) clamp(.49, l, .51) a b / 1)');
+  const hc = 'body.vscode-high-contrast .signin-root.cl-signin, body.vscode-high-contrast-light .signin-root.cl-signin';
+  assert.equal(value(OWN, hc, '--signin-quiet'), 'var(--vscode-descriptionForeground)');
+  assert.equal(value(OWN, '.cl-signin .signin-method:hover', '--signin-quiet'), 'var(--signin-primary-ink)', 'under a way the pointer is on');
+  /* The lines under the ways, and Back and Cancel, are drawn in it; the shared page's is the theme's description colour. */
+  assert.equal(value(SHARED, '.signin-note', 'color'), 'var(--signin-quiet)');
+  assert.equal(value(SHARED, '.signin-button', 'color'), 'var(--signin-quiet)');
+  assert.equal(value(SHARED, '.signin-root', '--signin-quiet'), 'var(--vscode-descriptionForeground)');
+});
+
+test('a Claude Code page loads these colours after the shared page\'s; the sidebar\'s Codex page does not', () => {
+  const PANEL = read('src', 'ui', 'chat-panel.js');
+  const at = (s) => { const i = PANEL.indexOf(s); assert.ok(i >= 0, s); return i; };
+  assert.ok(at("<link rel=\"stylesheet\" href=\"${media('signin-page.css')}\">") < at("<link rel=\"stylesheet\" href=\"${media('claude-signin.css')}\">"));
+  assert.doesNotMatch(SHARED, /cl-signin/);
+  const sidebar = require('../../src/host/chat-sidebar');
+  const html = sidebar.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
+  assert.ok(html.includes('.signin-root {'), 'the sidebar has the shared look');
+  assert.ok(!html.includes('cl-signin'), 'and none of Claude Code\'s');
+});
+
+/* ---- the keys, on a stand-in DOM whose focus falls to the body when the element that has it leaves the page, and
+   whose document may not have the focus (as while the sign-in's terminal has the keyboard): then focus() does
+   nothing ---- */
+
+class El {
+  constructor(doc, tag, text) {
+    this.doc = doc; this.tagName = String(tag).toUpperCase(); this.className = ''; this.children = []; this.parentNode = null;
+    this.dataset = {}; this.hidden = false; this.inert = false; this.id = ''; this.attrs = {}; this.listeners = {};
+    this.ownText = text == null ? '' : String(text); this.tabIndex = 0; this.type = ''; this.href = ''; this.title = '';
+  }
+  set textContent(t) { this.children = []; this.ownText = String(t); }
+  get textContent() { return this.ownText + this.children.map((c) => c.textContent).join(''); }
+  set innerHTML(_h) { this.children = []; }
+  get childNodes() { return this.children; }
+  append(...n) { for (const x of n) { const c = typeof x === 'string' ? new El(this.doc, '#text', x) : x; c.remove(); c.parentNode = this; this.children.push(c); } }
+  replaceChildren(...n) { for (const c of [...this.children]) c.remove(); this.append(...n); }
+  remove() {
+    if (!this.parentNode) return;
+    if (this.doc.activeElement && this.contains(this.doc.activeElement)) this.doc.activeElement = this.doc.body;
+    this.parentNode.children = this.parentNode.children.filter((x) => x !== this);
+    this.parentNode = null;
+  }
+  contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
+  addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  focus() { if (this.doc.focused) this.doc.activeElement = this; }
+  click() { for (const fn of this.listeners.click || []) fn({ preventDefault() {}, stopPropagation() {}, target: this }); }
+  all(t, out = []) { if (t(this)) out.push(this); for (const c of this.children) c.all(t, out); return out; }
+  find(t) { return this.all(t)[0] || null; }
+}
+function page() {
+  const doc = { activeElement: null, focused: true };
+  doc.createElement = (tag) => new El(doc, tag);
+  doc.createTextNode = (t) => new El(doc, '#text', t);
+  doc.body = new El(doc, 'body');
+  doc.activeElement = doc.body;
+  const middle = new El(doc, 'div');
+  const input = new El(doc, 'textarea');
+  middle.append(input);
+  doc.body.append(middle);
+  const dialog = new El(doc, 'div');
+  doc.body.append(dialog);
+  const sent = [];
+  const part = Claude.create({ api: { postMessage: (m) => sent.push(m) }, doc, input });
+  const box = doc.body.find((n) => n.id === 'clSignIn');
+  const has = (n, c) => String(n.className).split(/\s+/).includes(c);
+  const logo = () => box.find((n) => has(n, 'signin-logo'));
+  const button = (text) => box.find((n) => n.tagName === 'BUTTON' && n.textContent.replace(/\s+/g, ' ').trim().startsWith(text));
+  /* A key pressed with the focus where the document has it: from that element up to the body, as it bubbles. */
+  const press = (key, more = {}) => {
+    const target = more.target || doc.activeElement || doc.body;
+    let stopped = false;
+    const ev = { type: 'keydown', key, target, defaultPrevented: false, repeat: false, isComposing: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false,
+      ...more, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { stopped = true; } };
+    for (let n = target; n && !stopped; n = n.parentNode) for (const fn of n.listeners.keydown || []) fn(ev);
+    return { ev, stopped };
+  };
+  return { doc, part, sent, box, logo, button, press, input, middle, dialog };
+}
+
+test('signing in, the heading keeps the focus when the host says the terminal is open, though the document has lost it to that terminal', () => {
+  const p = page();
+  p.part.onMessage({ type: 'claudeSignIn', needed: true });
+  const heading = p.logo();
+  assert.equal(p.doc.activeElement, heading, 'the heading has the focus on the ways in');
+  p.button('Claude.ai subscription').click();
+  assert.equal(p.part.state().view, 'pending');
+  assert.equal(p.logo(), heading, 'the same heading over "Signing in…"');
+  assert.equal(p.doc.activeElement, heading, 'with the focus');
+  p.doc.focused = false;
+  p.part.onMessage({ type: 'claudeSignInState', state: 'pending' });
+  assert.ok(p.box.textContent.includes('Complete the sign-in in the terminal.'));
+  assert.equal(p.logo(), heading, 'the step drawn again keeps its heading');
+  assert.equal(p.doc.activeElement, heading, 'and the focus stays on it');
+  p.doc.focused = true;
+  const { ev } = p.press('Escape');
+  assert.equal(ev.defaultPrevented, true);
+  assert.equal(p.part.state().view, 'start', 'Esc there is Back');
+  assert.equal(p.doc.activeElement, heading, 'the heading has the focus on the ways in again');
+});
+
+test('with the focus on nothing, as after a click on an empty part of the page, Esc while signing in is Back and on the ways in Cancel', () => {
+  const p = page();
+  p.part.onMessage({ type: 'claudeSignIn', needed: true });
+  p.button('Anthropic Console').click();
+  p.part.onMessage({ type: 'claudeSignInState', state: 'pending' });
+  p.doc.activeElement = p.doc.body;
+  const first = p.press('Escape');
+  assert.equal(first.ev.target, p.doc.body);
+  assert.equal(first.ev.defaultPrevented, true, 'the page takes the key');
+  assert.equal(first.stopped, true, 'and nothing under it hears it');
+  assert.equal(p.part.state().view, 'start', 'Back: the ways in');
+  assert.equal(p.part.state().step, 'start');
+  assert.deepEqual(p.sent, [{ type: 'claudeSignIn', method: 'console' }], 'Back asks the host for nothing');
+  p.doc.activeElement = p.doc.body;
+  p.press('Escape');
+  assert.equal(p.box.hidden, true, 'Cancel: the conversation');
+  assert.deepEqual(p.sent.pop(), { type: 'claudeSignInClose' });
+  assert.equal(p.doc.activeElement, p.input, 'with the message box focused');
+  const after = p.press('Escape', { target: p.input });
+  assert.equal(after.ev.defaultPrevented, false, 'with the page put away Esc is the conversation\'s');
+  assert.equal(p.sent.length, 1);
+});
+
+test('Esc is left alone in a dialog over the page, with a modifier, held down, while composing, or once something took it', () => {
+  const p = page();
+  p.part.onMessage({ type: 'claudeSignIn', needed: true });
+  p.button('Claude.ai subscription').click();
+  for (const more of [{ target: p.dialog }, { shiftKey: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }, { repeat: true }, { isComposing: true }, { defaultPrevented: true }]) {
+    p.press('Escape', { target: p.doc.body, ...more });
+    assert.equal(p.part.state().view, 'pending', JSON.stringify(Object.keys(more)));
+  }
+  p.press('Escape', { target: p.button('Back') });
+  assert.equal(p.part.state().view, 'start', 'on the page itself it is Back');
+});
