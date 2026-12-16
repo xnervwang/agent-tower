@@ -454,7 +454,8 @@ async function run(ctx) {
   check(!!cursorLine, 'Add to Codex Chat with nothing selected puts the cursor\'s line, @notes.txt#1, in the box', { box: f && await inputOf(f) });
   await clearBox(f);
 
-  // 11h. Fix with Agent Tower among the quick fixes of a JSON error: a draft after the text already in the box.
+  // 11h. Fix with Agent Tower among the quick fixes of a JSON error: "Fix this problem in" the place after the text
+  // already in the box, and the problem as a card above it.
   const broken = path.join(folder, 'broken.json');
   fs.writeFileSync(broken, '{\n  "a": 1\n  "b": 2\n}\n');
   await f.fill('#input', 'Keep this.');
@@ -482,9 +483,11 @@ async function run(ctx) {
     }
     f = await chatPage();
     const draft = f ? await until(() => f.evaluate(() => { const v = document.getElementById('input').value; return /Fix this problem in @broken\.json#\d/.test(v) ? v : null; }), 15000) : null;
-    check(!!draft && draft.startsWith('Keep this.\n\n') && /- Error at line \d/.test(draft), 'picking it drafts the problem after the text already in the box of the chat tab in front', { inWidget, draft });
+    const card = f ? await until(() => f.evaluate(() => { const n = document.querySelector('.att-chip.att-document .att-name'); return n && /^Problem: /.test(n.textContent) ? n.textContent : null; }), 15000) : null;
+    check(!!draft && draft.startsWith('Keep this.\n\n') && !/Error at/.test(draft) && !!card, 'picking it puts "Fix this problem in" the place after the text already in the box of the chat tab in front, and the problem as a card above the box', { inWidget, draft, card });
     if (draft) await shot('host-09-fix-draft', { features: ['fix with opencode'], part: '#workbench\\.parts\\.editor',
-      expect: 'The chat tab is in front; its message box holds "Keep this.", a blank line, then "Fix this problem in @broken.json#3:" and a line "- Error at line 3 (json …): …" describing the missing comma. Nothing was sent.' });
+      expect: 'The chat tab is in front; above its message box is a card "Problem: …" with a ×, and the box holds "Keep this.", a blank line, then "Fix this problem in @broken.json#3". Nothing was sent.' });
+    if (card) await f.click('.att-chip.att-document .att-remove');
     await setting('agentTower.chat.showFixActions', false);
     const none = await call(`const r = new vscode.Range(arg.line, arg.ch, arg.line, arg.ch + 1);
       const a = await vscode.commands.executeCommand("vscode.executeCodeActionProvider", vscode.Uri.file(arg.file), r); return (a || []).map((x) => x.title);`, { file: broken, line: d0.line, ch: d0.ch });

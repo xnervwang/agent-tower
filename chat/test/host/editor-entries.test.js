@@ -6,7 +6,7 @@
 /*
  * Tests for what the editor's menus put in the message box (src/host/editor-entries.js) and where package.json offers
  * them, as Claude Code's panel offers its own: Add to Conversation on folders and on the Source Control view's changed
- * files, Add Cell to Conversation on a notebook cell, Fix with Agent Tower on a failed test, and Resolve Merge Conflicts
+ * files, Add Cell to Chat on a notebook cell, Fix with Agent Tower on a failed test, and Resolve Merge Conflicts
  * on a conflicted file and the Merge Changes group.
  */
 
@@ -47,7 +47,7 @@ test('a failed test asks to fix it in the test\'s lines, with what failed, as Cl
 test('package.json offers them where Claude Code\'s panel does', () => {
   const c = PKG.contributes;
   const has = (menu, command) => (c.menus[menu] || []).filter((m) => m.command === command);
-  assert.ok(c.commands.some((x) => x.command === 'agentTower.chat.addCellToConversation' && x.title === 'Add Cell to Conversation'));
+  assert.ok(c.commands.some((x) => x.command === 'agentTower.chat.addCellToConversation' && x.title === 'Agent Tower: Add Cell to Chat'));
   assert.ok(c.commands.some((x) => x.command === 'agentTower.chat.fixTestFailure' && x.title === 'Fix with Agent Tower'));
   assert.ok(c.commands.some((x) => x.command === 'agentTower.chat.resolveMergeConflicts' && x.title === 'Resolve Merge Conflicts'));
   assert.equal(has('notebook/cell/title', 'agentTower.chat.addCellToConversation').length, 1);

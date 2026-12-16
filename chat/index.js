@@ -102,6 +102,7 @@ const newEnginePick = require('./src/host/new-engine');
 const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft, codexLines } = require('./src/host/editor-entries');
+const editorAttachments = require('./src/host/editor-attachments');
 const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
 const { copyPick, exportPath } = require('./src/host/transcript');
 /* The chat page's pure part, for /export's Markdown (P.conversationMarkdown). */
@@ -2808,6 +2809,9 @@ function start(context, log, gate, channel, core) {
       if (!refs.length) { tell(note); return false; }
       return toFrontChat((c) => c.compose({ refs }));
     }),
+    /* Fix with Agent Tower among the quick fixes: "Fix this problem in" the place's lines, and the problems as a card
+       (src/host/editor-attachments.js), as Claude Code's Fix with Claude Code. A file with edits not saved is saved
+       first when agentTower.chat.autosave is on, and else the card says its lines on disk may differ. */
     vscode.commands.registerCommand(FIX_COMMAND, (uri, diagnostics) => {
       if (!(uri instanceof vscode.Uri) || uri.scheme !== 'file') return false;
       const list = Array.isArray(diagnostics) ? diagnostics : [];
@@ -2816,9 +2820,19 @@ function start(context, log, gate, channel, core) {
       const to = Math.max(from, ...list.map((d) => d.endLine || d.line || 0));
       const ref = mentions.refFor(uri.fsPath, { folders: folderPaths(), startLine: from, endLine: Math.min(to, from + 199) });
       if (!ref) return false;
-      return toFrontChat((c) => c.compose({ refs: [ref], draft: mentions.fixDraft(ref, list) }));
+      const doc = (vscode.workspace.textDocuments || []).find((d) => String(d.uri) === String(uri));
+      let unsaved = false;
+      if (doc && doc.isDirty) {
+        if (cfg().get('autosave') !== false) Promise.resolve(doc.save()).catch(() => {});
+        else unsaved = true;
+      }
+      const problems = list.map((d) => ({ ...d, file: uri.fsPath }));
+      return toFrontChat((c) => editorAttachments.attachInto(c, { ref, build: (token) => editorAttachments.problemAttachment(problems, token, { unsaved }),
+        fallback: mentions.fixDraft(ref, list) }));
     }),
-    /* A notebook cell's title bar: the cell, its notebook's reference and what it printed, as Claude Code's Add Cell to Chat. */
+    /* A notebook cell's title bar: the notebook's reference in the box, and the cell, where it is and what it printed
+       as a card (src/host/editor-attachments.js), as Claude Code's Add Cell to Chat; "Fix the error in cell <n> of"
+       the reference when it printed an error. */
     vscode.commands.registerCommand(`${brand.prefix}.addCellToConversation`, (arg) => {
       const cells = (vscode.workspace.notebookDocuments || []).flatMap((d) => d.getCells());
       const nb = vscode.window.activeNotebookEditor;
@@ -2827,16 +2841,22 @@ function start(context, log, gate, channel, core) {
       const ref = cell.notebook.uri.scheme === 'file' ? mentions.refFor(cell.notebook.uri.fsPath, { folders: folderPaths() }) : null;
       const decode = (data) => { try { return new TextDecoder().decode(data); } catch (_) { return ''; } };
       const items = cell.outputs.flatMap((o) => o.items || []);
-      const outputs = items.filter((i) => /^text\/|stdout|stderr|error/.test(i.mime)).map((i) => {
-        const t = decode(i.data);
-        if (!/error/.test(i.mime)) return t;
-        try { const e = JSON.parse(t); return [e.name, e.message].filter(Boolean).join(': '); } catch (_) { return t; }
-      });
-      const draft = cellDraft({ index: cell.index, text: cell.document.getText(), outputs, error: items.some((i) => /error/.test(i.mime)), ref: ref ? ref.token : '' });
-      return toFrontChat((c) => c.compose({ refs: ref ? [ref] : [], draft }));
+      /* A page that takes no text files gets the cell in a draft, as before. */
+      const fallback = () => {
+        const outputs = items.filter((i) => /^text\/|stdout|stderr|error/.test(i.mime)).map((i) => {
+          const t = decode(i.data);
+          if (!/error/.test(i.mime)) return t;
+          try { const e = JSON.parse(t); return [e.name, e.message].filter(Boolean).join(': '); } catch (_) { return t; }
+        });
+        return cellDraft({ index: cell.index, text: cell.document.getText(), outputs, error: items.some((i) => /error/.test(i.mime)), ref: ref ? ref.token : '' });
+      };
+      const shape = { index: cell.index, id: cell.metadata && cell.metadata.id, dirty: cell.notebook.isDirty === true, file: cell.notebook.uri.fsPath,
+        base: path.posix.basename(cell.notebook.uri.path), source: cell.document.getText(), outputs: cell.outputs };
+      return toFrontChat((c) => editorAttachments.attachInto(c, { ref, build: (token) => editorAttachments.cellAttachment(shape, token), fallback: fallback() }));
     }),
-    /* A failed test's message in the Test Results and the editor: the test's lines and what failed, as Claude Code's
-       Fix with Claude Code there. */
+    /* A failed test's message in the Test Results and the editor: "Fix this test failure in" the test's lines, and
+       what failed as a card (src/host/editor-attachments.js), as Claude Code's Fix with Claude Code there. Only a test
+       in a workspace folder is referred to, as there. */
     vscode.commands.registerCommand(`${brand.prefix}.fixTestFailure`, (arg) => {
       const msg = arg && arg.message;
       if (!msg) return false;
@@ -2844,14 +2864,16 @@ function start(context, log, gate, channel, core) {
       const loc = msg.location || null;
       const uri = (t && t.uri) || (loc && loc.uri) || null;
       const range = t && t.uri ? t.range : loc && loc.range;
-      const ref = uri && uri.scheme === 'file' ? mentions.refFor(uri.fsPath, { folders: folderPaths(), startLine: range ? range.start.line + 1 : 0, endLine: range ? range.end.line + 1 : 0 }) : null;
-      const draft = testFixDraft(ref, {
+      const last = range ? (range.end.character === 0 && range.end.line > range.start.line ? range.end.line - 1 : range.end.line) : 0;
+      const inFolder = !!uri && uri.scheme === 'file' && !!vscode.workspace.getWorkspaceFolder(uri) && !String(uri.path).split(/[\\/]/).includes('..');
+      const ref = inFolder ? mentions.refFor(uri.fsPath, { folders: folderPaths(), startLine: range ? range.start.line + 1 : 0, endLine: range ? last + 1 : 0 }) : null;
+      const failure = {
         label: t && t.label ? String(t.label).replace(/^\$\([\w~-]+\) */, '') : '',
         at: loc && loc.uri && loc.range ? `${loc.uri.fsPath}:${loc.range.start.line + 1}` : '',
         message: typeof msg.message === 'string' ? msg.message : msg.message && msg.message.value,
         expected: msg.expectedOutput, actual: msg.actualOutput,
-      });
-      return toFrontChat((c) => c.compose({ refs: ref ? [ref] : [], draft }));
+      };
+      return toFrontChat((c) => editorAttachments.attachInto(c, { ref, build: (token) => editorAttachments.testAttachment(failure, token), fallback: testFixDraft(ref, failure) }));
     }),
     /* A conflicted file's title bar and the Source Control view's Merge Changes: the files for the agent to resolve, as
        Claude Code's Resolve Merge Conflicts. */

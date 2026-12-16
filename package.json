@@ -539,9 +539,7 @@
       },
       {
         "command": "agentTower.chat.addCellToConversation",
-        "title": "Add Cell to Conversation",
-        "category": "Agent Tower",
-        "icon": "$(comment-discussion)"
+        "title": "Agent Tower: Add Cell to Chat"
       },
       {
         "command": "agentTower.chat.fixTestFailure",
@@ -824,7 +822,7 @@
         },
         {
           "command": "agentTower.chat.addCellToConversation",
-          "when": "notebookEditorFocused && isWorkspaceTrusted"
+          "when": "activeEditor == 'workbench.editor.notebook' && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.resolveMergeConflicts",
