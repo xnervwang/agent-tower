@@ -64,6 +64,7 @@ const NEEDS = {
   sidebar: [],
   'next-conversation': [],
   'codex-own': [],
+  'claude-bash': [],
   'group-chat': [],
   'codex-route': [],
   'plan-preview': [],

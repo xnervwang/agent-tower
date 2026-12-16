@@ -1,0 +1,165 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A stand-in for the claude program, for the Claude Code conversation of the chat window test (lib/claude-bash.js) and
+ * its unit test (claude-stand-in.test.js): a channel of agentTower.chat.claude.channels starts it with Node, the
+ * engine's arguments after its path. It speaks Claude Code's stream-json protocol the way Claude Code 2.1.346 does with
+ * those arguments (src/engines/claude/launch.js STREAM_ARGS: partial messages, user messages replayed), and calls no
+ * model and reads no sign-in.
+ *
+ * It answers initialize as that version does, but with no account, so the page has no sign-in card for it; it answers
+ * get_settings and the few requests a conversation sends as it starts, and every other request with an error, as the
+ * program answers one it does not know. Each message it reads plays one turn, TURN below: the model's first answer says
+ * what it is about to do and then calls Bash; the next one calls Read on the folder's README.md; the next calls Agent,
+ * whose subagent replies once; each call's result comes in a user message, as the program sends it, and a last answer
+ * ends the turn with its result. Messages that come while a turn runs wait for the next one.
+ *
+ * Started without --input-format (as `claude --version` or `claude plugin list` run it), it prints the version line for
+ * --version and exits at once in either case, reading nothing from its input.
+ *
+ * CLAUDE_STAND_IN_LOG, when set, names a file it appends a JSON line to as it starts ({ pid, args, cwd }) and for each
+ * message it reads ({ pid, received }).
+ *
+ * Required as a module it starts nothing and gives TURN and VERSION, which its checks read.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const VERSION = '2.1.346';
+/* What each turn says and calls. The Read call reads README.md in the folder the program runs in. */
+const TURN = Object.freeze({
+  opening: 'I will list the source folder, read the README and ask a subagent to look around.',
+  bash: Object.freeze({ command: 'ls src', description: 'List the source folder', output: 'sum.js' }),
+  read: Object.freeze({ file: 'README.md', content: '# Demo project' }),
+  agent: Object.freeze({ description: 'Look around', prompt: 'Name the files in this folder.', type: 'general-purpose',
+    reply: 'The folder holds README.md and src.', result: 'README.md and src.' }),
+  closing: 'All three calls ran.',
+});
+const MODEL = 'claude-stand-in-1';
+
+function main() {
+  const args = process.argv.slice(2);
+  const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? String(args[i + 1] || '') : ''; };
+  const record = (line) => {
+    if (!process.env.CLAUDE_STAND_IN_LOG) return;
+    try { fs.appendFileSync(process.env.CLAUDE_STAND_IN_LOG, `${JSON.stringify({ pid: process.pid, ...line })}\n`); } catch (_) { /* no log */ }
+  };
+  record({ args, cwd: process.cwd() });
+  if (!args.includes('--input-format')) {
+    if (args.includes('--version')) process.stdout.write(`${VERSION} (Claude Code)\n`);
+    process.exit(0);
+  }
+
+  const sessionId = opt('--resume') || opt('--session-id') || '00000000-0000-4000-8000-000000000000';
+  let permissionMode = opt('--permission-mode') || 'default';
+  let seq = 0;
+  const id = (prefix) => `${prefix}_stand_in_${++seq}`;
+  const out = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
+  const base = () => ({ session_id: sessionId, uuid: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}` });
+  const textOf = (m) => (m.message && Array.isArray(m.message.content) ? m.message.content : [])
+    .filter((b) => b && b.type === 'text').map((b) => b.text).join('');
+  const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 };
+
+  /* One answer of the model, `blocks` its text and tool_use blocks in order, each streamed and then sent whole, as the
+     program sends them; `stop` its stop reason. A subagent's (`parent`, the id of the call that started it) is sent
+     whole only. */
+  const answer = (blocks, stop, parent = null) => {
+    const msgId = id('msg');
+    const stream = (event) => out({ type: 'stream_event', event, parent_tool_use_id: parent, api_message_id: msgId, ...base() });
+    const whole = (block) => out({ type: 'assistant', message: { model: MODEL, id: msgId, type: 'message', role: 'assistant', content: [block] }, parent_tool_use_id: parent, ...base() });
+    if (parent) { for (const b of blocks) whole(b); return; }
+    stream({ type: 'message_start', message: { model: MODEL, id: msgId, type: 'message', role: 'assistant', content: [], usage } });
+    blocks.forEach((b, index) => {
+      if (b.type === 'text') {
+        stream({ type: 'content_block_start', index, content_block: { type: 'text', text: '' } });
+        const half = Math.ceil(b.text.length / 2);
+        for (const part of [b.text.slice(0, half), b.text.slice(half)]) if (part) stream({ type: 'content_block_delta', index, delta: { type: 'text_delta', text: part } });
+      } else {
+        stream({ type: 'content_block_start', index, content_block: { type: 'tool_use', id: b.id, name: b.name, input: {} } });
+        stream({ type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: JSON.stringify(b.input) } });
+      }
+      whole(b);
+      stream({ type: 'content_block_stop', index });
+    });
+    stream({ type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage });
+    stream({ type: 'message_stop' });
+  };
+  /* The result of call `toolId`, as the user message the program sends with it. */
+  const result = (toolId, content, toolUseResult) => out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content, is_error: false }] },
+    parent_tool_use_id: null, ...base(), tool_use_result: toolUseResult });
+
+  let cost = 0;
+  const turn = () => {
+    const cwd = process.cwd();
+    const bash = id('toolu'), read = id('toolu'), agent = id('toolu');
+    answer([{ type: 'text', text: TURN.opening },
+      { type: 'tool_use', id: bash, name: 'Bash', input: { command: TURN.bash.command, description: TURN.bash.description } }], 'tool_use');
+    result(bash, TURN.bash.output, { stdout: TURN.bash.output, stderr: '', interrupted: false, isImage: false });
+    const file = path.join(cwd, TURN.read.file);
+    answer([{ type: 'tool_use', id: read, name: 'Read', input: { file_path: file } }], 'tool_use');
+    result(read, `     1\t${TURN.read.content}\n`, { type: 'text', file: { filePath: file, content: `${TURN.read.content}\n`, numLines: 1, startLine: 1, totalLines: 1 } });
+    answer([{ type: 'tool_use', id: agent, name: 'Agent', input: { description: TURN.agent.description, prompt: TURN.agent.prompt, subagent_type: TURN.agent.type } }], 'tool_use');
+    answer([{ type: 'text', text: TURN.agent.reply }], 'end_turn', agent);
+    result(agent, [{ type: 'text', text: TURN.agent.result }], { status: 'completed', prompt: TURN.agent.prompt, content: [{ type: 'text', text: TURN.agent.result }] });
+    answer([{ type: 'text', text: TURN.closing }], 'end_turn');
+    cost += 0.01;
+    out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: Number(cost.toFixed(4)),
+      usage, modelUsage: { [MODEL]: { contextWindow: 200000, costUSD: cost } }, num_turns: 4, result: TURN.closing, ...base() });
+  };
+
+  /* The turns of the messages that came, one after the other; each message is replayed with its uuid before its turn. */
+  const waiting = [];
+  let running = false, ended = false;
+  const pump = () => {
+    running = true;
+    while (waiting.length) {
+      const m = waiting.shift();
+      out({ type: 'system', subtype: 'init', model: MODEL, permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION, ...base() });
+      out({ type: 'user', message: { role: 'user', content: m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), isReplay: true });
+      turn();
+    }
+    running = false;
+    if (ended) process.exit(0);
+  };
+
+  const onControl = (m) => {
+    const req = m.request || {};
+    const ok = (response) => out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
+    if (req.subtype === 'initialize') {
+      ok({ commands: [], models: [{ value: 'default', resolvedModel: MODEL, displayName: 'Default', description: 'The stand-in model', supportsEffort: false }],
+        current_permission_mode: permissionMode, claude_code_version: VERSION, pid: process.pid });
+    } else if (req.subtype === 'get_settings') ok({ effective: {}, sources: [], applied: { model: MODEL } });
+    else if (req.subtype === 'set_permission_mode') { permissionMode = req.mode || permissionMode; ok({}); }
+    else if (req.subtype === 'apply_flag_settings' || req.subtype === 'rename_session' || req.subtype === 'set_prompt_suggestions_paused') ok({});
+    else if (req.subtype === 'interrupt') ok({ still_queued: [] });
+    else out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: `Unsupported: ${req.subtype}` } });
+  };
+
+  let buf = '';
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (d) => {
+    buf += d;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i);
+      buf = buf.slice(i + 1);
+      if (!line.trim()) continue;
+      let m;
+      try { m = JSON.parse(line); } catch (_) { continue; }
+      if (m.type === 'control_request') onControl(m);
+      else if (m.type === 'user') {
+        record({ received: textOf(m) });
+        waiting.push(m);
+        if (!running) pump();
+      }
+    }
+  });
+  process.stdin.on('end', () => { ended = true; if (!running) process.exit(0); });
+}
+
+if (require.main === module) main();
+
+module.exports = { TURN, VERSION, MODEL };
