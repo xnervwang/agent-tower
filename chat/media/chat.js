@@ -6601,10 +6601,10 @@
           if (NEW_LOOK && grant && grant.parts && !(RC && RC.plainGrant(req))) putGrant(entry, grant);
           else { entry.decide[1].partsKey = ''; put(entry.decide[1], words); }
           entry.decide[1].title = grant ? grant.title : '';
-          /* What it allows in full is the answer's tooltip, but in the new look's words the list its arrow opens
-             (paintGrant): the answer has no tooltip of its own there, as on the Claude Code panel. */
+          /* What it allows in full is the answer's tooltip, but a Claude Code page's new look gives the answer none, as
+             the Claude Code panel's does: there it is the list the answer's arrow opens (paintGrant). */
           entry.grantText = entry.decide[1].title;
-          if (entry.decide[1].partsKey) entry.decide[1].title = '';
+          if (NEW_LOOK && AGENT === 'Claude Code') entry.decide[1].title = '';
           paintGrant(entry);
           if (RC && NEW_LOOK) paintLit(entry);
         }

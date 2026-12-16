@@ -224,7 +224,7 @@ test('the answer lit follows the focus and stays lit after it leaves, and Enter 
   wire(other, null, true, paintLit);
   assert.deepEqual([other.actions.dataset.lit, (other.actions.listeners.focusin || []).length], [undefined, 0], "a Codex or an OpenCode page's card keeps its first lit");
 
-  assert.match(PAGE, /if \(entry\.decide\[1\]\.partsKey\) entry\.decide\[1\]\.title = '';\n\s*paintGrant\(entry\);\n\s*if \(RC && NEW_LOOK\) paintLit\(entry\);/, 'each time the card is filled');
+  assert.match(PAGE, /if \(NEW_LOOK && AGENT === 'Claude Code'\) entry\.decide\[1\]\.title = '';\n\s*paintGrant\(entry\);\n\s*if \(RC && NEW_LOOK\) paintLit\(entry\);/, 'each time the card is filled');
   assert.match(PAGE, /const lit = RC && NEW_LOOK && !entry\.approvalCard && !entry\.choiceKey \? RC\.highlighted\(entry\.decide\) : null;\n\s*if \(lit\) \{ answer\(entry, lit\.dataset\.decision\); return true; \}/,
     'Enter on the card gives the answer lit');
   assert.match(CSS, /body \.permission:not\(\.settled\) \.perm-actions:not\(\[data-lit\]\) > button\[data-decision\]:first-child,\nbody \.permission:not\(\.settled\) \.perm-actions\[data-lit\] > button\.primary\[data-decision\] \{/,
@@ -252,6 +252,16 @@ test("the place's hover says what the place means and no more, the arrow's the s
   second.partsKey = 'k';
   paintGrant(entry);
   assert.equal(entry.grantBox.textContent, entry.grantText, 'the list its arrow opens names every rule and folder in full');
-  assert.match(PAGE, /entry\.decide\[1\]\.title = grant \? grant\.title : '';\n(?:\s*\/\*[^\n]*\n[^\n]*\*\/\n)?\s*entry\.grantText = entry\.decide\[1\]\.title;\n\s*if \(entry\.decide\[1\]\.partsKey\) entry\.decide\[1\]\.title = '';/,
-    'the answer in the new look has no hover, the older look keeps its own');
+  /* The lines of the permission fill that give the second answer its tooltip, run for a page of `agent` and look. */
+  const titled = new Function('entry', 'grant', 'NEW_LOOK', 'AGENT', slice("          entry.decide[1].title = grant ? grant.title : '';", '          paintGrant(entry);'));
+  for (const [look, agent, grant, want] of [
+    [true, 'Claude Code', P.allowLabel(COMMAND, 'Claude Code', 'session'), ''],
+    [true, 'Claude Code', { text: 'Yes, allow all edits and deletes this session', title: 'this session' }, ''],
+    [false, 'Claude Code', { text: 'Yes, allow ls', title: 'Bash(ls)\nSaved for you alone in this project' }, 'Bash(ls)\nSaved for you alone in this project'],
+    [true, 'Codex', { text: 'Allow ls in this project', title: 'Bash(ls)' }, 'Bash(ls)'],
+  ]) {
+    const e = { decide: [el('button'), el('button'), el('button')] };
+    titled(e, grant, look, agent);
+    assert.deepEqual([e.decide[1].title, e.grantText], [want, grant.title], `${agent}, ${look ? 'new' : 'older'} look: ${grant.text}`);
+  }
 });
