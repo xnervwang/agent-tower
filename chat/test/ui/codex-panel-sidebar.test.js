@@ -49,16 +49,20 @@ const context = {
   workspaceState: memento(new Map()),
   extension: { packageJSON: { version: '0.0.1' } },
 };
-/* Waits for fn() to hold, each look after the window and the stand-in have had a turn to go on. */
-const until = async (fn, ms = 10000) => {
-  const end = Date.now() + ms;
+/*
+ * Waits for fn() to hold, each look after the window and the stand-in have had a turn to go on. It sets no time limit:
+ * each wait is for something a correct window does, so a machine too busy to run the window or the stand-in only makes
+ * it take longer. A window that never gets there is ended by the test runner's limit for a test.
+ */
+const until = async (fn) => {
   for (;;) {
     const v = await fn();
-    if (v || Date.now() > end) return v;
+    if (v) return v;
     await new Promise((r) => setTimeout(r, 30));
   }
 };
-const requests = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+/* The stand-in's log: each request on a line of its own; a last line with no line end yet is still being written. */
+const requests = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').slice(0, -1).filter(Boolean).map((l) => JSON.parse(l)) : []);
 const sent = (method) => requests().filter((r) => r.method === method).map((r) => r.params);
 const run = (id) => vscode.commands.executeCommand(id);
 
@@ -66,13 +70,31 @@ let api = null;
 let view = null;
 const shown = () => api.test.sidebar();
 const core = { version: '1.20.0', features: [], sources: [], registerSource(s) { core.sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; } };
+const codexSource = () => until(() => core.sources.find((x) => x && x.id === 'codex'));
 /* The ids Codex's source in Agent Tower lists: its session list's rows and its conversations. */
 async function listed() {
-  const src = await until(() => core.sources.find((x) => x && x.id === 'codex'));
-  assert.ok(src, 'Codex\'s source is registered');
+  const src = await codexSource();
   return { sessions: (await src.listSessions({ folders: [HOME] })).sessions.map((x) => x.sessionId), conversations: (await src.listConversations()).map((x) => x.sessionId) };
 }
 const rowsOf = async (id) => { const l = await listed(); return [l.sessions.includes(id), l.conversations.includes(id)]; };
+let marks = 0;
+/*
+ * The stand-in's log of every request the window sent it before this call. Codex's source lists a folder no listing
+ * named before: its thread/list goes down the same pipe to the app-server after those requests, and the stand-in logs
+ * the requests in the order they come. The log up to that thread/list is returned. It is in the log once the listing
+ * ends, which waits for its answer; it is waited for still, for a listing that gave up waiting first.
+ */
+async function logged() {
+  const dir = path.join(HOME, `mark-${++marks}`);
+  fs.mkdirSync(dir);
+  await (await codexSource()).listSessions({ folders: [dir] });
+  const mark = (r) => r.method === 'thread/list' && [].concat((r.params && r.params.cwd) || []).some((c) => path.basename(String(c)) === path.basename(dir));
+  const all = await until(() => { const l = requests(); return l.some(mark) ? l : null; });
+  return all.slice(0, all.findIndex(mark));
+}
+const startsIn = (log) => log.filter((r) => r.method === 'thread/start').length;
+/* Each test goes on from the sidebar as the one before it left it: the number of the last one that got to its end. */
+let reached = 0;
 
 /* Sends the page of the conversation the sidebar shows its first message, and waits for the conversation started for
    it to take the view and be sent the message. */
@@ -102,47 +124,46 @@ test('Open Codex Sidebar, while New Conversation starts another agent, starts no
   assert.ok(await until(() => api.test.snapshot(id)), 'open in the view');
   assert.match(api.test.snapshot(id).model, /^codex\//, 'a Codex one');
   assert.deepStrictEqual(opened, [], 'no tab');
-  /* The stand-in has had a turn to log a thread/start sent with the command. */
-  await new Promise((r) => setTimeout(r, 300));
-  assert.deepStrictEqual(sent('thread/start'), [], 'no thread is started for it');
+  assert.strictEqual(startsIn(await logged()), 0, 'no thread is started for it');
   assert.deepStrictEqual(await rowsOf(id), [false, false], 'Codex\'s list has no row for it');
 
   const next = await firstMessage('list the files');
   assert.strictEqual(sent('thread/start').length, 1, 'the first message starts the thread');
-  assert.ok(await until(() => !api.test.snapshot(id), 5000), 'the one that waited is let go');
+  assert.ok(await until(() => !api.test.snapshot(id)), 'the one that waited is let go');
   assert.deepStrictEqual([...await rowsOf(next), ...await rowsOf(id)], [true, true, false, false], 'the one started for it is listed, and no row is left of the one that waited');
-  assert.deepStrictEqual(requests().filter((q) => q.params && q.params.threadId === id).map((q) => q.method), [], 'Codex was asked nothing about it');
+  assert.deepStrictEqual((await logged()).filter((q) => q.params && q.params.threadId === id).map((q) => q.method), [], 'Codex was asked nothing about it');
+  reached = 1;
 });
 
 test('New Chat in ChatGPT Sidebar, while New Conversation starts another agent, starts no thread before the first message', async () => {
-  const before = sent('thread/start').length;
+  assert.strictEqual(reached, 1, 'the test before this one got to its end');
+  const before = startsIn(await logged());
   const held = shown().current;
   await run('agentTower.chat.newCodexConversationInSidebar');
   const id = await until(() => { const s = shown(); return s.current && s.current !== held ? s.current : ''; });
   assert.ok(id, 'a new page takes the view');
   assert.match((await until(() => api.test.snapshot(id))).model, /^codex\//, 'a Codex one');
-  await new Promise((r) => setTimeout(r, 300));
-  assert.strictEqual(sent('thread/start').length, before, 'no thread is started for it');
+  assert.strictEqual(startsIn(await logged()), before, 'no thread is started for it');
   /* Open Codex Sidebar with it in the view: it stays, still with no thread. */
   await run('agentTower.chat.openCodexSidebar');
-  await new Promise((r) => setTimeout(r, 300));
-  assert.deepStrictEqual([shown().current, sent('thread/start').length], [id, before], 'Open Codex Sidebar keeps it');
+  assert.deepStrictEqual([shown().current, startsIn(await logged())], [id, before], 'Open Codex Sidebar keeps it');
 
   await firstMessage('count the lines');
   assert.strictEqual(sent('thread/start').length, before + 1, 'the first message starts the thread');
+  reached = 2;
 });
 
 test('with New Conversation starting Codex, both commands show the sidebar\'s empty view, which starts no thread before the first message', async () => {
+  assert.strictEqual(reached, 2, 'the test before this one got to its end');
   control.setConfig('agentTower.chat.engine', 'codex');
-  const before = sent('thread/start').length;
+  const before = startsIn(await logged());
   const held = shown().current;
   await run('agentTower.chat.newCodexConversationInSidebar');
   const id = await until(() => shown().standby);
   assert.ok(id, 'the empty view\'s new Codex conversation is shown');
   assert.notStrictEqual(id, held);
   await run('agentTower.chat.openCodexSidebar');
-  await new Promise((r) => setTimeout(r, 300));
-  assert.deepStrictEqual([shown().current, shown().standby, sent('thread/start').length], [id, id, before], 'Open Codex Sidebar keeps it; no thread is started');
+  assert.deepStrictEqual([shown().current, shown().standby, startsIn(await logged())], [id, id, before], 'Open Codex Sidebar keeps it; no thread is started');
   assert.deepStrictEqual(await rowsOf(id), [false, false], 'Codex\'s list has no row for it');
 
   await firstMessage('print the date');

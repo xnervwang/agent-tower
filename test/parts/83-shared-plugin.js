@@ -48,7 +48,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   }
 
   /* The supervisor skill. Claude Code's version works through the relay and peek scripts and Claude Code's own tools;
-     Codex's and OpenCode's name the six supervise tools instead and say what only a Claude Code supervisor can do.
+     Codex's and OpenCode's name the seven supervise tools instead and say what only a Claude Code supervisor can do.
      Codex's says that a VS Code window with Claude Code Plus has to be open; OpenCode's, which Agent Tower's chat pages
      ship, says that the supervisor has to be open in Agent Tower and names no other extension. Each keeps one
      description line, the same version and the same sections in the same order. */
@@ -59,7 +59,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     for (const agent of AGENTS) {
       try { made[agent] = sync.render(template, fs.readFileSync(path.join(shared, agent, 'supervisor-skill.txt'), 'utf8')); } catch (e) { made[agent] = ''; }
     }
-    const TOOLS = ['supervise_list', 'supervise_peek', 'supervise_relay', 'supervise_manage', 'supervise_take_lead', 'supervise_hand_over'];
+    const TOOLS = ['supervise_list', 'supervise_peek', 'supervise_relay', 'supervise_manage', 'supervise_take_lead', 'supervise_hand_over', 'supervise_model'];
     const CLAUDE_ONLY = ['steward-relay.py', 'steward-peek.py', 'SendMessage', 'CronCreate', 'run_in_background', '--resume', '--open',
       '--close', '--archive', '--transfer', '--draft', '--suggest-title'];
     const front = (s) => /^---\nname: supervisor\ndescription: ([^\n]+)\nversion: (\S+)\ntags: \[[^\]\n]*\]\n---\n/.exec(s) || [];
@@ -112,7 +112,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
           'suggested answer', OPEN[agent], 'no window took it', 'it is unclear whether it was done']),
         UNNAMED[agent].filter((w) => s.includes(w))],
       [true, true, true, [], [], agent === 'codex', [], []],
-      `the ${agent} supervisor skill has one description line, Claude Code's version and sections, names the six supervise tools`
+      `the ${agent} supervisor skill has one description line, Claude Code's version and sections, names the seven supervise tools`
         + `${agent === 'codex' ? ' with the thread argument' : ' with no id argument'} and none of Claude Code's scripts or tools, `
         + `and says what only a Claude Code supervisor can do and ${agent === 'codex' ? 'that a window with Claude Code Plus has to be open'
           : 'that the supervisor has to be open in Agent Tower, naming no other extension'}`);

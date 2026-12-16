@@ -137,6 +137,7 @@ const NEEDS = {
   'claude-quiet-closed': [],
   'host-autostop': [],
   'cx-trustwait': [],
+  'cx-tl-gallery-live': [],
   'host-autostop-reload': [],
   'narrow-log-lines': [],
   'cx-find': [],

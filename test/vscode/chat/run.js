@@ -3806,6 +3806,8 @@ async function main() {
     /* A message the window sends a Codex conversation while the trust dialog of the work plan hooks is open: its page says what
        it waits for over the message box, on the stand-in app-server (lib/cx-trustwait.js). */
     if (!real && step('cx-trustwait')) await require('./lib/cx-trustwait').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
+    /* The images a running Codex turn looks at from one script stay one gallery as the script ends, on the stand-in app-server. */
+    if (!real && step('cx-tl-gallery-live')) await require('./lib/cx-timeline-rows').galleryLive({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('host-autostop-reload')) {
       /* A window of its own for lib/host-autostop-reload.js, which reloads it: a home, a chat home and a Codex home of its
          own, as for host-autostop, its Claude Code channel the stand-in claude program, and the processes idle sooner

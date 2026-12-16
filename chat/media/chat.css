@@ -5402,10 +5402,17 @@ body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-desc {
 body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-trail {
   font-size: calc(1em * 12 / 13);
 }
-/* On a Codex page as Codex's composer sizes its list: a section's name and the words beside a row's name at 12px, its
-   text size, the name in the usual weight. */
-body[data-agent="Codex"] #menu[data-kind="slash"] :is(.model-group-label.panel-section, .menu-item.slash .menu-desc) {
+/* On a Codex page at the same sizes, the command menu being one all the pages share: a section's name at 12/13 of the
+   rows' text in a medium weight (heavier in a high contrast theme), the words beside a row's name at .85 of it. */
+body[data-agent="Codex"] #menu[data-kind="slash"] .model-group-label.panel-section {
   font-size: calc(1em * 12 / 13);
+  font-weight: 500;
+}
+body.vscode-high-contrast[data-agent="Codex"] #menu[data-kind="slash"] .model-group-label.panel-section {
+  font-weight: 600;
+}
+body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.slash .menu-desc {
+  font-size: .85em;
 }
 
 #attachments:empty {
