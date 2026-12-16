@@ -74,6 +74,8 @@ const STYLES = Object.freeze([
   /* The colours of a change's marks and of a call's counts on a Claude Code or OpenCode page, after chat.css and
      claude-card-diff.css, whose rules for them it replaces. */
   ['media', 'claude-diff-colors.css'],
+  /* The words before a call's counts, after claude-diff-colors.css, whose size for the counts it gives them too. */
+  ['media', 'claude-count-lead.css'],
   /* A whole file's lines, after the rules of a change's lines that it replaces (chat.css, claude-card-diff.css). */
   ['media', 'claude-whole-file.css'],
   /* An edit's or a write's count of unchanged lines left out, in its row and on its request card, after chat.css, whose
@@ -178,6 +180,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'command-lines.js'],
   ['media', 'claude-diff-name.js'],
   ['media', 'claude-row-waits.js'],
+  ['media', 'claude-count-lead.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
