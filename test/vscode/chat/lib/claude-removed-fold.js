@@ -188,10 +188,13 @@ async function run(t) {
       }
       check(!!x && x.kinds === folded(2, 12, 3), `${tag}: the same fold`, x && x.kinds);
       await away();
-      await shot(tag === 'light' ? 'claude-removed-fold-03-light-346' : 'claude-removed-fold-04-hc-346', { features: ['claude-removed-fold'], part: common.EDITOR,
-        expect: tag === 'light'
-          ? 'The page about 346 pixels wide in a light theme. The row "Edit fold14.py": two pink lines, a row "12 more removed lines" in dark grey between two faint hairlines, three pale green lines, "11 more lines" and "Open diff" under them. Not: the words in a pale grey hard to read, or no hairlines.'
-          : 'The page about 346 pixels wide in the high contrast theme, black with white edges. The row "Edit fold14.py": two removed lines with a red bar at their left, "12 more removed lines" underlined between two short and long hairlines in the light blue of the theme\'s borders, three added lines with a green bar; "11 more lines" underlined and "Open diff" under them. Not: the words not underlined, or grey hairlines.' });
+      if (tag === 'light') {
+        await shot('claude-removed-fold-03-light-346', { features: ['claude-removed-fold'], part: common.EDITOR,
+          expect: 'The page about 346 pixels wide in a light theme. The row "Edit fold14.py": two pink lines, a row "12 more removed lines" in dark grey between two faint hairlines, three pale green lines, "11 more lines" and "Open diff" under them. Not: the words in a pale grey hard to read, or no hairlines.' });
+      } else {
+        await shot('claude-removed-fold-04-hc-346', { features: ['claude-removed-fold'], part: common.EDITOR,
+          expect: 'The page about 346 pixels wide in the high contrast theme, black with white edges. The row "Edit fold14.py": two removed lines with a red bar at their left, "12 more removed lines" underlined between two short and long hairlines in the light blue of the theme\'s borders, three added lines with a green bar; "11 more lines" underlined and "Open diff" under them. Not: the words not underlined, or grey hairlines.' });
+      }
     }
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
