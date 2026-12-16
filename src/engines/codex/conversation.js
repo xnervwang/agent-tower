@@ -28,14 +28,19 @@
  * conversation is resumed first, unless something says the old one took it: a turn began meanwhile, Codex reported its
  * user message item, or the record the new app-server reads (its latest turns) holds a message of its
  * clientUserMessageId, or that record cannot be read. Such a message is not sent again, so that the model never gets it
- * twice, and its turnEnd says why (afterExit).
+ * twice, and its turnEnd says why (afterExit): `kept` when Codex reported it or the record holds it, `unsure` when the
+ * record cannot be read, for whoever handed the message on (src/delivery-receipt.js).
+ *
+ * A message steered into the running turn has a userMessageTaken { clientId } once Codex answered its turn/steer
+ * (`steerSignal`), and none when it did not: whoever handed it on can tell it is in the turn from one still on its way.
  *
  * Once the engine is closed (opts.engineClosed, its dispose() as the conversation host stops), it stops every
- * app-server, and a message that comes then does not start a turn on one: Codex would get it and be gone before it
- * answered, with nothing to say whether it kept it. The message never reaches Codex, and its turnEnd says the engine
- * was closed. A turn/start sent before that, which its app-server exited without answering as the engine stopped it,
- * did reach Codex, which may have kept it: send() then gets no end, as for a turn that began there before it exited,
- * and whoever holds the conversation decides (src/delivery-receipt.js cancel).
+ * app-server, and a message that comes then does not start a turn on one, nor is it steered into the turn that runs:
+ * Codex would get it and be gone before it answered, with nothing to say whether it kept it. The message never reaches
+ * Codex, and its turnEnd says the engine was closed. A turn/start or turn/steer sent before that, which its app-server
+ * exited without answering as the engine stopped it, did reach Codex, which may have kept it: send() then gets no end,
+ * as for a turn that began there before it exited, and whoever holds the conversation decides
+ * (src/delivery-receipt.js cancel).
  *
  * A message this conversation sends is shown at once, its userMessage carrying `clientId`, the clientUserMessageId it
  * goes to Codex with, and no `messageId`: Codex names the record it keeps the message under only once a turn takes the
@@ -227,6 +232,9 @@ const UNKNOWN_METHOD = /unknown (?:method|variant)|method not found/i;
 const unknownMethod = (e) => !!e && (e.code === -32601 || UNKNOWN_METHOD.test(String(e.message || '')));
 /* The latest turns of Codex's record read for a message sent as an app-server exited (recordHolds). */
 const RECORD_TURNS = 5;
+/* What the turnEnd of a message whose request failed as `e` says of it beside the error: Codex has it all the same
+   (`kept`), or whether it has it is not known (`unsure`), as afterExit found; nothing for any other error. */
+const keptOf = (e) => (e && e.kept === true ? { kept: true } : e && e.unsure === true ? { unsure: true } : {});
 /* The turnEnd error of a message that came once the engine was closed (opts.engineClosed), in the engine's words for
    an app-server asked for then (index.js server()). */
 const ENGINE_CLOSED = 'The Codex engine has been closed';
@@ -1032,17 +1040,27 @@ function createConversation(opts) {
    * comes after it was told to stop, the message may never have reached it: { to } is then the app-server started
    * after it, which the conversation is resumed on, for the message to go to once. That is so only when nothing says
    * the old one took it: no turn began meanwhile, Codex reported no item of it, and the record the new app-server reads
-   * holds no message of `c`. A message it holds is not sent again, so that the model does not get it twice: { error }
-   * says Codex has it. Otherwise {}, and `e` stands.
+   * holds no message of `c`. A message Codex reported, or that the record holds, is not sent again, so that the model
+   * does not get it twice: { error } says Codex has it (`kept`). Nor is one when the conversation cannot be resumed or
+   * its record read: { error } says that whether Codex has it is not known (`unsure`). Otherwise {}, and `e` stands.
    */
   async function afterExit(e, s, c, began, method) {
-    if (disposed || !c || !e || e.code !== CLOSED || !s || !s.exited || recorded.has(c) || turnsBegun !== began) return {};
+    if (disposed || !c || !e || e.code !== CLOSED || !s || !s.exited || turnsBegun !== began) return {};
+    /* { error } of a message that is not sent again: Codex has it (`kept`), or whether it has it is not known
+       (`unsure`), which its turnEnd says (keptOf) for whoever handed it on (src/delivery-receipt.js). */
+    const kept = (words) => ({ error: Object.assign(new Error(`${words}, but its app-server exited before it answered (${e.message}); it is not sent again`), { code: e.code, kept: true }) });
+    const unsure = () => ({ error: Object.assign(new Error(`Codex's app-server exited before it answered (${e.message}), and whether it recorded the message is not known; it is not sent again`), { code: e.code, unsure: true }) });
+    if (recorded.has(c)) {
+      log(`codex app-server exited before it answered ${method} for ${id}, after it reported the message: it is not sent again`);
+      return kept('Codex reported the message');
+    }
     let to;
     try { to = await live(); } catch (x) {
       log(`codex app-server exited before it answered ${method} for ${id}, and the conversation could not be resumed: ${(x && x.message) || x}`);
-      return {};
+      return unsure();
     }
-    if (to === s || disposed) return {};
+    if (to === s) return {};
+    if (disposed) return unsure();
     const holds = await recordHolds(to, c);
     if (holds === false) {
       log(`codex app-server exited before it answered ${method} for ${id}; the message is not in its record and goes to the app-server started after it`);
@@ -1050,10 +1068,10 @@ function createConversation(opts) {
     }
     if (holds === true) {
       log(`codex app-server exited before it answered ${method} for ${id}, after it recorded the message: it is not sent again`);
-      return { error: Object.assign(new Error(`Codex recorded the message, but its app-server exited before it answered (${e.message}); it is not sent again`), { code: e.code }) };
+      return kept('Codex recorded the message');
     }
     log(`codex app-server exited before it answered ${method} for ${id}; whether it recorded the message is not known, so it is not sent again`);
-    return {};
+    return unsure();
   }
 
   /* The input and context of the turn this conversation last started, by its id: what Retry of a held reply sends again
@@ -1115,7 +1133,7 @@ function createConversation(opts) {
       starting--;
       stopOnStart = false;
       answered('');
-      const ev = { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(e) };
+      const ev = { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(e), ...keptOf(e) };
       waiters = waiters.filter((w) => w !== end.resolve);
       emit(ev);
       return ev;
@@ -1414,12 +1432,20 @@ function createConversation(opts) {
         const end = waitTurnEnd();
         try {
           steeredOn = await live();
+          /* Let go of while the message was on its way: what let it go has run its course by the next turn of the
+             event loop, the engine's closing among it as the conversation host stops (opts.engineClosed). */
+          if (disposed && !engineClosed()) await new Promise((r) => setImmediate(r));
+          /* The engine closed while the message was on its way: it is stopping this app-server, and the message does
+             not go to it. */
+          if (engineClosed()) throw new Error(ENGINE_CLOSED);
           began = turnsBegun;
           await steeredOn.request('turn/steer', { threadId: id, input, expectedTurnId: turnId, clientUserMessageId: clientId, ...more });
         } catch (e) {
           waiters = waiters.filter((w) => w !== end.resolve);
           throw e;
         }
+        /* Codex took it into the running turn (steerSignal). */
+        emit({ type: 'userMessageTaken', clientId });
         return end.promise;
       } catch (e) {
         log(`codex could not add the message to turn ${turnId}: ${e.message}`);
@@ -1427,7 +1453,18 @@ function createConversation(opts) {
            one only when nothing says the old one took it into the turn first (afterExit). */
         if (steeredOn && e && e.code === CLOSED && steeredOn.exited) {
           const next = await afterExit(e, steeredOn, clientId, began, 'turn/steer');
-          if (!next.to) return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(next.error || e) };
+          if (!next.to) {
+            /* Sent before the engine closed, and unanswered as the engine stopped the app-server: Codex had the message,
+               and nothing says whether it took it into the turn. As for a turn/start, send() gets no end here. */
+            if (!next.error && disposed && engineClosed()) {
+              log(`codex app-server stopped with the engine before it answered turn/steer for ${id}: whether it took the message is not known`);
+              return new Promise(() => {});
+            }
+            return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(next.error || e), ...keptOf(next.error) };
+          }
+        } else if (engineClosed()) {
+          /* Nothing goes to an app-server the engine is stopping: not this message, nor its place in a queue. */
+          return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(e) };
         }
         /* As Codex's panel does with a message Codex will not steer, it is queued. */
         const inQueue = turnId && codexQueue ? await enqueue(input, clientId) : null;
@@ -2178,6 +2215,9 @@ function createConversation(opts) {
     get waitingKind() { return turnStatus === 'idle' && asksOpen ? 'question' : waitingKind; },
     /* Whether a turn runs or is waited for: `status` alone may be 'waiting' with none, for questions in a reply. */
     get turnRunning() { return turnStatus !== 'idle'; },
+    /* A message steered into the running turn has a userMessageTaken of its clientId once Codex answered its
+       turn/steer (src/delivery-receipt.js). */
+    get steerSignal() { return true; },
     get lastUserAt() { return lastUserAt; },
     get lastReplyAt() { return lastReplyAt; },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
