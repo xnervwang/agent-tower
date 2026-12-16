@@ -108,10 +108,9 @@ const NEEDS = {
   'part-broken': [],
   'opencode-find': [],
   'claude-look-sizes': [],
-  'kept-state': [],
-  'host-autostop': [],
   walkthrough: [],
   'old-settings': [],
+  'kept-state': [],
   'cx-winsandbox': [],
   'cx-safety': [],
   'cx-hiddenmodel': [],
@@ -130,6 +129,7 @@ const NEEDS = {
   'cx-tl-requests': [],
   'cx-tl-thinking': [],
   'claude-quiet-closed': [],
+  'host-autostop': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
