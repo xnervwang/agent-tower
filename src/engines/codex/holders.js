@@ -323,6 +323,11 @@ function tilde(folder, home = os.homedir()) {
 }
 
 const readLinkOf = (file) => { try { return fs.readlinkSync(file); } catch (_) { return ''; } };
+/* A time as the session list's hover writes a conversation's own (src/session-list.js stampOf): local, to the minute. */
+const localTime = (ms) => {
+  const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
 
 /* The name /proc/<pid>/stat gives the process, or ''. */
 function commOf(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
@@ -369,10 +374,15 @@ function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLi
   const cwd = readLink(path.join(proc, String(pid), 'cwd'));
   const inFolder = cwd ? ` in ${tilde(cwd, home)}` : '';
   const tty = /^\/dev\/(pts\/\d+|tty\w*)$/.exec(readLink(path.join(proc, String(pid), 'fd', '0')) || '');
-  const detail = [`process ${pid}`];
-  if (cwd) detail.push(`folder ${cwd}`);
+  /* The hover's lines: the process with when it started, so that the time is not read as the conversation's own
+     Started, and its command. Its folder is in the label where the label names it, and a line of its own elsewhere. */
+  const started = startedAt(pid, { proc, readFile });
+  const detail = [`process ${pid}${started ? `, started ${localTime(started)}` : ''}`];
   if (argv.length) detail.push(`command ${argv.join(' ')}`);
-  const at = (k, label) => ({ kind: k, label: label.slice(0, LABEL_MAX), detail: detail.map((d) => d.slice(0, DETAIL_MAX)), running: false });
+  const at = (k, label) => {
+    const lines = cwd && !label.endsWith(inFolder) ? [detail[0], `folder ${cwd}`, ...detail.slice(1)] : detail;
+    return { kind: k, label: label.slice(0, LABEL_MAX), detail: lines.map((d) => d.slice(0, DETAIL_MAX)), running: false };
+  };
   switch (kind) {
     case 'exec': return { where: '`codex exec`', place: at('exec', `codex exec${inFolder}`) };
     case 'agentTower': return { where: 'Agent Tower in another window', place: at('vscode', `another VS Code window${inFolder}`) };
