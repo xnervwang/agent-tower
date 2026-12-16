@@ -18,8 +18,9 @@
  *   read out    while the page is marked as read out for a screen reader, the box holds the command as it is and the
  *               words show over it as a caution: a warning sign at its start, the read ink at 12/13 of the chat's size,
  *               in the warning ground and edge of the theme with corners of 8px, 4px over the box's own margin
- * Once the command is allowed the card's words are gone. Every length within half a pixel, every colour as the theme's
- * tokens come to on the page. The channel setting, the theme, the layout and the tab are put back as they were.
+ * Folded to its title, and once the command is allowed, the card's words are gone. Every length within half a pixel,
+ * every colour as the theme's tokens come to on the page. The channel setting, the theme, the layout and the tab are put
+ * back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
@@ -112,6 +113,10 @@ async function run(t) {
     const first = await until(async () => { const x = await f.evaluate(readOdd); return x && x.lines.length === ODD.chains.length ? x : null; }, 30000, 300);
     if (!check(!!first, 'the turn asks to run a five-line command, shown as five lines in the card\'s command box', first || await f.evaluate(() => document.body.innerText.slice(-400)))) return;
 
+    /* Read out for a screen reader, as VS Code marks a webview's body (its `vscode-using-screen-reader` class) while its
+       screen reader support is on. The class is set on the page itself, as changing the setting asks for a restart of
+       the window. */
+    const reader = (on) => f.evaluate((v) => { document.body.classList.toggle('vscode-using-screen-reader', v); return true; }, on);
     for (const [name, idOf, kind] of THEMES) {
       await theme(idOf);
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
@@ -141,10 +146,7 @@ async function run(t) {
       if (name === 'dark') await shot('claude-command-odd-01-dark', look);
       else if (name === 'high contrast') await shot('claude-command-odd-03-high-contrast', look);
 
-      /* Read out for a screen reader, as VS Code marks a webview's body (its `vscode-using-screen-reader` class) while
-         its screen reader support is on: the command as it is, and the words over the box as a caution. The class is
-         set on the page itself, as changing the setting asks for a restart of the window. */
-      const reader = (on) => f.evaluate((v) => { document.body.classList.toggle('vscode-using-screen-reader', v); return true; }, on);
+      /* Read out: the command as it is, and the words over the box as a caution. */
       try {
         await reader(true);
         const r = await until(async () => { const y = await f.evaluate(readOdd); return y && y.children === 0 && y.words && y.words.position === 'relative' ? y : null; }, 10000, 200);
@@ -174,6 +176,28 @@ async function run(t) {
     }
 
     await theme('Default Dark Modern');
+    await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
+    /* Folded to its title, the card shows no words on the odd characters, read out or not; unfolded, they are back. */
+    const fold = () => f.locator('.permission:not(.settled) .perm-fold').first().click();
+    const wordsShow = () => f.evaluate(() => {
+      const p = document.querySelector('.permission:not(.settled)');
+      const w = p && p.querySelector(':scope > .cmd-caution');
+      return p && w ? { folded: p.classList.contains('folded'), display: getComputedStyle(w).display, position: getComputedStyle(w).position } : null;
+    });
+    try {
+      await reader(true);
+      await until(async () => { const y = await wordsShow(); return y && y.position === 'relative' ? y : null; }, 10000, 200);
+      await fold();
+      const shut = await until(async () => { const y = await wordsShow(); return y && y.folded && y.display === 'none' ? y : null; }, 10000, 200);
+      await reader(false);
+      const still = await until(async () => { const y = await wordsShow(); return y && y.folded && y.display === 'none' ? y : null; }, 10000, 200);
+      check(!!shut && !!still, 'folded to its title, the card shows no words on the odd characters, read out or not', { shut, still });
+      await fold();
+      const open = await until(async () => { const y = await wordsShow(); return y && !y.folded && y.display === 'block' && y.position === 'absolute' ? y : null; }, 10000, 200);
+      check(!!open, 'unfolded, the words are back, for a screen reader alone', open || await wordsShow());
+    } finally {
+      await reader(false).catch(() => {});
+    }
     await f.locator('.permission:not(.settled) .perm-actions > button[data-decision]').first().click();
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!done, 'the turn ends once the command is allowed', await f.evaluate(() => document.body.innerText.slice(-300)));

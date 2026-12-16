@@ -44,11 +44,12 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono .cmd-od
   padding-inline: 2px;
 }
 
-/* The words on odd characters show nowhere but before a command's box that shows, and there only to a screen reader. */
+/* The words on odd characters show nowhere but before a command's box that shows on a card not folded to its title,
+   and there only to a screen reader. */
 .cmd-caution {
   display: none;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-caution:has(+ .perm-what.mono:not([hidden])) {
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden])) {
   display: block;
   position: absolute;
   overflow: hidden;
@@ -60,7 +61,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-caution:has(+ .p
   margin: -1px;
   padding: 0;
 }
-body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-caution:has(+ .perm-what.mono:not([hidden])) {
+body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden])) {
   position: relative;
   overflow: visible;
   overflow-wrap: anywhere;
@@ -77,7 +78,7 @@ body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settl
   color: var(--cc-ink-read);
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
-body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))::before {
+body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))::before {
   content: '';
   position: absolute;
   left: 7px;
@@ -87,7 +88,7 @@ body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settl
   mask: var(--cc-sign-warning) center / contain no-repeat;
 }
 @media (forced-colors: active) {
-  body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))::before {
+  body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))::before {
     forced-color-adjust: none;
     background: CanvasText;
   }

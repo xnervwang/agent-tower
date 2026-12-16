@@ -27,8 +27,8 @@ const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'ut
 const RULES = rulesOf(CSS);
 const P = 'body:not([data-agent="Codex"])';
 const BOX = `${P} .permission:not(.settled) .perm-what.mono`;
-const WORDS = `${P} .permission:not(.settled) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))`;
-const READ = `body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))`;
+const WORDS = `${P} .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))`;
+const READ = `body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))`;
 
 const c = (...cps) => String.fromCodePoint(...cps);
 /* The odd runs of `line` as the text in them, by code points. */
@@ -218,7 +218,9 @@ test('an odd character has a hairline in the editor\'s colour for such character
 });
 
 test('the card\'s words are for a screen reader alone, and show as a caution while the page is read out', () => {
-  assert.deepEqual(of(RULES, '.cmd-caution'), { display: 'none' }, 'nowhere but before a command\'s box that shows');
+  assert.deepEqual(of(RULES, '.cmd-caution'), { display: 'none' }, 'nowhere but before a command\'s box that shows on a card not folded');
+  /* A folded card shows its title alone (chat.css), and nothing here shows the words on one. */
+  assert.deepEqual(RULES.filter((r) => /cmd-caution/.test(r.selector) && r.selector !== '.cmd-caution' && !/\.permission:not\(\.settled\):not\(\.folded\) > \.cmd-caution/.test(r.selector)).map((r) => r.selector), []);
   assert.deepEqual(of(RULES, WORDS), { display: 'block', position: 'absolute', overflow: 'hidden', 'clip-path': 'inset(50%)', 'white-space': 'nowrap',
     border: '0', width: '1px', height: '1px', margin: '-1px', padding: '0' });
   const shown = of(RULES, READ);
