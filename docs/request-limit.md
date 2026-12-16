@@ -1,6 +1,6 @@
 # VS Code's request limit
 
-VS Code shares a limit of 32 requests in flight across all webview tabs in all your windows. A Claude Code or Codex tab can stay blank while it waits for a free request slot. Agent Tower can raise the limit to 1000000.
+VS Code shares a limit of 32 requests in flight across all webview tabs in all your windows. Any webview tab can stay blank while it waits for a free request slot, including Agent Tower's Claude Code, Codex and OpenCode chat tabs. Agent Tower can raise the limit to 1000000.
 
 ## When Agent Tower asks
 
@@ -24,7 +24,7 @@ The file is `out/vs/workbench/contrib/webview/browser/pre/service-worker.js` und
 
 After the edit, you see: `VS Code's request limit is now 1000000. Quit and reopen VS Code for this to apply.` Reloading the window is not enough.
 
-A VS Code update replaces the file and restores the limit of 32. With `agentTower.webviewRequestLimit` set to `raise`, Agent Tower raises the limit again the next time you start VS Code, except on Linux, where it asks first.
+A VS Code update replaces the file and restores the limit of 32. With `agentTower.webviewRequestLimit` set to `raise`, Agent Tower raises the limit again the next time you start VS Code, except on Linux, where it asks first. Changing the setting to `raise` raises the limit immediately, or on Linux asks right away.
 
 Only one window on your computer can change the limit at a time. A window that tries while another is changing it shows `Another window is changing VS Code's request limit. Try again in a minute.`
 
@@ -44,13 +44,13 @@ Run **Agent Tower: Put Back VS Code's Request Limit** to return the limit to 32 
 
 In Restricted Mode, the command only shows `In Restricted Mode VS Code's files are left alone. Trust the workspace first.`
 
-The command stays in the **Command Palette** after you uninstall the extensions that use Agent Tower. Uninstalling Agent Tower itself does not restore the limit, so run the command [before you uninstall](uninstall.md#before-you-uninstall).
+Uninstalling Agent Tower does not restore the limit, so run the command [before you uninstall](uninstall.md#before-you-uninstall).
 
 ## Remote windows
 
 The limit belongs to the copy of VS Code on your computer. A remote window can change it only if that copy is installed in one of the standard folders listed below. In a local window, Agent Tower changes the copy you are running, wherever you install it.
 
-From a Remote-SSH window, Agent Tower reaches files on your computer through VS Code. It looks for a copy of the same build as your window in these locations:
+From a remote window, such as Remote-SSH, WSL or a dev container, Agent Tower reaches files on your computer through VS Code. It looks for a copy of the same build as your window in these locations:
 
 - macOS: `/Applications` and each user's `~/Applications`, for both VS Code and VS Code Insiders
 - Linux: `/usr/share/code`, `/usr/share/code-insiders`, `/opt/visual-studio-code`, and the snap installation (`/snap/code/current`)
