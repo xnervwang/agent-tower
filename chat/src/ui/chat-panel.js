@@ -129,8 +129,8 @@
  * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Tower
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
  *
- * compose({ refs, draft }) puts @ references or a draft into the message box, after any text already there, and
- * focuses it; before the page has loaded, it waits. prefill(text, ms) does the same when Agent Tower asks, and
+ * compose({ refs, draft, keepLines }) puts @ references or a draft into the message box, after any text already there,
+ * and focuses it; before the page has loaded, it waits. prefill(text, ms) does the same when Agent Tower asks, and
  * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok, noBox? } back). draftMessage(text, ms)
  * puts a message from another conversation in an empty box without taking the focus.
  *
@@ -504,10 +504,14 @@ const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\
 
 /* The PDF and text files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from the
    page's: of the kinds the agent takes (`takes`, its attachments()), each a file's name without a folder and the
-   base64 of a file that is not empty, within the page's limits (media/composer.js documentFits), counted again here. */
+   base64 of a file that is not empty, within the page's limits (media/composer.js documentFits), counted again here.
+   A text an editor command attached (`context` 'editor': a notebook cell, the problems at a place, a failed test)
+   keeps that mark and its whole name, as its card shows it: a slash there is part of a problem's message, not a
+   folder. */
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const base64Bytes = (b64) => Math.floor(b64.length * 3 / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
 const documentName = (name) => String(name || '').split(/[\\/]/).pop().slice(0, 200) || 'Document';
+const editorTextName = (name) => String(name || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200) || 'Document';
 function documentsOf(list, takes) {
   const out = [];
   const sizes = [];
@@ -517,7 +521,9 @@ function documentsOf(list, takes) {
     const size = base64Bytes(d.data);
     if (!size || pageLogic.documentFits(size, sizes)) continue;
     sizes.push(size);
-    out.push({ kind: d.kind, name: documentName(d.name), mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data });
+    const editor = d.kind === 'text' && d.context === 'editor';
+    out.push({ kind: d.kind, name: editor ? editorTextName(d.name) : documentName(d.name), mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data,
+      ...(editor ? { context: 'editor' } : {}) });
   }
   return out;
 }
@@ -1797,15 +1803,16 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'attachPicked', images, ...(documents.length ? { documents } : {}), ...(refused.empty.length || refused.unsupported.length ? { refused } : {}) });
   }
 
-  /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string }. */
+  /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string, keepLines?: boolean }. */
   /* In a Claude Code conversation a reference whose path Claude Code would read as another mention is left out, and the
      page says which (mentionRules.misreadByClaude), as Claude Code's panel does. */
   compose(payload) {
     if (this.disposed || !payload) return;
     /* Lines of a file are @<path>#<from>-<to> on a Claude Code or OpenCode page, as the Claude Code panel writes them; a
-       Codex page keeps the #L form src/host/mentions.js gives, as Codex reads it. */
-    const codex = !!this.conversation && this.conversation.engine === 'codex';
-    const formOf = (token) => (codex ? token : token.replace(/#L(\d+)(-\d+)?$/, '#$1$2'));
+       Codex page keeps the #L form src/host/mentions.js gives, as Codex reads it, and so does any page for `keepLines`:
+       the place of a problem or a failed test, which the panel's Fix with Claude Code writes as @<path>#L<line>. */
+    const keep = payload.keepLines === true || (!!this.conversation && this.conversation.engine === 'codex');
+    const formOf = (token) => (keep ? token : token.replace(/#L(\d+)(-\d+)?$/, '#$1$2'));
     let draft = typeof payload.draft === 'string' ? payload.draft : '';
     let refs = (Array.isArray(payload.refs) ? payload.refs : []).filter((r) => r && typeof r.token === 'string' && typeof r.path === 'string' && path.isAbsolute(r.path))
       .slice(0, MAX_FILES).map((r) => {
@@ -2585,6 +2592,11 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part === 'input' ? 'IN' : 'OUT'}`, text, command: part === 'input' && /^\s*\{\s*"command"/.test(text) }).catch((err) => this.showError(err));
         break;
       }
+      /* A text an editor command attached, clicked on its card above the message box: the text in an editor of its own,
+         titled Attachment, as Claude Code's panel opens it (src/host/open-content.js). */
+      case 'openAttachment':
+        if (typeof msg.text === 'string' && msg.text) openContent(this.vscode, { title: 'Attachment', text: msg.text }).catch((err) => this.showError(err));
+        break;
       /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, in an editor of its own. */
       case 'openFetched': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool' && it.fetched === true);

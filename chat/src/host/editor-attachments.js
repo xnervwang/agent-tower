@@ -160,11 +160,12 @@ const READY_MS = 30000;
  * Puts what an editor command adds into chat page `chat` (a ChatPanel). Where its conversation takes text files
  * (attachments().text), `build(token)` gives { words, attachment } for the @ reference `ref`'s token ('' for none):
  * the words go into the message box, at the caret when they are the reference alone and else after what the box
- * holds, `ref` kept to go with the message as compose() keeps it, and the attachment ({ name, text }) becomes a card
- * above the box once the page has loaded ('attachText'). A Claude Code conversation's words leave out a reference
- * Claude Code would read as another mention (mentions.js misreadByClaude), as its panel does. Where the conversation
- * takes no text files, `ref` and the draft `fallback` go in as before, the attachment's text in it. Resolves to
- * whether the card was sent to the page.
+ * holds, `ref` kept to go with the message as compose() keeps it, its lines written @<path>#L<line> as the panel
+ * writes the place of a problem or a failed test (compose's keepLines); and the attachment ({ name, text }) becomes
+ * a card above the box once the page has loaded ('attachText'). A Claude Code conversation's words leave out a
+ * reference Claude Code would read as another mention (mentions.js misreadByClaude), as its panel does. Where the
+ * conversation takes no text files, `ref` and the draft `fallback` go in as before, the attachment's text in it.
+ * Resolves to whether the card was sent to the page.
  */
 function attachInto(chat, { ref = null, build, fallback = '' } = {}) {
   const conv = chat && chat.conversation;
@@ -177,7 +178,7 @@ function attachInto(chat, { ref = null, build, fallback = '' } = {}) {
   const kept = ref && !(conv.engine === 'claude' && misreadByClaude(ref.rel)) ? ref : null;
   const { words, attachment } = build(kept ? kept.token : '');
   const refs = kept ? [kept] : [];
-  chat.compose(kept && words === kept.token ? { refs } : { refs, draft: words || '' });
+  chat.compose(kept && words === kept.token ? { refs, keepLines: true } : { refs, draft: words || '', keepLines: true });
   if (!attachment) return Promise.resolve(false);
   return Promise.resolve(chat.whenReady(READY_MS)).then((ok) => {
     if (ok) chat.post({ type: 'attachText', attachments: [attachment] });

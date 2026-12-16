@@ -19,10 +19,16 @@ const EA = require('../../src/host/editor-attachments');
 const C = require('../../media/composer.js');
 const fixes = require('../../src/host/fix-actions');
 const { documentBlockOf, EDITOR_CONTEXT } = require('../../../src/engines/claude/attachments');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { SCHEME } = require('../../src/host/open-content');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const HOST = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+const CONTRACT = fs.readFileSync(path.join(ROOT, '..', 'src', 'engines', 'contract.js'), 'utf8');
+const ENTRIES = fs.readFileSync(path.join(ROOT, 'src', 'host', 'editor-entries.js'), 'utf8');
+const FEATURES = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'test', 'vscode', 'chat', 'ui-features.json'), 'utf8'));
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 
 const bytes = (s) => new TextEncoder().encode(s);
@@ -113,14 +119,14 @@ test('where the conversation takes text files the words go in the box and the ca
   const cell = { index: 0, id: 'c1', file: '/w/scratch-nb.ipynb', base: 'scratch-nb.ipynb', source: 'x = 1', outputs: [] };
   const chat = fakeChat();
   assert.equal(await EA.attachInto(chat, { ref, build: (t) => EA.cellAttachment(cell, t), fallback: 'old draft' }), true);
-  assert.deepEqual(chat.seen.composed, [{ refs: [ref] }], 'the reference alone goes in at the caret, as the box\'s other references');
+  assert.deepEqual(chat.seen.composed, [{ refs: [ref], keepLines: true }], 'the reference alone goes in at the caret, as the box\'s other references');
   assert.deepEqual(chat.seen.waited, [EA.READY_MS]);
   assert.deepEqual(chat.seen.posted, [{ type: 'attachText', attachments: [{ name: 'Cell 1 of scratch-nb.ipynb', text: 'Cell 1 of /w/scratch-nb.ipynb (cell id c1):\nx = 1' }] }]);
 
   const fix = fakeChat({ engine: 'opencode' });
   const at = { ...ref, token: '@broken.json#L3', rel: 'broken.json' };
   await EA.attachInto(fix, { ref: at, build: (t) => EA.problemAttachment([{ severity: 0, message: 'Value expected', file: '/w/broken.json', line: 3, col: 1 }], t) });
-  assert.deepEqual(fix.seen.composed, [{ refs: [at], draft: 'Fix this problem in @broken.json#L3' }], 'words and the reference go after what the box holds');
+  assert.deepEqual(fix.seen.composed, [{ refs: [at], draft: 'Fix this problem in @broken.json#L3', keepLines: true }], 'words and the reference go after what the box holds, its lines as #L');
   assert.equal(fix.seen.posted[0].attachments[0].name, 'Problem: Value expected');
 
   const late = fakeChat({ ready: false });
@@ -134,10 +140,10 @@ test('a Claude Code conversation leaves out a reference Claude Code would misrea
   const cell = { index: 0, id: 'c1', file: '/w/a#b/nb.ipynb', base: 'nb.ipynb', source: 'boom()', outputs: [out(['application/vnd.code.notebook.error', err])] };
   const claude = fakeChat({ engine: 'claude' });
   await EA.attachInto(claude, { ref: odd, build: (t) => EA.cellAttachment(cell, t) });
-  assert.deepEqual(claude.seen.composed, [{ refs: [], draft: 'Fix the error in cell 1' }]);
+  assert.deepEqual(claude.seen.composed, [{ refs: [], draft: 'Fix the error in cell 1', keepLines: true }]);
   const codex = fakeChat({ engine: 'codex' });
   await EA.attachInto(codex, { ref: odd, build: (t) => EA.cellAttachment(cell, t) });
-  assert.deepEqual(codex.seen.composed, [{ refs: [odd], draft: 'Fix the error in cell 1 of @a#b/nb.ipynb' }], 'only Claude Code reads it as another mention');
+  assert.deepEqual(codex.seen.composed, [{ refs: [odd], draft: 'Fix the error in cell 1 of @a#b/nb.ipynb', keepLines: true }], 'only Claude Code reads it as another mention');
 
   const plain = fakeChat({ engine: 'opencode', text: false });
   assert.equal(await EA.attachInto(plain, { ref: odd, build: (t) => EA.cellAttachment(cell, t), fallback: 'Cell 1 of @a#b/nb.ipynb:\n```\nboom()\n```' }), false);
@@ -201,4 +207,82 @@ test('package.json names the cell\'s command as Claude Code\'s Add Cell to Chat,
   assert.deepEqual(c.menus['notebook/cell/title'].filter((m) => m.command === cmd.command), [{ command: cmd.command, when: 'isWorkspaceTrusted', group: '0_chat@1' }]);
   assert.equal(c.menus.commandPalette.find((m) => m.command === cmd.command).when, "activeEditor == 'workbench.editor.notebook' && isWorkspaceTrusted");
   for (const id of ['agentTower.chat.fixWithOpenCode', 'agentTower.chat.fixTestFailure']) assert.equal(c.commands.find((x) => x.command === id).title, 'Fix with Agent Tower');
+});
+
+/* A chat panel of a conversation of `engine` that takes PDF and text files, its page loaded; `vscode` as given. */
+function panelOf(engine, vscode = createFakeVscode()) {
+  const panel = createFakePanel();
+  const conversation = { engine, on: () => () => {}, send() {}, abort() {}, setModel: async () => {}, dispose() {},
+    attachments: () => ({ images: true, files: true, selection: true, pdf: engine !== 'codex', text: true }) };
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {} });
+  panel.fromPage({ type: 'ready' });
+  return { chat, panel, vscode };
+}
+
+test('compose() keeps a reference\'s #L lines on any page when asked, as the panel writes the place of a problem', () => {
+  const ref = { token: '@broken.json#L3', path: '/w/broken.json', name: 'broken.json', rel: 'broken.json', startLine: 3, endLine: 3 };
+  const composed = (engine, payload) => {
+    const { chat, panel } = panelOf(engine);
+    try {
+      chat.compose(payload);
+      return panel.posted.filter((m) => m.type === 'compose').map((m) => [m.refs.map((r) => r.token), m.draft]);
+    } finally { chat.dispose(); }
+  };
+  const fix = { refs: [ref], draft: 'Fix this problem in @broken.json#L3' };
+  assert.deepEqual(composed('claude', { ...fix, keepLines: true }), [[['@broken.json#L3'], 'Fix this problem in @broken.json#L3']]);
+  assert.deepEqual(composed('opencode', { ...fix, keepLines: true }), [[['@broken.json#L3'], 'Fix this problem in @broken.json#L3']]);
+  assert.deepEqual(composed('claude', fix), [[['@broken.json#3'], 'Fix this problem in @broken.json#3']], 'otherwise as the panel writes a selection\'s lines');
+  assert.deepEqual(composed('opencode', { ...fix, keepLines: 'yes' }), [[['@broken.json#3'], 'Fix this problem in @broken.json#3']], 'only true asks');
+  assert.deepEqual(composed('codex', fix), [[['@broken.json#L3'], 'Fix this problem in @broken.json#L3']], 'a Codex page keeps them anyway');
+});
+
+test('a sent message keeps an editor text\'s mark and whole name, which a Claude Code message sends with the panel\'s context', () => {
+  const b64 = (t) => Buffer.from(t).toString('base64');
+  const { chat } = panelOf('claude');
+  try {
+    const docs = chat.extraOf({ documents: [
+      { kind: 'text', name: "Problem: Expected ';' or '/'", mediaType: 'text/plain', data: b64('Error at /w/a.css:1:2\nExpected'), context: 'editor' },
+      { kind: 'text', name: 'Failed test: a\tb\u0007c', mediaType: 'text/plain', data: b64('boom'), context: 'editor' },
+      { kind: 'text', name: 'docs/notes.txt', mediaType: 'text/plain', data: b64('notes'), context: 'other' },
+      { kind: 'pdf', name: 'a/report.pdf', mediaType: 'application/pdf', data: b64('%PDF'), context: 'editor' },
+    ] }).documents;
+    assert.deepEqual(docs.map((d) => [d.kind, d.name, d.context]), [
+      ['text', "Problem: Expected ';' or '/'", 'editor'], ['text', 'Failed test: a b c', 'editor'], ['text', 'notes.txt', undefined], ['pdf', 'report.pdf', undefined]],
+    'a file is named without its folder and carries no mark; an editor text keeps its slash, its control characters made spaces');
+    assert.equal('context' in docs[2], false);
+    assert.deepEqual(documentBlockOf(docs[0]), { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'Error at /w/a.css:1:2\nExpected' },
+      title: "Problem: Expected ';' or '/'", context: EDITOR_CONTEXT });
+    assert.equal('context' in documentBlockOf(docs[2]), false);
+  } finally { chat.dispose(); }
+});
+
+test('a click on an editor text\'s card opens its text in an editor titled Attachment, as the panel opens it', async () => {
+  const vscode = createFakeVscode();
+  const asked = [];
+  let shown;
+  const opened = new Promise((resolve) => { shown = resolve; });
+  vscode.workspace.openTextDocument = async (uri) => { asked.push(uri); return { uri }; };
+  vscode.window.showTextDocument = async (doc, options) => { shown({ doc, options }); };
+  const { chat, panel } = panelOf('claude', vscode);
+  try {
+    panel.fromPage({ type: 'openAttachment', text: '' });
+    panel.fromPage({ type: 'openAttachment', text: 42 });
+    assert.equal(asked.length, 0, 'nothing to open');
+    panel.fromPage({ type: 'openAttachment', text: 'Cell 1 of /w/nb.ipynb (cell id c1):\nx = 1' });
+    const { doc, options } = await opened;
+    assert.equal(doc.uri.scheme, SCHEME);
+    assert.match(doc.uri.path, /^\/Attachment \([a-z0-9]+\)$/);
+    assert.deepEqual(options, { preview: true });
+    assert.equal(vscode.rec.providers.get(SCHEME).provideTextDocumentContent(doc.uri), 'Cell 1 of /w/nb.ipynb (cell id c1):\nx = 1');
+  } finally { chat.dispose(); }
+});
+
+test('the contract, the draft helpers and the window features say what the commands do now', () => {
+  assert.match(CONTRACT, /@typedef \{\{ kind: 'pdf' \| 'text', name: string, mediaType: string, data: string, context\?: 'editor' \}\} DocumentAttachment/);
+  assert.match(CONTRACT, /`context` 'editor' marks a text an editor command attached/);
+  assert.ok(!ENTRIES.includes('Add Cell to Conversation') && ENTRIES.includes('cellDraft(cell)            Add Cell to Chat on a page that takes no text files'));
+  const what = (id) => FEATURES.find((f) => f.id === id).what;
+  assert.match(what('editor-menus-more'), /^Claude Code's other ways in from the editor: Add Cell to Chat in a notebook cell's title bar and Fix with Agent Tower on a failed test, each putting a reference in the message box and the cell or the failure in a card above it/);
+  assert.match(what('fix-with'), /puts "Fix this problem in" the place after what the message box holds, and the problem in a card above the box/);
+  assert.ok(!JSON.stringify(FEATURES).includes('Add Cell to Conversation'));
 });
