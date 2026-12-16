@@ -72,6 +72,13 @@ async function run(t) {
   } else {
     console.log("  note  Claude Code did not ask whether it trusts the folder here");
   }
+  /* No program is signed in here, so the page is Claude Code's sign-in page over the conversation, as its panel's is:
+     its Cancel shows the conversation. */
+  const signInCancel = chat.locator('#clSignIn:not([hidden]) .signin-button', { hasText: 'Cancel' });
+  if (await until(async () => ((await signInCancel.count()) > 0) || null, 20000)) {
+    await signInCancel.first().click();
+    check(!!await until(() => chat.evaluate(() => { const b = document.getElementById('clSignIn'); return !b || b.hidden; }), 5000), "Cancel puts Claude Code's sign-in page away");
+  }
   await chat.evaluate((v) => window.postMessage({ type: 'reset', items: v.items, head: v.head, now: Date.now() }, '*'), viewOf(Date.now()));
   const drawn = await until(() => chat.evaluate((w) => { const n = (document.getElementById('log').textContent.match(new RegExp(w, 'g')) || []).length; return n >= 3 ? n : null; }, WORD), 10000);
   if (!check(!!drawn, `the page draws the turn, "${WORD}" in its message and reply`, drawn)) return;
@@ -119,7 +126,7 @@ async function run(t) {
   const counted = await findOnce("with the keyboard on the tab's title", () => viaUi('agentTower.chat.findInConversation', () => page.keyboard.press(FIND_KEY)), OTHER);
   if (counted) {
     await shot('claude-find-01-bar', { features: ['claude find'], part: EDITOR,
-      expect: `A Claude Code conversation in a tab: the message "Where did I leave the ${WORD}?" and its reply. Under the tab's title, above the conversation and at its right, a row with round corners: a magnifier, the field holding "${OTHER}", the count "1 of 1", up and down arrows and a close button. The word "${OTHER}" in the reply is lit in the button colour as the current match. No VS Code find box over the page. Under the reply a yellow line says the folder is not trusted, the step having answered Claude Code\'s question with Cancel, and above the message box a "Sign in to Claude Code" card, as no program is signed in here.` });
+      expect: `A Claude Code conversation in a tab: the message "Where did I leave the ${WORD}?" and its reply. Under the tab's title, above the conversation and at its right, a row with round corners: a magnifier, the field holding "${OTHER}", the count "1 of 1", up and down arrows and a close button. The word "${OTHER}" in the reply is lit in the button colour as the current match. No VS Code find box over the page. Under the reply a yellow line says the folder is not trusted, the step having answered Claude Code\'s question with Cancel. No sign-in page over the conversation and no sign-in card above the message box: the step put the sign-in page away with its Cancel.` });
     await closeIt("with the keyboard on the tab's title");
   }
   await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});

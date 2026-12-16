@@ -69,6 +69,10 @@
  * ring until the command ends (lib/t7-bg-ring.js); the Agent map lists that command and a claude --bg session, with the
  * command's details and Output (lib/t7-bg-map.js); and Focus view's folded row says Thinking…, Started a command and why
  * Run in background did not move a call (lib/t7-bg-focus.js).
+ * and Agent calls (lib/claude-bash.js). On a channel that signs in nowhere a Claude Code conversation is the sign-in page
+ * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
+ * turn brings back; with an API key the command menu's Switch account shows that page, the info box names the folder of
+ * the transcripts from ~, and Export session copies the session or opens it to be saved (lib/t5-signin.js).
  * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
@@ -3654,6 +3658,10 @@ async function main() {
     if (!real && step('t3-replies-paste')) await require('./lib/t3-replies-paste').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t3-replies-subagent')) await require('./lib/t3-replies-subagent').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('t3-replies-reload')) await require('./lib/t3-replies-reload').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, home: p.home, folder: p.folder, root });
+    if (!real && step('claude-signin')) await require('./lib/t5-signin').signIn({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-switch-account')) await require('./lib/t5-signin').switchAccount({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-transcripts')) await require('./lib/t5-signin').transcripts({ page, call, check, shot, until, sleep, folder: p.folder, root, home: p.home });
+    if (!real && step('claude-export')) await require('./lib/t5-signin').exportSession({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
