@@ -4064,6 +4064,10 @@ async function main() {
        the Claude Code panel draws it, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-powershell-prompt.js). */
     if (!real && step('claude-powershell-prompt')) await require('./lib/claude-powershell-prompt').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The model menu, the / and @ lists, the mode menu and a message's Fork or rewind menu under the pointer as Claude
+       Code's panel draws them, in two high contrast themes and Dark Modern, on the stand-in claude program
+       (lib/claude-menu-hover.js). */
+    if (!real && step('claude-menu-hover')) await require('./lib/claude-menu-hover').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
