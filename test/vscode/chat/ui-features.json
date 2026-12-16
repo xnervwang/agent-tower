@@ -508,5 +508,7 @@
 { "id": "thinking-row-spacing", "what": "A thinking row's room as in the Claude Code panel's new look after a reply's words and after an open call, and before the call and the reply's words under it",
   "steps": ["timeline-rows"], "looks": ["tt03-thinking-rows"], "settings": [], "commands": [], "views": [] },
 { "id": "subagent-transcript-unread", "what": "A subagent that ended with none of its steps in the log says This agent’s transcript isn’t available in its agent map details, as the Claude Code panel's details do",
-  "steps": ["timeline-rows"], "looks": ["tt05-transcript-unavailable"], "settings": [], "commands": [], "views": [] }
+  "steps": ["timeline-rows"], "looks": ["tt05-transcript-unavailable"], "settings": [], "commands": [], "views": [] },
+{ "id": "step-line-gaps", "what": "The line joining a reply's steps stops 7px short of each dot's middle, above it and below it, as the Claude Code panel's new look draws its rail, so nothing of it shows inside a hollow ring; and the rows on it never overlap, so no stretch of it is drawn twice",
+  "steps": ["timeline-rows"], "looks": ["tt01-background-ends", "tt03-thinking-rows"], "settings": [], "commands": [], "views": [] }
 ]
