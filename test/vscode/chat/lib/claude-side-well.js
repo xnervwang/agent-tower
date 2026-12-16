@@ -304,9 +304,9 @@ async function run(t) {
     }
 
     // SW4. The side bar's page with both backgrounds on the other side of the theme's kind.
-    const BOTH = [['Light 2026', { 'editor.background': '#1e1e1e', 'sideBar.background': '#252526' }, 'dark', 'claude-side-well-05-light-both-dark'],
-      ['Dark 2026', { 'editor.background': '#f5f5f5', 'sideBar.background': '#ffffff' }, 'light', 'claude-side-well-06-dark-both-light']];
-    for (const [id, colors, drawn, look] of BOTH) {
+    const BOTH = [['Light 2026', { 'editor.background': '#1e1e1e', 'sideBar.background': '#252526' }, 'dark'],
+      ['Dark 2026', { 'editor.background': '#f5f5f5', 'sideBar.background': '#ffffff' }, 'light']];
+    for (const [id, colors, drawn] of BOTH) {
       await custom(colors);
       await theme(id);
       await page.mouse.move(5, 5);
@@ -322,10 +322,13 @@ async function run(t) {
       check(!!r.rail && r.rail.fill === r.want.raised && r.rail.mark === r.want.accent && r.rail.fill !== r.want.widget,
         `${at} the rail's buttons are on the page's raised surface, their marks in its accent, not on the theme's widget colour`, { rail: r.rail, want: r.want });
       console.log(`  note  claude side well: ${at} ${JSON.stringify({ page: r.page, write: r.write, bash: r.bash, code: r.code, ink: r.ink, rail: r.rail })}`);
-      await shot(look, { features: ['claude-side-well'], part: SIDE,
-        expect: drawn === 'dark'
-          ? 'The secondary side bar in Light 2026 with dark editor and side bar backgrounds: the Claude Code page is dark. The Write row\'s lines, the Bash box and the code block "const LIMIT = 10;" are each a little darker than the page, with light grey text that is easy to read. Not: a near white code block with pale text. Any buttons in a strip at the right edge are dark grey with light blue marks, not white with blue marks.'
-          : 'The secondary side bar in Dark 2026 with light editor and side bar backgrounds: the Claude Code page is white. The Write row\'s lines, the Bash box and the code block are each a very faint grey, just darker than the page, with dark grey text. Any buttons in a strip at the right edge are white or a very light grey with blue marks, not dark.' });
+      if (drawn === 'dark') {
+        await shot('claude-side-well-05-light-both-dark', { features: ['claude-side-well'], part: SIDE,
+          expect: 'The secondary side bar in Light 2026 with dark editor and side bar backgrounds: the Claude Code page is dark. The Write row\'s lines, the Bash box and the code block "const LIMIT = 10;" are each a little darker than the page, with light grey text that is easy to read. Not: a near white code block with pale text. Any buttons in a strip at the right edge are dark grey with light blue marks, not white with blue marks.' });
+      } else {
+        await shot('claude-side-well-06-dark-both-light', { features: ['claude-side-well'], part: SIDE,
+          expect: 'The secondary side bar in Dark 2026 with light editor and side bar backgrounds: the Claude Code page is white. The Write row\'s lines, the Bash box and the code block are each a very faint grey, just darker than the page, with dark grey text. Any buttons in a strip at the right edge are white or a very light grey with blue marks, not dark.' });
+      }
     }
   } finally {
     await page.keyboard.press('Escape').catch(() => {});
