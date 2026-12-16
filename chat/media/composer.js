@@ -196,10 +196,11 @@
     }
     for (const c of theirs) entries.push({ c, page: false, a: null });
     const sectionOf = (x) => (x.a ? x.a.section : CODEX_SECTION);
+    /* Each row `litEnter`: Enter takes the row lit, as Codex's composer takes it (slashEnter). */
     const item = (x) => {
-      if (!x.a) return { ...x.c, page: x.page, section: CODEX_SECTION };
+      if (!x.a) return { ...x.c, page: x.page, section: CODEX_SECTION, litEnter: true };
       const note = Object.prototype.hasOwnProperty.call(agentWords, x.c.name) ? agentWords[x.c.name].note : x.a.note;
-      return { ...x.c, page: true, section: x.a.section, panel: true, action: x.a.id, label: x.a.label, ...(note ? { note } : {}) };
+      return { ...x.c, page: true, section: x.a.section, panel: true, action: x.a.id, label: x.a.label, ...(note ? { note } : {}), litEnter: true };
     };
     if (!words) {
       return sections.flatMap((s) => {
@@ -258,10 +259,11 @@
   /* What Enter does with the slash menu open, as in Claude Code's panel: `{ pick }`, the item to take, when the user
      moved the highlight to it (`moved`) or typed the whole name of one of the page's own commands (`page`), which run
      here; else `{ send: true }`, the text goes as typed, an agent's command named in full included. So a name the menu
-     only matches by part, or by its description, does not run another command. */
+     only matches by part, or by its description, does not run another command. A Codex conversation's menu, whose
+     rows are `litEnter` (codexPanel), is Codex's composer's: Enter takes the row lit, words typed in part included. */
   function slashEnter({ items, index, query, moved }) {
     const list = Array.isArray(items) ? items : [];
-    if (moved && list[index]) return { pick: index };
+    if (list[index] && (moved || list[index].litEnter === true)) return { pick: index };
     const q = String(query || '').toLowerCase();
     const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && c.name.toLowerCase() === q) : -1;
     return exact >= 0 ? { pick: exact } : { send: true };
