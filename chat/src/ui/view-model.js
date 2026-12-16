@@ -61,8 +61,8 @@
  * it as on a permission request. An `autoModeBlock` event { toolId, reason } gives the call's row `autoBlock`, the reason
  * auto mode's classifier refused it.
  *
- * The reducer also takes a `context` event, the agent's own account of what fills the context, which the AgentEvent
- * types of src/engines/contract.js do not list:
+ * The reducer also takes a `context` event, the agent's own account of what fills the context, of which the AgentEvent
+ * types of src/engines/contract.js list only the one an engine sends (the Claude engine's after a switch of model):
  *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], parts?: [{ label, tokens, count?,
  *     since? }], memoryFiles?: [{ path, tokens }], agents?: [{ name, tokens }] }
  * `used` and `window` are the agent's count of the context in use and of the window, `autoCompactAt` the count at which

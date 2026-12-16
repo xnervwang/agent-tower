@@ -7,8 +7,9 @@
  * Find in session on a Claude Code page (media/claude-find.js), as the Claude Code panel has it: Ctrl+F (Cmd+F on a
  * Mac) opens the page's own bar in place of VS Code's find box, the count says "N of M" or "No results", Enter and
  * Shift+Enter go round the matches, Esc closes it; matches in what the page folds (Focus view's folded calls, a call's
- * box not open, the rest of a long output) are counted and opened when gone to. A Codex page still opens nothing, and an
- * OpenCode page keeps VS Code's find box. The page here is a small stand-in; the ids are made up.
+ * box not open, the rest of a long output, a plan card folded or cut short) are counted and opened when gone to, and what
+ * the page never shows is not. An OpenCode and a Codex page have the same bar. The page here is a small stand-in; the
+ * ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -411,6 +412,46 @@ test('Esc closes the bar and gives the keyboard back; Esc elsewhere closes it fi
   assert.equal(typed.defaultPrevented, false);
 });
 
+test('keys in the bar are its own before the page\'s other listeners hear them, even ones on the window added before the bar was made', () => {
+  /* The file loaded on the page's window, as the page loads it before chat.js. */
+  const p = page();
+  const FILE = require.resolve('../../media/claude-find.js');
+  const was = Object.getOwnPropertyDescriptor(global, 'window');
+  let G;
+  try {
+    global.window = p.win;
+    delete require.cache[FILE];
+    G = require(FILE);
+  } finally {
+    if (was) Object.defineProperty(global, 'window', was); else delete global.window;
+    delete require.cache[FILE];
+  }
+  /* A script of the page that takes Esc, Enter and the arrows wherever the keyboard is, as a question waiting for its
+     answer or a Codex request does, its listener added before the bar is made. */
+  const heard = [];
+  p.win.addEventListener('keydown', (e) => heard.push(e.key), true);
+  const c = conversation(p);
+  const bar = G.create({ log: c.log, item: (id) => c.items[id] || null, back: () => c.input.focus(), doc: p.doc, win: p.win });
+  const field = bar.bar.firstElementChild.children.find((e) => e.tagName === 'INPUT');
+  key(p, c.input, { key: 'f', code: 'KeyF', ctrlKey: true });
+  assert.equal(bar.isOpen, true);
+  typeIn(p, { field }, 'apple');
+  for (const k of ['ArrowDown', 'a', 'Enter']) key(p, field, { key: k });
+  assert.deepEqual(heard, [], 'the page hears neither Ctrl+F, nor what is typed in the field, nor Enter there');
+  key(p, field, { key: 'Escape' });
+  assert.deepEqual([heard, bar.isOpen], [[], false], 'Esc in the field closes the bar and goes no further');
+  key(p, c.input, { key: 'Escape' });
+  assert.deepEqual(heard, ['Escape'], 'a key outside the bar is the page\'s');
+});
+
+test('Esc closes an open bar before a question waiting on the page or a Codex request takes it', () => {
+  const PAGE_ASK = /\n {2}document\.addEventListener\('keydown', \(e\) => \{\n {4}if \(!pageAsk [^\n]*\n {4}\/\*[^\n]*\*\/\n {4}if \(e\.key === 'Escape' && findBarOpen\(\)\) return;\n/;
+  assert.match(PAGE, PAGE_ASK, "the page's question");
+  assert.match(PAGE, /\n {2}function findBarOpen\(\) \{\n {4}const bar = document\.getElementById\('claudeFind'\);\n {4}return !!bar && !bar\.hidden;\n {2}\}\n/);
+  const TL = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(TL, /if \(e\.key !== 'Escape' && e\.key !== 'Enter'\) return;\n[^\n]*\n[^\n]*\n {8}const bar = e\.key === 'Escape' && typeof document !== 'undefined' \? document\.getElementById\('claudeFind'\) : null;\n {8}if \(bar && !bar\.hidden\) return;\n/, "a Codex page's request");
+});
+
 test('the host\'s Find in Conversation opens the bar; keys while composing and a chord after Ctrl+K are left alone', () => {
   const p = page();
   const heard = [];
@@ -456,6 +497,54 @@ test('with nothing found, the bar says older messages not read yet are not searc
   assert.equal(find.count.textContent, '1 of 5');
 });
 
+test('what the page never shows is not looked in; a plan card folded to its title or cut short is, and opens when gone to', () => {
+  const { p, c, find } = mount();
+  const { el } = p;
+  const add = (e) => { e.top = 400 + c.log.children.length * 30; c.log.append(e); return e; };
+  /* A call whose box opens: the arrow on its head shows. */
+  c.head.append(el('span', 'chev'));
+  c.items.i7 = { ...c.items.i7, result: 'kiwi pie' };
+  /* A call drawn as a line with nothing to open, its arrow out of sight, as a command in Codex's everyday detail mode. */
+  const line = add(el('div', 'tool tl cx-noopen'));
+  line.dataset.id = 'i8';
+  const shut = el('span', 'chev');
+  shut.hidden = true;
+  line.append(el('div', 'tool-head', el('span', 'tool-name', 'Shell')), el('div', 'tool-body'));
+  line.firstElementChild.append(shut);
+  c.items.i8 = { kind: 'tool', name: 'exec_command', input: 'echo kiwi', result: 'kiwi' };
+  /* A closed box that is out of sight itself, as Codex's page keeps a row's raw output. */
+  const raw = add(el('div', 'tool other'));
+  const kept = el('details', 'other-raw', el('summary', '', 'Raw'), el('pre', '', 'kiwi raw'));
+  kept.hidden = true;
+  raw.append(el('div', 'tool-head', el('span', 'tool-name', 'Warning')), kept);
+  raw.classList.add('open');
+  /* A plan card folded to its title, cut short at its height once it opens. */
+  const card = add(el('div', 'plan-card tl plan-folded'));
+  const fold = el('button', 'plan-act plan-fold');
+  const md = el('div', 'md plan-md', el('p', '', 'Step one: buy a kiwi'), el('p', '', 'Step two: eat the kiwi'));
+  md.hidden = true;
+  md.getBoundingClientRect = () => ({ top: card.top, bottom: card.top + 5, left: 20, right: 600, width: 580, height: 5 });
+  const more = el('button', 'plan-more', 'Expand plan');
+  fold.addEventListener('click', () => { card.classList.remove('plan-folded'); md.hidden = false; });
+  more.addEventListener('click', () => card.classList.add('plan-whole'));
+  card.append(el('div', 'plan-box', el('div', 'plan-head', el('span', 'plan-title', 'Plan'), fold), md, more));
+
+  key(p, c.input, { key: 'f', code: 'KeyF', ctrlKey: true });
+  typeIn(p, find, 'kiwi');
+  assert.equal(find.count.textContent, '1 of 3', "the closed call that opens and the plan's two lines: not the line with nothing to open, nor the box out of sight");
+  assert.equal(c.tool.classList.contains('open'), true, 'the call is opened');
+  assert.equal(line.firstElementChild.clicks, 0, 'the line with nothing to open is not clicked');
+  key(p, find.field, { key: 'Enter' });
+  assert.equal(find.count.textContent, '2 of 3');
+  assert.deepEqual([fold.clicks, card.classList.contains('plan-folded'), more.clicks, card.classList.contains('plan-whole')], [1, false, 1, true],
+    'the plan opens from its title, and shows whole as the match is past its cut');
+  assert.equal(p.lights.get('claude-found-now').ranges[0].startContainer.data, 'Step one: buy a kiwi');
+  key(p, find.field, { key: 'Enter' });
+  assert.equal(find.count.textContent, '3 of 3');
+  assert.equal(more.clicks, 1, 'a plan shown whole is not cut again');
+  assert.equal(p.lights.get('claude-found-now').ranges[0].startContainer.data, 'Step two: eat the kiwi');
+});
+
 test('a page that cannot light words keeps VS Code\'s find box: no bar and the key left alone', () => {
   const p = page();
   const c = conversation(p);
@@ -466,8 +555,22 @@ test('a page that cannot light words keeps VS Code\'s find box: no bar and the k
 
 /* ---------- the wiring ---------- */
 
-test('only a Claude Code page turns the bar on; the page loads it before chat.js, with its style', () => {
-  assert.match(PAGE, /if \(AGENT === 'Claude Code' && window\.ClaudeFind\) window\.ClaudeFind\.create\(\{ log, item: \(id\) => \(nodes\.get\(id\) \|\| \{\}\)\.item \|\| null, back: \(\) => input\.focus\(\) \}\);/);
+/* Whether the page's line that turns the bar on does so on `agent`'s page, and what it gives the bar. */
+function turnsOn(agent) {
+  const m = /\n {2}if \([^\n]*window\.ClaudeFind\) window\.ClaudeFind\.create\([^\n]*\);\n/.exec(PAGE);
+  assert.ok(m, 'the line in chat.js');
+  const made = [];
+  const win = { ClaudeFind: { create: (o) => { made.push(o); return null; } } };
+  new Function('AGENT', 'window', 'log', 'nodes', 'input', m[0])(agent, win, { id: 'log' }, new Map([['r-1', { item: { id: 'r-1', kind: 'tool' } }]]), { focus() {} });
+  return made;
+}
+
+test('every agent\'s page turns the bar on; the page loads it before chat.js, with its style', () => {
+  for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
+    const made = turnsOn(agent);
+    assert.equal(made.length, 1, `${agent}: the bar is made`);
+    assert.deepEqual([made[0].log, made[0].item('r-1'), made[0].item('gone')], [{ id: 'log' }, { id: 'r-1', kind: 'tool' }, null], `${agent}: over the log, with the items of its rows`);
+  }
   assert.equal((PAGE.match(/ClaudeFind\.create\(/g) || []).length, 1);
   const at = (f) => PANEL.indexOf(`media('${f}')`);
   assert.ok(at('claude-find.js') > 0 && at('claude-find.js') < at('chat.js'));
@@ -477,13 +580,21 @@ test('only a Claude Code page turns the bar on; the page loads it before chat.js
   assert.match(CSS, /::highlight\(claude-found-now\) \{\n  background-color: var\(--vscode-button-background\);\n  color: var\(--vscode-button-foreground\);/);
 });
 
-test('a Codex page still opens nothing for Ctrl+F, and an OpenCode page keeps VS Code\'s find box', () => {
-  /* Codex: the page says it has no find of its own, so Ctrl+F stays VS Code's there. */
-  assert.doesNotMatch(CODEX, /type: 'ownFind'/);
+test('an OpenCode and a Codex page open Find in session for Ctrl+F, also from the tab\'s title, as a Claude Code page does', () => {
+  /* Each page turns the bar on, and its tab is one whose Find in Conversation key passes Ctrl+F to the page. */
+  const { findBarTab } = require('../../src/host/find-bar-tab.js');
+  const tabs = [{ panel: {}, conversation: { id: 'cc_1', engine: 'claude' } }, { panel: {}, conversation: { id: 'ses_o1', engine: 'opencode' } }, { panel: {}, conversation: { id: 'th_c1', engine: 'codex' } }];
+  for (const [agent, id] of [['Claude Code', 'cc_1'], ['OpenCode', 'ses_o1'], ['Codex', 'th_c1']]) {
+    assert.equal(turnsOn(agent).length, 1, `the bar on a ${agent} page`);
+    assert.equal(findBarTab(id, tabs), true, `a ${agent} tab in front sets the key the binding waits on`);
+  }
   const binding = PKG.contributes.keybindings.find((b) => b.command === 'agentTower.chat.findInConversation');
   assert.equal(binding.key, 'ctrl+f');
-  assert.match(binding.when, /agentTower\.chat\.codexTabInFront && agentTower\.chat\.codexOwnFind/);
-  /* VS Code takes its find box for the view type, every agent's tab: an OpenCode page finds words with it. */
+  assert.match(binding.when, /agentTower\.chat\.findBarTabInFront/);
+  assert.doesNotMatch(binding.when, /codexOwnFind/, 'one condition for the three');
+  /* Codex's chrome says nothing of a find of its own. */
+  assert.doesNotMatch(CODEX, /type: 'ownFind'/);
+  /* VS Code takes its find box for the view type, every agent's tab: it is there for a page without the bar. */
   const { createTrustGate } = require('../../src/host/trust-gate.js');
   let opts = null;
   const none = { dispose() {} };

@@ -205,7 +205,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Go to Next Prompt** | yes | Ctrl+Alt+Down (Cmd+Alt+Down on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Go to Previous Prompt** | yes | Ctrl+Alt+Up (Cmd+Alt+Up on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Focus Last Message** | yes | | [Chat pages](chat.md#commands) |
-| **Find in Conversation** | no | Ctrl+F (Cmd+F on macOS) in a Codex chat tab whose page has a find bar of its own | [Chat pages](chat.md#commands) |
+| **Find in Conversation** | no | Ctrl+F (Cmd+F on macOS) in a chat tab with the keyboard outside its page, such as on the tab's title | [Chat pages](chat.md#commands) |
 | **Insert @-Mention Reference** | yes, with an editor open | Alt+K in an editor | [Chat pages](chat.md#commands) |
 | **Add to Conversation** | yes, with an editor open | The right-click menus of a file or folder in the Explorer and of a changed file in the Source Control view, and the editor's right-click menu unless the chat page you used last is a Codex conversation's | [Chat pages](chat.md#commands) |
 | **Add to Codex Chat** | yes, with an editor open and a Codex chat page used last | The editor's right-click menu, while the chat page used last is a Codex conversation's | [Chat pages](chat.md#commands) |

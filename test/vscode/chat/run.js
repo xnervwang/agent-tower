@@ -58,7 +58,8 @@
  * (lib/conversation-actions.js). After each reload that finds the extension host too busy to resolve a chat tab at
  * first, the tab keeps its page and a message typed into it is answered (lib/slow-reload.js). Ctrl+F in a Claude Code
  * conversation's tab opens its page's Find in session bar and not VS Code's find box, with the keyboard in the page and
- * on the tab's title (lib/claude-find.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
+ * on the tab's title (lib/claude-find.js), and so does it in an OpenCode conversation's tab, the words typed lit
+ * (lib/opencode-find.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
  * Command Palette's commands no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
  * bar (lib/diff-answers.js), a conversation in the chat page in the side bar (lib/sidebar.js), and Agent Tower's Next
@@ -3633,6 +3634,7 @@ async function main() {
     if (!real && step('outside-run')) await require('./lib/outside-run').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, root });
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (step('part-broken')) await require('./lib/part-broken').run({ page, call, check, shot, until, sleep, frameWith, real, logs: path.join(p.user, 'logs'), id: ID });
+    if (!real && step('opencode-find')) await require('./lib/opencode-find').run({ page, call, check, shot, until, sleep, frameWith });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {

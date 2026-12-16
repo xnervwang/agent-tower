@@ -6971,6 +6971,8 @@
   }
   document.addEventListener('keydown', (e) => {
     if (!pageAsk || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    /* Esc closes an open Find in session bar first (media/claude-find.js). */
+    if (e.key === 'Escape' && findBarOpen()) return;
     const choices = [...pageAsk.box.querySelectorAll('.ask-choice')];
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && choices.length) {
       const at = choices.findIndex((r) => r.classList.contains('picked'));
@@ -9958,9 +9960,15 @@
     }, 100);
   }
 
-  /* Ctrl+F (Cmd+F on a Mac) on a Claude Code page opens Find in session in place of VS Code's find box, as on the Claude
-     Code panel (media/claude-find.js), Esc there closing it before what is below; a closed call's words come from its item. */
-  if (AGENT === 'Claude Code' && window.ClaudeFind) window.ClaudeFind.create({ log, item: (id) => (nodes.get(id) || {}).item || null, back: () => input.focus() });
+  /* Whether the page's Find in session bar is open. */
+  function findBarOpen() {
+    const bar = document.getElementById('claudeFind');
+    return !!bar && !bar.hidden;
+  }
+  /* Ctrl+F (Cmd+F on a Mac) on every agent's page opens Find in session in place of VS Code's find box, as on the Claude
+     Code panel (media/claude-find.js), Esc there closing it before what is below; a closed call's words come from its
+     item. */
+  if (window.ClaudeFind) window.ClaudeFind.create({ log, item: (id) => (nodes.get(id) || {}).item || null, back: () => input.focus() });
 
   /* Esc closes the open box or list, and otherwise declines the request or cancels the question waiting for an answer
      or stops the turn (C.escapeAction); 1, 2 and 3 answer a permission request; , and .
@@ -12428,8 +12436,9 @@
         act.classList.add('copied');
         act.replaceChildren(icon('check'));
         if (AGENT === 'OpenCode') { act.title = 'Copied'; act.setAttribute('aria-label', 'Copied'); }
-        /* The Claude Code panel's button tells a screen reader it copied, its name staying as it was. */
-        if (AGENT === 'Claude Code') sayToReader('Copied to clipboard');
+        /* A button with the Claude Code panel's words, on a Claude Code or Codex page, tells a screen reader it copied
+           as the panel's does, its name staying as it was; an OpenCode page's says it in its name. */
+        if (AGENT !== 'OpenCode') sayToReader('Copied to clipboard');
         setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = REPLY_COPY; act.setAttribute('aria-label', REPLY_COPY_NAME); }, AGENT === 'OpenCode' ? 1500 : 2000);
       } else toggleMark(entry);
       return;
