@@ -368,6 +368,15 @@ test("Bookmarks under Session, MCP servers under Customize and the Account secti
     'MCP servers opens the Status dialog, with its MCP servers and their switches, while the host offers it');
 });
 
+test("Open Claude in Terminal is Customize's last row, found by /terminal, once the host offers the page's terminal command; none before", () => {
+  const sandbox = { name: 'sandbox', description: "Show the sandbox's mode", over: true };
+  const terminal = { name: 'terminal', description: 'Open a new Claude instance in the Terminal', over: true };
+  const custom = (page) => C.slashItems(AGENT, PAGE.concat(page), '', how).filter((c) => c.section === 'Customize').map((c) => c.label);
+  assert.deepEqual(custom([sandbox]), ['Hooks', 'Sandbox'], 'no row while nothing runs it');
+  assert.deepEqual(custom([sandbox, terminal]), ['Hooks', 'Sandbox', 'Open Claude in Terminal']);
+  assert.deepEqual(C.slashItems(AGENT, PAGE.concat([terminal]), 'terminal', how).map((c) => [c.section, c.label, c.name]), [['Customize', 'Open Claude in Terminal', 'terminal']]);
+});
+
 test('a box that closes on a click elsewhere opens after the click that ends a pick with the mouse, and at once for the keyboard', () => {
   assert.match(PAGE_JS, /pickByMouse = true;\n\s*try \{ accept\(Number\(row\.dataset\.index\)\); \} finally \{ pickByMouse = false; \}/);
   const body = PAGE_JS.match(/function openAfterPick\(open\) \{\n([\s\S]*?)\n {2}\}/)[1];

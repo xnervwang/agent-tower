@@ -10068,9 +10068,8 @@
   let keepSlashOpen = false;
   /* Claude Code's Slash commands dialog (claude-slash-dialog.js), which /help and the command menu's Customize > Slash
      commands open: the commands of the menu's Slash Commands section (slashSection), one picked taken as the menu takes
-     it (pickSlash). */
-  /* A command is picked from the dialog on a click, which the boxes a command opens (the agent map, the list of your
-     messages) would take as a click elsewhere: it runs once the click is over. */
+     it (pickSlash) once the click that picked it is over, which the boxes a command opens (the agent map, the list of
+     your messages) would take as a click elsewhere. */
   const SD = AGENT === 'Claude Code' && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({ el, icon, post: (m) => api.postMessage(m),
     commands: (typed) => slashSection(typed), pick: (it) => setTimeout(() => pickSlash(it), 0), after: () => input.focus(),
     before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); } }) : null;
