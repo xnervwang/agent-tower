@@ -390,7 +390,7 @@ async function run(t) {
       const toldQuiet = await until(() => { const g = gotMessages(X, finished); return g.length > toldBefore ? g[g.length - 1] : null; }, 120000);
       let toldAt = Date.now();
       const dq = await frameOf(Y);
-      const docsQuiet = await dq.evaluate(() => [...document.querySelectorAll('#log .msg.reply')].some((r) => r.textContent.includes('[[quiet]]'))).catch(() => null);
+      const docsQuiet = await dq.evaluate(() => [...document.querySelectorAll('#log .msg.reply')].some((r) => r.getClientRects().length > 0 && r.textContent.includes('[[quiet]]'))).catch(() => null);
       check(quietSent === SENT && !!docsDone && docsQuiet === false && !!toldQuiet && toldQuiet.startsWith('Supervisor notice from Agent Tower, not a message from the user.'),
         'after a turn of Docs pass\'s that OpenCode lead started and that replied only [[quiet]], which its page does not show, OpenCode lead gets the notice that Docs pass finished its turn',
         { quietSent, docsDone: !!docsDone, docsQuiet, toldQuiet });
