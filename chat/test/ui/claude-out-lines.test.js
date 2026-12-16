@@ -5,11 +5,11 @@
 'use strict';
 /*
  * A command's output line by line on a Claude Code or OpenCode page (media/claude-out-lines.js, media/claude-out-lines.css
- * and their wiring in media/chat.js and src/ui/page-files.js), as the Claude Code panel's new look draws it while the box
- * does not show the whole output: a line kept on one row cut short with "…" and not scrolled sideways, the words whole
- * for a copy; the last line of a command's output, or all of a short one, wrapping with its rows set in; every line kept
- * for a command that lists what it found and for an output folded behind its count; Show more under a box with something
- * cut. A Codex page and a failed command's output keep the box's text as one run.
+ * and their wiring in media/chat.js and src/ui/page-files.js), as the Claude Code panel's new look draws it: a line kept
+ * on one row cut short with "…" and not scrolled sideways, the words whole for a copy; the last line of a command's
+ * output, or all of a short one, wrapping with its rows set in; every line kept for a command that lists what it found
+ * and for an output folded behind its count; Show more under a box with something cut; every line wrapping once the
+ * whole output shows. A Codex page and a failed command's output keep the box's text as one run.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -71,6 +71,9 @@ test('a wrapping line is set in by its leading spaces and two characters more, t
   'a last line break makes no line; only the last wraps, cut to two rows after kept lines');
   assert.deepEqual(L.lineShapes('sh short.sh', 'alpha\n  beta\nomega', false).map((s) => [s.wraps, s.clamp, s.hang]), [
     [true, false, 2], [true, false, 4], [true, false, 2]], 'all of a short output wraps, none of it cut to two rows');
+  assert.deepEqual(L.lineShapes('grep x', 'a\n    b\nc\nd\ne', false, true).map((s) => [s.wraps, s.clamp, s.hang]), [
+    [true, false, 2], [true, false, 6], [true, false, 2], [true, false, 2], [true, false, 2]],
+  'the whole output, shown after Show more, wraps every line, a listing\'s too, none cut to two rows');
 });
 
 /* ---------- the box ---------- */
@@ -156,6 +159,16 @@ test('a box not folded shows Show more and Open in editor once a line is cut, me
   assert.ok(!observers[0].on.has(pre), 'a folded box is not watched');
   fire();
   assert.equal(entry.outMore.textContent, '7 more lines');
+  /* The whole output is not watched either, and has no Show more of its own. */
+  L.paint(entry, 'a\nb', 'sh x.sh', false);
+  assert.ok(observers[0].on.has(pre));
+  entry.outMore.hidden = true;
+  L.paint(entry, 'a\nb', 'sh x.sh', false, true);
+  assert.ok(!observers[0].on.has(pre), 'the whole output is not watched');
+  pre.children[0].scrollWidth = 400;
+  fire();
+  assert.equal(entry.outMore.hidden, true, 'nor does it show Show more');
+  assert.deepEqual(pre.children.map((s) => s.className), ['out-line out-wraps', 'out-line out-wraps']);
   L.paint(entry, 'a\nb', 'sh x.sh', false);
   L.clear(entry);
   assert.ok(!observers[0].on.has(pre), 'nor a cleared one');
@@ -178,11 +191,12 @@ test('the page draws a command\'s output line by line on a Claude Code or OpenCo
   const m = PAGE.match(/function showOutput\(entry, result\) \{[\s\S]*?\n {2}\}\n/);
   assert.ok(m, 'showOutput is found');
   const body = m[0];
-  assert.match(body, /const OL = AGENT !== 'Codex' && shell && !entry\.outAll && it\.state !== 'error' \? window\.ClaudeOutLines : null;/);
+  assert.match(body, /const OL = AGENT !== 'Codex' && shell && it\.state !== 'error' \? window\.ClaudeOutLines : null;/);
   assert.match(body, /if \(!OL\) \{\n\s*if \(window\.ClaudeOutLines\) window\.ClaudeOutLines\.clear\(entry\);\n\s*setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);\n\s*\}/,
     'any other box gets its text as one run, its lines cleared');
   /* The lines are painted after the page has set the box's foot, which paint may show Show more in. */
-  assert.ok(body.indexOf('if (OL) OL.paint(entry, fold ? fold.head : result, P.commandOf(it.input), !!fold);') > body.indexOf("entry.outMore.title = 'Show the whole output';"));
+  assert.ok(body.indexOf('if (OL) OL.paint(entry, fold ? fold.head : result, P.commandOf(it.input), !!fold, !!entry.outAll);') > body.indexOf("entry.outMore.title = 'Show the whole output';"),
+    'painted, with whether it is the whole output, after the page has set its foot');
   assert.match(PAGE, /P\.partCut\(\[\.\.\.box\.querySelectorAll\('pre, \.out-line'\)\]/, 'a line cut short makes the box open in an editor on a click');
   /* Show more is the page's out-more button, whose click shows the whole output. */
   assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,200}entry\.outAll = true;/);

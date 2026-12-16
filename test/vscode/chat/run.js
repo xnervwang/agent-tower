@@ -4172,6 +4172,11 @@ async function main() {
        file at the top of the workspace folder, which draws no folder, as on a row that does, on the stand-in claude
        program (lib/claude-root-name-gap.js). */
     if (!real && step('claude-root-name-gap')) await require('./lib/claude-root-name-gap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A command's output line by line on a Claude Code page about 393 pixels wide: a line kept on one row cut short with
+       an ellipsis, the last line of a script's output or all of a short one wrapping, Show more under a box with
+       something cut and every line wrapping after it, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-out-lines.js). */
+    if (!real && step('claude-out-lines')) await require('./lib/claude-out-lines').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

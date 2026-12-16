@@ -3948,9 +3948,9 @@
        (CodexTimeline paintLiveOutput): it is written once, not first folded here. */
     const live = !!CT && shell && it.state === 'running';
     const fold = shell && !entry.outAll && !live ? P.headFold(result) : null;
-    /* On a Claude Code or OpenCode page, what a command that did not fail printed is drawn line by line while the box
-       does not show the whole of it, as the panel's new look draws it (window.ClaudeOutLines). */
-    const OL = AGENT !== 'Codex' && shell && !entry.outAll && it.state !== 'error' ? window.ClaudeOutLines : null;
+    /* On a Claude Code or OpenCode page, what a command that did not fail printed is drawn line by line, as the panel's
+       new look draws it (window.ClaudeOutLines). */
+    const OL = AGENT !== 'Codex' && shell && it.state !== 'error' ? window.ClaudeOutLines : null;
     if (!OL) {
       if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
       setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
@@ -3961,7 +3961,7 @@
       put(entry.outMore, `${fold.hidden} more line${fold.hidden === 1 ? '' : 's'}`);
       entry.outMore.title = 'Show the whole output';
     }
-    if (OL) OL.paint(entry, fold ? fold.head : result, P.commandOf(it.input), !!fold);
+    if (OL) OL.paint(entry, fold ? fold.head : result, P.commandOf(it.input), !!fold, !!entry.outAll);
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
      each comment with its number, the words it is on, cut to 80 characters, and what it says. */

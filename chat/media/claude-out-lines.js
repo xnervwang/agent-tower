@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * A command's output in its box on a Claude Code or OpenCode page, while the box does not show the whole of it, line by
- * line as the Claude Code panel's new look draws it (media/claude-out-lines.css draws the lines):
+ * A command's output in its box on a Claude Code or OpenCode page, line by line as the Claude Code panel's new look draws
+ * it (media/claude-out-lines.css draws the lines):
  *
  *   kept    a line on one row, cut short with "…" at the box's edge when it is longer, and not scrolled sideways; its
  *           words stay whole in the page, so that a copy of it has the whole line (`out-line`)
@@ -16,7 +16,8 @@
  * Which lines wrap (wrapsFrom): none of an output folded behind its count of more lines, and none of one printed by a
  * command each of whose steps lists what it found (listsOnly: cat, grep, ls, git log and the like); of any other
  * command's output the last line, or all of it when it has three lines or fewer, and none when its last two lines are
- * laid out in columns (two spaces or a tab after a word).
+ * laid out in columns (two spaces or a tab after a word). Once the box shows the whole output, after Show more or its
+ * count of more lines, every line wraps, none cut to two rows.
  *
  * A box that is not folded, with a line cut short or rows of a line left out, shows "Show more" and Open in editor under
  * it, as the panel does; Show more has the page show the whole output, every line wrapping. That is worked out again
@@ -112,10 +113,11 @@
   /* The lines of `text`, a last line break not making a line of its own. */
   const linesOf = (text) => String(text || '').replace(/\n$/, '').split('\n');
 
-  /* The lines of `text` as the box draws them: each with whether it wraps, is cut to two rows, and its hang. */
-  function lineShapes(command, text, folded) {
+  /* The lines of `text` as the box draws them: each with whether it wraps, is cut to two rows, and its hang. Of the
+     `whole` output, shown after Show more or its count of more lines, every line wraps. */
+  function lineShapes(command, text, folded, whole) {
     const lines = linesOf(text);
-    const from = wrapsFrom(command, lines, folded);
+    const from = whole ? 0 : wrapsFrom(command, lines, folded);
     return lines.map((line, i) => {
       const wraps = i >= from;
       return { line, wraps, clamp: wraps && from > 0, hang: wraps ? hang(line) : 2 };
@@ -133,7 +135,7 @@
 
   /* The box's foot while it is not folded: Show more and Open in editor while something in it is cut. */
   function foot(entry) {
-    if (!entry.outLined || entry.outLined.folded) return;
+    if (!entry.outLined || !entry.outLined.watched) return;
     const cut = cuts(entry.outPre);
     entry.outCut = cut;
     entry.outMore.hidden = !cut;
@@ -168,16 +170,17 @@
 
   /*
    * Draws `text`, what a command printed as far as the box shows it, in the box of `entry` (its outPre, outBox,
-   * outMore and outOpen), for the command `command`, `folded` when the rest is behind the box's count of more lines.
-   * Called after the page has set the box's foot for the output; a box that is not folded keeps the Show more it
-   * last had until it is measured again.
+   * outMore and outOpen), for the command `command`: `folded` when the rest is behind the box's count of more lines,
+   * `whole` when it is all of the output, shown after Show more or that count. Called after the page has set the box's
+   * foot for the output; a box that is neither keeps the Show more it last had until it is measured again.
    */
-  function paint(entry, text, command, folded) {
+  function paint(entry, text, command, folded, whole) {
     const pre = entry.outPre;
-    const key = `${folded ? 1 : 0}\u0000${command}\u0000${text}`;
+    const short = !folded && !whole;
+    const key = `${folded ? 1 : 0}${whole ? 1 : 0}\u0000${command}\u0000${text}`;
     if (!entry.outLined || entry.outLined.key !== key) {
       const doc = pre.ownerDocument;
-      const shapes = lineShapes(command, text, folded);
+      const shapes = lineShapes(command, text, folded, whole);
       pre.replaceChildren(...shapes.map((s, i) => {
         const span = doc.createElement('span');
         span.className = s.wraps ? `out-line out-wraps${s.clamp ? ' out-clamp' : ''}` : 'out-line';
@@ -185,14 +188,14 @@
         span.textContent = i < shapes.length - 1 ? `${s.line}\n` : s.line;
         return span;
       }));
-      entry.outLined = { key, folded: !!folded };
+      entry.outLined = { key, watched: short };
       entry.outCut = false;
-      watch(entry, !folded);
+      watch(entry, short);
     }
     /* Whatever writes the box's text as one run next writes it afresh. */
     entry.outShown = null;
     entry.outBox.classList.add('out-lined');
-    if (!folded && entry.outCut) {
+    if (short && entry.outCut) {
       entry.outMore.hidden = false;
       entry.outOpen.hidden = false;
       if (entry.outMore.textContent !== SHOW_MORE) entry.outMore.textContent = SHOW_MORE;

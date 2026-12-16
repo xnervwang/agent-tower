@@ -2,12 +2,12 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A command's output, while its box does not show the whole of it, line by line on a Claude Code or OpenCode page, as
-   the Claude Code panel's new look draws it (claude-out-lines.js marks the box out-lined and fills it with a block per
-   line). A line kept on one row is cut short with "…" at the box's edge, and the box has nothing to scroll sideways. A
-   line that wraps does so anywhere, the rows after its first set in by --hang, two characters unless the line starts
-   with spaces; after kept lines it has two rows at most, the second cut short with "…". After chat.css, whose rule for
-   the box's text wraps every line. A Codex page keeps its own box. */
+/* A command's output line by line on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it
+   (claude-out-lines.js marks the box out-lined and fills it with a block per line). A line kept on one row is cut short
+   with "…" at the box's edge, and the box has nothing to scroll sideways. A line that wraps does so anywhere, the rows
+   after its first set in by --hang, two characters unless the line starts with spaces; after kept lines it has two
+   rows at most, the second cut short with "…". After chat.css, whose rule for the box's text wraps every line and sets
+   none in. A Codex page keeps its own box. */
 body:not([data-agent="Codex"]) .tool-out.out-lined .out-line {
   display: block;
   overflow: clip;
