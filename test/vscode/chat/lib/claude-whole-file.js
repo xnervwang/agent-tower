@@ -8,9 +8,10 @@
  * Claude Code panel's new look draws a new file, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t2-cards.js, helper/stand-in-turns/claude-whole-file.js; chat/media/claude-whole-file.js and .css): each line
  * with its number in the file, at the right of a column as wide as the widest number and two characters at the least,
- * in the panel's quiet ink; the place of the sign one and a half characters wide and empty; the line starting 10px in,
- * with no fill; never side by side; on the row, its code in the colours of its kinds once in view. The card is read in
- * a dark and a light theme, the row in a dark, a light and a high contrast one. The theme and the tabs are put back.
+ * in the panel's quiet ink on the row and in the text colour on the card; the place of the sign one and a half
+ * characters wide and empty; the line starting 10px in, with no fill; never side by side; on the row, its code in the
+ * colours of its kinds once in view. The card is read in a dark and a light theme, the row in a dark, a light and a
+ * high contrast one. The theme and the tabs are put back.
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +25,7 @@ const CLEAR = 'rgba(0, 0, 0, 0)';
 
 /* The lines of the whole file in the open request card (`where` 'card'), or in the row whose change has a line with
    `has`: whether they are drawn as a whole file, the columns its numbers take (--digits) and whether side by side, the
-   width of a character and the panel's quiet ink there, and each line: its kind, its number with that number's width,
+   width of a character, the panel's quiet ink and its text colour there, and each line: its kind, its number with that number's width,
    colour and alignment, its sign with the sign's width and visibility, the line's fill, padding and border at its
    left, where its text starts from the line's left edge, its text, and how many coloured pieces it has. Null when no
    such box shows. */
@@ -58,7 +59,8 @@ function readWhole({ where, has }) {
     };
   });
   return { whole: list.classList.contains('whole-file'), digits: list.style.getPropertyValue('--digits'), split: !!box.querySelector('.diff-split'),
-    ch: r2(probe('display: inline-block; width: 1ch').width), quiet: probe('color: var(--cc-quiet)').color, fontSize: getComputedStyle(list).fontSize, rows,
+    ch: r2(probe('display: inline-block; width: 1ch').width), quiet: probe('color: var(--cc-quiet)').color, primary: probe('color: var(--cc-primary)').color,
+    fontSize: getComputedStyle(list).fontSize, rows,
     light: document.body.classList.contains('vscode-light'), hc: document.body.classList.contains('vscode-high-contrast') };
 }
 
@@ -92,12 +94,14 @@ async function run(t) {
   }, 20000, 300)) || read(where);
   const near = (a, b) => Math.abs(a - b) <= 0.5;
   const judge = (tag, v, row) => {
-    const brief = v && { whole: v.whole, digits: v.digits, split: v.split, ch: v.ch, quiet: v.quiet, fontSize: v.fontSize, rows: v.rows.slice(0, 3) };
+    const brief = v && { whole: v.whole, digits: v.digits, split: v.split, ch: v.ch, quiet: v.quiet, primary: v.primary, fontSize: v.fontSize, rows: v.rows.slice(0, 3) };
+    const ink = v && (row ? v.quiet : v.primary);
     check(!!v && v.whole && v.digits === String(digits) && !v.split && v.rows.length === lines.length && v.rows.every((r) => r.k === 'add')
       && v.rows.map((r) => r.t).join('\n') === lines.join('\n'),
     `${tag}: the new file is drawn as a whole file, its ${lines.length} lines in one column`, brief);
-    check(!!v && v.rows.map((r) => r.n).join(',') === lines.map((_, i) => String(i + 1)).join(',') && v.rows.every((r) => r.nAlign === 'right' && r.nColor === v.quiet),
-      `${tag}: each line has its number in the file, at the right of its column, in the panel's quiet ink`, v && { quiet: v.quiet, numbers: v.rows.map((r) => [r.n, r.nColor, r.nAlign]) });
+    check(!!v && v.quiet !== v.primary && v.rows.map((r) => r.n).join(',') === lines.map((_, i) => String(i + 1)).join(',') && v.rows.every((r) => r.nAlign === 'right' && r.nColor === ink),
+      `${tag}: each line has its number in the file, at the right of its column, in the panel's ${row ? 'quiet ink' : 'text colour'}`,
+      v && { quiet: v.quiet, primary: v.primary, numbers: v.rows.map((r) => [r.n, r.nColor, r.nAlign]) });
     check(!!v && v.rows.every((r) => r.bg === CLEAR && r.padLeft === '10px' && r.border.startsWith('0px ')),
       `${tag}: no line has a fill or an edge at its left, and each starts 10px in`, v && v.rows.map((r) => [r.bg, r.padLeft, r.border]));
     check(!!v && v.rows.every((r) => r.signShown === 'hidden'), `${tag}: no plus sign shows before a line`, v && v.rows.map((r) => [r.sign, r.signShown]));
@@ -115,7 +119,7 @@ async function run(t) {
     judge('the card, dark', await readIn('card', 'dark'), false);
     await page.mouse.move(5, 5);
     await shot('whole-file-01-card-dark', { features: ['claude-whole-file'], part: C.EDITOR,
-      expect: 'Over the message box the card "Allow write to report.js?" with "Creates the file." under it, then a box of the twelve lines of the new file: each line with its number, 1 to 12, at the left in grey, right-aligned in a narrow column, then the code ("const rows = [", "{ name: \'rent\', amount: 1200 },", … "module.exports = { rows, report };") in the colours of its kinds on the box\'s own background. Not: a green line background, a + before any line, or two columns.' });
+      expect: 'Over the message box the card "Allow write to report.js?" with "Creates the file." under it, then a box of the lines of the new file, which scrolls to its last: each line with its number from 1 at the left in the text colour, right-aligned in a narrow column, then the code ("const rows = [", "{ name: \'rent\', amount: 1200 },", …) in the colours of its kinds on the box\'s own background. Not: a green line background, a + before any line, or two columns.' });
     await theme(LIGHT);
     judge('the card, light', await readIn('card', 'light'), false);
     await theme(DARK);

@@ -130,10 +130,12 @@ function rules(css) {
 
 test("the sheet draws a whole file's lines as the panel's new look does, on every page but Codex's", () => {
   const all = rules(SHEET);
-  assert.ok(all.length && all.every((r) => r.selector.startsWith('body:not([data-agent="Codex"]) .diff-rows.whole-file ')), 'a Codex page keeps its own');
-  const of = (part) => (all.find((r) => r.selector.endsWith(` ${part}`)) || {}).decl;
-  assert.deepEqual(of('.diff-row'), { 'padding-left': '10px', background: 'none' }, 'a line starts 10px in, with no fill');
-  assert.deepEqual(of('.diff-n'), { 'min-width': 'calc(var(--digits, 2) * 1ch)', 'padding-right': '0', color: 'var(--cc-quiet, var(--muted))', opacity: '1' },
+  assert.ok(all.length && all.every((r) => /^body:not\(\[data-agent="Codex"\]\) (\.perm-diff )?\.diff-rows\.whole-file /.test(r.selector)), 'a Codex page keeps its own');
+  const of = (selector) => (all.find((r) => r.selector === `body:not([data-agent="Codex"]) ${selector}`) || {}).decl;
+  assert.deepEqual(of('.diff-rows.whole-file .diff-row'), { 'padding-left': '10px', background: 'none' }, 'a line starts 10px in, with no fill');
+  assert.deepEqual(of('.diff-rows.whole-file .diff-n'), { 'min-width': 'calc(var(--digits, 2) * 1ch)', 'padding-right': '0', color: 'var(--cc-quiet, var(--muted))', opacity: '1' },
     'its number in the quiet ink, in a column as wide as the widest number');
-  assert.deepEqual(of('.diff-sign'), { width: '1.5ch', visibility: 'hidden' }, "the sign's place, one and a half columns, left empty");
+  assert.deepEqual(of('.diff-rows.whole-file .diff-sign'), { width: '1.5ch', visibility: 'hidden' }, "the sign's place, one and a half columns, left empty");
+  assert.deepEqual(of('.perm-diff .diff-rows.whole-file .d-add .diff-n'), { color: 'var(--cc-primary, var(--vscode-foreground))' },
+    "on the request card a line added has its number in the text colour, as on the panel's card");
 });
