@@ -70,6 +70,7 @@ const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
 const { overOfficialEnv } = require('./src/host/official-env');
 const { engineOfModel } = require('../src/engines/index');
+const { folderTest } = require('../src/folders');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
@@ -105,6 +106,7 @@ const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft, codexLines } = require('./src/host/editor-entries');
 const editorAttachments = require('./src/host/editor-attachments');
+const chatFonts = require('./src/ui/chat-fonts');
 const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
 const { copyPick, exportPath } = require('./src/host/transcript');
 /* The chat page's pure part, for /export's Markdown (P.conversationMarkdown). */
@@ -809,6 +811,8 @@ function start(context, log, gate, channel, core) {
     },
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.chime`)) for (const c of chats) c.postSound(); }));
+  /* VS Code's chat fonts changed: each page takes them again (src/ui/chat-fonts.js), as the Claude Code panel follows them. */
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (chatFonts.KEYS.some((k) => e.affectsConfiguration(k))) for (const c of chats) c.postFonts(); }));
   /* agentTower.chat.promptSuggestions changed: each Claude Code conversation's program is told again (chat-panel.js pauseSuggestions). */
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.promptSuggestions`)) for (const c of chats) c.pauseSuggestions(true); }));
 
@@ -2130,9 +2134,9 @@ function start(context, log, gate, channel, core) {
   const newConversation = () => newConversationId({ waits: true }).then((id) => !!id);
 
   async function folderConversations() {
-    const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
-    const mine = real(folder());
-    const inHere = (cwd) => !!cwd && (real(cwd) === mine || real(cwd).startsWith(mine + path.sep));
+    /* As the session list tells a conversation's folder (src/folders.js): real paths, without case on Windows, where
+       VS Code writes a drive letter small and Codex gives it as the system spells it. */
+    const inHere = folderTest([folder()]);
     /* OpenCode's rows come over ACP while OpenCode runs; otherwise as the conversation links read them
        (openCodeRows), which starts no OpenCode on OpenCode 2. */
     const running = !!backend.info();

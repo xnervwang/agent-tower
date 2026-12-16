@@ -9,10 +9,11 @@
  * the engine passes these when it starts the conversation again: after its tab is closed and opened, after a reload,
  * after the program stopped.
  *
- * An entry is { model, effort, mode, rewindAt, rewindBefore, at }; `model` is the program's name for it without the
- * engine's prefix, '' for the program's own choice, and so are `effort` and `mode`. `rewindAt` and `rewindBefore` are a
- * rewind to before a message that no message has followed yet (conversation.js rewindTo), '' for none. Only the newest MAX are kept. The windows of one VS Code
- * share the folder, so every change reads the file again and replaces it whole.
+ * An entry is { model, effort, mode, rewindAt, rewindBefore, channel, at }; `model` is the program's name for it without
+ * the engine's prefix, '' for the program's own choice, and so are `effort` and `mode`. `rewindAt` and `rewindBefore` are
+ * a rewind to before a message that no message has followed yet (conversation.js rewindTo), '' for none. `channel` is
+ * the name of the channel it last ran on (channel-pin.js), '' for none known. Only the newest MAX are kept. The windows
+ * of one VS Code share the folder, so every change reads the file again and replaces it whole.
  *
  * A conversation opened here with nothing chosen for it keeps the model and effort it was first shown with (keepShown):
  * a later change of the program's own default does not change a conversation the user has seen. A field set before, ''
@@ -35,7 +36,7 @@ const { EFFORTS, SESSION_ID } = require('./launch');
 
 const FILE = 'claude-choices.json';
 const MAX = 2000;
-const FIELDS = Object.freeze(['model', 'effort', 'mode', 'rewindAt', 'rewindBefore']);
+const FIELDS = Object.freeze(['model', 'effort', 'mode', 'rewindAt', 'rewindBefore', 'channel']);
 
 /*
  * Claude Code Plus 1.34's own files of each conversation's model and effort (its src/model-memory.js and
@@ -123,11 +124,11 @@ function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFo
       write(all);
       return true;
     },
-    /* { model, effort, mode, rewindAt, rewindBefore } kept for `id`, each '' when none was; a model or effort never kept
-       here is Claude Code Plus's. */
+    /* { model, effort, mode, rewindAt, rewindBefore, channel } kept for `id`, each '' when none was; a model or effort
+       never kept here is Claude Code Plus's. */
     get(id) {
       const e = read()[id];
-      const out = { model: '', effort: '', mode: '', rewindAt: '', rewindBefore: '' };
+      const out = { model: '', effort: '', mode: '', rewindAt: '', rewindBefore: '', channel: '' };
       const has = (k) => !!(e && typeof e === 'object' && typeof e[k] === 'string');
       for (const k of FIELDS) if (has(k)) out[k] = e[k];
       const wanted = ['model', 'effort'].filter((k) => !has(k) && takePlus(k));

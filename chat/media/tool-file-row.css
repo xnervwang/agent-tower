@@ -42,8 +42,14 @@ body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool
     flex-basis: calc-size(max-content, max(size, (size - 100% + 6em) * 999));
   }
 }
+/* Between the tool's name and the file's name, a space in the name's font and then 3px, as the panel's "Read " and its
+   3px margin: the space is as wide as the font draws one. It is in the name's run, so the name and the file's name do
+   not part there. */
 body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-name {
-  margin-right: 6px;
+  margin-right: 3px;
+}
+body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-name::after {
+  content: " ";
 }
 body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-summary {
   white-space: normal;

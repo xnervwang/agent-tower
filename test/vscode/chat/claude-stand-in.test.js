@@ -108,18 +108,29 @@ test('a message that asks for one word or for [[quiet]] gets that reply alone, k
   const words = events.filter((e) => e.type === 'text').map((e) => e.delta).join('');
   const reply = c.lastReplyAt;
   const ended = events.find((e) => e.type === 'turnEnd');
-  assert.deepStrictEqual([words, events.some((e) => e.type === 'toolCall'), reply > 0, ended.at - reply >= SHORT_MS - 50], ['DATE', false, true, true],
-    'one answer of the word and no call, the turn ending a moment after the reply');
+  assert.deepStrictEqual([words, events.some((e) => e.type === 'toolCall'), reply > 0], ['DATE', false, true], 'one answer of the word and no call');
   await within(c.send('Reply with exactly [[quiet]] and nothing else.'));
   assert.strictEqual(c.lastReplyAt, reply, 'the quiet reply leaves the last reply where it was');
   const file = transcriptOf(c.id, cwd, env);
   const recs = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.deepStrictEqual(recs.map((r) => r.type), ['user', 'assistant', 'user', 'assistant'], 'each message and answer is a record of the transcript');
   assert.ok(recs.every((r) => r.sessionId === c.id && Date.parse(r.timestamp) > 0), 'each with the conversation and its time');
-  /* The row reads the time the stand-in wrote the word's record, which can be a millisecond after the engine heard the
-     word, so it is checked against that record and against the quiet one after it. */
-  const [row] = await engine.listSessions({ folders: [cwd] });
+  /* Times from the two processes' clocks are compared only where one event follows the other: the turn's result is
+     sent SHORT_MS after the word's record is stamped and heard after that, and the quiet record is stamped after the
+     engine sent the quiet message, which it does once the word's turn has ended. */
   const wordAt = Date.parse(recs[1].timestamp), quietAt = Date.parse(recs[3].timestamp);
-  assert.deepStrictEqual([row && row.id, row && row.lastReplyAt, wordAt < quietAt], [c.id, wordAt, true],
-    "the engine's row from the transcript has the word's reply as the last one, not the quiet one after it");
+  assert.deepStrictEqual([ended.at - wordAt >= SHORT_MS, Math.max(wordAt, reply) < quietAt], [true, true],
+    "the turn ending a moment after the word's record, and the word heard and kept before the quiet one");
+  /* The engine stamps the word when it hears it and the stand-in stamps the word's record when it writes it, so either
+     can be the later by a millisecond or more, as the two processes are scheduled. The row of a conversation open here
+     takes the later of the two; the row read from the transcript alone, by an engine it is not open in, takes the
+     record's. */
+  const [row] = await engine.listSessions({ folders: [cwd] });
+  assert.deepStrictEqual([row && row.id, row && row.lastReplyAt], [c.id, Math.max(wordAt, reply)],
+    "the engine's row of the open conversation has the word's reply as the last one, not the quiet one after it");
+  const other = createEngine({ env, storageDir: tmp('storage-short-other'), channels, log: () => {}, claudeSettings: () => ({}) });
+  t.after(() => other.dispose());
+  const [fromFile] = await other.listSessions({ folders: [cwd] });
+  assert.deepStrictEqual([fromFile && fromFile.id, fromFile && fromFile.lastReplyAt], [c.id, wordAt],
+    "the row from the transcript has the word's record as the last reply, not the quiet one after it");
 });

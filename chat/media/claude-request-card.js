@@ -24,7 +24,7 @@
  *   keys of the two Yes answers press No (rejectsAll, keyedButton).
  * - Where the second answer keeps its grant: a menu of the places the request offers, in the panel's order and words,
  *   the place chosen checked (menuPlaces, openPlaceMenu), put where the panel puts it under what opened it, the place
- *   or the arrow at the answer's end (menuSpot).
+ *   or the arrow at the answer's end (menuSpot), and closed as the panel closes it.
  * - Enter while the message box is empty, or while nothing has the focus, answers the request with its highlighted
  *   answer (entersAnswer, highlighted). The answer highlighted is the one the focus was last on, as the panel lights
  *   the answer it has the focus on and keeps it lit after the focus leaves (litAnswer).
@@ -375,6 +375,20 @@
     if (key === 'End') return count - 1;
     return -1;
   }
+  /* As the panel's menu does, `menu` is marked data-roving from the first move of the pointer over it until the pointer
+     leaves it or a key moves the focus among `items`; while it is marked the row under the pointer is the one lit
+     (claude-look.css), and a key moves the focus on from that row. */
+  function rovePlaceMenu(menu, items) {
+    const roving = () => menu.getAttribute('data-roving') === 'pointer';
+    menu.addEventListener('pointermove', () => { if (!roving()) menu.setAttribute('data-roving', 'pointer'); });
+    menu.addEventListener('pointerleave', () => { menu.removeAttribute('data-roving'); });
+    menu.addEventListener('keydown', (e) => {
+      if (!roving() || menuStep(0, e.key, items.length) < 0) return;
+      const under = items.find((b) => typeof b.matches === 'function' && b.matches(':hover'));
+      if (under) under.focus();
+      menu.removeAttribute('data-roving');
+    }, true);
+  }
 
   let openMenu = null;
   /* Closes the open place menu, if any, picking nothing. */
@@ -385,8 +399,10 @@
    * Opens the menu of `places` under `anchor`, the element it is opened from, `place` checked, in document `doc`, and
    * puts it again whenever it or `card`, the request's card, changes size (menuSpot). The anchor is marked data-open
    * while it is open. A click on an item, Enter or Space on it, calls onPick(place) for a place other than the one
-   * checked; a click beside the menu, Esc or Tab picks nothing. Then onClose() is called. `el(tag, cls, text)` makes its
-   * elements.
+   * checked; a click, a turn of the wheel or a right click beside the menu, Esc or Tab picks nothing, the right click
+   * showing no menu of its own. Then onClose() is called. The menu also closes, picking nothing, once the focus is
+   * somewhere else than in it, as the page's focus moves or its window loses the focus; onClose(true) is then called, the
+   * focus left where it went. `el(tag, cls, text)` makes its elements.
    */
   function openPlaceMenu({ doc, el, anchor, card, places, place, tips, onPick, onClose }) {
     closePlaceMenu();
@@ -407,21 +423,30 @@
       return b;
     });
     menu.append(...items);
+    rovePlaceMenu(menu, items);
     cover.append(menu);
     let done = false;
     let watch = null;
-    const close = (picked) => {
+    const left = () => { if (!menu.contains(doc.activeElement)) close('', true); };
+    /* The focus moving in the page, and the window losing it, are watched while the menu is open. */
+    const watchFocus = (how) => {
+      for (const [on, type] of [[doc, 'focusin'], [view, 'blur']]) if (typeof on[how] === 'function') on[how](type, left);
+    };
+    const close = (picked, away) => {
       if (done) return;
       done = true;
       if (watch) watch.disconnect();
+      watchFocus('removeEventListener');
       if (openMenu && openMenu.menu === menu) openMenu = null;
       cover.remove();
       if (typeof anchor.removeAttribute === 'function') anchor.removeAttribute('data-open');
       if (picked && picked !== place && typeof onPick === 'function') onPick(picked);
-      if (typeof onClose === 'function') onClose();
+      if (typeof onClose === 'function') onClose(!!away);
     };
     cover.addEventListener('mousedown', (e) => { if (e.target === cover) e.preventDefault(); });
     cover.addEventListener('click', (e) => { if (e.target === cover) close(''); });
+    cover.addEventListener('wheel', (e) => { if (e.target === cover) close(''); }, { passive: true });
+    cover.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.target === cover) close(''); });
     menu.addEventListener('click', (e) => {
       const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button.cc-place-item') : null;
       if (b) { e.stopPropagation(); close(b.dataset.place); }
@@ -455,6 +480,7 @@
       if (card) watch.observe(card);
     }
     (checked || items[0] || menu).focus();
+    watchFocus('addEventListener');
     openMenu = { menu, close };
     return openMenu;
   }

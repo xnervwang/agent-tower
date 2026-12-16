@@ -195,7 +195,10 @@
  *
  * The transcript and the processes that have the conversation open are looked for in its channel's Claude Code folder
  * (the extension's environment with the channel's on top), so a channel that sets CLAUDE_CONFIG_DIR has a folder of
- * its own. Once the conversation has a transcript, it cannot move to a channel with another folder.
+ * its own. Once the conversation has a transcript, it cannot move to a channel with another folder. A conversation
+ * that names no channel follows the first one until the program says it started the session (its init message), and
+ * then keeps the channel it started on; one given or picked a channel keeps it from then on; a change to the list of
+ * channels leaves either where it is (channel-pin.js). Each start tells `onChannel(name)` the channel it runs on.
  */
 const childProcess = require('child_process');
 const { startLink, adoptLink } = require('./link');
@@ -204,6 +207,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
+const pin = require('./channel-pin');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
 const { createProtocol } = require('./protocol');
 /* How a channel starts the program: its program, arguments and variables, and whether through Claude Code's process
@@ -584,6 +588,8 @@ function homeShown(folder, { home = os.homedir(), platform = process.platform, r
  *   rewound()        optional: { at, before } of a rewind to before a message that no message has followed yet, kept by
  *                    the engine across windows; keepRewound(r) keeps one, or with null forgets it
  *   model, effort, channel, permissionMode   to start with
+ *   onChannel(name)  optional: hears the channel each start runs on, and one picked (setOption), which the conversation
+ *                    keeps from then on
  *   program()        Promise of the program to start when the channel names none
  *   elsewhere(id)    the process that has the conversation open, or null (sessions.openElsewhere)
  *   ownPids()        the processes the engine started, which do not count as elsewhere
@@ -634,7 +640,10 @@ function createConversation(opts) {
   const env = ctx.env || process.env;
   const channelsOf = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
   const envOf = (name) => ({ ...env, ...(pick(channelsOf(), name).env || {}) });
-  const here = () => envOf(channel);
+  const homeOfChannel = (c) => sessions.homeOf({ ...env, ...((c && c.env) || {}) });
+  /* The channel it runs on now (channel-pin.js current): the one it keeps, the first while it keeps none. */
+  const mine = () => pin.current(channelsOf(), channel, { home: lastHome, homeOf: homeOfChannel });
+  const here = () => ({ ...env, ...(mine().env || {}) });
   const elsewhere = opts.elsewhere || ((sid) => sessions.openElsewhere(sid, { env: here(), ownPids: opts.ownPids ? opts.ownPids() : [] }));
   const existing = SESSION_ID.test(String(opts.sessionId || ''));
   const id = existing ? opts.sessionId : crypto.randomUUID();
@@ -658,14 +667,26 @@ function createConversation(opts) {
      its context window named or not): what the effort option shows while no program runs, such as after a program
      exited or once the model changed while none ran. */
   const appliedEfforts = new Map();
-  const effortKey = () => `${pick(channelsOf(), channel).name}\n${modelName(conv.getModel()).replace(/\[[^\]]*\]$/, '')}`;
+  const effortKey = () => `${mine().name}\n${modelName(conv.getModel()).replace(/\[[^\]]*\]$/, '')}`;
   /* The switches chosen here: Ultracode for this conversation (null: as the program has it), thinking off. */
   let ultracodeWanted = null;
   let thinkingOff = opts.thinking === 'off';
   /* The effort a turn runs with: the one chosen here, else the program's own. */
   const effortNow = () => effort || applied.effort;
-  let channel = (opts.channel && channelsOf().some((c) => c.name === opts.channel)) ? opts.channel : '';
   let filed = existing && opts.unsent !== true;
+  /* The channel the conversation keeps (channel-pin.js), '' while it follows the first one: the one given, else for a
+     conversation with a transcript the first one now; and the Claude Code folder it last ran in, for a kept channel the
+     list no longer has. */
+  let channel = pin.given(channelsOf(), opts.channel) || (filed ? (channelsOf()[0] || {}).name || '' : '');
+  let lastHome = '';
+  lastHome = homeOfChannel(mine());
+  /* Keeps channel `c` from now on, and says so. */
+  const keep = (c) => {
+    if (!c || !c.name) return;
+    channel = c.name;
+    lastHome = homeOfChannel(c);
+    try { if (typeof opts.onChannel === 'function') opts.onChannel(c.name); } catch (_) { /* the engine's own */ }
+  };
   /* Whether the window's settings allow Bypass permissions (see above), read at each start and each offer. */
   const allowBypass = () => {
     try { const s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; return !!(s && s.allowDangerouslySkipPermissions === true); } catch (_) { return false; }
@@ -801,9 +822,11 @@ function createConversation(opts) {
      its turnEnd; a turn begun here for a message has that message as its `opener`, and is `begun` once the program has
      started on a message of it (ownResult()); `again` is its message while that goes to the next process (resume()). */
   let current = null;
-  /* What started the running process (launchKey), and whether it is to go once its turn ends (launchChanged). */
+  /* What started the running process (launchKey), and whether it is to go once its turn ends (launchChanged); and the
+     channel it was started on. */
   let ranLaunch = '';
   let relaunch = false;
+  let ranChannel = null;
   /* The messages written to the program and not yet in a turn that ended, by their uuid, in the order written:
      { uuid, blocks, text, attachments, finish, taken, shown, held, withdrawn, turn, lost, sent }, `text` the words as a
      page shows them (contentOf()'s `shown`), `shown` once its userMessage without `held` was given, `held` once its
@@ -1373,6 +1396,9 @@ function createConversation(opts) {
         if (refused) ranOnNow(refused.effective_model);
         if (msg.type === 'system' && msg.subtype === 'init') {
           filed = true;
+          /* The session is the program's from now on: a conversation that followed the first channel keeps the one its
+             program started on. */
+          if (!channel && ranChannel) keep(ranChannel);
           const caps = Array.isArray(msg.capabilities) ? msg.capabilities : [];
           queueKnown = caps.includes('lifecycle_idle_v1');
           canSendNow = caps.includes('interrupt_send_now_v1');
@@ -1466,13 +1492,20 @@ function createConversation(opts) {
         throw Object.assign(new Error(`A Claude Code process that an earlier window started (pid ${still.join(', ')}) is still running this conversation's turn; it goes on there, and this tab can continue the conversation once it ends.`), { code: 'elsewhere' });
       }
     }
+    /* The channel it starts on (channel-pin.js startOn): one with a transcript, on a channel whose folder has it. */
+    const ch = pin.startOn(channelsOf(), channel, { filed, home: lastHome, homeOf: homeOfChannel,
+      has: (c) => !!sessions.transcriptOf(id, { cwd, env: { ...env, ...(c.env || {}) } }) });
+    if (channel && ch.name !== channel) {
+      say(`Claude Code: ${id} starts on the ${ch.name} channel, as its ${channel} channel ${channelsOf().some((c) => c.name === channel) ? 'keeps no transcript of it in its folder' : 'is no longer in the channels'}`);
+    }
+    if (channel) keep(ch);
+    ranChannel = ch;
     const other = elsewhere(id);
     if (other) {
       const where = other.machine ? 'a Claude Code process on another machine that shares this home folder' : other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel'
         : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
       throw Object.assign(new Error(`This conversation is open in ${where}; close it there to continue it here.`), { code: 'elsewhere' });
     }
-    const ch = pick(channelsOf(), channel);
     const own = ch.program ? '' : await program();
     const session = filed ? { resume: id, ...(rewound ? { at: rewound.at } : {}) } : { id };
     goesOnFromRewind = filed && !!rewound;
@@ -1562,7 +1595,8 @@ function createConversation(opts) {
         const fail = () => {
           if (done) return;
           done = true;
-          const said = stderrTail() || e.message;
+          /* No transcript of it in its channel's folder is said as Claude Code's panel says it (channel-pin.js). */
+          const said = pin.resumeFailure(stderrTail() || e.message);
           /* A program older than the one the engine was checked with is often one that does not know its arguments. */
           /* Through a process wrapper, the version is that of the program it was given, not the wrapper's. */
           versionOf(ch.wrapper && ch.args[0] ? ch.args[0] : l.command).then((v) => startFailure(l.command, said, v), () => said)
@@ -1914,7 +1948,7 @@ function createConversation(opts) {
     const now_ = models.find((x) => x && (x.value === shownModel || x.resolvedModel === (shownModel || mapper.state.model))) || models.find((x) => x && x.value === 'default');
     const out = [];
     const chans = channelsOf();
-    if (chans.length > 1) out.push({ id: 'channel', name: 'Channel', value: pick(chans, channel).name, values: chans.map((c) => ({ value: c.name, name: c.name })) });
+    if (chans.length > 1) out.push({ id: 'channel', name: 'Channel', value: mine().name, values: chans.map((c) => ({ value: c.name, name: c.name })) });
     /* As Claude Code's own panel shows an effort: for a listed model that says it takes one (supportsEffort true), none
        for one that says it does not or leaves the field out; before the program has listed its models, all the levels. */
     if (!now_ || now_.supportsEffort === true) {
@@ -2016,7 +2050,10 @@ function createConversation(opts) {
       if (sessions.homeOf(envOf(value)) !== sessions.homeOf(here()) && (filed || transcript())) {
         throw new Error(`The ${value} channel keeps its conversations in another folder (CLAUDE_CONFIG_DIR).`);
       }
-      if (value !== pick(channelsOf(), channel).name) { channel = value; conv.stop(`its channel changed to ${value}`); }
+      /* A channel picked is kept, the one it runs on now included. */
+      const was = mine().name;
+      keep(channelsOf().find((c) => c.name === value));
+      if (value !== was) conv.stop(`its channel changed to ${value}`);
     } else throw new Error(`Unknown option: ${optionId}`);
     emit({ type: 'options', options: conv.options() });
   };
@@ -2479,7 +2516,7 @@ function createConversation(opts) {
    */
   conv.stopBackground = async (itemId) => {
     /* A process wrapper is not asked to stop a session: it takes its first argument for the program to run. */
-    const ch = pick(channelsOf(), channel);
+    const ch = mine();
     let own = ch.wrapper ? '' : ch.program || '';
     if (!own) { try { own = await program(); } catch (_) { own = ''; } }
     const r = await stopWork(String(itemId || ''), {
@@ -2499,10 +2536,11 @@ function createConversation(opts) {
    * The window's channels or Claude Code's process wrapper changed (index.js): a process its channel would now start
    * otherwise (another program, arguments or variables, or through the wrapper or not) is let go once no turn runs, so
    * that the next message starts the program as the settings now say rather than going on in one that, say, cannot sign
-   * in; a turn running now ends first. True when the process is to go.
+   * in; a turn running now ends first. A conversation that keeps its channel is not moved by channels added, removed or
+   * reordered around it (channel-pin.js). True when the process is to go.
    */
   conv.launchChanged = () => {
-    if (!proc || !ranLaunch || ranLaunch === launchKey(pick(channelsOf(), channel))) return false;
+    if (!proc || !ranLaunch || ranLaunch === launchKey(mine())) return false;
     if (current) { relaunch = true; return true; }
     conv.stop(RELAUNCH);
     return true;
@@ -2671,7 +2709,7 @@ function createConversation(opts) {
      program's answer to initialize and what it said it applies, the choices made here, and how the program was
      started. */
   const liveState = (relaunching) => ({
-    channel, model, effort, mode, initMode, ultracodeWanted,
+    channel: (ranChannel || mine()).name, model, effort, mode, initMode, ultracodeWanted,
     turn: current ? { id: current.turnId, sent: current.sent !== false, aborting: !!current.aborting, begun: !!current.begun, opener: current.opener ? current.opener.uuid : '' } : null,
     mapperTurn: mapper.turnId, stopped: mapper.stopped,
     inbox: [...inbox.values()].filter((e) => !e.withdrawn).map((e) => ({ uuid: e.uuid, blocks: e.blocks, text: e.text, attachments: e.attachments, taken: !!e.taken, shown: !!e.shown,
@@ -2751,7 +2789,11 @@ function createConversation(opts) {
   conv.takeOver = (child, kept) => new Promise((resolve) => {
     const st = kept && kept.state && typeof kept.state === 'object' ? kept.state : {};
     if (proc || disposed || !child || typeof child.follow !== 'function') { resolve(false); return; }
-    if (typeof st.channel === 'string' && (!st.channel || channelsOf().some((c) => c.name === st.channel))) channel = st.channel;
+    /* The program runs on the channel that host kept, which this conversation keeps too; with none named there, on the
+       one it keeps here, else the first. */
+    const keptThere = pin.given(channelsOf(), typeof st.channel === 'string' ? st.channel : '');
+    keep(keptThere ? channelsOf().find((c) => c.name === keptThere) : mine());
+    ranChannel = mine();
     const link = adoptLink(child);
     const cut = Math.max(0, Number(kept && kept.cut) || 0);
     proc = link;
@@ -3013,7 +3055,7 @@ function createConversation(opts) {
   };
   conv.running = () => !!proc;
   conv.pid = () => (proc ? proc.pid : 0);
-  conv.channel = () => pick(channelsOf(), channel).name;
+  conv.channel = () => mine().name;
 
   if (existing) {
     const file = sessions.transcriptOf(id, { cwd, env: here() });
