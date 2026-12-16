@@ -2578,16 +2578,18 @@
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js). */
       if (lang && lang[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m) });
     }
-    if (AGENT === 'Codex') wrapTables(target);
+    if (AGENT === 'Codex' || AGENT === 'Claude Code') wrapTables(target);
   }
 
-  /* On Codex's page a reply's table scrolls sideways in a box of its own, named Table, as the Claude Code panel's new
-     look draws one; the arrow keys scroll it too once it has the focus, and it is faded at a side that has more to show. */
+  /* On a Codex or Claude Code page a reply's table scrolls sideways in a box of its own, named Table, as the Claude Code
+     panel's new look draws one; the arrow keys scroll it too once it has the focus, and it is faded at a side that has
+     more to show. On a Claude Code page the table's edge, corners and fill are on the box around it (`boxed`), as that
+     panel's data-table-box has them, so that they stay in place while the table scrolls. */
   function wrapTables(target) {
     const tables = [...target.querySelectorAll('table')];
     if (!tables.length) return;
     tables.forEach((table) => {
-      const box = el('div', 'md-table');
+      const box = el('div', AGENT === 'Claude Code' ? 'md-table boxed' : 'md-table');
       const scroll = el('div', 'table-scroll');
       scroll.tabIndex = 0;
       scroll.setAttribute('role', 'group');
@@ -3473,7 +3475,8 @@
   /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
      Claude Code keeps a plan in is "plan" on the row that writes it, which stays closed; the call that presents the plan
      is "Claude's plan" with the plan's title, which opens the plan's tab (planRow); a WebFetch is "Web fetch" and its
-     address; going into plan mode is a line, "Plan mode" and then "Entered", with nothing to open. */
+     address; going into plan mode is a line, "Plan mode" and then "Entered", with nothing to open; a call of an MCP
+     tool is "Importer MCP" and the tool's words (mcpRow). */
   const PLAN_FILE = /[\\/]\.claude[\\/]plans[\\/][^\\/]+\.md$/;
   function ownRow(item) {
     const path = item.file && typeof item.file.path === 'string' ? item.file.path : '';
@@ -3482,7 +3485,14 @@
     if (item.name === 'WebFetch') return { name: 'Web fetch', summary: String(item.summary || '') };
     if (item.name === 'WebSearch') return { name: 'Web search', summary: String(item.summary || '') };
     if (item.name === 'EnterPlanMode') return { name: 'Plan mode', summary: '', entered: true };
-    return CLOUD ? CLOUD.ownRow(item) : null;
+    return (CLOUD && CLOUD.ownRow(item)) || mcpRow(item);
+  }
+  /* A call of an MCP tool named as the Claude Code panel names its row, "Importer MCP" and "import details" (O.mcpHead),
+     marked `mcp`; null for any other call, and for the editor's problems, which have a row of their own
+     (O.diagnosticsView). */
+  function mcpRow(item) {
+    const head = /^mcp__/.test(String(item.name || '')) && !O.diagnosticsView(item) ? O.mcpHead(item.name, item.input) : null;
+    return head ? { ...head, mcp: true } : null;
   }
   /* The plan a plan call presents: from the call's input when that carries the plan, as Claude Code's ExitPlanMode
      once took it, else from the call's request, which Claude Code's engine gives the plan with. { plan, file }, '' for
@@ -5347,9 +5357,10 @@
     b.append(icon(name));
     return b;
   }
-  /* The Copy button's words under a reply. On a Codex page they are the Claude Code panel's: its hover Copy response,
-     its name for a screen reader Copy response to clipboard, both kept while it shows it copied. */
-  const REPLY_COPY = AGENT === 'Codex' ? 'Copy response' : 'Copy the reply', REPLY_COPY_NAME = AGENT === 'Codex' ? `${REPLY_COPY} to clipboard` : REPLY_COPY;
+  /* The Copy button's words under a reply. On a Codex or Claude Code page they are the Claude Code panel's: its hover
+     Copy response, its name for a screen reader Copy response to clipboard, both kept while it shows it copied; an
+     OpenCode page's says Copy the reply, then Copied. */
+  const REPLY_COPY = AGENT === 'OpenCode' ? 'Copy the reply' : 'Copy response', REPLY_COPY_NAME = AGENT === 'OpenCode' ? REPLY_COPY : `${REPLY_COPY} to clipboard`;
   function replyActions(host) {
     if (!host.acts) {
       host.acts = el('div', 'reply-acts');
@@ -5784,6 +5795,11 @@
         /* Once answered, the question's row in its place carries the call's figures, as the call's row did. */
         if (asked && asked.qBox && asked.time && !asking) callFiguresInto(asked, item);
         const own = NEW_LOOK && AGENT === 'Claude Code' ? ownRow(item) : null;
+        /* Claude Code's call of an MCP tool (ownRow, mcpRow) has the tool's words after a dot, and the tool's own name as
+           the hover of its name. */
+        const mcp = !!own && own.mcp === true && !asking;
+        entry.el.classList.toggle('mcp-row', mcp);
+        if (mcp) entry.name.title = item.name; else entry.name.removeAttribute('title');
         /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
            words. */
         const viewed = O.viewedImage(AGENT, item.name, item.file);
@@ -5864,6 +5880,9 @@
         /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
         /* One Codex read as reading or searching files is a line, as on Codex's own page. */
         if (!shut && P.isShell(item.name) && !named && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
+        /* An MCP call on a Claude Code page shows its result under its row once the call has ended, as the Claude Code
+           panel's new look shows one; closed by the user, it stays closed. */
+        if (mcp && item.state !== 'running' && !entry.shownOnce && prompt == null) { entry.shownOnce = true; setOpen(entry, true); }
         /* An MCP call on a Codex page shows its result under its row once it has one, as the Claude Code panel's new look
            shows an MCP call's. */
         if (AGENT === 'Codex' && item.mcp && item.state !== 'running' && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
@@ -10898,7 +10917,33 @@
     input.focus();
   }
 
+  /* Sends `command`, picked from the / menu, and leaves `rest` in the box. `alone` keeps what waits in the box to go
+     with the next message (pictures, documents, selections, the files the words name) out of it, and gives a box that
+     took no message (send-blocked.js) its words back as they were. */
+  function sendPicked(command, rest, alone) {
+    const was = input.value;
+    const held = alone ? { images: images.splice(0), documents: documents.splice(0), selections: selections.splice(0), picked } : null;
+    if (held) picked = [];
+    input.value = command;
+    submit();
+    const sent = !input.value;
+    if (held) {
+      images.push(...held.images);
+      documents.push(...held.documents);
+      selections.push(...held.selections);
+      picked = held.picked;
+      if (held.images.length || held.documents.length || held.selections.length) renderAttachments();
+    }
+    const back = held && !sent ? was : rest;
+    if (back) { input.value = back; saveDraft(); paintSend(); }
+    input.focus();
+  }
+
+  /* Whether the row accept takes was picked with Tab, which it reads once. */
+  let pickByTab = false;
   function accept(i) {
+    const viaTab = pickByTab;
+    pickByTab = false;
     const it = menu && menu.items[i];
     if (!it) return;
     if (CX && CX.owns(menu.kind)) {
@@ -10958,15 +11003,17 @@
       it.run();
       return;
     }
-    /* On a Codex page a command of the agent's own (/init, /compact) is sent once it is picked, as Claude Code's panel
-       sends the command picked from its menu; the rest of the box stays in it. */
-    if (menu.kind === 'slash' && AGENT === 'Codex' && !it.page && it.args !== true) {
+    /* A command of the agent's own (/init, /compact) is sent once it is picked, as Claude Code's panel sends the command
+       picked from its menu, without the words it may take; the rest of the box stays in it. On a Codex page Tab and
+       words before the slash send it too. On a Claude Code page, as in its panel, Tab (`viaTab`) or words before the
+       slash put it in the box for words to follow, and what waits to go with the next message (pictures, documents,
+       selections) stays for it. */
+    const sendsPick = menu.kind === 'slash' && !it.page && it.args !== true
+      && (AGENT === 'Codex' || (AGENT === 'Claude Code' && !viaTab && !input.value.slice(0, menu.token.start).trim()));
+    if (sendsPick) {
       const rest = (input.value.slice(0, menu.token.start) + input.value.slice(menu.token.end).replace(/^ /, '')).trim();
-      input.value = `/${it.name}`;
       closeMenu();
-      submit();
-      if (rest) { input.value = rest; saveDraft(); paintSend(); }
-      input.focus();
+      sendPicked(`/${it.name}`, rest, AGENT === 'Claude Code');
       return;
     }
     if (menu.kind === 'slash') r = C.insertToken(input.value, menu.token, `/${it.name}`);
@@ -11310,6 +11357,7 @@
       }
       /* Tab with no row lit takes the first when it is a slash command, as Claude Code's panel completes one. */
       const first = menu.items[0];
+      pickByTab = e.key === 'Tab';
       accept(menu.index >= 0 ? menu.index : menu.kind === 'slash' && first && typeof first.toggle !== 'boolean' && !first.action ? 0 : -1);
       return;
     }
@@ -11544,8 +11592,10 @@
         api.postMessage({ type: 'copy', text: entry.item.text || '' });
         act.classList.add('copied');
         act.replaceChildren(icon('check'));
-        if (AGENT !== 'Codex') { act.title = 'Copied'; act.setAttribute('aria-label', 'Copied'); }
-        setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = REPLY_COPY; act.setAttribute('aria-label', REPLY_COPY_NAME); }, AGENT === 'Codex' ? 2000 : 1500);
+        if (AGENT === 'OpenCode') { act.title = 'Copied'; act.setAttribute('aria-label', 'Copied'); }
+        /* The Claude Code panel's button tells a screen reader it copied, its name staying as it was. */
+        if (AGENT === 'Claude Code') sayToReader('Copied to clipboard');
+        setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = REPLY_COPY; act.setAttribute('aria-label', REPLY_COPY_NAME); }, AGENT === 'OpenCode' ? 1500 : 2000);
       } else toggleMark(entry);
       return;
     }

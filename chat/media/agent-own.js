@@ -258,6 +258,71 @@
     return code !== null && code !== 0 ? code : null;
   }
 
+  /* A call of an MCP tool (mcp__<server>__<tool>) named as Claude Code's panel names its row, or null for any other
+     call: { name, summary, tool, about }. `name` is the server's and "MCP": each of its parts between underscores starts
+     with a capital, a few written as their makers write them (GitHub); a claude.ai connector's (claude_ai_<name>) is
+     "claude.ai <name>", and a plugin's server (plugin_<name>_<name>) is the plugin's name and "plugin MCP". `tool` is
+     the tool's name in words ("import details"), `about` what the call works on where its input says it (mcpAbout),
+     and `summary` the two, which the page draws after a dot. `input` is the call's input, as an object or its JSON. */
+  const MCP_WORDS = Object.freeze({ Github: 'GitHub', Pubmed: 'PubMed', Ai: 'AI', 'Claude-in-chrome': 'Claude in Chrome' });
+  const PLUGIN_SERVER = /^plugin_([^_]+)_\1$/;
+  /* A plugin's name that is one of Claude's own servers keeps the server's name and plain "MCP". */
+  const NOT_A_PLUGIN = /^(claude|anthropic|org_?connector|client_|(chrome|ide|computer_use|workspace)$)/;
+  const serverWords = (s) => (s.startsWith('claude_ai_') ? s.replace('_', '.').replace(/_/g, ' ')
+    : s.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).map((w) => MCP_WORDS[w] || w).join(' '));
+  const toolWords = (t) => t.split(/[_-]/.test(t) ? /[_-]+/ : /(?<=[a-z\d])(?=[A-Z])|(?<=[A-Z]{2})(?=[A-Z][a-z]{2})/)
+    .filter(Boolean).map((w) => (/.[A-Z]/.test(w) ? w : w.toLowerCase())).join(' ') || t;
+  function mcpHead(name, input) {
+    const s = String(name || '');
+    if (!s.startsWith('mcp__')) return null;
+    const [server, ...rest] = s.slice(5).split('__');
+    if (!server) return null;
+    const tool = rest.join('__');
+    const plugin = (PLUGIN_SERVER.exec(server) || [])[1];
+    const key = plugin ? plugin.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase().replace(/[-_]+/g, '_').replace(/^_|_$/g, '') : '';
+    const own = plugin && !NOT_A_PLUGIN.test(key) ? plugin : '';
+    const words = tool ? toolWords(tool) : '';
+    const about = mcpAbout(input);
+    return { name: `${serverWords(own || server)} ${own ? 'plugin MCP' : 'MCP'}`, summary: [words, about].filter(Boolean).join(' '), tool: words, about };
+  }
+  /* What an MCP call works on, from its input as Claude Code's panel finds it, or '': the first of a few fields it
+     names (a channel as #name, an address by its host, a message's first words), else the first of the fields a tool
+     names its subject by, a number of an issue with #, a field ending in key only for an issue's key (ABC-12), cut to
+     ABOUT_MAX with an ellipsis (a path at its start). A file:// address is its path. */
+  const ABOUT_FIRST = ['query', 'message', 'channel', 'repo', 'url', 'path', 'title', 'search', 'text'];
+  const ABOUT_AS_IS = new Set(['query', 'repo', 'path', 'title', 'search']);
+  const ABOUT_THEN = ['element', 'selector', 'sql', 'command', 'file_path', 'filePath', 'file', 'filename', 'uri', 'name', 'subject', 'summary',
+    'description', 'pullNumber', 'pull_number', 'issueNumber', 'issue_number', 'number', 'issueId', 'issue_id', 'issueKey', 'issue_key', 'issueIdOrKey', 'key', 'id'];
+  const ISSUE_NUMBERS = ['pullNumber', 'pull_number', 'issueNumber', 'issue_number'];
+  const ISSUE_KEY = /^[A-Z][A-Z\d]{1,9}-\d{1,7}$/;
+  const ABOUT_MAX = 80;
+  const cut = (v, n) => (v.length > n ? `${v.slice(0, n)}…` : v);
+  function mcpAbout(input) {
+    let i = input;
+    try { i = typeof input === 'string' ? (input.trim() ? JSON.parse(input) : {}) : input; } catch (_) { i = {}; }
+    if (!i || typeof i !== 'object' || Array.isArray(i)) return '';
+    const first = ABOUT_FIRST.find((k) => typeof i[k] === 'string' && i[k]);
+    if (first && !ABOUT_AS_IS.has(first)) {
+      const v = i[first];
+      if (first === 'channel') return `#${v}`;
+      if (first === 'url') { try { return new URL(v).hostname; } catch (_) { return cut(v, 30); } }
+      return cut(v, 40);
+    }
+    for (const k of first ? [first] : ABOUT_THEN) {
+      const v = i[k];
+      if (/key$/i.test(k) && !(typeof v === 'string' && ISSUE_KEY.test(v))) continue;
+      const said = typeof v === 'number' ? `${/number$/i.test(k) ? '#' : ''}${v}` : typeof v === 'string' && !/[\r\n]/.test(v.trim()) ? pathOfUri(v.trim().replace(/\s+/g, ' ')) : '';
+      if (!said) continue;
+      if (k === 'repo' && /^(?=.{1,60}$)[\w.-]+(\/[\w.-]+)?$/.test(said)) {
+        const n = ISSUE_NUMBERS.map((x) => i[x]).find((x) => typeof x !== 'object' && /^[1-9]\d{0,8}$/.test(String(x)));
+        if (n !== undefined) return `${said}#${n}`;
+      }
+      if (said.length <= ABOUT_MAX) return said;
+      return /^file|uri|path/.test(k) ? `…${said.slice(-ABOUT_MAX)}` : `${said.slice(0, ABOUT_MAX)}…`;
+    }
+    return '';
+  }
+
   /* The name and summary a call's row shows in Codex's words, or null for the call's own: a command Codex read as
      reading, listing or searching files says so (Read report.py, Searched for total in src, Listed src; one that did
      more than one kind of these, Explored with each), and an MCP call names its server by its title and the tool by what
@@ -365,5 +430,5 @@
     return lines[0] || 'Image generation failed';
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, failedCode, callHead, diagnosticsView, effortFixedNote, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN, blockedPrompt };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, failedCode, callHead, diagnosticsView, effortFixedNote, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN, blockedPrompt, mcpHead, mcpAbout };
 }));
