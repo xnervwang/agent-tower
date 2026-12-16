@@ -2,7 +2,7 @@
 
 Agent Tower's chat pages show a bar just above your conversation's message box with counts of work plan rows by state, the number of questions waiting for you and which conversation supervises yours.
 
-![The plan bar above Claude Code's message box, with 11 rows being discussed, 5 to do and 4 questions to decide](../images/shots/plan-bar.png)
+![The plan bar above the message box of a Claude Code conversation, with 11 rows being discussed, 5 to do and 4 questions to decide](../images/shots/plan-bar.png)
 
 ## Read the bar
 
@@ -15,15 +15,15 @@ From left to right, you see the plan's states, then your questions, the supervis
 | `All rows done`, with a green check | No row is open | | Shows the plan in the Work plan view |
 | `N to decide`, with a question mark, in a solid amber capsule | How many rows wait for your answer | `N questions for you` and each question with its row number | Opens the first question in the [Answer view](conversations-panel.md#answer-a-question) |
 | The supervisor label | The lead supervisor, or in a supervisor what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor; with no lead, shows the plan in the Work plan view. In a supervisor, opens the [Supervisor panel](supervisor.md), where you choose the conversations it manages. |
-| The arrow | | | Shows the plan in the Work plan view |
+| The arrow | | The same list as `Plan` | Shows the plan in the Work plan view |
 
-You see state bubbles in this order: doing, waiting, discussing, to do. Parked rows have no bubble. The counts in the state bubbles and `to decide` add up to the number of open rows that are not parked. The `Plan` hover starts with the conversation's current row: the most deeply nested doing row, or the first in plan order if several are equally deep. If there's no doing row, the conversation has no current row and the list starts with `N rows not done`. Parked rows appear in a fainter grey in the hover lists.
+You see state bubbles in this order: doing, waiting, discussing, to do. Parked rows have no bubble. The counts in the state bubbles and `to decide` add up to the number of open rows that are not parked. The `Plan` hover starts with the conversation's current row: the most deeply nested doing row, or the first in plan order if several are equally deep. If there's no doing row, the conversation has no current row and the list starts with `N rows not done`. In the hover lists, a parked row's pause icon is faint grey. Its title uses the normal text colour.
 
 A list opens after you rest your pointer on the bar for 350 ms, above the bar if there is room and below it otherwise.
 
-The bar is hidden when the conversation has no plan or its plan file can't be read.
+The bar is hidden when the conversation has no plan or its plan file can't be read. If your conversation has a supervisor but no plan rows, you won't see the supervisor label either.
 
-You can also use Enter or Space to activate the bar, a state bubble or the `to decide` capsule.
+You can use Enter or Space to activate the bar, the `to decide` capsule or the supervisor label when the label has something to open. The state bubbles do not take keyboard focus.
 
 ## Waiting rows in the hover lists
 
@@ -31,7 +31,7 @@ When a row waits for another conversation or another row, a second line in the h
 
 For a conversation, the line reads `waiting for "<title>"`, with the same title you see in the **Work plan** view (see [Rows that wait for something](work-plan.md#rows-that-wait-for-something)). Rest your pointer on the line to see `It is doing: <title>`, where `<title>` is the first doing row in that conversation's plan. If it has no doing row, nothing appears.
 
-Click the conversation link to bring the window that shows it to the front, just as you do with the arrow on its row in the **Conversations** view. If you closed the tab and the agent is still running in Agent Tower's background process, the link reopens the tab in this window without checking other windows first. If the conversation is not open, it opens in this window when the agent's extension can open it here. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
+Click the conversation link to bring the window that shows it to the front, just as you do with the arrow on its row in the **Conversations** view. If you closed the tab and the agent is still running in Agent Tower's background process, the link reopens the tab in this window without checking other windows first. If the conversation is not open, Agent Tower opens its Claude Code, Codex and OpenCode conversations in this window. If another extension added the conversation to the list, it opens here if that extension can open it here. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
 
 A row that waits for row 3 gets the line `waiting for row 3 "<title>"`. Once row 3 closes, the line ends with `(done)` or `(dropped)`. Click the row link to show this conversation's plan in the **Work plan** view, with row 3 selected and the rows it sits under expanded. A missing row shows as `waiting for row 3 (no such row)`, and clicking it shows the plan with nothing selected.
 
@@ -57,7 +57,7 @@ Below 400 pixels wide, the bar hides `Plan`, the arrow and the words `All rows d
 
 ## Colours
 
-The bubbles use the same icons and colours as the [rows in the **Work plan** view](work-plan.md#rows-and-states), so they follow your VS Code colour theme. The names in parentheses are the theme colours used.
+The bubbles use the same theme colours as the [rows in the **Work plan** view](work-plan.md#rows-and-states). The bar draws its own icons in the same style as the view's icons. The names in parentheses are the theme colours used.
 
 | Part | Icon or text | Fill |
 | --- | --- | --- |
@@ -73,17 +73,18 @@ The doing and discussing icons are darker in light themes, and in high contrast 
 
 ## Turn the bar off
 
-Each extension has its own setting for the bar, described in its handbook.
+Turn off `agentTower.chat.planBar` to hide the bar in Claude Code, Codex and OpenCode conversations. If you turned the bar off in Claude Code Plus (`claudeCodePlus.show.planBar`) or Codex Plus (`codexPlus.planBar`), Agent Tower copied that value to `agentTower.chat.planBar` once, unless you had already set `agentTower.chat.planBar` yourself.
 
-| Extension | Setting |
-| --- | --- |
-| Claude Code Plus | `claudeCodePlus.show.planBar` |
-| Codex Plus | `codexPlus.planBar` |
-| Agent Tower's chat pages, for Claude Code, Codex and OpenCode conversations alike | `agentTower.chat.planBar` |
+## Settings
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `agentTower.chat.planBar` | `true` | Shows the bar above the message box of Claude Code, Codex and OpenCode conversations |
+| `agentTower.chat.supervisorBadgeLanguage` | `auto` | The language of the supervisor label, `to decide` and the waiting words: `auto` (VS Code's display language), `chinese` or `english` (see [Limits](#limits)) |
 
 ## Limits
 
-- The supervisor label, `to decide` and the waiting words (`waiting for ...`) come in English, Simplified Chinese or Traditional Chinese, as set by the extension that draws the bar. `Plan`, `All rows done`, the headings of the plan, state and question lists, and `and N more` are in English.
+- `agentTower.chat.supervisorBadgeLanguage` sets the language for the supervisor label, `to decide`, `waiting for ...`, the `It is doing: ...` tip and `and N more` at the end of a supervisor's list of conversations it manages. The default, `auto`, follows VS Code's display language and uses Traditional Chinese for `zh-tw`, `zh-hk`, `zh-mo` and `zh-hant`. Set it to `chinese` to use Chinese, with Simplified Chinese when the display language is not Chinese. Set it to `english` to keep this text in English. `Plan`, `All rows done`, the headings of the plan, state and question lists, and `and N more` in the other lists are always in English.
 
 ## See also
 
