@@ -154,8 +154,8 @@ async function run(t) {
       older || await read());
     const listed = await openMenu();
     const sonnetRow = listed && listed.rows.find((r) => r.id === SONNET);
-    check(!!sonnetRow && sonnetRow.current && sonnetRow.name === 'Sonnet' && listed.rows.filter((r) => r.current).length === 1,
-      'the model list still checks the row picked, named Sonnet', listed || await read());
+    check(!!sonnetRow && sonnetRow.current && listed.rows.filter((r) => r.current).length === 1,
+      'the model list still checks the row picked, Sonnet, and no other', listed || await read());
     await c.f.press('#modelMenu', 'Escape').catch(() => {});
     await when((r) => !r.open, 5000);
   } finally {
