@@ -2696,6 +2696,9 @@
   /* What a screen reader calls an open request's card and its details on a Claude Code or OpenCode page
      (claude-card-groups.js). */
   const CG = AGENT !== 'Codex' && window.ClaudeCardGroups ? window.ClaudeCardGroups : null;
+  /* How a call ended and the arrow after it as one button that folds the row's change, on a Claude Code or OpenCode page
+     (claude-ended-fold.js). */
+  const EFOLD = AGENT !== 'Codex' && window.ClaudeEndedFold ? window.ClaudeEndedFold : null;
   /* The columns of a change's numbers and signs on a Claude Code or OpenCode page, as the Claude Code panel's new look
      lays them out (claude-diff-columns.js, drawChange). */
   const DC = AGENT !== 'Codex' && window.ClaudeDiffColumns ? window.ClaudeDiffColumns : null;
@@ -6650,6 +6653,7 @@
     entry.open = open;
     entry.el.classList.toggle('open', open);
     entry.head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (EFOLD) EFOLD.expand(entry.state, open);
   }
 
   function fill(entry, item) {
@@ -6982,6 +6986,9 @@
           const ask = item.permissionItem ? nodes.get(item.permissionItem) : null;
           HR.paint(entry, HR.holds(item, ask && ask.item ? { decided: !!ask.item.decision, folded: foldedAsks.includes(ask.item.requestId) } : null));
         }
+        /* How a call ended, where it folds the row's change, is a button with the caret after it (claude-ended-fold.js);
+           after HR, which gives a row that is not held its arrow back, as this hides the row's arrow for the caret's. */
+        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, change }), entry.open);
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
           entry.childC.box.hidden = false;

@@ -1,0 +1,102 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * How a call ended and the arrow after it, on a Claude Code or OpenCode page, as the Claude Code panel's new look draws
+ * the row of an edit or a write that did not end done (media/chat.js, media/claude-ended-fold.css). The tests require
+ * this file; the page loads it as window.ClaudeEndedFold before chat.js.
+ *
+ * - Such a row's words at its end are a pill (Declined, Stopped, Interrupted: claude-row-look.css). Where the row's box
+ *   is the lines of its change, the pill and an arrow after it are one button that folds that box: named by the words
+ *   and "diff" ("Declined, diff"), expanded while the box shows, reached with Tab, Enter or Space folding the box as a
+ *   click on the row does. The arrow is the new look's caret, pointing right, down while the box shows.
+ * - The row's own arrow (.chev) is not drawn then: the one in the button takes its place, so that the row has one.
+ * - Any other row's state is left as chat.js paints it; what this file gave a state it takes back once the state no
+ *   longer folds a change, and only that.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.ClaudeEndedFold = api;
+}(typeof self !== 'undefined' ? self : this, () => {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const ON = 'ended-fold';
+  const CARET = 'ended-caret';
+
+  /* Whether the row of call `item` ends in a pill that folds its change: its state's words `words` are how the call
+     ended where it did not end done (`declined`, the call's P.outcomeOf, on a call that did not end done, or a call
+     stopped while it ran, state 'aborted'), and the row's box is change `change`, which has lines to show. */
+  function folds(o = {}) {
+    const it = o.item && typeof o.item === 'object' ? o.item : {};
+    if (!o.words) return false;
+    const ended = (!!o.declined && it.state !== 'done') || it.state === 'aborted';
+    const change = o.change && typeof o.change === 'object' ? o.change : null;
+    return ended && !!change && Array.isArray(change.rows) && change.rows.length > 0;
+  }
+
+  /* What a screen reader calls that button, as the panel names it: the words and what they fold. */
+  function label(words) {
+    return `${String(words || '').trim()}, diff`;
+  }
+
+  /* The new look's caret, pointing right. */
+  function caret(doc) {
+    const svg = doc.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', CARET);
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const line = doc.createElementNS(SVG_NS, 'path');
+    line.setAttribute('d', 'M6 4L10 8L6 12');
+    svg.append(line);
+    return svg;
+  }
+
+  /* The row's own arrow, after `state` in its head. */
+  function rowArrow(state) {
+    const head = state && state.parentNode;
+    return head && head.children ? [...head.children].find((c) => c.classList && c.classList.contains('chev')) || null : null;
+  }
+  /* The caret in `state`, null for none. */
+  const caretIn = (state) => [...(state.children || [])].find((c) => c.getAttribute && c.getAttribute('class') === CARET) || null;
+
+  /* State `state`, a row's .tool-state whose words chat.js has just written: the button with the caret after them
+     while `on` (folds), expanded while `open`; else what an earlier paint gave it taken back. `doc` makes the caret,
+     the state's own document by default. */
+  function paint(state, on, open, doc = state && state.ownerDocument) {
+    if (!state || !state.classList) return;
+    const was = state.classList.contains(ON);
+    const arrow = rowArrow(state);
+    if (on) {
+      const name = label(state.textContent);
+      state.classList.add(ON);
+      if (state.getAttribute('role') !== 'button') state.setAttribute('role', 'button');
+      if (state.getAttribute('tabindex') !== '0') state.setAttribute('tabindex', '0');
+      if (state.getAttribute('aria-label') !== name) state.setAttribute('aria-label', name);
+      state.dataset.foldName = name;
+      expand(state, open);
+      if (!caretIn(state)) state.append(caret(doc));
+      if (arrow) arrow.hidden = true;
+      return;
+    }
+    if (!was) return;
+    state.classList.remove(ON);
+    if (state.getAttribute('role') === 'button') state.removeAttribute('role');
+    if (!state.dataset.opens) state.removeAttribute('tabindex');
+    if (state.getAttribute('aria-label') === state.dataset.foldName) state.removeAttribute('aria-label');
+    delete state.dataset.foldName;
+    state.removeAttribute('aria-expanded');
+    for (let c = caretIn(state); c; c = caretIn(state)) c.remove();
+    if (arrow) arrow.hidden = false;
+  }
+
+  /* That button's state of being open, `open`, once the row is opened or folded; nothing for any other state. */
+  function expand(state, open) {
+    if (!state || !state.classList || !state.classList.contains(ON)) return;
+    const v = open ? 'true' : 'false';
+    if (state.getAttribute('aria-expanded') !== v) state.setAttribute('aria-expanded', v);
+  }
+
+  return { folds, label, caret, paint, expand, ON, CARET };
+}));
