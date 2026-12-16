@@ -90,13 +90,18 @@ async function run(t) {
   if (!c) return;
   const EDITOR = common.EDITOR;
   try {
-    /* The chat's group `px` wide, an empty group beside it, until the page is that wide. */
+    /* The chat's group `px` wide, an empty group beside it, until the page is that wide. A zoomed-out window lays the
+       groups out on whole screen pixels, and its page can come out a few pixels short of the group's size: each try asks
+       for the size the last one missed by more. */
     const width = async (px) => {
-      for (let i = 0; i < 3; i++) {
+      let ask = px;
+      for (let i = 0; i < 4; i++) {
         const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-        await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg.a }, { size: arg.b }] }); return true;', { a: px, b: Math.max(200, area - px) });
+        await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg.a }, { size: arg.b }] }); return true;', { a: ask, b: Math.max(200, area - ask) });
         const w = await until(async () => { await c.again(); const x = c.f ? await c.f.evaluate(() => innerWidth) : 0; return Math.abs(x - px) <= 1 ? x : null; }, 5000, 200);
         if (w) return w;
+        const got = c.f ? await c.f.evaluate(() => innerWidth) : 0;
+        if (got > 0) ask += px - got;
       }
       return c.f ? c.f.evaluate(() => innerWidth) : 0;
     };
