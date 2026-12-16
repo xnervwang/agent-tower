@@ -21,8 +21,8 @@ module.exports = async ({ eq, root }) => {
     { id: 'house-model', model: 'house-model', displayName: 'House model', hidden: true, defaultReasoningEffort: 'low', supportedReasoningEfforts: efforts('low'),
       upgradeInfo: { model: 'gpt-6.2-sol', retirementAt: null } },
   ];
-  const u = upgradeOf(list, 'gpt-5.6-sol', Date.UTC(2026, 11, 16));
+  const u = upgradeOf(list, 'gpt-5.6-sol', Date.UTC(2026, 11, 1));
   eq([u && u.modelName, u && u.replacement.displayName], ['GPT-5.6 Sol', 'GPT-6.2 Sol'], 'both models named as Codex\'s composer names them');
   eq([u && u.model, u && u.replacement.model], ['gpt-5.6-sol', 'gpt-6.2-sol'], 'the ids stay as Codex gives them');
-  eq(upgradeOf(list, 'house-model', Date.UTC(2026, 11, 16)).modelName, 'House model', 'a name not starting with GPT is left as it is');
+  eq(upgradeOf(list, 'house-model', Date.UTC(2026, 11, 1)).modelName, 'House model', 'a name not starting with GPT is left as it is');
 };
