@@ -1,0 +1,140 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Through extension.js: Open Codex Sidebar and New Chat in ChatGPT Sidebar show a Codex conversation's page in the
+ * sidebar that has no thread yet, as Codex's own sidebar opens on its new chat page, and the thread is started by the
+ * first message sent there. While New Conversation starts another agent the page is one made for the view; while it
+ * starts Codex it is the sidebar's empty view. Codex here is the stand-in app-server (test/fake-codex-app-server.js),
+ * whose requests are logged.
+ */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const fake = require('../host/fake-vscode');
+
+const ROOT = path.join(__dirname, '..', '..');
+const REPO = path.join(ROOT, '..');
+const { vscode, control } = fake.create();
+fake.install(vscode);
+const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-codex-panel-sidebar-'));
+const CODEX_HOME = path.join(HOME, 'codex');
+fs.mkdirSync(CODEX_HOME);
+const LOG = path.join(HOME, 'requests.jsonl');
+const STATE = path.join(HOME, 'modes.json');
+fs.writeFileSync(STATE, '{}');
+process.env.AGENT_TOWER_CHAT_HOME = HOME;
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
+control.state.config['agentTower.chat.codex.channels'] = [{ name: 'Test', program: process.execPath, args: [path.join(REPO, 'test', 'fake-codex-app-server.js')],
+  env: { FAKE_CODEX_EXTRA: path.join(REPO, 'test', 'fake-codex', 'modes.js'), FAKE_MODES_STATE: STATE, FAKE_CODEX_LOG: LOG, CODEX_HOME } }];
+/* New Conversation starts OpenCode: the sidebar's empty view is not a Codex page. */
+control.state.config['agentTower.chat.engine'] = 'opencode';
+const extension = require('../../index');
+test.after(() => extension.deactivate());
+
+const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { if (v === undefined) m.delete(k); else m.set(k, v); }, keys: () => [...m.keys()] });
+const context = {
+  subscriptions: [],
+  secrets: control.secrets,
+  extensionPath: ROOT,
+  extensionUri: vscode.Uri.file(ROOT),
+  globalStorageUri: vscode.Uri.file(path.join(HOME, 'storage')),
+  globalState: memento(new Map()),
+  workspaceState: memento(new Map()),
+  extension: { packageJSON: { version: '0.0.1' } },
+};
+/* Waits for fn() to hold, each look after the window and the stand-in have had a turn to go on. */
+const until = async (fn, ms = 10000) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await fn();
+    if (v || Date.now() > end) return v;
+    await new Promise((r) => setTimeout(r, 30));
+  }
+};
+const requests = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const sent = (method) => requests().filter((r) => r.method === method).map((r) => r.params);
+const run = (id) => vscode.commands.executeCommand(id);
+
+let api = null;
+let view = null;
+const shown = () => api.test.sidebar();
+
+/* Sends the page of the conversation the sidebar shows its first message, and waits for the conversation started for
+   it to take the view and be sent the message. */
+async function firstMessage(text) {
+  const was = shown().current;
+  view.fromPage({ type: 'ready' });
+  view.fromPage({ type: 'send', text });
+  const next = await until(() => { const s = shown(); return s.current && s.current !== was ? s.current : ''; });
+  assert.ok(next, 'a conversation started for the message takes the view');
+  const turn = await until(() => sent('turn/start').find((p) => p.threadId === next));
+  assert.ok(turn, 'and it is sent the message');
+  assert.strictEqual((turn.input.find((c) => c.type === 'text') || {}).text, text);
+  return next;
+}
+
+test('Open Codex Sidebar, while New Conversation starts another agent, starts no thread before the first message', async () => {
+  const core = { version: '1.20.0', features: [], sources: [], registerSource(s) { core.sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; } };
+  vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(HOME), name: 'home', index: 0 }];
+  api = extension.activate(context, { core });
+  await api.test.registered;
+  const opened = [];
+  control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
+  await run('agentTower.chat.openCodexSidebar');
+  view = control.view();
+  control.state.views[shown().viewId].provider.resolveWebviewView(view);
+  const id = await until(() => shown().current);
+  assert.ok(id, 'the sidebar shows a conversation');
+  assert.ok(await until(() => api.test.snapshot(id)), 'open in the view');
+  assert.match(api.test.snapshot(id).model, /^codex\//, 'a Codex one');
+  assert.deepStrictEqual(opened, [], 'no tab');
+  /* The stand-in has had a turn to log a thread/start sent with the command. */
+  await new Promise((r) => setTimeout(r, 300));
+  assert.deepStrictEqual(sent('thread/start'), [], 'no thread is started for it');
+
+  await firstMessage('list the files');
+  assert.strictEqual(sent('thread/start').length, 1, 'the first message starts the thread');
+  assert.ok(await until(() => !api.test.snapshot(id), 5000), 'the one that waited is let go');
+  assert.deepStrictEqual(requests().filter((q) => q.params && q.params.threadId === id).map((q) => q.method), [], 'Codex was asked nothing about it');
+});
+
+test('New Chat in ChatGPT Sidebar, while New Conversation starts another agent, starts no thread before the first message', async () => {
+  const before = sent('thread/start').length;
+  const held = shown().current;
+  await run('agentTower.chat.newCodexConversationInSidebar');
+  const id = await until(() => { const s = shown(); return s.current && s.current !== held ? s.current : ''; });
+  assert.ok(id, 'a new page takes the view');
+  assert.match((await until(() => api.test.snapshot(id))).model, /^codex\//, 'a Codex one');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.strictEqual(sent('thread/start').length, before, 'no thread is started for it');
+  /* Open Codex Sidebar with it in the view: it stays, still with no thread. */
+  await run('agentTower.chat.openCodexSidebar');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.deepStrictEqual([shown().current, sent('thread/start').length], [id, before], 'Open Codex Sidebar keeps it');
+
+  await firstMessage('count the lines');
+  assert.strictEqual(sent('thread/start').length, before + 1, 'the first message starts the thread');
+});
+
+test('with New Conversation starting Codex, both commands show the sidebar\'s empty view, which starts no thread before the first message', async () => {
+  control.setConfig('agentTower.chat.engine', 'codex');
+  const before = sent('thread/start').length;
+  const held = shown().current;
+  await run('agentTower.chat.newCodexConversationInSidebar');
+  const id = await until(() => shown().standby);
+  assert.ok(id, 'the empty view\'s new Codex conversation is shown');
+  assert.notStrictEqual(id, held);
+  await run('agentTower.chat.openCodexSidebar');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.deepStrictEqual([shown().current, shown().standby, sent('thread/start').length], [id, id, before], 'Open Codex Sidebar keeps it; no thread is started');
+
+  await firstMessage('print the date');
+  assert.strictEqual(sent('thread/start').length, before + 1, 'the first message starts the thread');
+  assert.strictEqual(shown().standby, '', 'the conversation started for it is the one shown');
+});
