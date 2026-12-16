@@ -36,6 +36,7 @@ module.exports = async ({ eq, root, tmp }) => {
   const cases = [
     ['tu-stop', 'Edit', edit, NO, STOPPED],
     ['tu-no', 'Edit', edit, NO, REFUSED],
+    ['tu-refused', 'Edit', edit, NO, { non_execution_kind: 'user-rejected', call_ended: 'refused' }],
     ['tu-why', 'Edit', edit, WHY, REFUSED],
     ['tu-ran', 'Bash', { command: 'make' }, RAN, { non_execution_kind: 'user-rejected', call_ended: 'stopped_during_run' }],
     ['tu-plan', 'ExitPlanMode', { plan: '# Plan' }, NO, STOPPED],
@@ -49,6 +50,7 @@ module.exports = async ({ eq, root, tmp }) => {
   const WANT = [
     ['tu-stop', ['interrupted', true, '']],
     ['tu-no', ['declined', false, '']],
+    ['tu-refused', ['declined', false, '']],
     ['tu-why', ['declined', false, 'keep the old name']],
     ['tu-ran', ['interrupted', false, '']],
     ['tu-plan', ['kept', false, '']],
@@ -60,7 +62,7 @@ module.exports = async ({ eq, root, tmp }) => {
     m.startTurn('t1');
     const evs = feedAll(m, cases.flatMap(([id, name, input, text, meta]) => [call(id, name, input), result(id, text, meta)]));
     eq(cases.map(([id]) => [id, how(evs, id)]), WANT,
-      'a call stopped while its request waited is interrupted before it ran; a refusal, with or without words, stays declined, a call stopped while it ran is interrupted, a plan is kept, and an entry of another kind or none changes nothing');
+      'a call stopped while its request waited is interrupted before it ran; a refusal, with or without words or marked refused, stays declined, a call stopped while it ran is interrupted, a plan is kept, and an entry of another kind or none changes nothing');
   }
 
   /* The same stop on a subagent's call gives no outcome, as no subagent's result does. */
