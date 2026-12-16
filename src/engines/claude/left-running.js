@@ -25,6 +25,13 @@
  * conversation's id started them. A shell or `timeout` is always the conversation's; whether its program was named
  * decides only whether its end is worth a notice (`ran`).
  *
+ * A command names a program when the program's name appears anywhere in it, since work is often started through a
+ * script or a build that names it some other way. The text of a document the command writes with a here-document
+ * (notes, a report) does not count: a conversation can write about a program it never ran, such as an uploader of usage
+ * data that a tool it runs starts with setsid as it exits, which carries the conversation's id too. A Bash tool shell
+ * left outside its claude process runs one of the conversation's commands and counts as named. A process whose command
+ * line reads as empty has started to exit and is not counted.
+ *
  * A `claude -p` worker is a live process with a session record whose entrypoint starts with `sdk-` and whose kind is
  * not 'bg'. Its launcher is, in this order: the conversation of the detached command whose tree holds it (the shell a
  * launch like `( setsid nohup claude -p … & )` leaves is the worker's wrapper, and is left out of the detached list); the
@@ -238,6 +245,32 @@ function programNames(command) {
   return names.filter((n) => !LAUNCHERS.has(n));
 }
 
+/*
+ * A line that starts a here-document `cat` or `tee` writes to a document file: notes, a report, data. A script it writes
+ * keeps its text, since the conversation may run it next. `<<<` is a here-string, which has no body to leave out.
+ */
+const HEREDOC = /(?<!<)<<(?!<)-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/;
+const WRITER = /^[\s({]*(?:\S*\/)?(?:cat|tee)\b/;
+const DOCUMENT = /(?:>>?\s*|\btee\s+(?:-a\s+)?)(['"]?)[^\s'"|;&<>]+\.(?:md|markdown|txt|rst|adoc|json|jsonl|ya?ml|toml|csv|tsv|html?|xml|log)\1(?=[\s;|&)<>]|$)/i;
+
+/* Command text `command` without the bodies of the here-documents it writes to document files. */
+function withoutDocuments(command) {
+  const s = String(command);
+  if (s.indexOf('<<') === -1) return s;
+  const lines = s.split('\n'), kept = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    kept.push(line);
+    const h = HEREDOC.exec(line);
+    if (!h || !WRITER.test(line) || !DOCUMENT.test(line)) continue;
+    const tabs = /<<-/.test(h[0]);
+    let j = i + 1;
+    while (j < lines.length && (tabs ? lines[j].replace(/^\t+/, '') : lines[j]) !== h[2]) j++;
+    i = j;
+  }
+  return kept.join('\n');
+}
+
 function lineNames(line, names) {
   if (line.indexOf('"tool_use"') === -1) return false;
   let r;
@@ -245,7 +278,9 @@ function lineNames(line, names) {
   const content = r && r.message && Array.isArray(r.message.content) ? r.message.content : [];
   for (const b of content) {
     const c = b && b.type === 'tool_use' && b.input && typeof b.input.command === 'string' ? b.input.command : '';
-    if (c && names.some((n) => c.includes(n))) return true;
+    if (!c || !names.some((n) => c.includes(n))) continue;
+    const text = withoutDocuments(c);
+    if (names.some((n) => text.includes(n))) return true;
   }
   return false;
 }
@@ -254,9 +289,13 @@ function lineNames(line, names) {
  * Whether one of the Bash commands in transcript `file` from RAN_BEFORE_MS before `startedAt` to RAN_SLACK_MS after it
  * names the program `command` runs, read back from the end until a line older than that, or MAX_BYTES. Without a start
  * time, any command in the last RAN_BYTES counts. True for a command that names only launchers and where it cannot be
- * told (a transcript that cannot be read, MAX_BYTES read without an answer); false without a transcript.
+ * told (a transcript that cannot be read, MAX_BYTES read without an answer); false without a transcript. False for an
+ * empty command line, which names no program, and true for a Bash tool shell, which runs one of the conversation's
+ * commands itself.
  */
 function namedBy(file, command, startedAt = 0, { maxBytes = MAX_BYTES, chunkBytes = CHUNK_BYTES } = {}) {
+  if (!String(command || '').trim()) return false;
+  if (SNAPSHOT.test(command)) return true;
   const names = programNames(command);
   if (!names.length) return true;
   if (!file) return false;
@@ -367,6 +406,9 @@ async function snapshot({ proc = '/proc', home = '', now = Date.now } = {}) {
       const sid = envValue(env, SESSION_KEY);
       if (SESSION.test(sid) && sameHome(env, home)) {
         const args = (await read(path.join(proc, String(pid), 'cmdline'), 'latin1')) || '';
+        /* Empty once the process has started to exit, as a short-lived one can be between the two reads: it is not
+           counted, and is read again on the next scan if it is still there. */
+        if (!args.replace(/\0/g, '')) return;
         const shell = STARTERS.has(path.basename(args.split('\0')[0]));
         const kind = shell ? 'shell' : p.session === pid ? 'leader' : '';
         if (kind) found = { id: sid.toLowerCase(), kind, command: commandOf(args), title: titleOf(args) };
@@ -699,6 +741,6 @@ function createTracker({ sessionId, home, transcript = () => '', now = Date.now,
 
 module.exports = {
   snapshot, createScanner, scanner, createTracker, processes, parseStat, statNow, liveRecords, envValue, sameHome, titleOf, commandOf, argvOf,
-  namedBy, programNames, internal, isWorkerRecord, KEEP_MS, RECHECK_MS, SOON_MS, RAN_BEFORE_MS, RAN_SLACK_MS, MAX_LISTED,
+  namedBy, programNames, withoutDocuments, internal, isWorkerRecord, KEEP_MS, RECHECK_MS, SOON_MS, RAN_BEFORE_MS, RAN_SLACK_MS, MAX_LISTED,
   namedSnapshot, startsMatch, NAMED_WAIT_MS,
 };
