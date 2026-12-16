@@ -11459,7 +11459,7 @@
     }
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
-  const slashCommands = (query) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null });
+  const slashCommands = (query, box = '') => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null, box });
   /* Every command of the command menu's Slash Commands section, by name, as the Slash commands dialog lists them: with
      words typed in the dialog (`typed`) those the menu shows only for words too, but /help, which opens the dialog. */
   const slashSection = (typed) => C.slashItems(commands, pageCommands().map((c) => (typed && c.filterOnly ? { ...c, filterOnly: false } : c)), '', { agentName: AGENT })
@@ -11633,18 +11633,20 @@
       }
       closeMenu();
     }
-    const slash = C.slashToken(text, caret);
+    /* A slash after words counts too, as each agent's menu takes it (C.slashToken). */
+    const slash = C.slashToken(text, caret, { agentName: AGENT });
     if (slash) {
-      const items = slashCommands(slash.query);
+      const items = slashCommands(slash.query, text);
       /* In Claude Code's and OpenCode's conversations the menu stays to say nothing matches (renderMenu). */
       if (!items.length && !NEW_LOOK) { closeMenu(); return; }
       /* A highlight holds while the words typed stay the same; new words light the first row again, and in Claude
-         Code's and OpenCode's conversations only when it is a good match for them (C.slashLit), as Claude Code's panel
-         lights it. Enter takes the row lit (C.slashEnter). */
+         Code's and OpenCode's conversations only when it is a good match for them and the box holds no other words
+         (C.slashLit), as Claude Code's panel lights it. Enter takes the row lit (C.slashEnter). */
       const keep = menu && menu.kind === 'slash' && menu.token.query === slash.query ? menu.items[menu.index] : null;
       const kept = keep ? items.findIndex((x) => x.name === keep.name && x.page === keep.page) : -1;
-      const index = kept >= 0 ? kept : C.slashLit(items, slash.query, { agentName: AGENT }) ? 0 : -1;
-      menu = { kind: 'slash', items, index, token: slash };
+      const around = C.slashAround(text, slash);
+      const index = kept >= 0 ? kept : C.slashLit(items, slash.query, { agentName: AGENT, around }) ? 0 : -1;
+      menu = { kind: 'slash', items, index, token: slash, around };
       renderMenu();
       return;
     }
@@ -11778,10 +11780,12 @@
       else startMention();
       return;
     }
+    /* The box without the command typed: the words before the slash and after it, as Claude Code's panel and Codex's
+       composer leave it when the row picked runs. */
+    const unslashed = () => input.value.slice(0, menu.token.start) + input.value.slice(menu.token.end).replace(/^ /, '');
     /* /goal in a Codex conversation turns the box into goal mode, as Codex's own page does: the next message is the goal. */
     if (menu.kind === 'slash' && it.page && it.name === 'goal' && caps.goal) {
-      const rest = input.value.slice(menu.token.end).replace(/^ /, '');
-      input.value = rest;
+      input.value = unslashed();
       closeMenu();
       setGoalMode(true);
       return;
@@ -11791,7 +11795,7 @@
     let r;
     /* Branch chat and MCP open their own lists on a Codex page (codex-chrome.js), the slash left out of the box. */
     if (menu.kind === 'slash' && CH && CH.slashPick(it)) {
-      input.value = input.value.slice(0, menu.token.start) + input.value.slice(menu.token.end).replace(/^ /, '');
+      input.value = unslashed();
       closeMenu();
       saveDraft();
       paintSend();
@@ -11809,11 +11813,14 @@
       keepSlashOpen = true;
       return;
     }
+    /* On a Claude Code or OpenCode page a row named with its slash (the page's /help, not an action as Export session)
+       picked after words goes in the box after them, as the panel puts a slash command there. */
+    const fillsAfterWords = menu.kind === 'slash' && AGENT !== 'Codex' && !it.action && !!input.value.slice(0, menu.token.start).trim();
     /* Claude Code's Export session opens its dialog at once, as its panel's does, though /export takes words
        (claude-export.js); the box is left as it was before the slash. */
     if (menu.kind === 'slash' && EX && EX.opensAtOnce(it)) {
-      input.value = input.value.slice(menu.token.end).replace(/^ /, '');
-      input.setSelectionRange(0, 0);
+      input.value = unslashed();
+      input.setSelectionRange(menu.token.start, menu.token.start);
       closeMenu();
       saveDraft();
       paintSend();
@@ -11821,11 +11828,10 @@
       return;
     }
     /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
-    if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)) {
+    if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands) && !fillsAfterWords) {
       /* The command runs here and leaves the box as it was before the slash. */
-      const rest = input.value.slice(menu.token.end).replace(/^ /, '');
-      input.value = rest;
-      input.setSelectionRange(0, 0);
+      input.value = unslashed();
+      input.setSelectionRange(menu.token.start, menu.token.start);
       closeMenu();
       saveDraft();
       paintSend();
@@ -12196,7 +12202,7 @@
       e.preventDefault();
       if (menu.kind === 'slash' && e.key === 'Enter') {
         /* Taking an agent's command only puts it in the box in an OpenCode conversation (accept). */
-        const how = C.slashEnter({ items: menu.items, index: menu.index, query: menu.token.query, fills: AGENT === 'OpenCode' });
+        const how = C.slashEnter({ items: menu.items, index: menu.index, query: menu.token.query, fills: AGENT === 'OpenCode', around: !!menu.around });
         if (how.stay) return;
         if (how.send) { closeMenu(); submit(); return; }
         accept(how.pick);

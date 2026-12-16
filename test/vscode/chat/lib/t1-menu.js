@@ -21,7 +21,8 @@
  *
  * A program's command lit by the words typed goes at once with Enter, as does one clicked, and the box is left empty;
  * Tab puts it in the box with a space after it and sends nothing. Typed after words, a slash opens the menu as it does
- * on the panel, and Enter puts the command in the box after those words.
+ * on the panel, with no row lit while the box holds those words; Down lights the command and Enter puts it in the box
+ * after them.
  *
  * The other t1-menu steps (t1-menu-account.js, t1-menu-session.js, t1-menu-mcp.js) use its helpers. The channel setting
  * and the tab are put back as they were.
@@ -274,16 +275,22 @@ async function run(t) {
     await shot('t1-menu-04-tab', { features: ['claude-menu-send'], part: EDITOR,
       expect: 'The Claude Code chat tab, titled "/init" on its tab and in its header, with no menu open: the message box holds "/init", nothing sent. Above it the conversation shows the ends of the two turns the earlier picks of /init started, the last whole: the message "/init" in a blue band, the line "I will list the source folder, read the README and ask a subagent to look around.", the rows "Bash List the source folder" open on "$ ls src" and "sum.js", "Read README.md", "Agent Look around" with its box "Finished · Its steps (1)", and the reply "All three calls ran." No red error card.' });
 
-    // TM6. A slash typed after words opens the menu, and Enter puts the command in the box after them.
+    // TM6. A slash typed after words opens the menu with no row lit; Down lights the command and Enter puts it in the
+    // box after the words.
     before = sentIn(log).length;
     const words = 'Look at /ini';
     await f.fill('#input', '');
     await f.fill('#input', words);
-    const after = await until(async () => { const x = await f.evaluate(readMenu); return x.open && (litRow(x) || {}).name === '/init' ? x : null; }, 3000);
-    if (check(!!after, 'typed after words, "/ini" opens the menu with /init lit, as a slash after a space does on Claude Code\'s panel', await f.evaluate(readMenu))) {
-      await f.press('#input', 'Enter');
-      const put = await until(async () => { const x = await f.evaluate(readMenu); return x.input === 'Look at /init ' ? x : null; }, 5000);
-      check(!!put && sentIn(log).length === before, 'and Enter puts /init in the box after the words, sending nothing', { box: (put || await f.evaluate(readMenu)).input, sent: sentIn(log).slice(before) });
+    const after = await until(async () => { const x = await f.evaluate(readMenu); return x.open && rowOf(x, '', '/init') ? x : null; }, 3000);
+    const afterSeen = after || await f.evaluate(readMenu);
+    if (check(!!after && !litRow(after), 'typed after words, "/ini" opens the menu listing /init with no row lit, as a slash after a space does on Claude Code\'s panel', afterSeen)) {
+      await f.press('#input', 'ArrowDown');
+      const lit = await until(async () => { const x = await f.evaluate(readMenu); return (litRow(x) || {}).name === '/init' ? x : null; }, 3000);
+      if (check(!!lit, 'Down lights /init', lit || await f.evaluate(readMenu))) {
+        await f.press('#input', 'Enter');
+        const put = await until(async () => { const x = await f.evaluate(readMenu); return x.input === 'Look at /init ' ? x : null; }, 5000);
+        check(!!put && sentIn(log).length === before, 'and Enter puts /init in the box after the words, sending nothing', { box: (put || await f.evaluate(readMenu)).input, sent: sentIn(log).slice(before) });
+      }
     }
     await f.fill('#input', '');
   } finally {

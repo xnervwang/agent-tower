@@ -89,8 +89,8 @@ test('the / button opens the menu over words in the box with no row lit outside 
 });
 
 test('the page gives slashEnter the row lit and whether taking an agent\'s command fills the box, and keeps no mark of a moved highlight', () => {
-  assert.match(PAGE, /if \(menu\.kind === 'slash' && e\.key === 'Enter'\) \{\n\s*\/\* Taking an agent's command only puts it in the box in an OpenCode conversation \(accept\)\. \*\/\n\s*const how = C\.slashEnter\(\{ items: menu\.items, index: menu\.index, query: menu\.token\.query, fills: AGENT === 'OpenCode' \}\);\n\s*if \(how\.stay\) return;\n\s*if \(how\.send\) \{ closeMenu\(\); submit\(\); return; \}\n\s*accept\(how\.pick\);/);
-  assert.match(PAGE, /const index = kept >= 0 \? kept : C\.slashLit\(items, slash\.query, \{ agentName: AGENT \}\) \? 0 : -1;\n\s*menu = \{ kind: 'slash', items, index, token: slash \};/,
+  assert.match(PAGE, /if \(menu\.kind === 'slash' && e\.key === 'Enter'\) \{\n\s*\/\* Taking an agent's command only puts it in the box in an OpenCode conversation \(accept\)\. \*\/\n\s*const how = C\.slashEnter\(\{ items: menu\.items, index: menu\.index, query: menu\.token\.query, fills: AGENT === 'OpenCode', around: !!menu\.around \}\);\n\s*if \(how\.stay\) return;\n\s*if \(how\.send\) \{ closeMenu\(\); submit\(\); return; \}\n\s*accept\(how\.pick\);/);
+  assert.match(PAGE, /const index = kept >= 0 \? kept : C\.slashLit\(items, slash\.query, \{ agentName: AGENT, around \}\) \? 0 : -1;\n\s*menu = \{ kind: 'slash', items, index, token: slash, around \};/,
     'typing more lets the highlight go, and lights the first row for a good match');
   assert.match(PAGE, /menu\.index = menu\.index < 0 \? \(e\.key === 'ArrowDown' \? 0 : n - 1\) : \(menu\.index \+ \(e\.key === 'ArrowDown' \? 1 : n - 1\)\) % n;\n\s*renderMenu\(\);/,
     'with no row lit, Down lights the first and Up the last');
