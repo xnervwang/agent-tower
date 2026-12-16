@@ -32,6 +32,11 @@
  *                          claude-opus-5-5") says it set, else the one the list resolves it to. `model` is the row
  *                          switched to, `id` the model the switch named ('default' while no row of the list names it);
  *                          '' for any other model, which keeps its row's name
+ *   setName(said)          the name of the model the program's line on a switch (`said`) says it set, by the model's id:
+ *                          "Set model to `sonnet (claude-sonnet-5-5)`" and "Set model to us.anthropic.claude-sonnet-5-5"
+ *                          are both Sonnet 5.5; '' for a line that names no Claude model of a known family. The page
+ *                          names a switch to a model the list has no row of by it, as on a page that drew its log before
+ *                          the list came
  *
  * A reply's message names its model the way the provider answered it ("claude-opus-5-5" for a Default that resolves
  * to "us.anthropic.claude-opus-5-5"): a reply from the model the row resolves to keeps the row's name, one from another
@@ -241,5 +246,13 @@
     return (set && fromId(set[1], '')) || pillName(model);
   }
 
-  return { pillName, servedName, servedKey, fromId, defaultFor, switchName };
+  /* The model the program's line on a /model names, and the model it runs for it where the line gives that after the
+     name it was given: "Set model to `sonnet (claude-sonnet-5-5)`". */
+  const SET_AS = /^Set model to `?([^\s`()]+)(?: \(([^\s`()]+)\))?/;
+  function setName(said) {
+    const set = SET_AS.exec(String(said || '').trim());
+    return set ? fromId(set[2] || '', '') || fromId(set[1], '') : '';
+  }
+
+  return { pillName, servedName, servedKey, fromId, defaultFor, switchName, setName };
 }));

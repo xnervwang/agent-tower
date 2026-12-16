@@ -4419,6 +4419,11 @@ async function main() {
        the "$ " and what it printed keeping their own colours, in Dark 2026 with its own and a darker text colour, Light
        2026 and both high contrast themes, on the stand-in claude program (lib/claude-shell-ink.js). */
     if (!real && step('claude-shell-ink')) await require('./lib/claude-shell-ink').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The lines across a Claude Code page's log on a switch of model to a model listed by its alias and back to Default,
+       which read the same after the window reloads and after the page alone reloads, "Switched to Sonnet 5.5" and not
+       "Switched to sonnet", in a dark and a light theme, on the stand-in claude program in the conversation host
+       (lib/claude-switch-reload.js). */
+    if (!real && step('claude-switch-reload')) await require('./lib/claude-switch-reload').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, home: p.home, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

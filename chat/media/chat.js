@@ -4483,7 +4483,10 @@
       /* A Claude Code page's line names the Default by the model it was set to, as the panel's line does
          (media/claude-model-name.js). */
       const named = MN ? MN.switchName(known, id, item.title || item.text) : '';
-      put(entry.lineLabel, `Switched to ${named || (known && listedName(known)) || P.modelLabel(id)}`);
+      /* A model the list has no row of, as before the list came to a reloaded page, by what the program said it set
+         (media/claude-model-name.js setName); applyModels names the line again by the list. */
+      const said = !known && MN ? MN.setName(item.title || item.text) : '';
+      put(entry.lineLabel, `Switched to ${named || (known && listedName(known)) || said || P.modelLabel(id)}`);
       entry.el.title = String(item.title || '');
       return;
     }
@@ -11248,6 +11251,9 @@
     modelSel.dataset.free = free ? 'true' : 'false';
     paintModelBtn(false);
     renderModelMenu();
+    /* The lines on a switch of model drawn before the list came, as a reloaded page draws its log before it, are named
+       by its rows as the ones drawn after it are. */
+    if (AGENT !== 'Codex') for (const x of nodes.values()) if (x.line === 'switch' && x.item) fillOther(x, x.item);
   }
 
   function modelRow(cls, name, desc, data, current) {
