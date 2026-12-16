@@ -23,8 +23,8 @@ const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await new Promise((r) => setTimeout(r, 30)); };
 
 test('a recent conversation waiting for you says Needs input', () => {
-  assert.match(PAGE, /if \(it\.waiting === true\) \{ if \(meta\.textContent\) meta\.append\(' · '\); meta\.append\(el\('b', 'recent-needs', 'Needs input'\)\); \}/);
-  assert.match(PAGE, /\[agent, it\.waiting === true \? '' : when\]/, 'in place of how long ago');
+  assert.match(PAGE, /if \(it\.waiting === true\) meta\.append\(el\('b', 'recent-needs', 'Needs input'\)\);/);
+  assert.match(PAGE, /const meta = el\('span', 'recent-meta', it\.waiting === true \? '' : when\);/, 'in place of how long ago');
   assert.match(INDEX, /return \(s \? asking\(s\) : r\.waiting\) \? \{ \.\.\.r, waiting: true \} : \{ \.\.\.r, waiting: undefined \};/, 'this window\'s own first');
   assert.match(INDEX, /\.\.\.\(r\.status === 'waiting' \? \{ waiting: true \} : \{\}\) \}\)\);/, 'else the engine\'s list');
 });

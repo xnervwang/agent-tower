@@ -781,12 +781,14 @@ async function main() {
       check(dimmed.empty && dimmed.opacity < 1 && !!lit && lit.opacity === 1 && !!dimAgain && dimAgain.opacity < 1,
         'the send button starts dimmed, lights up once something is typed and dims again when the box is emptied', { dimmed, lit, dimAgain });
       const welcome = await chat.evaluate(() => {
-        const w = document.getElementById('welcome'), mark = w.querySelector('svg'), q = document.getElementById('queued');
-        return { shown: getComputedStyle(w).display !== 'none' && w.getBoundingClientRect().height > 0, mark: !!mark && mark.getBoundingClientRect().width > 0,
+        const w = document.getElementById('welcome'), mark = w.querySelector('.wordmark-mark'), name = w.querySelector('.wordmark-name'), q = document.getElementById('queued');
+        const m = mark ? mark.getBoundingClientRect() : null, n = name ? name.getBoundingClientRect() : null;
+        return { shown: getComputedStyle(w).display !== 'none' && w.getBoundingClientRect().height > 0, mark: !!m && m.width > 0,
+          name: name ? name.textContent : '', beside: !!m && !!n && n.left >= m.right && Math.abs((n.top + n.bottom) / 2 - (m.top + m.bottom) / 2) < 6,
           hint: ((w.querySelector('p') || {}).textContent || '').trim(), queue: q.parentElement.id, queueLast: document.getElementById('log').lastElementChild === q };
       });
-      check(welcome.shown && welcome.mark && !!welcome.hint && welcome.queue === 'log' && welcome.queueLast,
-        "the empty page shows the agent's mark and a hint in its middle, with the queue, empty, as the log's last row", welcome);
+      check(welcome.shown && welcome.mark && welcome.name === 'OpenCode' && welcome.beside && !!welcome.hint && welcome.queue === 'log' && welcome.queueLast,
+        "the empty page shows the agent's wordmark, its mark with its name beside it, and a hint in its middle, with the queue, empty, as the log's last row", welcome);
       const hostPid = await ext('return process.pid;');
       /* The entry is <pid>-<machine>.json, the machine named for the extension host's pid domain. */
       const ownEntry = path.join(plansDir, 'windows');
@@ -800,7 +802,7 @@ async function main() {
       check(!!paged, 'with a chat page open, the window entry for Agent Tower gets a pageAt less than a minute old', { ownEntry, paged });
     }
     await shot('02-new-conversation', { features: ['new conversation', 'chat editor tab', 'send button dimmed while empty'],
-      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark and a one-line hint; at the bottom a rounded message box as wide as the page less a margin of about 20 pixels on each side, its placeholder "Ask OpenCode" and no line between the text and the row of buttons under it; in that row the model's name ${real ? '(the Grok model)' : 'Fake Small'} as plain words with no fill behind them and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
+      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark with "OpenCode" beside it in large serif letters, and a one-line hint under them (or, once the folder has other conversations, "Recent sessions" and up to three rows, each a title and how long ago); at the bottom a rounded message box as wide as the page less a margin of about 20 pixels on each side, its placeholder "Ask OpenCode" and no line between the text and the row of buttons under it; in that row the model's name ${real ? '(the Grok model)' : 'Fake Small'} as plain words with no fill behind them and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
       part: '#workbench\\.parts\\.editor' });
 
     let sessionId = tab ? tab.uri.replace(/^agenttowerchat-session:\//, '') : '';

@@ -100,15 +100,14 @@ test("a Claude Code page's send and stop buttons and its focused message box are
   assert.doesNotMatch(CSS, /body\[data-agent="OpenCode"\][^{]*\.send-btn \{/, 'an OpenCode page keeps the theme\'s button');
 });
 
-test("an empty page of every agent lists three of the latest conversations in place of its line, naming only another agent's, with now and Needs input as the Claude Code panel writes them", () => {
+test("an empty page of every agent lists three of the latest conversations in place of its line, each with only how long ago at its right, with now and Needs input as the Claude Code panel writes them", () => {
   const at = PAGE.indexOf('function paintRecent(items) {');
   const body = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
   assert.match(PAGE, /const RECENT_SHOWN = 3;/);
   assert.match(body, /const rows = items\.slice\(0, RECENT_SHOWN\);/);
   assert.match(body, /if \(box\.parentElement\) box\.parentElement\.classList\.toggle\('has-recent', rows\.length > 0\);/);
-  assert.match(body, /const agent = it\.agent === AGENT \? '' : it\.agent;/);
   assert.match(body, /const when = ago \|\| \(it\.at \? stamp\(it\.at\) : ''\);/, 'the Claude Code panel says now');
-  assert.match(body, /\[agent, it\.waiting === true \? '' : when\]/, 'Needs input in place of how long ago');
+  assert.match(body, /const meta = el\('span', 'recent-meta', it\.waiting === true \? '' : when\);/, 'Needs input in place of how long ago, and no agent\'s name');
   assert.doesNotMatch(body, /AGENT !== 'Codex'|just now/, 'on every page');
   assert.match(CSS, /\n#welcome\.has-recent > p \{\n\s*display: none;\n\}/);
 });

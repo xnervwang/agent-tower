@@ -1,7 +1,7 @@
 [
   { "id": "work-plan-plugin", "what": "At start the extension's folder holds the OpenCode work plan plugin, its scripts and config.json, and Agent Tower's session list has no OpenCode rows yet",
     "steps": ["basics"], "looks": ["01-sessions-empty"], "settings": [], "commands": [], "views": [] },
-  { "id": "new-conversation", "what": "A new conversation opens a chat tab: no header, the OpenCode mark and a hint on the empty page, the message box with its model pill and a send button dimmed while the box is empty",
+  { "id": "new-conversation", "what": "A new conversation opens a chat tab: no header, the OpenCode wordmark (its mark and its name) and a hint on the empty page, the message box with its model pill and a send button dimmed while the box is empty",
     "steps": ["new-conversation"], "looks": ["02-new-conversation"], "settings": [], "commands": ["agentTower.chat.newConversation"], "views": [] },
   { "id": "opencode-1", "what": "On OpenCode 1 the notice that the work plan needs OpenCode 2, once, and the / and @ lists, question forms, rewind and tab menu showing only what it offers",
     "steps": ["new-conversation", "opencode1"], "looks": ["02b-needs-opencode-2", "04z-v1-controls", "04z2-v1-info"], "settings": [], "commands": [], "views": [] },

@@ -264,10 +264,41 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   max-width: min(520px, calc(100% - 40px));
   line-height: 1.6;
 }
+/* The wordmark at the top of an empty page, as the Claude Code panel's new look has its own there: the agent's mark and
+   its name in large serif letters, in the text's colour, on a Claude Code page the mark in Claude's orange. */
+#welcome .wordmark {
+  --wordmark: 26px;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--wordmark) * 0.3);
+  margin-bottom: 6px;
+  color: var(--vscode-foreground);
+}
+#welcome .wordmark-mark {
+  flex: none;
+  width: calc(var(--wordmark) * 0.88);
+  height: calc(var(--wordmark) * 0.88);
+  color: var(--cc-orange, currentColor);
+}
+#welcome .wordmark-name {
+  font-family: Georgia, "Times New Roman", Times, serif;
+  font-size: var(--wordmark);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
 /* The latest conversations take the line's place (chat.js paintRecent), on every agent's page, as in the Claude Code
-   panel's new look; the mark over them stays each agent's own. */
+   panel's new look; the wordmark over them stays each agent's own. */
 #welcome.has-recent > p {
   display: none;
+}
+/* While Learn Claude Code shows, it takes the place of the line and the latest conversations under the wordmark, which
+   is drawn smaller over it, as on the Claude Code panel's new look. */
+#welcome:has(> #learn:not([hidden])) > :is(p, #recent) {
+  display: none;
+}
+#welcome:has(> #learn:not([hidden])) .wordmark {
+  --wordmark: 18px;
 }
 /* Gone once the log has a row: the working line and the queue a Claude Code or OpenCode page keeps at the log's end do
    not count while the queue is empty. chat.js paintWelcome() sets the class as the log's rows change; a :has() rule on
@@ -6168,6 +6199,16 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 #recent .recent-row:hover, #recent .recent-row:focus-visible {
   background: var(--vscode-list-hoverBackground);
   outline: none;
+}
+/* A row's agent mark, once another agent's conversation is in the list (chat.js paintRecent); its title's baseline
+   stays where it is. */
+#recent .recent-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  align-self: center;
+  margin-right: -2px;
+  color: var(--muted);
 }
 #recent .recent-title {
   flex: 1;
