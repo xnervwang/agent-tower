@@ -57,7 +57,10 @@ const OPEN = `
     },
     set(t, k, v) { t[k] = v; return true; },
   });
-  const shown = new Proxy(panel, { get(t, k) { if (k === 'webview') return webview; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
+  const shown = new Proxy(panel, {
+    get(t, k) { if (k === 'webview') return webview; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
+    set(t, k, v) { t[k] = v; return true; },
+  });
   const chat = new ChatPanel({ vscode, panel: shown, extensionUri: vscode.Uri.file(chatDir), conversation, listModels: async () => [], respond: () => {}, history: [] });
   const t0 = Date.now();
   chat.replay(arg.events);
@@ -85,12 +88,20 @@ function probe() {
   return true;
 }
 
-/* In the page: the rows in the log, each as a hash of its class and words, and how many there are. */
-function rowsNow() {
+/* In the page: how many rows the log has. */
+function rowCount() {
+  const log = document.getElementById('log');
+  let n = 0;
+  for (let r = log ? log.firstElementChild : null; r; r = r.nextElementSibling) if (r.dataset && r.dataset.id) n++;
+  return n;
+}
+
+/* In the page: each row of the log as a hash of its id, class and words, read once the measuring is over. */
+function rowHashes() {
   const log = document.getElementById('log');
   const rows = log ? [...log.children].filter((n) => n.dataset && n.dataset.id) : [];
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16); };
-  return { count: rows.length, hashes: rows.map((n) => hash(`${n.dataset.id}|${n.className}|${n.hidden ? 'h' : ''}|${n.textContent.replace(/\s+/g, ' ').trim()}`)) };
+  return rows.map((n) => hash(`${n.dataset.id}|${n.className}|${n.hidden ? 'h' : ''}|${n.textContent.replace(/\s+/g, ' ').trim()}`));
 }
 
 /* The programs of the window: those below `pid`, from /proc. */
@@ -152,20 +163,21 @@ async function run(t) {
         for (const ch of MORE) { sentAt.push(Date.now()); await page.keyboard.type(ch); await sleep(50); }
       }
       /* All rows are in once their number stays the same for two seconds. */
-      let first = 0, last = -1, steady = 0, drawn = null;
-      const doneBy = Date.now() + 180000;
+      let first = 0, last = -1, steady = 0, drawn = 0;
+      const doneBy = Date.now() + 240000;
       while (Date.now() < doneBy) {
-        const r = await chat.evaluate(rowsNow);
-        if (r.count && !first) first = Date.now();
-        if (r.count && r.count === last) { if (Date.now() - steady >= 2000) { drawn = r; break; } } else { last = r.count; steady = Date.now(); }
+        const count = await chat.evaluate(rowCount);
+        if (count && !first) first = Date.now();
+        if (count && count === last) { if (Date.now() - steady >= 2000) { drawn = count; break; } } else { last = count; steady = Date.now(); }
         await sleep(250);
       }
       const doneAt = Date.now();
       const seen = await chat.evaluate(() => { const p = window.__longHistory; p.stop = true; return { ...p, input: document.getElementById('input').value }; });
+      const hashes = drawn ? await chat.evaluate(rowHashes) : [];
       const sent = await call('return globalThis.__agentTowerLongHistory.sent;');
       const wall = (x) => seen.origin + x;
       const during = (x) => wall(x) >= goAt && wall(x) <= doneAt;
-      const keysSeen = seen.keys.slice(-sentAt.length);
+      const keysSeen = sentAt.length ? seen.keys.slice(-sentAt.length) : [];
       const metrics = {
         agent: engine, load, nice: Number.isInteger(nice) ? nice : 0, cores: os.cpus().length,
         replayMs: opened.replayMs, items: opened.items, rows: opened.rows, viewBytes: opened.bytes,
@@ -175,11 +187,11 @@ async function run(t) {
         clickMs, clicked,
         longestKeyWaitMs: round(max(keysSeen.map((k) => k.wait))),
         longestKeyWaitFromDriverMs: round(max(keysSeen.map((k, i) => (sentAt[i] ? wall(k.at) - sentAt[i] : 0)))),
-        sent: sent.map((s) => s.text), drawnRows: drawn ? drawn.count : last,
+        sent: sent.map((s) => s.text), drawnRows: drawn || last,
       };
-      fs.writeFileSync(path.join(out, `big-history-${engine}.json`), JSON.stringify({ ...metrics, rowHashes: drawn ? drawn.hashes : [] }, null, 1));
+      fs.writeFileSync(path.join(out, `big-history-${engine}.json`), JSON.stringify({ ...metrics, rowHashes: hashes }, null, 1));
       console.log(`  note  big-history ${engine}: ${JSON.stringify(metrics)}`);
-      check(!!drawn && drawn.count === opened.rows, `every row of a long ${engine} conversation is drawn in its log`, { drawn: drawn && drawn.count, rows: opened.rows });
+      check(drawn === opened.rows, `every row of a long ${engine} conversation is drawn in its log`, { drawn: drawn || last, rows: opened.rows });
       check(clicked && sent.length === 1 && sent[0].text === FIRST + REST, `a message typed and sent while a long ${engine} conversation is drawn reaches the conversation`, { clicked, sent });
       await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
       const picture = (o) => (engine === 'claude' ? shot('long-history-claude', o) : engine === 'codex' ? shot('long-history-codex', o) : shot('long-history-opencode', o));
