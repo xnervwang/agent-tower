@@ -347,7 +347,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
    under the log's top, after room of 45% of the page's height less 7.5 times the chat's text size, at least 1.5 times
    it. What sits between the page's header and the log (--above-start, chat.js floatH) and a review offer that came in
    after the page showed (--late-offer, claude-review-offer.js) come off that room, and it is the first to give way when
-   the log is too short for it and the words under it. */
+   the log is too short for it and the words under it; the words give way next (.welcome-words), and the room kept at
+   the log's foot (#welcome::after) last. */
 #welcome {
   position: absolute;
   inset: 0 0 var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)));
@@ -371,6 +372,62 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
 #welcome:has(> #learn:not([hidden]))::before {
   flex-basis: max(calc(var(--vscode-chat-font-size, 13px) * 1.5),
     calc(45vh - var(--vscode-chat-font-size, 13px) * 18 - var(--above-start, 0px) - var(--late-offer, 0px)));
+}
+/* The room the panel keeps at the foot of its empty page's column, under the words and over the message box, for the
+   pixel figure it draws standing on the box's top edge: 8 of the figure's cells less 4px (a cell is 3px rounded to the
+   screen's pixels, chat.js floatH --cell); 12px of the gap before it are taken back. It gives way last. A page at least
+   52 times the chat's text size wide keeps none, where the panel has its figure beside its column, nor does one with
+   Learn Claude Code, as the panel keeps none over its checklist. The page draws no figure; the words stay where the
+   panel's are. */
+#welcome::after {
+  content: "";
+  flex: 0 10000 clamp(0px, (var(--vscode-chat-font-size, 13px) * 52 - 100vw) * 999, calc(var(--cell, 3px) * 8 - 4px));
+  margin-top: -12px;
+}
+#welcome:has(> #learn:not([hidden]))::after {
+  flex-basis: 0px;
+}
+/* The wordmark and the line or Recent sessions under it, one block as the panel's: it gives way after the room over it
+   and before the room at the foot, laid out top down in columns as wide as the page, so that what no longer fits under
+   the wordmark goes to a next column, past the page's side, and is cut away whole rather than reaching under the
+   message box; the wordmark then stands in the middle of what is left. The block's 1px end goes first, so that a block
+   a pixel short keeps its list. It takes its place whole while one of its rows has the focus. */
+#welcome > .welcome-words {
+  flex: 0 100000000 auto;
+  min-height: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  align-items: center;
+  gap: 0;
+  overflow: clip;
+}
+#welcome > .welcome-words:focus-within {
+  flex-shrink: 0;
+}
+#welcome > .welcome-words::before {
+  content: "";
+  width: 100%;
+}
+#welcome > .welcome-words::after {
+  content: "";
+  height: 1px;
+}
+/* The wordmark's row takes the room of the panel's wordmark, 1.6 times the text size high (at most 11% of the page's
+   width) with 14px under it, the line right under that and the list 10px further down, so that the block is as high
+   as the panel's, gives way where the panel's does and puts its wordmark where the panel's goes. Learn Claude Code
+   keeps the wordmark's own margin. */
+#welcome .welcome-words > .wordmark {
+  margin-bottom: calc(min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw) + 14px - var(--wordmark));
+}
+#welcome:has(> #learn:not([hidden])) .welcome-words > .wordmark {
+  margin-bottom: 6px;
+}
+#welcome .welcome-words > #recent {
+  margin-top: 10px;
 }
 /* One line in an editor tab; it wraps only in a log too narrow for it. */
 #welcome p {
@@ -438,12 +495,12 @@ body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-c
 }
 /* The latest conversations take the line's place (chat.js paintRecent), on every agent's page, as in the Claude Code
    panel's new look; the wordmark over them stays each agent's own. */
-#welcome.has-recent > p {
+#welcome .welcome-words.has-recent > p {
   display: none;
 }
 /* While Learn Claude Code shows, it takes the place of the line and the latest conversations under the wordmark, which
    is drawn smaller over it, as on the Claude Code panel's new look. */
-#welcome:has(> #learn:not([hidden])) > :is(p, #recent) {
+#welcome:has(> #learn:not([hidden])) .welcome-words > :is(p, #recent) {
   display: none;
 }
 #welcome:has(> #learn:not([hidden])) .wordmark {
@@ -4662,6 +4719,42 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #composer:has(#mode option[v
   border: none;
   outline: none;
 }
+/* How tall the box's words grow before they scroll, the padding over and under them aside (claude-composer-rows.css on
+   a Claude Code or OpenCode page): there 36% of the page's height, as the Claude Code panel's new look lets its own
+   grow; on a Codex page a quarter of it in whole lines, as Codex's does. */
+body:not([data-agent="Codex"]) #input {
+  max-height: calc(36vh + 22px);
+}
+body[data-agent="Codex"] #input {
+  max-height: calc(min(25vh, max(1lh, round(down, 25vh, 1lh))) + 20px);
+}
+/* On a page at most 350px high a Claude Code or OpenCode page's header and message box take less room, as the Claude
+   Code panel's new look has them there: the header 31px high, the box 8px over the page's foot, its words 6px under
+   its top edge and 8px over its row of buttons. The empty page's words keep the room over the box they had, as the
+   panel's column ends where it did before its box moved down. #composer puts these over the rows' spacing, which
+   claude-composer-rows.css gives after this sheet. */
+@media (max-height: 350px) {
+  body:not([data-agent="Codex"]) #pageHead {
+    height: 31px;
+  }
+  body:not([data-agent="Codex"]) #bottom {
+    padding-bottom: 8px;
+  }
+  body:not([data-agent="Codex"]) #welcome {
+    bottom: calc(var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade))) + 8px);
+  }
+  body:not([data-agent="Codex"]) #composer :is(#input, .input-marks) {
+    padding-top: 6px;
+    padding-bottom: 8px;
+  }
+  body:not([data-agent="Codex"]) #composer #input {
+    min-height: 0;
+    max-height: calc(36vh + 14px);
+  }
+  body:not([data-agent="Codex"]) #composer #input:placeholder-shown + .input-hint {
+    top: 6px;
+  }
+}
 /* The layer under the box's text that marks the files picked with @ (chat.js paintMarks): laid out as the text is, its
    own text unseen. */
 .input-wrap {
@@ -5226,6 +5319,16 @@ body.vscode-high-contrast .send-btn {
 }
 #send.empty {
   opacity: 0.4;
+}
+/* With nothing to send in a high contrast theme, a Claude Code or OpenCode page's send button is the Claude Code
+   panel's: no fill, its edge dashed in the theme's contrast border, its arrow the disabled ink 60% of the way over the
+   page. */
+body.vscode-high-contrast:not([data-agent="Codex"]) #send.empty {
+  opacity: 1;
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--vscode-contrastBorder, transparent);
+  color: color-mix(in srgb, var(--vscode-disabledForeground) 60%, var(--page-bg));
 }
 /* On a Claude Code page the send and stop buttons and the message box's edge while it has the focus are in Claude's
    orange, as on the Claude Code panel: the buttons filled in its clay with ivory marks, the send button with nothing
