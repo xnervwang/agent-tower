@@ -15,7 +15,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { at } = require('./page-order');
+const { at, ORDER } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MODULE = path.join(ROOT, 'media', 'command-lines.js');
@@ -325,7 +325,9 @@ test('the rules reach every page but a Codex one, and leave the box\'s edges, pa
 });
 
 test('the page loads the style after the new look\'s and the script before chat.js, and fills only a command on a page but Codex\'s', () => {
-  assert.ok(at('claude-look.css') >= 0 && at('command-lines.css') === at('claude-look.css') + 1, 'command-lines.css right after claude-look.css');
+  assert.ok(at('claude-look.css') >= 0 && at('command-lines.css') > at('claude-look.css'), 'command-lines.css after claude-look.css');
+  assert.deepEqual(ORDER.slice(at('claude-look.css') + 1, at('command-lines.css')), ['claude-command-cap.css'],
+    'nothing between them but the sheet that caps the command box, which sets no property this one sets on the same element');
   assert.ok(at('command-lines.js') >= 0 && at('command-lines.js') < at('chat.js'));
   const lines = PAGE.split('\n');
   const fill = lines.findIndex((l) => /window\.CommandLines\.fill\(entry\.what, inFolder\(lines\.what\)\)/.test(l));
