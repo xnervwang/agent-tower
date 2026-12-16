@@ -1034,7 +1034,8 @@ function start(context, log, gate, channel, core) {
         if (name === 'mcp') return showMcp(entry.id);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
         if (clExtras && clExtras.runs(name)) return clExtras.run(name, text);
-        if (cxComposer && name === 'settings') return vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: entry.id });
+        /* Codex Settings, at the section the page names (a plugin a message names opens Plugins). */
+        if (cxComposer && name === 'settings') return vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: entry.id, ...(text === 'plugins' ? { section: 'plugins' } : {}) });
         if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
         if (name === 'extension-settings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension ? context.extension.id : 'xnervwang.agent-tower'}`);
         if (name === 'docs') return vscode.env.openExternal(vscode.Uri.parse(DOCS_URL));
