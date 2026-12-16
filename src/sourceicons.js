@@ -6,8 +6,8 @@
 /*
  * Row icons in the Conversations tab when more than one source is registered: the source's logo with an activity dot at
  * the top right, where Claude Code's own pending icon has its dot, or the logo alone for a conversation that stopped.
- * The logo is read from the agent's own extension, so none is shipped here; the dotted copies are written to this
- * extension's storage on first use.
+ * The logo is the SVG file the source gives (its logo); the dotted copies are written to this extension's storage on
+ * first use.
  * SVG files cannot use theme colours, so COLORS holds the default light and dark theme values. From src/sourceicons.js
  * of vscode-claude-code-plus bb28f51.
  */

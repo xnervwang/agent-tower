@@ -71,6 +71,7 @@ const NEEDS = {
   'plan-preview': [],
   'first-turn': [],
   'tab-icons': [],
+  'agent-logos': [],
   'restored-reveal': [],
   'slow-reload': [],
   'outside-run': [],

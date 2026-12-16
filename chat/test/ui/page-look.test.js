@@ -210,17 +210,19 @@ test("the empty page shows the conversation's own agent's mark", () => {
   const page = (engine) => ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
     conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
   const mark = (html) => /<div id="welcome"><div class="wordmark"><svg[^>]*>([\s\S]*?)<\/svg><span class="wordmark-name">/.exec(html)[1];
-  assert.match(mark(page('claude')), /<rect x="2" y="3\.5" width="20" height="17" rx="3"\/>/);
-  assert.match(mark(page('codex')), /<path d="M8 3\.5 C5\.8 3\.5 5\.5 4\.6 5\.5 6\.5 V9\.6/, 'a Codex page Codex\'s braces');
+  /* The agents' official logos packed with Agent Tower (chat/test/host/packed-logos.test.js has the whole drawing). */
+  assert.match(mark(page('claude')), /^<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4\.709 15\.955/, "Claude Code's starburst");
+  assert.match(mark(page('codex')), /^<svg class="mark-light" [^>]*><path\s+d="M13\.795 23\.856[^"]*"\s+fill="black"/, "a Codex page Codex's knot, black in a light theme");
+  assert.match(mark(page('codex')), /<svg class="mark-dark" [^>]*><path\s+d="M13\.795 23\.856[^"]*"\s+fill="white"/, 'and white in a dark one');
   /* OpenCode's official logo packed with Agent Tower, the light theme's file and the dark one's, each shown in its own
-     theme (chat.css .oc-light, .oc-dark). */
+     theme (chat.css .mark-light, .mark-dark). */
   const oc = mark(page('opencode'));
   for (const theme of ['light', 'dark']) {
     const file = fs.readFileSync(path.join(ROOT, 'images', 'logos', `opencode-${theme}.svg`), 'utf8');
     const inside = file.slice(file.indexOf('>') + 1, file.lastIndexOf('</svg>')).replace(/>\s+</g, '><').trim();
-    assert.ok(oc.includes(`<svg class="oc-${theme}" width="24" height="24" viewBox="0 0 240 300" fill="none">${inside}</svg>`), `${theme}: ${oc}`);
+    assert.ok(oc.includes(`<svg class="mark-${theme}" width="24" height="24" viewBox="0 0 240 300" fill="none">${inside}</svg>`), `${theme}: ${oc}`);
   }
-  assert.match(CSS, /body\.vscode-dark \.oc-light, body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\) \.oc-light,\nbody:not\(\.vscode-dark\):not\(\.vscode-high-contrast\) \.oc-dark, body\.vscode-high-contrast-light \.oc-dark \{\n\s*display: none;/);
+  assert.match(CSS, /body\.vscode-dark \.mark-light, body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\) \.mark-light,\nbody:not\(\.vscode-dark\):not\(\.vscode-high-contrast\) \.mark-dark, body\.vscode-high-contrast-light \.mark-dark \{\n\s*display: none;/);
   assert.equal(mark(page('nobody')), mark(page('opencode')), 'an unknown agent gets OpenCode\'s, as its name');
 });
 

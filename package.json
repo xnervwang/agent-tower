@@ -2021,7 +2021,7 @@
           "enum": ["tab", "sidebar", "off"],
           "enumDescriptions": ["The button runs Agent Tower: Open, which uses agentTower.chat.preferredLocation to show the last-used chat tab (or start a conversation in a new tab if none is open) or the chat sidebar.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation in a Tab button either."],
           "default": "tab",
-          "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's mark shows where Codex's program was found: New Codex Conversation in a Tab, except while the Agent Tower button starts Codex too; with `sidebar`, Open Codex Sidebar, which shows the Codex conversation the sidebar holds, or starts one there."
+          "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's logo shows where Codex's program was found: New Codex Conversation in a Tab, except while the Agent Tower button starts Codex too; with `sidebar`, Open Codex Sidebar, which shows the Codex conversation the sidebar holds, or starts one there."
         },
         "agentTower.chat.openOnStartup": {
           "type": "boolean",

@@ -8,8 +8,8 @@
  * (src/page/session-list-page.js) and passes the page's requests back to the list. The model goes to the page only
  * while the page is on screen, and only when it has changed since the last one sent.
  *
- * Each agent's logo is an SVG file in the agent's own extension, outside this extension's folder, which the page may
- * not load from. The view reads it once and sends it as a data: URI, with any script taken out.
+ * Each agent's logo is an SVG file its source gives, outside the page's folder, which the page may not load from. The
+ * view reads it once and sends it as a data: URI, with any script taken out.
  *
  * The view's badge counts the conversations that need the user, as Claude Code's own list does.
  *

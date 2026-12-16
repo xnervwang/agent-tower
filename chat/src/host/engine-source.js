@@ -55,8 +55,8 @@
  *   close          the session list's close action closes the conversation's chat tab here
  *   accountInfo    'accountInfo', when the engine gives accountInfo() (src/engines/contract.js): its part of Account &
  *                  usage, passed on as it is
- *   logo           the mark in the agent's official extension while that is installed, else the one Agent Tower draws
- *                  for the agent (images/marks/ through src/host/logo.js), which is not the agent's own
+ *   logo           the agent's official logo packed with Agent Tower (deps.logo), whether or not its official
+ *                  extension is installed
  *
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Tower's agentTower interface (registerSource and the rest)
@@ -114,7 +114,8 @@
  *   bringForward(panel)     optional: brings a page of the conversation forward, for reveal(); else panel.reveal()
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agenttower-source.js
  *   folders()               the window's folders as paths
- *   mark(engine)            optional: { light, dark } Uris of the mark Agent Tower draws for the agent (src/host/logo.js)
+ *   logo(engine)            optional: { light, dark } Uris of the agent's official logo packed with Agent Tower
+ *                           (src/host/logo.js logoFiles)
  *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
  *   trustHeld(sessionId)    optional: Promise<boolean>, whether the Claude Code conversation's chat page keeps what is
  *                           delivered to it in its message box because its folder is not trusted (ChatPanel
@@ -166,14 +167,12 @@ const NO_BOX = 'its chat page shows no message box for it';
 /* Why a message to a Claude Code conversation waits in its message box (trustHeld). */
 const UNTRUSTED = 'Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page';
 const EXTENSION_ID = 'xnervwang.agent-tower';
-/* The agents these pages run besides OpenCode. */
+/* The agents these pages run besides OpenCode; `extension`, the official extension the notice that Codex is missing shows. */
 const AGENTS = Object.freeze([
   { engine: 'claude', id: 'claude-code', label: 'Claude Code', planDir: 'agent-work-plan-agent-tower',
-    home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'),
-    logo: { extension: 'anthropic.claude-code', light: 'resources/claude-logo.svg', dark: 'resources/claude-logo.svg' } },
+    home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude') },
   { engine: 'codex', id: 'codex', label: 'Codex', planDir: 'agent-work-plan-agent-tower',
-    home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'),
-    logo: { extension: 'openai.chatgpt', light: 'resources/blossom-black.svg', dark: 'resources/blossom-white.svg' } },
+    home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'), extension: 'openai.chatgpt' },
 ]);
 const PLACES = Object.freeze(['tab', 'sidebar']);
 const SIDEBAR_FIRST = Object.freeze(['sidebar', 'tab']);
@@ -460,17 +459,9 @@ async function changeGoal(backend, id, act) {
   } catch (err) { return said(err); }
 }
 
-/* The agent's logo as { light, dark } file Uris: its official extension's while that is installed, else `mark(engine)`,
-   the one Agent Tower draws for it (src/host/logo.js); null when neither is there. */
-function logoOf(agent, vscode, exists, mark) {
-  const pair = (light, dark) => (exists(light) && exists(dark) ? { light: vscode.Uri.file(light), dark: vscode.Uri.file(dark) } : null);
-  try {
-    const ext = vscode.extensions.getExtension(agent.logo.extension);
-    const dir = ext && (ext.extensionPath || (ext.extensionUri && ext.extensionUri.fsPath));
-    const official = dir ? pair(path.join(dir, ...agent.logo.light.split('/')), path.join(dir, ...agent.logo.dark.split('/'))) : null;
-    if (official) return official;
-    return typeof mark === 'function' ? mark(agent.engine) || null : null;
-  } catch (_) { return null; }
+/* The agent's logo as { light, dark } file Uris, from `logo(engine)` (deps.logo); null without one. */
+function logoOf(agent, logo) {
+  try { return typeof logo === 'function' ? logo(agent.engine) || null : null; } catch (_) { return null; }
 }
 
 /*
@@ -971,7 +962,7 @@ function createEngineSource(agent, deps) {
     id: agent.id,
     label: agent.label,
     extensionId: EXTENSION_ID,
-    get logo() { return logoOf(agent, vscode, exists, deps.mark); },
+    get logo() { return logoOf(agent, deps.logo); },
     planDir,
     planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) && planOn() ? planFile(sessionId) : null),
     /* The other copy's folders planPath() points into while it keeps the plans, for the core to watch. */
@@ -1188,7 +1179,7 @@ function createEngineSource(agent, deps) {
     source.onDidChangeSessionsNotice = noticeChanged.event;
     source.sessionsNotice = () => (shown ? {
       text: 'Codex was not found. Install OpenAI\'s Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentTower.chat.codex.channels.',
-      actions: [{ label: 'Show Codex Extension', command: 'extension.open', arguments: [agent.logo.extension] },
+      actions: [{ label: 'Show Codex Extension', command: 'extension.open', arguments: [agent.extension] },
         { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: ['agentTower.chat.codex.channels'] }],
     } : null);
   }
