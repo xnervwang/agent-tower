@@ -752,6 +752,19 @@ body:not([data-agent="Codex"]) .switch-track:not(.on) > .switch-thumb {
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) .switch-track:not(.on) > .switch-thumb {
   scale: 0.8;
 }
+/* A switch that is on, here and in the command menu, filled as the effort slider's fill (effort-slider.css), as the
+   panel's new look fills both: the page's accent at a lightness of at most .66 with a tenth of the theme's colour for
+   an active option in it, the accent alone in a light theme, the colour for an active option alone in a high contrast
+   one. Ultracode's keeps Ultracode's colour (chat.css). */
+body:not([data-agent="Codex"]) .switch-track.on:not(.ultracode) {
+  background: color-mix(in oklab, var(--vscode-inputOption-activeBorder, var(--at-accent)) 10%, oklab(from var(--at-accent) min(l, .66) a b / 1));
+}
+body.vscode-light:not([data-agent="Codex"]) .switch-track.on:not(.ultracode) {
+  background: oklab(from var(--at-accent) min(l, .66) a b / 1);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .switch-track.on:not(.ultracode) {
+  background: var(--vscode-inputOption-activeBorder, var(--at-accent));
+}
 
 /* ---------- dialogs ---------- */
 
