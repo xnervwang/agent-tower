@@ -562,5 +562,7 @@
 { "id": "codex-slash-sizes", "what": "A Codex page's \"/\" menu at the sizes of Claude Code's panel, the menu being one all the pages share: a section's name at 12/13 of the rows' text in weight 500 (600 in a high contrast theme), the words beside a row's name at .85 of it; the commands of Codex's own keep their place in it",
   "steps": ["cx-composer-menu"], "looks": ["cx-composer-slash"], "settings": [], "commands": [], "views": [] },
 { "id": "codex-pdf-refused-once", "what": "A PDF dropped on a Codex page, a file Codex takes none of, is refused in one toast that says which files work, once for the drop",
-  "steps": ["cx-composer-page"], "looks": ["cx-composer-pdf-refused"], "settings": [], "commands": [], "views": [] }
+  "steps": ["cx-composer-page"], "looks": ["cx-composer-pdf-refused"], "settings": [], "commands": [], "views": [] },
+{ "id": "codex-narrow-footer", "what": "On a Codex page about 460 pixels wide, with plan mode on and the sub-agent filter shown, the row under the message box stays in the box with the send button in sight and the page does not scroll sideways: the Plan and IDE context switches give up their words for their icons, as Codex's composer footer does where it is that narrow",
+  "steps": ["cx-tl-plan"], "looks": ["cx-tl-plan-narrow"], "settings": [], "commands": [], "views": [] }
 ]

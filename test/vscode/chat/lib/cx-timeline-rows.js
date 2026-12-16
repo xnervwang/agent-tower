@@ -14,7 +14,9 @@
  *   cx-tl-plan       a proposed plan is the row "Codex's plan <title>"; while Implement this plan? asks about it the row
  *                    has the blue ringed dot and the plan's tab opens beside the conversation, the focus staying there; a
  *                    click on its title brings that tab to the front, opening it again once closed, with no untitled
- *                    document; Yes closes it
+ *                    document; Yes closes it; on a page about 460 pixels wide with plan mode on and the sub-agent
+ *                    filter, the row under the message box stays in the box, the send button in sight, with no
+ *                    sideways scrolling
  *   cx-tl-cards      a turn's change card at the log's edge with no dot, its file rows with no tip of their own, Show N
  *                    more files and Collapse files its last row across it; Continued from chat after a branch icon, in
  *                    the middle of its line, underlined only under the pointer; a model change's line with no dot; an
@@ -224,7 +226,7 @@ async function plan(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-ask', { features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
-    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", "Import refunds" a blue link, whose dot on the line down the left is blue with a ring around it, not green; right above the message box a card "Implement this plan?" with "1 Yes, implement this plan" highlighted and "2 No, and tell ChatGPT what to do differently". The box under it says "Describe your task to generate a plan..." and its row has a Plan switch. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
+    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", "Import refunds" a blue link, whose dot on the line down the left is blue with a ring around it, not green; right above the message box a card "Implement this plan?" with "1 Yes, implement this plan" highlighted and "2 No, and tell ChatGPT what to do differently". The box under it says "Describe your task to generate a plan..." and its row has the Plan switch, a lightbulb, its word Plan after it only where the row has room for it. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
   /* A click on the title with the tab closed opens it again, in front; with it open, brings it to the front. */
   await closePlanTabs(call);
   await until(async () => (planTabs(await call(TABS)).length ? null : true), 5000);
@@ -251,7 +253,82 @@ async function plan(t) {
   check(!!answered, 'Yes, implement this plan puts the question away, the row\'s dot back to its own, and closes the plan\'s tab', answered || { tabs: await call(TABS) });
   await closePlanTabs(call);
   await closeTab(call, uri);
+  await narrowFoot(t);
   await dropStandIn(call);
+}
+
+/* About as wide as the Codex page of a window of the steps' size whose main side bar is 460 pixels wide, with an editor
+   beside the conversation splitting the editor area in two. */
+const NARROW_PAGE = 460;
+
+/* In the page: the row under the message box, each part it shows with its box, and whether anything of it, the send
+   button included, lies past the box or makes the page scroll sideways. */
+function readFoot() {
+  const box = document.getElementById('composer');
+  const tools = document.getElementById('tools');
+  const send = document.getElementById('send');
+  if (!box || !tools || !send) return null;
+  const b = box.getBoundingClientRect();
+  const r = (n) => { const x = n.getBoundingClientRect(); return { left: Math.round(x.left), right: Math.round(x.right), width: Math.round(x.width), top: Math.round(x.top) }; };
+  const items = [...tools.children].filter((n) => !n.hidden && !n.classList.contains('spacer') && n.getClientRects().length && n.getBoundingClientRect().width > 0)
+    .map((n) => ({ what: String(n.id || n.className || n.tagName).slice(0, 30), words: (n.textContent || '').trim().slice(0, 24), ...r(n), cut: n.scrollWidth > n.clientWidth + 1 }));
+  const s = r(send);
+  const se = document.scrollingElement || document.documentElement;
+  const plan = document.getElementById('planToggle');
+  const words = plan ? plan.querySelector('span:not(.codicon)') : null;
+  return { page: innerWidth, box: { left: Math.round(b.left), right: Math.round(b.right), width: Math.round(b.width) }, items, send: s,
+    sendIn: s.width > 0 && s.left >= b.left && s.right <= b.right + 0.5, past: items.filter((x) => x.right > b.right + 1).map((x) => x.what),
+    pageScroll: se.scrollWidth > se.clientWidth, plan: !!plan && plan.getBoundingClientRect().width > 0 && plan.getAttribute('aria-pressed') === 'true',
+    planWords: !!words && words.getBoundingClientRect().width > 0 };
+}
+
+/* The row under the message box of a Codex page NARROW_PAGE pixels wide, with plan mode on and the sub-agent filter
+   shown, as when an editor is opened beside the conversation: it stays in the box, the send button in sight, and the
+   page does not scroll sideways. A conversation of its own, so that the plan's question above is not posted over. */
+async function narrowFoot(t) {
+  const { page, call, check, shot, until, frameWith } = t;
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for its row under the message box on a narrow page')) return;
+  let { chat } = opened;
+  const pressed = () => chat.evaluate(() => { const b = document.getElementById('planToggle'); return b && !b.hidden && b.getAttribute('aria-pressed') === 'true' ? true : null; });
+  const offered = await until(() => chat.evaluate(() => { const b = document.getElementById('planToggle'); return b && !b.hidden ? true : null; }), 15000);
+  if (offered && !(await pressed())) await chat.evaluate(() => document.getElementById('planToggle').click());
+  if (!check(!!(await until(pressed, 10000)), 'plan mode is on, for the narrow row')) { await closeTab(call, opened.uri); return; }
+  /* A turn that ran a sub-agent, so that the row has the filter of whose messages to show. */
+  const now = Date.now();
+  const at = (sec) => now - 60000 + sec * 1000;
+  await post(chat, viewOf([
+    { type: 'userMessage', text: 'Look through the importers, then plan the refunds.', at: at(1) },
+    { type: 'turnStart', turnId: 'nf1', at: at(1) },
+    { type: 'subagent', childId: 'nf-explorer', title: 'Explorer', status: 'running', at: at(2) },
+    { type: 'subagent', childId: 'nf-explorer', title: 'Explorer', status: 'done', at: at(3) },
+    { type: 'text', delta: 'The importers share one reader, so the refunds can use it too.', at: at(4) },
+    { type: 'turnEnd', turnId: 'nf1', reason: 'endTurn', at: at(5) },
+  ], now));
+  const filter = await until(() => chat.evaluate(() => { const b = document.getElementById('subBtn'); return b && !b.hidden && b.getBoundingClientRect().width > 0 ? b.textContent : null; }), 10000);
+  if (!check(filter === 'All · 1', 'the row has the sub-agent filter, All · 1', filter)) { await closeTab(call, opened.uri); return; }
+  /* The conversation's group NARROW_PAGE wide, an empty group beside it: the share of the editor area that gives that,
+     measured once more on the page itself. */
+  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  let share = await page.evaluate((w) => { const e = document.querySelector('#workbench\\.parts\\.editor'); const all = e ? e.getBoundingClientRect().width : 0;
+    return all > 0 ? Math.min(0.8, Math.max(0.15, w / all)) : 0.4; }, NARROW_PAGE);
+  await layout(share);
+  chat = (await frameWith(page, 'body[data-agent="Codex"] #input', 20000)) || chat;
+  const first = await until(() => chat.evaluate(() => (innerWidth > 0 ? innerWidth : null)), 5000);
+  if (first && Math.abs(first - NARROW_PAGE) > 4) {
+    share = Math.min(0.8, Math.max(0.15, share * NARROW_PAGE / first));
+    await layout(share);
+  }
+  const foot = await until(async () => { const f = await chat.evaluate(readFoot); return f && Math.abs(f.page - NARROW_PAGE) <= 12 ? f : null; }, 10000)
+    || await chat.evaluate(readFoot);
+  check(!!foot && Math.abs(foot.page - NARROW_PAGE) <= 12 && foot.plan && foot.items.some((x) => x.what === 'subBtn') && foot.sendIn && !foot.past.length && !foot.pageScroll,
+    `on a Codex page about ${NARROW_PAGE} pixels wide, with plan mode on and the sub-agent filter, the row under the message box stays in the box, the send button in sight, and the page does not scroll sideways`, foot);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-plan-narrow', { features: ['codex-narrow-footer'], part: '#workbench\\.parts\\.editor',
+    expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box, inside its rounded border, one row: +, /, the context ring, the model's name (it may end in an ellipsis), the Plan switch as a lightbulb alone without its word, the IDE context switch as its icon alone where it is on, the information, Focus view and sound buttons, a pill "All · 1", then the approval mode and the round send button at the right end. Nothing of the row is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
+  await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+  await closeTab(call, opened.uri);
 }
 
 /* ---------- cx-tl-cards ---------- */

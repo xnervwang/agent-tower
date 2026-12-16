@@ -1,0 +1,113 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The row under the message box of a Codex page that is a little narrower than a split editor, with plan mode on, IDE
+ * context on and the sub-agent filter shown (media/codex-chrome.css over media/chat.css): Plan and IDE context give
+ * their words up first, as Codex's composer footer gives up the words of its lesser controls, taking for them only the
+ * room the row has left and showing their icons alone where the row is no wider than 440px, the width at which Codex's
+ * footer hides its Plan label; narrower still the sub-agent filter's words are cut short. The row's least width, read
+ * from the rules' own figures, then fits the narrowest message box that keeps one row, so the send button stays in the
+ * box and the page does not scroll sideways. The window step cx-tl-plan measures the same row on a page 460px wide.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+const CSS = read('media', 'chat.css');
+const CHROME = read('media', 'codex-chrome.css');
+
+const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/* The body of the at-rule that starts with `head` (such as "@container tools (max-width: 440px)"), or null. */
+function atRule(css, head) {
+  const i = css.indexOf(`\n${head} {\n`);
+  if (i < 0) return null;
+  const end = css.indexOf('\n}\n', i);
+  return css.slice(i + head.length + 4, end < 0 ? css.length : end + 1);
+}
+/* The declarations of every rule whose selector list is `sel`, at the top level of `css` or indented inside an
+   at-rule's body, one after the other in source order, or null when there is none. */
+function rule(css, sel) {
+  const all = [...String(css || '').matchAll(new RegExp(`(?:^|\\n)[ \\t]*${quoted(sel)} \\{\\n([^}]*)\\}`, 'g'))].map((m) => m[1]);
+  return all.length ? all.join('') : null;
+}
+/* The value of `prop` among the declarations `body`, the last one where it is declared again, or null. */
+function value(body, prop) {
+  const all = body ? [...body.matchAll(new RegExp(`(?:^|[\\s;])${quoted(prop)}:\\s*([^;\\n]+);`, 'g'))] : [];
+  return all.length ? all[all.length - 1][1].trim() : null;
+}
+/* A length in px; a shorthand's `nth` part (from 0). */
+const px = (v, nth = 0) => { const parts = String(v || '').split(/\s+/); const m = /^(-?\d+(?:\.\d+)?)px$/.exec(parts[nth] || ''); return m ? Number(m[1]) : NaN; };
+
+const SWITCHES = 'body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx';
+const WORDS = 'body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #ideCtx > span:not(.codicon)';
+
+test('Plan and IDE context keep their icons and take for their words only the room the row has left, up to their own width', () => {
+  const box = rule(CHROME, SWITCHES);
+  assert.ok(box, 'a rule for the two switches on a Codex page');
+  /* Their icon alone: the pill's padding on both sides and the switch's 12px icon. */
+  const pad = px(value(rule(CSS, '.pill'), 'padding'), 1);
+  const ico = px(value(rule(CSS, '#tools .turn-toggle .codicon'), 'font-size'));
+  assert.equal(2 * pad + ico, 28, "the pills' padding and the switches' icon");
+  assert.equal(value(box, 'box-sizing'), 'border-box');
+  assert.equal(value(box, 'flex'), `100 1 ${2 * pad + ico}px`, 'from their icon alone, taking nearly all the room left');
+  assert.equal(value(box, 'min-width'), `${2 * pad + ico}px`, 'never narrower than their icon');
+  assert.equal(value(box, 'max-width'), 'max-content', 'never wider than their words');
+  assert.equal(value(rule(CHROME, 'body.cx-chrome #tools #planToggle > .codicon, body.cx-chrome #tools #ideCtx > .codicon'), 'flex'), 'none', 'the icon does not shrink');
+  const words = rule(CHROME, WORDS);
+  assert.ok(words, 'a rule for their words');
+  assert.deepEqual(['min-width', 'overflow', 'text-overflow', 'white-space'].map((p) => value(words, p)), ['0', 'hidden', 'ellipsis', 'nowrap'],
+    'the words shrink to nothing, cut short with an ellipsis on the way');
+});
+
+test("where the row is no wider than 440px, as Codex's footer hides its Plan label there, the two show their icons alone", () => {
+  const narrow = atRule(CHROME, '@container tools (max-width: 440px)');
+  assert.ok(narrow, 'a rule for a row no wider than 440px');
+  assert.equal(value(rule(narrow, WORDS), 'display'), 'none');
+  assert.ok(!/\n\s*body\.cx-chrome #tools #(?:planToggle|ideCtx)[^{]*\{[^}]*display:\s*none/.test(CHROME.replace(narrow, '')),
+    'and only there: wider, their words take the room left');
+});
+
+test("narrower still, the sub-agent filter's words are cut short, and only there", () => {
+  const narrower = atRule(CHROME, '@container tools (max-width: 400px)');
+  assert.ok(narrower, 'a rule for a row no wider than 400px');
+  const sub = rule(narrower, 'body.cx-chrome #tools #subBtn');
+  assert.ok(sub, 'for the sub-agent filter');
+  assert.deepEqual(['box-sizing', 'flex-shrink', 'min-width'].map((p) => value(sub, p)), ['border-box', '1', '32px']);
+  assert.ok(!/(^|\n)body\.cx-chrome #tools #subBtn \{/.test(CHROME), 'wider, it keeps its words as on the other pages');
+});
+
+test('the least width of the row, with plan mode, IDE context and the sub-agent filter, fits the narrowest message box that keeps one row', (t) => {
+  /* The narrowest message box that keeps the row on one line: one wider than where the model's name takes a line of
+     its own on every page. */
+  assert.ok(atRule(CSS, '@container composer (max-width: 400px)'), "the box where the model's name takes a line of its own");
+  const tools = rule(CSS, '#tools');
+  const room = 401 - 2 * px(value(tools, 'padding'), 1);
+  const gap = px(value(tools, 'gap'));
+  const button = px(value(rule(CSS, '.tool-btn'), 'width'));
+  const margin = 2 * px(value(rule(CSS, '.pill'), 'margin'), 1);
+  const modelPad = 2 * px(value(rule(CSS, '.model-pill'), 'padding'), 1);
+  const model = px(value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'min-width')) + modelPad + margin;
+  const send = px(value(rule(atRule(CHROME, '@container composer (min-width: 401px)'), 'body.cx-chrome #tools .send-group'), 'min-width'));
+  /* A switch at its least is its icon alone where the row is no wider than 440px; a switch with no rule for that keeps
+     its words, whose width no rule bounds. */
+  const narrow = atRule(CHROME, '@container tools (max-width: 440px)');
+  const iconOnly = !!narrow && value(rule(narrow, WORDS), 'display') === 'none';
+  const sw = iconOnly ? px(value(rule(CHROME, SWITCHES), 'min-width')) + margin : Infinity;
+  const narrower = atRule(CHROME, '@container tools (max-width: 400px)');
+  const subRule = narrower ? rule(narrower, 'body.cx-chrome #tools #subBtn') : null;
+  const sub = subRule && value(subRule, 'flex-shrink') === '1' && value(subRule, 'box-sizing') === 'border-box' ? px(value(subRule, 'min-width')) + margin : Infinity;
+  /* As the window step's page has them: +, /, the context ring, the model, Plan, IDE context, the spacer, the
+     information, Focus view and sound buttons, the sub-agent filter, and the approval mode with the send button. */
+  const parts = { attach: button, slash: button, ring: button, model, plan: sw, ide: sw, spacer: 0, info: button, focus: button, sound: button, filter: sub, send };
+  const least = Object.values(parts).reduce((a, b) => a + b, 0) + gap * (Object.keys(parts).length - 1);
+  const shown = JSON.stringify(parts, (k, v) => (v === Infinity ? 'no bound' : v));
+  t.diagnostic(`least ${least}px of ${room}px: ${shown}, gaps of ${gap}px`);
+  assert.ok(Object.values(parts).every((w) => !Number.isNaN(w)), `every figure read from the rules: ${shown}`);
+  assert.ok(least <= room, `the row needs at least ${least}px of the ${room}px it has: ${shown}`);
+});
