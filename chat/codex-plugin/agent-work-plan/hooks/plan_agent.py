@@ -34,6 +34,10 @@ EXTRA_DEFAULTS = {
     # Codex compacts at the lower of it and 90% of the full window, so the marks before a compaction are measured
     # against the lower one too (refresh-work-plan.py).
     "compactTokenLimit": 0,
+    # True while the extension's token mode is Interface features, which tells Codex not to load the plugin. Codex goes
+    # on running the hooks of a conversation that loaded the plugin before, so a note with no setting of its own
+    # (tell-supervisor.py) reads this to add nothing, as the other hooks do through the settings the mode turns off.
+    "unloaded": False,
 }
 
 # The shape of a session id: a UUID, in hex with hyphens. plan_common.py reads plans by this pattern, so it must not
