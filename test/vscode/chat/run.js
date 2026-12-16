@@ -4282,6 +4282,11 @@ async function main() {
     /* The model button's name once a reply came from another model than the one picked: that model, until another is
        picked, on the stand-in claude program (lib/claude-served-label.js). */
     if (!real && step('claude-served-label')) await require('./lib/claude-served-label').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Where the keys go in a Claude Code or OpenCode page's model menu, as in the Claude Code panel's: the model button
+       (or the filter box) keeps them, naming the lit row, Up and Down reach the Effort and Ultracode rows, Tab and
+       Shift+Tab go between the button and the slider and out of the menu, which closes, the lit row ringed, in a dark, a
+       light and a high contrast theme, on the stand-in claude program (lib/claude-model-menu-focus.js). */
+    if (!real && step('claude-model-menu-focus')) await require('./lib/claude-model-menu-focus').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

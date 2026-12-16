@@ -37,7 +37,9 @@ test('a Claude Code or Codex page draws no filter box; a Claude Code one no In u
 });
 
 test('the keys move through a Claude Code menu with no filter, and choosing the checked model changes nothing', () => {
-  assert.match(PAGE, /\n {4}\(modelFilter\.hidden \? modelMenu : modelFilter\)\.focus\(\);\n {2}\}/, 'the menu itself takes the keys');
-  assert.match(PAGE, /modelFilter\.addEventListener\('keydown', modelKeys\);\n\s*if \(modelFilter\.hidden\) modelMenu\.addEventListener\('keydown', modelKeys\);/);
+  assert.match(PAGE, /\n {4}\(MF \? keyHolder\(\) : modelFilter\.hidden \? modelMenu : modelFilter\)\.focus\(\);\n {2}\}/,
+    'the model button keeps the keys, as the panel\'s (model-menu-focus.js); a Codex page\'s menu itself takes them');
+  assert.match(PAGE, /modelFilter\.addEventListener\('keydown', modelKeys\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(modelFilter\.hidden && !MF\) modelMenu\.addEventListener\('keydown', modelKeys\);/);
+  assert.match(PAGE, /modelSel\.addEventListener\('keydown', menuKeys\);/, 'on a Claude Code page the keys pressed on the model button');
   assert.match(PAGE, /\} else if \(row\.dataset\.modelId && row\.dataset\.modelId !== menuCurrent\(\)\) \{/, 'Default checked for the settings\' model is not sent as a pick');
 });
