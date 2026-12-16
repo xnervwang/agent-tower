@@ -22,7 +22,8 @@
    --cc-scrim     the dim over the page under a dialog
    --cc-control-border, --cc-disabled-fill, --cc-disabled-text   a control's edge, and the fill and words of one that
                   cannot be used
-   --cc-well, --cc-card-well   the dark well of a control on the page, and of a command or a box on a card
+   --cc-well, --cc-card-well   the dark well of a control on the page (the editor's background instead on a light page
+                  outside a tab), and of a command or a box on a card
    --cc-card-edge the edge of a card with the focus in it: Claude's orange (--cc-edge), else the text colour a third of
                   the way over the raised surface, the contrast border in a high contrast theme
    --cc-main-button-border   the edge of a main button: the theme's, else its fill
@@ -72,9 +73,12 @@ body.vscode-light:not([data-agent="Codex"]) {
   --cc-card-shadow: 0 1px 2px #0000000d, 0 4px 20px #0000000f;
   --cc-menu-shadow: 0 1px 3px #00000014, 0 8px 24px #0000001a;
   --cc-scrim: color-mix(in srgb, color-mix(in srgb, var(--at-bg) 50%, black) 36%, transparent);
-  --cc-well: #00000008;
+  --cc-well: var(--vscode-editor-background);
   --cc-card-well: #00000008;
   --cc-success-mark: #2b9459;
+}
+:root[data-place="tab"] body.vscode-light:not([data-agent="Codex"]) {
+  --cc-well: #00000008;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) {
   --cc-primary: var(--vscode-foreground);
@@ -452,7 +456,8 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-de
 /* As the panel's context menu: the raised surface 5px over and under its rows inside a hairline, corners of 8px and the
    floating shadow; each row 26px high, 5px in from the menu's sides, 7px round its words in the read ink, the check
    12px after the words in the strong ink, corners of 6px; the row with the focus on the faint fill inside a ring of the
-   page's accent, the one under the pointer on the faint fill. */
+   page's accent. Once the pointer moves over the menu (data-roving, claude-request-card.js rovePlaceMenu) the row under
+   it is the one on the faint fill, and the row with the focus loses its fill and ring. */
 body:not([data-agent="Codex"]) .cc-place-menu {
   padding: 5px 0;
   border: 1px solid var(--at-float-border);
@@ -474,13 +479,20 @@ body:not([data-agent="Codex"]) .cc-place-item .cc-place-label {
   margin-right: 12px;
 }
 body:not([data-agent="Codex"]) .cc-place-item:hover {
-  background: var(--at-fill);
+  background: transparent;
   color: inherit;
 }
 body:not([data-agent="Codex"]) .cc-place-item:focus {
   outline: none;
   background: var(--at-fill);
   box-shadow: inset 0 0 0 1px var(--at-accent);
+}
+body:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:focus {
+  background: transparent;
+  box-shadow: none;
+}
+body:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:hover {
+  background: var(--at-fill);
 }
 body:not([data-agent="Codex"]) .cc-place-item[aria-checked="true"] :is(.cc-place-label, .cc-place-check) {
   color: var(--cc-menu-strong);
@@ -960,6 +972,20 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not
 body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(> input:not(.q-other):focus) {
   outline: 2px solid var(--vscode-focusBorder);
   outline-offset: -2px;
+}
+/* Under the pointer: the row of the menu of places on the list's hover fill once the pointer has moved over the menu,
+   framed by a dashed 1px line of the accent inside its edge unless the keys put the focus on it; an answer of the
+   question card framed so while the focus is not on it, on the list's hover fill in a light high contrast theme. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-item:hover:not(:focus-visible),
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover:not(:has(> input:not(.q-other):focus)) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+body.vscode-high-contrast-light:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover {
+  background: var(--vscode-list-hoverBackground);
 }
 /* Status: no fade at its foot, and a hairline in place of the fade at its top once it is scrolled. */
 body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) > .cl-dialog-content::before {

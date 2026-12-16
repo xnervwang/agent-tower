@@ -104,6 +104,8 @@ const STYLES = Object.freeze([
   /* The ends of the command menu's rows and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose
      rules for a row's ends it replaces. */
   ['media', 'claude-command-rows.css'],
+  /* The line about a folder Claude Code does not trust, docked on top of the message box, after the rules it replaces. */
+  ['media', 'claude-trust-line.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([

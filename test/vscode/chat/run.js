@@ -4042,6 +4042,28 @@ async function main() {
        the panel's secondary size, in a dark, a light and the two high contrast themes, on the stand-in claude program
        (lib/claude-row-state.js). */
     if (!real && step('claude-row-state')) await require('./lib/claude-row-state').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The page's well by where the page is, the editor's background in a light theme's side bar, and the model menu's
+       switch drawn on it, on the stand-in claude program (lib/claude-side-well.js). */
+    if (!real && step('claude-side-well')) await require('./lib/claude-side-well').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* The stops of Tab in the model menu of a Claude Code and an OpenCode page: one Tab from the button the menu opens from
+       reaches the effort slider, as in the Claude Code panel's model menu, on the stand-in claude program
+       (lib/claude-model-menu-tab.js). */
+    if (!real && step('claude-model-menu-tab')) await require('./lib/claude-model-menu-tab').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The row of the menu of places and the question card's answer under the pointer as Claude Code's panel draws them,
+       in two high contrast themes, Dark Modern and Light Modern, on the stand-in claude program (lib/claude-hc-hover.js). */
+    if (!real && step('claude-hc-hover')) await require('./lib/claude-hc-hover').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The model the Agent map's card of a Claude Code conversation names after "Main agent": the name the model button
+       gives it, the model the Default resolves to once Default is picked, in a dark and a light theme, on the stand-in
+       claude program (lib/claude-map-model-name.js). */
+    if (!real && step('claude-map-model-name')) await require('./lib/claude-map-model-name').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Claude Code's question about a folder it does not trust on the side bar's empty Claude Code page, asked once the
+       page is up, and the line docked on top of the message box after Cancel, in a dark, a light and a high contrast
+       theme, on the stand-in claude program (lib/claude-trust-line.js). */
+    if (!real && step('claude-trust-line')) await require('./lib/claude-trust-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* The prompt before a command on Claude Code's request card, ">" for a PowerShell command and "$" for a bash one, as
+       the Claude Code panel draws it, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-powershell-prompt.js). */
+    if (!real && step('claude-powershell-prompt')) await require('./lib/claude-powershell-prompt').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
