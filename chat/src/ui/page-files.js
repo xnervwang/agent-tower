@@ -128,6 +128,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'page-extras.js'],
   ['media', 'goal-bar.js'],
   ['media', 'codex-timeline.js'],
+  /* The marks drawn in lines, before the files that take them as they start: claude-extras.js, claude-slash-dialog.js,
+     claude-chrome.js, claude-export.js and context-usage.js. */
+  ['media', 'claude-signs.js'],
   ['media', 'claude-extras.js'],
   ['media', 'claude-permission-mode.js'],
   ['media', 'claude-tool-notes.js'],

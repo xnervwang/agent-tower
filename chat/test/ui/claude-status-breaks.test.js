@@ -93,6 +93,7 @@ function makeDocument() {
   }
   const doc = {
     createElement: (t) => new Node(t),
+    createElementNS: (ns, t) => new Node(t),
     createTextNode: (t) => { const n = new Node('#text'); n._text = String(t); return n; },
     addEventListener() {},
     removeEventListener() {},
