@@ -10585,6 +10585,10 @@
   /* A Claude Code or Codex page's list has no box to filter it, as the Claude Code panel's has not: the menu takes the
      keys. */
   if (AGENT === 'Claude Code' || AGENT === 'Codex') { modelFilter.hidden = true; modelMenu.tabIndex = -1; }
+  /* Tab passes over the list on a Claude Code or OpenCode page, which as a box that scrolls would take the focus
+     itself, as the Claude Code panel's model menu passes over its list; with the Effort label passed over too (renderEffort),
+     one Tab from the menu reaches the effort slider. */
+  if (AGENT !== 'Codex') modelList.tabIndex = -1;
   /* "Model" over the list; the rows `rows` of the list, after it where the list is headed by it. */
   const modelTitle = el('div', 'model-menu-title', 'Model');
   const titled = (rows) => (modelFilter.hidden ? [modelTitle, ...rows] : rows);
@@ -10646,6 +10650,8 @@
     const label = el('button', 'model-effort-label');
     label.type = 'button';
     label.title = 'Click for the next effort level';
+    /* No stop of Tab beside the slider, as the panel's Effort row, a row of the menu and no button, is none. */
+    if (ES) label.tabIndex = -1;
     label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
     effortBox.title = e.fixed || '';
     /* A slider that had the focus has it again once drawn with the level its keys took. */
