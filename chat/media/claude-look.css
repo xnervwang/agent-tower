@@ -456,8 +456,10 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-de
 /* As the panel's context menu: the raised surface 5px over and under its rows inside a hairline, corners of 8px and the
    floating shadow; each row 26px high, 5px in from the menu's sides, 7px round its words in the read ink, the check
    12px after the words in the strong ink, corners of 6px; the row with the focus on the faint fill inside a ring of the
-   page's accent. Once the pointer moves over the menu (data-roving, claude-request-card.js rovePlaceMenu) the row under
-   it is the one on the faint fill, and the row with the focus loses its fill and ring. */
+   page's accent, or, where the keys put the focus, framed by a 1px line of the accent 2px inside its edge in place of
+   the ring. Once the pointer moves over the menu (data-roving="pointer", claude-request-card.js rovePlaceMenu) the row
+   under it is the one on the faint fill, and the row with the focus loses its fill and ring; once a key moves the focus
+   (data-roving="keys") the row with the focus is on the faint fill again, and the row under the pointer is not. */
 body:not([data-agent="Codex"]) .cc-place-menu {
   padding: 5px 0;
   border: 1px solid var(--at-float-border);
@@ -487,11 +489,17 @@ body:not([data-agent="Codex"]) .cc-place-item:focus {
   background: var(--at-fill);
   box-shadow: inset 0 0 0 1px var(--at-accent);
 }
+body:not([data-agent="Codex"]) .cc-place-item:focus-visible {
+  outline: 1px solid var(--at-accent);
+  outline-offset: -2px;
+  box-shadow: none;
+}
 body:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:focus {
   background: transparent;
   box-shadow: none;
 }
-body:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:hover {
+body:not([data-agent="Codex"]) .cc-place-menu[data-roving="pointer"] .cc-place-item:hover,
+body:not([data-agent="Codex"]) .cc-place-menu[data-roving="keys"] .cc-place-item:focus {
   background: var(--at-fill);
 }
 body:not([data-agent="Codex"]) .cc-place-item[aria-checked="true"] :is(.cc-place-label, .cc-place-check) {
@@ -953,9 +961,13 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .model-menu-title
   color: var(--cc-quiet);
   font-weight: 600;
 }
-/* The row of the menu of places with the focus on the list's hover fill, inside its ring of the accent. */
+/* The row of the menu of places with the focus on the list's hover fill, inside its ring of the accent, or framed by a
+   2px line of it where the keys put the focus there. */
 body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-item:focus {
   background: var(--vscode-list-hoverBackground);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-item:focus-visible {
+  outline-width: 2px;
 }
 /* The question card's answers 2px apart, 5px over and under each, the round button 18px at the usual size and framed by
    the control's edge until it is picked; the answer with the focus inside a 2px ring of the focus colour. */
@@ -974,9 +986,11 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not
   outline-offset: -2px;
 }
 /* Under the pointer: the row of the menu of places on the list's hover fill once the pointer has moved over the menu,
-   framed by a dashed 1px line of the accent inside its edge unless the keys put the focus on it; an answer of the
-   question card framed so while the focus is not on it, on the list's hover fill in a light high contrast theme. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:hover {
+   as the row with the focus is once a key has moved it, framed by a dashed 1px line of the accent inside its edge
+   unless the keys put the focus on it; an answer of the question card framed so while the focus is not on it, on the
+   list's hover fill in a light high contrast theme. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-menu[data-roving="pointer"] .cc-place-item:hover,
+body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-menu[data-roving="keys"] .cc-place-item:focus {
   background: var(--vscode-list-hoverBackground);
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) .cc-place-item:hover:not(:focus-visible),
