@@ -50,7 +50,7 @@ function stand() {
     byText(t) { return this.all((c) => c.tagName === 'BUTTON' && c.textContent === t)[0] || null; }
   }
   const listeners = {};
-  const document = { body: new Node('body'), createElement: (t) => new Node(t),
+  const document = { body: new Node('body'), createElement: (t) => new Node(t), createElementNS: (ns, t) => new Node(t),
     addEventListener: (k, fn) => { (listeners[k] = listeners[k] || []).push(fn); }, removeEventListener: (k, fn) => { listeners[k] = (listeners[k] || []).filter((x) => x !== fn); },
     key: (key) => { for (const fn of listeners.keydown || []) fn({ key, preventDefault() {}, stopPropagation() {} }); } };
   return { document, Node };

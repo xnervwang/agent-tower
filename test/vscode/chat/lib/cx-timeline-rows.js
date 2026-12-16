@@ -41,6 +41,7 @@ const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 /* The turn cx-tl-gallery-live sends LOOK_ASK for: looks at an image from one script, as Codex reports one. */
 const galleryRun = require(path.join(ROOT, 'test', 'fake-codex', 'gallery-run.js'));
+const { awayAndBack } = require('./focus-back');
 /* The message cx-tl-thinking sends, which handle() answers with a turn whose thinking streams after a pause. */
 const THINK = 'Think it over before you answer.';
 const THINK_PAUSE_MS = 4000;
@@ -654,9 +655,19 @@ async function requests(t) {
   await quiet(call);
   await shot('cx-tl-req-permissions', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
     expect: `Right above the message box the request "${PERMISSIONS.title}", written once, with "${PERMISSIONS.detail}" under it in grey, not in a box, and its answers Allow once, Allow this conversation and Deny. The question is not repeated on a second line.` });
+  /* Where the focus goes back to once the page has it again with nothing on it focused (lib/focus-back.js), as Codex's
+     panel puts it: nowhere while the request waits, its approval taking the message box's place; in the box after. */
+  await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;');
+  await chat.evaluate(() => { const b = document.querySelector('.permission .perm-actions button:not([hidden])'); if (b) b.focus(); });
+  const waitsBack = await awayAndBack(t, chat);
+  check(waitsBack.left && waitsBack.back && waitsBack.at === 'body', 'from an answer of the request, while it waits: nothing on the page has the focus once the page has it back, as on Codex\'s panel', waitsBack);
   await post(chat, viewOf([...perm, { type: 'permissionSettled', requestId: 'rq-perm', decision: 'deny', choice: 'deny', at: at(3) }], now));
   const gone1 = await until(async () => ((await cards()) === 0 ? true : null), 5000);
   check(!!gone1, 'denied, it leaves no row of its own', await chat.evaluate(readRequest));
+  const settledBack = await awayAndBack(t, chat);
+  check(settledBack.left && settledBack.back && settledBack.at === 'message box', 'nothing waits: the message box has the focus once the page has it back, as on Codex\'s panel', settledBack);
+  await shot('focus-back-03-codex', { features: ['focus-back'], part: '#workbench\\.parts\\.editor',
+    expect: 'The Codex conversation after the request for permissions was denied: "Fetch the exchange rates." and Working… under it, no request card above the message box, and the message box with the focus, its border in the focus colour.' });
 
   /* An MCP tool's approval, its call waiting (987, the call's ring). */
   const mcp = approvals.mcpApprovalOf(MCP_ASK).request;

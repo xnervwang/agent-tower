@@ -1,0 +1,180 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Open diff on a Claude Code page's Edit rows about 346 pixels wide, for test/vscode/chat/run.js, on the stand-in claude
+ * program (lib/t3-replies-common.js, helper/stand-in-turns/claude-open-diff.js), as the Claude Code panel's new look
+ * draws it (chat/media/claude-open-diff.css, chat.js P.opensDiff), in a dark, a light and a high contrast theme:
+ *   an Edit that waits   pointed at, no Open diff and no arrow: nothing at the row's end
+ *   an Edit done         pointed at, a 24px button whose right edge is 6px before the counts, on the counts' middle,
+ *                        and in it the mark (a rounded square with a plus over a minus) the icon size (--cc-icon), in
+ *                        the middle of the button, in the quiet ink (--cc-quiet), the text's colour (--cc-primary)
+ *                        under the pointer; no icon font glyph
+ *   folded               the done Edit's change folded away: pointed at, no Open diff
+ * and once the waiting Edit is allowed, its row has Open diff the same way.
+ * The channel setting, the theme, the layout and the tab are put back as they were.
+ */
+const fs = require('fs');
+const path = require('path');
+const common = require('./t3-replies-common');
+const { DONE, WAIT, END } = require('../helper/stand-in-turns/claude-open-diff');
+
+const WIDTH = 346;
+const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
+/* How far two edges may be apart and still be the same edge. */
+const NEAR = 0.5;
+const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]';
+
+/* The Edit row of file name `name` (the last such row): whether it is open, waiting and pointed at; its counts, its
+   Open diff with its mark, and its arrows; and the colours the page's quiet ink and text colour resolve to. */
+function readRow(name) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { left: r2(b.left), right: r2(b.right), top: r2(b.top), width: r2(b.width), height: r2(b.height) }; };
+  const colour = (value) => { const p = document.createElement('span'); p.style.color = value; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };
+  const size = (value) => { const p = document.createElement('span'); p.style.width = value; p.style.display = 'block'; document.body.append(p); const w = p.getBoundingClientRect().width; p.remove(); return w; };
+  const heads = [...document.querySelectorAll('#log .tool.tl > .tool-head')].filter((h) => (h.querySelector('.tool-summary') || {}).textContent === name);
+  const head = heads[heads.length - 1];
+  if (!head) return null;
+  const row = head.parentElement;
+  const state = head.querySelector(':scope > .tool-state');
+  const counts = state && state.querySelector(':scope > .n-add');
+  const button = head.querySelector(':scope > .tool-open-diff');
+  const mark = button && button.querySelector('.codicon');
+  const bs = button && getComputedStyle(button);
+  const ms = mark && getComputedStyle(mark);
+  const arrow = (e) => { if (!e) return null; const c = getComputedStyle(e, '::before'); return c.display === 'none' || c.content === 'none' || c.content === 'normal' ? null : { content: c.content, opacity: c.opacity }; };
+  return { width: innerWidth, theme: document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark',
+    open: row.classList.contains('open'), waiting: row.classList.contains('waiting'), over: head.matches(':hover'),
+    state: state ? { text: state.textContent, box: box(state) } : null, counts: box(counts),
+    button: button ? { hidden: button.hidden, display: bs.display, opacity: bs.opacity, box: box(button), title: button.title } : null,
+    mark: mark ? { box: box(mark), fill: ms.backgroundColor, mask: ms.maskImage, glyph: getComputedStyle(mark, '::before').content } : null,
+    arrows: { chev: arrow(head.querySelector(':scope > .chev')), state: arrow(state) },
+    quiet: colour('var(--cc-quiet)'), primary: colour('var(--cc-primary)'), icon: size('var(--cc-icon)') };
+}
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until, folder } = t;
+  for (const e of [DONE, WAIT]) {
+    const file = path.join(folder, e.file);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, e.before);
+  }
+  const doneName = path.basename(DONE.file);
+  const waitName = path.basename(WAIT.file);
+
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  const c = await common.open(t, 'open-diff');
+  if (!c) return;
+  try {
+    /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it. */
+    const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
+    /* The width of the page's frame in the window. */
+    const frameWidth = async () => { const fe = c.f ? await c.f.frameElement().catch(() => null) : null; const b = fe ? await fe.boundingBox() : null; return b ? Math.round(b.width) : 0; };
+    const sizeTo = async (px) => {
+      let share = area > 0 ? Math.min(0.8, Math.max(0.15, px / area)) : 0.3;
+      let w = 0;
+      for (let i = 0; i < 4; i++) {
+        const was = await frameWidth();
+        await layout(share);
+        /* Laid out once the frame has its new width and the page inside it has taken it. */
+        w = await until(async () => {
+          await c.again(5000);
+          const fw = await frameWidth();
+          const iw = c.f ? await c.f.evaluate(() => innerWidth) : 0;
+          return fw && iw === fw && (fw !== was || Math.abs(fw - px) <= 1) ? iw : null;
+        }, 15000, 100) || (c.f ? await c.f.evaluate(() => innerWidth) : 0);
+        if (!w || Math.abs(w - px) <= 1) break;
+        share = Math.min(0.8, Math.max(0.15, share * px / w));
+      }
+      return w;
+    };
+    const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+    const headOf = (name) => c.f.locator('#log .tool.tl > .tool-head').filter({ has: c.f.locator('.tool-summary', { hasText: name }) }).last();
+    /* The pointer onto the log's empty corner, until no row is pointed at: a page left by the pointer outside its frame
+       keeps what it last pointed at as pointed at. */
+    const away = async () => {
+      await c.f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
+      await until(() => c.f.evaluate(() => !document.querySelector('#log .tool-head:hover')), 5000, 50);
+    };
+    /* The row of file `name` read with the pointer on its name's left end; null when the page has no such row. */
+    const pointAt = async (name) => {
+      await away();
+      await headOf(name).hover({ position: { x: 10, y: 8 } });
+      return until(() => c.f.evaluate(readRow, name).then((v) => (v && v.over ? v : null)), 5000, 100);
+    };
+    /* A done Edit's Open diff: shown, 24px square, right edge 6px before the counts, on their middle; its mark the icon
+       size in its middle, the page's quiet ink, no glyph of the icon font. */
+    const checkButton = (tag, what, r) => {
+      const b = r && r.button, m = r && r.mark;
+      check(!!b && !b.hidden && b.display !== 'none' && b.opacity === '1' && b.title === 'Open diff' && near(b.box.width, 24) && near(b.box.height, 24),
+        `${tag}: pointed at, ${what} shows Open diff, a 24px button`, b);
+      check(!!b && !!r.counts && near(r.counts.left - b.box.right, 6) && near(b.box.top + b.box.height / 2, r.state.box.top + r.state.box.height / 2),
+        `${tag}: ${what}'s Open diff ends 6px before its counts, on their middle, as the panel's 2px before its counts' box`, r && { button: b && b.box, counts: r.counts, state: r.state });
+      check(!!m && near(m.box.width, r.icon) && near(m.box.height, r.icon) && near(m.box.left - b.box.left, (24 - r.icon) / 2) && near(m.box.top - b.box.top, (24 - r.icon) / 2),
+        `${tag}: ${what}'s mark is the icon size, ${r && r.icon}px, in the button's middle`, r && { mark: m && m.box, button: b && b.box, icon: r.icon });
+      check(!!m && /^url\("data:image\/svg\+xml,/.test(m.mask) && m.glyph === 'none' && m.fill === r.quiet,
+        `${tag}: ${what}'s mark is drawn in lines, no icon font glyph, in the page's quiet ink`, r && { mark: m, quiet: r.quiet });
+    };
+
+    const got = await sizeTo(WIDTH);
+    check(Math.abs(got - WIDTH) <= 2, `the chat's page is about ${WIDTH} pixels wide`, got);
+    await c.send('[turn:claude-open-diff]');
+    const asking = await until(() => c.f.evaluate((s) => !!document.querySelector(s), ALLOW), 60000, 300);
+    check(!!asking, 'the second Edit waits for its answer', asking);
+
+    for (const [name, tag] of THEMES) {
+      await theme(name);
+      await until(() => c.f.evaluate((x) => (document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark') === x, tag), 20000, 200);
+      const wait = await pointAt(waitName);
+      check(!!wait && wait.waiting && !!wait.button && wait.button.hidden && wait.button.display === 'none' && !wait.arrows.chev && !wait.arrows.state,
+        `${tag}: pointed at, the Edit that waits for its answer shows no Open diff and no arrow`, wait);
+      const done = await pointAt(doneName);
+      check(!!done && done.open && /^\+1 −1$/.test(done.state.text), `${tag}: the done Edit's row is open, its counts "+1 −1"`, done && { open: done.open, state: done.state });
+      checkButton(tag, 'the done Edit', done);
+      await headOf(doneName).locator(':scope > .tool-open-diff').hover();
+      const lit = await until(() => c.f.evaluate(readRow, doneName).then((v) => (v && v.mark && v.mark.fill === v.primary ? v : null)), 5000, 100);
+      check(!!lit, `${tag}: under the pointer the mark is in the text's colour`, lit || await c.f.evaluate(readRow, doneName));
+      await pointAt(doneName);
+      const opts = { features: ['claude-open-diff'], part: common.EDITOR,
+        expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left. The pointer is on the row "Edit ${doneName} expenses": just before its "+1 −1" a small square with rounded corners and a tiny plus over a minus inside it, in grey, on the page's background; not two side-by-side panels and not a bare icon-font glyph. Below, the row "Edit ${waitName} expenses" whose request card waits, with nothing at its right end.` };
+      if (tag === 'dark') await shot('claude-open-diff-01-dark', opts);
+      else if (tag === 'light') await shot('claude-open-diff-02-light', opts);
+      else await shot('claude-open-diff-03-high-contrast', opts);
+    }
+
+    /* Folded away, the done Edit's change takes Open diff with it; opened again, it is back. */
+    await away();
+    await headOf(doneName).locator(':scope > .tool-state').click();
+    const shut = await until(() => c.f.evaluate(readRow, doneName).then((v) => (v && !v.open ? v : null)), 5000, 100);
+    check(!!shut, 'a click on the counts folds the done Edit\'s change away', shut);
+    const folded = await pointAt(doneName);
+    check(!!folded && !folded.open && !!folded.button && folded.button.display === 'none', 'pointed at, the folded Edit shows no Open diff', folded);
+    await away();
+    await headOf(doneName).locator(':scope > .tool-state').click();
+    const again = await pointAt(doneName);
+    check(!!again && again.open, 'a second click opens it again', again && again.open);
+    checkButton('opened again', 'the done Edit', again);
+
+    /* Allowed, the Edit that waited has Open diff the same way. */
+    await away();
+    await c.f.locator(ALLOW).first().click();
+    const ended = await c.ended(END);
+    check(!!ended, 'the turn ends once the second Edit is allowed', ended && ended.log.slice(-300));
+    common.drewCleanly(check, ended, 'the Edit rows with Open diff');
+    const allowed = await until(async () => { const v = await pointAt(waitName); return v && v.open && v.counts ? v : null; }, 10000, 300);
+    check(!!allowed && !allowed.waiting, 'the Edit allowed is done and open', allowed && { open: allowed.open, waiting: allowed.waiting });
+    checkButton('allowed', 'the Edit allowed', allowed);
+    await away();
+  } finally {
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+    await c.close();
+  }
+}
+
+module.exports = { run, readRow };

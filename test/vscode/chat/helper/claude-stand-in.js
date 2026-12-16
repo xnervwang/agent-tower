@@ -26,7 +26,8 @@
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
- * `base`, `usage`, `cwd`, `model`), `ask(request)`, which sends a control request to the engine and resolves with the
+ * `base`, `usage`, `cwd`, `model`), `keep(record)`, which adds a record to the transcript as the others are added,
+ * `ask(request)`, which sends a control request to the engine and resolves with the
  * `response` of its control_response (a can_use_tool request, as the program asks the engine to approve a call), and
  * `end(text, extra)`, which ends the turn with its result; a turn that returns without ending is ended with no words.
  * Several steps can use it at once, each with its own module. CLAUDE_STAND_IN_PROFILE, when set, names a module of
@@ -191,7 +192,7 @@ function main() {
     const which = named(textOf(m));
     if (!which) { turn(); return; }
     let ended = false;
-    const ctx = { answer, result, out, id, base, usage, ask, cwd: process.cwd(), model: MODEL, end: (text, extra) => { ended = true; end(text, extra); } };
+    const ctx = { answer, result, out, id, base, usage, ask, keep, cwd: process.cwd(), model: MODEL, end: (text, extra) => { ended = true; end(text, extra); } };
     try { await which.module.play(ctx, which.words); } catch (e) { record({ failed: String((e && e.stack) || e) }); }
     if (!ended) end('');
   };

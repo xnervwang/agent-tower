@@ -134,6 +134,10 @@ const DECLINED_REASON = 'The user provided the following reason for the rejectio
 const STOPPED_RUNNING = 'this call was stopped while running';
 /* The program's account of a declined or stopped call (tool_use_result, toolUseResult in a transcript). */
 const REJECTED = 'User rejected tool use';
+/* How the program's call_ended (toolCallEnded in a transcript) begins for a call the user's stop ended, and its value
+   when the call's permission request was still waiting. */
+const STOPPED_PREFIX = 'stopped_';
+const STOPPED_BEFORE_RUN = 'stopped_before_run';
 /* How ExitPlanMode's result begins once the plan is accepted, and once the user keeps the model planning. */
 const PLAN_APPROVED = 'User has approved your plan';
 const PLAN_KEPT = 'User chose to stay in plan mode';
@@ -211,17 +215,24 @@ function fetchedOf(text, meta, resultMeta) {
 /*
  * What became of tool call `tool` by its result `text`, for a page to say in a word what the result tells the model at
  * length: { outcome: 'declined' } when the user said no, with `reason` when the user said what to do instead;
- * { outcome: 'interrupted' } for a call stopped while it ran; for ExitPlanMode, { outcome: 'approved' } once the plan is
- * accepted and { outcome: 'kept' } (with `reason`) when the model is told to go on planning. null for any other
- * result. `meta` is the program's own account of the call (tool_use_result), which for both of the first two is
- * REJECTED.
+ * { outcome: 'interrupted' } for a call stopped while it ran, and { outcome: 'interrupted', beforeRun: true } for one
+ * whose permission request was still waiting when the turn was stopped; for ExitPlanMode, { outcome: 'approved' } once
+ * the plan is accepted and { outcome: 'kept' } (with `reason`) when the model is told to go on planning. null for any
+ * other result. `meta` is the program's own account of the call (tool_use_result), which for the first two is
+ * REJECTED; `entry` is the program's entry for the result in tool_result_meta (resultMetaOf(), transcriptResultMeta()),
+ * whose call_ended tells a stop from a refusal when the words are the same.
  */
-function resultOutcome(text, { isError = false, meta = null, tool = '' } = {}) {
+function resultOutcome(text, { isError = false, meta = null, tool = '', entry = null } = {}) {
   const t = String(text || '');
   if (tool === PLAN_TOOL && !isError && t.startsWith(PLAN_APPROVED)) return { outcome: 'approved' };
   if (tool === PLAN_TOOL && t.startsWith(PLAN_KEPT)) return { outcome: 'kept' };
   if (!isError || !(meta === REJECTED || t.startsWith(DECLINED_HEAD))) return null;
   if (t.includes(STOPPED_RUNNING)) return { outcome: 'interrupted' };
+  const e = entry && typeof entry === 'object' ? entry : {};
+  const ended = typeof e.call_ended === 'string' ? e.call_ended : '';
+  if (tool !== PLAN_TOOL && e.non_execution_kind === 'user-rejected' && ended.startsWith(STOPPED_PREFIX)) {
+    return { outcome: 'interrupted', ...(ended === STOPPED_BEFORE_RUN ? { beforeRun: true } : {}) };
+  }
   const i = t.indexOf(DECLINED_REASON);
   const reason = i >= 0 ? t.slice(i + DECLINED_REASON.length).trim() : '';
   return { outcome: tool === PLAN_TOOL ? 'kept' : 'declined', ...(reason ? { reason } : {}) };
@@ -238,9 +249,9 @@ function resultMetaOf(list, id) {
 
 /*
  * The same entry made from a transcript record `r` that holds one tool result, as the program's own history reader
- * makes it: the transcript keeps the remedy as toolResultRemedy, the invalid input as toolInputInvalid, a file tool's
- * refusal as toolResultFileRefusal, a plugin's rewrite as toolResultRewritten and changed input as executedInput. null
- * when the record says none of these.
+ * makes it: the transcript keeps why the call did not run as toolDenialKind, how it ended as toolCallEnded, the remedy
+ * as toolResultRemedy, the invalid input as toolInputInvalid, a file tool's refusal as toolResultFileRefusal, a plugin's
+ * rewrite as toolResultRewritten and changed input as executedInput. null when the record says none of these.
  */
 function transcriptResultMeta(r) {
   const rec = r && typeof r === 'object' ? r : {};
@@ -248,6 +259,8 @@ function transcriptResultMeta(r) {
   const remedy = !rewritten && rec.toolResultRemedy && typeof rec.toolResultRemedy === 'object' ? rec.toolResultRemedy : null;
   const refusal = !rewritten && rec.toolResultFileRefusal && typeof rec.toolResultFileRefusal === 'object' ? rec.toolResultFileRefusal : null;
   const entry = {
+    ...(typeof rec.toolDenialKind === 'string' && rec.toolDenialKind ? { non_execution_kind: rec.toolDenialKind } : {}),
+    ...(typeof rec.toolCallEnded === 'string' && rec.toolCallEnded ? { call_ended: rec.toolCallEnded } : {}),
     ...(remedy ? { remedy } : {}),
     ...(refusal ? { file_refusal: refusal } : {}),
     ...(rec.toolInputInvalid === true && !rewritten ? { input_invalid: true } : {}),
@@ -1212,7 +1225,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const id = String(b.tool_use_id || '');
       const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
       if (!msg.parent_tool_use_id) {
-        const how = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '' });
+        const how = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '', entry: resultMetaOf(msg.tool_result_meta, id) });
         if (how) Object.assign(ev, how);
       }
       /* A failed call whose words are for the model rather than the person (forClaudeOf()). */
@@ -1226,8 +1239,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const got = fetchedOf(ev.content, results.length === 1 ? msg.tool_use_result : null, msg.tool_result_meta);
         if (got !== null) ev.fetched = got;
       }
-      /* The lines an Edit changed, numbered as in the file, for its row. */
-      const patch = ev.isError ? null : patchOf(toolNames.get(id), meta);
+      /* The lines an Edit changed, numbered as in the file, for its row; a Write's whole text in their place where a
+         plugin screened its result (edit-patch.js). */
+      const patch = ev.isError ? null : patchOf(toolNames.get(id), meta, (resultMetaOf(msg.tool_result_meta, id) || {}).screened_by_plugin === true);
       if (patch) ev.display = { patch };
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);

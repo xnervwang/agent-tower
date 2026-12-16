@@ -44,11 +44,8 @@ body {
   --cc-word-add: oklch(from var(--vscode-diffEditor-insertedTextBackground, transparent) l c calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / alpha);
   --cc-word-del: rgb(from var(--vscode-diffEditor-removedTextBackground, transparent) r g b / max(alpha * 0.7, min(alpha * 2, 0.14)));
   /* The well the colours of code are weighed against, laid over the page's background (claude-card-diff.js groundOf):
-     the page's well, but the editor's background in a light theme's side bar, where the panel's well is that. */
+     the page's well (claude-look.css). */
   --cc-code-well: var(--cc-well, transparent);
-}
-:root:not([data-place="tab"]) body.vscode-light {
-  --cc-code-well: var(--vscode-editor-background, transparent);
 }
 body.vscode-light, body.vscode-high-contrast-light {
   --cc-code-control: #af00db;
@@ -158,14 +155,15 @@ body[data-cc-bold-keywords] :is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre c
   border-start-end-radius: 2px;
   border-end-end-radius: 2px;
 }
-/* A high contrast theme fills nothing: the change is underlined in the colour of an added or a removed line. */
+/* A high contrast theme fills nothing: the change is underlined in the panel's green of an added line, the theme's
+   added files' colour turned towards green, or its red of a removed one (claude-look.css), as the line's bar is. */
 body.vscode-high-contrast :is(.perm-diff.cc-card, .tool-diff.cc-row) .cc-word {
-  text-decoration: underline 2px var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green, #81b88b));
+  text-decoration: underline 2px var(--cc-diff-add);
   text-decoration-skip-ink: none;
   text-underline-offset: 3px;
 }
 body.vscode-high-contrast :is(.perm-diff.cc-card, .tool-diff.cc-row) .d-del .cc-word {
-  text-decoration-color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-errorForeground));
+  text-decoration-color: var(--cc-diff-del);
 }
 @media (forced-colors: active) {
   :is(.perm-diff.cc-card, .tool-diff.cc-row) .cc-word {
@@ -200,7 +198,8 @@ body.vscode-high-contrast :is(.perm-diff.cc-card, .tool-diff.cc-row).not-applied
 body:not([data-agent="Codex"]) .perm-diff > .diff-rows > .diff-row:is(.d-add, .d-del, .d-ctx) {
   padding-left: 10px;
 }
-body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row:is(.d-add, .d-del) {
+body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row:is(.d-add, .d-del),
+body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-split > .diff-row:is(.d-add, .d-del) {
   border-left: 2px solid transparent;
   padding-left: 8px;
 }

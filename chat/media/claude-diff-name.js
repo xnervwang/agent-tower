@@ -10,9 +10,10 @@
  *
  * - A whole file's text (media/claude-whole-file.js) is "New file report.js" when it is known to be a file the call
  *   makes: a Claude Code call that has ended without an error, or a Claude Code request whose texts say there is no
- *   file there now. Any other whole text, one not written yet or never written, is "Text of report.js". Any other
- *   change is "Diff of report.js: 3 lines added, 1 removed". The file is named by the last part of its path, "file"
- *   when it has none.
+ *   file there now, its lines added. Any other whole text, one not written yet or never written, or one written over
+ *   a file, is "Text of report.js". Any other change is "Diff of report.js: 3 lines added, 1 removed", "up to" before
+ *   each count when its lines were too many to compare in full. The file is named by the last part of its path,
+ *   "file" when it has none.
  * - Before that, "Stopped: " for the change of a call that was stopped (stopped with Esc, or still running when its
  *   turn ended), and "Not applied: " for one that ended in any other error or was declined; on a request card,
  *   "Not applied: " for Claude's change once a review in its diff tab left something else to be made.
@@ -32,10 +33,12 @@
   }
 
   const count = (n) => (Number.isFinite(n) && n > 0 ? n : 0).toLocaleString('en-US');
-  /* How many lines change `change` ({ added, removed }) adds and removes, in the panel's words. */
+  /* How many lines change `change` ({ added, removed, rough }) adds and removes, in the panel's words: "up to" each when
+     the lines were too many to compare in full (`rough`). */
   function counts(change) {
     const c = change && typeof change === 'object' ? change : {};
-    return `${count(c.added)} ${c.added === 1 ? 'line' : 'lines'} added, ${count(c.removed)} removed`;
+    const most = c.rough === true ? 'up to ' : '';
+    return `${most}${count(c.added)} ${c.added === 1 ? 'line' : 'lines'} added, ${most}${count(c.removed)} removed`;
   }
 
   /* The name of change `change` ({ path, added, removed }): `o.whole` when it is drawn as a whole file's text,
@@ -81,7 +84,9 @@
   function nameRow(box, change, item, o = {}) {
     if (!change) { nameGroup(box, ''); return; }
     const end = callEnd(item);
-    const done = !!o.claude && !!item && item.state === 'done' && !end.stopped && !end.notApplied;
+    /* A whole text whose lines are not added, a file's text shown in place of its lines changed, is never new. */
+    const added = Array.isArray(change.rows) && !!change.rows[0] && change.rows[0].k === '+';
+    const done = !!o.claude && !!item && item.state === 'done' && !end.stopped && !end.notApplied && added;
     nameGroup(box, nameOf(change, { ...end, whole: isWhole(o.wf, change), isNew: done }));
   }
 

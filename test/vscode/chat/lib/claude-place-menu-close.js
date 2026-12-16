@@ -15,7 +15,10 @@
  *                 right click on the conversation with no menu open does
  *   focus         the focus moved into the message box closes the menu and stays in the box; VS Code's focus moved to the
  *                 Explorer, so that the page's window loses it, closes the menu, which is still closed once the focus is
- *                 back on the page
+ *                 back on the page, and the second answer, which the card lights, has the focus again (lib/focus-back.js)
+ *   focus back    once, as the Claude Code panel puts the focus back when the page has it again with nothing on it
+ *                 focused: from the message box, in the message box; from the second answer, even after a button
+ *                 outside the card had the focus, on the second answer; once the request is answered, in the box
  *
  * Whether a right click reaches VS Code is read where VS Code reads it: whether the page's own handlers prevented it by
  * the time it reaches the document. The theme, the editor layout and the channel setting are put back as they were.
@@ -23,6 +26,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { PLACE } = require('../helper/stand-in-turns/claude-place-menu');
+const { awayAndBack, counter } = require('./focus-back');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-place-menu] Make the output folder.';
@@ -167,6 +171,8 @@ async function run(t) {
 
       // PC4. VS Code's focus moved to the Explorer, so that the page's window loses it, then back to the page.
       if (check(!!await open(), `${tag}: the menu opens again`, await read())) {
+        await f.evaluate(counter);
+        const backs = await f.evaluate(() => window.__focusBacks);
         await exec('workbench.view.explorer');
         const away = await until(async () => { const x = await read(); return x && !x.hasFocus && !x.menu ? x : null; }, 5000, 100);
         shut(away, `${tag}, VS Code's focus moved to the Explorer`);
@@ -177,12 +183,30 @@ async function run(t) {
         await exec('workbench.action.focusActiveEditorGroup');
         const back = await until(async () => { const x = await read(); return x && x.hasFocus ? x : null; }, 5000, 100);
         check(!!back && !back.menu && back.open === 0, `${tag}: back on the page, the menu is still closed`, back || await read());
+        const settled = await until(async () => ((await f.evaluate(() => window.__focusBacks)) > backs ? await read() : null), 5000, 100);
+        check(!!settled && settled.focus === 'second answer', `${tag}: and the second answer, which the card lights, has the focus again, as the focus was last on the card`, settled || await read());
       }
     }
+
+    // FB. Where the focus goes back to once the page has it again with nothing on it focused (lib/focus-back.js).
+    const SECOND = '.permission:not(.settled) .perm-actions > button[data-decision="allowSession"]';
+    await exec('workbench.action.focusActiveEditorGroup');
+    await f.evaluate(() => document.getElementById('input').focus());
+    const fromBox = await awayAndBack(t, f);
+    check(fromBox.left && fromBox.back && fromBox.at === 'message box', 'from the message box, with the request waiting: the message box has the focus again', fromBox);
+    await f.evaluate((sel) => document.querySelector(sel).focus(), SECOND);
+    const outside = await f.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => !x.closest('.permission') && !x.hidden && !x.disabled && x.getClientRects().length > 0); if (b) b.focus(); return b ? (b.getAttribute('aria-label') || b.title || b.textContent || '').trim().slice(0, 40) : null; });
+    const fromSecond = await awayAndBack(t, f);
+    check(!!outside && fromSecond.left && fromSecond.back && fromSecond.at === 'answer allowSession',
+      `from the second answer, and a button outside the card (${outside}) after it: the second answer has the focus again`, fromSecond);
+    await shot('focus-back-01-claude-light', { features: ['focus-back'], part: EDITOR,
+      expect: `A Claude Code chat tab in Light Modern with the request card "Allow this bash command?" over the message box, its second answer "2 Yes, allow ${PLACE.rule} for this project (just you)" filled in the button colour, as the answer that has the focus; the message box under the card shows no caret. No menu of places anywhere on the page.` });
 
     await f.locator('.permission:not(.settled) .perm-actions > button[data-decision]').first().click();
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!done, 'the turn ends once the request is answered', await f.evaluate(() => document.body.innerText.slice(-300)));
+    const answered = await awayAndBack(t, f);
+    check(answered.left && answered.back && answered.at === 'message box', 'the request answered, nothing waits: the message box has the focus once the page has it back', answered);
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (!sideWas && await sideShown().catch(() => false)) await call('await vscode.commands.executeCommand("workbench.action.closeSidebar"); return true;').catch(() => {});

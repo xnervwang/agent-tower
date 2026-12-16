@@ -7,9 +7,9 @@
  * The numbers of a change's lines on a request card of a Claude Code or OpenCode page, as the Claude Code panel's new
  * look draws them (media/claude-diff-colors.css, drawChange in media/chat.js): the number of a line added or removed in
  * the text colour, fully opaque, whether or not the change is applied, a whole file's as that of a write that replaces
- * lines; the number of an unchanged line, and every number in a call's row, in the page's colour for a number
- * (media/chat.css .diff-n). An edit's card numbers no line (claude-request-card.js fileCard), as the panel's does. A
- * Codex page keeps its own.
+ * lines; the number of an unchanged line, and every number in a call's row, in the quiet ink for a number
+ * (claude-line-numbers.test.js). An edit's card numbers no line (claude-request-card.js fileCard), as the panel's
+ * does. A Codex page keeps its own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -120,7 +120,7 @@ test("it wins over the page's colour for a number and over a whole file's quiet 
   assert.deepEqual(others.filter((r) => !beats(NUMBER, r.selector) && !/^var\(--cc-primary\b/.test(r.decl.color || '')).map((r) => `${r.file}: ${r.selector}`), []);
 });
 
-test("a call's row and an unchanged line keep the page's colour for a number", () => {
+test("a call's row and an unchanged line keep the quiet ink for a number", () => {
   assert.match(NUMBER, /\.permission \.perm-diff /, "only a request card's change");
   assert.match(NUMBER, /:is\(\.d-add, \.d-del\) \.diff-n$/, 'only the numbers of the lines added and removed');
   /* The card's change is a box of its own in the card; a call's row draws its change in .tool-diff, not in a card. */
