@@ -95,7 +95,7 @@ test('the lines take the editor font size in a wide box, 12/13 of the chat size 
     "the generic two columns, which a Codex page's rows draw, are left as they were");
 });
 
-test('the space around the lines is the panel’s: 6px above and below them, 10px before a line and 8px after', () => {
+test("the space around the lines is the panel's: 6px above and below them, 10px before a line and 8px after", () => {
   assert.equal(decls('.tool-diff.cc-row > .diff-rows').padding, '6px 0');
   assert.equal(decls('.tool-diff.cc-row .diff-row').padding, '0 8px 0 10px', 'one column and side by side alike, no space between two lines');
   const first = '.tool-diff.cc-row > .diff-rows > .diff-row:is(.d-add, .d-del):first-child,\n.tool-diff.cc-row > .diff-rows > .diff-split:first-child';
