@@ -38,7 +38,7 @@ You may also see `<N> ticked conversations are not open, so they are not listed 
 
 Only open conversations appear as rows. A conversation is open while a VS Code window shows it or while its agent continues in Agent Tower's background process without a page open. With no other conversation open, you'll see `No other conversation is open in a VS Code window or running in the background.`
 
-Claude Code conversations shown in VS Code windows on this machine are grouped by window. The window showing the panel's conversation comes first. After the window groups, **Claude Code** lists Claude Code conversations that no window shows; **Codex** and **OpenCode** follow, each with all open conversations for that agent across windows.
+Claude Code conversations in VS Code windows on this machine are grouped by window, starting with the window that shows the panel's conversation. After the window groups, **Claude Code** lists Claude Code conversations that no window shows; **Codex** and **OpenCode** follow, each with all open conversations for that agent across windows.
 
 Within each group, ticked rows come before the fainter unticked ones, and each set starts with the most recently active conversation.
 
@@ -128,7 +128,7 @@ The new lead gets a notice saying which conversation it now leads and why, and a
 
 ## Move conversations to another supervisor
 
-To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code supervisor can make the move, and the request must be one you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
+To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code supervisor can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
 
 The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. It leads the conversations it receives, and Agent Tower sends it one notice listing them. To make room on a full list, Agent Tower unticks the conversations that aren't in use and have been idle longest, and tells the receiving supervisor which ones.
 
@@ -226,7 +226,7 @@ Only the lead gets notices about questions for you in the conversation's plan. A
 
 When a supervisor starts a turn by sending a message, it gets a notice when that turn ends. If you type in the conversation after that message, the turn no longer counts as the supervisor's. If a supervisor's own work plan waits on the conversation, it hears when any turn there ends, whether it leads or only observes the conversation.
 
-A notice that a turn ended gives the conversation's brief status or the first lines of its reply. When you start a turn by typing directly in the conversation, the lead hears about it only if its own plan waits on the conversation or the conversation has a current or past question for you. That notice quotes the first line you typed, up to 200 characters.
+A notice that a turn ended gives the conversation's brief status or the first lines of its reply. When you start a turn by typing directly in the conversation, the lead hears about it only if its own plan waits on the conversation or if the conversation has asked you a question, now or earlier. That notice quotes the first line you typed, up to 200 characters.
 
 Background work can keep running after a turn. When that work ends, a notice goes to the supervisor whose message started the turn and to any supervisor whose plan waits on the conversation, unless a new turn has started.
 
