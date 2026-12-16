@@ -10,7 +10,10 @@
  * streams, and as one assistant message per content block once the block is complete. Text and reasoning come from
  * the deltas, so they show as they arrive; a block whose message streamed no deltas (a program run without that
  * option, a reply the program made up itself) comes from the assistant message instead, as do tool calls, whose whole
- * input only the assistant message has.
+ * input only the assistant message has. Each text, reasoning and toolCall event carries `at`, when it came, and
+ * `replyId`, the model's reply it is part of: the message.id of the model call, which message_start names for the
+ * deltas that follow it in the same thread and each assistant message of that call repeats, as Claude Code's panel
+ * tells one reply from the next.
  *
  * A subagent's messages carry the id of the tool call that started it in parent_tool_use_id; they become `subagent`
  * events of that call, titled by the call's description. A subagent the program runs in the background answers its
@@ -135,6 +138,8 @@ const PLAN_KEPT = 'User chose to stay in plan mode';
 const PLAN_TOOL = 'ExitPlanMode';
 /* How many ended subagents keep their titles, for messages of theirs that come after they ended. */
 const ENDED_TITLES = 200;
+/* How many threads (the main one and subagents) keep the reply they stream. */
+const THREADS_KEPT = 200;
 const STOP = Object.freeze({ end_turn: 'endTurn', stop_sequence: 'endTurn', tool_use: 'endTurn', pause_turn: 'endTurn', max_tokens: 'maxTokens', refusal: 'refused' });
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -867,6 +872,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
      summary. null for none. */
   let compacted = null;
   const streamed = new Set();
+  /* The model call each thread streams, by its parent ('' for the main thread): the message.id its message_start
+     named, which its deltas belong to. */
+  const streamReplies = new Map();
+  const streamReplyOf = (msg) => {
+    const id = streamReplies.get(msg.parent_tool_use_id || '') || (typeof msg.api_message_id === 'string' ? msg.api_message_id : '');
+    return id ? { replyId: id } : {};
+  };
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
   /* The held messages from other sessions told as held (heldLineOf()). */
@@ -1006,6 +1018,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && ev.message.model && !msg.parent_tool_use_id) callModel = ev.message.model;
     if (ev.type === 'message_start' && ev.message && ev.message.usage && !msg.parent_tool_use_id) started.set(key, ev.message.usage);
     if (ev.type === 'message_start' && !msg.parent_tool_use_id) { unhide(out); streams = true; nextCall(out, key); }
+    if (ev.type === 'message_start') {
+      const thread = msg.parent_tool_use_id || '';
+      const id = ev.message && typeof ev.message.id === 'string' ? ev.message.id : '';
+      streamReplies.delete(thread);
+      if (id) streamReplies.set(thread, id);
+      if (streamReplies.size > THREADS_KEPT) streamReplies.delete(streamReplies.keys().next().value);
+    }
     /* A thinking block of the main thread's begins with no text shown, and the estimate of its tokens starts at 0. */
     if (ev.type === 'content_block_start' && !msg.parent_tool_use_id) {
       unhide(out);
@@ -1019,10 +1038,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const inHidden = !!hidden && !msg.parent_tool_use_id && hidden.key === key && hidden.index === ev.index;
     if (ev.type === 'content_block_delta' && ev.delta) {
       const d = ev.delta;
-      if (d.type === 'text_delta' && d.text) { beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)) })); }
+      if (d.type === 'text_delta' && d.text) { beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)), at, ...streamReplyOf(msg) })); }
       else if (d.type === 'thinking_delta' && d.thinking) {
         if (inHidden) unhide(out);
-        beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'reasoning', delta: String(d.thinking) }));
+        beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'reasoning', delta: String(d.thinking), at, ...streamReplyOf(msg) }));
       } else if (d.type === 'thinking_delta' && inHidden && !counted && typeof d.estimated_tokens === 'number') estimateIs(out, hidden.estimate + Math.max(0, d.estimated_tokens));
     }
     if (ev.type === 'content_block_stop' && inHidden) unhide(out);
@@ -1050,6 +1069,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (!msg.parent_tool_use_id && !streams) nextCall(out, key);
     if (!msg.parent_tool_use_id && hidden && (Array.isArray(m.content) ? m.content : []).some((b) => b && (b.type === 'text' || b.type === 'tool_use'))) unhide(out);
     if (!msg.parent_tool_use_id && typeof m.model === 'string' && m.model && m.model !== '<synthetic>') callModel = m.model;
+    const reply = typeof m.id === 'string' && m.id ? { replyId: m.id } : {};
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (!b) continue;
       if (b.type === 'tool_use' && SCHEDULERS.has(b.name) && !msg.parent_tool_use_id && b.input && typeof b.input.prompt === 'string' && b.input.prompt) {
@@ -1059,7 +1079,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       }
       if (b.type === 'text' && b.text && !streamed.has(key)) {
         beginFor(msg, out, at);
-        const ev = wrap(msg, { type: 'text', delta: textOf(msg, key, String(b.text)), at });
+        const ev = wrap(msg, { type: 'text', delta: textOf(msg, key, String(b.text)), at, ...reply });
         if (!msg.parent_tool_use_id && failedCall(msg)) { letGo(out); failure = { ev, text: String(b.text) }; } else out.push(ev);
       } else if (b.type === 'thinking') {
         /* A block of a signature and no words (Amazon Bedrock's) is a reasoning event without words; one whose words
@@ -1067,7 +1087,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const words = typeof b.thinking === 'string' ? b.thinking : '';
         const took = thoughtOf(msg.thinking_duration_ms, m.content);
         const delta = words && !streamed.has(key) ? words : '';
-        if (delta || !words || took.durationMs) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'reasoning', delta, at, ...took })); }
+        if (delta || !words || took.durationMs) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'reasoning', delta, at, ...took, ...reply })); }
       } else if (b.type === 'tool_use') {
         beginFor(msg, out, at);
         lastText.delete(msg.parent_tool_use_id || '');
@@ -1078,9 +1098,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (AGENT_TOOLS.has(b.name)) {
           const title = String(input.description || input.subagent_type || 'Subagent');
           subagents.set(b.id, { title });
-          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at });
+          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply });
           out.push({ type: 'subagent', childId: String(b.id), title, status: 'running', toolId: String(b.id) });
-        } else out.push(wrap(msg, { type: 'toolCall', id: String(b.id), name: String(b.name), input, at }));
+        } else out.push(wrap(msg, { type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply }));
         if (b.name === PLAN_TOOL && !msg.parent_tool_use_id) { const plan = planOf(String(b.id), input, at); if (plan) out.push(plan); }
       }
     }
@@ -1349,10 +1369,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     } else if (s === 'commands_changed' && Array.isArray(msg.commands)) {
       out.push({ type: 'commands', commands: commandsOf(msg.commands) });
     } else if (s === 'status' && msg.status === 'compacting') {
-      out.push({ type: 'compaction', status: 'running' });
+      out.push({ type: 'compaction', status: 'running', at });
     } else if (s === 'compact_boundary') {
-      /* It waits for its summary (feed()). */
-      compacted = { type: 'compaction', status: 'completed', id: msg.uuid || undefined, ...compactionFields(msg.compact_metadata) };
+      /* It waits for its summary (feed()), at the time the compaction ended. */
+      compacted = { type: 'compaction', status: 'completed', id: msg.uuid || undefined, ...compactionFields(msg.compact_metadata), at };
     } else if (s === 'api_retry') {
       const ev = { type: 'retry', attempt: num(msg.attempt), at };
       if (num(msg.retry_delay_ms)) ev.waitMs = num(msg.retry_delay_ms);

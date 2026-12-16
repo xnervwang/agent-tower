@@ -494,9 +494,9 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
       'reasoning and text come from the deltas, not again from the whole blocks, the thinking block\'s estimate (0, then null as its text starts) before them; the tool call comes from its whole block and its result from the user message');
     const by = (t) => evs.filter((e) => e.type === t);
     eq([by('userMessage')[0], by('toolCall')[0], by('toolResult')[0]],
-      [{ type: 'userMessage', text: 'run it', at: AT, messageId: 'u-1' }, { type: 'toolCall', id: 'tu1', name: 'Bash', input: { command: 'ls', description: 'List' }, at: AT },
+      [{ type: 'userMessage', text: 'run it', at: AT, messageId: 'u-1' }, { type: 'toolCall', id: 'tu1', name: 'Bash', input: { command: 'ls', description: 'List' }, at: AT, replyId: 'm1' },
         { type: 'toolResult', id: 'tu1', content: 'a.txt', isError: false, at: AT }],
-      'the echoed message keeps its id, and the tool call and result carry the call\'s id');
+      'the echoed message keeps its id, the tool call and result carry the call\'s id, and the tool call the model\'s reply it is part of');
     const last = by('usage').pop();
     eq([by('usage')[0].contextUsed, last.costUsd, last.contextUsed, last.contextWindow, by('turnEnd')[0]],
       [1060, 0.25, 1109, 200000, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: AT }],
@@ -564,8 +564,8 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
       { type: 'system', subtype: 'informational', content: 'Model "x" is restricted. Using y instead.', level: 'warning', timestamp: T },
       { type: 'system', subtype: 'hook_started', hook_name: 'SessionStart:startup' },
     ]);
-    eq(evs, [{ type: 'commands', commands: [{ name: 'review', description: 'Review' }] }, { type: 'compaction', status: 'running' },
-      { type: 'compaction', status: 'completed', id: 'cb1' }, { type: 'retry', attempt: 2, at: AT, waitMs: 4000, error: { kind: 'unavailable', message: 'Claude Code ended the turn with an error.' } },
+    eq(evs, [{ type: 'commands', commands: [{ name: 'review', description: 'Review' }] }, { type: 'compaction', status: 'running', at: AT },
+      { type: 'compaction', status: 'completed', id: 'cb1', at: AT }, { type: 'retry', attempt: 2, at: AT, waitMs: 4000, error: { kind: 'unavailable', message: 'Claude Code ended the turn with an error.' } },
       { type: 'notice', level: 'warning', text: 'Model "x" is restricted. Using y instead.', at: AT,
         line: { type: 'other', kind: 'localCommand', title: 'Model "x" is restricted. Using y instead.', text: 'Model "x" is restricted. Using y instead.', status: 'done', at: AT, level: 'warning',
           id: `informational:${T}:${require('crypto').createHash('sha1').update('Model "x" is restricted. Using y instead.').digest('hex').slice(0, 12)}` } }],
