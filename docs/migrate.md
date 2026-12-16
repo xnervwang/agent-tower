@@ -56,7 +56,7 @@ To open the conversation from outside, replace `xnervwang.claude-code-plus` with
 
 Agent Tower shows a warning that names the old extensions installed and enabled where it runs.
 
-**Uninstall Them** works as it does [after a copy](#choose-whether-to-keep-the-old-extensions). If an uninstall fails, a warning gives VS Code's reason. Select **Show in Extensions** to see that extension in the **Extensions** view.
+**Uninstall Them** works as it does [after a copy](#choose-whether-to-keep-the-old-extensions). If an uninstall fails, a warning shows the error VS Code reported. **Show in Extensions** opens that extension in the **Extensions** view.
 
 Select **Don't Show Again** to stop the warning for those extensions in this profile. Installing another of the old extensions later brings the warning back. Each window shows it once; if you close it without choosing, the next window shows it again.
 

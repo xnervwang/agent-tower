@@ -34,7 +34,7 @@
 - [Token costs](token-costs.md): the token mode and what each feature adds to the agent's context
 - [Known limits](known-limits.md): windows of one machine, Restricted Mode, display languages, and what works only on Linux
 - [Uninstall](uninstall.md): the steps before you uninstall and the folders Agent Tower leaves behind
-- [FAQ](faq.md): common questions, such as why a conversation is missing or a tab stays blank
+- [FAQ](faq.md): common questions, such as why a conversation is missing
 
 ## For extension authors
 

@@ -20,7 +20,7 @@ When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` 
 4. The copy from **Download OpenCode 2.4.1**, in `~/.agent-tower-chat/opencode/2.4.1/`, or `$AGENT_TOWER_CHAT_HOME/opencode/2.4.1/`.
 5. The copy downloaded by OpenCode Agent Plus, in `~/.opencode-agent-plus/opencode/2.4.1/`, or `$OPENCODE_AGENT_PLUS_HOME/opencode/2.4.1/`.
 
-Agent Tower skips copies older than 1.19.6 and uses an older copy only if it finds nothing else ([why](#opencode-next-to-opencode-agent-plus)). A copy you install yourself takes precedence over the downloaded copies if it is new enough.
+Agent Tower skips copies older than 1.19.6 and uses an older copy only if it finds nothing else ([why](#opencode-next-to-opencode-agent-plus)).
 
 If you install OpenCode somewhere else, set `agentTower.chat.opencode.path` to the program's path in your User settings. In a Remote-SSH window, use the remote machine's settings. Agent Tower uses the copy you name even if it is older than 1.19.6.
 
@@ -32,11 +32,11 @@ If Agent Tower finds a copy older than 1.19.6, the **Conversations** sidebar sho
 
 In the OpenCode Agent Plus folder, Agent Tower looks only for version 2.4.1. It uses that version without asking you to download it again.
 
-The first time Agent Tower starts after you uninstall the old extensions, it makes [one last copy of their data](migrate.md#after-the-old-extensions-are-gone). It copies each version folder from the OpenCode Agent Plus `opencode/` folder to `~/.agent-tower-chat/opencode/` unless Agent Tower already has that version. The original folders stay in place. Agent Tower then runs the copy in its own folder.
+After you uninstall the old extensions, Agent Tower makes [one last copy of their data](migrate.md#after-the-old-extensions-are-gone) the next time it starts. It copies each version folder from the OpenCode Agent Plus `opencode/` folder to `~/.agent-tower-chat/opencode/` unless Agent Tower already has that version. The original folders stay in place. Agent Tower then runs the copy in its own folder.
 
 ## Connect OpenCode to a model provider
 
-Choose **Connect a provider…** from a chat tab's model list, or run **Connect a Model Provider**. Agent Tower runs `opencode auth login` in a VS Code terminal. Choose a provider and enter its credentials there. In a Remote-SSH window, the terminal runs on the remote machine and OpenCode saves the credentials there.
+Choose **Connect a provider…** from a chat tab's model list, or run **Connect a Model Provider**. Agent Tower runs `opencode auth login` in a VS Code terminal. Choose a provider and enter its credentials there. In a Remote-SSH window, the terminal runs on the remote machine, and OpenCode saves the credentials on it.
 
 When you close the terminal, OpenCode restarts and each chat tab reloads its model list. If any OpenCode turns are running, you see `OpenCode will restart for the new provider when the OpenCode turns running in this window have ended.` A notification then says whether you connected a new provider, saved new credentials for one you already had, or saved nothing.
 

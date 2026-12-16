@@ -60,7 +60,7 @@ The registration and plans stay if the script cannot find `claude`, copy the pla
 
 If the script runs `claude plugin uninstall` and `claude plugin marketplace remove` but the plugin or marketplace is still registered, the script keeps `~/.agent-tower/marketplace/claude/`.
 
-If a Claude Code [channel](claude.md) uses a different `CLAUDE_CONFIG_DIR`, its registration and plans stay in that folder. The channel shares the marketplace folder, so once that folder is deleted, Claude Code stops loading the plugin for the channel too.
+If a Claude Code [channel](claude.md) uses a different `CLAUDE_CONFIG_DIR`, its registration and plans stay in that folder. The channel shares the marketplace folder and loses the plugin with it.
 
 ## What stays in OpenCode
 

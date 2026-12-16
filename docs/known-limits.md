@@ -46,7 +46,7 @@ Agent Tower's own Claude Code, Codex, and OpenCode conversations support all the
 
 ## Terminal
 
-Agent Tower opens a conversation's chat page only in an editor tab or in the **Agent Tower Chat** view. The Claude Code extension can run `claude` in VS Code's integrated terminal with `claudeCode.useTerminal`.
+Agent Tower opens conversations only in an editor tab or in the **Agent Tower Chat** view. The Claude Code extension can run `claude` in VS Code's integrated terminal with `claudeCode.useTerminal`.
 
 Run `claude` yourself in a terminal, or choose **Open Claude Code in Terminal** ([Claude Code](claude.md)). Conversations from a terminal appear in the **Conversations** sidebar.
 

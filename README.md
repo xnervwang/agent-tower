@@ -29,7 +29,7 @@ With Remote-SSH, install Agent Tower on the remote machine, where the agent prog
 
 ## Coming from another extension
 
-Agent Tower replaces four extensions by the same author: Claude Code Plus, Codex Plus, OpenCode Agent Plus, and Agent Plus, which the other three depend on. The first time Agent Tower starts on a machine with data from those extensions, it makes a backup, copies their work plans and other data, carries over settings you changed, and asks whether to uninstall the extensions.
+Agent Tower replaces four extensions by the same author: Claude Code Plus, Codex Plus, OpenCode Agent Plus, and Agent Plus, which the other three depend on. When Agent Tower first starts on a machine with data from those extensions, it makes a backup, copies their work plans and other data, carries over settings you changed, and asks whether to uninstall the extensions.
 
 If you used the Claude Code or Codex extension, you can keep it installed and continue its conversations by opening them from the **Conversations** sidebar in Agent Tower's chat pages, as described in [Coming from the Claude Code and Codex extensions](docs/migrate.md#coming-from-the-claude-code-and-codex-extensions).
 
