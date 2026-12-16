@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The numbers of the lines of the change on Claude Code's request card for an Edit and for a Write of a file that is
- * there, as the Claude Code panel's new look draws them, for test/vscode/chat/run.js on the stand-in claude program
- * (lib/t2-cards.js, helper/stand-in-turns/claude-card-diff.js; chat/media/claude-diff-colors.css): the number of a line
- * added or removed in the panel's text colour, fully opaque; the number of an unchanged line in the page's colour for a
- * number, at .7, as a call's row draws every number. Each colour is the computed colour of the number against that of a
- * probe in the same box whose colour is the variable, so in the theme's own values. The Edit's card is read in Dark
- * Modern, Light Modern and High Contrast; the Write's in Dark Modern, its change as Yes makes it and then, one of its two
- * changes rejected in its diff, Show Claude's version, not applied. The theme is put back.
+ * The numbers of the lines of the change on Claude Code's request card for a Write of a file that is there, as the Claude
+ * Code panel's new look draws them, for test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js,
+ * helper/stand-in-turns/claude-card-diff.js; chat/media/claude-diff-colors.css): the number of a line added or removed
+ * in the panel's text colour, fully opaque; the number of an unchanged line in the page's colour for a number, at .7,
+ * as a call's row draws every number. Each colour is the computed colour of the number against that of a probe in the
+ * same box whose colour is the variable, so in the theme's own values. The Write's card is read in Dark Modern, Light
+ * Modern and High Contrast, and then, one of its two changes rejected in its diff, with Show Claude's version not
+ * applied. The Edit asked before it draws its own strings, unnumbered, as the panel's card does. The theme is put back.
  */
 const C = require('./t2-cards');
 
@@ -22,7 +22,8 @@ const HC = 'Default High Contrast';
 
 /* The numbered lines of the change of the open request `request`: each line's kind, number, the number's colour and
    opacity, and its text; the text colour (--cc-primary) and the page's colour for a number (--muted) in that box;
-   whether the change is drawn not applied, and the theme's kind. Null when the card shows no change. */
+   how many lines it draws, numbered or not; whether the change is drawn not applied, and the theme's kind. Null when
+   the card shows no change. */
 function readNumbers(request) {
   const yes = document.querySelector(`#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${request}"]`);
   const card = yes && yes.closest('.permission');
@@ -43,7 +44,7 @@ function readNumbers(request) {
     const s = getComputedStyle(n);
     return { k: r.classList.contains('d-add') ? 'add' : r.classList.contains('d-del') ? 'del' : 'ctx', n: n.textContent, color: s.color, opacity: s.opacity, t: t ? t.textContent : '' };
   });
-  return { rows, primary: probe('color: var(--cc-primary)'), muted: probe('color: var(--muted)'), plain: diff.classList.contains('not-applied'),
+  return { lines: list.querySelectorAll('.diff-row').length, rows, primary: probe('color: var(--cc-primary)'), muted: probe('color: var(--muted)'), plain: diff.classList.contains('not-applied'),
     light: document.body.classList.contains('vscode-light'), hc: document.body.classList.contains('vscode-high-contrast') };
 }
 
@@ -80,35 +81,35 @@ async function run(t) {
   try {
     await C.send(f, MESSAGE);
 
-    // CN1. The Edit's card in a dark, a light and a high contrast theme.
+    // CN1. The Edit's card: its own strings, no line numbered, as on the panel's card.
     const e = await cardWith((c) => c.label === 'Make this edit to' && c.tool === 'pyproject.toml?');
     if (!check(!!e, 'an Edit of pyproject.toml asks with its card', await f.evaluate(C.readCards))) return;
-    judge('the Edit card, dark', await readIn(e.request, 'dark'));
-    await page.mouse.move(5, 5);
-    await shot('card-numbers-01-edit-dark', { features: ['claude-card-numbers'], part: C.EDITOR,
-      expect: 'Over the message box the card "Make this edit to pyproject.toml?"; its box has four rows numbered 2, 3, 3, 4 at the left: "name = "expense-tracker"", then "version = "0.4.0"" on a red line and "version = "0.5.0"" on a green line, then "requires-python = ">=3.9"". The two 3s, on the red and the green line, are as bright as the plain text of the code; the 2 and the 4 of the unchanged lines are a dimmer grey. Not: the 3s as dim as the 2 and the 4.' });
-    await theme(LIGHT);
-    judge('the Edit card, light', await readIn(e.request, 'light'));
-    await page.mouse.move(5, 5);
-    await shot('card-numbers-02-edit-light', { features: ['claude-card-numbers'], part: C.EDITOR,
-      expect: 'The window in a light theme. The same card: the 3s of the red and the green line in the dark text colour of the code, the 2 and the 4 of the unchanged lines a lighter grey. Not: the 3s as light as the 2 and the 4.' });
-    await theme(HC);
-    judge('the Edit card, high contrast', await readIn(e.request, 'hc'));
-    await page.mouse.move(5, 5);
-    await shot('card-numbers-03-edit-high-contrast', { features: ['claude-card-numbers'], part: C.EDITOR,
-      expect: 'The window in the high contrast theme, black with white edges. The same card, its lines without fills: the 3s of the removed and the added line in full white, the 2 and the 4 of the unchanged lines dimmer. Not: the 3s dimmed like the 2 and the 4.' });
-    await theme(DARK);
+    const ed = await until(async () => { const v = await f.evaluate(readNumbers, e.request); return v && v.lines > 0 ? v : null; }, 20000, 300) || await f.evaluate(readNumbers, e.request);
+    check(!!ed && ed.lines > 0 && ed.rows.length === 0, "the Edit's card draws its own strings with no line numbered", ed);
     await yes(e.request);
     const edited = await until(() => (C.fileText(folder, EDIT.file) === EDIT.before.replace(EDIT.old, EDIT.new) ? true : null), 15000, 300);
     check(!!edited, 'Yes makes the edit', C.fileText(folder, EDIT.file));
 
-    // CN2. The Write of total.js, a file that is there: its change, then Claude's version not applied.
+    // CN2. The Write of total.js, a file that is there, in a dark, a light and a high contrast theme.
     const w = await cardWith((c) => c.label === 'Allow write to' && c.tool === 'total.js?');
     if (!check(!!w, 'the Write of total.js asks with its card', await f.evaluate(C.readCards))) return;
     judge('the Write card, dark', await readIn(w.request, 'dark'));
     await page.mouse.move(5, 5);
-    await shot('card-numbers-04-write-dark', { features: ['claude-card-numbers'], part: C.EDITOR,
-      expect: 'The card "Allow write to total.js?": its box numbers each line at the left; the numbers of "for (const item of items) sum += item.price;" on red, of "… item.price * item.count;" on green, of "const LIMIT = 10;" on red and of "const LIMIT = 12;" on green as bright as the code\'s plain text, those of the unchanged lines such as "let sum = 0;" and "return sum;" a dimmer grey. Not: every number in the same dim grey.' });
+    await shot('card-numbers-01-write-dark', { features: ['claude-card-numbers'], part: C.EDITOR,
+      expect: 'The card "Allow write to total.js?": its box numbers each line at the left, 2, 3, 3, 4, then "2 unchanged lines", then 7, 7, 8. The 3s of "for (const item of items) sum += item.price;" on red and of "... item.price * item.count;" on green, and the 7s of "const LIMIT = 10;" on red and "const LIMIT = 12;" on green, are as bright as the plain text of the code; the 2, the 4 and the 8 of the unchanged lines ("let sum = 0;", "return sum;", "module.exports = ...") are a dimmer grey. Not: the 3s and 7s as dim as the 2, 4 and 8.' });
+    await theme(LIGHT);
+    judge('the Write card, light', await readIn(w.request, 'light'));
+    await page.mouse.move(5, 5);
+    await shot('card-numbers-02-write-light', { features: ['claude-card-numbers'], part: C.EDITOR,
+      expect: 'The window in a light theme. The same card: the 3s and 7s of the red and green lines in the dark text colour of the code, the 2, 4 and 8 of the unchanged lines a lighter grey. Not: the 3s and 7s as light as the 2, 4 and 8.' });
+    await theme(HC);
+    judge('the Write card, high contrast', await readIn(w.request, 'hc'));
+    await page.mouse.move(5, 5);
+    await shot('card-numbers-03-write-high-contrast', { features: ['claude-card-numbers'], part: C.EDITOR,
+      expect: 'The window in the high contrast theme, black with white edges. The same card, its lines without fills: the 3s and 7s of the removed and added lines in full white, the 2, 4 and 8 of the unchanged lines dimmer. Not: the 3s and 7s dimmed like the 2, 4 and 8.' });
+    await theme(DARK);
+
+    // CN3. One of the Write's two changes rejected in its diff: Show Claude's version, not applied.
     const reject = page.locator(`${C.EDITOR} [aria-label="Reject this change"]`).first();
     const barShown = await reject.waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
     check(barShown, "the write's diff opens beside the conversation with a bar on its first change", barShown);
@@ -119,7 +120,7 @@ async function run(t) {
       await C.tap(f, '#log .permission:not(.settled) .cc-file-version');
       judge("Claude's version not applied, dark", await readIn(w.request, 'dark', true));
       await page.mouse.move(5, 5);
-      await shot('card-numbers-05-not-applied', { features: ['claude-card-numbers'], part: C.EDITOR,
+      await shot('card-numbers-04-not-applied', { features: ['claude-card-numbers'], part: C.EDITOR,
         expect: 'The card "Allow write to total.js?" with the button "Hide Claude’s version": its box shows Claude\'s whole change without red or green fills, the code in the plain text colour; the numbers of the lines Claude adds and removes as bright as that text, those of the unchanged lines a dimmer grey. Not: every number in the same dim grey.' });
     }
     await yes(w.request);

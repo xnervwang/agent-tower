@@ -6,8 +6,9 @@
 /*
  * The numbers of a change's lines on a request card of a Claude Code or OpenCode page, as the Claude Code panel's new
  * look draws them (media/claude-diff-colors.css, drawChange in media/chat.js): the number of a line added or removed in
- * the text colour, fully opaque, whether or not the change is applied, an edit's as a whole file's; the number of an
- * unchanged line, and every number in a call's row, in the page's colour for a number (media/chat.css .diff-n). A
+ * the text colour, fully opaque, whether or not the change is applied, a whole file's as that of a write that replaces
+ * lines; the number of an unchanged line, and every number in a call's row, in the page's colour for a number
+ * (media/chat.css .diff-n). An edit's card numbers no line (claude-request-card.js fileCard), as the panel's does. A
  * Codex page keeps its own.
  */
 const test = require('node:test');
@@ -149,10 +150,11 @@ function drawChange() {
 }
 
 test("the card draws each line's number in a part of its own inside the line, which names the line's kind", () => {
-  /* An edit as a request's texts give it (view-model.js changeOfTexts): numbered lines. */
-  const change = { kind: 'edit', path: '/w/pyproject.toml', rows: [
-    { k: ' ', t: 'name = "expense-tracker"', o: 2, n: 2 }, { k: '-', t: 'version = "0.4.0"', o: 3 }, { k: '+', t: 'version = "0.5.0"', n: 3 },
-    { k: ' ', t: 'requires-python = ">=3.9"', o: 4, n: 4 }] };
+  /* A write that replaces a line of a file that is there, as a request's texts give it (view-model.js changeOfTexts):
+     numbered lines. */
+  const change = { kind: 'edit', path: '/w/total.js', rows: [
+    { k: ' ', t: '  let sum = 0;', o: 2, n: 2 }, { k: '-', t: '  for (const item of items) sum += item.price;', o: 3 },
+    { k: '+', t: '  for (const item of items) sum += item.price * item.count;', n: 3 }, { k: ' ', t: '  return sum;', o: 4, n: 4 }] };
   for (const split of [false, true]) {
     const box = el('div', 'tool-diff perm-diff');
     drawChange()(box, change, split, (k) => (k === '-' ? '−' : k === '+' ? '+' : ''));

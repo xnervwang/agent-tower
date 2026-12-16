@@ -3922,8 +3922,8 @@ async function main() {
     /* The model button's name for the Claude Code program's Default, picked or run with no model picked: the model it
        resolves to, on the stand-in claude program (lib/claude-default-label.js). */
     if (!real && step('claude-default-label')) await require('./lib/claude-default-label').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* The numbers of the lines of the change on Claude Code's request card for an Edit and for a Write of a file that is
-       there, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-card-numbers.js). */
+    /* The numbers of the lines of the change on Claude Code's request card for a Write of a file that is there, in a
+       dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-card-numbers.js). */
     if (!real && step('claude-card-numbers')) await require('./lib/claude-card-numbers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
