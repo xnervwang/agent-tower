@@ -59,6 +59,10 @@ body.vscode-high-contrast .code > .diagram-picture {
 .code[data-diagram="source"]:has(> .wrap-code) > .diagram-tools {
   right: 60px;
 }
+/* Codex's everyday detail mode has no Wrap button (codex-timeline.css). */
+body.cx-tl.cx-prose #log .code[data-diagram="source"] > .diagram-tools {
+  right: 32px;
+}
 .diagram-tools > .diagram-toggle {
   height: 24px;
   padding: 0 6px;

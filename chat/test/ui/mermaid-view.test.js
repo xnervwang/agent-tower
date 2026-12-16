@@ -497,6 +497,8 @@ test('the block\'s style hides the code behind the picture and shows it when ask
   assert.match(CSS, /\.code\[data-diagram="picture"\] > pre,/);
   assert.match(CSS, /\.code\[data-diagram="source"\] > \.diagram-picture \{\s*display: none;/);
   assert.match(CSS, /#diagramStage \{[^}]*visibility: hidden;/);
+  assert.match(CSS, /\.code\[data-diagram="source"\]:has\(> \.wrap-code\) > \.diagram-tools \{\s*right: 60px;/, 'left of a Codex block\'s Wrap button');
+  assert.match(CSS, /body\.cx-tl\.cx-prose #log \.code\[data-diagram="source"\] > \.diagram-tools \{\s*right: 32px;/, 'where Codex\'s page hides that button');
   assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i);
 });
 
