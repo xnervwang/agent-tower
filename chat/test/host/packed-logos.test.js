@@ -186,3 +186,17 @@ test('Agent Tower: Open and Open the Chat Sidebar draw Agent Tower\'s own icon, 
       `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-width="1.6">${drawing}</svg>\n`, theme);
   }
 });
+
+test("no drawing of Agent Tower's own for an agent is left among the chat pages' images, and each image there is used", () => {
+  for (const gone of ['marks', 'icon.svg', 'icon.png']) assert.ok(!fs.existsSync(path.join(IMAGES, gone)), `chat/images/${gone}`);
+  const files = [];
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else files.push(p); } };
+  walk(IMAGES);
+  const code = [read(REPO, 'package.json'), read(ROOT, 'index.js')];
+  const scan = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) scan(p); else if (e.name.endsWith('.js')) code.push(read(p)); } };
+  scan(path.join(ROOT, 'src'));
+  const all = code.join('\n');
+  for (const f of files) assert.ok(all.includes(path.basename(f)), `${path.relative(ROOT, f)} is named by package.json or the chat pages' code`);
+  const NOTICES = read(REPO, 'ThirdPartyNotices.txt');
+  assert.doesNotMatch(NOTICES, /chat\/images\/(icon|editor-title|marks)|packages\/identity/, 'the notices name no image that is gone or is Agent Tower\'s own');
+});

@@ -5,9 +5,7 @@ OpenCode mark
 chat/images/logos/opencode-light.svg and chat/images/logos/opencode-dark.svg, which chat/images/tabs/opencode-light.svg
 and chat/images/tabs/opencode-dark.svg hold, are opencode-logo-transparent-light.svg and
 opencode-logo-transparent-dark.svg from services/site/public/brand/files/ in OpenCode
-(https://github.com/anomalyco/opencode) at commit 35325b3. chat/images/icon.svg, chat/images/icon.png,
-chat/images/editor-title-light.svg and chat/images/editor-title-dark.svg contain the OpenCode
-mark, from packages/identity/mark-light.svg in OpenCode. Both are under this license:
+(https://github.com/anomalyco/opencode) at commit 35325b3, under this license:
 
 MIT License
 
