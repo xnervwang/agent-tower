@@ -494,9 +494,9 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
       'reasoning and text come from the deltas, not again from the whole blocks, the thinking block\'s estimate (0, then null as its text starts) before them; the tool call comes from its whole block and its result from the user message');
     const by = (t) => evs.filter((e) => e.type === t);
     eq([by('userMessage')[0], by('toolCall')[0], by('toolResult')[0]],
-      [{ type: 'userMessage', text: 'run it', at: AT, messageId: 'u-1' }, { type: 'toolCall', id: 'tu1', name: 'Bash', input: { command: 'ls', description: 'List' }, at: AT },
+      [{ type: 'userMessage', text: 'run it', at: AT, messageId: 'u-1' }, { type: 'toolCall', id: 'tu1', name: 'Bash', input: { command: 'ls', description: 'List' }, at: AT, replyId: 'm1' },
         { type: 'toolResult', id: 'tu1', content: 'a.txt', isError: false, at: AT }],
-      'the echoed message keeps its id, and the tool call and result carry the call\'s id');
+      'the echoed message keeps its id, the tool call and result carry the call\'s id, and the tool call the model\'s reply it is part of');
     const last = by('usage').pop();
     eq([by('usage')[0].contextUsed, last.costUsd, last.contextUsed, last.contextWindow, by('turnEnd')[0]],
       [1060, 0.25, 1109, 200000, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: AT }],
@@ -564,8 +564,8 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
       { type: 'system', subtype: 'informational', content: 'Model "x" is restricted. Using y instead.', level: 'warning', timestamp: T },
       { type: 'system', subtype: 'hook_started', hook_name: 'SessionStart:startup' },
     ]);
-    eq(evs, [{ type: 'commands', commands: [{ name: 'review', description: 'Review' }] }, { type: 'compaction', status: 'running' },
-      { type: 'compaction', status: 'completed', id: 'cb1' }, { type: 'retry', attempt: 2, at: AT, waitMs: 4000, error: { kind: 'unavailable', message: 'Claude Code ended the turn with an error.' } },
+    eq(evs, [{ type: 'commands', commands: [{ name: 'review', description: 'Review' }] }, { type: 'compaction', status: 'running', at: AT },
+      { type: 'compaction', status: 'completed', id: 'cb1', at: AT }, { type: 'retry', attempt: 2, at: AT, waitMs: 4000, error: { kind: 'unavailable', message: 'Claude Code ended the turn with an error.' } },
       { type: 'notice', level: 'warning', text: 'Model "x" is restricted. Using y instead.', at: AT,
         line: { type: 'other', kind: 'localCommand', title: 'Model "x" is restricted. Using y instead.', text: 'Model "x" is restricted. Using y instead.', status: 'done', at: AT, level: 'warning',
           id: `informational:${T}:${require('crypto').createHash('sha1').update('Model "x" is restricted. Using y instead.').digest('hex').slice(0, 12)}` } }],
@@ -1295,10 +1295,41 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
         fs.writeFileSync(path.join(proj, c.id, 'subagents', 'a.jsonl'), 'y'.repeat(2048));
       }
       const rows = await c.info();
+      /* The same conversation as seen with the home folder above its Claude Code folder. */
+      const homeWas = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+      let fromHome = '';
+      process.env.HOME = process.env.USERPROFILE = path.dirname(config);
+      try { fromHome = ((await c.info()).find((r) => r.label === 'Transcripts') || {}).value || ''; } finally {
+        for (const [k, v] of Object.entries(homeWas)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+      }
       if (!hadTranscript) fs.rmSync(tfile, { force: true });
       eq([rows.map((r) => r.label), rows[0].value === `${process.execPath} (Claude Code 2.1.346)`, /checked with/.test(rows[1].value), /^pid \d+$/.test(rows[2].value), rows[3].value, hadTranscript || rows[4].value === '4 KB', c.programInfo() !== null],
         [['Program', 'Version', 'Process', 'Transcripts', 'On disk'], true, true, true, proj, true, true],
-        'the information box gets the program and its version, whether the engine was checked with it, its process, the folder of the transcript and its size, and the answer to initialize stays at hand');
+        'the information box gets the program and its version, whether the engine was checked with it, its process, the folder of the transcript (outside the home folder, as it is) and its size, and the answer to initialize stays at hand');
+      eq(fromHome, `~${path.sep}${path.relative(path.dirname(config), proj)}`, 'with the Claude Code folder under the home folder, the information box writes the folder of the transcript from ~');
+      {
+        const { homeShown } = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
+        const same = (x) => x;
+        eq([
+          homeShown('/home/u/.claude/projects/-w', { home: '/home/u', platform: 'linux', realpath: same }),
+          homeShown('/home/u/.claude/projects/-w', { home: '/home/u/', platform: 'linux', realpath: same }),
+          homeShown('/home/u', { home: '/home/u', platform: 'linux', realpath: same }),
+          homeShown('/data/home/u/.claude/projects/-w', { home: '/home/u', platform: 'linux', realpath: () => '/data/home/u' }),
+          homeShown('/home/user2/.claude/projects/-w', { home: '/home/u', platform: 'linux', realpath: same }),
+          homeShown('/opt/claude-config/projects/-w', { home: '/home/u', platform: 'linux', realpath: same }),
+          homeShown('/srv/claude/projects/-w', { home: '/', platform: 'linux', realpath: same }),
+          homeShown('/home/U/.claude/projects/-w', { home: '/home/u', platform: 'darwin', realpath: same }),
+          homeShown('C:\\Users\\Ann\\.claude\\projects\\C--w', { home: 'c:\\users\\ann', platform: 'win32', realpath: same }),
+          homeShown('C:\\Users\\Ann\\.claude\\projects\\C--w', { home: 'C:/Users/Ann', platform: 'win32', realpath: same }),
+          homeShown('D:\\claude\\projects\\C--w', { home: 'C:\\Users\\Ann', platform: 'win32', realpath: same }),
+          homeShown('C:\\claude\\projects\\C--w', { home: 'C:\\', platform: 'win32', realpath: same }),
+          homeShown('/home/u/.claude/projects/-w', { home: '/home/u', platform: 'linux', realpath: () => { throw new Error('gone'); } }),
+        ], [
+          '~/.claude/projects/-w', '~/.claude/projects/-w', '~', '~/.claude/projects/-w', '/home/user2/.claude/projects/-w', '/opt/claude-config/projects/-w',
+          '/srv/claude/projects/-w', '/home/U/.claude/projects/-w', '~\\.claude\\projects\\C--w', '~\\.claude\\projects\\C--w', 'D:\\claude\\projects\\C--w',
+          'C:\\claude\\projects\\C--w', '~/.claude/projects/-w',
+        ], 'a folder under the home folder, given by its path or its real path, is written from ~ in its own separators, Windows matching either case and either slash; one beside it, outside it, or under a home that is a root, as it is');
+      }
       const fromInit = c.runsUnasked();
       await c.setOption('mode', 'bypassPermissions');
       const bypass = c.runsUnasked();

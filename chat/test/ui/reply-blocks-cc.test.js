@@ -69,7 +69,7 @@ test("a table on every agent's page has no lines between its columns, a rounded 
   assert.match(CSS, /\n\.md th \{\n\s*color: var\(--at-ink-strong\);\n\s*font-size: calc\(12em \/ 13\);\n\s*font-weight: 600;/);
   assert.doesNotMatch(CSS, /\.md th, \.md td \{/, 'no grid of lines left for any page');
   assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*\.md (?:table|th|td|:is\(th, td\)|thead|tbody)/, 'not only for the other pages');
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) wrapTables\(target\);/, 'Codex\'s scrolling box stays');
+  assert.match(PAGE, /if \(AGENT === 'Codex' \|\| AGENT === 'Claude Code'\) wrapTables\(target\);/, 'Codex\'s scrolling box stays; Claude Code\'s page has one too');
   assert.match(CSS, /\.md-table > \.table-scroll table \{\n\s*margin: 0;\n\}/, 'its table at the top of its box');
 });
 

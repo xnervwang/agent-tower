@@ -36,7 +36,7 @@ test('a call that has run in the foreground for a while can be moved to the back
   assert.equal(vm.reduce(s, { type: 'foreground', toolId: 'gone', at: T + 10 }, T + 10), s, 'a call it does not know changes nothing');
 });
 
-test('Run in background reaches the conversation, and a call it could not move says why', async () => {
+test("Run in background reaches the conversation, and the conversation's answer for the call goes back to the page", async () => {
   const conversation = createFakeConversation({ turns: [] });
   const asked = [];
   let answer = 'moved';
@@ -45,14 +45,14 @@ test('Run in background reaches the conversation, and a call it could not move s
   const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {} });
   try {
     panel.fromPage({ type: 'ready' });
-    panel.fromPage({ type: 'runInBackground', toolId: 'c1' });
+    panel.fromPage({ type: 'runInBackground', toolId: 'c1', from: 'card' });
     await settle();
     assert.deepEqual(asked, ['c1']);
-    assert.equal(panel.posted.filter((m) => m.type === 'note').length, 0);
     answer = 'notFound';
-    panel.fromPage({ type: 'runInBackground', toolId: 'c1' });
+    panel.fromPage({ type: 'runInBackground', toolId: 'c1', from: 'card' });
     await settle();
-    assert.equal(panel.posted.filter((m) => m.type === 'note').pop().text, 'That call no longer runs in the foreground.');
+    assert.deepEqual(panel.posted.filter((m) => m.type === 'runInBackground').map((m) => [m.toolId, m.outcome]), [['c1', 'moved'], ['c1', 'notFound']]);
+    assert.equal(panel.posted.filter((m) => m.type === 'note').length, 0, 'the card says why itself, with no note');
   } finally { chat.dispose(); }
 });
 
@@ -63,6 +63,8 @@ test('the row has Copy command on a command and Run in background while it can b
   assert.match(PAGE, /entry\.copyCmd\.title = 'Copy command';/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: command \}\);/);
   assert.match(PAGE, /if \(entry\.copyCmd\) entry\.copyCmd\.hidden = !\(P\.isShell\(item\.name\) && P\.commandOf\(item\.input\)\);/);
-  assert.match(PAGE, /entry\.bgBtn\.hidden = !\(item\.movable && item\.state === 'running'\);/);
-  assert.match(PAGE, /api\.postMessage\(\{ type: 'runInBackground', toolId: entry\.item\.toolId \}\);/);
+  assert.match(PAGE, /const can = it\.movable === true && it\.state === 'running' && !!it\.toolId;/);
+  assert.match(PAGE, /const gone = !can \|\| /);
+  assert.match(PAGE, /entry\.bgBtn\.hidden = gone;/);
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'runInBackground', toolId: it\.toolId, from: 'card' \}\);/);
 });

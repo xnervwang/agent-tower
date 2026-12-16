@@ -2307,7 +2307,7 @@
         "command": "agentTower.chat.findInConversation",
         "key": "ctrl+f",
         "mac": "cmd+f",
-        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && agentTower.chat.codexTabInFront && agentTower.chat.codexOwnFind"
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && (agentTower.chat.codexTabInFront && agentTower.chat.codexOwnFind || agentTower.chat.findBarTabInFront && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus)"
       },
       {
         "command": "agentTower.chat.nextPrompt",

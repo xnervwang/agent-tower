@@ -64,6 +64,7 @@ const NEEDS = {
   sidebar: [],
   'next-conversation': [],
   'codex-own': [],
+  'claude-bash': [],
   'group-chat': [],
   'codex-route': [],
   'plan-preview': [],
@@ -72,6 +73,7 @@ const NEEDS = {
   'restored-reveal': [],
   'slow-reload': [],
   'outside-run': [],
+  'claude-find': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

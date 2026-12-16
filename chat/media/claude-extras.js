@@ -2532,7 +2532,7 @@
       if (wanted && !v.pendingTimer) {
         v.pendingTimer = setInterval(() => {
           if (!dialog || dialog.mcpv !== v) return;
-          if (v.confirm) return;
+          if (v.confirm || v.reads >= MCP_PENDING_READS) return;
           v.reads += 1;
           if (v.reads >= MCP_PENDING_READS) { clearInterval(v.pendingTimer); v.pendingTimer = 0; }
           mcpRead();

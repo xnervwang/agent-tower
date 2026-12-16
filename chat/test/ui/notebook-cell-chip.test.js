@@ -278,7 +278,7 @@ test('a click on an editor text\'s card opens its text in an editor titled Attac
 });
 
 test('the contract, the draft helpers and the window features say what the commands do now', () => {
-  assert.match(CONTRACT, /@typedef \{\{ kind: 'pdf' \| 'text', name: string, mediaType: string, data: string, context\?: 'editor' \}\} DocumentAttachment/);
+  assert.match(CONTRACT, /@typedef \{\{ kind: 'pdf' \| 'text', name: string, mediaType: string, data: string, context\?: 'editor', pasted\?: true \}\} DocumentAttachment/);
   assert.match(CONTRACT, /`context` 'editor' marks a text an editor command attached/);
   assert.ok(!ENTRIES.includes('Add Cell to Conversation') && ENTRIES.includes('cellDraft(cell)            Add Cell to Chat on a page that takes no text files'));
   const what = (id) => FEATURES.find((f) => f.id === id).what;

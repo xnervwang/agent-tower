@@ -33,7 +33,7 @@ const PAGE_COMMANDS = [{ name: 'new', description: 'Start a new conversation' },
 function enter(agentName, query, moved) {
   const items = C.slashItems(AGENT_COMMANDS, PAGE_COMMANDS, query, { agentName });
   const index = moved !== undefined ? moved : C.slashLit(items, query, { agentName }) ? 0 : -1;
-  const how = C.slashEnter({ items, index, query, fills: agentName !== 'Codex' });
+  const how = C.slashEnter({ items, index, query, fills: agentName === 'OpenCode' });
   return { how, row: how.pick !== undefined ? `${items[how.pick].page ? 'page' : 'agent'}:${items[how.pick].name}` : null };
 }
 
@@ -43,14 +43,16 @@ for (const agentName of ['Claude Code', 'OpenCode']) {
     assert.deepEqual(enter(agentName, 'hook'), { how: { pick: 0 }, row: 'page:hooks' }, '/hook and Enter open Hooks');
     assert.deepEqual(enter(agentName, 'mode'), { how: { pick: 0 }, row: 'page:model' }, '/mode and Enter open the model picker');
     assert.deepEqual(enter(agentName, 'contin'), { how: { pick: 0 }, row: 'page:history' }, 'by part of another name, Resume session');
-    assert.deepEqual(enter(agentName, 'comp'), { how: { pick: 0 }, row: 'agent:compact' }, "an agent's command typed in part is taken into the box");
+    assert.deepEqual(enter(agentName, 'comp'), { how: { pick: 0 }, row: 'agent:compact' }, "an agent's command typed in part is taken");
   });
 
   test(`on ${agentName === 'OpenCode' ? 'an OpenCode' : 'a Claude Code'} page the text goes as typed with no row lit, and an agent's command typed in full goes to the agent`, () => {
     assert.deepEqual(enter(agentName, 'permissions'), { how: { send: true }, row: null }, 'a match by its description is not lit and not run');
     assert.deepEqual(enter(agentName, 'zzz'), { how: { send: true }, row: null }, 'nor is anything when nothing matches');
-    assert.deepEqual(enter(agentName, 'compact'), { how: { send: true }, row: null }, '/compact and Enter run the agent\'s /compact');
-    assert.deepEqual(enter(agentName, 'SQUASH'), { how: { send: true }, row: null }, 'by another of its names, in any case');
+    /* An OpenCode page sends the words as typed; a Claude Code page takes the row, and taking it sends the command. */
+    const full = agentName === 'OpenCode' ? { how: { send: true }, row: null } : { how: { pick: 0 }, row: 'agent:compact' };
+    assert.deepEqual(enter(agentName, 'compact'), full, '/compact and Enter run the agent\'s /compact');
+    assert.deepEqual(enter(agentName, 'SQUASH'), full, 'by another of its names, in any case');
     assert.deepEqual(enter(agentName, 'stat', 1).how, { send: true }, 'a highlight past the list runs nothing');
   });
 }
@@ -87,7 +89,7 @@ test('the / button opens the menu over words in the box with no row lit outside 
 });
 
 test('the page gives slashEnter the row lit and whether taking an agent\'s command fills the box, and keeps no mark of a moved highlight', () => {
-  assert.match(PAGE, /if \(menu\.kind === 'slash' && e\.key === 'Enter'\) \{\n\s*\/\* Taking an agent's command only puts it in the box outside a Codex conversation \(accept\)\. \*\/\n\s*const how = C\.slashEnter\(\{ items: menu\.items, index: menu\.index, query: menu\.token\.query, fills: AGENT !== 'Codex' \}\);\n\s*if \(how\.stay\) return;\n\s*if \(how\.send\) \{ closeMenu\(\); submit\(\); return; \}\n\s*accept\(how\.pick\);/);
+  assert.match(PAGE, /if \(menu\.kind === 'slash' && e\.key === 'Enter'\) \{\n\s*\/\* Taking an agent's command only puts it in the box in an OpenCode conversation \(accept\)\. \*\/\n\s*const how = C\.slashEnter\(\{ items: menu\.items, index: menu\.index, query: menu\.token\.query, fills: AGENT === 'OpenCode' \}\);\n\s*if \(how\.stay\) return;\n\s*if \(how\.send\) \{ closeMenu\(\); submit\(\); return; \}\n\s*accept\(how\.pick\);/);
   assert.match(PAGE, /const index = kept >= 0 \? kept : C\.slashLit\(items, slash\.query, \{ agentName: AGENT \}\) \? 0 : -1;\n\s*menu = \{ kind: 'slash', items, index, token: slash \};/,
     'typing more lets the highlight go, and lights the first row for a good match');
   assert.match(PAGE, /menu\.index = menu\.index < 0 \? \(e\.key === 'ArrowDown' \? 0 : n - 1\) : \(menu\.index \+ \(e\.key === 'ArrowDown' \? 1 : n - 1\)\) % n;\n\s*renderMenu\(\);/,
