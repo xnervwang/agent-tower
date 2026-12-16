@@ -2125,14 +2125,16 @@ async function main() {
               expect: 'Your two latest messages, each followed by its reply. The first, "What colour is this image? …", has above its words a small grey chip: a blue square thumbnail and "Image". The second, "What is the code word in @codeword.txt ? …", has "@codeword.txt" drawn in its words as a chip in the link colour on a faint blue ground, and no card of its own above or under the words.',
               part: '#workbench\\.parts\\.editor' });
 
-            /* The box is as tall as its text, from one line up to 200 pixels, past which it scrolls. */
+            /* The box is as tall as its text, from one line up to 36% of the page's height for its words and its 11px
+               paddings above and below them, past which it scrolls, as the Claude Code panel's box grows. */
             const boxSizes = [];
             for (const text of ['one line', 'line 1\nline 2\nline 3', Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n'), '']) {
               await chat.fill('#input', text);
-              boxSizes.push(await chat.evaluate(() => { const b = document.getElementById('input'); return { height: Math.round(b.getBoundingClientRect().height), scrolls: b.scrollHeight > b.clientHeight + 1 }; }));
+              boxSizes.push(await chat.evaluate(() => { const b = document.getElementById('input');
+                return { height: Math.round(b.getBoundingClientRect().height), scrolls: b.scrollHeight > b.clientHeight + 1, most: Math.round((window.innerHeight * 0.36 + 22) * 10) / 10 }; }));
             }
-            check(boxSizes[0].height >= 40 && boxSizes[1].height > boxSizes[0].height && boxSizes[2].height === 200 && boxSizes[2].scrolls && boxSizes[3].height === boxSizes[0].height,
-              'the message box is as high with no text as with one line, higher with three, and 200 pixels high and scrolling with thirty', boxSizes);
+            check(boxSizes[0].height >= 40 && boxSizes[1].height > boxSizes[0].height && Math.abs(boxSizes[2].height - boxSizes[2].most) <= 1 && boxSizes[2].scrolls && boxSizes[3].height === boxSizes[0].height,
+              'the message box is as high with no text as with one line, higher with three, and with thirty as high as 36% of the page and its paddings and scrolling', boxSizes);
 
             // 3j. A selection in an editor: the page offers it, and it goes with the message.
             const gapBeforeSplit = await logGap();
