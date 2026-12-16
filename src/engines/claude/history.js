@@ -57,12 +57,14 @@
  * typed message does. A message kept both ways, an attachment whose source_uuid is a user record's uuid, is given once,
  * as the record, and one kept as two attachments once, as the first.
  *
- * What a running conversation gives besides (mapper.js) is replayed the same way: each thinking block as a reasoning
- * event, one of a signature and no words too, with how long the model thought; a turn whose last reply is the one the
- * program made up for a model call that failed as a turn that ended in that error, its words the error; ExitPlanMode's
- * plan card, what became of a declined or stopped call, the lines an Edit changed numbered as in the file
- * (`display.patch`), a local command's output as a line in its command's turn, a message a hook blocked as a turn of
- * its own, and a compaction with its trigger, size and summary, put after the /compact that asked for it. The line of
+ * What a running conversation gives besides (mapper.js) is replayed the same way: each text, reasoning and toolCall
+ * event, a subagent's too, with the `replyId` of the model's reply it is part of, the message.id its record keeps; each
+ * thinking block as a reasoning event, one of a signature and no words too, with how long the model thought; a turn
+ * whose last reply is the one the program made up for a model call that failed as a turn that ended in that error, its
+ * words the error; ExitPlanMode's plan card, what became of a declined or stopped call, the lines an Edit changed
+ * numbered as in the file (`display.patch`), a local command's output as a line in its command's turn, a message a hook
+ * blocked as a turn of its own, and a compaction with its trigger, size and summary at the time it ended, put after the
+ * /compact that asked for it. The line of
  * an informational record Claude Code's panel shows (mapper.js noticeLine) comes where the record is, as it came while
  * the program ran: the refusal of a model the program started on a message with, which the transcript has before that
  * message, follows the message, and the refusal of a switch made once a turn was over comes after that turn.
@@ -132,6 +134,9 @@ const keptTimeOf = (figures, rec) => {
   return k && typeof k.at === 'number' && k.at > 0 ? k.at : 0;
 };
 const contentOf = (rec) => (rec && rec.message ? rec.message.content : undefined);
+/* The model's reply an assistant record's message `m` is part of (src/engines/contract.js replyId), as mapper.js gives
+   it while the conversation runs: { replyId } with its message.id, {} when it has none. */
+const replyOf = (m) => (m && typeof m.id === 'string' && m.id ? { replyId: m.id } : {});
 const hasToolResult = (rec) => Array.isArray(contentOf(rec)) && contentOf(rec).some((b) => b && b.type === 'tool_result');
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
@@ -739,7 +744,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     if (r.type === 'system') {
       if (r.subtype === 'compact_boundary') {
         flushCompaction();
-        compaction = { type: 'compaction', status: 'completed', id: r.uuid || undefined, ...compactionFields(r.compactMetadata) };
+        compaction = { type: 'compaction', status: 'completed', id: r.uuid || undefined, ...compactionFields(r.compactMetadata), at };
       } else if (r.subtype === 'local_command' && r.isSidechain !== true) {
         const run = r.commandRun && typeof r.commandRun === 'object' ? r.commandRun : {};
         flushCompaction();
@@ -811,7 +816,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const last = compaction || out[out.length - 1];
       const summary = userText(contentOf(r));
       if (last && last.type === 'compaction' && !last.summary) last.summary = summary;
-      else { flushCompaction(); out.push({ type: 'compaction', status: 'completed', summary }); }
+      else { flushCompaction(); out.push({ type: 'compaction', status: 'completed', summary, at }); }
       continue;
     }
     if (r.type === 'user' && !o) continue;
@@ -888,16 +893,17 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       /* What the model says after a failed call carries the turn on: the failure stays a reply. */
       const failing = failedCall(r);
       if (!failing) failed = null;
+      const reply = replyOf(m);
       for (const b of content) {
         if (!b) continue;
         if (b.type === 'text' && b.text) {
-          const ev = { type: 'text', delta: String(b.text), at };
+          const ev = { type: 'text', delta: String(b.text), at, ...reply };
           out.push(ev);
           if (failing) failed = { ev, words: String(b.text), status: num(r.apiErrorStatus) };
-        } else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content) });
+        } else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...reply });
         else if (b.type === 'tool_use') {
           const input = b.input && typeof b.input === 'object' ? b.input : {};
-          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at });
+          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply });
           tools.set(String(b.id), String(b.name));
           if (b.name === PLAN_TOOL) { const plan = planOf(String(b.id), input, at); if (plan) out.push(plan); }
           if (AGENT_TOOLS.has(b.name)) {
@@ -1068,13 +1074,14 @@ async function subagentEvents(file, priced, seen = () => {}) {
       const m = r.message || {};
       if (m.usage) priced(m.id || r.requestId || r.uuid || `${at}`, typeof m.model === 'string' ? m.model : '', m.usage);
       seen(m);
+      const reply = replyOf(m);
       for (const b of content) {
         if (!b) continue;
-        if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at });
-        else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content) });
+        if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at, ...reply });
+        else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...reply });
         else if (b.type === 'tool_use') {
           tools.set(String(b.id), String(b.name));
-          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input: b.input && typeof b.input === 'object' ? b.input : {}, at });
+          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input: b.input && typeof b.input === 'object' ? b.input : {}, at, ...reply });
         }
       }
     } else if (r.type === 'user' && !r.isMeta) {

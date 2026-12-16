@@ -158,7 +158,7 @@ module.exports = async ({ eq, tmp, root }) => {
     reply('msg_fake_h', [{ type: 'thinking', thinking: '', signature: SIG }], 2, { parent_tool_use_id: 'toolu_fake_sub1', thinking_duration_ms: 1200 }),
   ]);
   const subEvent = (subThought.find((e) => e.type === 'subagent' && e.event && e.event.type === 'reasoning') || {}).event || null;
-  eq(subEvent, { type: 'reasoning', delta: '', at: T0 + 2000, durationMs: 1200 }, 'a subagent\'s thinking block of a signature alone is a reasoning event of the subagent\'s, the same');
+  eq(subEvent, { type: 'reasoning', delta: '', at: T0 + 2000, durationMs: 1200, replyId: 'msg_fake_h' }, 'a subagent\'s thinking block of a signature alone is a reasoning event of the subagent\'s, the same');
 
   /* The reply the program makes up for a model call that failed. */
   const BAD = 'API Error (claude-missing-9): 400 The provided model identifier is invalid. Run --model to pick a different model.';
@@ -276,7 +276,7 @@ module.exports = async ({ eq, tmp, root }) => {
     ].join(''));
     fs.writeFileSync(path.join(sub, 'agent-a1.meta.json'), JSON.stringify({ agentType: 'general-purpose', description: 'Look it up', toolUseId: 'toolu_fake_sub1', finished: true }));
     const evs = await historyOf(f);
-    eq((evs.find((e) => e.type === 'subagent' && e.event && e.event.type === 'reasoning') || {}).event || null, { type: 'reasoning', delta: '', at: T0 + 2000, durationMs: 1200 },
+    eq((evs.find((e) => e.type === 'subagent' && e.event && e.event.type === 'reasoning') || {}).event || null, { type: 'reasoning', delta: '', at: T0 + 2000, durationMs: 1200, replyId: 'msg_fake_h' },
       'replayed, a subagent\'s thinking block of a signature alone is the same reasoning event of the subagent\'s as live');
   }
 
