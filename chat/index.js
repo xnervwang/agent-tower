@@ -968,6 +968,9 @@ function start(context, log, gate, channel, core) {
       engine: () => backend.engine('claude'), post: (m) => chat.post(m), title: () => chat.state.title, active: () => panel.active === true, log,
       /* /plan <description> and the words a command hands to the program go out as this tab's message box sends one. */
       send: (text) => deliverHere(entry.id, text), passesWords: true }) : null;
+    /* Its Claude in Chrome beside them: /chrome, the dialog's data and changes, and the offer to install the extension
+       (src/host/claude-chrome.js). */
+    if (clExtras) require('./src/host/claude-chrome').addChrome(clExtras, { vscode, conversation: conv, post: (m) => chat.post(m), log, memo });
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,

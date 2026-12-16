@@ -930,6 +930,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('claude-extras.css')}">
 <link rel="stylesheet" href="${media('claude-tool-notes.css')}">
 <link rel="stylesheet" href="${media('claude-cloud.css')}">
+<link rel="stylesheet" href="${media('claude-chrome.css')}">
 <link rel="stylesheet" href="${media('send-blocked.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
 <link rel="stylesheet" href="${media('mermaid-view.css')}">
@@ -1001,6 +1002,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
 <script src="${media('claude-tool-notes.js')}"></script>
 <script src="${media('claude-cloud.js')}"></script>
 <script src="${media('claude-slash-dialog.js')}"></script>
+<script src="${media('claude-chrome.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('side-question.js')}"></script>
 <script src="${media('bookmarks-panel.js')}"></script>
