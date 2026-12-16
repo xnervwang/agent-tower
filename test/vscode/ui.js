@@ -63,7 +63,34 @@ const iso = (ms = Date.now()) => new Date(ms).toISOString();
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-async function run({ exe, vsix, profile, env, playwright, out, check: report, note, look: looking }) {
+/*
+ * The request limit in service-worker.js as VS Code ships it, and as first-start's Raise it this time sets it. A run
+ * that stopped between first-start and request-limit, which puts it back, or one that took first-start alone, would
+ * leave the VS Code it used with the limit raised, and the next run's first-start finds no question to ask. So a run
+ * puts it back as it ends, however it ends, and before its main window opens, for a VS Code left so by a run that was
+ * killed. Only the raised value is put back: any other number is VS Code's own, which first-start checks.
+ */
+const SHIPPED_LIMIT = 32, RAISED_LIMIT = 1000000;
+const LIMIT = /maxActiveHostResourceResponseBodies=(\d+),/;
+function putBackLimit(appRoot, note, when) {
+  if (!appRoot) return false;
+  const file = path.join(appRoot, SW);
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return false; }
+  const m = LIMIT.exec(text);
+  if (!m || Number(m[1]) !== RAISED_LIMIT) return false;
+  fs.writeFileSync(file, text.replace(LIMIT, `maxActiveHostResourceResponseBodies=${SHIPPED_LIMIT},`));
+  note(`VS Code's service-worker.js had the request limit at ${RAISED_LIMIT} ${when}; put back to ${SHIPPED_LIMIT}`);
+  return true;
+}
+
+/* Runs the windows (windows() below); `used.appRoot` is the VS Code they ran, whose request limit is put back after. */
+async function run(o) {
+  const used = { appRoot: '' };
+  try { return await windows(o, used); } finally { putBackLimit(used.appRoot, o.note, 'when this run ended'); }
+}
+
+async function windows({ exe, vsix, profile, env, playwright, out, check: report, note, look: looking }, used) {
   let failedChecks = 0;
   const check = (cond, what, detail) => { const ok = report(cond, what, detail); if (!ok) failedChecks++; return ok; };
   const shotsDir = path.join(out, 'shots');
@@ -130,7 +157,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      before each picture. It is cleared with its own button, without moving the pointer; notifications.clearAll would
      clear this extension's notifications too. */
   const AGENT_HOST_FAILED = 'The Agent Host failed to start.';
-  let agentHostCleared = 0, agentHostWatching = true;
+  let agentHostCleared = 0;
   const clearAgentHostNotice = async () => {
     if (!page) return;
     const item = page.locator('.notification-list-item').filter({ hasText: AGENT_HOST_FAILED }).first();
@@ -138,13 +165,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
     agentHostCleared++;
   };
-  const agentHostWatch = (async () => {
-    while (agentHostWatching) {
-      try { await clearAgentHostNotice(); } catch (_) { /* the window is reloading or closed */ }
-      /* Unreferenced, so that a run that fails before its end still exits. */
-      await new Promise((resolve) => setTimeout(resolve, 500).unref());
-    }
-  })();
+  /* Stopped at the end of the run, when the last window may already be closed (lib/window.js every()). */
+  const agentHostWatch = win.every(clearAgentHostNotice, 500);
   const writeSettings = (more) => {
     const file = path.join(profile.user, 'User', 'settings.json');
     fs.writeFileSync(file, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(file, 'utf8')), more), null, 2));
@@ -446,6 +468,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      that question is checked, once per VS Code build. */
   writeSettings({ 'agentTower.webviewRequestLimit': 'leave' });
   await open('alone', []);
+  appRoot = used.appRoot = await call('return vscode.env.appRoot;');
+  putBackLimit(appRoot, note, 'from an earlier run');
   await step('alone', async () => {
     /* Both notices would come a few seconds after the start, and VS Code takes an information notification off the
        screen 10 seconds after it shows, buttons or not. So the token mode notice is looked for while the 15 seconds in
@@ -482,7 +506,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      register none of them when they start, here and after every reload, so that the stand-in of Codex Plus, which
      registers as it activates, never finds the id taken. */
   await open('main', [SOURCE], { env: { ...env, AGENT_TOWER_CHAT_TEST_SOURCES_OFF: '1' } });
-  appRoot = await call('return vscode.env.appRoot;');
+  appRoot = used.appRoot = await call('return vscode.env.appRoot;');
   quietChat = true;
   await chatSources('dispose');
 
@@ -734,12 +758,16 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(got.b.icon === 'codicon-circle-filled' && got.b.color === green && /^1 question · \d+ open · working$/.test(got.b.description),
       'a question asked before it does not turn a running conversation red, nor make it say it needs you', got.b);
     check(got.q.icon === 'codicon-question' && /^asked 1m ago$/.test(got.q.description), 'the question row has a question mark and how long ago it was asked', got.q);
-    const tab = await page.evaluate(() => {
+    const badge = () => page.evaluate(() => {
       const a = [...document.querySelectorAll('.part.panel .composite-bar .action-item')].find((x) => /Conversations/.test(x.innerText || x.getAttribute('aria-label') || ''));
       const b = a && a.querySelector('.badge-content');
       return b ? b.innerText.trim() : '';
     });
-    const st = await entry('conversations');
+    /* The entry and the badge are painted with the notifications, once a second (src/views.js paintConversations), so
+       they can still count the conversations of the step before when the rows are drawn: they are read until they count
+       one, or as they stand after a few seconds. */
+    let tab = '', st = null;
+    await until(async () => { st = await entry('conversations'); tab = await badge(); return !!st && /1 conversation needs you/.test(st.text) && tab === '1'; }, 5000, 250);
     check(!!st && /1 conversation needs you/.test(st.text) && !st.warning && !st.error,
       'the status bar entry, in the status bar\'s own colours, says 1 conversation needs you: only the conversation whose question came after the user\'s last message counts', st);
     check(tab === '1', 'and the Conversations tab\'s badge counts the same one conversation, not the two questions', tab);
@@ -6174,10 +6202,9 @@ exports.handle = (method, p, fake) => {
       check(await noToast('Downloading Python', 4000), 'Cancel downloads nothing', await toasts());
     });
   }
-  agentHostWatching = false;
-  await agentHostWatch;
+  await agentHostWatch.stop();
   if (agentHostCleared) note(`VS Code's notice that its Agent Host failed to start was cleared ${agentHostCleared} time(s)`);
   await shut();
 }
 
-module.exports = { run, LOOK_SETTINGS };
+module.exports = { run, putBackLimit, LOOK_SETTINGS };
