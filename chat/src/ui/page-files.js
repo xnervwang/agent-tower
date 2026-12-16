@@ -135,6 +135,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-model-name.js'],
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
+  ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
