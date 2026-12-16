@@ -60,17 +60,20 @@ function fakeVscode({ config = {}, own = null } = {}) {
   return { vscode, st };
 }
 
-function make({ config, own, found = true, sidebarShows = '', engines = {}, log = () => {} } = {}) {
+function make({ config, own, found = true, sidebarShows = '', engines = {}, newEngine = '', log = () => {} } = {}) {
   const { vscode, st } = fakeVscode({ config, own });
-  const made = [], delivered = [], composed = [], shown = [];
+  const made = [], delivered = [], composed = [], shown = [], inSidebar = [], closed = [];
   const open = new Set();
   const opened = new Emitter();
   const look = new Emitter();
   let current = sidebarShows;
-  const sidebar = { current: () => current, show: async () => { shown.push(current); }, onDidChangeLook: look.event, set: (id) => { current = id; look.fire(); } };
+  const sidebar = { current: () => current, show: async () => { shown.push(current); }, onDidChangeLook: look.event, set: (id) => { current = id; look.fire(); },
+    open: async (id) => { inSidebar.push(id); current = id; look.fire(); return true; },
+    close: () => { if (!current) return false; closed.push(current); current = ''; look.fire(); return true; } };
   let n = 0;
   const c = cmds.createCodexCmds({
     vscode, log, sidebar,
+    ...(newEngine ? { newEngine: () => newEngine } : {}),
     newConversationId: async (o) => { made.push(o); const id = `new-${++n}`; engines[id] = o.engine || 'opencode'; return id; },
     manager: { has: (id) => open.has(id), onDidChange: opened.event },
     deliver: (id, text, extra) => delivered.push(extra === undefined ? [id, text] : [id, text, extra]),
@@ -82,7 +85,7 @@ function make({ config, own, found = true, sidebarShows = '', engines = {}, log 
     codexFound: () => found,
   });
   const openNow = (id) => { open.add(id); opened.fire(); };
-  return { c, st, vscode, made, delivered, composed, shown, sidebar, openNow, engines };
+  return { c, st, vscode, made, delivered, composed, shown, inSidebar, closed, sidebar, openNow, engines };
 }
 
 test('the TODO comments Codex\'s extension finds: line comments of four kinds and block comments, outside strings', () => {
@@ -192,23 +195,39 @@ test('Implement with Codex in a workspace of several folders starts in the folde
 });
 
 test('New Chat in ChatGPT Sidebar, Open Codex by the tab bar setting, and Open Codex Sidebar', async () => {
-  const { c, st, made, shown, sidebar, engines } = make();
+  const { c, st, made, shown, inSidebar, sidebar, engines } = make();
+  /* New Conversation starts another agent: a Codex conversation that waits for its first message, with no thread, is
+     made for the sidebar and shown there. */
+  const waiting = { engine: 'codex', where: 'none', standby: true };
   assert.equal(await st.commands['agentTower.chat.newCodexConversationInSidebar'](), true);
-  assert.deepEqual(made.pop(), { engine: 'codex', where: 'sidebar' });
+  assert.deepEqual([made.pop(), inSidebar.pop()], [waiting, 'new-1']);
   assert.equal(await st.commands['agentTower.chat.openCodex'](), true);
   assert.deepEqual(made.pop(), { engine: 'codex', where: 'tab' }, 'tab bar button tab: a tab');
   st.config.tabBarButton = 'sidebar';
   await st.commands['agentTower.chat.openCodex']();
-  assert.deepEqual(made.pop(), { engine: 'codex', where: 'sidebar' }, 'sidebar: the sidebar');
+  assert.deepEqual([made.pop(), inSidebar.pop()], [waiting, 'new-3'], 'sidebar: the sidebar');
   engines['ses-oc'] = 'opencode';
   sidebar.set('ses-oc');
   await st.commands['agentTower.chat.openCodexSidebar']();
-  assert.deepEqual(made.pop(), { engine: 'codex', where: 'sidebar' }, 'the sidebar holds no Codex conversation: one starts there');
+  assert.deepEqual([made.pop(), inSidebar.pop()], [waiting, 'new-4'], 'the sidebar holds no Codex conversation: one that waits is shown there');
   engines['ses-cx'] = 'codex';
   sidebar.set('ses-cx');
   await st.commands['agentTower.chat.openCodexSidebar']();
   assert.equal(made.length, 0, 'it holds one: no new one');
   assert.deepEqual(shown, ['ses-cx'], 'the sidebar is shown with it');
+  c.dispose();
+});
+
+test('with New Conversation starting Codex, New Chat in ChatGPT Sidebar and Open Codex Sidebar show the sidebar\'s empty view', async () => {
+  const { c, st, made, shown, closed, sidebar, engines } = make({ newEngine: 'codex' });
+  engines['ses-oc'] = 'opencode';
+  sidebar.set('ses-oc');
+  assert.equal(await st.commands['agentTower.chat.openCodexSidebar'](), true);
+  assert.deepEqual([made, closed, shown], [[], ['ses-oc'], ['']], 'the conversation it held is let go and the view shown: its empty view is a Codex page with no thread');
+  engines['ses-cx'] = 'codex';
+  sidebar.set('ses-cx');
+  assert.equal(await st.commands['agentTower.chat.newCodexConversationInSidebar'](), true);
+  assert.deepEqual([made, closed, shown], [[], ['ses-oc', 'ses-cx'], ['', '']], 'New Chat lets go of a Codex conversation too');
   c.dispose();
 });
 
