@@ -3854,6 +3854,9 @@ async function main() {
     /* A file's call rows on a narrow Claude Code page, its name whole and its folder cut at its start (lib/tool-file-row.js). */
     if (!real && step('tool-file-row')) await require('./lib/tool-file-row').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-styleset')) await require('./lib/claude-styleset').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Each agent's page in its font at the Claude Code panel's measured width, and VS Code's chat fonts set while it is
+       open (lib/page-font.js); the readings are kept in the run's results. */
+    if (!real && step('page-font')) await require('./lib/page-font').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
