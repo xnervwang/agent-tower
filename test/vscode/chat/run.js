@@ -4007,6 +4007,10 @@ async function main() {
        "Stopped: " before it for a call that did not make it, in a dark and a light theme, on the stand-in claude program
        (lib/claude-diff-name.js). */
     if (!real && step('claude-diff-name')) await require('./lib/claude-diff-name').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The colour a request card's command lines and the boxes of a WebFetch's address and a WebSearch's query are drawn
+       in, each from its own colour, in a dark theme with its own text colour and with one the lift changes, a light and a
+       high contrast theme, on the stand-in claude program (lib/claude-card-fill.js). */
+    if (!real && step('claude-card-fill')) await require('./lib/claude-card-fill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
