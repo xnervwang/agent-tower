@@ -4130,6 +4130,9 @@ async function main() {
        added, 1 removed" or a new file's "3 lines added", in a dark and a light theme, on the stand-in claude program
        (lib/claude-count-label.js). */
     if (!real && step('claude-count-label')) await require('./lib/claude-count-label').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The underline of the characters a changed line changed, on Claude Code's request card and in its row, in a dark, a
+       light and both high contrast themes, on the stand-in claude program (lib/claude-word-underline.js). */
+    if (!real && step('claude-word-underline')) await require('./lib/claude-word-underline').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

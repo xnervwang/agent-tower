@@ -155,14 +155,15 @@ body[data-cc-bold-keywords] :is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre c
   border-start-end-radius: 2px;
   border-end-end-radius: 2px;
 }
-/* A high contrast theme fills nothing: the change is underlined in the colour of an added or a removed line. */
+/* A high contrast theme fills nothing: the change is underlined in the panel's green of an added line, the theme's
+   added files' colour turned towards green, or its red of a removed one (claude-look.css), as the line's bar is. */
 body.vscode-high-contrast :is(.perm-diff.cc-card, .tool-diff.cc-row) .cc-word {
-  text-decoration: underline 2px var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green, #81b88b));
+  text-decoration: underline 2px var(--cc-diff-add);
   text-decoration-skip-ink: none;
   text-underline-offset: 3px;
 }
 body.vscode-high-contrast :is(.perm-diff.cc-card, .tool-diff.cc-row) .d-del .cc-word {
-  text-decoration-color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-errorForeground));
+  text-decoration-color: var(--cc-diff-del);
 }
 @media (forced-colors: active) {
   :is(.perm-diff.cc-card, .tool-diff.cc-row) .cc-word {
