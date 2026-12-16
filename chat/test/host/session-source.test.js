@@ -629,7 +629,7 @@ test('no OpenCode: no rows and a short note with a download button; another fail
   source.onDidChangeSessionsNotice(() => told++);
   assert.equal(source.sessionsNotice(), null);
   assert.deepEqual(await source.listSessions({ folders: ['/w/p'] }), { sessions: [], cursor: null }, 'nothing to list is not a failed list');
-  assert.deepEqual(source.sessionsNotice(), { text: 'OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli and reload the window, or download it with the button here.',
+  assert.deepEqual(source.sessionsNotice(), { text: 'OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli, or download it with the button here.',
     actions: [{ label: 'Download OpenCode', command: 'x.downloadOpenCode', arguments: [] }, { label: 'Show Logs', command: 'x.showLogs', arguments: [] }] });
   assert.equal(told, 1);
   listError.current = new Error('session.list was not JSON');
@@ -642,13 +642,12 @@ test('no OpenCode: no rows and a short note with a download button; another fail
   const nowhere = setup({ listError: { current: Object.assign(new Error('OpenCode was not found.'), { code: 'notFound' }) }, canDownload: false }).source;
   await nowhere.listSessions({ folders: ['/w/p'] });
   assert.deepEqual(nowhere.sessionsNotice().actions.map((a) => a.label), ['Show Logs'], 'no download for a platform without a build');
-  assert.match(nowhere.sessionsNotice().text, /or set the path of the one you have in agentTower.chat\.opencode\.path\.$/);
+  assert.equal(nowhere.sessionsNotice().text, 'OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli, or set the path of the one you have in agentTower.chat.opencode.path.');
   assert.ok(nowhere.sessionsNotice().text.length <= 300, 'the note fits the 300 characters the list gives it');
 });
 
 test('an OpenCode too old to read from lists nothing, its note says how to update it, Account & usage shows Too old, and its statistics are not read', async () => {
-  const msg = 'OpenCode 1.2.27 is too old: Agent Tower needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest '
-    + 'and reload the window.';
+  const msg = 'OpenCode 1.2.27 is too old: Agent Tower needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest.';
   const listError = { current: Object.assign(new Error(msg), { code: 'tooOld' }) };
   const { source, calls } = setup({ records: [rec('ses_a')], listError });
   const rows = async () => {

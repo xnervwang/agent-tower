@@ -78,27 +78,33 @@ test('no OpenCode: a new conversation, Test OpenCode Connection, the list and a 
   assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), false);
   const second = saidSince(from, 'error');
   assert.ok(second.length === 1 && second[0].startsWith('OpenCode was not found.'), JSON.stringify(second));
+  assert.ok(second[0].includes('Install OpenCode 2 with `npm install -g @opencode/cli`, then try again.') && !/reload/i.test(second[0]),
+    'the second start says what to do once it is installed, and no reload');
   const tested = await testConnection();
   assert.ok(tested.length === 1 && tested[0].kind === 'error' && tested[0].message.startsWith('OpenCode was not found.'), JSON.stringify(tested));
+  assert.ok(tested[0].message.includes(', then try again.') && !/reload/i.test(tested[0].message), 'nor does Test OpenCode Connection');
   assert.deepStrictEqual((await source.listSessions({ folders: [HOME] })).sessions, []);
-  assert.match(source.sessionsNotice().text, /^OpenCode was not found\./);
+  assert.match(source.sessionsNotice().text, /^OpenCode was not found\. Install OpenCode 2 with npm install -g @opencode\/cli, or /);
+  assert.doesNotMatch(source.sessionsNotice().text, /reload/i, 'nor does the list');
   const provider = control.state.editors['agentTower.chat.chat'].provider;
   const tab = control.chatTab(RESTORED);
   control.setTabs([tab]);
   restored = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(tab.input.uri), restored);
   assert.match(restored.webview.html, /could not be opened: OpenCode was not found/);
+  assert.ok(restored.webview.html.includes(', then try again.') && !/reload/i.test(restored.webview.html), 'nor does the tab');
 });
 
 test('one too old installed meanwhile is the one found at once: the list and a new conversation say it is too old', POSIX, async () => {
   const source = api.test.source;
   install('1.10.0', 120);
   assert.deepStrictEqual((await source.listSessions({ folders: [HOME] })).sessions, []);
-  assert.match(source.sessionsNotice().text, /^OpenCode 1\.10\.0 is too old: Agent Tower needs 1\.19\.6 or later\. Update it with npm install -g opencode-ai@latest/);
+  assert.match(source.sessionsNotice().text, /^OpenCode 1\.10\.0 is too old: Agent Tower needs 1\.19\.6 or later\. Update it with npm install -g opencode-ai@latest\.( |$)/);
+  assert.doesNotMatch(source.sessionsNotice().text, /reload/i);
   const from = control.state.said.length;
   assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), false);
   const said = saidSince(from, 'error');
-  assert.ok(said.length === 1 && said[0].includes('OpenCode 1.10.0 is too old'), JSON.stringify(said));
+  assert.ok(said.length === 1 && said[0].includes('OpenCode 1.10.0 is too old') && !/reload/i.test(said[0]), JSON.stringify(said));
 });
 
 test('updated in its place, the new one is used at once: the list, Test OpenCode Connection, a new conversation and the restored tab opened from the list', POSIX, async () => {
