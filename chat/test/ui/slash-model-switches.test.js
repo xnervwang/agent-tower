@@ -35,5 +35,5 @@ test('/help and /workflows show once words are typed; /help opens the Slash comm
   assert.deepEqual(names('help', [{ name: 'help', description: 'the program\'s' }]).filter((n) => /help/.test(n)), ['help'], "the page's /help stands in for the program's");
   assert.deepEqual(names('workflows', [{ name: 'workflows', description: 'the program\'s' }]).filter((n) => /workflows/.test(n)), ['workflows'], "the page's /workflows stands in for the program's, as on Claude Code's panel");
   assert.match(PAGE, /run: \(\) => \{ if \(SD\) \{ SD\.open\(\); return; \} input\.value = '\/'; input\.setSelectionRange\(1, 1\); input\.focus\(\); updateMenu\(\); \} \}\);/);
-  assert.match(PAGE, /run: \(\) => \{ if \(bgEl\.hidden\) showNote\(NO_TASKS\); else bgEl\.open = true; \} \}\);/);
+  assert.match(PAGE, /run: \(\) => openAfterPick\(\(\) => \{ if \(bgEl\.hidden\) showNote\(NO_TASKS\); else bgEl\.open = true; \}\) \}\);/);
 });

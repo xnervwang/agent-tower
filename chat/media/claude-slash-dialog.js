@@ -32,6 +32,8 @@
   const NO_MATCH = 'No matching commands';
   const NONE = 'No slash commands available';
   const LOADING = 'Loading skills…';
+  /* The grid of a row's words: the name's column, then the description's and the source's. */
+  const NAME_COLUMN = 'minmax(0, 11em) minmax(0, 1fr)';
   /* This dialog's seqs start far above those of the Skills dialog's part, so that neither takes the other's answers. */
   const SEQ_FROM = 1000000000;
 
@@ -215,6 +217,8 @@
       const v = s ? skillView(s) : null;
       const name = r.kind === 'command' ? `/${r.command.name}` : r.name;
       const words = r.kind === 'command' ? button('cl-skill-words cl-option', null, () => { const c = r.command; close(); pick(c); }) : el('div', 'cl-skill-words');
+      /* The names in a column of one width, so that the descriptions line up whether or not a row has a state. */
+      words.style.gridTemplateColumns = NAME_COLUMN;
       words.append(el('span', 'cl-skill-name', name), el('span', 'cl-skill-desc', text(r.kind === 'command' ? r.command.description : s.description)));
       if (v) words.append(el('span', 'cl-skill-source', v.source));
       if (r.kind === 'command' && r.command.description) words.title = r.command.description;

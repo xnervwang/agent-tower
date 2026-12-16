@@ -141,6 +141,7 @@
     attach: { id: 'attach-file', label: 'Attach file', description: 'Upload a file to include in your message', section: 'Context', place: 0 },
     mention: { id: 'mention-file', label: 'Mention file from this project', description: 'Add a file from this project to your message', section: 'Context', place: 1 },
     rewind: { id: 'rewind', label: 'Rewind', description: 'Restore code and conversation to an earlier point', note: 'Code and conversation', section: 'Session', place: 0 },
+    bookmarks: { id: 'bookmarks', label: 'Bookmarks', description: 'Show your bookmarked responses beside the session', note: 'Saved responses', section: 'Session', place: 1 },
     export: { id: 'export-conversation', label: 'Export session', description: 'Copy the session as plain text or save it to a file', note: 'Copy or save as text', section: 'Session', place: 2 },
     new: { id: 'new-conversation', label: 'New session', description: 'Open a new session in a new tab or the sidebar', section: 'Session', place: 4, filterOnly: true },
     history: { id: 'resume-conversation', label: 'Resume session', description: 'Continue a previous session', section: 'Session', place: 5, filterOnly: true },
@@ -148,6 +149,7 @@
     ultracode: { id: 'ultracode', label: 'Ultracode', description: 'Run dynamic workflows on every task (this session only)', note: 'Run workflows', section: 'Model', place: 3 },
     thinking: { id: 'toggle-thinking', label: 'Thinking', description: 'Toggle extended thinking mode', section: 'Model', place: 4 },
     'switch-models': { id: 'switch-models-on-flag', label: 'Switch models when a message is flagged', description: '', section: 'Model', place: 6 },
+    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0 },
     plugin: { id: 'plugins', label: 'Plugins', aliases: ['Manage plugins'], description: 'Install, enable, or disable plugins', section: 'Customize', place: 1 },
     'browse-slash-commands': { id: 'browse-slash-commands', label: 'Slash commands', description: 'Browse slash commands', section: 'Customize', place: 2 },
     hooks: { id: 'hooks-config', label: 'Hooks', description: 'View and edit hooks', section: 'Customize', place: 3 },
@@ -158,6 +160,7 @@
     sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8 },
     'extension-settings': { id: 'general-config', label: 'Extension settings', aliases: ['General config'], description: 'Open extension settings', section: 'Settings', place: 0 },
     focus: { id: 'toggle-focus-view', label: 'Focus view', description: "Show only your prompts and Claude's responses", note: 'Hide tool calls', section: 'Settings', place: 1 },
+    usage: { id: 'account-usage', label: 'Account and usage', description: 'View account info and usage', section: 'Account', place: 0 },
     status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
     docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },
   });

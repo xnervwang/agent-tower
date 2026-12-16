@@ -10069,9 +10069,21 @@
   /* Claude Code's Slash commands dialog (claude-slash-dialog.js), which /help and the command menu's Customize > Slash
      commands open: the commands of the menu's Slash Commands section (slashSection), one picked taken as the menu takes
      it (pickSlash). */
+  /* A command is picked from the dialog on a click, which the boxes a command opens (the agent map, the list of your
+     messages) would take as a click elsewhere: it runs once the click is over. */
   const SD = AGENT === 'Claude Code' && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({ el, icon, post: (m) => api.postMessage(m),
-    commands: (typed) => slashSection(typed), pick: (it) => pickSlash(it), after: () => input.focus(),
+    commands: (typed) => slashSection(typed), pick: (it) => setTimeout(() => pickSlash(it), 0), after: () => input.focus(),
     before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); } }) : null;
+  /* Whether the menu's row was picked with the mouse, which picks it on mousedown: the click that follows lands beside
+     the menu, so a box that closes on a click elsewhere opens after it (openAfterPick), and at once for the keyboard. */
+  let pickByMouse = false;
+  function openAfterPick(open) {
+    if (!pickByMouse) { open(); return; }
+    let done = false;
+    const go = () => { if (!done) { done = true; open(); } };
+    document.addEventListener('click', () => setTimeout(go, 0), { capture: true, once: true });
+    setTimeout(go, 1000);
+  }
   function pageCommands() {
     const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon,
       ...(c.over === true ? { over: true } : {}), ...(c.args === true ? { args: true } : {}),
@@ -10105,8 +10117,15 @@
       list.push({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true, over: true,
         run: () => { if (SD) { SD.open(); return; } input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
       list.push({ name: 'workflows', description: 'View running workflows', icon: 'run-all', filterOnly: true, over: true,
-        run: () => { if (bgEl.hidden) showNote(NO_TASKS); else bgEl.open = true; } });
+        run: () => openAfterPick(() => { if (bgEl.hidden) showNote(NO_TASKS); else bgEl.open = true; }) });
       if (SD) list.push({ name: 'browse-slash-commands', description: 'Browse slash commands', icon: 'list-flat', run: () => SD.open() });
+      /* Its Bookmarks, the list of your messages and bookmarks the header's Bookmarks opens; its MCP servers, the
+         Status dialog, which lists the MCP servers with their switches, while the host offers it. */
+      list.push({ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark', over: true,
+        run: () => openAfterPick(() => { if (!outlineOpen) toggleOutline(); }) });
+      if (hostCommands.some((c) => c.name === 'status')) {
+        list.push({ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: () => api.postMessage({ type: 'pageCommand', name: 'status' }) });
+      }
     }
     button('attach', 'Attach files or images', 'attach', attachBtn);
     /* Claude Code's Mention file from this project: an @ at the start of the box, which opens the project's files. */
@@ -10471,7 +10490,8 @@
     const row = e.target.closest('.menu-item');
     if (!row) return;
     e.preventDefault();
-    accept(Number(row.dataset.index));
+    pickByMouse = true;
+    try { accept(Number(row.dataset.index)); } finally { pickByMouse = false; }
   });
   slashBtn.addEventListener('mousedown', (e) => e.preventDefault());
   slashBtn.addEventListener('click', () => {
