@@ -106,6 +106,34 @@ let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const r2 = (v) => Math.round(v * 100) / 100;
 
+/* The part of decoded picture `img` from (x0, y0), w by h of its pixels, as a picture of its own. */
+function cut(img, x0, y0, w, h) {
+  const data = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const from = ((y0 + y) * img.width + x0) * 4;
+    img.data.copy(data, y * w * 4, from, from + w * 4);
+  }
+  return { width: w, height: h, data };
+}
+
+/* A picture of answer `n` of page `f`'s open card, and its pixels to a page pixel. In a zoomed-out window a picture of
+   the answer alone is taken from the answer's place in page pixels read as screen pixels, which is somewhere else;
+   there the answer is cut out of the picture of the whole window, which has the window's screen pixels from its top
+   left, once the answer is scrolled into view as the picture of the answer alone would scroll it. */
+async function pictureOf(page, f, n, width) {
+  const one = f.locator(ANSWER).nth(n);
+  if (PX <= 1) {
+    const img = pixels.decode(await one.screenshot());
+    return { img, scale: img.width / width };
+  }
+  await one.scrollIntoViewIfNeeded();
+  const bb = await one.boundingBox();
+  const all = pixels.decode(await page.screenshot());
+  const x0 = Math.max(0, Math.round(bb.x / PX)), y0 = Math.max(0, Math.round(bb.y / PX));
+  const w = Math.min(all.width - x0, Math.round(bb.width / PX)), h = Math.min(all.height - y0, Math.round(bb.height / PX));
+  return { img: cut(all, x0, y0, w, h), scale: 1 / PX };
+}
+
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   PX = await SP.screenPx(t.page);
@@ -122,7 +150,9 @@ async function run(t) {
   };
   const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
   /* The chat's group as wide as makes the card of page `f` `w` wide, an empty group beside it taking the rest of the
-     editor area; once the page is that wide, the group is put right by what the card still misses. */
+     editor area; once the page is that wide, the group is put right by what the card still misses. In a zoomed-out
+     window the room beside the card can change by a few pixels between the two widths, so the card can still miss;
+     there the group is tried a screen pixel or a few wider and narrower until the card is that wide. */
   const widen = async (f, w, margin) => {
     const put = async (left) => {
       await layout([left, Math.max(1, area - left)]);
@@ -130,7 +160,14 @@ async function run(t) {
     };
     const got = await put(w + margin);
     if (!got || near(got.card, w, 1)) return got;
-    return put(w + margin + (w - got.card));
+    const left = w + margin + (w - got.card);
+    const again = await put(left);
+    if (PX <= 1 || (again && near(again.card, w, 1))) return again;
+    for (const d of [1, -1, 2, -2, 3, -3]) {
+      const x = await put(left + d * PX);
+      if (x && near(x.card, w, 1)) return x;
+    }
+    return again;
   };
   const seen = { 'Claude Code': new Set(), OpenCode: new Set() };
 
@@ -141,9 +178,7 @@ async function run(t) {
     if (!check(!!x && x.answers.length >= 3, `${at}: the card shows its three answers`, x)) return null;
     const out = [];
     for (const a of x.answers) {
-      const png = await f.locator(ANSWER).nth(a.index).screenshot();
-      const img = pixels.decode(png);
-      const scale = img.width / a.width;
+      const { img, scale } = await pictureOf(page, f, a.index, a.width);
       const lineTop = a.borderTop + a.padTop;
       /* The number's column, inside the 1px ring a lit answer has round it and clear of its rounded corners. */
       const number = inkRows(img, scale, a.padLeft, a.padLeft + a.number.width, 2, a.height - 2);
@@ -157,7 +192,9 @@ async function run(t) {
       check(near(lineTop, 5) && near(a.number.lineHeight, a.lineHeight) && !!a.first && near((a.first.top + a.first.bottom) / 2, lineTop + a.lineHeight / 2),
         `${what}: the number is one line of ${a.lineHeight}px high and the words' first line starts 5px under the answer's top, where the panel puts its number`,
         { lineTop: r2(lineTop), lineHeight: a.lineHeight, numberLine: a.number.lineHeight, first: a.first && [a.first.ch, r2(a.first.top), r2(a.first.bottom)] });
-      check(!!number && !!letter && number.top >= lineTop - 0.5 && number.bottom <= lineTop + a.lineHeight + 0.5
+      /* A row of the picture is one screen pixel, more than a page pixel where the window is zoomed out. */
+      const slack = PX > 1 ? PX : 0.5;
+      check(!!number && !!letter && number.top >= lineTop - slack && number.bottom <= lineTop + a.lineHeight + slack
         && near(number.top, letter.top, 1) && near(number.bottom, letter.bottom, 1),
       `${what}: the number is drawn inside the first line, in the rows of its first letter "${a.first && a.first.ch}"`,
       { number: number && [r2(number.top), r2(number.bottom)], letter: letter && [r2(letter.top), r2(letter.bottom)], line: [r2(lineTop), r2(lineTop + a.lineHeight)], height: r2(a.height) });
