@@ -458,20 +458,94 @@ user can tick or untick conversations in the Supervisor panel.
 
 ## Moving conversations to another supervisor
 
-When the user asks you to move conversations you lead to another supervisor, first find the rows in your work plan
-whose titles name those conversations. Keep each row's title, state and note.
+When the user asks you here to move conversations, handle the move yourself, whether they ask you to create a
+supervisor or name an existing Claude Code conversation as the target. Run `steward-relay.py --transfer` yourself.
+Only a Claude Code supervisor can run it, and Agent Tower refuses the command if a subagent ran it. For a Claude Code
+target, the user does not need to type in the target conversation or tick anything in the Supervisor panel.
 
-Do not run `steward-relay.py --transfer`. The script refuses the request and prints:
-"Not done: Agent Tower does not move conversations from one supervisor to another; the user unticks them in this supervisor's Supervisor panel and ticks them in the other's".
+Agent Tower refuses a move to a Codex or OpenCode conversation. If the target is a Codex or OpenCode supervisor, ask
+the user to untick the conversations in your Supervisor panel and tick them in the target's Supervisor panel.
 
-If the user wants a new supervisor, you may open a conversation with `--open`; see
-"Renaming, closing and opening conversations". The conversation becomes a supervisor when the user ticks
-conversations for it in the Supervisor panel. Tell the user in one line: "Untick those conversations in my
-Supervisor panel and tick them in the other supervisor's Supervisor panel."
+1. Find any rows in your work plan whose titles name a conversation being moved. Collect each row's title, state and
+   note.
 
-Once the conversations are on the receiving supervisor's list, send it the rows with `SendMessage`. A supervisor
-is never on another supervisor's list, so `steward-relay.py` cannot reach it. Then close your rows for the moved
-conversations as dropped. Name the receiving supervisor in each note.
+2. If the user wants a new supervisor, open a conversation in the project folder they named. Give it the conversation
+   titles and session IDs, the work plan rows and the user's instructions in its first message:
+
+   ```bash
+   python3 <this plugin>/hooks/steward-relay.py --open <folder> <<'EOF'
+   The user asked me to make you the supervisor of these conversations:
+   <conversation titles and session ids>
+   Agent Tower will tick them for you and send you a notice. Load the supervisor skill and add these rows to your work plan:
+   <title, state and note of each row>
+   The user wants you to watch for: <what to watch for>
+   EOF
+   ```
+
+   `--open <folder>` starts the conversation only in a VS Code window whose first folder is `<folder>`. Otherwise,
+   the script prints that no such window took the request. Use `steward-relay.py --windows` to see each open VS Code
+   window's name and folders. It prints no session IDs. On success, use the ID printed as `Session id: <session id>`.
+   Agent Tower ticks the new conversation for you in the Supervisor panel. You lead it until the move.
+
+3. Rename the new conversation. Use the name the user gave, or a short name for the work.
+
+   ```bash
+   python3 <this plugin>/hooks/steward-relay.py --rename <session id> <<'EOF'
+   <name>
+   EOF
+   ```
+
+4. Move up to 100 conversations per command, the most a supervisor's list holds. Give the target's session ID first,
+   followed by the IDs or keys of the conversations to move. At the start of each turn, you get a list of the
+   conversations you manage: `- "<title>" (<session id>): lead; ...`. Hover over any conversation's row in Agent
+   Tower's session list to see `Session ID: <session id>`.
+
+   ```bash
+   python3 <this plugin>/hooks/steward-relay.py --transfer <session id> <session id or key> [<session id or key> ...]
+   ```
+
+   You can also give one ID or key per line in a here-document. Add `--said-at` only if the user typed something else
+   in this conversation after asking for the move. Use the time printed for the request by
+   `steward-peek.py --said <your own session id>`, such as `2026-01-15 09:30:00 UTC`.
+
+   ```bash
+   python3 <this plugin>/hooks/steward-relay.py --transfer <session id> --said-at "<time>" <<'EOF'
+   <session id or key>
+   <session id or key>
+   EOF
+   ```
+
+   Agent Tower carries out the request only if the user typed it here no more than 30 minutes before the command.
+   Without `--said-at`, it uses the latest message the user typed in this conversation. Notices, handoffs, messages
+   from other sessions and messages Agent Tower typed in from other conversations do not count as messages the user
+   typed. If Agent Tower typed the latest user message here from its Answer view, it refuses the move.
+
+   Agent Tower moves conversations on your list that you lead or that have no lead. It skips the target itself, any
+   supervisor, any conversation off your list and any conversation being handed over to another supervisor. If another
+   supervisor leads a conversation, the script names that supervisor and skips the conversation. When the target's list
+   is full, Agent Tower unticks the conversations idle longest on that list to make room and says which it unticked.
+   It skips a conversation if none on the target's list can make room for it.
+
+   Check the output: the script prints `The user's message that asked for it: <time> UTC, "<text>"`, then `Moved: ...`
+   or `Not moved: ...: <reason>` for each conversation. The final line says the target leads the moved conversations
+   and Agent Tower sent it one notice listing them. The script exits 0 only if all were moved.
+
+   Moved conversations leave your list. Agent Tower ticks them for the target in the Supervisor panel and makes the
+   target their lead. Only the lead acts on a conversation; its other supervisors observe it. If the target was not a
+   supervisor, it becomes one and leaves every list it was on. With "All, including new ones" on, the moved
+   conversations stay off your list until the user turns the switch off and on again or you take one back with
+   `--take`. "New conversations" does not add them back either.
+
+   The target's first message to each moved conversation starts with a line saying you handed it over at the user's
+   request.
+
+5. For an existing target, skip steps 2 and 3. After the move, use `SendMessage` to send it the work plan rows for the
+   conversations that moved. A supervisor is never on another supervisor's list, and `steward-relay.py` sends messages
+   only to conversations you manage. For either target, close your rows for the moved conversations as dropped and
+   name the receiving supervisor in each note.
+
+6. In one or two lines, tell the user who took over and list the conversations that moved. Name any that did not move
+   and give the reason for each.
 
 ## Conversations added by the New conversations switch
 
@@ -499,20 +573,43 @@ If the user ticked a conversation in the Supervisor panel, asked you to take it,
    The command prints the user's last five messages, oldest first. Compare the title, the messages, and the
    folder with each other supervisor's work plan summary and folder.
 
-2. If the title, messages or folder name another supervisor's project, feature or folder, recommend that
-   supervisor. If two supervisors could fit, name both. If you cannot recommend another supervisor, leave the
-   conversation on your list and say nothing to the user.
+2. If the conversation's title, messages, or folder names another supervisor's project, feature, or folder,
+   and no second supervisor's summary fits (step 3 covers partial matches), check the target in the
+   "New conversations" note. If the target is a Codex or OpenCode supervisor, ask the user about the move as in
+   step 3. If the target is an existing Claude Code supervisor, move the conversation yourself with `--auto` without
+   asking the user. Give the reason in the here-document:
 
-3. Agent Tower does not move conversations on its own, and you cannot move one yourself. Ask the user in one
-   sentence, such as: "Move '<title>' to '<supervisor title>', since it looks like work for that supervisor?"
-   Add the question to your work plan as a row waiting on the user.
+   ```bash
+   python3 <this plugin>/hooks/steward-relay.py --transfer <target session id> --auto <session id or key> <<'EOF'
+   <why it belongs to that supervisor, in a sentence or two>
+   EOF
+   ```
 
-4. If the user says yes, tell them to untick the conversation in your Supervisor panel and tick it in the
-   receiving supervisor's Supervisor panel; see "Moving conversations to another supervisor". Once it has moved,
-   send that supervisor your work plan rows about the conversation with `SendMessage`. Then close your rows
-   about it as dropped and name the receiving supervisor in each note.
+   `--auto` takes exactly one conversation and no `--said-at`. The script refuses before writing a request if the
+   switch did not add the conversation, the target is not a supervisor, you gave no reason, you gave more than one
+   conversation or you used `--said-at`. Agent Tower accepts the move only if the target is already a Claude Code
+   supervisor, you lead the conversation, the switch added it to your list, and the user has not ticked, unticked,
+   or moved it since.
 
-Raise each conversation only once. After you ask the user about a move, do not suggest it again.
+   Check for `Moved: ...` or `Not moved: ...: <reason>`. On `Moved:`, tell the user in one sentence which conversation
+   you moved, to which supervisor, and why. The target's first message to the conversation starts with a line saying
+   you moved it without the user's request and giving your reason. After the move, neither supervisor can use `--auto`
+   on that conversation again. On `Not moved:`, do not retry the command.
+
+3. If you recommend a supervisor but the match is partial or two supervisors could fit, ask the user in one
+   sentence: "'<title>' looks like work for '<supervisor title>'. Move it there?" Use the same question if Agent
+   Tower refused the move and you still recommend it. Put the question in your work plan as a row waiting on
+   the user. If the user says yes, follow "Moving conversations to another supervisor". For a Claude Code target,
+   use `--transfer` without `--auto`. For a Codex or OpenCode target, ask the user to make the move in the
+   Supervisor panels.
+
+4. After a move, use SendMessage to send the target your work plan rows about the conversation, as "Moving
+   conversations to another supervisor" says for an existing target. Close your own rows about it as dropped
+   and name the target.
+
+If you cannot recommend any other supervisor, leave the conversation on your list and say nothing to the user.
+Raise each conversation only once: after you have moved it or asked the user about it, do not raise the move
+again.
 
 ## Leading and observing
 
