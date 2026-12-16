@@ -961,21 +961,25 @@ function takeLoose(s, loose) {
 const QUIET = /^\s*(?:[-\u2013\u2014\u00b7\u2022]|\[\[quiet\]\])?\s*$/;
 
 /* Text and reasoning deltas extend the last item when it is the same kind in the same turn, and for text the same
-   `phase`. A text item that holds a quiet reply carries `quiet: true`, and the page hides it. */
+   `phase`, unless the two name different replies of the model (replyId). A text item that holds a quiet reply carries
+   `quiet: true`, and the page hides it. */
 /* A thinking block without words shows as a row from this long on, as the Claude Code panel's new look draws one. */
 const THOUGHT_SHOWN_MS = 10000;
 
-function addDelta(s, kind, delta, at, phase = '') {
+function addDelta(s, kind, delta, at, phase = '', replyId = '') {
   if (!delta) return s;
   s = ensureTurn(s, at);
   const last = s.items[s.items.length - 1];
   const quiet = (text, was) => (kind !== 'text' ? {} : QUIET.test(text) ? { quiet: true } : was && was.quiet ? { quiet: false } : {});
-  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase && !last.closed) return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last) });
+  const sameReply = !replyId || !last || !last.replyId || last.replyId === replyId;
+  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase && !last.closed && sameReply) return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last) });
   /* A reply after one a hook closed (wentOn) starts without the blank line the agent put between its two messages. */
   const text = last && last.closed && last.turn === s.turn.id ? delta.replace(/^\n+/, '') : delta;
   if (!text) return s;
-  return append(s, { kind, turn: s.turn.id, at, text, ...quiet(text, null), ...(phase ? { phase } : {}) }).s;
+  return append(s, { kind, turn: s.turn.id, at, text, ...quiet(text, null), ...(phase ? { phase } : {}), ...(replyId ? { replyId } : {}) }).s;
 }
+/* The model's reply an event names (src/engines/contract.js replyId), '' for none. */
+const replyIdOf = (ev) => (typeof ev.replyId === 'string' && ev.replyId ? ev.replyId.slice(0, 200) : '');
 /* A Stop hook sent the agent on after its reply (a synthetic userMessage with `hook: true` and origin 'stop-hook'):
    what it says next is another reply, as Claude Code Plus draws it, and the hook's words are not drawn. */
 function hookWentOn(s, at) {
@@ -2066,14 +2070,12 @@ function reduce(s, ev, now) {
     }
 
     case 'text': {
-      s = { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev)), retry: null };
-      /* The model that wrote it, which the page writes after the row's time as Claude Code Plus writes it after each
-         answer's first row: none when it follows the turn's thinking row, the first row of the same answer. */
+      s = { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev), replyIdOf(ev)), retry: null };
+      /* The model that wrote it, which the page writes after the row's time as Claude Code Plus writes it after the
+         delay of each row of the Claude Code panel, a row of words right after the thinking row of the same answer
+         included. */
       const last = s.items[s.items.length - 1];
-      if (last && last.kind === 'text' && last.rowModel == null) {
-        const prev = s.items[s.items.length - 2];
-        s = replace(s, last.id, { rowModel: prev && prev.kind === 'reasoning' && prev.turn === last.turn ? '' : rowModel(s) });
-      }
+      if (last && last.kind === 'text' && last.rowModel == null) s = replace(s, last.id, { rowModel: rowModel(s) });
       return s;
     }
 
@@ -2092,9 +2094,10 @@ function reduce(s, ev, now) {
         if (s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.durationMs == null) return replace(s, lastRow.id, { durationMs: ev.durationMs });
         if (ev.durationMs < THOUGHT_SHOWN_MS) return s;
         s = ensureTurn(s, at);
-        return append({ ...s, retry: null }, { kind: 'reasoning', turn: s.turn.id, at, text: '', durationMs: ev.durationMs, rowModel: rowModel(s) }).s;
+        const reply = replyIdOf(ev);
+        return append({ ...s, retry: null }, { kind: 'reasoning', turn: s.turn.id, at, text: '', durationMs: ev.durationMs, rowModel: rowModel(s), ...(reply ? { replyId: reply } : {}) }).s;
       }
-      s = { ...addDelta(s, 'reasoning', ev.delta, at), retry: null };
+      s = { ...addDelta(s, 'reasoning', ev.delta, at, '', replyIdOf(ev)), retry: null };
       /* How long the model thought, where the engine says (Claude Code's thinking_duration_ms): the page writes
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
@@ -2130,6 +2133,7 @@ function reduce(s, ev, now) {
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
+        ...(replyIdOf(ev) ? { replyId: replyIdOf(ev) } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id],
         ...(figures.callFacts ? { unwindowed: true } : {}) } };
@@ -2245,7 +2249,7 @@ function reduce(s, ev, now) {
       const r = append(s, {
         kind: 'question', turn: s.turn.id, at, requestId: String(ev.requestId || ''), message: String(ev.message || ''),
         fields: formFields(ev.schema), decision: settled, ...(settled ? { action: ev.settled } : {}), ...answer, ...questionWait(ev),
-        ...(call ? { toolId: call.toolId, summary: call.summary || '' } : {}),
+        ...(call ? { toolId: call.toolId, summary: call.summary || '', ...(call.replyId ? { replyId: call.replyId } : {}) } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
         ...(suggestionOf(ev.suggestion) ? { suggestion: suggestionOf(ev.suggestion) } : {}),
       });

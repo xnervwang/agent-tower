@@ -424,10 +424,11 @@ function createTracker() {
         return [other(method, `Your request was routed to ${modelLabel(p.toModel)}.`, at,
           { id: `rerouted:${turnId}`, status: 'done', ...(p.reason === 'highRiskCyberActivity' ? { text: REROUTED_WARNING } : {}),
             detail: { fromModel: String(p.fromModel || ''), toModel: String(p.toModel || ''), reason: String(p.reason || '') } })];
-      case 'model/verification': {
-        const v = (Array.isArray(p.verifications) ? p.verifications : []).map((x) => words(x).toLowerCase());
-        return v.length ? [other(method, `Model verification: ${v.join(', ')}`, at, { id: `verification:${turnId}`, status: 'done' })] : [];
-      }
+      /* Codex's report that the account's conversations were flagged for cybersecurity risk again and again is told in
+         the banner over the message box that Codex's panel draws for it (src/engines/codex/approvals.js), with no row
+         of its own. */
+      case 'model/verification':
+        return [];
       case 'modelProvider/authRecoveryStarted':
       case 'modelProvider/authRecoveryCompleted':
         return [other(method, p.message || `Signing in to ${p.provider} again`, at,

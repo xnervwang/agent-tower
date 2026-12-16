@@ -390,6 +390,15 @@ function createConversation(opts) {
   const listeners = new Set();
   const pending = new Map();
   const items = new Map();
+  /* The last call of a server's tool that is still running, or null (an MCP tool's call is kept in `items` from its
+     item/started to its item/completed). */
+  const runningMcpCallOf = (server, tool) => {
+    let found = null;
+    for (const it of items.values()) {
+      if (it && it.type === 'mcpToolCall' && String(it.server || '') === String(server || '') && String(it.tool || '') === String(tool || '')) found = it;
+    }
+    return found;
+  };
   /* Approvals given by hand, for the suggestion of Approve for me, which Codex's panel words without "This may use
      more credits." for a ChatGPT sign-in on the openai provider (opts.signInKind() names the sign-in of the
      conversation's channel). */
@@ -940,12 +949,12 @@ function createConversation(opts) {
     let home = '';
     try { home = typeof opts.codexHome === 'function' ? String(opts.codexHome() || '') : ''; } catch (_) { home = ''; }
     const written = await documents.write(list, documents.folderOf(home, thread.cwd, id));
-    return written.map((d) => ({ path: d.path, name: d.name }));
+    return written.map((d) => ({ path: d.path, name: d.shown }));
   }
 
   /* The attachments of a message as a replay gives them (mapper.js userInputOf), with the names the page gave its
      images, which Codex does not keep: inputOf sends the images of `extra`, in their order. A document comes as a
-     replay gives it too, by the name of its file (documents.js). */
+     replay gives it too, by the name the message gives its file (documents.js). */
   function attachmentsOf(input, extra) {
     const images = (Array.isArray(extra) ? extra : (extra && extra.images) || []).filter((img) => img && img.data && img.mediaType);
     let k = 0;
@@ -1783,14 +1792,18 @@ function createConversation(opts) {
            answers Codex keeps for the tool (once, this conversation, always), named as its hooks name the tool. */
         /* A server asking the user to open a page, as the Claude Code panel asks it: Open in browser, I'm done, continue
            or Decline. */
-        const approval = mcpApprovalOf(p) || urlRequestOf(p);
+        const toolApproval = mcpApprovalOf(p);
+        const approval = toolApproval || urlRequestOf(p);
         if (approval) {
           /* One with a countdown in its _meta is declined when the time is up, as Codex's panel declines any
              elicitation that has one, and does not make the conversation wait. */
           const countdown = questionWaitOf(method, p);
           const timed = countdown.timeout ? { blocking: false, timeout: countdown.timeout } : {};
+          /* The call an approval is about, for the page to mark it as waiting: Codex's elicitation names its server and
+             tool but not the call, so it is the last of that tool's calls still running. A link to open has none. */
+          const call = toolApproval ? runningMcpCallOf(p.serverName, p._meta.tool_name) : null;
           add({ kind: 'permission', tool: approval.tool, choices: approval.choices, mcp: true, ...(approval.waitKind ? { waitKind: approval.waitKind } : {}), answerFor: approval.answerFor, ...timed },
-            { type: 'permission', requestId: key, request: approval.request, ...(countdown.timeout ? { blocking: false, autoResolveMs: countdown.autoResolveMs } : {}) });
+            { type: 'permission', requestId: key, request: approval.request, ...(call ? { toolId: String(call.id) } : {}), ...(countdown.timeout ? { blocking: false, autoResolveMs: countdown.autoResolveMs } : {}) });
           return;
         }
         const form = p.mode !== 'url';
@@ -1894,6 +1907,11 @@ function createConversation(opts) {
       if (p.item.type === 'commandExecution' && key) noteCommand(method, p);
     }
     if ((method === 'item/started' || method === 'item/completed') && p.item && p.item.type === 'fileChange') items.set(String(p.item.id), p.item);
+    /* An MCP tool's call while it runs, which an approval Codex asks of it is about (runningMcpCallOf). */
+    if ((method === 'item/started' || method === 'item/completed') && p.item && p.item.type === 'mcpToolCall' && p.item.id) {
+      if (method === 'item/started') items.set(String(p.item.id), p.item);
+      else items.delete(String(p.item.id));
+    }
     if (method === 'serverRequest/resolved') {
       const key = String(p.requestId);
       const entry = pending.get(key);

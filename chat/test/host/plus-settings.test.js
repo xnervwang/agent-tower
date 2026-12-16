@@ -7,14 +7,15 @@
  * Claude Code Plus's settings carried over to the chat pages' own (src/host/plus-settings.js): which, from which of its
  * three prefixes, only into settings the user has not set, and each once. Then the same for the Codex extension it
  * replaces, and the skills budget and the skills turned off that extension wrote into config.toml, which the Codex
- * engine's skill settings (src/engines/codex/skill-settings.js) take as their own once carried over.
+ * engine's skill settings (src/engines/codex/skill-settings.js) take as their own once carried over. Then OpenCode Agent
+ * Plus's, in a local window and in a remote one, where its machine settings are the remote machine's.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { takePlusSettings, fits, TAKEN, OLD_ONLY, CODEX_TAKEN, KEPT } = require('../../src/host/plus-settings');
+const { takePlusSettings, fits, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, OPENCODE_ID, KEPT } = require('../../src/host/plus-settings');
 const { codexSettings } = require('../../src/host/codex-settings');
 const skillSettings = require('../../../src/engines/codex/skill-settings');
 
@@ -226,4 +227,205 @@ test('a skills budget and a skill turned off carried over from the Codex extensi
     part.dispose();
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+/* ── OpenCode Agent Plus ── */
+
+/* OpenCode Agent Plus's settings, opencodeAgentPlus.*, with the scope its package.json declares (none: window). */
+const OPENCODE_DECLARED = Object.freeze({
+  model: '', openCodeModels: '', autosave: '', attachOpenFile: '', attachSelection: '', useCtrlEnterToSend: '', showFixActions: '',
+  'opencode.path': 'machine', 'opencode.askPermissions': 'machine', 'opencode.environment': 'machine', todoList: '',
+  'bedrock.profile': 'machine', 'bedrock.region': 'machine', workPlan: 'application', planBar: '', conversationLinks: '',
+  supervisorBadgeLanguage: '', foldedMessageLines: '', focusView: 'application', loadRestoredTabs: '', pinPrompt: 'application',
+  conversationBrief: 'application', tellOpenCodeYourTimeZone: 'application',
+});
+const OPENCODE_PKG = { contributes: { configuration: { properties: Object.fromEntries(Object.entries(OPENCODE_DECLARED)
+  .map(([name, scope]) => [`opencodeAgentPlus.${name}`, scope ? { scope } : {}])) } } };
+
+/*
+ * A window over Remote - SSH as VS Code 1.147 has it: the local user settings and the remote machine's settings. A
+ * setting registered as machine (or machine-overridable) is read only from the remote one and an application one only
+ * from the local one; one no extension here registers is read from both, the remote one winning. inspect() gives the
+ * two apart as globalLocalValue and globalRemoteValue unless `noSplit`. A Global write of a machine setting, or of one the
+ * remote settings already hold, goes to the remote settings, any other to the local ones.
+ */
+function remoteFake({ local = {}, remote = {}, opencodeHere = false, noSplit = false, remoteName = 'ssh-remote' }) {
+  const scopes = Object.fromEntries(Object.entries(PROPS).map(([k, s]) => [k, s.scope || 'window']));
+  if (opencodeHere) for (const [name, scope] of Object.entries(OPENCODE_DECLARED)) scopes[`opencodeAgentPlus.${name}`] = scope || 'window';
+  const machine = (k) => ['machine', 'machine-overridable'].includes(scopes[k]);
+  const writes = [];
+  const memo = new Map();
+  const vscode = {
+    ConfigurationTarget: { Global: 1 },
+    env: { remoteName },
+    extensions: { getExtension: (id) => (opencodeHere && id === OPENCODE_ID ? { id, packageJSON: OPENCODE_PKG } : undefined) },
+    workspace: { getConfiguration: (section) => {
+      const full = (k) => (section ? `${section}.${k}` : k);
+      const localOf = (k) => (machine(k) ? undefined : local[k]);
+      const remoteOf = (k) => (scopes[k] === 'application' ? undefined : remote[k]);
+      return {
+        get: (k, d) => { const v = remoteOf(full(k)) !== undefined ? remoteOf(full(k)) : localOf(full(k)); return v !== undefined ? v : d; },
+        inspect: (k) => {
+          const key = full(k);
+          const both = remoteOf(key) !== undefined ? remoteOf(key) : localOf(key);
+          return noSplit ? { key, globalValue: both } : { key, globalLocalValue: localOf(key), globalRemoteValue: remoteOf(key), globalValue: both };
+        },
+        update: async (k, v, target) => {
+          const key = full(k);
+          const where = machine(key) || remoteOf(key) !== undefined ? 'remote' : 'local';
+          writes.push([key, v, target, where]);
+          (where === 'remote' ? remote : local)[key] = v;
+        },
+      };
+    } },
+  };
+  const state = { get: (k) => memo.get(k), update: async (k, v) => { memo.set(k, v); } };
+  return { vscode, state, writes, memo, local, remote, props: PROPS, host: 'devbox' };
+}
+
+const triples = (done) => done.map(([from, to, v]) => [from, to, v]);
+
+test('OpenCode Agent Plus\'s settings each go to Agent Tower\'s of the same name, but the one Agent Tower has no setting for', () => {
+  const names = Object.keys(OPENCODE_DECLARED);
+  assert.equal(names.length, 23);
+  assert.deepEqual(names.filter((n) => !(n in OPENCODE_TAKEN)), ['loadRestoredTabs'], 'Agent Tower has no setting that loads restored tabs');
+  assert.deepEqual(Object.keys(OPENCODE_TAKEN).filter((n) => !names.includes(n)), []);
+  for (const [name, to] of Object.entries(OPENCODE_TAKEN)) {
+    assert.equal(to, `agentTower.chat.${name}`);
+    assert.ok(PROPS[to], `${to} is one of Agent Tower's`);
+    assert.equal(OPENCODE_DECLARED[name] === 'machine', PROPS[to].scope === 'machine', `${name}: a machine setting goes to a machine setting`);
+  }
+  assert.equal(PROPS['agentTower.chat.loadRestoredTabs'], undefined);
+  assert.deepEqual(['workPlan', 'planBar', 'conversationLinks', 'supervisorBadgeLanguage', 'foldedMessageLines', 'conversationBrief'].map((n) => OPENCODE_TAKEN[n]),
+    [CODEX_TAKEN.workPlan, CODEX_TAKEN.planBar, CODEX_TAKEN.conversationLinks, CODEX_TAKEN.supervisorBadgeLanguage, CODEX_TAKEN.foldedMessageLines, CODEX_TAKEN.conversationBrief],
+    'a page setting goes to the one the chat pages share, as the Claude and Codex ones do');
+});
+
+test('in a local window OpenCode Agent Plus\'s settings are carried over from the user settings unless the user set Agent Tower\'s, and that extension keeps its values', async () => {
+  const f = fake({ 'opencodeAgentPlus.model': 'amazon-bedrock/us.xai.grok-4.7', 'opencodeAgentPlus.openCodeModels': 'hide', 'opencodeAgentPlus.autosave': true,
+    'agentTower.chat.autosave': false, 'opencodeAgentPlus.useCtrlEnterToSend': true, 'opencodeAgentPlus.showFixActions': false,
+    'opencodeAgentPlus.opencode.path': '/opt/opencode/bin/opencode', 'opencodeAgentPlus.opencode.askPermissions': false,
+    'opencodeAgentPlus.opencode.environment': { OPENAI_BASE_URL: 'https://llm.example.test' }, 'opencodeAgentPlus.todoList': false,
+    'opencodeAgentPlus.bedrock.profile': 'work', 'opencodeAgentPlus.bedrock.region': 'us-west-2', 'opencodeAgentPlus.focusView': true,
+    'opencodeAgentPlus.pinPrompt': false, 'opencodeAgentPlus.tellOpenCodeYourTimeZone': false, 'opencodeAgentPlus.loadRestoredTabs': true });
+  const done = await takePlusSettings(f);
+  assert.deepEqual(triples(done), [
+    ['opencodeAgentPlus.model', 'agentTower.chat.model', 'amazon-bedrock/us.xai.grok-4.7'],
+    ['opencodeAgentPlus.openCodeModels', 'agentTower.chat.openCodeModels', 'hide'],
+    ['opencodeAgentPlus.useCtrlEnterToSend', 'agentTower.chat.useCtrlEnterToSend', true],
+    ['opencodeAgentPlus.showFixActions', 'agentTower.chat.showFixActions', false],
+    ['opencodeAgentPlus.opencode.path', 'agentTower.chat.opencode.path', '/opt/opencode/bin/opencode'],
+    ['opencodeAgentPlus.opencode.askPermissions', 'agentTower.chat.opencode.askPermissions', false],
+    ['opencodeAgentPlus.opencode.environment', 'agentTower.chat.opencode.environment', { OPENAI_BASE_URL: 'https://llm.example.test' }],
+    ['opencodeAgentPlus.todoList', 'agentTower.chat.todoList', false],
+    ['opencodeAgentPlus.bedrock.profile', 'agentTower.chat.bedrock.profile', 'work'],
+    ['opencodeAgentPlus.bedrock.region', 'agentTower.chat.bedrock.region', 'us-west-2'],
+    ['opencodeAgentPlus.focusView', 'agentTower.chat.focusView', true],
+    ['opencodeAgentPlus.pinPrompt', 'agentTower.chat.pinPrompt', false],
+    ['opencodeAgentPlus.tellOpenCodeYourTimeZone', 'agentTower.chat.tellOpenCodeYourTimeZone', false],
+  ], 'one the user set here is left, and loadRestoredTabs is not carried');
+  assert.equal(f.user['agentTower.chat.autosave'], false);
+  assert.equal(f.user['opencodeAgentPlus.bedrock.profile'], 'work', 'OpenCode Agent Plus\'s own value stays');
+  assert.ok(f.writes.every(([, , t]) => t === 1), 'written to the user\'s settings');
+  assert.ok(f.memo.get(KEPT).includes('agentTower.chat.autosave'), 'one the user had set counts as taken');
+  assert.ok(f.memo.get(KEPT).includes('agentTower.chat.opencode.path'), 'a machine setting of a local window is kept as the others are');
+  delete f.user['agentTower.chat.bedrock.profile'];
+  assert.deepEqual(await takePlusSettings(f), [], 'each is carried over once');
+  assert.equal('agentTower.chat.bedrock.profile' in f.user, false);
+});
+
+test('OpenCode Agent Plus\'s model is carried over only as an OpenCode model: a Claude Code or Codex one would start that agent', async () => {
+  for (const model of ['claude/sonnet', 'codex/gpt-6.1-sol']) {
+    const f = fake({ 'opencodeAgentPlus.model': model });
+    const lines = [];
+    assert.deepEqual(await takePlusSettings({ ...f, log: (l) => lines.push(l) }), []);
+    assert.equal('agentTower.chat.model' in f.user, false);
+    assert.ok(lines.some((l) => l.startsWith(`not carried over: opencodeAgentPlus.model is ${JSON.stringify(model)}`)), model);
+  }
+});
+
+test('a page setting several replaced extensions had comes from Claude Code Plus, then Codex Plus, then OpenCode Agent Plus, the same whichever of them was carried first', async () => {
+  const f = fake({ 'claudeCodePlus.show.planBar': true, 'codexPlus.planBar': false, 'opencodeAgentPlus.planBar': false,
+    'codexPlus.foldedMessageLines': 4, 'opencodeAgentPlus.foldedMessageLines': 6, 'opencodeAgentPlus.supervisorBadgeLanguage': 'english',
+    'opencodeAgentPlus.workPlan': false, 'claudeCodePlus.conversationBrief': true, 'opencodeAgentPlus.conversationBrief': false });
+  const done = await takePlusSettings(f);
+  assert.deepEqual(triples(done), [
+    ['claudeCodePlus.show.planBar', 'agentTower.chat.planBar', true],
+    ['claudeCodePlus.conversationBrief', 'agentTower.chat.conversationBrief', true],
+    ['codexPlus.foldedMessageLines', 'agentTower.chat.foldedMessageLines', 4],
+    ['opencodeAgentPlus.workPlan', 'agentTower.chat.workPlan', false],
+    ['opencodeAgentPlus.supervisorBadgeLanguage', 'agentTower.chat.supervisorBadgeLanguage', 'english'],
+  ], 'OpenCode Agent Plus\'s value is taken only where neither of the others set one');
+  /* A user whose Codex Plus settings were carried before OpenCode Agent Plus's were looked for at all. */
+  const before = fake({ 'codexPlus.planBar': false, 'opencodeAgentPlus.planBar': true });
+  before.memo.set(KEPT, ['agentTower.chat.planBar']);
+  before.user['agentTower.chat.planBar'] = false;
+  const fresh = fake({ 'codexPlus.planBar': false, 'opencodeAgentPlus.planBar': true });
+  await takePlusSettings(before);
+  await takePlusSettings(fresh);
+  assert.deepEqual([before.user['agentTower.chat.planBar'], fresh.user['agentTower.chat.planBar']], [false, false]);
+});
+
+test('in a remote window the machine settings are read from the remote machine\'s settings and written there, each machine once', async () => {
+  const f = remoteFake({
+    local: { 'opencodeAgentPlus.opencode.path': '/Users/me/bin/opencode', 'opencodeAgentPlus.bedrock.profile': 'laptop', 'opencodeAgentPlus.focusView': true },
+    remote: { 'opencodeAgentPlus.opencode.path': '/home/me/.opencode/bin/opencode', 'opencodeAgentPlus.bedrock.region': 'eu-west-1',
+      'opencodeAgentPlus.opencode.environment': { HTTPS_PROXY: 'http://proxy.example.test:3128' } },
+  });
+  const done = await takePlusSettings(f);
+  assert.deepEqual(triples(done), [
+    ['opencodeAgentPlus.opencode.path', 'agentTower.chat.opencode.path', '/home/me/.opencode/bin/opencode'],
+    ['opencodeAgentPlus.opencode.environment', 'agentTower.chat.opencode.environment', { HTTPS_PROXY: 'http://proxy.example.test:3128' }],
+    ['opencodeAgentPlus.bedrock.region', 'agentTower.chat.bedrock.region', 'eu-west-1'],
+    ['opencodeAgentPlus.focusView', 'agentTower.chat.focusView', true],
+  ], 'the profile set only in the local user settings is the local machine\'s, which does not hold here');
+  assert.deepEqual(f.writes.map(([k, , t, where]) => [k, t, where]), [
+    ['agentTower.chat.opencode.path', 1, 'remote'], ['agentTower.chat.opencode.environment', 1, 'remote'],
+    ['agentTower.chat.bedrock.region', 1, 'remote'], ['agentTower.chat.focusView', 1, 'local'],
+  ], 'a machine setting goes to the remote machine\'s settings, where Agent Tower reads it, and an application one to the local ones');
+  assert.equal('agentTower.chat.opencode.path' in f.local, false);
+  const kept = f.memo.get(KEPT);
+  assert.ok(kept.includes('agentTower.chat.opencode.path@ssh-remote:devbox') && kept.includes('agentTower.chat.focusView'));
+  assert.equal(kept.some((k) => k.startsWith('agentTower.chat.bedrock.profile')), false, 'what this machine does not hold is not counted');
+  delete f.remote['agentTower.chat.bedrock.region'];
+  assert.deepEqual(await takePlusSettings(f), [], 'and each is carried over once on this machine');
+
+  /* The same VS Code, so the same global state, then in a local window and on another remote machine. */
+  const here = fake(f.local);
+  here.memo.set(KEPT, kept);
+  assert.deepEqual(triples(await takePlusSettings(here)), [
+    ['opencodeAgentPlus.opencode.path', 'agentTower.chat.opencode.path', '/Users/me/bin/opencode'],
+    ['opencodeAgentPlus.bedrock.profile', 'agentTower.chat.bedrock.profile', 'laptop'],
+  ], 'the local machine\'s own are carried over in a local window, as the remote machine\'s were not counted for it');
+  const other = remoteFake({ remote: { 'opencodeAgentPlus.opencode.path': '/srv/opencode' } });
+  other.host = 'buildbox';
+  other.memo.set(KEPT, here.memo.get(KEPT));
+  assert.deepEqual(triples(await takePlusSettings(other)), [['opencodeAgentPlus.opencode.path', 'agentTower.chat.opencode.path', '/srv/opencode']]);
+  assert.deepEqual(other.writes.map(([k, , , where]) => [k, where]), [['agentTower.chat.opencode.path', 'remote']]);
+});
+
+test('in a remote window a machine setting the user set in Agent Tower there stays, and one OpenCode Agent Plus has there is not taken from the local settings', async () => {
+  const f = remoteFake({ local: { 'opencodeAgentPlus.bedrock.profile': 'laptop' },
+    remote: { 'opencodeAgentPlus.bedrock.region': 'eu-west-1', 'agentTower.chat.bedrock.region': 'ap-south-1' } });
+  assert.deepEqual(await takePlusSettings(f), []);
+  assert.deepEqual([f.remote['agentTower.chat.bedrock.region'], 'agentTower.chat.bedrock.profile' in f.remote], ['ap-south-1', false]);
+  assert.ok(f.memo.get(KEPT).includes('agentTower.chat.bedrock.region@ssh-remote:devbox'));
+});
+
+test('where VS Code does not tell the local and the remote value apart, a machine setting is carried in a remote window only while OpenCode Agent Plus runs there', async () => {
+  const setup = () => ({ local: { 'opencodeAgentPlus.opencode.path': '/Users/me/bin/opencode', 'opencodeAgentPlus.pinPrompt': false },
+    remote: { 'opencodeAgentPlus.bedrock.profile': 'remote-profile' }, noSplit: true });
+  const running = remoteFake({ ...setup(), opencodeHere: true });
+  assert.deepEqual(triples(await takePlusSettings(running)), [
+    ['opencodeAgentPlus.bedrock.profile', 'agentTower.chat.bedrock.profile', 'remote-profile'],
+    ['opencodeAgentPlus.pinPrompt', 'agentTower.chat.pinPrompt', false],
+  ], 'VS Code reads the settings it declares for the machine from the remote settings alone');
+  const gone = remoteFake(setup());
+  const lines = [];
+  assert.deepEqual(triples(await takePlusSettings({ ...gone, log: (l) => lines.push(l) })), [
+    ['opencodeAgentPlus.pinPrompt', 'agentTower.chat.pinPrompt', false],
+  ], 'undeclared, the value may be the local machine\'s');
+  assert.ok(lines.some((l) => l.startsWith('not carried over: opencodeAgentPlus.opencode.path')));
+  assert.equal(gone.memo.get(KEPT).some((k) => k.startsWith('agentTower.chat.opencode.path') || k.startsWith('agentTower.chat.bedrock.profile')), false,
+    'and it is looked at again next time');
 });

@@ -11,7 +11,15 @@
  * first asking the other windows. Then a window of its own, on a home of its own, is quit with VS Code's Quit command
  * and opened again: the row of the tab behind brings it to the front there too, whether VS Code kept the tab or the
  * chat opened it again from its record (chat/src/host/tab-record.js).
+ *
+ * Before that tab is shown, it is named by its conversation's title (chat/src/host/restored-names.js), though it was
+ * opened when its conversation was new and its resource said "New conversation", and has its agent's mark as its icon
+ * (package.json's chat tab languages); and the window's entry, which the other windows read to see what it shows
+ * (chat/src/host/window-sessions.js), lists its conversation, so that another window brings this one forward for it
+ * rather than open the conversation a second time.
  */
+const fs = require('fs');
+const path = require('path');
 const sessionList = require('./session-list');
 
 /* The fake backend answers "Reply with only the word <word>." with the word alone. */
@@ -21,9 +29,25 @@ const ASK = (word) => `Reply with only the word ${word}.`;
 const chatTabs = (call) => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat")
   .map((t) => ({ id: t.input.uri.path.split("/")[1], active: t.isActive, group: g.isActive, column: g.viewColumn })));`);
 
-/* t: { page, call, ext, check, shot, until, sleep, reload, own() } where own() opens a window of its own on a home of
-   its own, and resolves { page, call, ext, quit(), open() }: quit() quits it with VS Code's Quit command, open() opens
-   it again on the same folders. */
+/* A chat tab's name: its title shortened as the Claude Code panel shortens a tab's. */
+const tabName = (title) => (title.length > 25 ? `${title.slice(0, 24)}\u2026` : title);
+/* This window's chat tabs with their names and resources. */
+const namedTabs = (call) => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat")
+  .map((t) => ({ id: t.input.uri.path.split("/")[1], label: t.label, name: t.input.uri.path.split("/").slice(2).join("/"), active: t.isActive, column: g.viewColumn, at: g.tabs.indexOf(t) })));`);
+/* The conversations the window entry of extension host `pid` lists, in the plans folder `plans`, or null. */
+const entrySessions = (plans, pid) => {
+  const dir = path.join(plans, 'windows');
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.json')); } catch (_) { return null; }
+  for (const n of names) {
+    try { const d = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); if (d && d.pid === pid && Array.isArray(d.sessions)) return d.sessions; } catch (_) { /* another's, being written */ }
+  }
+  return null;
+};
+
+/* t: { page, call, ext, check, shot, until, sleep, reload, own(), plans } where own() opens a window of its own on a
+   home of its own, and resolves { page, call, ext, quit(), open() }: quit() quits it with VS Code's Quit command, open()
+   opens it again on the same folders; `plans` is the window's OpenCode plans folder. */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, reload } = t;
   const made = [];
@@ -64,12 +88,38 @@ async function run(t) {
   if (!behind || !ahead) return;
   made.push(behind, ahead);
   try {
+    const title = (await ext('const s = api.test.snapshot(arg); return s ? s.title : "";', behind)) || '';
+    const before = ((await namedTabs(call)) || []).find((y) => y.id === behind) || null;
     await reload();
     await until(() => ext('return !!(api && api.test);'), 60000);
     const back = await until(async () => { const all = (await chatTabs(call)) || []; return all.some((y) => y.id === behind) && all.some((y) => y.id === ahead && y.active) ? all : null; }, 30000);
     const pages = (await ext('return api.test.chatPages();')) || [];
     check(!!back && !back.find((y) => y.id === behind).active && !pages.includes(behind),
       'after a reload the first tab is back behind the second, with no page and its conversation not open', { back, pages });
+    /* Named by its conversation's title, in its place, still behind and with no page. */
+    const named = await until(async () => { const all = (await namedTabs(call)) || []; const y = all.find((z) => z.id === behind); return y && y.label === tabName(title) ? all : null; }, 15000, 300);
+    const namedTab = named ? named.find((z) => z.id === behind) : null;
+    const pagesNamed = (await ext('return api.test.chatPages();')) || [];
+    check(!!title && !!namedTab && !namedTab.active && !!before && namedTab.at === before.at && namedTab.column === before.column && !pagesNamed.includes(behind),
+      'before it is shown, the tab behind is named by its conversation\'s title, though it opened when the conversation was new, in the place it had, still behind the other and with no page',
+      { title, before, after: named || await namedTabs(call), pages: pagesNamed });
+    /* Drawn with its agent's mark, the icon package.json gives its resource's language, rather than VS Code's file icon:
+       VS Code saved no icon with it, as it opened again under its title without a page. */
+    const iconOf = await page.evaluate((name) => {
+      const tab = [...document.querySelectorAll('.tabs-container .tab')].find((x) => { const n = x.querySelector('.label-name'); return n && n.textContent === name; });
+      const label = tab && tab.querySelector('.monaco-icon-label');
+      return label ? { classes: [...label.classList], image: getComputedStyle(label, '::before').backgroundImage } : null;
+    }, tabName(title)).catch(() => null);
+    check(!!iconOf && iconOf.classes.includes('agentTower.chatTab.opencode-lang-file-icon') && /\/chat\/images\/tabs\/opencode-(dark|light)\.svg/.test(iconOf.image),
+      "and it has the OpenCode mark as its icon, as its conversation's agent, not VS Code's file icon", iconOf);
+    if (t.plans) {
+      const pid = await ext('return process.pid;');
+      const listed = await until(() => { const l = entrySessions(t.plans, pid); return l && l.includes(behind) ? l : null; }, 15000, 500);
+      check(!!listed && listed.includes(ahead), "and this window's entry, which the other windows read to see what it shows, lists the tab behind with the one in front",
+        { pid, listed: listed || entrySessions(t.plans, pid), behind, ahead });
+    }
+    await shot('restored-reveal-00-named', { features: ['restored tab names'], part: '#workbench\\.parts\\.editor',
+      expect: `After a reload, two chat tabs: the one in front shows "${ASK('bravo')}" and its reply "bravo"; the tab beside it, not clicked yet, is named "${tabName(title)}", not "New conversation", and has the OpenCode mark as its icon (an upright rectangular frame with the lower two thirds of its inside filled faintly), not a plain file icon. A tab an earlier step left may be there too.` });
     const row = await clickRow(call, ext, page, behind, 'alpha');
     check(row.listed && row.front && row.paged && row.drawn,
       "clicking the session list's row of the tab behind brings that tab to the front, and its page shows the conversation so far", row);

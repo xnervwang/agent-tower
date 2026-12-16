@@ -84,7 +84,7 @@ const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
 const historyList = require('./src/host/history-list');
 const { createInterrupted } = require('./src/host/interrupted');
-const { logoFiles, tabIcons } = require('./src/host/logo');
+const { logoFiles, tabIconSets, extensionFolder } = require('./src/host/logo');
 const marks = require('./src/shared/title-marks');
 const envelope = require('./src/shared/envelope');
 const ap = require('./src/host/agenttower-source');
@@ -154,10 +154,13 @@ const fs = require('fs');
 const childProcess = require('child_process');
 const { createSessionIndex } = require('./src/opencode/session-index');
 const { createElsewhere } = require('./src/opencode/elsewhere');
+const { createOutside } = require('./src/opencode/outside');
 const { createSessionSource } = require('./src/host/session-source');
 const { createGitInfo } = require('./src/host/git-info');
 const { createTabRecord } = require('./src/host/tab-record');
+const { createRestoredNames } = require('./src/host/restored-names');
 const windowEntries = require('./src/shared/window-entries');
+const windowSessions = require('./src/host/window-sessions');
 const { ownDomain } = require('./src/claude-workplan/pythons');
 const { writeAtomic } = require('./src/shared/files');
 const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host/kept-drafts');
@@ -1136,6 +1139,9 @@ function start(context, log, gate, channel, core) {
     });
     chats.add(chat);
     const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
+    /* While an OpenCode program outside Agent Tower writes the conversation, its page is held (followOutside). */
+    const offOutside = (conv.engine || 'opencode') === 'opencode' ? followOutside(entry.id, conv, chat) : null;
+    if (offOutside) panel.onDidDispose(() => offOutside());
     links.settingChanged();
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
@@ -2156,6 +2162,8 @@ function start(context, log, gate, channel, core) {
   /* Where another program has a Claude Code or Codex conversation open, as its list last said: for refusing its
      rename requests (src/host/retitle.js). */
   const openedElsewhere = new Map();
+  /* Set further down: names the chat tabs restored behind others by the titles just learned. */
+  let titlesLearned = () => {};
   /* Claude Code's and Codex's rows as their list read them (src/host/engine-source.js noted). */
   const noteRows = (rows) => {
     const list = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string' && r.id);
@@ -2166,6 +2174,7 @@ function start(context, log, gate, channel, core) {
     }
     manager.update(list.map((r) => ({ id: r.id, title: r.title, lastReplyAt: r.lastReplyAt, lastActiveAt: r.lastActiveAt })));
     editor.retitleFailed();
+    titlesLearned();
   };
   const chatTabs = (id) => vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .filter((t) => ap.isChatTab(t) && ap.sessionOfUri(t.input.uri) === id);
@@ -2224,17 +2233,17 @@ function start(context, log, gate, channel, core) {
 
   /* A dot on a chat tab's icon shows what its conversation is doing, red too for a question in its plan
      (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
-  /* Each agent's tab icons, made the first time a tab of that agent needs one. */
-  const iconSets = new Map();
+  /* Each agent's tab icons: Claude Code's and Codex's from their official extension's logo while it is installed, read
+     from the folder it is installed in now (src/host/logo.js). */
+  const iconSetOf = tabIconSets({ extensionPath: context.extensionPath, storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f),
+    official: (engine) => { const agent = engineAgents.AGENTS.find((a) => a.engine === engine); return agent ? extensionFolder(vscode, agent.logo.extension) : ''; } });
+  /* Conversations whose tab the window tests draw as another agent's (api.test.drawTabAs), as their fake backend's
+     conversations are all OpenCode's. */
+  const tabsDrawnAs = new Map();
   const iconFor = (activity, s) => {
-    const engine = (s && backend.engineOf(s.sessionId)) || 'opencode';
-    if (!iconSets.has(engine)) {
-      const files = tabIcons(context.extensionPath, context.globalStorageUri.fsPath, engine);
-      iconSets.set(engine, files ? Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { light: vscode.Uri.file(v.light), dark: vscode.Uri.file(v.dark) }])) : null);
-    }
-    const set = iconSets.get(engine);
-    if (!set) return undefined;
-    return set[dotOf(activity, planAsks.asks(s))];
+    const id = s && s.sessionId;
+    const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || 'opencode');
+    return set ? set[dotOf(activity, planAsks.asks(s))] : undefined;
   };
   let link = null;
   const interruptedNotice = 'Closing or reloading the window stopped a turn that was running in this conversation. Send your message again to continue.';
@@ -2290,12 +2299,13 @@ function start(context, log, gate, channel, core) {
     },
     iconFor,
     /* While no turn runs, a change to the conversation's plan brings no event of the conversation; the plan bar's
-       summary of it does, so the tab follows that too. */
+       summary of it does, so the tab follows that too. An official extension installed or removed changes the icon. */
     onDidChangeLook: (fn, id) => {
       const theme = envelope.onEnvelopeChange(vscode, fn), temp = temporaries.onDidChange(() => fn()), crown = crowns.onDidChange(() => fn());
       const plan = planBar.follow(id, () => fn());
       const unread = unreadMarks.onDidChange((e) => { if (!id || e.sessionId === id) fn(); });
-      return { dispose: () => { theme.dispose(); temp.dispose(); crown.dispose(); plan.dispose(); unread.dispose(); } };
+      const exts = vscode.extensions && typeof vscode.extensions.onDidChange === 'function' ? vscode.extensions.onDidChange(() => fn()) : { dispose() {} };
+      return { dispose: () => { theme.dispose(); temp.dispose(); crown.dispose(); plan.dispose(); unread.dispose(); exts.dispose(); } };
     },
     log,
   });
@@ -2500,16 +2510,33 @@ function start(context, log, gate, channel, core) {
     reopen: (uri, viewColumn, focus) => Promise.resolve(vscode.commands.executeCommand('vscode.openWith', uri, ap.VIEW_TYPE,
       { viewColumn: viewColumn || vscode.ViewColumn.Active, preview: false, preserveFocus: !focus })),
     log }));
-  /* Settles once the dropped tabs were opened again, or were not to be, for the window tests (startTabs below). */
+  /* The chat tabs VS Code restored behind others are named by their conversations' titles (src/host/restored-names.js):
+     once the dropped tabs were opened again, and after that when a list teaches a title one of them still waits for.
+     The title is the one this window knows, else the one the record of its chat tabs kept. */
+  const recordedTabTitle = (id) => { const t = (tabRecord.atStart.find((x) => x.sessionId === id) || {}).title || ''; return t === 'New conversation' ? '' : t; };
+  const restoredNames = createRestoredNames({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u), nameOf: (u) => ap.nameOfUri(u),
+    resolved: (u) => editor.resolved(u), titleOf: (id) => titleOf(id) || recordedTabTitle(id), tabName: (t) => ap.tabName(t),
+    uriOf: (id, t) => ap.uriOf(id, t), viewType: ap.VIEW_TYPE, log });
+  let namesStarted = false;
+  let namesSoon = null;
+  const nameRestoredSoon = () => {
+    if (!namesStarted || namesSoon || !restoredNames.pending()) return;
+    namesSoon = setTimeout(() => { namesSoon = null; restoredNames.run().catch(() => {}); }, 300);
+  };
+  subs.push({ dispose: () => clearTimeout(namesSoon) });
+  titlesLearned = nameRestoredSoon;
+  const nameRestored = () => { namesStarted = true; return restoredNames.run().catch((e) => log(`naming the restored chat tabs failed: ${(e && e.message) || e}`)); };
+  /* Settles once the dropped tabs were opened again, or were not to be, and the restored ones named, for the window
+     tests (startTabs below). */
   let droppedReopened = null;
   const reopenedAtStart = new Promise((r) => { droppedReopened = r; });
   const recordTimer = setTimeout(() => {
-    if (vscode.workspace.isTrusted === false) { droppedReopened(); return; }
+    if (vscode.workspace.isTrusted === false) { nameRestored().finally(droppedReopened); return; }
     tabRecord.restore({ reopen: vscode.workspace.getConfiguration(brand.prefix).get('reopenDroppedTabs') !== false }).then((opened) => {
       /* The words name the tabs by their agent, as the record has it for each (src/host/tab-record.js). */
       const engines = opened.map((id) => (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || engineKnown(id));
       if (opened.length && typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(droppedNote(opened.length, engines), 10000);
-    }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`)).finally(droppedReopened);
+    }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`)).then(nameRestored).finally(droppedReopened);
   }, 1000);
   subs.push({ dispose: () => clearTimeout(recordTimer) });
   /* The messages a window that closed kept for a conversation (src/host/unsent.js) go a moment after the start, once the
@@ -3193,6 +3220,37 @@ function start(context, log, gate, channel, core) {
   };
   const elsewhere = createElsewhere({ stateDir: async () => ((await backend.dataPaths()) || {}).state || '', active: () => sessionIndex.active(),
     execFile: childProcess.execFile, memory: runs, ours: (id) => manager.has(id) });
+  /* The OpenCode pages of this window whose conversation an `opencode run` outside Agent Tower writes, held until it
+     ends and then read again, and those that lack a turn OpenCode's records have (src/opencode/outside.js). */
+  const outside = createOutside({ writers: (ids) => elsewhere.writers(ids), stamp: () => sessionIndex.stamp(), records: () => sessionIndex.all(),
+    busy: (id) => { const s = manager.snapshot(id); return !!s && (s.activity === 'working' || s.activity === 'waiting'); }, log });
+  subs.push(outside);
+  /* Each page of the conversation is read again once, with the history read for all of them. */
+  const readingAgain = new Map();
+  function followOutside(id, conv, chat) {
+    const newest = (events) => (Array.isArray(events) ? events : []).reduce((m, e) => Math.max(m, Number(e && e.at) || 0), 0);
+    let upTo = newest(conv.saved && conv.saved.events);
+    const offEvents = conv.on((ev) => { const at = Number(ev && ev.at) || 0; if (at > upTo) upTo = at; });
+    const readAgain = () => {
+      if (chat.disposed) return;
+      if (!readingAgain.has(id)) {
+        readingAgain.set(id, Promise.resolve().then(() => conv.reload()).then((events) => { conv.saved = historyFor(events); return conv.saved.events; })
+          .finally(() => readingAgain.delete(id)));
+      }
+      readingAgain.get(id).then((events) => {
+        if (chat.disposed) return;
+        upTo = Math.max(upTo, newest(events));
+        chat.replaceHistory(events);
+      }, (e) => log(`reading ${id} again for what another program wrote: ${(e && e.message) || e}`));
+    };
+    const f = outside.follow(id, {
+      held: (place) => chat.hold({ text: require('./src/host/chat-editor').heldText(place.label, 'opencode'), retry: true }, () => f.check()),
+      released: () => { chat.release(); readAgain(); },
+      behind: () => readAgain(),
+      shownUpTo: () => upTo,
+    });
+    return () => { offEvents(); f.dispose(); };
+  }
   const sessionSource = createSessionSource({
     index: sessionIndex, elsewhere, manager, git: createGitInfo(),
     ours: (id) => manager.has(id),
@@ -3240,6 +3298,7 @@ function start(context, log, gate, channel, core) {
     /* What OpenCode's records say of each conversation: its folder, which opens it without asking OpenCode for it, its
        title, which names its tab after a reload, and for one open here a newer title or time. */
     noted: (records) => {
+      outside.noted(records);
       noteRename();
       titleRecords.noteListed(records);
       for (const r of records) {
@@ -3248,6 +3307,7 @@ function start(context, log, gate, channel, core) {
       }
       manager.update(records.map((r) => ({ id: r.id, title: r.title, lastReplyAt: r.lastReplyAt, lastActiveAt: r.lastActiveAt })));
       editor.retitleFailed();
+      titlesLearned();
     },
     log,
   });
@@ -3399,11 +3459,18 @@ function start(context, log, gate, channel, core) {
      changed, and otherwise once a minute. */
   /* This window's entry in each agent's plan folder, listing the conversations of that agent shown here: OpenCode's
      always; Claude Code's and Codex's while its home folder exists. A switch that moves an agent's plan folder moves
-     the entry with it. */
+     the entry with it. A chat tab VS Code restored and has not shown since counts as shown, as it does in this
+     window's own list (src/host/window-sessions.js), under the agent this window knows for it or its tab's record
+     kept. */
+  const recordedEngine = (id) => (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || '';
+  const pagelessTabs = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs)
+    .filter((t) => ap.isChatTab(t) && !editor.resolved(t.input.uri)).map((t) => ap.sessionOfUri(t.input.uri)).filter(Boolean);
   const entryOf = (engine) => () => ({ name: vscode.workspace.name || '',
     pageAt: pageHeardAt ? pageHeardAt - (pageHeardAt % PAGE_AT_STEP_MS) : undefined,
     folders: (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath),
-    sessions: manager.ids().filter((id) => manager.panelOf(id) && (backend.engineOf(id) || 'opencode') === engine) });
+    sessions: windowSessions.shownSessions(engine, {
+      open: manager.ids().filter((id) => manager.panelOf(id)).map((id) => ({ id, engine: backend.engineOf(id) || 'opencode' })),
+      tabs: pagelessTabs(), engineOf: (id) => engineKnown(id) || hostEngine(id) || recordedEngine(id) }) });
   const entryPlaces = [{ engine: 'opencode', dir: () => workplan.planDir() },
     ...engineAgents.AGENTS.map((a) => ({ engine: a.engine, dir: () => engineAgents.planDirFor(a),
       home: () => a.home(process.env, require('os').homedir()) }))];
@@ -3602,6 +3669,8 @@ function start(context, log, gate, channel, core) {
         },
       },
       chatPages: () => [...chats].map((c) => c.conversation && c.conversation.id).filter(Boolean),
+      /* Draws the tab of conversation `id` as `engine`'s ('claude' or 'codex'; '' for its own) from its next change of look. */
+      drawTabAs: (id, engine) => { if (engine === 'claude' || engine === 'codex') tabsDrawnAs.set(String(id), engine); else tabsDrawnAs.delete(String(id)); return true; },
       /* Gives the chat page of conversation `id` an event as its engine would send it, such as a plan request, which
          the fake backend does not make: whether a page took it. */
       dispatchTo: (id, ev) => {

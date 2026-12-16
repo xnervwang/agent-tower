@@ -17,10 +17,14 @@
  * An `opencode run` the conversation started is listed on its own with the session it runs, wherever it sits in the
  * process tree. Neither it nor the processes above or below it count as detached commands: a wrapper such as `nohup sh
  * -c 'opencode run …'` and the servers the run starts carry the same environment.
+ *
+ * Nor does a process with an OpenCode program above it: that program runs it, as the shell of an `opencode run
+ * --session <id>` started in a terminal runs its commands with that session's id while the run goes on. A detached
+ * command has left OpenCode's tree.
  */
 const fs = require('fs');
 const path = require('path');
-const { roleOf, RUN_CREATES_WITHIN_MS } = require('../opencode/elsewhere');
+const { roleOf, isOpenCode, RUN_CREATES_WITHIN_MS } = require('../opencode/elsewhere');
 
 const MAX_LISTED = 20;
 const CMDLINE_CHARS = 300;
@@ -94,6 +98,17 @@ function scanSessions({ rootPid = 0, proc = '/proc', ticks = 100, self = process
     for (let p = pid, i = 0; i < 64 && p > 1; i++) { chain.push(p); const s = ofPid(p); if (!s) break; p = s.ppid; }
     return chain;
   };
+  /* Whether an OpenCode program is above `pid`: its first command-line word, read once per process. */
+  const programs = new Map();
+  const openCodeAt = (pid) => {
+    if (!programs.has(pid)) {
+      let first = '';
+      try { first = fs.readFileSync(path.join(proc, String(pid), 'cmdline'), 'utf8').split('\0')[0]; } catch (_) { first = ''; }
+      programs.set(pid, isOpenCode(first));
+    }
+    return programs.get(pid);
+  };
+  const byOpenCode = (pid) => above(pid).slice(1).some(openCodeAt);
   const boot = bootTime(proc);
   const found = new Map();
   for (const name of names) {
@@ -120,6 +135,7 @@ function scanSessions({ rootPid = 0, proc = '/proc', ticks = 100, self = process
       continue;
     }
     if (rootPid && under(pid)) continue;
+    if (byOpenCode(pid)) continue;
     bucket.away.push(one);
   }
   const order = (a, b) => a.startedAt - b.startedAt || a.pid - b.pid;

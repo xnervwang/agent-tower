@@ -5,8 +5,8 @@
 'use strict';
 /*
  * src/host/late-events.js: the events a conversation gives between its history and its first page are kept for that
- * page, once, and the keeping ends when the page takes them, when the host gives the events anew (dropLate), and on
- * its own after a while or past a number of events.
+ * page, once, each with the time it came, and the keeping ends when the page takes them, when the host gives the events
+ * anew (dropLate), and on its own after a while or past a number of events.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -37,10 +37,11 @@ function timers() {
 test('the events after it starts are kept for the first page, once, and nothing is kept after it takes them', () => {
   const conv = conversation();
   const t = timers();
-  keepLate(conv, { setTimer: t.set, clearTimer: t.clear });
+  keepLate(conv, { setTimer: t.set, clearTimer: t.clear, now: () => 7 });
   conv.give({ type: 'text', delta: 'w5' });
-  conv.give({ type: 'text', delta: 'w6' });
-  assert.deepStrictEqual(conv.takeLate(), [{ type: 'text', delta: 'w5' }, { type: 'text', delta: 'w6' }]);
+  conv.give({ type: 'text', delta: 'w6', at: 5 });
+  assert.deepStrictEqual(conv.takeLate(), [{ type: 'text', delta: 'w5', at: 7 }, { type: 'text', delta: 'w6', at: 5 }],
+    'each with the time it came, or the one it had');
   conv.give({ type: 'text', delta: 'w7' });
   assert.deepStrictEqual(conv.takeLate(), [], 'a second page gets none');
   assert.strictEqual(conv.listeners(), 0, 'its listener is gone once they are taken');
@@ -50,11 +51,11 @@ test('the events after it starts are kept for the first page, once, and nothing 
 test('events given anew by the host drop those kept so far, and the keeping goes on', () => {
   const conv = conversation({ disposable: true });
   const t = timers();
-  keepLate(conv, { setTimer: t.set, clearTimer: t.clear });
+  keepLate(conv, { setTimer: t.set, clearTimer: t.clear, now: () => 7 });
   conv.give({ type: 'text', delta: 'old' });
   conv.dropLate();
   conv.give({ type: 'text', delta: 'new' });
-  assert.deepStrictEqual(conv.takeLate(), [{ type: 'text', delta: 'new' }]);
+  assert.deepStrictEqual(conv.takeLate(), [{ type: 'text', delta: 'new', at: 7 }]);
   assert.strictEqual(conv.listeners(), 0, 'a listener given as { dispose } is disposed too');
 });
 

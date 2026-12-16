@@ -105,7 +105,9 @@
  *   readOnly   { text, retry }: the page shows a history only, of a conversation another program has open. It draws
  *              `text` in a banner above the log, with a Retry button when `retry` is set ('readOnly' { text, retry,
  *              busy }), and its message box sends nothing. setReadOnly({ text, retry, busy }) changes the banner;
- *              `busy` says the conversation is being opened again, and Retry waits meanwhile
+ *              `busy` says the conversation is being opened again, and Retry waits meanwhile. A page of an open
+ *              conversation is held the same way while a program outside this window writes it (hold(info, retry),
+ *              src/opencode/outside.js), and release() takes the banner down ('readOnly' { clear: true })
  *   retry      called when the banner's Retry is pressed ('retry')
  *   ideContext { on(), set(on), onDidChange(fn), text(cwd) }: the IDE context toggle for a conversation whose agent takes
  *              it (attachments().ideContext, Codex's): on() and set() keep the one setting every page shares, text(cwd)
@@ -174,6 +176,9 @@ const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview'
 /* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
 const MAX_PLAN_NOTES = 50;
 const MAX_NOTE_WORDS = 2000;
+/* The plan Implement this plan? answers, kept to as much of it as a Codex page's plan tab shows (src/host/codex-timeline.js
+   PLAN_MAX), so that the tab showing it is found. */
+const MAX_IMPLEMENTED_PLAN = 200000;
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
@@ -545,7 +550,8 @@ const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\
    base64 of a file that is not empty, within the page's limits (media/composer.js documentFits), counted again here.
    A text an editor command attached (`context` 'editor': a notebook cell, the problems at a place, a failed test)
    keeps that mark and its whole name, as its card shows it: a slash there is part of a problem's message, not a
-   folder. */
+   folder.
+   A Pasted text the page made of a long paste keeps its `pasted: true`. */
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const base64Bytes = (b64) => Math.floor(b64.length * 3 / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
 const documentName = (name) => String(name || '').split(/[\\/]/).pop().slice(0, 200) || 'Document';
@@ -561,7 +567,7 @@ function documentsOf(list, takes) {
     sizes.push(size);
     const editor = d.kind === 'text' && d.context === 'editor';
     out.push({ kind: d.kind, name: editor ? editorTextName(d.name) : documentName(d.name), mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data,
-      ...(editor ? { context: 'editor' } : {}) });
+      ...(editor ? { context: 'editor' } : {}), ...(d.kind === 'text' && d.pasted === true ? { pasted: true } : {}) });
   }
   return out;
 }
@@ -2567,6 +2573,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       }
       case 'retry':
+        if (this.readOnly && this.readOnly.outside) {
+          if (this.outsideRetry) Promise.resolve().then(() => this.outsideRetry()).catch((err) => this.showError(err));
+          break;
+        }
         if (this.readOnly && this.retryOpen) Promise.resolve().then(() => this.retryOpen()).catch((err) => this.showError(err));
         break;
       case 'openRecent': {
@@ -2658,7 +2668,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (this.ideContext && typeof this.ideContext.set === 'function') Promise.resolve().then(() => this.ideContext.set(msg.on === true)).catch(() => {});
         break;
       case 'implementPlan':
-        this.implementPlan();
+        this.implementPlan(typeof msg.plan === 'string' ? msg.plan.slice(0, MAX_IMPLEMENTED_PLAN) : '');
         break;
       case 'savePlan':
         this.savePlan(typeof msg.text === 'string' ? msg.text.slice(0, PLAN_MAX) : '').catch((err) => this.showError(err));
@@ -2680,6 +2690,13 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'openAttachment':
         if (typeof msg.text === 'string' && msg.text) openContent(this.vscode, { title: 'Attachment', text: msg.text }).catch((err) => this.showError(err));
         break;
+      /* A Pasted text card in the message box, clicked: its words in an editor, named Attachment as Claude Code's panel
+         names them (src/host/open-content.js). */
+      case 'openPasted': {
+        const text = typeof msg.text === 'string' ? msg.text : '';
+        if (text.trim()) openContent(this.vscode, { title: 'Attachment', text }).catch((err) => this.showError(err));
+        break;
+      }
       /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, wrapped in a read-only
          editor of its own, as the Claude Code panel opens a fetch's output. */
       case 'openFetched': {
@@ -3047,10 +3064,12 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Implement this plan?: the conversation leaves plan mode and carries out the plan it proposed. The page is sent the
-     options again, as the mode changed. */
-  implementPlan() {
+     options again, as the mode changed. The plan's tab, when it shows `plan`, the plan the question asked about,
+     closes, as a Claude Code page's does once its plan is allowed (src/host/plan-preview.js implemented). */
+  implementPlan(plan = '') {
     if (typeof this.conversation.implementPlan !== 'function') return;
     if (this.state.status !== 'idle') { this.showError(new Error('Wait for the turn to end before implementing the plan.')); return; }
+    if (this.planPreview && plan) this.planPreview.implemented(plan);
     const again = () => { if (!this.disposed) { this.options = this.readOptions(); this.postOptions(); } };
     Promise.resolve().then(() => this.conversation.implementPlan()).then(again, (err) => { this.showError(err); again(); });
     setTimeout(again, 0);
@@ -3361,6 +3380,25 @@ ${hl}<script src="${media('kit.js')}"></script>
 
   postReadOnly() {
     if (this.ready && this.readOnly) this.post({ type: 'readOnly', ...this.readOnly });
+  }
+
+  /* While a program outside this window writes the open conversation: the page shows `info` ({ text, retry }) in the
+     banner of a read-only page and sends nothing; its Retry calls `retry`. A page that shows a history only for
+     another reason keeps its own banner. */
+  hold(info, retry) {
+    const next = readOnlyOf(info);
+    if (this.disposed || !next || (this.readOnly && !this.readOnly.outside)) return;
+    this.readOnly = { ...next, outside: true };
+    this.outsideRetry = typeof retry === 'function' ? retry : null;
+    this.postReadOnly();
+  }
+
+  /* That program is done: the banner goes and the message box is in use again. */
+  release() {
+    if (this.disposed || !this.readOnly || !this.readOnly.outside) return;
+    this.readOnly = null;
+    this.outsideRetry = null;
+    if (this.ready) this.post({ type: 'readOnly', text: '', retry: false, clear: true });
   }
 
   /* The conversation that started this one, { id, title, agentName?, nickname?, ownTitle? }, when it is a sub-agent's

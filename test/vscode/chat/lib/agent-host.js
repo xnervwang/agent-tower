@@ -7,7 +7,8 @@
  * Conversations in the conversation host (agentTower.chat.runInBackground, src/agent-host/), on the fake backend, which
  * then runs in the host. The rest of the run has the setting off, so this step turns it on and reloads. A conversation
  * stops at a permission request and the window reloads: the request is still open afterwards and answering it ends the
- * turn. A reply that streams for several seconds is under way when the window reloads again: afterwards the page has it
+ * turn. A question answered in the page still has its answer picked after the next reload, the page drawn again from
+ * the events the host kept. A reply that streams for several seconds is under way when the window reloads again: afterwards the page has it
  * whole, each word once. Through both reloads one host process runs, and it holds the conversation once; the session
  * list has one row of it and the host's state file one entry. Restart Background Host with nothing busy asks nothing;
  * another host process takes over and the open page goes on with it. With the conversation's tab closed, after a
@@ -25,6 +26,7 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FIRST = 'Hello there, please fix the failing test';
 const WORDS = Array.from({ length: 24 }, (_, i) => `w${i + 1}`);
 const SLOW = `Slowly: ${WORDS.join(' ')}`;
+const ASK = 'Use the question tool to ask me whether I prefer red or blue (two options).';
 const EDITOR = '#workbench\\.parts\\.editor';
 
 /* The processes that run src/agent-host/main.js for the folder `base`: [{ pid, args }]. */
@@ -116,6 +118,39 @@ async function run(t) {
   const answered = f ? await until(() => f.evaluate(() => document.body.dataset.status === 'idle' && !document.querySelector('#log .permission:not(.settled)') || null), 30000) : null;
   check(!!answered, 'answering it there ends the turn');
 
+  // H2b. A question answered in the page, and the window reloads: the page drawn again from the events the host kept
+  //      has the answer picked on the question's card.
+  if (f) {
+    await f.fill('#input', ASK);
+    await f.press('#input', 'Enter');
+  }
+  const form = f ? await until(() => f.$('#log .question:not(.settled) input[type="radio"]'), 30000) : null;
+  check(!!form, "the question tool's form shows in the page");
+  if (form) {
+    await f.evaluate(() => {
+      const card = [...document.querySelectorAll('#log .question:not(.settled)')].pop();
+      const blue = [...card.querySelectorAll('label.q-option')].find((l) => /blue/i.test(l.textContent));
+      if (blue) blue.querySelector('input').click();
+      card.querySelector('.q-submit').click();
+    });
+  }
+  /* The choices checked on each answered question's card, once the turn has ended. */
+  const pickedOf = (g) => until(() => g.evaluate(() => {
+    const cards = [...document.querySelectorAll('#log .question.settled.decision-answered')];
+    return document.body.dataset.status === 'idle' && cards.length ? cards.map((q) => [...q.querySelectorAll('input:checked')].map((i) => i.value)) : null;
+  }), 30000);
+  const pickedBefore = form ? await pickedOf(f) : null;
+  check(JSON.stringify(pickedBefore) === '[["Blue"]]', 'answered, its card has Blue picked', pickedBefore);
+  await reloaded();
+  f = await pageOf(id);
+  const pickedAfter = f ? await pickedOf(f) : null;
+  check(JSON.stringify(pickedAfter) === '[["Blue"]]', 'after a reload, with the host keeping the conversation, the answered question\'s card still has the answer picked',
+    { before: pickedBefore, after: pickedAfter });
+  if (f) await f.evaluate(() => { const q = [...document.querySelectorAll('#log .question.settled')].pop(); if (q) q.scrollIntoView({ block: 'center' }); });
+  await page.mouse.move(2, 450);
+  await shot('ah0-question-reload', { part: EDITOR, features: ['background conversations', 'reload', 'question answered'],
+    expect: 'The chat tab in front, after a reload. In its log, the question "Do you prefer red or blue?": its time line with a start and an end time, "Question" and, at the right, "Answered" with a chevron, then its box with "Blue" picked (a filled radio button). Below it the reply "Blue". No error notice.' });
+
   // H3. A reply under way when the window reloads comes back whole.
   await f.fill('#input', SLOW);
   await f.press('#input', 'Enter');
@@ -137,7 +172,7 @@ async function run(t) {
   check(again.rows === 1 && stated(id) === 1, 'and the session list still one row of it, the state file one entry', { again, stated: stated(id) });
   await page.mouse.move(2, 450);
   await shot('ah1-after-reload', { part: EDITOR, features: ['background conversations', 'reload'],
-    expect: `The chat tab in front (tabs of earlier steps may be beside it). Its page shows "${FIRST}" with the scripted reply and its tool rows, the permission request answered (no open request box above the message box), then "${SLOW}" and a reply of the words w1 to w24, each once, in order. No error notice.` });
+    expect: `The chat tab in front (tabs of earlier steps may be beside it). Its page shows "${FIRST}" with the scripted reply and its tool rows, the permission request answered (no open request box above the message box), the question "Do you prefer red or blue?" answered with Blue, then "${SLOW}" and a reply of the words w1 to w24, each once, in order. No error notice.` });
 
   // H3b. Restart Background Host with nothing busy: no question, a new host process, and the open page goes on. The
   //      window counts the host it starts (H4 counts on that).

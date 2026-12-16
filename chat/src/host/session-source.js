@@ -266,7 +266,8 @@ function createSessionSource(deps) {
 
   /* What the host says of its conversations, by id: { activity, waitingFor } for one that runs a turn, waits for an
      answer or runs background work, in the shape of a window's report, and lastReplyAt when its last reply landed,
-     which marks one that answered with no page of it unread before OpenCode's records are read again. Every one the
+     which marks one that answered with no page of it unread before OpenCode's records are read again, and quietAt when
+     its latest turn ended answering with quiet replies only, which lastReplyAt leaves out. Every one the
      host keeps open is there, with `kept`: OpenCode keeps its program running while a conversation is open in it, so
      the row is `live`. */
   async function hostRuns() {
@@ -284,6 +285,7 @@ function createSessionSource(deps) {
         }
       }
       if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
+      if (Number(c.quietAt) > 0) r.quietAt = Number(c.quietAt);
       out.set(c.id, r);
     }
     return out;
@@ -414,13 +416,18 @@ function createSessionSource(deps) {
     const away = far.get(r.id);
     const host = (hosted && hosted.get(r.id)) || null;
     const places = deps.elsewhere.placesOf(r, reading, known);
+    /* OpenCode records the reply of a turn that ended with quiet replies only, which leaves nothing to read: a record no
+       later than the end of that turn (`quietAt`) as this window or the conversation host saw it is not the last reply,
+       and the session list counts the conversation seen up to then (engine-source.js toSession does the same). */
+    const quietAt = here ? Number(here.quietAt) || 0 : (host && Number(host.quietAt)) || 0;
+    const listed = quietAt && r.lastReplyAt <= quietAt ? 0 : r.lastReplyAt;
     const row = {
       sessionId: r.id,
       title: String((here && here.title !== 'New conversation' && here.title) || r.title || 'New conversation').slice(0, 500),
       cwd: r.cwd,
       createdAt: r.createdAt,
       lastActiveAt: Math.max(r.lastActiveAt, here ? here.lastUserAt || 0 : 0, here ? here.lastReplyAt || 0 : 0, (host && host.lastReplyAt) || 0),
-      lastReplyAt: Math.max(r.lastReplyAt, here ? here.lastReplyAt || 0 : 0, (host && host.lastReplyAt) || 0),
+      lastReplyAt: Math.max(listed, here ? here.lastReplyAt || 0 : 0, (host && host.lastReplyAt) || 0),
       kind: deps.elsewhere.kindOf(r, known) === 'user' && !r.busy && !r.lastReplyAt && !r.lastTurnAt && !r.forkOf && !(here && here.lastUserAt) && !sentHere.has(r.id)
         && !(host && host.activity) ? 'empty' : deps.elsewhere.kindOf(r, known),
     };
@@ -428,6 +435,7 @@ function createSessionSource(deps) {
     if (sent || r.lastTurnAt) row.lastUserAt = sent || r.lastTurnAt;
     if (r.parentId) row.parentId = r.parentId;
     if (r.viewedAt) row.viewedAt = r.viewedAt;
+    if (quietAt) row.quietAt = quietAt;
     const branch = branches.get(r.cwd);
     if (branch) row.branch = branch.slice(0, 200);
     const tree = treeOf(r.cwd, trees);

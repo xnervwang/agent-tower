@@ -1631,3 +1631,49 @@ body.cx-tl #log .tool.other.cx-review > .tool-head > .chev {
   border-radius: 6px;
   background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
 }
+/* A command automatic review declined is one row, as Codex's page draws it (codex-timeline.js paintAutoDeclined): a
+   shield in the warning's colour where the row's dot stands (the row, not its head, places it), its words in the
+   text's colour, and, opened, under the
+   command, why it was denied: the heading in the text's colour, the reviewer's words in grey, both where the
+   command's "$" starts. */
+body.cx-tl #log .tool.tl.cx-autodeclined::before {
+  display: none;
+}
+.cx-declined-icon {
+  position: absolute;
+  z-index: 1;
+  left: -2px;
+  top: 6px;
+  color: var(--vscode-editorWarning-foreground, var(--vscode-notificationsWarningIcon-foreground));
+}
+.cx-declined-icon[hidden] {
+  display: none;
+}
+body.cx-tl #log .tool.tl.cx-autodeclined > .tool-head > .tool-name {
+  display: none;
+}
+body.cx-tl #log .tool.tl.cx-autodeclined > .tool-head > .tool-summary {
+  color: var(--vscode-foreground);
+}
+.cx-why {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 80ch;
+  padding: 6px 10px 8px;
+}
+.cx-why[hidden] {
+  display: none;
+}
+.cx-why > p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cx-why-head {
+  font-weight: 500;
+  color: var(--vscode-foreground);
+}
+.cx-why-text {
+  color: color-mix(in srgb, var(--vscode-foreground) 60%, transparent);
+}

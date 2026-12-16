@@ -184,7 +184,7 @@
       return !!(entry && entry.item && !entry.item.decision && entry.projectRead && projectAsk(entry.item.request));
     }
 
-    return { paint, readToEnd, look };
+    return { paint, readToEnd, look, ownRow };
   }
 
   return { TOOL, ROW_NAME, READ_NOTE, SEEN_RATIO, sendToProjectOf, projectAsk, seenToEnd, ownRow, create };
