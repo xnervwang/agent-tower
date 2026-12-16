@@ -4917,8 +4917,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         ticked: li.querySelector('input[data-key]').checked, role: (li.querySelector('.role') || { textContent: '' }).textContent })));
       const before = await until(async () => { const r = await rows(); return r.length === 2 && r; }, 15000, 300);
       check(!!before && before.every((r) => !r.ticked) && sameList(before.map((r) => r.title).sort(), ['Docs pass', 'Port the parser']),
-        'it lists the other two open conversations under the window that shows them, none ticked', before);
-      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its first line reads Managed by Release supervisor: 0, followed on the same line, or the next where it is narrow, by two switches, All, including new ones and New conversations, both off, and the buttons Select all and Clear. Under it a group headed by this VS Code window\'s name, with an unticked box before the name and 0/2 after it, holds two rows, Docs pass and Port the parser, each with an unticked checkbox, its title in the link colour and, at the right end of the row in grey, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
+        'it lists the other two open conversations in their agent\'s group, none ticked', before);
+      const heads = await f.evaluate(() => [...document.querySelectorAll('.ghead .gname')].map((g) => g.textContent));
+      check(sameList(heads, ['Codex']), 'a Codex conversation is grouped under its agent, whichever window shows it, as in Claude Code Plus\'s panel', heads);
+      const box = await f.evaluate(() => { const b = document.querySelector('select[data-subject]'); return b ? { title: b.title, chosen: b.options[b.selectedIndex].text, all: [...b.options].map((o) => o.text) } : null; });
+      check(!!box && box.title === 'The conversation whose list this is' && box.chosen === 'The conversation in front' && box.all[0] === 'The conversation in front'
+        && sameList(box.all.slice(1).sort(), ['Docs pass (Codex)', 'Port the parser (Codex)', 'Release supervisor (Codex)']),
+      'a Supervisor box at the top offers The conversation in front, chosen, and each conversation that can supervise as its title and agent', box);
+      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows The conversation in front. The next line reads Managed by Release supervisor: 0, where the line is narrow with the title cut short by an ellipsis and the count kept, followed on the same line, or the next where it is narrow, by two switches, All, including new ones and New conversations, both off, and the buttons Select all and Clear. Under it a group headed Codex, the agent of the stand-in conversations, with an unticked box before the name and 0/2 after it, holds two rows, Docs pass and Port the parser, each with an unticked checkbox, its title in the link colour and, at the right end of the row in grey, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
         page.locator('#workbench\\.parts\\.panel'));
       await f.click('input[data-key="codex:svp-a"]');
       const after = await until(async () => { const r = await rows(); const a = r.find((x) => x.title === 'Port the parser'); return a && a.ticked && a.role === 'Lead' && r; }, 15000, 300);
@@ -4927,10 +4933,29 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         'a tick in the panel makes the conversation in front its lead supervisor, which the core\'s stewardsOf() reports', { after, stewards });
       const count = await f.evaluate(() => document.querySelector('.who').textContent);
       check(/^Managed by Release supervisor 👑: 1/.test(count), 'and the heading counts it, the supervisor now with its crown', count);
-      await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the first line now reads Managed by Release supervisor 👑: 1, the crown after the title. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
+      await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor 👑: 1, the crown after the title; where the line is narrow the title is cut short by an ellipsis and the crown and the count stay. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
       await f.click('button[data-act="clear"]');
       await until(async () => (await rows()).every((r) => !r.ticked), 15000, 300);
+      /* Another supervisor chosen in the box: the panel is about it, and its ticks are its own. */
+      const heading = () => f.evaluate(() => (document.querySelector('#body .who .t') || { textContent: '' }).textContent);
+      await f.selectOption('select[data-subject]', 'codex:svp-b');
+      /* The heading first: the rows read after it are of the same list or a later one. */
+      const chosen = await until(async () => { if ((await heading()) !== 'Docs pass') return null; const r = await rows(); return r.length === 2 && r; }, 15000, 300);
+      check(!!chosen && sameList(chosen.map((r) => r.title).sort(), ['Port the parser', 'Release supervisor']),
+        'choosing Docs pass there shows its list, with the conversation in front one of the rows', chosen);
+      await f.click('input[data-key="codex:svp-a"]');
+      const theirs = await until(async () => { const s = await call(`${API} return api.stewardsOf('codex', 'svp-a');`); return s && s.length === 1 && s[0].sessionId === 'svp-b' && s; }, 15000, 300);
+      check(!!theirs, 'a tick there makes the chosen conversation its supervisor, not the one in front', theirs);
+      await until(async () => { const r = await rows(); const a = r.find((x) => x.title === 'Port the parser'); return a && a.ticked && a.role === 'Lead'; }, 15000, 300);
+      await look('supervisor-panel-chosen', { expect: 'The same Supervisor view: the box after Supervisor now shows Docs pass (Codex), and the line under it reads Managed by Docs pass 👑: 1. '
+        + 'Port the parser is ticked, with an orange bold Lead before its dot; Release supervisor is unticked and a little fainter; the group\'s count reads 1/2.' },
+        page.locator('#workbench\\.parts\\.panel'));
+      await f.click('button[data-act="clear"]');
+      await until(async () => (await rows()).every((r) => !r.ticked), 15000, 300);
+      await f.selectOption('select[data-subject]', '');
+      const back = await until(async () => (await heading()) === 'Release supervisor', 15000, 300);
+      check(!!back, 'choosing The conversation in front again shows the list of the conversation in front', await heading());
     } finally {
       if (!roomy) await exec('workbench.action.toggleMaximizedPanel');
       await src('return src.configure({ supervise: false });');
