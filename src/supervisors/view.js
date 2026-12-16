@@ -129,13 +129,16 @@ function subjectsOf(svc, list, t, isOpen) {
  * then the last active. For a conversation another supervisor manages (`why` 'managed') the list is drawn with every
  * control greyed out, and `ledBy` names its lead and observers.
  * A row: { key, title, dot, ticked, role, lead: { key, name } | null, pending: { to, name, mine } | null, supervisor,
- * unseen, state, doing, questions, at, ago, eyes: [{ key, name, lead }], processes, processesText }; `doing` and
- * `questions` are what a ticked one's plan has in progress and asks the user (opts.planOf), `at` when it was last active.
+ * unseen, state, doing, questions, at, ago, eyes: [{ key, name, lead }], processes, processesText, old, stoppable }; `doing`
+ * and `questions` are what a ticked one's plan has in progress and asks the user (opts.planOf), `at` when it was last
+ * active, `old` the process Stop the old process stops and `stoppable` whether this window can stop it now
+ * (opts.canStop(sourceId), or true for every row).
  */
 function model(svc, front, opts = {}) {
   const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, closed: 0, observed: 0, full: false, stale: false, groups: [],
-    envelope: opts.envelope || envelope.COLOUR, canStop: opts.canStop === true };
+    envelope: opts.envelope || envelope.COLOUR };
   if (!svc) return out;
+  const canStop = (sourceId) => { try { return typeof opts.canStop === 'function' ? opts.canStop(sourceId) === true : opts.canStop === true; } catch (_) { return false; } };
   const list = svc.sessions();
   const st = svc.state(), t = st.table;
   const isOpen = typeof opts.isOpen === 'function' ? opts.isOpen : (c) => c.open === true;
@@ -183,13 +186,14 @@ function model(svc, front, opts = {}) {
     const label = c.label || keys.labelOf(c.key) || c.sourceId;
     const procs = processLines.processLines(label, c.procs, stampOf);
     const plan = ticked ? planOf(c.plan) : null;
+    const old = procs.length ? processStop.oldOne(c.procs, opts.windows) : null;
     rows.push({ key: c.key, title: plain(c.title) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
       at: activeAt(c), ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
       doing: plan && Array.isArray(plan.doing) ? plan.doing.slice() : [], questions: plan && Array.isArray(plan.asks) ? plan.asks.length : 0,
       processes: procs.length ? procs.length - 1 : 0, processesText: procs.join('\n'),
-      old: procs.length ? processStop.oldOne(c.procs, opts.windows) : null });
+      old, stoppable: !!old && canStop(c.sourceId) });
   }
   /* The windows' entries, by the conversations they show; the one that shows the conversation in front first. A Claude
      Code conversation goes in the group of the window that shows it, another agent's in the group of its agent, as in
@@ -246,7 +250,7 @@ function body(m) {
     const box = `<input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${m.all || r.supervisor || locked ? ' disabled' : ''}${why ? ` aria-label="${esc(why)}"` : ' title="Managed by this conversation"'}>`;
     const env = r.unseen ? `<span class="env" title="${ENVELOPE_TEXT}" aria-label="${ENVELOPE_TEXT}">${esc(m.envelope)}</span>` : '';
     const twice = r.processes ? `<span class="twice" title="${esc(r.processesText)}">${r.processes} processes</span>` : '';
-    const stopOld = r.processes && r.old && m.canStop ? `<button class="stop-old" data-stop-old="${esc(r.key)}" title="${esc(`Stops pid ${r.old.pid}${r.old.startedAt ? `, started ${stampOf(r.old.startedAt)}` : ''}, in ${r.old.where || r.old.label || 'another program'}`)}">Stop the old process</button>` : '';
+    const stopOld = r.processes && r.old && r.stoppable ? `<button class="stop-old" data-stop-old="${esc(r.key)}" title="${esc(`Stops pid ${r.old.pid}${r.old.startedAt ? `, started ${stampOf(r.old.startedAt)}` : ''}, in ${r.old.where || r.old.label || 'another program'}`)}">Stop the old process</button>` : '';
     const when = `<span class="when">${esc(r.ago)}</span>`;
     const eyes = r.eyes.length ? `<span class="eyes" tabindex="0" aria-label="${esc(`${eyesText(r.eyes.length)}: ${r.eyes.map((e) => e.name + (e.lead ? ' (lead)' : '')).join(', ')}`)}">${EYE}<span class="n">${r.eyes.length}</span>`
       + `<span class="pop"><span class="pophead">${esc(eyesText(r.eyes.length))}</span>${eyeList(r.eyes)}</span></span>` : '';
@@ -433,7 +437,7 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
     return out;
   };
   const m = () => model(service(), front(), { envelope: envelope.envelope(vscode), windows: windows(), isOpen, planOf: (file) => (file ? notices.planOf(file) : null),
-    canStop: processStop.available(), subject, unreadOf });
+    canStop: (sourceId) => processStop.available(sourceId), subject, unreadOf });
   const paint = () => {
     if (!view || !view.visible) return;
     const html = body(m());
@@ -472,8 +476,8 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
     /* Stop the old process of a conversation two or more processes run, as Claude Code Plus's panel does. */
     if (msg.type === 'stopOld' && typeof msg.key === 'string') {
       const row = rows.find((r) => r.key === msg.key), p = keys.parse(msg.key);
-      if (!row || !row.old || !p) return;
-      const r = await processStop.stop(p.sessionId, row.old);
+      if (!row || !row.old || !row.stoppable || !p) return;
+      const r = await processStop.stop(p.sessionId, row.old, p.sourceId);
       if (!r.stopped) noticeTime.warning(vscode, `The old process of "${row.title}" was not stopped: ${r.reason}.`);
       else if (svc && typeof svc.leadOf === 'function') await processStop.tellAbout('button', { key: row.key, title: row.title, proc: row.old,
         windows: windows(), work: r.work, leadOf: svc.leadOf, tell: svc.tell, send: svc.send });
