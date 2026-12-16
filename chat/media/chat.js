@@ -11744,9 +11744,9 @@
        draws its command menu and Codex's composer its list; drawn again for the same words it stays where it was. */
     const words = menu.kind === 'slash' ? String(menu.token.query || '') : '';
     const anew = menuEl.hidden || menuEl.dataset.kind !== menu.kind || (menuEl.dataset.words || '') !== words;
+    menuEl.dataset.words = words;
     /* The kind of list sets how wide it is drawn (chat.css #menu[data-kind]). */
     menuEl.dataset.kind = menu.kind;
-    menuEl.dataset.words = words;
     menuEl.hidden = false;
     menuEl.replaceChildren(...rows);
     if (anew) menuEl.scrollTop = 0;
