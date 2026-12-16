@@ -307,7 +307,7 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 { "name": "Bedrock", "env": { "CLAUDE_CODE_USE_BEDROCK": "1", "AWS_PROFILE": "my-profile", "AWS_REGION": "us-east-1" } }
 ```
 
-Every Claude Code channel gets the variables set in the official Claude Code extension's `claudeCode.environmentVariables`, so the Bedrock variables you set there for the Claude Code panel work here too. If a channel's `env` sets the same variable, the channel's value takes precedence.
+Every Claude Code channel gets the variables set in the official Claude Code extension's `claudeCode.environmentVariables`, so the Bedrock variables you set there for the Claude Code panel work here too. As in that panel, only your user settings count (in a remote window, the remote machine's settings), not a workspace's `.vscode/settings.json`. In a remote window without the Claude Code extension the setting is not read, because VS Code would hand over your local machine's value; set the variables in a channel's `env` there. If a channel's `env` sets the same variable, the channel's value takes precedence.
 
 ## Sign in
 

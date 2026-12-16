@@ -22,7 +22,8 @@ function fake(config) {
     listeners,
     change: (keys) => { for (const fn of [...listeners]) fn({ affectsConfiguration: (k) => keys.includes(k) }); },
     workspace: {
-      getConfiguration: (section) => ({ get: (name, d) => { const k = `${section}.${name}`; return k in config ? config[k] : d; } }),
+      getConfiguration: (section) => ({ get: (name, d) => { const k = `${section}.${name}`; return k in config ? config[k] : d; },
+        inspect: (name) => { const k = `${section}.${name}`; return { globalValue: k in config ? config[k] : undefined }; } }),
       onDidChangeConfiguration: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     },
   };
