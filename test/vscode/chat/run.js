@@ -3922,6 +3922,9 @@ async function main() {
     /* The model button's name for the Claude Code program's Default, picked or run with no model picked: the model it
        resolves to, on the stand-in claude program (lib/claude-default-label.js). */
     if (!real && step('claude-default-label')) await require('./lib/claude-default-label').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The row of the menu of places and the question card's answer under the pointer as Claude Code's panel draws them,
+       in two high contrast themes, Dark Modern and Light Modern, on the stand-in claude program (lib/claude-hc-hover.js). */
+    if (!real && step('claude-hc-hover')) await require('./lib/claude-hc-hover').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
