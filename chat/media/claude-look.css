@@ -454,6 +454,13 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-de
   color: var(--cc-quiet);
   opacity: 1;
 }
+/* A placeholder wider than its box ends in an ellipsis, as the panel's new look cuts the placeholder it lays over the box
+   for other words and over the question card's box for an answer of one's own. Only the placeholder: words typed in are
+   not cut. The input's placeholder takes its text-overflow from the input. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny:placeholder-shown,
+body:not([data-agent="Codex"]) .question.cc-ask:not(.settled) .q-other-row .q-other:placeholder-shown {
+  text-overflow: ellipsis;
+}
 
 /* ---------- the menu of places ---------- */
 

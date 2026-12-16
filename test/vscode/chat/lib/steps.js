@@ -216,6 +216,7 @@ const NEEDS = {
   'claude-command-end': [],
   'claude-ask-arrows': [],
   'claude-hc-answer-gap': [],
+  'claude-placeholder-ellipsis': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
