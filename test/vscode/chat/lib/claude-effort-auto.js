@@ -45,7 +45,7 @@ function readPill() {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
-  const { page, call, check, shot, until, sleep, folder, root } = t;
+  const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -113,8 +113,9 @@ async function run(t) {
     check(!!quick, 'picked, the model whose entry leaves supportsEffort out is named on the button alone, "Quick", with no level after it', quick || await pill());
     await page.mouse.move(5, 5);
     await f.click('#model');
+    /* The options that took the level off the button are the page's already, and the popup draws its rows from them as
+       it opens. */
     const none = await when((r) => r.open, 10000);
-    await sleep(300);
     const noRow = await pill();
     check(!!none && !noRow.effortRow && !(await f.evaluate(() => !!document.querySelector('#modelMenu [role="slider"][aria-label="Effort"]'))),
       'and its popup has no Effort row and no slider, as the panel shows no effort for such a model', noRow);
