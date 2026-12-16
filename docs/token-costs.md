@@ -42,23 +42,23 @@ Closing the notice or leaving the list without choosing a mode keeps **All featu
 
 Your per-feature settings apply only in **Custom**. They keep their values while you use another mode.
 
-Changing a per-feature setting in another mode shows a notice such as `The token mode is All features, so agentTower.chat.codex.wakeUps has no effect until the mode is Custom.` Choose **Switch to Custom** in the notice to apply the setting.
+If you change one of them in another mode, you see a notice such as `The token mode is All features, so agentTower.chat.codex.wakeUps has no effect until the mode is Custom.` Choose **Switch to Custom** in the notice to apply the setting.
 
-In **Custom**, the work plan plugin stays loaded even with all eight settings off. The supervisor note has no setting and stays on. In OpenCode, the work plan carries the part of the note that names the conversation's lead supervisor, so turning off `agentTower.chat.workPlan` leaves that part out.
+In **Custom**, the work plan plugin stays loaded even with all eight settings off. The supervisor note has no setting and stays on. In OpenCode, the line of that note naming the conversation's lead supervisor comes with the work plan, so turning off `agentTower.chat.workPlan` drops it.
 
 **Interface features** turns off everything the plugin adds, including the image note and the supervisor note.
 
 ## How additions stay in the context
 
-When you send a message, any text the plugin adds to it goes back to the model with each later request until compaction replaces it with a summary. Each later request also includes end-of-turn reminders until compaction summarizes them. Even after you switch modes, text added to earlier messages stays in the context until the next compaction.
+When you send a message, any text the plugin adds to it goes back to the model with each later request until compaction replaces it with a summary. Each later request also includes end-of-turn reminders. Even after you switch modes, text added to earlier messages stays in the context until the next compaction.
 
 The agent also sends each tool's description with every request to the model, including each step of a turn that calls tools.
 
-With the work plan on, each message gets the same line of about 350 characters as long as the plan stays the same. After 100 such messages, the context carries about 35k characters of plan text, close to 9k tokens. On OpenCode 1, the plugin adds nothing.
+With the work plan on, each message gets the same line of about 350 characters while the plan is unchanged. After 100 such messages, the context carries about 35k characters of plan text, close to 9k tokens. On OpenCode 1, the plugin adds nothing.
 
 ### What else starts a model call
 
-Agent Tower sends notices and handoffs to a [supervisor](supervisor.md) conversation in every mode, and an idle supervisor then starts a turn. If your token mode allows wake-ups, Agent Tower sends a Codex conversation each prompt its model scheduled, at the time it set. Depending on your token mode, Agent Tower can notify a Codex or Claude Code conversation when a command stops or a background session ends. These notices go to the conversation that left the command running detached or started the session.
+Agent Tower sends notices and handoffs to a [supervisor](supervisor.md) conversation in every mode, and an idle supervisor then starts a turn. If your token mode allows wake-ups, Agent Tower sends a Codex conversation each prompt its model scheduled. Depending on your token mode, Agent Tower can notify a Codex or Claude Code conversation when a command stops or a background session ends. These notices go to the conversation that left the command running detached or started the session.
 
 Compacting a conversation starts a model call. In Claude Code or OpenCode, click the context ring under the message box, then choose **Compact** in the **Context usage** dialog. In Codex, clicking the ring while no turn is running compacts the conversation at once. Choosing **Resume Goal** on a paused Codex goal also starts model calls. See [Chat pages](chat.md).
 
@@ -79,7 +79,7 @@ Sizes are in characters of English text, measured from the plugin code with a sm
 | Note on a message from another conversation | Who sent the message, and that it is not your request; only on a turn that brings one | 450 | Off | On | On | No setting: on |
 | [Skill search](skill-search.md) | A note with the command that searches the skills Agent Tower lists for the conversation: once in a conversation, after compaction, and when search turns on. The `skill-search` skill's entry in the agent's list of skills: in Claude Code and Codex whenever the plugin is loaded (by default Codex lists it without its description), in OpenCode only while search is on. The results of each search the model runs | 420 for the note; 235 for the skill's description; for each search, up to five matches with up to 300 characters of description each | Off | `agentTower.skillSearch` | `agentTower.skillSearch` | `agentTower.skillSearch` |
 
-If your conversation has no plan, you get one offer once you've sent three messages and a turn makes at least 25 tool calls. You can change the message threshold with `agentTower.chat.workPlanOfferMinTurns` and the tool-call threshold with `agentTower.chat.workPlanOfferMinToolCalls`.
+If your conversation has no plan, you get one offer once you've sent three messages and a turn makes at least 25 tool calls. `agentTower.chat.workPlanOfferMinTurns` and `agentTower.chat.workPlanOfferMinToolCalls` change those two numbers.
 
 Only conversations shown on a chat page get the image note. It doesn't go to `claude -p`, `codex exec` or a terminal. After you turn off `agentTower.chat.replyImages`, your next message in a conversation that had the note carries one sentence: `Images in replies are no longer shown; give the file's path instead.`
 
@@ -101,17 +101,17 @@ The model also gets the following, with sizes in characters as above.
 
 In Claude Code, the plugin loads hooks and its five skills but no tools; in Codex it loads tools too.
 
-Without Python on the machine where you run OpenCode, the work plan scripts add no plan and no notes to requests. The plugin still adds its tool descriptions and, when they apply, the note naming the conversation's lead supervisor and the supervisor guide.
+Without Python on the machine where you run OpenCode, the work plan scripts add no plan and no notes to requests. The plugin still adds its tool descriptions, and also the note naming the conversation's lead supervisor and the supervisor guide when they apply.
 
 ## Turn additions off
 
 **Agent Tower: Stop Loading the Work Plan Plugin in Claude Code** keeps the plugin out of new Claude Code conversations. It asks `Stop Claude Code loading the work plan plugin? This edits Claude Code's own settings, and saves the skill descriptions it loads in every conversation. Your plans are left as they are.` Choose **Stop loading it** to confirm.
 
-For Codex, run **Agent Tower: Stop Loading the Work Plan Plugin in Codex**. The plugin stays installed, and Codex still trusts its hooks.
+For Codex, run **Agent Tower: Stop Loading the Work Plan Plugin in Codex**. It leaves the plugin installed, with its hooks still trusted.
 
 Switching token modes won't start a plugin you've stopped with either command. To put it back, run **Agent Tower: Install the Work Plan Plugin into Claude Code** or **Agent Tower: Install the Work Plan Plugin into Codex**.
 
-In OpenCode, `agentTower.chat.todoList` turns its own todo list tool on or off. Changing the setting restarts OpenCode once no conversation is running a turn.
+In OpenCode, `agentTower.chat.todoList` turns its own todo list tool on or off. Changing the setting restarts OpenCode as soon as no conversation is in the middle of a turn.
 
 | What | How |
 | --- | --- |

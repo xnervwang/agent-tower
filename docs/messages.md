@@ -24,19 +24,19 @@ Your conversation can list up to 100 other conversations on this machine that ar
 
 To receive a message, a conversation must be running in a VS Code window or in Agent Tower's background process. With `agentTower.chat.runInBackground` on (the default), you can close a conversation's tab and it keeps running in the background and receiving messages. If the conversation isn't open in a window or running in the background, Agent Tower doesn't open it or keep the message for later.
 
-Claude Code, Codex and OpenCode conversations in Agent Tower's own chat pages can send and receive messages. For each conversation running in Agent Tower's chat pages or background process, the list tells the sending agent to use Agent Tower. This also applies when both conversations use Claude Code, which has its own `SendMessage` tool. A conversation added by another extension through Agent Tower's protocol can take part only if that extension supports messaging. See [Known limits](known-limits.md#what-depends-on-the-agents-extension).
+Claude Code, Codex and OpenCode conversations in Agent Tower's own chat pages can send and receive messages. The list tells the sending agent to send through Agent Tower to every conversation running in its chat pages or background process. This also applies when both conversations use Claude Code, which has its own `SendMessage` tool. A conversation added by another extension through Agent Tower's protocol can take part only if that extension supports messaging. See [Known limits](known-limits.md#what-depends-on-the-agents-extension).
 
 ### When a conversation can't receive a message
 
-A conversation can't receive a message while it waits for you to approve a tool, answer a question, approve a plan or answer a dialog. The sender gets the reason.
+A conversation can't receive a message while it waits for you to approve a tool or a plan, or to answer a question or a dialog. The sender gets the reason.
 
-If the work plan in a Claude Code or Codex conversation asked you a question after your last message there, you need to write in that conversation again before it can receive another conversation's message. OpenCode works the same way when the background process carries the message.
+If a Claude Code or Codex conversation's work plan has asked you a question since your last message there, you need to write in it again before it can receive another conversation's message. OpenCode works the same way when the background process carries the message.
 
 You need to send the first message in a new Codex conversation yourself. Until then, the sender sees `it has had no message yet, and Codex keeps no thread of it until its user sends the first one`.
 
 ## A conversation can only send as itself
 
-Before sending a message, Agent Tower checks the sender's own events for a call to send the same text to the same recipient. Only events seen by the VS Code window or background process since it opened the sending conversation count. A call from one of its subagents doesn't count.
+Before sending a message, Agent Tower checks the sender's own events for a call that sends this text to this recipient. Only events seen by the VS Code window or background process since it opened the sending conversation count. A call from one of its subagents doesn't count.
 
 If it finds no such call within 10 seconds, Agent Tower refuses the message with `<agent> found no record that this conversation asked to send this message`.
 
@@ -44,11 +44,11 @@ If it finds no such call within 10 seconds, Agent Tower refuses the message with
 
 You'll see the message waiting in the receiving conversation's message box if that conversation runs tools without permission prompts. It also waits there while Agent Tower doesn't yet know whether the conversation prompts before running tools. For a Claude Code conversation, Agent Tower applies Claude Code's `crossSessionInbound` setting before it checks for permission prompts. Until Claude Code trusts the conversation's folder, any message it accepts waits in the box, whatever the setting; `"refuse"` still turns messages away.
 
-Agent Tower opens the conversation's tab if it has no tab in that window. A Codex tab comes to the front without taking focus. If you've already got text in the message box, Agent Tower doesn't deliver the message and tells the sender `its message box already has text in it`.
+If the conversation has no tab in that window, Agent Tower opens one. A Codex tab comes to the front without taking focus. If you've already got text in the message box, Agent Tower doesn't deliver the message and tells the sender `its message box already has text in it`.
 
 You get the notification `"<title>" has a message from another conversation for you to review.` See [What the notification says](notifications.md#what-the-notification-says). The sender sees `Not sent yet: the message is in the input box of "<title>" (<key>), and its user decides whether to send it.`
 
-Agent Tower opens a tab for review when its background process carries a message to a conversation that runs tools without prompts and isn't open in any VS Code window. The tab opens in a window whose first folder is the conversation's folder. If no window can open the tab, Agent Tower doesn't deliver the message.
+For a conversation that runs tools without permission prompts and has no tab in any VS Code window, Agent Tower opens a tab so you can review a message delivered by its background process. The tab opens in a window whose first folder is the conversation's folder. If no window can open the tab, Agent Tower doesn't deliver the message.
 
 ### Claude Code's own setting for incoming messages
 
@@ -62,11 +62,11 @@ With no value set, a message waits in the box when the conversation runs tools w
 
 An unrecognized value counts as `"hold"`, or as `"refuse"` in managed settings. A `"refuse"` in any file wins, followed by a `"hold"` in any file. An `"accept"` counts only in managed or user settings.
 
-A Claude Code conversation running only in the background can receive messages directly if it asks before running tools. For that delivery, the background process skips `crossSessionInbound`. Neither `"refuse"` nor `"hold"` applies to that delivery.
+A Claude Code conversation running only in the background can receive messages directly if it asks before running tools. For that delivery, the background process skips `crossSessionInbound`.
 
 ## Limit messages in a row
 
-You can set how many messages two conversations can send each other in a row with `agentTower.messages.maxInARow`. The default is 5. Both directions count toward the same limit, and the count starts again when you write in either conversation.
+`agentTower.messages.maxInARow` sets how many messages two conversations can send each other in a row. The default is 5. Both directions count toward the same limit, and the count starts again when you write in either conversation.
 
 The count includes messages left in the receiving conversation's message box and messages whose delivery is unclear, but not messages Agent Tower couldn't deliver. If a Claude Code conversation calls its `SendMessage` tool anyway to message another session, the call counts toward the same limit as soon as the agent makes it.
 
@@ -88,7 +88,7 @@ You can send messages only to conversations on this machine, through its VS Code
 
 Your message can contain up to 19000 characters, excluding the first line Agent Tower adds. A longer message is refused with `the message is <n> characters long; at most 19000 fit`.
 
-In Restricted Mode, a window doesn't take requests to list conversations or send messages. A request waits up to 15 seconds to be picked up, or up to 45 seconds while a VS Code window with Agent Tower or Agent Tower's background process is running. If nothing takes the request in that time, Agent Tower withdraws it and sends nothing.
+In Restricted Mode, a window doesn't take requests to list conversations or send messages. A request waits up to 15 seconds to be picked up, or up to 45 seconds while a VS Code window or Agent Tower's background process is running. If nothing takes the request in that time, Agent Tower withdraws it.
 
 ## See also
 

@@ -1,12 +1,12 @@
 # Skill search
 
-Skill search lets the model search your skills by keyword and load one that fits your task. This helps when you have many skills installed and the list your agent gives the model leaves out a skill or cuts its description short.
+With skill search, the model can look up your skills by keyword and load one that fits your task. This helps when you have many skills installed and the list your agent gives the model leaves out a skill or cuts its description short.
 
 ## How the model finds a skill
 
 In Claude Code and Codex, the work plan plugin that Agent Tower sets up for you always includes the `skill-search` skill. In OpenCode, Agent Tower adds `skill-search` to OpenCode's skills only while `agentTower.skillSearch` is `on`. The skill tells the model when to search, how to choose keywords, and how to read the results.
 
-While search is on, the model gets a note with the full search command. The command names the Python executable that runs the work plan plugin, the plugin's search script, and your conversation's session ID. The note tells the model to run the command for a new task or before a procedure it doesn't know well, then load the skill that fits.
+While search is on, the model gets a note with the full search command. The command names the Python executable that runs the work plan plugin, the plugin's search script, and your conversation's session ID. The note asks the model to run the command for a new task or before a procedure it doesn't know well, then load the skill that fits.
 
 ### Which skills it searches
 
@@ -32,7 +32,7 @@ A keyword containing a Chinese, Japanese, or Korean character matches anywhere i
 
 ## The default setting, `auto`
 
-With `agentTower.skillSearch` at its default, `auto`, search turns on only when the list the agent gives the model leaves out skills or cuts descriptions short. Agent Tower needs a skill list for your conversation before it can turn search on.
+With `agentTower.skillSearch` set to `auto`, search turns on only when the list the agent gives the model leaves out skills or cuts descriptions short. Agent Tower needs a skill list for your conversation before it can turn search on.
 
 In Claude Code, Agent Tower reads that list from your conversation's transcript on each of your messages and at the end of each turn.
 
@@ -71,9 +71,9 @@ When `skillfind` can't write to the cache folder, it uses a private folder under
 
 ## Settings
 
-You set `agentTower.skillSearch` once for your Claude Code, Codex, and OpenCode conversations. It's a user setting, so you can't set it for a single workspace.
+`agentTower.skillSearch` is one user setting for your Claude Code, Codex and OpenCode conversations, so you can't set it for a single workspace.
 
-Setting `agentTower.tokenMode` to `interface` (**Interface features**) turns skill search off regardless of `agentTower.skillSearch`; in every other token mode the setting applies. The other per-feature settings apply only in **Custom**; see [Token costs](token-costs.md#custom-each-features-own-setting).
+Setting `agentTower.tokenMode` to `interface` (**Interface features**) turns skill search off regardless of `agentTower.skillSearch`; in every other token mode the setting applies. Agent Tower's other per-feature settings, by contrast, are used only in **Custom**; see [Token costs](token-costs.md#custom-each-features-own-setting).
 
 | Setting | Default | What it does |
 | --- | --- | --- |
