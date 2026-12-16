@@ -279,7 +279,8 @@ test('the box\'s rules: "Enter" or "Enter to send" while it has the focus and wo
   }, 'only with the focus in it and words in it, read by a screen reader as "Enter to send"');
   assert.deepEqual(one(ROW, '@container middle (width > 35em)'), { '--cc-send': '"Enter to send"', '--cc-send-room': '6.5em' }, 'on a page wider than 35em');
   assert.match(BASE, /#middle \{[^}]*container: middle \/ inline-size;/, 'the page\'s middle, as wide as the page, is the container measured');
-  assert.deepEqual(one('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within::after'), { color: 'var(--cc-primary)', opacity: '.7' });
+  assert.deepEqual(one('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within:has(> .perm-deny:not(:placeholder-shown))::after'), { color: 'var(--cc-primary)', opacity: '.7' },
+    "in a high contrast theme the theme's text colour at .7, its selector as heavy as the one it overrides");
   assert.deepEqual(one('body:not(.vscode-high-contrast):not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)'), { 'border-color': 'var(--cc-control-border)' }, 'lit, its edge in the control border');
   assert.deepEqual(one('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)'), { 'border-color': 'var(--vscode-focusBorder)' }, 'in the focus colour in a high contrast theme');
   assert.deepEqual(one('body[data-agent="Claude Code"] .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after'), { content: '"Esc to cancel"' },

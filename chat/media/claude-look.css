@@ -507,7 +507,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-wi
     --cc-send-room: 6.5em;
   }
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within::after {
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within:has(> .perm-deny:not(:placeholder-shown))::after {
   color: var(--cc-primary);
   opacity: .7;
 }
