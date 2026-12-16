@@ -34,10 +34,24 @@ module.exports = async ({ eq, tmp, root }) => {
   const windows = [{ pid: 11, name: 'budget [SSH: box]', folders: ['/w/budget'], sessions: ['codex:S1', 'codex:A1', 'codex:A2'] },
     { pid: 12, name: '', folders: [], sessions: ['codex:W1'] }];
 
-  /* ── Only the open ones, by window ── */
+  /* ── Only the open ones; another agent's under its agent ── */
   const m0 = view.model(svc({ 'codex:S1': sup(['codex:C1']) }, { 'codex:C1': { lead: 'codex:S1', term: 1 } }), front, { windows });
-  eq(m0.groups.map((g) => [g.name, g.rows.map((r) => r.title)]), [['budget', ['Alpha open', 'Zeta open']], ['Window with no folder', ['In window two']], ['Codex', ['Other supervisor']]],
-    'only open conversations are listed: by the window that shows them, the front one\'s first and its name without [SSH: …], one with no folder so named, then by agent');
+  eq(m0.groups.map((g) => [g.name, g.rows.map((r) => r.title)]), [['Codex', ['Zeta open', 'Other supervisor', 'In window two', 'Alpha open']]],
+    'only open conversations are listed; a Codex conversation goes in the group of its agent, whichever window shows it, the last active first');
+
+  /* ── Claude Code conversations by window ── */
+  {
+    const cid = (n) => `c0de0000-0000-4000-8000-00000000000${n}`;
+    const cl = (n, title, minutes, extra = {}) => ({ key: cid(n), sourceId: 'claude-code', sessionId: cid(n), label: 'Claude Code', title, open: true, activity: 'stopped',
+      lastActiveAt: NOW - minutes * 60000, supervises: true, ...extra });
+    const rowsOf = [conv('S1', 'Lead desk', true, 0), cl(1, 'Here, older', 30), cl(2, 'Here, newer', 2), cl(3, 'In window two', 5), cl(4, 'In no window', 1), cl(5, 'Here, ticked', 40),
+      conv('A1', 'Codex in budget', true, 1)];
+    const wins2 = [{ pid: 11, name: 'budget [SSH: box]', folders: ['/w/budget'], sessions: ['codex:S1', cid(1), cid(2), cid(5), 'codex:A1'] }, { pid: 12, name: '', folders: [], sessions: [cid(3)] }];
+    const mg = view.model({ ...svc({ 'codex:S1': sup([cid(5)]) }), sessions: () => rowsOf }, front, { windows: wins2 });
+    eq(mg.groups.map((g) => [g.name, g.rows.map((r) => r.title)]),
+      [['budget', ['Here, ticked', 'Here, newer', 'Here, older']], ['Window with no folder', ['In window two']], ['Claude Code', ['In no window']], ['Codex', ['Codex in budget']]],
+      'Claude Code conversations go by the window that shows them, the front one\'s first and named without [SSH: …], one with no folder so named, then the agents; ticked first, then the last active');
+  }
   eq([m0.count, m0.closed], [1, 1], 'a ticked one that is not open is counted, not listed');
   const h0 = view.body(m0);
   eq([/Managed by <\/span><b><span class="t">Lead desk<\/span><span class="crown"> 👑<\/span><\/b><span>: 1, <span class="not-open" title="1 of the 1 conversations on this list is not open and not listed below\. They still count toward the list&#39;s limit of 100\.">1 not open<\/span><\/span>/.test(h0),
@@ -61,8 +75,9 @@ module.exports = async ({ eq, tmp, root }) => {
   const tbl1 = { 'codex:S1': sup(['codex:A1']), 'codex:O2': sup(['codex:A2']) };
   const m1 = view.model(svc(tbl1), front, { windows });
   const h1 = view.body(m1);
-  eq([/<input type="checkbox" data-group="w:11" data-mixed="1" title="Every conversation in budget that is not a supervisor"><span class="gname">budget<\/span><span class="count">1\/2<\/span>/.test(h1),
-    /<label class="ghead" title="Every conversation here is a supervisor"><input type="checkbox" data-group="s:Codex" disabled>/.test(h1)], [true, true],
+  const hs1 = view.body(view.model({ ...svc(tbl1), sessions: () => [list[0], list[5]] }, front, { windows }));
+  eq([/<input type="checkbox" data-group="s:Codex" data-mixed="1" title="Every conversation in Codex that is not a supervisor"><span class="gname">Codex<\/span><span class="count">1\/4<\/span>/.test(h1),
+    /<label class="ghead" title="Every conversation here is a supervisor"><input type="checkbox" data-group="s:Codex" disabled>/.test(hs1)], [true, true],
   'a group\'s box with its count, part ticked, and greyed out when every conversation in it is a supervisor');
   eq(/<span class="box" title="This conversation is a supervisor, and a supervisor is not managed by another"><input type="checkbox" data-key="codex:O2" disabled/.test(h1), true,
     'a supervisor\'s box is greyed out, its hover on a wrapper');

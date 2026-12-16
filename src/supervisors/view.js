@@ -124,12 +124,13 @@ function subjectsOf(svc, list, t, isOpen) {
  * could be chosen and nothing is.
  * As in Claude Code Plus's panel: only the conversations open are listed (opts.isOpen, a window shows it or its agent
  * goes on in the conversation host), and the ticked ones that are not are counted (`closed`). The rows go in groups: the
- * conversations a VS Code window shows by that window (opts.windows, the window entries beside the table), the one
- * that shows the conversation in front first, then the others by agent. For a conversation another supervisor manages
- * (`why` 'managed') the list is drawn with every control greyed out, and `ledBy` names its lead and observers.
+ * Claude Code conversations a VS Code window shows by that window (opts.windows, the window entries beside the table),
+ * the one that shows the conversation in front first, then the others by agent; in each group the ticked ones first,
+ * then the last active. For a conversation another supervisor manages (`why` 'managed') the list is drawn with every
+ * control greyed out, and `ledBy` names its lead and observers.
  * A row: { key, title, dot, ticked, role, lead: { key, name } | null, pending: { to, name, mine } | null, supervisor,
- * unseen, state, doing, questions, ago, eyes: [{ key, name, lead }], processes, processesText }; `doing` and `questions`
- * are what a ticked one's plan has in progress and asks the user (opts.planOf).
+ * unseen, state, doing, questions, at, ago, eyes: [{ key, name, lead }], processes, processesText }; `doing` and
+ * `questions` are what a ticked one's plan has in progress and asks the user (opts.planOf), `at` when it was last active.
  */
 function model(svc, front, opts = {}) {
   const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, closed: 0, observed: 0, full: false, stale: false, groups: [],
@@ -185,23 +186,25 @@ function model(svc, front, opts = {}) {
     rows.push({ key: c.key, title: plain(c.title) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
-      ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
+      at: activeAt(c), ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
       doing: plan && Array.isArray(plan.doing) ? plan.doing.slice() : [], questions: plan && Array.isArray(plan.asks) ? plan.asks.length : 0,
       processes: procs.length ? procs.length - 1 : 0, processesText: procs.join('\n'),
       old: procs.length ? processStop.oldOne(c.procs, opts.windows) : null });
   }
-  /* The windows' entries, by the conversations they show; the one that shows the conversation in front first. */
+  /* The windows' entries, by the conversations they show; the one that shows the conversation in front first. A Claude
+     Code conversation goes in the group of the window that shows it, another agent's in the group of its agent, as in
+     Claude Code Plus's panel. */
   const wins = (Array.isArray(opts.windows) ? opts.windows : []).filter((w) => w && Array.isArray(w.sessions));
   const frontWin = wins.find((w) => w.sessions.includes(key));
   const groups = new Map();
   for (const r of rows) {
-    const w = wins.find((x) => x.sessions.includes(r.key));
+    const w = keys.isClaude(r.key) ? wins.find((x) => x.sessions.includes(r.key)) : null;
     const gk = w ? `w:${w.pid}` : `s:${r.label}`;
     if (!groups.has(gk)) groups.set(gk, { key: gk, name: w ? windowLabel(w) : r.label, rank: w ? (w === frontWin ? 0 : 1) : 2, rows: [] });
     groups.get(gk).rows.push(r);
   }
   for (const g of groups.values()) {
-    g.rows.sort((a, b) => (b.ticked - a.ticked) || a.title.localeCompare(b.title));
+    g.rows.sort((a, b) => (b.ticked - a.ticked) || (b.at - a.at) || a.key.localeCompare(b.key));
     out.groups.push(g);
   }
   out.groups.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));

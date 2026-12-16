@@ -16,11 +16,11 @@ The heading reads "Managed by <title of the conversation the panel shows>". A cr
 
 The panel lists only open conversations. A conversation is open while a VS Code window shows it or its agent continues in Agent Tower's background process without a chat page.
 
-The panel groups conversations by the window that shows them. The window that shows the conversation the panel shows comes first. Each group uses the window's name without the "[SSH: ...]" part. A window with no folder is "Window with no folder". Open conversations that no window shows are grouped under "Claude Code", "Codex" or "OpenCode".
+The panel groups Claude Code conversations by the VS Code window that shows them. The window group for the conversation the panel shows comes first, followed by the other window groups. Each group uses the window's name without the "[SSH: ...]" part. A window with no folder is "Window with no folder". After the window groups, "Claude Code" lists Claude Code conversations that no window shows. "Codex" and "OpenCode" also come after the window groups. Each lists all conversations for that agent, whichever window shows them. Within each group, ticked rows come before unticked rows. Within each set, the most recently active conversations come first.
 
 Use a group heading's checkbox to tick or untick every conversation in the group that is not a supervisor. The count beside it shows ticked rows out of all rows, for example "1/2". The checkbox shows a mixed state when only some rows are ticked. It is disabled when every row is a supervisor.
 
-Each title wraps to fit, with the envelope and time beside it. An envelope follows the title if you have not read a reply. If more than one process has the conversation open, "N processes" appears in red after the title. Hover over it to see each process's id, when it started and where it runs. The row ends with the time since the conversation was active, for example "5m ago".
+Each title wraps to fit, with the envelope and time beside it. An envelope follows the title when the row in the Conversations view has an envelope. You see it if you have not read a reply or you marked the conversation unread with "Mark as Unread". If more than one process has the conversation open, "N processes" appears in red after the title. Hover over it to see each process's id, when it started and where it runs. The row ends with the time since the conversation was active, for example "5m ago".
 
 A ticked row shows the plan rows in progress. If none are in progress, it shows "working", "running background work", "waiting for you" or "idle". "N questions for you" counts questions the plan asks you. "Lead" or "Observer" shows the role of the supervisor the panel shows.
 
