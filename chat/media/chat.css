@@ -7922,6 +7922,21 @@ body details.reasoning .elapsed:has(+ .call-figures) {
 body details.reasoning > summary > .call-figures {
   margin-right: 8px;
 }
+/* Where the log is too narrow for it, the row wraps as Claude Code Plus wraps that stamp: after the time, after the
+   delay's "·" (which ends its line) and after the model, each part whole, the words with their arrow on the next line,
+   as the new look keeps them in one box. A break that shows nothing stands after each part; the row breaks nowhere
+   else. */
+details.reasoning:not(.aside) > summary {
+  white-space: nowrap;
+}
+details.reasoning:not(.aside) > summary > :is(.time, .elapsed, .call-figures)::after {
+  content: '\200b';
+  white-space: normal;
+}
+body:not([data-off~="timestamps"]) details.reasoning:not(.aside) > summary > .elapsed + .call-figures::before {
+  content: '\00a0\00b7\00a0\200b';
+  white-space: normal;
+}
 /* A thinking row where the new look puts one: its dot 29.25px below your message's box, 24px below an open call's box
    (past a request answered on that call) and 30.25px below a reply's words. The row is 30px high, so the next call's
    dot is 30px below its dot and a remark's 40px; a reply's words, which start 10px into their row, 30.25px. A Codex
