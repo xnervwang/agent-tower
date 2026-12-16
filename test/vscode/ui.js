@@ -367,9 +367,16 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     return rows && rows.length ? rows : null;
   }, 10000, 250);
   const pick = (label) => page.locator('.quick-input-widget .quick-input-list .monaco-list-row').filter({ hasText: label }).first().click({ timeout: 10000 });
+  /*
+   * The modal dialog on screen. VS Code puts the row of buttons ahead of the message in the box and draws it below with
+   * flex-direction: column-reverse, so text starts with the buttons' labels. message is the bold line and detail the line
+   * under it; a dialog with no detail has its message in the detail element and message null.
+   */
   const dialog = () => page.evaluate(() => {
     const d = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent);
-    return d ? { text: d.innerText.trim(), buttons: [...d.querySelectorAll('.dialog-buttons .monaco-button')].map((b) => b.innerText.trim()) } : null;
+    const part = (sel) => { const e = d.querySelector(sel); return e ? e.innerText.trim() : null; };
+    return d ? { text: d.innerText.trim(), message: part('.dialog-message-text'), detail: part('.dialog-message-detail'),
+      buttons: [...d.querySelectorAll('.dialog-buttons .monaco-button')].map((b) => b.innerText.trim()) } : null;
   });
 
   /* ── the look run ── */
@@ -6020,8 +6027,12 @@ exports.handle = (method, p, fake) => {
       await clearToasts();
       await start('agentTower.chat.downloadPythonForCodexWorkPlan');
       const ask = await dialogWith('from python.org?');
-      check(!!ask && /^Download Python \d+\.\d+\.\d+ from python\.org\?/.test(ask.text) && /11 MB, saved in /.test(ask.text) && ask.buttons.includes('Download') && ask.buttons.includes('Cancel'),
-        'the download of the Codex work plan\'s no-Python row asks first, Download Python <version> from python.org?, with its size and folder, Download and Cancel', ask || await dialog());
+      /* The folder is the shared one under this profile's home, in this system's own separators. */
+      const runtime = require(path.join(REPO, 'chat', 'src', 'shared', 'python-runtime.js'));
+      const want = { message: `Download Python ${runtime.VERSION} from python.org?`, detail: `11 MB, saved in ${runtime.home(profile.shared)}.` };
+      check(!!ask && ask.message === want.message && ask.detail === want.detail && ask.buttons.includes('Download') && ask.buttons.includes('Cancel'),
+        'the download of the Codex work plan\'s no-Python row asks first, Download Python <version> from python.org?, with its size and folder, Download and Cancel',
+        { want, got: ask || await dialog() });
       await look('cx-python-download', { expect: 'A dialog in the middle of the window: Download Python followed by a version number and from python.org? in bold, under it 11 MB, saved in followed by a folder, and the buttons Download and Cancel. No download has started: no progress notification.' },
         page.locator('.monaco-dialog-box').first());
       await dialogPress('Cancel');
