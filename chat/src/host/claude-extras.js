@@ -83,7 +83,9 @@
  *   - the command menu's Switch account (/login) and Sign out (/logout), offered while the program signs in to an
  *     Anthropic account (src/host/claude-account.js accountActionsOffered), the page given its commands again when
  *     that changes (onCommands): Switch account asks how to sign in as the sign-in card does and signs in on this
- *     conversation's channel, and Sign out runs Log Out of Claude Code for its channel and folder;
+ *     conversation's channel, and Sign out runs Log Out of Claude Code for its channel and folder. Where neither is
+ *     offered, /login and /logout typed in full say "/<name> isn't available in this environment." in the page's note,
+ *     as the panel says it, and go nowhere else (`unlisted` page commands, which the menu leaves out);
  *   - a card over the message box while Claude Code finds no sign-in, or after a turn it ended for want of one
  *     ('claudeSignIn' { needed, failed }); its Claude.ai subscription ('claudeSignIn') runs Sign In to Claude Code in a
  *     terminal, and its Anthropic Console ('claudeSignIn' { method: 'console' }) asks that command for Console's sign-in;
@@ -132,7 +134,8 @@ const SKIPPED = Object.freeze({ tooLarge: ' because it’s too large', binary: '
  * or said it refuses them (feedback.js). An
  * `engineCall` one only while the engine has that call: /usage, whose dialog reads the engine's accountInfo(). An
  * `account` one only while Claude Code's panel would list it, by how the engine says the program signs in
- * (claude-account.js accountActionsOffered): /login (Switch account) and /logout (Sign out).
+ * (claude-account.js accountActionsOffered): /login (Switch account) and /logout (Sign out); otherwise it is given
+ * `unlisted`, for its name typed in full.
  */
 const COMMANDS = Object.freeze([
   { name: 'hooks', kind: 'hooks', call: 'hooksInfo', description: 'View and edit hooks', icon: 'symbol-event' },
@@ -166,6 +169,8 @@ const TERMINAL = require('./claude-terminal').COMMAND;
 /* Log Out of Claude Code (src/host/claude-account.js), which Sign out runs, and when the menu lists the account's rows. */
 const { COMMANDS: ACCOUNT_COMMANDS, accountActionsOffered } = require('./claude-account');
 const { officialEnv, SECTION: OFFICIAL_ENV_SECTION, KEY: OFFICIAL_ENV_KEY } = require('./official-env');
+/* What Claude Code's panel says of /login or /logout typed where it offers neither, after the command's name. */
+const UNAVAILABLE = "isn't available in this environment.";
 /* The ways of signing in the card asks that command for by name: Anthropic Console's, which is not the default. */
 const SIGN_IN_METHODS = Object.freeze(['console']);
 /* The most text an export brings from the page, the name it is opened under when the page gives none, and what /export
@@ -738,15 +743,26 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* Whether the conversation's field `name` says `offered: true` now, or `turnedOff: true`: the program said it refuses
      it, and the command is listed still, to say so when picked, as Claude Code's panel lists /feedback. */
   const offered = (name) => { const v = read(name); return !!v && typeof v === 'object' && (v.offered === true || v.turnedOff === true); };
-  const shown = () => {
+  /* `rows`: whether the menu lists the account's commands now (accountRows). */
+  const shown = (rows = accountRows()) => {
     const theirs = programCommands();
     const e = eng();
-    const rows = accountRows();
-    rowsGiven = rows;
     return COMMANDS.filter((c) => (!c.call || has(c.call)) && (!c.program || theirs.has(c.program)) && (!c.offeredBy || offered(c.offeredBy))
       && (!c.engineCall || (e && typeof e[c.engineCall] === 'function')) && (!c.account || rows));
   };
-  const named = (name) => shown().find((c) => c.name === name || (c.aliases || []).includes(name));
+  /* The account's commands while the menu does not list them, which the page takes only typed in full, to say they
+     are not available here, as Claude Code's panel answers /login and /logout then; not one the program lists itself,
+     which the panel leaves to the program, and none while the engine says nothing of how the program signs in. */
+  const unlistedNow = (rows = accountRows()) => {
+    if (rows || signInMethod() === null) return [];
+    const theirs = programCommands();
+    return COMMANDS.filter((c) => c.account && !theirs.has(c.name));
+  };
+  const named = (name) => {
+    const rows = accountRows();
+    const match = (c) => c.name === name || (c.aliases || []).includes(name);
+    return shown(rows).find(match) || unlistedNow(rows).find(match);
+  };
   /* Text the page sends as its message box sends it; without `send`, it goes back to the box. */
   const passOn = (text) => {
     if (typeof send === 'function') { try { return Promise.resolve(send(text)).then(() => true, (e) => { say({ type: 'note', text: messageOf(e) }); return false; }); } catch (e) { say({ type: 'note', text: messageOf(e) }); return false; } }
@@ -830,16 +846,23 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
      environment with the variables set for Claude Code's own extension over it, and the setting that turns the
      prompt to sign in off. */
   function accountRows() {
-    const info = accountNow();
-    const signedIn = info && info.details && info.details.signIn && typeof info.details.signIn === 'object' ? info.details.signIn : null;
     let vars = env;
     try { vars = { ...env, ...officialEnv(vscode) }; } catch (_) { vars = env; }
-    return accountActionsOffered({ method: signedIn ? signedIn.method : null, env: vars, promptOff: loginPromptOff(vscode) });
+    return accountActionsOffered({ method: signInMethod(), env: vars, promptOff: loginPromptOff(vscode) });
   }
-  /* What the page was last given, null before it asked: when the rows come or go, it is given its commands again. */
-  let rowsGiven = null;
+  /* How the engine says the program signs in for this conversation (the Account and usage dialog's signIn.method), or
+     null while it says nothing. */
+  function signInMethod() {
+    const info = accountNow();
+    const signedIn = info && info.details && info.details.signIn && typeof info.details.signIn === 'object' ? info.details.signIn : null;
+    return signedIn && typeof signedIn.method === 'string' ? signedIn.method : null;
+  }
+  /* What of the account's commands the page was last given, the rows and the unlisted ones (accountKey), null before
+     it asked: when that changes, it is given its commands again. */
+  let accountGiven = null;
+  const accountKey = (rows = accountRows()) => `${rows}|${unlistedNow(rows).map((c) => c.name).join(',')}`;
   function followRows() {
-    if (rowsGiven === null || accountRows() === rowsGiven || typeof onCommands !== 'function') return;
+    if (accountGiven === null || accountKey() === accountGiven || typeof onCommands !== 'function') return;
     try { onCommands(); } catch (e) { log(`the page's commands could not be given again: ${messageOf(e)}`); }
   }
   /* Switch account, as Claude Code's panel shows its sign-in page: the sign-in card's ways (media/claude-extras.js
@@ -1002,9 +1025,15 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     owns: (set) => set.owner === self,
     active,
     /* The slash commands this part adds to the page's own, each standing in for the program's of its name and aliases:
-       Claude Code's are commands of its terminal. A `bare` one stands in only for the name typed alone. */
-    pageCommands: () => shown().map((c) => ({ name: c.name, description: c.description, icon: c.icon, over: true,
-      ...(c.aliases ? { aliases: c.aliases.slice() } : {}), ...(c.words && passesWords ? { args: true } : {}), ...(c.bare ? { bare: true } : {}) })),
+       Claude Code's are commands of its terminal. A `bare` one stands in only for the name typed alone. The account's
+       commands the menu does not list now come `unlisted` (unlistedNow). */
+    pageCommands: () => {
+      const rows = accountRows();
+      accountGiven = accountKey(rows);
+      const give = (c) => ({ name: c.name, description: c.description, icon: c.icon, over: true,
+        ...(c.aliases ? { aliases: c.aliases.slice() } : {}), ...(c.words && passesWords ? { args: true } : {}), ...(c.bare ? { bare: true } : {}) });
+      return [...shown(rows).map(give), ...unlistedNow(rows).map((c) => ({ ...give(c), unlisted: true }))];
+    },
     /* /export too, which the page's Export session runs (media/claude-export.js). */
     runs: (name) => name === 'export' || !!named(name),
     /* Runs command `name` (or one of its aliases) with `text`, what was typed after it. */
@@ -1039,6 +1068,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         return true;
       }
       if (c.bare && words) return passOn(`/${name} ${words}`);
+      /* Typed in full where the menu does not list it: said in the page's note under the message box, not sent to the
+         program. */
+      if (c.account && !accountRows()) { note(`/${c.name} ${UNAVAILABLE}`); return true; }
       if (c.kind === 'login') { switchAccount().catch((e) => log(`Switch account: ${messageOf(e)}`)); return true; }
       if (c.kind === 'logout') { signOut(); return true; }
       say({ type: 'claudeOpenDialog', kind: c.kind, ...(c.page ? { page: c.page } : {}) });

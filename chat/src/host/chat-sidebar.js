@@ -58,7 +58,7 @@ const NO_SECONDARY = 'agentTower.chat.noSecondarySidebar';
 /* True while the view holds a conversation, for its Close button. */
 const SHOWS = 'agentTower.chat.sidebarShows';
 /* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
-   in place of Show Conversation History, as Claude Code's sidebar has it. */
+   in place of Session History, as Claude Code's sidebar has it. */
 const HISTORY = 'agentTower.chat.sidebarHistory';
 const KEY = 'agentTower.chat.sidebarConversation';
 /* The new conversation made for the empty view (deps.standby), as its start() gave it: { id, key, at, startsAnew?,

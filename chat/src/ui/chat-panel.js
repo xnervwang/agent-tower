@@ -29,7 +29,8 @@
  *   pageCommands  () => [{ name, description, icon, aliases? }]: slash commands the host runs for this tab, listed in the page's
  *              slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name } to
  *              runPageCommand(name). One with `args: true` takes the words typed after it, sent as 'pageCommand'
- *              { name, text } to runPageCommand(name, text)
+ *              { name, text } to runPageCommand(name, text). One with `unlisted: true` is left out of the menu and
+ *              runs only typed in full
  *   rewind     back to before a user message: (target, how) with `how` { mode: 'code' } for Rewind code to here,
  *              { mode: 'conversation' } for Rewind session to here, and
  *              { mode: 'code', turnId, undo: true } for the Undo on a turn's change card (`target` the user message the
@@ -2072,7 +2073,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         /* Other names a command answers to in the / list (/checkpoint and /undo for /rewind). */
         const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && /^[\w:.-]{1,64}$/.test(a)).slice(0, 8) : [];
         return { name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}),
-          ...(aliases.length ? { aliases } : {}) };
+          ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}) };
       });
     this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page });
   }

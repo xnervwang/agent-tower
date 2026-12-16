@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend and a stand-in for Agent Tower's core: the history list of a
- * chat tab (its history button and /history) and of the sidebar (Show Conversation History, the history button in the
+ * chat tab (its history button and /history) and of the sidebar (Session History, the history button in the
  * view's title bar), where a pick opens, and the Command Palette's picker when the core gives no rows.
  */
 const test = require('node:test');
@@ -115,7 +115,7 @@ test('a chat tab\'s history button and /history open the list above the message 
   }
 });
 
-test('Show Conversation History shows the sidebar with the list at its top, also with no conversation in it; a pick there opens in the sidebar', async () => {
+test('Session History shows the sidebar with the list at its top, also with no conversation in it; a pick there opens in the sidebar', async () => {
   let rows = [];
   const { core } = coreWith(() => rows);
   const api = extension.activate(contextOf(), { core });
@@ -151,7 +151,7 @@ test('Show Conversation History shows the sidebar with the list at its top, also
   }
 });
 
-test('without the core\'s rows, Show Conversation History and /history fall back to the picker', async () => {
+test('without the core\'s rows, Session History and /history fall back to the picker', async () => {
   const api = extension.activate(contextOf(), {});
   try {
     await api.test.registered;
