@@ -838,4 +838,7 @@
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ,{ "id": "codex-narrow-approval-icon", "what": "The approval mode on a Codex page shows only its person icon, with no words, wherever the row under the message box is no wider than 460px, as Codex's composer footer does on a narrow page, and its icon and words in a wider row; its hover says Change permissions at every width. A new Codex conversation in a side bar 289 and 240 pixels wide has the model's name on a line of its own over one line of buttons, + first and the approval mode and the send button last, the send button whole inside the box",
   "steps": ["cx-tl-plan"], "looks": ["cx-tl-plan-mode-icon", "cx-tl-plan-mode-words", "cx-tl-plan-side-289", "cx-tl-plan-side-240"], "settings": [], "commands": [], "views": [] }
+,{ "id": "cx-channel-options", "what": "The channel button under the message box of a Codex conversation follows agentTower.chat.codex.channels while the conversation stays open, with no reload and the tab not opened again: a second channel added puts the button up on the channel the conversation runs on, its app-server going on and none started for the other; one channel left takes the button away, and the next message is answered by the same app-server",
+  "steps": ["cx-channel-options"], "looks": ["cx-channel-options-01-two"], "settings": ["agentTower.chat.codex.channels"],
+  "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]

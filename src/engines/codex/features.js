@@ -26,6 +26,8 @@
  *   aborting(conv)            the user is stopping `conv`'s turn: a Promise that turn/interrupt waits for
  *   subagentStopped(conv, child)   that stop has stopped `conv`'s sub-agent thread `child` (at any depth): a Promise the
  *                             stop waits for
+ *   channelsChanged(names)    the window's channels changed, and channels `names` start Codex otherwise now or are gone:
+ *                             their app-servers take no new turn (index.js channelsChanged)
  *   dispose()                 when the engine is disposed
  * `api` is { ctx, log, server(channel), open, fireSessions(ev), holderOf(id, s), subAgentsOf(s, id), codexHomeOf(s),
  * ownServers(), pick(channel), features, openConfig(s, model), modelOf(s, id), choiceOf(s, id), forkParams(s, id),

@@ -376,7 +376,10 @@ function markAsks(events) {
  * { approvalPolicy, sandbox } the same answer gave), existing (the thread was
  * resumed, so Codex has it on disk), model, effort, models() (the entries of model/list), channel and channels() (the
  * channel it runs on and every channel's name), moveTo(name, { persisted }) (resolves with the new channel's handle,
- * or rejects; while it runs, the requests the conversation makes wait for it), reattach() (resolves with a new handle after the app-server exited), onDispose(id), readFile(path), now,
+ * or rejects; while it runs, the requests the conversation makes wait for it), reattach() (resolves with a new handle after the app-server exited),
+ * relaunch({ persisted }) (resolves with the handle of the app-server its channel starts now, once the one it is loaded
+ * in takes no new turn: _relaunch()) and startsOnWay(s) (how many requests that start a turn of it are on their way to
+ * handle `s`), onDispose(id), readFile(path), now,
  * log; windowSent (the model_context_window given to Codex as it loaded the thread, 0 for none) and windowNow() (the
  * window Codex works with for it, 0 when not known: page-info.js); keepMode(mode) and keptMode() (the approval mode picked
  * last on this machine, for new conversations and in place of an open one's own: keptOver); collaborationModes() (Codex's presets, [{ name, mode }], [] for none) and collaborationMode (the one
@@ -471,6 +474,10 @@ function createConversation(opts) {
      developer_instructions null, for the mode's own. */
   const collabOf = (m) => ({ mode: m, settings: { model: model || String(thread.model || ''), reasoning_effort: effort || null, developer_instructions: null } });
   let channel = String(opts.channel || '');
+  /* Set by the engine (index.js) once the app-server the conversation is loaded in takes no new turn, as its channel
+     would now start Codex otherwise or is gone: the conversation goes to the app-server its channel starts now as soon
+     as nothing of its own runs on the old one (relaunchNow). */
+  let relaunching = false;
   const readFile = opts.readFile || readSmall;
   let title = String(thread.name || wordsOf(requestOf(review.previewTitle(thread.preview))).trim() || '').split('\n')[0];
   /* Whether a turn runs ('working', or 'waiting' on a request of it) or none ('idle'); `status` is the same but for
@@ -681,6 +688,8 @@ function createConversation(opts) {
     if (ev.type === 'userMessage' && !ev.synthetic && !title && typeof ev.text === 'string') title = wordsOf(ev.text).trim().split('\n')[0].trim();
     if (ev.type === 'subagent' && ev.childId) children.set(String(ev.childId), String(ev.title || children.get(String(ev.childId)) || ''));
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
+    /* Its turn over, a conversation marked to leave its app-server leaves it before a turn after it starts. */
+    if (relaunching && ev.type === 'turnEnd') relaunchNow();
   };
   /* What the commands running print, passed on as toolOutput events, merged (live-output.js); opts.outputSchedule in
      place of setTimeout for its waits. */
@@ -995,8 +1004,31 @@ function createConversation(opts) {
   /* The move to another channel under way (setOption), or null: a request made meanwhile, a message's turn among them,
      goes to the app-server the conversation is on once it ends, rather than to one that has let it go. */
   let moving = null;
+  /* Whether something of the conversation's own runs on its app-server, which leaving it would cut off: a turn, a
+     request that starts one on its way there (opts.startsOnWay), or messages in Codex's queue, which Codex starts there
+     itself as the turn before them ends. */
+  const runsHere = () => !!turnId || turnStatus !== 'idle' || (typeof opts.startsOnWay === 'function' && opts.startsOnWay(server) > 0)
+    || ((mine.size > 0 || listed.length > 0) && !queuePaused);
+  /* Leaves an app-server that takes no new turn (relaunching) for the one the conversation's channel starts now
+     (opts.relaunch), unless something of its own runs on it (runsHere): requests made meanwhile wait for the move
+     (moving), and one that fails is tried again by the next request. The move, or null when it does not start. */
+  function relaunchNow() {
+    if (!relaunching || moving || disposed || runsHere() || typeof opts.relaunch !== 'function') return null;
+    relaunching = false;
+    const from = server;
+    const move = Promise.resolve().then(() => opts.relaunch({ persisted }));
+    moving = move;
+    let moved = false;
+    move.then((s) => { moved = true; if (s && s !== from) { server = s; settleLeft(); } },
+      (e) => { if (!disposed) relaunching = true; log(`codex conversation ${id} could not go on in the app-server its channel starts now: ${(e && e.message) || e}`); })
+      /* The channels changed again while it moved: it moves on at once, and after a move that failed with the next
+         request only. */
+      .finally(() => { if (moving === move) moving = null; if (moved && relaunching) relaunchNow(); });
+    return move;
+  }
   async function live() {
     while (moving) await moving.catch(() => {});
+    if (relaunching) { const m = relaunchNow(); if (m) await m; }
     if (!server.exited) return server;
     if (typeof opts.reattach !== 'function') throw new Error('Codex stopped (codex app-server exited)');
     server = await opts.reattach();
@@ -2351,6 +2383,22 @@ function createConversation(opts) {
        found them waiting (src/engines/codex/reply-questions.js); a turn under way keeps its own. */
     _noteAsks: (v) => { if (!turnId && !starting) asksOpen = !!v; },
     get _channel() { return channel; },
+    /* For the engine (index.js): the window's channels changed, and `name` is the channel the conversation reads as now.
+       The options say again which channels there are, so that its pages draw the channel button as the list now
+       stands: there with two channels or more, gone with one. */
+    _channelsChanged: (name) => {
+      if (disposed) return;
+      if (name) channel = String(name);
+      emit({ type: 'options', options: options() });
+    },
+    /* For the engine: the app-server the conversation is loaded in takes no new turn (relaunching). */
+    _relaunch: () => {
+      if (disposed || typeof opts.relaunch !== 'function') return;
+      relaunching = true;
+      relaunchNow();
+    },
+    /* For the engine: whether something of the conversation's own runs on its app-server (runsHere). */
+    _runsHere: () => runsHere(),
     /* The model_context_window given to Codex when it last loaded the thread (0 for none), which the engine sets again
        when it loads it on another app-server. */
     get _windowSent() { return windowSent; },
