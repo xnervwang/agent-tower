@@ -12,8 +12,8 @@
  * the removed line on the left and the added one on the right, the key "version" and the string each in a colour of
  * their own, the string's the theme's colour of strings, and of the strings only the digit that changed marked, 4 on
  * the left and 5 on the right, on a stronger fill than the line's and in the strong ink. A Write of a new file total.js,
- * allowed: its row draws its lines in one column, its keywords in the colours of their kinds (for and return in one,
- * let and const in another, the numbers in a third), nothing marked. A second Edit of total.js, declined: its row draws
+ * allowed: its row draws its lines in one column, as a whole file (lib/claude-whole-file.js), its keywords in the
+ * colours of their kinds (for and return in one, let and const in another, the numbers in a third), nothing marked. A second Edit of total.js, declined: its row draws
  * the change not applied, nothing in it coloured or filled. The reply then holds a JavaScript code block: its code in
  * the same kinds and colours as the rows, none of highlight.js's own classes. With a light theme picked the rows and
  * the block take that theme's colours, and with the first theme back again their own.
@@ -142,7 +142,7 @@ async function run(t) {
       'for and return are in one colour, let and const in another, and the numbers are coloured', all.filter((c) => ['control', 'declaration', 'number'].includes(c.kind)));
     await f.evaluate(bringIn, 'function total(items) {');
     await shot('row-diff-02-write', { features: ['claude-row-diff'], part: C.EDITOR,
-      expect: 'The Write row of total.js, open: its lines in one column, all on green, "function total(items) {" with function in blue, "let sum = 0;" with let blue and 0 light green, "for (const item of items) sum += item.price * item.count;" with for purple and const blue, "return sum;" with return purple, "const LIMIT = 10;" with 10 light green. Not: every line in one colour, or any stronger patch on a word.' });
+      expect: 'The Write row of total.js, open: its lines in one column, numbered 1 to 8 in grey at the left with no + before them, on the box\'s own background, "function total(items) {" with function in blue, "let sum = 0;" with let blue and 0 light green, "for (const item of items) sum += item.price * item.count;" with for purple and const blue, "return sum;" with return purple, "const LIMIT = 10;" with 10 light green. Not: every line in one colour, a green line background, or any stronger patch on a word.' });
 
     // RD3. The declined Edit's row: its change not applied, nothing coloured or filled.
     const r3 = await rowOf(DENIED.new);

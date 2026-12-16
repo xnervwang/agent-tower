@@ -10,8 +10,8 @@
    - to Write WRITE.file, a file that is not there yet, with WRITE.after;
    - to Edit WRITE.file again, replacing DENIED.old with DENIED.new, which the test declines.
    An allow writes the file with the input the answer gives, as the program would run the call, and the call's result
-   is the program's account of it; a deny is the error the program gives a declined call. The model then replies with
-   REPLY, which holds a JavaScript code block. */
+   is the program's account of it, which for a file it made has no hunks; a deny is the error the program gives a
+   declined call. The model then replies with REPLY, which holds a JavaScript code block. */
 const fs = require('fs');
 const path = require('path');
 const { patchOf } = require('./claude-card-diff');
@@ -49,7 +49,7 @@ async function call(ctx, name, input, apply) {
   const now = fs.readFileSync(used.file_path, 'utf8');
   const structuredPatch = patchOf(before || '', now);
   const account = name === 'Write'
-    ? { type: before === null ? 'create' : 'update', filePath: used.file_path, content: used.content, structuredPatch, originalFile: before }
+    ? { type: before === null ? 'create' : 'update', filePath: used.file_path, content: used.content, structuredPatch: before === null ? [] : structuredPatch, originalFile: before }
     : { filePath: used.file_path, oldString: used.old_string, newString: used.new_string, originalFile: before, structuredPatch, userModified: false, replaceAll: false };
   ctx.result(toolId, `The file ${used.file_path} has been updated.`, account);
   return true;
