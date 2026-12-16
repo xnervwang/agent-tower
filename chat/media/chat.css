@@ -82,8 +82,10 @@ body.vscode-high-contrast {
   --at-quiet-button-border: var(--at-hairline-strong);
   --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b);
   --at-slider-fill: oklab(from var(--vscode-button-background) max(l, 0.5) a b);
-  --at-diff-add-bg: rgb(from var(--vscode-diffEditor-insertedTextBackground, #9ccc2c33) r g b / calc(alpha * 0.6));
-  --at-diff-del-bg: rgb(from var(--vscode-diffEditor-removedTextBackground, #ff000033) r g b / max(calc(alpha * 0.45), 0.1));
+  /* An added line on the theme's inserted text, turned from yellow towards green when its hue is in between, at .6 of
+     its alpha; a removed line on the theme's removed text, at .45 of its alpha or more where that would be faint. */
+  --at-diff-add-bg: oklch(from oklab(from var(--vscode-diffEditor-insertedTextBackground, #9ccc2c33) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / calc(alpha * 0.6));
+  --at-diff-del-bg: oklab(from var(--vscode-diffEditor-removedTextBackground, #ff000033) l a b / max(alpha * 0.45, min(alpha * 999, 0.4, 0.041 / hypot(l - 0.25, a, b))));
   --at-radius: 12px;
   --at-well: rgb(0 0 0 / 0.26);
 }
@@ -100,6 +102,9 @@ body.vscode-light {
   --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b);
   --at-slider-fill: oklab(from var(--vscode-button-background) min(l, 0.56) a b);
   --at-well: var(--vscode-textCodeBlock-background, var(--at-fill));
+  /* A light theme's lines take its inserted and removed lines' fills, the added one at .7 of its alpha. */
+  --at-diff-add-bg: oklch(from oklab(from var(--vscode-diffEditor-insertedLineBackground, #9bb95533) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / calc(alpha * 0.7));
+  --at-diff-del-bg: oklab(from var(--vscode-diffEditor-removedLineBackground, #ff000033) l a b / max(alpha * 0.4, min(alpha * 999, 0.4, 0.034 / hypot(l - 0.98, a, b))));
 }
 /* High contrast themes draw every edge with their contrast border and fill nothing. */
 body.vscode-high-contrast {
