@@ -8,7 +8,9 @@
  * as `nohup job &`, and still run. OpenCode 2.4.1 gives every command its shell tool runs
  * OPENCODE_SESSION_ID=<the ACP session id>, and a detached one keeps it while its parent becomes init. So on Linux, a
  * process whose environment names the conversation and that is not under the `opencode acp` this window started is one
- * of them. /proc is read only when asked (a turn starts or ends, the background list opens), and one reading sorts
+ * of them. Only the top of each tree is listed: what a detached command starts is its own (`setsid sh -c 'sleep 200;
+ * echo done'` is one command, not the shell and its sleep), and stopping it stops that too (src/host/agent-stop.js).
+ * /proc is read only when asked (a turn starts or ends, the background list opens), and one reading sorts
  * every process by the conversation it names (scanSessions); a process whose environment cannot be read (another
  * user's) is skipped. Other systems have no such list.
  *
@@ -61,7 +63,8 @@ function sessionOf(env) {
 
 /*
  * Processes of each conversation: a Map from session id to { detached, runs }. `detached` lists, as
- * { pid, command, startedAt }, the processes outside the tree of `rootPid` that are not a run or above or below one;
+ * { pid, command, startedAt }, the processes outside the tree of `rootPid` that are not a run or above or below one,
+ * and none of whose ancestors is one of them;
  * `runs` lists its `opencode run` processes as { pid, command, startedAt, folder, session, fork }, where `session` is
  * the one named with -s, if any. Each is oldest first, at most MAX_LISTED. `only` keeps one session id. `proc` is the
  * /proc folder (tests pass another) and `ticks` the clock ticks per second (100 on Linux).
@@ -125,8 +128,10 @@ function scanSessions({ rootPid = 0, proc = '/proc', ticks = 100, self = process
     const nearRun = new Set();
     for (const d of away) if (above(d.pid).some((p) => runPids.has(p))) nearRun.add(d.pid);
     for (const r of runs) for (const p of above(r.pid)) nearRun.add(p);
+    const awayPids = new Set(away.map((d) => d.pid));
+    const top = (d) => !above(d.pid).slice(1).some((p) => awayPids.has(p));
     out.set(id, {
-      detached: away.filter((d) => !nearRun.has(d.pid)).sort(order).slice(0, MAX_LISTED),
+      detached: away.filter((d) => !nearRun.has(d.pid) && top(d)).sort(order).slice(0, MAX_LISTED),
       runs: runs.sort(order).slice(0, MAX_LISTED),
     });
   }
