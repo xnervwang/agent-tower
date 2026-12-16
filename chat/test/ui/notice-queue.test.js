@@ -142,9 +142,20 @@ test('drawn on nodes: those waiting are marked, the one shown has the button bef
   } finally { delete global.document; }
 });
 
+test('the page has one queue: made once by chat.js, the same one for the parts of the page that have a notice of their own', () => {
+  const dom = fakeDom();
+  try {
+    assert.equal(Q.forPage(), null, 'none before chat.js makes it');
+    const made = Q.forPage({ el: dom.el, icon: dom.icon });
+    assert.equal(Q.forPage(), made);
+    assert.equal(Q.forPage({ el: dom.el, icon: dom.icon }), made, 'made once');
+    assert.notEqual(Q.create({ el: dom.el, icon: dom.icon }), made);
+  } finally { delete global.document; }
+});
+
 test('the page loads the queue, puts its banner of files left out in it as an answer, and Codex\'s page has none', () => {
   assert.match(PANEL, /<script src="\$\{media\('notice-queue\.js'\)\}"><\/script>\n(?:.*\n)*?<script src="\$\{media\('chat\.js'\)\}">/, 'before chat.js');
-  assert.match(PAGE, /const noticeQueue = AGENT !== 'Codex' && window\.NoticeQueue \? window\.NoticeQueue\.create\(\{ el, icon \}\) : null;/);
+  assert.match(PAGE, /const noticeQueue = AGENT !== 'Codex' && window\.NoticeQueue \? window\.NoticeQueue\.forPage\(\{ el, icon \}\) : null;/);
   const paint = /function paintLeftOut\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(paint, /if \(leftOut\.text\) noticeQueue\.put\(leftOutEl, 'answer', leftOut\.text, leftOutEl\.querySelector\('\.att-banner-close'\)\);\n\s*else noticeQueue\.drop\(leftOutEl\);/);
   assert.doesNotMatch(/function paintTrust\(trusted\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1], /noticeQueue/, 'the trust line always shows, as Claude Code\'s does');

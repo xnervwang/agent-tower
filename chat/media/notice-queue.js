@@ -12,10 +12,12 @@
  * not one of them.
  *
  * The pure part, for the tests and the page: added(q, notice), removed(q, id), next(q), shown(q), pager(q). The page
- * loads this file as window.NoticeQueue before chat.js, which makes its queue with create({ el, icon }):
+ * loads this file as window.NoticeQueue before chat.js, which makes the page's queue with forPage({ el, icon }); a part
+ * of the page with a notice of its own over the box takes its turn in the same one, forPage() once chat.js has made it:
  *   put(node, rank, news, before)   node takes its turn with `rank`; `news`, what it says now, puts it first of its rank
  *                                   again when it changes; the pager goes in before `before`, its close button
  *   drop(node)                      node is no longer up
+ * create({ el, icon }) makes a queue of its own.
  */
 (function (root, factory) {
   const api = factory();
@@ -126,5 +128,12 @@
     return { put, drop };
   }
 
-  return { RANKS, TITLE, added, removed, next, shown, pager, create };
+  /* The page's queue: made the first time with `deps`, and the same one after. */
+  let own = null;
+  function forPage(deps) {
+    if (!own && deps) own = create(deps);
+    return own;
+  }
+
+  return { RANKS, TITLE, added, removed, next, shown, pager, create, forPage };
 }));

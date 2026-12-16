@@ -9799,7 +9799,7 @@
      Codex's page says these in its notifications, as Codex's own page does. */
   let leftOut = { text: '', fromFiles: '' };
   /* The notices over a Claude Code or OpenCode page's box that take turns, one shown with "N of M" (notice-queue.js). */
-  const noticeQueue = AGENT !== 'Codex' && window.NoticeQueue ? window.NoticeQueue.create({ el, icon }) : null;
+  const noticeQueue = AGENT !== 'Codex' && window.NoticeQueue ? window.NoticeQueue.forPage({ el, icon }) : null;
   const leftOutEl = AGENT === 'Codex' ? null : (() => {
     const bar = el('div', 'att-banner');
     bar.setAttribute('role', 'alert');
