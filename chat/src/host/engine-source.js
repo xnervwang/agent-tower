@@ -84,6 +84,8 @@
  *                           no page of this window shows takes its state from there: the engine's list says only whether
  *                           a turn runs, not that background work goes on after it
  *   open(id, where)         Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'
+ *   firstPlace()            optional: 'sidebar' while a row of the list that names no place, and was not open before,
+ *                           opens in the sidebar (agentTower.chat.preferredLocation), else 'tab'
  *   fork(id)                optional Promise<boolean>: copies the whole conversation and opens the copy; whether it
  *                           opened. Without it, the rows offer no Fork Conversation
  *   closeTabs(id)           Promise: closes the chat tabs of the conversation in this window, and the sidebar's when
@@ -102,7 +104,11 @@
  *   officialThreads()       optional: the ids of the Codex conversations that tabs of Codex's panel in this window hold
  *   sidebarFront()          optional: the conversation the sidebar shows while the sidebar is on the screen, or '';
  *                           with no tab in front it is the one in front, as for the OpenCode source
- *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() may have changed
+ *   sidebarAhead()          optional: while the sidebar is on the screen and was brought forward after every chat tab,
+ *                           the conversation it shows, or '' when it shows none; otherwise null. Then that one is in
+ *                           front, also while a chat tab is the active tab, as for the OpenCode source
+ *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() or sidebarAhead() may have changed
+ *   bringForward(panel)     optional: brings a page of the conversation forward, for reveal(); else panel.reveal()
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agenttower-source.js
  *   folders()               the window's folders as paths
  *   mark(engine)            optional: { light, dark } Uris of the mark Agent Tower draws for the agent (src/host/logo.js)
@@ -167,13 +173,20 @@ const AGENTS = Object.freeze([
     logo: { extension: 'openai.chatgpt', light: 'resources/blossom-black.svg', dark: 'resources/blossom-white.svg' } },
 ]);
 const PLACES = Object.freeze(['tab', 'sidebar']);
+const SIDEBAR_FIRST = Object.freeze(['sidebar', 'tab']);
+/* Where an agent starts a temporary conversation: Claude Code's only in a tab, as Claude Code Plus has it, Codex's in
+   either, as Codex Plus has it. The list greys out the other half of its New bar while the hourglass is on. */
+const TAB_ONLY = Object.freeze(['tab']);
+const temporaryPlaces = (agent) => (agent.engine === 'claude' ? TAB_ONLY : PLACES);
 /* A Codex conversation's goal (src/engines/codex/goals.js): Pause, Resume and Clear Goal on its row, as Codex Plus's
    list has them. */
 const GOAL_OWN = Object.freeze([Object.freeze({ id: 'goal.pause', title: 'Pause Goal' }), Object.freeze({ id: 'goal.resume', title: 'Resume Goal' }),
   Object.freeze({ id: 'goal.clear', title: 'Clear Goal' })]);
 /* Fork Conversation on a row, as the OpenCode conversations' rows have it, while deps.fork is given. */
 const FORK_OWN = Object.freeze({ id: 'fork', title: 'Fork Conversation' });
-const actionsOf = (agent, fork) => Object.freeze({ open: PLACES, create: PLACES, rename: true, delete: true, close: true,
+/* The first place of `open` is where the list opens a row that names none and has no last place (src/session-list.js). */
+const actionsOf = (agent, fork, first = 'tab') => Object.freeze({ open: first === 'sidebar' ? SIDEBAR_FIRST : PLACES, create: PLACES,
+  temporary: temporaryPlaces(agent), rename: true, delete: true, close: true,
   own: Object.freeze([...(fork ? [FORK_OWN] : []), ...(agent.engine === 'codex' ? GOAL_OWN : [])]) });
 /* The goal's badge, by its status, as Codex Plus words it; a goal that is done has none. */
 const GOAL_WORD = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
@@ -374,6 +387,9 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
   const lastReply = Math.max(Number(row.lastReplyAt) || 0, (here && Number(here.lastReplyAt)) || 0, (!here && host && Number(host.lastReplyAt)) || 0);
   if (lastUser) out.lastUserAt = lastUser;
   if (lastReply) out.lastReplyAt = lastReply;
+  /* Open here with no message yet, as a new conversation's page before its first one, the sidebar's empty view among
+     them: the list's Next and Previous Conversation pass over it unless it is the one in front. */
+  if (here && !lastUser && !lastReply && !(Number(row.lastActiveAt) > 0)) out.blank = true;
   if (here) {
     const c = toConversation(here);
     out.activity = c.activity;
@@ -503,9 +519,15 @@ function createEngineSource(agent, deps) {
   const inTab = (id) => {
     try { return vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => tabSession(t) === id)); } catch (_) { return false; }
   };
-  /* The conversation in front: the chat tab's in front, or with no tab in front the sidebar's while it shows one. */
+  /* The conversation in front: the sidebar's while it is in front of the chat tabs (deps.sidebarAhead), unless a tab not
+     ours is the active tab; else the chat tab's in front, or with no tab in front the sidebar's while it shows one. */
   const frontSession = () => {
     const tab = activeTab();
+    if (typeof deps.sidebarAhead === 'function' && (!tab || tabSession(tab) !== null)) {
+      let ahead = null;
+      try { ahead = deps.sidebarAhead(); } catch (_) { ahead = null; }
+      if (typeof ahead === 'string') return ahead;
+    }
     if (tab) return tabSession(tab) || '';
     try { return typeof deps.sidebarFront === 'function' ? String(deps.sidebarFront() || '') : ''; } catch (_) { return ''; }
   };
@@ -528,7 +550,17 @@ function createEngineSource(agent, deps) {
     } catch (_) { return null; }
   };
 
-  const open = () => deps.manager.list().filter((s) => mine(s.sessionId));
+  /* A conversation open here that waits for its first message with no thread (its standsBy(), as Codex's page for a
+     new conversation): it is not listed, as Codex lists no conversation before its first message; the one that
+     message starts is. */
+  const waits = (id) => {
+    try {
+      const e = typeof deps.manager.get === 'function' ? deps.manager.get(id) : null;
+      const c = e && e.conversation;
+      return !!c && typeof c.standsBy === 'function' && c.standsBy() === true;
+    } catch (_) { return false; }
+  };
+  const open = () => deps.manager.list().filter((s) => mine(s.sessionId) && !waits(s.sessionId));
   const briefOn = () => { try { return typeof deps.brief === 'function' && deps.brief(agent.engine) === true; } catch (_) { return false; } };
   const planOn = (full = false) => { try { return typeof deps.planOn !== 'function' || deps.planOn(agent.engine, full) !== false; } catch (_) { return true; } };
   /* The plan file a conversation's listing counts, while the work plan runs. */
@@ -897,7 +929,9 @@ function createEngineSource(agent, deps) {
       const temporary = !!args && args.temporary === true;
       if (temporary && !canTemp()) return { results: [{ sessionId: '', outcome: 'refused', reason: 'Not started: this window cannot start temporary conversations.' }] };
       try {
-        const id = await deps.create(agent.engine, placeOf(args), temporary ? { temporary: true } : undefined);
+        /* A temporary one asked for where this agent starts none opens in a tab. */
+        const where = temporary && !temporaryPlaces(agent).includes(placeOf(args)) ? 'tab' : placeOf(args);
+        const id = await deps.create(agent.engine, where, temporary ? { temporary: true } : undefined);
         if (temporary && typeof id === 'string' && id) temps().answered(id);
         return { results: [{ sessionId: typeof id === 'string' ? id : '', outcome: 'done', reason: '' }] };
       } catch (e) {
@@ -929,7 +963,11 @@ function createEngineSource(agent, deps) {
     onDidFocus: focused.event,
     onDidChangeConversations: conversationsChanged.event,
     onDidChangeSessions: sessionsChanged.event,
-    sessionActions: actionsOf(agent, typeof deps.fork === 'function'),
+    get sessionActions() {
+      let first = 'tab';
+      try { first = typeof deps.firstPlace === 'function' ? deps.firstPlace() : 'tab'; } catch (_) { /* a tab */ }
+      return actionsOf(agent, typeof deps.fork === 'function', first);
+    },
     /* The row above the plan, such as the offer of Python when none was found (deps.planNotice). */
     planNotice: () => { try { return deps.planNotice ? deps.planNotice(agent.engine) || null : null; } catch (_) { return null; } },
     onDidChangePlanNotice: (fn) => (typeof deps.onDidChangePlanNotice === 'function' ? deps.onDidChangePlanNotice(fn) : { dispose() {} }),
@@ -969,7 +1007,9 @@ function createEngineSource(agent, deps) {
     reveal(sessionId) {
       if (!mine(sessionId)) return Promise.resolve(false);
       const p = deps.manager.panelOf ? deps.manager.panelOf(sessionId) : null;
-      if (p) { try { p.reveal(p.viewColumn); return Promise.resolve(true); } catch (_) { return Promise.resolve(false); } }
+      if (p) {
+        try { if (typeof deps.bringForward === 'function') deps.bringForward(p); else p.reveal(p.viewColumn); return Promise.resolve(true); } catch (_) { return Promise.resolve(false); }
+      }
       if (restored(sessionId) || inTab(sessionId)) return Promise.resolve().then(() => deps.open(sessionId, 'tab')).then((r) => r === true, () => false);
       if (typeof deps.official !== 'function') return Promise.resolve(false);
       return Promise.resolve().then(() => deps.official(sessionId)).then((r) => r === true, () => false);

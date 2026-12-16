@@ -59,17 +59,11 @@ test('the rail stays where it is when a bar over the message box is far from it,
   assert.equal(top(200, 120, 176), 87, 'in a panel too short for both, it stays 4px under the log\'s top');
 });
 
-test('the jump button is named Jump to bottom on every agent\'s page; on Codex\'s it is 32px over the middle of the log, 24px above the bottom bar, with three dots while a turn runs', () => {
+test('the jump button is named Jump to bottom on every agent\'s page, and is the same button on Codex\'s', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  const r = (sel) => { const i = css.indexOf(`${sel} {`); return i < 0 ? '' : css.slice(i, css.indexOf('}', i) + 1); };
-  const b = r('body[data-agent="Codex"] #toBottom');
-  for (const want of [/right: auto;/, /left: 50%;/, /bottom: calc\(var\(--float-h, 0px\) - var\(--fade, 0px\) \+ 24px\);/, /width: 32px;/, /height: 32px;/,
-    /transform: translateX\(-50%\);/, /animation: to-bottom-in 120ms ease-out;/]) assert.match(b, want);
-  assert.match(r('body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom'), /width: 40px;/, 'a pill while a turn runs');
-  assert.ok(css.includes('body[data-agent="Codex"][data-status]:not([data-status="idle"]) #toBottom:not(:hover) .tb-dots {'), 'its dots, the arrow under the pointer');
+  assert.ok(!css.includes('body[data-agent="Codex"] #toBottom') && !css.includes('.tb-dots'), 'no button of Codex\'s own');
   assert.match(page, /if \(toBottom\) \{ toBottom\.title = 'Jump to bottom'; toBottom\.setAttribute\('aria-label', 'Jump to bottom'\); \}/, 'as the Claude Code panel\'s new look names it');
   assert.ok(!page.includes("'Scroll to bottom'"));
-  assert.match(page, /toBottom\.hidden = AGENT === 'Codex' \? log\.scrollHeight - log\.scrollTop - log\.clientHeight <= CX_TO_BOTTOM/, 'shown once the log is more than 112px from its end');
-  assert.match(page, /const CX_TO_BOTTOM = 112;/);
+  assert.ok(!page.includes('CX_TO_BOTTOM'));
 });

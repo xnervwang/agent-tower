@@ -109,7 +109,7 @@ test("a running subagent's card says its step, how long it has run and its token
   assert.match(PAGE, /function subStep\(e\) \{\n\s*const \{ child \} = subRow\(e\);/, "the step is the last of the subagent's own steps in the log");
   assert.match(PAGE, /const TASK_WORDS = \{ shell: 'shell', monitor: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' \};/,
     "the kinds of Claude Code's background tasks as its panel words them");
-  assert.match(PAGE, /const kind = AGENT === 'Claude Code' && e\.kind === 'command' \? TASK_WORDS\[e\.taskKind\] \|\| String\(e\.taskKind \|\| 'shell'\)\.replace\(\/_\/g, ' '\) : MAP_WORDS\[e\.kind\] \|\| e\.kind;/);
+  assert.match(PAGE, /function kindOf\(e\) \{\n\s*return AGENT === 'Claude Code' && e\.kind === 'command' \? TASK_WORDS\[e\.taskKind\] \|\| String\(e\.taskKind \|\| 'shell'\)\.replace\(\/_\/g, ' '\) : MAP_WORDS\[e\.kind\] \|\| e\.kind;/);
 });
 
 test("a subagent's details are laid out as the Claude Code panel's: its tokens with its time, its report before its prompt, and Open transcript where the engine names the file", () => {

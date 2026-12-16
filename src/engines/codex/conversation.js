@@ -55,9 +55,10 @@
  * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request, as does
  * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change or permission request allowed by hand in Ask for
  * approval mode, an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does, once; the
- * requests of its sub-agents are not counted. While that suggestion stands, the turns this extension starts on its own
- * (a wake-up's, a notice's) wait, as Codex's panel defers its automatic turns: holdsAutomaticTurns() says so until the
- * mode changes, the user sends a message, or dismissNudge() says the suggestion was answered.
+ * requests of its sub-agents are not counted. While that suggestion stands, a notice this extension starts a turn with
+ * waits, as Codex's panel defers its automatic turns: holdsAutomaticTurns() says so until the mode changes, the user
+ * sends a message, or dismissNudge() says the suggestion was answered. A wake-up goes at its time all the same
+ * (wakeup.js), and its message is not the user's.
  *
  * A turn that failed in a way Codex's panel offers to resume (resumableOf) ends with its error's `resumable` set, live
  * and replayed; one the user stopped ends 'aborted'. resumeInterrupted() then starts a turn with no input of trigger
@@ -122,6 +123,7 @@ const permissionPicks = require('./permission-picks');
 const { withEnd } = require('../../../chat/src/notices');
 const turnFigures = require('./turn-figures');
 const { createLiveOutput } = require('./live-output');
+const { wakeupMessage } = require('./wakeup');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -1338,8 +1340,9 @@ function createConversation(opts) {
     const trigger = extra && !Array.isArray(extra) && typeof extra.turnTrigger === 'string' && TRIGGER.test(extra.turnTrigger) ? { turnTrigger: extra.turnTrigger } : {};
     asksOpen = false;
     asksAsked = false;
-    /* The user's message answers the suggestion of Approve for me, as far as holding automatic turns goes. */
-    nudgeOpen = false;
+    /* The user's message answers the suggestion of Approve for me, as far as holding automatic turns goes; a wake-up's,
+       which goes while it stands (wakeup.js), does not. */
+    if (!wakeupMessage(text)) nudgeOpen = false;
     lastUserAt = now();
     const attachments = attachmentsOf(input, extra);
     const clientId = randomUUID();

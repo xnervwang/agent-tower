@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The commands of the chat page's right-click menu on a link and on words selected in a reply (chat/index.js), run with
- * the page's data-vscode-context as their argument: Copy Link, Open in Integrated Browser, Reveal in Explorer View and
- * Quote Reply Text.
+ * the page's data-vscode-context as their argument: Copy Link, Open in Integrated Browser, Reveal in Explorer View,
+ * Quote Reply Text and Ask Side Question About Reply Text, the last three on the chat page the menu was opened on.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -66,4 +66,74 @@ test('Copy Link copies the link, Open in Integrated Browser falls back to the Si
 
   assert.strictEqual(await run('addToGroup', { agentTowerChatSession: 'ses_abc' }), true);
   assert.deepStrictEqual(grouped, [[require('../../src/host/agenttower-source').ID, 'ses_abc']], 'Add to Group goes to Agent Tower with the conversation and the source it is listed under');
+});
+
+const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms = 10000) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await fn();
+    if (v || Date.now() > end) return v;
+    await settle(30);
+  }
+};
+
+test("Reveal in Explorer View, Quote Reply Text and Ask Side Question act on the chat page the menu was opened on: a tab's, the sidebar's, and of two tabs of one conversation the one the menu names by its kind and then the one in front", async () => {
+  await extension.deactivate();
+  const api = extension.activate(context, { core });
+  try {
+    await api.test.registered;
+    const run = (c, ctx) => control.state.handlers[`agentTower.chat.${c}`](ctx);
+    const opened = [];
+    control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
+    const provider = control.state.editors['agentTower.chat.chat'].provider;
+    const tabOf = async (uri, opts) => {
+      const panel = control.panel(opts);
+      await provider.resolveCustomEditor(provider.openCustomDocument(uri), panel);
+      panel.fromPage({ type: 'ready' });
+      return panel;
+    };
+    await run('newConversation');
+    const tabUri = opened[opened.length - 1];
+    const a = tabUri.path.slice(1).split('/')[0];
+    const tab = await tabOf(tabUri);
+
+    const viewId = api.test.sidebar().viewId;
+    const view = control.view();
+    let built = false;
+    control.state.handlers[`${viewId}.focus`] = () => { if (!built) { built = true; control.state.views[viewId].provider.resolveWebviewView(view); } view.show(); };
+    await run('newConversationInSidebar');
+    const b = await until(() => api.test.sidebar().current);
+    assert.ok(b && b !== a, 'a conversation in the sidebar');
+    await until(() => view.webview.html.includes('chat.js'));
+    view.fromPage({ type: 'ready' });
+
+    const dir = fs.mkdtempSync(path.join(HOME, 'reveal-'));
+    const file = path.join(dir, 'README.md');
+    fs.writeFileSync(file, '# a\n');
+    const revealed = () => control.state.commands.filter(([c]) => c === 'revealInExplorer').map(([, u]) => u.fsPath);
+    const notices = control.state.said.length;
+    assert.strictEqual(await run('revealLink', { agentTowerChatSession: a, agentTowerChatLink: true, agentTowerChatFile: true, link: file, path: file, webview: 'agentTower.chat.chat' }), true, 'from a tab');
+    assert.strictEqual(await run('revealLink', { agentTowerChatSession: b, agentTowerChatLink: true, agentTowerChatFile: true, link: file, path: file, webview: viewId }), true, 'from the sidebar');
+    assert.deepStrictEqual(revealed(), [file, file], 'the Explorer shows the file');
+    assert.deepStrictEqual(control.state.said.slice(notices), [], 'with no error');
+    assert.strictEqual(await run('revealLink', { agentTowerChatSession: a, path: path.join(dir, 'gone.md'), webview: 'agentTower.chat.chat' }), false);
+    assert.match(control.state.said[control.state.said.length - 1].message, /gone\.md is not there any more/, 'a file that is gone is said so');
+
+    const quotes = (p) => p.webview.posted.filter((m) => m.type === 'quote' || m.type === 'askAbout').map(({ now, ...m }) => m);
+    assert.strictEqual(await run('quoteSelection', { agentTowerChatSession: a, agentTowerChatReplySelected: true, text: 'simple habit', webview: 'agentTower.chat.chat' }), true);
+    assert.strictEqual(await run('askAboutSelection', { agentTowerChatSession: b, agentTowerChatReplySelected: true, text: 'one rule', webview: viewId }), true);
+    assert.deepStrictEqual(quotes(tab), [{ type: 'quote', text: 'simple habit' }], "the tab's page has the quote");
+    assert.deepStrictEqual(quotes(view), [{ type: 'askAbout', text: 'one rule' }], "the sidebar's page has the side question");
+
+    /* The same conversation in a second tab, in front: the quote goes to that one. */
+    tab.active = false;
+    const second = await tabOf(tabUri, { active: true });
+    assert.strictEqual(await run('quoteSelection', { agentTowerChatSession: a, agentTowerChatReplySelected: true, text: 'second', webview: 'agentTower.chat.chat' }), true);
+    assert.deepStrictEqual(quotes(second), [{ type: 'quote', text: 'second' }]);
+    assert.deepStrictEqual(quotes(tab), [{ type: 'quote', text: 'simple habit' }]);
+    fs.rmSync(dir, { recursive: true, force: true });
+  } finally {
+    await extension.deactivate();
+  }
 });

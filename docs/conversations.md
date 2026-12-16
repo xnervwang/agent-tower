@@ -32,6 +32,8 @@ To switch agents, click the logo. The menu lists the agents that can start conve
 
 The half you used last has your theme's primary button colour. The other half has the secondary button colour. Before you use either half, `New in tab` has the primary colour. If the agent can't open a conversation in one of the two places, that half is disabled. When the sidebar is narrow, the half with the secondary colour shows only its icon.
 
+In the **Conversations** sidebar's title bar, click `New Session` (the plus button after the search and filter icons) to start a conversation with the agent shown by the New bar's logo. `New Session` uses the half with the primary button colour to open the conversation in a tab or in the sidebar unless that half is disabled, in which case it uses the other half. If the hourglass is on, the conversation is temporary and the hourglass turns off. `New Session` is not in the Command Palette.
+
 If the conversation doesn't start, you see `No new conversation: <reason>`. To start one in a group, use `New Conversation in This Group` in the [group's menu](organize-conversations.md#group-conversations).
 
 ## Sections of the list
@@ -107,25 +109,41 @@ Click a row or press Enter on a highlighted row to open its conversation. If it'
 | Open in this window | Brings it to the front, in its tab or in the sidebar |
 | Open in another VS Code window on this machine | That window shows it and comes to the front, except in the cases in [Known limits](known-limits.md#bringing-another-window-to-the-front). If that window does not answer within 5 seconds: `"<title>" is open in <place>, which did not answer. Close it there, or reload that window, to open it here.` |
 | Open only in a terminal or another program | Nothing opens. A notification asks you to close it there first, so that two programs do not write the same conversation |
-| Not open | It opens in this window, where you last had it, else where its agent opens conversations first, usually a tab |
+| Not open | It opens in this window, where you last had it, else where its agent opens conversations first: for the conversations of Agent Tower's chat pages, where `agentTower.chat.preferredLocation` says, a tab by default |
 
 To choose where to open a conversation, use `Open in Tab` or `Open in Sidebar` in the row's right-click menu, or, for a Claude Code or Codex conversation, `Open in Agent Tower Chat` ([chat pages](chat.md)). Opening an [archived conversation](archive-and-delete.md) leaves it in `Archived`. In a trusted workspace, sending it a message from an Agent Tower tab or another program moves it to **Ungrouped**.
 
+When you select one row and its conversation is open in this or another VS Code window, the right-click menu starts with `Switch to Session`, which brings the conversation to the front in that window. If the conversation isn't open and its agent can open conversations from the list, the menu starts with `Resume Session`, which opens it where you last had it just as clicking the row does.
+
 ## Narrow the list
 
-Use the chips, search box and agent filter to choose which rows you see. Each chip above the sections shows a count:
+You can narrow the list with the filter menu, the search box and the agent filter. To open the filter menu, click the funnel button at the right end of its own row under the New bar. The button is hidden when the list has no conversations.
 
-- `All`: conversations that match the search and agent filter.
-- `Open`: conversations open in this window.
-- `Running`: conversations with a turn or background work in progress.
-- `Needs you`: conversations with a red dot or red ring.
+`Status` and `Tabs` are headings. Each choice has a checkbox and a count:
+
+- `Active` includes conversations in `Needs input` or `Working` and conversations with a reply you haven't read. It also keeps the conversation in front.
+- `Status`
+  - `Needs input`: conversations with a red dot or red ring.
+  - `Working`: conversations with a turn or background work in progress that aren't waiting for you. They have a green dot or green ring.
+  - `Completed`: conversations in neither of the other two statuses.
+- `Tabs`
+  - `Open`: conversations open in this window.
+  - `Closed`: conversations not open in this window.
 - `Pinned`: conversations with a purple pin.
 
-Click the selected chip again to return to `All`. When you hide an agent or enter a search, the chip counts include only rows that remain visible under those filters.
+You can tick any number of choices. The menu stays open while you tick them. Click outside it or press `Escape` to close it. While any choice is ticked, the funnel is filled, the button looks pressed and archived conversations are hidden.
+
+If you tick any `Status` choices, a conversation must match one of them. If you also tick a choice under `Tabs`, it must match one of your `Tabs` choices too. You can use `Tabs` on its own. Ticking `Pinned` requires a pin. Ticking `Active` adds its conversations whatever else you've ticked.
+
+The counts include all conversations that aren't archived from the agents you've chosen to show. A conversation that appears in two sections counts once. Searching doesn't change the counts.
+
+If your choices hide all the conversations left by the search and the agent filter, you see `No conversations match the filter` with a `Clear filter` button. If only `Active` is ticked and there's no search, the message is `No active conversations` instead. Click `Clear filter` to untick all choices and keep your search.
+
+Your filter choices survive the view redrawing and a reload of the window.
 
 To search, click the search icon in the view's title bar, run **Agent Tower: Search Conversations** or start typing while the list has focus. Search matches the title or Git branch. Four or more characters with no spaces also match part of the session ID. Press `Enter` to open the first match. Press `Escape` to clear the box and `Escape` again to close it. Your search survives the view redrawing, but not a reload.
 
-Click the filter icon or run **Agent Tower: Choose the Agents Shown**. The menu lists each agent with a checkbox. Clear it to hide that agent's rows. If no rows match your filters, you see `No conversations match`.
+Click the funnel icon in the view's title bar or run **Agent Tower: Choose the Agents Shown**. The menu lists each agent with a checkbox. Clear it to hide that agent's rows. If no rows match your filters, you see `No conversations match`.
 
 ![A search for "budget" in the Conversations sidebar, with one matching conversation](../images/shots/conversations-search.png)
 
@@ -137,7 +155,9 @@ You can choose from up to 200 conversations, with open conversations first, foll
 
 This command uses the same search rules as the search box. If you enter part of a session ID, the list highlights that text in each matching ID.
 
-In the Command Palette, **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** open the conversation after or before the one in front, following the Conversations sidebar's group order and then **Ungrouped**, wrapping between the last and first conversations and skipping **Recently closed** and **Archived**. If none of those conversations is in front, **Agent Tower: Next Conversation** opens the first and **Agent Tower: Previous Conversation** opens the last.
+In the Command Palette, **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** open the conversation after or before the one in front, following the Conversations sidebar's group order and then **Ungrouped**, wrapping between the last and first conversations and skipping **Recently closed** and **Archived**. If none of those conversations is in front, **Agent Tower: Next Conversation** opens the first and **Agent Tower: Previous Conversation** opens the last. Bringing the chat sidebar forward or clicking into it puts its conversation in front even if a chat tab is still the active editor tab; bringing a chat tab forward, clicking the tab, or clicking into its page puts that tab's conversation in front again.
+
+Both commands skip a conversation that has no message yet, such as the new conversation shown in the empty chat sidebar, unless it is the one in front.
 
 ![Find Conversation by Title or ID with "budget" typed](../images/shots/conversations-find.png)
 
@@ -151,7 +171,7 @@ Run **Agent Tower: Reopen Closed Conversation** from the view's `...` menu or th
 
 ## Organize, archive and delete conversations
 
-You can pin, rename, colour or group conversations and mark them as read. See [Organize conversations](organize-conversations.md) to select several at once, use the keyboard and row menu, or show background runs. You can also [archive a conversation](archive-and-delete.md) by hand or have the list archive it when it goes idle, and delete it once it is archived.
+You can pin, rename, colour or group conversations and mark them as read. See [Organize conversations](organize-conversations.md) to select several at once, use the keyboard and row menu, or show background runs. You can also [archive a conversation](archive-and-delete.md) by hand or have the list archive it when it goes idle, and you can delete it whether it is archived or not.
 
 ## Account & usage
 
@@ -171,7 +191,7 @@ The crown appears whichever agent the [supervisor](supervisor.md) runs in.
 
 In an untrusted workspace, you can view and open conversations without changing them. You can use the chips, search, the agent filter and **Agent Tower: Find Conversation by Title or ID...**. `Mark as Unread` and `Mark as Read` apply in this window; the marks are saved once you trust the workspace.
 
-You don't see the New bar, the hourglass or the row buttons. You can't drag or rename conversations. The row menu offers only `Open in Tab`, `Open in Sidebar`, `Mark as Unread` and `Mark as Read`. No conversations are archived or deleted automatically.
+You don't see the New bar, the hourglass or the row buttons. You also see the `New Session` and `New Group` buttons disabled in the view's title bar. You can't drag or rename conversations. The row menu offers only `Switch to Session`, `Resume Session`, `Open in Tab`, `Open in Sidebar`, `Mark as Unread` and `Mark as Read`. No conversations are archived or deleted automatically.
 
 Above the list you see `Restricted Mode: the list shows conversations and changes nothing. Some agents start only in a trusted workspace.` The notice includes a **Manage Workspace Trust** button.
 

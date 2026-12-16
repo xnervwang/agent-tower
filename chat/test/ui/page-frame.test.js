@@ -58,7 +58,7 @@ test('a page in a tab has a header over the conversation with its title, Bookmar
     assert.match(html, /<body [^>]*>\n<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"( hidden)?><i class="codicon codicon-[\w-]+" aria-hidden="true"><\/i><\/button>){3}<\/div><\/header>\n<div id="worktreeBar"/,
       `${engine}: first on the page, before the bar of another working tree`);
     const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"[^>]*><i class="codicon codicon-([\w-]+)"/g)].map((m) => [m[1], m[2], m[3]]);
-    assert.deepEqual(buttons, [['headMarks', 'Bookmarks and your messages', 'bookmark'], ['headHistory', 'Open another conversation of this folder', 'history'], ['headNew', 'New conversation', 'add']]);
+    assert.deepEqual(buttons, [['headMarks', 'Bookmarks', 'bookmark'], ['headHistory', 'Open another conversation of this folder', 'history'], ['headNew', 'New conversation', 'add']]);
     chat.dispose();
   }
   for (const engine of ['claude', 'opencode', 'codex']) {
@@ -68,15 +68,16 @@ test('a page in a tab has a header over the conversation with its title, Bookmar
   }
 });
 
-test('the header shows the conversation\'s title, and its buttons open the list of your messages, the history list under it and /new', () => {
+test('the header shows the conversation\'s title, and its buttons open the Bookmarks panel, the history list under it and /new', () => {
   assert.match(PAGE, /document\.title = h\.title \|\| 'New conversation';\n {4}paintPageHead\(\);/, 'the title as the page learns it');
   assert.match(PAGE, /function paintPageHead\(\) \{\n {4}if \(!headTitle\) return;\n {4}const t = \(head && head\.title\) \|\| '';\n {4}if \(headTitle\.textContent !== t\) \{ headTitle\.textContent = t; headTitle\.title = t; \}/,
     'none before the conversation has one, and whole in its hover');
   assert.match(PAGE, /function toggleOutline\(\) \{ outlineOpen = !outlineOpen; keep\(\{ outline: outlineOpen \}\); renderSide\(\); if \(outlineOpen\) outlineFilter\.focus\(\); \}\n {2}navBtn\.addEventListener\('click', toggleOutline\);/);
-  assert.match(PAGE, /headMarks\.addEventListener\('click', toggleOutline\);/, 'Bookmarks: the list the rail\'s handle opens');
-  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\) && !\(headMarks && headMarks\.contains\(e\.target\)\)\) closeOutline\(\);/,
-    'a click on it is not a click elsewhere that closes the list');
-  assert.match(PAGE, /headMarks\.disabled = !rows\.length;\n {6}headMarks\.setAttribute\('aria-pressed', outlineOpen && rows\.length \? 'true' : 'false'\);/, 'with nothing to list it does nothing');
+  assert.doesNotMatch(PAGE, /headMarks\.addEventListener\('click', toggleOutline\);/, 'Bookmarks does not open the rail\'s list');
+  assert.match(PAGE, /const MP = headMarks && window\.BookmarksPanel \? window\.BookmarksPanel\.create\(\{ api, el, icon, button: headMarks,/,
+    'Bookmarks opens the Bookmarks panel (bookmarks-panel.test.js)');
+  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\)\) closeOutline\(\);/,
+    'a click on it is a click elsewhere that closes the list');
   assert.match(PAGE, /if \(!H\) \{ api\.postMessage\(\{ type: 'pageCommand', name: 'history' \}\); return; \}\n {6}if \(H\.isOpen\(\)\) \{ H\.close\(\); return; \}/, 'the history button opens and closes the list, or has the host open it');
   assert.match(PAGE, /H\.open\('top', \{ top: Math\.round\(pageHead\.getBoundingClientRect\(\)\.bottom \+ 4\), right: Math\.max\(8, Math\.round\(window\.innerWidth - acts\.right\)\) \}\);/, 'under the header, its right edge at the buttons\'');
   assert.match(PAGE, /\$\('headNew'\)\.addEventListener\('click', \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'new' \}\)\);/);
@@ -105,15 +106,14 @@ test('the header is 34px over a hairline, its title in bold from the column\'s l
 
 test('the button back to the end shows once the log leaves its end, round over the middle of the message box, with a dot while rows came in below', () => {
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
-  const b = rule('body:not([data-agent="Codex"]) #toBottom');
+  const b = rule('body #toBottom');
   for (const decl of ['right: auto;', 'left: 50%;', 'bottom: calc(var(--float-h, var(--fade)) - var(--fade) + 8px);', 'width: 28px;', 'height: 28px;', 'transform: translateX(-50%);',
     'background: var(--at-raised);']) assert.ok(b.includes(decl), decl);
-  const dot = rule('body:not([data-agent="Codex"]) #toBottom.has-new::after');
-  for (const decl of ['width: 7px;', 'height: 7px;', 'border-radius: 50%;', 'background: #d97757;']) assert.ok(dot.includes(decl), decl);
-  assert.match(PAGE, /toBottom\.hidden = AGENT === 'Codex' \? log\.scrollHeight - log\.scrollTop - log\.clientHeight <= CX_TO_BOTTOM\n {6}: atBottom\(\);/,
-    'away from the end however short the log, not only from a log half a page taller than the panel');
-  assert.match(PAGE, /if \(atBottom\(\)\) newBelow = false;\n {4}toBottom\.classList\.toggle\('has-new', AGENT !== 'Codex' && newBelow && !toBottom\.hidden\);/);
-  assert.match(PAGE, /const noteBelow = \(\) => \{\n {4}if \(AGENT === 'Codex' \|\| stick\) return;\n {4}newBelow = true;/, 'not on a Codex page, whose button is Codex\'s');
+  const dot = rule('body #toBottom.has-new::after');
+  for (const decl of ['width: 7px;', 'height: 7px;', 'border-radius: 50%;', 'background: #d97757;', 'box-shadow: 0 0 0 2px var(--page-bg);']) assert.ok(dot.includes(decl), decl);
+  assert.match(PAGE, /toBottom\.hidden = atBottom\(\);/, 'away from the end however short the log, not only from a log half a page taller than the panel');
+  assert.match(PAGE, /if \(atBottom\(\)\) newBelow = false;\n {4}const news = newBelow && !toBottom\.hidden;\n {4}toBottom\.classList\.toggle\('has-new', news\);\n {4}toBottom\.title = news \? 'Jump to bottom: new messages' : 'Jump to bottom';/);
+  assert.match(PAGE, /const noteBelow = \(\) => \{\n {4}if \(stick\) return;\n {4}newBelow = true;/, 'on every agent\'s page');
   assert.match(PAGE, /if \(wasAtBottom\) scheduleEnd\(\);\n {6}else if \(\(m\.items \|\| \[\]\)\.length\) noteBelow\(\);/, 'rows of an update that came while the log did not follow its end');
   assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => paintToBottom\(\), true\);\n {2}log\.addEventListener\('click', \(\) => requestAnimationFrame\(paintToBottom\)\);/,
     'and again when a row opened or closed moves the log off its end with no scroll');

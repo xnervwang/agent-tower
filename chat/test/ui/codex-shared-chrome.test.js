@@ -176,7 +176,7 @@ test("a Codex page in a tab has the header the other agents' pages have there, B
   const codex = head('codex');
   assert.ok(codex, 'a header in a tab');
   assert.equal(codex, head('claude'), 'the same header');
-  assert.match(codex, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks and your messages" aria-label="Bookmarks and your messages">/,
+  assert.match(codex, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks" aria-label="Bookmarks">/,
     'Bookmarks, as the Claude Code panel has it');
   assert.doesNotMatch(codex, / hidden>/, 'every button shown');
   assert.equal(head('codex', { inSidebar: true }), '', 'in the sidebar the page draws Codex\'s own (codex-chrome.js)');
@@ -188,7 +188,7 @@ test("in the shared header Codex's More and Settings come first among its button
   const acts = p.doc.body.querySelector('.page-acts');
   assert.deepEqual(ids(acts), ['head-btn cx-actions', 'head-btn cx-settings', 'headMarks', 'headHistory', 'headNew']);
   const [more, gear] = acts.children;
-  assert.equal(more.title, 'More');
+  assert.equal(more.title, '');
   assert.equal(more.getAttribute('aria-label'), 'Chat actions');
   assert.equal(gear.title, 'Settings');
   more.click();
@@ -266,13 +266,14 @@ test("the approval mode's button is drawn as the mode's pill: its icon and name,
 
 /* ---- the empty page ---- */
 
-test("a new Codex conversation's empty page has Codex's mark, a line under it and the folder's latest conversations", async () => {
-  const welcome = (engine) => (/<div id="welcome">[\s\S]*?<div id="learn" hidden><\/div><\/div>/.exec(htmlOf(engine)) || [''])[0];
+test("a new Codex conversation's empty page has Codex's wordmark, a line under it and the folder's latest conversations", async () => {
+  const welcome = (engine) => (/<div id="welcome">[\s\S]*?<template id="agentMarks">[\s\S]*?<\/template><\/div>/.exec(htmlOf(engine)) || [''])[0];
   const codex = welcome('codex');
-  assert.match(codex, /^<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">/, 'the mark');
+  assert.match(codex, /^<div id="welcome"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">/, 'the wordmark, its mark first');
   assert.match(codex, /<path d="M8 3\.5 C5\.8 3\.5/, "Codex's braces, as beside its conversations (images/marks/codex.svg)");
-  assert.match(codex, /<\/svg><p>Ask Codex about this project, or tell it what to change\.<\/p><div id="recent" hidden><\/div><div id="learn" hidden><\/div><\/div>$/);
-  assert.equal(codex.replace(/<svg[\s\S]*?<\/svg><p>[^<]*<\/p>/, ''), welcome('claude').replace(/<svg[\s\S]*?<\/svg><p>[^<]*<\/p>/, ''), 'laid out as on the other pages');
+  assert.match(codex, /<\/svg><span class="wordmark-name">Codex<\/span><\/div><p>Ask Codex about this project, or tell it what to change\.<\/p><div id="recent" hidden><\/div><div id="learn" hidden><\/div><template id="agentMarks">/);
+  const own = (html) => html.replace(/<div class="wordmark">[\s\S]*?<\/div><p>[^<]*<\/p>/, '');
+  assert.equal(own(codex), own(welcome('claude')), 'laid out as on the other pages');
   assert.doesNotMatch(CSS, /#welcome \{/, 'nothing hides it on a Codex page');
   const b = built('codex', { recent: async () => [{ id: 'c2', title: 'Earlier', agent: 'Codex', at: 1 }] });
   try {

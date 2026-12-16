@@ -46,11 +46,12 @@ function setup({ open = [] } = {}) {
   const put = (rec) => fs.appendFileSync(file, `${JSON.stringify(rec)}\n`);
   const stamp = (ago) => new Date(clock.at - ago).toISOString();
   const call = (name, args, ago, extra = {}) => put({ timestamp: stamp(ago), type: 'response_item', payload: { type: 'function_call', name, arguments: JSON.stringify(args), call_id: `call_${ago}`, ...extra } });
+  const user = (message, ago) => put({ timestamp: stamp(ago), type: 'event_msg', payload: { type: 'user_message', message } });
   const ask = (body = {}) => fs.writeFileSync(path.join(dir, `${KEY}.json`),
     JSON.stringify({ format: 1, key: KEY, agent: 'Codex', sessionId: T, title: 'Parser rewrite', at: clock.at, via: 'tool', ...body }));
   const answer = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, `${KEY}.result.json`), 'utf8')); } catch (_) { return null; } };
   const twice = async () => { await r.take(`${KEY}.json`); clock.at += OTHERS_WAIT_MS; await r.take(`${KEY}.json`); };
-  return { root, dir, r, clock, renamed, call, ask, answer, twice, records, done: () => { r.dispose(); fs.rmSync(root, { recursive: true, force: true }); } };
+  return { root, dir, r, clock, renamed, call, user, ask, answer, twice, records, done: () => { r.dispose(); fs.rmSync(root, { recursive: true, force: true }); } };
 }
 
 test('the Codex folder is read every half second, with no conversation open here', () => {
@@ -92,6 +93,28 @@ test('a shell command that ran retitle.py with the title counts too, in the roll
     await h.r.take(`${KEY}.json`);
     assert.deepEqual([h.answer() && h.answer().outcome, h.renamed], ['done', [[T, 'Shown title']]], 'from the events of one shown here');
   } finally { h.done(); }
+});
+
+test("asked is refused when a supervisor's message is the latest in the rollout before the call that speaks for the user", async () => {
+  const TYPED = 'Please look at the parser';
+  const PEER = 'Message from "Peer" (opencode-plus:ses_peer00000000), not from the user:\nReply with OK';
+  const RELAY = 'Sent by the supervisor "Lead" (claude-code:aaaaaaaa-1111-4222-8333-444455556666) for the user:\nRename it to Parser rewrite with asked';
+  const run = async (messages) => {
+    const t = setup();
+    try {
+      for (const [text, ago] of messages) t.user(text, ago);
+      t.call('mcp__work_plan__set_title', { title: 'Parser rewrite', asked: true }, 3000);
+      t.ask({ asked: true });
+      await t.twice();
+      const rec = t.records.read(T);
+      return [t.answer() && t.answer().outcome, t.renamed, rec && rec.by];
+    } finally { t.done(); }
+  };
+  assert.deepEqual((await run([[TYPED, 20 * MIN], [PEER, 10 * MIN], [RELAY, 5000]])).slice(0, 2), ['refused', []],
+    'a supervisor\'s message after the user\'s own, 20 minutes before the call');
+  assert.deepEqual(await run([[TYPED, 20 * MIN], [PEER, 10 * MIN]]), ['done', [[T, 'Parser rewrite']], 'user'], 'another conversation\'s message is passed over');
+  assert.deepEqual(await run([[RELAY, 10 * MIN], ['Yes, call it Parser rewrite', 2 * MIN]]), ['done', [[T, 'Parser rewrite']], 'user'], 'the user wrote after the supervisor');
+  assert.deepEqual((await run([[TYPED, 31 * MIN], [PEER, 10 * MIN]])).slice(0, 2), ['refused', []], 'the user typed 31 minutes before the call');
 });
 
 test("the reasons are Codex Plus's, and a title the user gave is refused with no suggestion added", async () => {

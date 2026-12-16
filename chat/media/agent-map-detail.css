@@ -1,0 +1,125 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A subagent's and a background task's card on a Claude Code or OpenCode conversation's agent map, laid out as the
+   Claude Code panel lays out its rows (chat.js asRow): the dot and the title over the second line at the left, how long
+   it has run over its tokens at the right, and a chevron at the end. The row has no frame; it lights up under the
+   pointer. */
+.map-card.map-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 2px;
+  width: 440px;
+  max-width: 100%;
+  padding: 6px 8px;
+  background: transparent;
+  border-color: transparent;
+  cursor: pointer;
+}
+.map-card.map-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.map-row > .map-line {
+  grid-column: 1;
+  grid-row: 1;
+}
+.map-row > .map-meta:not(.map-nums) {
+  grid-column: 1;
+  grid-row: 2;
+}
+.map-row > .map-meta.map-nums {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  margin-left: 0;
+  clip-path: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.map-row > .map-nums .map-part {
+  margin-left: 0;
+}
+.map-row > .map-nums .map-sep {
+  display: none;
+}
+.map-row > .map-go {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* A background task's details, which take the list's place in the dialog as a subagent's do: its state, kind and how
+   long it has run, the command it runs, its output, and its buttons. */
+.map-sub.map-task-detail {
+  width: 480px;
+  max-width: 100%;
+}
+.map-task-detail > :is(.map-cmdline, .map-out-slot) {
+  align-self: stretch;
+}
+.map-task-detail .map-state {
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+.map-cmdline {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--vscode-textCodeBlock-background);
+  font-family: var(--mono);
+  font-size: 0.92em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.map-out {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.map-out-head {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.map-out-text {
+  box-sizing: border-box;
+  min-height: 120px;
+  max-height: 320px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 0.92em;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.map-out-text.map-out-empty {
+  font-family: inherit;
+  color: var(--vscode-descriptionForeground);
+}
+.map-out-meta {
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
+}
+.map-task-fail {
+  color: var(--vscode-errorForeground);
+}

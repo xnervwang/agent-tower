@@ -120,49 +120,52 @@ test('chat.js lets the part open a card\'s page before it answers', () => {
   assert.match(PAGE, /function answer\(entry, decision\) \{\n {4}if \(entry\.approvalCard\) \{ answerApproval\(entry, decision\); return; \}\n.*\n {4}if \(CX && CX\.openFirst\(entry, decision\)\) return;/);
 });
 
+/* The suggestion's card, in the message box's place in the dock. */
+const nudgeCard = (dock) => dock.find((c) => c.classList.contains('cx-nudge-card'));
 const NUDGE = { id: 'o1', kind: 'other', otherKind: 'autoReviewNudge', at: 1, title: 'Want fewer approval prompts?',
   text: 'Codex can automatically approve eligible actions while it works. This may use more credits. Approve for me is in the approval mode menu.' };
 
 test('the suggestion of Approve for me has its two buttons, without the sentence about the mode menu', () => {
   assert.equal(CX.nudgeText(NUDGE.text), 'Codex can automatically approve eligible actions while it works. This may use more credits.');
-  const { part, posted } = makePart();
+  const { part, posted, dock, form } = makePart();
   assert.equal(part.ownsOther(NUDGE), true);
   assert.equal(part.ownsOther({ kind: 'other', otherKind: 'autoReviewApproval' }), false);
   const entry = {};
   part.createOther(entry, NUDGE);
   assert.equal(entry.cxOwn, true);
-  assert.equal(byText(entry.el, 'Want fewer approval prompts?') != null, true);
-  const keep = byText(entry.el, 'Keep manual approvals');
-  const approve = byText(entry.el, 'Approve for me');
+  const card = nudgeCard(dock);
+  assert.equal(byText(card, 'Want fewer approval prompts?') != null, true);
+  const keep = byText(card, 'Keep manual approvals');
+  const approve = byText(card, 'Approve for me');
   assert.ok(keep && approve, 'Keep manual approvals and Approve for me');
   approve.click();
   assert.deepEqual(posted.filter((m) => m.type === 'setOption'), [{ type: 'setOption', id: 'mode', value: 'auto-review' }], 'Approve for me puts the conversation in that mode');
   assert.deepEqual(posted.filter((m) => m.type === 'codexNudgeDismiss'), [{ type: 'codexNudgeDismiss' }], 'and tells the host it was answered');
-  assert.equal(entry.el.hidden, true, 'and the row is gone, as Codex\'s card is');
+  assert.deepEqual([nudgeCard(dock), form.hidden], [null, false], 'and the card is gone, the message box back, as Codex\'s card is');
 });
 
 test('Keep manual approvals is kept by the host, and the suggestion is not shown again', () => {
-  const { part, posted } = makePart();
+  const { part, posted, dock } = makePart();
   const a = {};
   part.createOther(a, NUDGE);
-  byText(a.el, 'Keep manual approvals').click();
+  byText(nudgeCard(dock), 'Keep manual approvals').click();
   assert.deepEqual(posted.filter((m) => m.type === 'codexNudgeOff'), [{ type: 'codexNudgeOff' }]);
   part.onMessage({ type: 'codexNudge', off: true });
-  assert.equal(a.el.hidden, true, 'the row it was chosen on is gone');
+  assert.equal(nudgeCard(dock), null, 'the card it was chosen on is gone');
   const b = {};
   part.createOther(b, { ...NUDGE, id: 'o2' });
-  assert.equal(b.el.hidden, true, 'another one is not shown');
+  assert.equal(nudgeCard(dock), null, 'another one is not shown');
 });
 
 test('a conversation in Approve for me mode shows no suggestion of it', () => {
-  const { part } = makePart();
+  const { part, dock } = makePart();
   const entry = {};
   part.createOther(entry, NUDGE);
-  assert.equal(entry.el.hidden, false);
+  assert.notEqual(nudgeCard(dock), null);
   part.namedOptions([{ id: 'mode', value: 'auto-review', values: [] }]);
-  assert.equal(entry.el.hidden, true);
+  assert.equal(nudgeCard(dock), null);
   part.namedOptions([{ id: 'mode', value: 'ask', values: [] }]);
-  assert.equal(entry.el.hidden, false);
+  assert.notEqual(nudgeCard(dock), null);
 });
 
 test('the host keeps Keep manual approvals for every conversation and tells each page', async () => {
@@ -389,7 +392,7 @@ test('the fold is open while its turn runs, folded once it is over, and a click 
 
 test('chat.js tells the part whether a turn runs and asks it to tick with the status line', () => {
   assert.match(PAGE, /busy: \(\) => !!head && head\.status !== 'idle', now: \(\) => hostNow\(\), secs: seconds,/);
-  assert.match(PAGE, /function renderStatus\(\) \{\n {4}if \(view\.focus\) tickFocusLines\(\);\n {4}if \(CX\) CX\.tickTimeline\(\);/);
+  assert.match(PAGE, /function renderStatus\(\) \{\n {4}if \(CX\) CX\.tickTimeline\(\);/);
 });
 
 /* A card of the agent map as chat.js makes it: the card, then its buttons. */

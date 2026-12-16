@@ -20,9 +20,17 @@
  * now trusts from their next turn, and a turn under way ends as it began. What a conversation was opened or set with
  * (its model, effort, approval mode and sandbox, its goal, its queued messages) is its own and stays. No app-server is
  * started for it. Resolves to { reloaded: [channel], failed: [{ channel, error }] }.
+ *
+ * A page counts the hooks waiting for trust when it loads and when the engine says the hooks changed, and a trust
+ * written by another app-server says nothing to this engine. So once a channel's app-server has read the file again,
+ * the settings part says the hooks changed (settings.js configReloaded, onDidChangeCodexSettings with what 'hooks'),
+ * and each open page reads its hooks again: the Review hooks button goes as soon as none waits, as it does in Codex's
+ * own panel once they are trusted.
  */
 
 function create(api) {
+  /* The settings part, which tells the pages the hooks changed. */
+  const settingsPart = () => (api.features || []).find((f) => f && typeof f.configReloaded === 'function') || null;
   return {
     engine: {
       async reloadUserConfig() {
@@ -33,6 +41,8 @@ function create(api) {
             const s = await api.server(name);
             await s.request('config/batchWrite', { edits: [], filePath: null, expectedVersion: null, reloadUserConfig: true });
             reloaded.push(name);
+            const part = settingsPart();
+            if (part) { try { part.configReloaded(name); } catch (e) { api.log(`after config.toml was read again by ${name}: ${(e && e.message) || e}`); } }
           } catch (e) {
             failed.push({ channel: name, error: String((e && e.message) || e) });
           }

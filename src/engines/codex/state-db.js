@@ -18,6 +18,8 @@
  *   threadRows(home)   Promise of [{ id, cwd, archived, archivedMs, pinned, kind }] or null; `kind` is 'user', 'subagent',
  *                      'guardian' (a review of an approval request), 'other' (any other thread Codex starts) or
  *                      'background' (`codex exec`), as Codex's source column says
+ *   query(file, sql)   Promise of the rows of `sql` on the SQLite database `file`, read-only in the same ways, or null;
+ *                      earlier-colors.js reads VS Code's state databases with it
  */
 const fs = require('fs');
 const path = require('path');
@@ -124,4 +126,4 @@ async function threadRows(home) {
   return rows.map((r) => ({ ...r }));
 }
 
-module.exports = { threadRows, stateDbOf, kindOf };
+module.exports = { threadRows, stateDbOf, kindOf, query };

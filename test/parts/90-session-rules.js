@@ -159,8 +159,8 @@ module.exports = async ({ eq, root }) => {
   /* ── Deleting ── */
   const del = (o) => R.deleteBlocker(row(Object.assign({ title: 'x', archived: true }, o)));
   eq([del({}), del({ archived: false }), del({ pinned: true }), del({ here: true }), del({ elsewhere: [{ label: 'a terminal' }] }), del({ activity: 'working' })],
-    ['', 'only an archived conversation can be deleted', 'it is pinned', 'it is open in this window', 'it is open in a terminal', 'it is running'],
-    'only an archived conversation that is not pinned, open anywhere or running can be deleted, and the list says why not');
+    ['', '', 'it is pinned', 'it is open in this window', 'it is open in a terminal', 'it is running'],
+    'a conversation, archived or not, that is not pinned, open anywhere or running can be deleted, and the list says why not');
   const at = (o) => R.deleteDueAt(row(Object.assign({ title: 'x', archived: true }, o)), { days: 90 });
   eq([at({ archivedAt: now - 100 * DAY, lastActiveAt: now - 200 * DAY }), at({ archivedAt: now - 100 * DAY, lastActiveAt: now - 10 * DAY }),
     at({ archived: false }), at({ pinned: true }), R.deleteDueAt(row({ title: 'off', archived: true, archivedAt: 1 }), { days: 90, on: false })],

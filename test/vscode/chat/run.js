@@ -56,7 +56,8 @@
  * first, the tab keeps its page and a message typed into it is answered (lib/slow-reload.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
  * Command Palette's commands no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
- * bar (lib/diff-answers.js), and a conversation in the chat page in the side bar (lib/sidebar.js).
+ * bar (lib/diff-answers.js), a conversation in the chat page in the side bar (lib/sidebar.js), and Agent Tower's Next
+ * and Previous Conversation stepping past the sidebar's conversation (lib/next-conversation.js).
  * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
@@ -781,12 +782,14 @@ async function main() {
       check(dimmed.empty && dimmed.opacity < 1 && !!lit && lit.opacity === 1 && !!dimAgain && dimAgain.opacity < 1,
         'the send button starts dimmed, lights up once something is typed and dims again when the box is emptied', { dimmed, lit, dimAgain });
       const welcome = await chat.evaluate(() => {
-        const w = document.getElementById('welcome'), mark = w.querySelector('svg'), q = document.getElementById('queued');
-        return { shown: getComputedStyle(w).display !== 'none' && w.getBoundingClientRect().height > 0, mark: !!mark && mark.getBoundingClientRect().width > 0,
+        const w = document.getElementById('welcome'), mark = w.querySelector('.wordmark-mark'), name = w.querySelector('.wordmark-name'), q = document.getElementById('queued');
+        const m = mark ? mark.getBoundingClientRect() : null, n = name ? name.getBoundingClientRect() : null;
+        return { shown: getComputedStyle(w).display !== 'none' && w.getBoundingClientRect().height > 0, mark: !!m && m.width > 0,
+          name: name ? name.textContent : '', beside: !!m && !!n && n.left >= m.right && Math.abs((n.top + n.bottom) / 2 - (m.top + m.bottom) / 2) < 6,
           hint: ((w.querySelector('p') || {}).textContent || '').trim(), queue: q.parentElement.id, queueLast: document.getElementById('log').lastElementChild === q };
       });
-      check(welcome.shown && welcome.mark && !!welcome.hint && welcome.queue === 'log' && welcome.queueLast,
-        "the empty page shows the agent's mark and a hint in its middle, with the queue, empty, as the log's last row", welcome);
+      check(welcome.shown && welcome.mark && welcome.name === 'OpenCode' && welcome.beside && !!welcome.hint && welcome.queue === 'log' && welcome.queueLast,
+        "the empty page shows the agent's wordmark, its mark with its name beside it, and a hint in its middle, with the queue, empty, as the log's last row", welcome);
       const hostPid = await ext('return process.pid;');
       /* The entry is <pid>-<machine>.json, the machine named for the extension host's pid domain. */
       const ownEntry = path.join(plansDir, 'windows');
@@ -800,7 +803,7 @@ async function main() {
       check(!!paged, 'with a chat page open, the window entry for Agent Tower gets a pageAt less than a minute old', { ownEntry, paged });
     }
     await shot('02-new-conversation', { features: ['new conversation', 'chat editor tab', 'send button dimmed while empty'],
-      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark and a one-line hint; at the bottom a rounded message box as wide as the page less a margin of about 20 pixels on each side, its placeholder "Ask OpenCode" and no line between the text and the row of buttons under it; in that row the model's name ${real ? '(the Grok model)' : 'Fake Small'} as plain words with no fill behind them and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
+      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark with "OpenCode" beside it in large serif letters, and a one-line hint under them (or, once the folder has other conversations, "Recent sessions" and up to three rows, each a title and how long ago); at the bottom a rounded message box as wide as the page less a margin of about 20 pixels on each side, its placeholder "Ask OpenCode" and no line between the text and the row of buttons under it; in that row the model's name ${real ? '(the Grok model)' : 'Fake Small'} as plain words with no fill behind them and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
       part: '#workbench\\.parts\\.editor' });
 
     let sessionId = tab ? tab.uri.replace(/^agenttowerchat-session:\//, '') : '';
@@ -1005,10 +1008,12 @@ async function main() {
 
         // 4y. The info box, the mute button and the ring's outline.
         await chat.click('#infoBtn');
-        const infoRows = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden ? [...b.querySelectorAll('.info-row')].map((r) => r.textContent) : null; }), 10000);
-        check(!!infoRows && infoRows.some((t) => t.includes(sessionId)) && infoRows.some((t) => /2\.0\.0-fake, acp process \d+/.test(t)), 'the info button opens a box with the session id, the agent and its process', infoRows);
+        const infoRows = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden ? [...b.querySelectorAll('.info-row')].map((r) => [r.querySelector('.info-label').textContent, r.querySelector('.info-value').textContent]) : null; }), 10000);
+        const infoProcess = ((infoRows || []).find((r) => r[0] === 'Process') || [])[1] || '';
+        check(!!infoRows && infoRows.map((r) => r[0]).join() === 'Session,Process,Project,Transcripts,Token mode' && infoRows[0][1] === sessionId && /^\d+$/.test(infoProcess),
+          "the info button opens a box with the session id, the agent's process, the folder, where the agent keeps the conversation and the token mode", infoRows);
         await shot('04y-info', { features: ['session info'],
-          expect: 'Above the message box, opened from its "ℹ" button, a box with rows Session (an id starting ses_), Folder, OpenCode ("2.0.0-fake, acp process" and a number), Session database (a path) and Token mode (All features), and a "Copy all" button.',
+          expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Project, Transcripts (a path) and Token mode (All features), each a grey label and its value; no "Copy all" button.',
           part: '#workbench\\.parts\\.editor' });
         await chat.press('#input', 'Escape');
         const infoClosed = await chat.evaluate(() => document.getElementById('infoBox').hidden);
@@ -1337,8 +1342,11 @@ async function main() {
           await chat.click('#infoBtn');
           const v1Info = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden && b.querySelector('.info-row') ? b.textContent : null; }), 15000);
           await chat.press('#input', 'Escape');
-          check(v1Items.includes('Fork Conversation') && !v1Rewind && /1\.19\.6, acp process \d+/.test(v1Info || ''),
-            'on OpenCode 1 the tab offers Fork (its ACP has session/fork), the page offers no rewind, and the info box names 1.19.6', { items: v1Items, rewind: v1Rewind, info: v1Info });
+          const v1Backend = await ext('return api.test.backendInfo();');
+          const v1Version = v1Backend && v1Backend.version ? v1Backend.version.text || `${v1Backend.version.major}.${v1Backend.version.minor}.${v1Backend.version.patch}` : '';
+          check(v1Items.includes('Fork Conversation') && !v1Rewind && v1Version === '1.19.6' && !!v1Backend && (v1Info || '').includes(`Process${v1Backend.pid}`),
+            'on OpenCode 1 the tab offers Fork (its ACP has session/fork), the page offers no rewind, and the info box names the acp process of OpenCode 1.19.6',
+            { items: v1Items, rewind: v1Rewind, info: v1Info, version: v1Version });
           await shot('04z2-v1-info', { features: ['session info on OpenCode 1'],
             expect: 'The chat page of OpenCode 1.19.6 with no "Rewind to here" on the user messages; the info box may still be closing.',
             part: '#workbench\\.parts\\.editor' });
@@ -2071,8 +2079,8 @@ async function main() {
               'with agentTower.chat.attachSelection on the selection goes with the message by itself; off, the open file goes instead, and reset the selection goes again', { pillOn, pillOff, pillBack });
             if (selLabel) await chat.click('#addSelection');
             const selChip = await until(() => chat.evaluate(() => [...document.querySelectorAll('#attachments .att-selection')].map((e) => e.textContent).join(' | ')), 10000);
-            check(selLabel === '1 line selected' && /colours\.txt:2/.test(selTip || '') && /colours\.txt:2/.test(selChip || ''),
-              'with text selected in an editor the page offers it as "1 line selected", its file and line in the tooltip, and adding it shows it in the box', { selLabel, selTip, selChip });
+            check(selLabel === '1 line selected' && /^Showing \w+ line 2 of colours\.txt\./.test(selTip || '') && /colours\.txt:2/.test(selChip || ''),
+              'with text selected in an editor the page offers it as "1 line selected", its tooltip saying "Showing OpenCode line 2 of colours.txt" as Claude Code\'s panel words it, and adding it shows it in the box', { selLabel, selTip, selChip });
             if (gapBeforeSplit < 40) {
               const gapAfterSplit = await until(async () => { const g = await logGap(); return g < 40 ? g : null; }, 3000);
               check(gapAfterSplit !== null, 'a log at its end stays there when an editor opened beside the chat narrows it', { gapBeforeSplit, now: await logGap() });
@@ -2650,21 +2658,32 @@ async function main() {
             }), 20000);
             check(!!back, 'and turned on again the reply shows the image again', await lastReply());
 
-            // 3r. A background shell command: the pill counts it while it runs, and its card in the agent map has a
-            // Stop button.
+            // 3r. A background shell command: the pill counts it while it runs, and its row in the agent map opens its
+            // details, which have a Stop button.
             await turn('Use the shell tool to start the command "sleep 25; echo bg-done" in the background, without waiting for it to finish. Then reply with only the word started and end your response at once.', '19');
             const bgLine = await until(() => chat.evaluate(() => { const b = document.getElementById('background'); return b && !b.hidden ? b.querySelector('summary').textContent : null; }), 20000);
             if (bgLine) await chat.click('#background summary');
             const bgRows = bgLine && await chat.evaluate(() => [...document.querySelectorAll('#background .map-work .map-item')].map((r) => {
-              const stop = r.querySelector('.map-stop');
-              return { text: r.querySelector('.map-card').textContent.replace(/\u00a0/g, ' '), stop: stop ? (stop.getAttribute('aria-disabled') === 'true' ? 'off' : 'on') : 'none' };
+              const card = r.querySelector('.map-card');
+              return { key: r.dataset.key, text: card.textContent.replace(/\u00a0/g, ' '), row: card.classList.contains('map-row'), stop: !!r.querySelector('.map-stop') };
             }));
-            check(/^1 command$/.test(bgLine || '') && !!bgRows && bgRows.some((r) => /sleep 25/.test(r.text) && /background command · pid \d+ · started /.test(r.text)),
-              'a command moved to the background shows on the background pill under the input box, and in its agent map with what it runs, its pid and when it started', { bgLine, bgRows });
-            check(!!bgRows && bgRows.length > 0 && bgRows.every((r) => r.stop === (process.platform === 'linux' ? 'on' : 'off')),
-              'the card has a Stop button under it, usable where /proc tells this conversation\'s processes apart (Linux) and greyed out elsewhere', bgRows);
+            const bgMine = (bgRows || []).find((r) => /sleep 25/.test(r.text));
+            check(/^1 command$/.test(bgLine || '') && !!bgMine && /background command/.test(bgMine.text) && bgMine.row && !bgMine.stop,
+              'a command moved to the background shows on the background pill under the input box, and in its agent map as a row with what it runs and its kind, without a Stop of its own', { bgLine, bgRows });
+            if (bgMine) await chat.click(`#background .map-item[data-key="${bgMine.key}"] .map-card`);
+            const bgDetail = bgMine && await until(() => chat.evaluate(() => {
+              const d = document.querySelector('#background .map-task-detail');
+              if (!d) return null;
+              const stop = d.querySelector('.map-stop');
+              const cmd = d.querySelector('.map-cmdline');
+              return { text: d.textContent.replace(/\u00a0/g, ' '), cmd: cmd ? cmd.textContent : '', stop: stop ? (stop.getAttribute('aria-disabled') === 'true' ? 'off' : 'on') : 'none' };
+            }), 5000);
+            check(!!bgDetail && /^Running · background command/.test(bgDetail.text) && bgDetail.cmd === '$ sleep 25; echo bg-done',
+              'a click on the row shows its details: Running, its kind, and the command it runs after "$ "', bgDetail);
+            check(!!bgDetail && bgDetail.stop === (process.platform === 'linux' ? 'on' : 'off'),
+              'its details have a Stop button, usable where /proc tells this conversation\'s processes apart (Linux) and greyed out elsewhere', bgDetail);
             await shot('19-background', { features: ['background pill', 'agent map'],
-              expect: 'A dialog titled "Agent map" over the darkened page, with a × at its top right. Under the heading THIS CONVERSATION, a card with the conversation\'s title. Under a thin line, the heading WORK LEFT RUNNING with a badge "1", then a framed card with a green dot and "sleep 25; echo bg-done", and below that title a grey line "background command · pid <n> · started <time>, just now" (or "<n>m ago"), which, if it does not fit the card, wraps between its parts with no "·" at either end of a line; under the card a small framed "Stop" button. Under the message box, behind the dark cover, the pill reads "1 command".',
+              expect: 'A dialog over the darkened page with, at its top, a back arrow, a green dot, the title "sleep 25; echo bg-done" and a × at the right. Under it a line starting with a bold "Running", then "· background command · <n>s"; under that a framed box in a code font with "$ sleep 25; echo bg-done"; then a small framed "Stop" button. Under the message box, behind the dark cover, the pill reads "1 command".',
               part: '#workbench\\.parts\\.editor' });
             /* The dialog covers the permission buttons clicked below. */
             if (bgLine) await chat.click('#background .map-close');
@@ -2707,15 +2726,14 @@ async function main() {
             await chat.click('#infoBtn');
             const info = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden && b.querySelector('.info-row') ? [...b.querySelectorAll('.info-row')].map((r) => [r.querySelector('.info-label').textContent, r.querySelector('.info-value').textContent]) : null; }), 15000);
             const infoOf = Object.fromEntries(info || []);
-            const runs = real ? { version: '2.4.1', db: path.join(xdgEnv.XDG_DATA_HOME, 'opencode', 'opencode.db') } : { version: '2.0.0-fake', db: path.join(p.agentHome, 'fake-backend.json') };
+            const runs = real ? { db: path.join(xdgEnv.XDG_DATA_HOME, 'opencode', 'opencode.db') } : { db: path.join(p.agentHome, 'fake-backend.json') };
             /* On Windows the folder's drive letter can come back upper or lower case. */
             const samePath = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
-            const versionRow = new RegExp(`^${runs.version.replace(/\./g, '\\.')}, acp process \\d+$`);
-            check(!!info && infoOf.Session === sessionId && versionRow.test(infoOf.OpenCode || '') && samePath(infoOf.Folder, p.folder)
-              && samePath(infoOf['Session database'] || '', runs.db) && infoOf['Token mode'] === 'All features',
-            'the info box shows the session, the folder, OpenCode and its acp process, the session database and the token mode', infoOf);
+            check(!!info && info.map((r) => r[0]).join() === 'Session,Process,Project,Transcripts,Token mode' && infoOf.Session === sessionId && /^\d+$/.test(infoOf.Process || '')
+              && samePath(infoOf.Project, p.folder) && samePath(infoOf.Transcripts || '', runs.db) && infoOf['Token mode'] === 'All features',
+            "the info box shows the session, OpenCode's acp process, the folder, the session database and the token mode, in that order", infoOf);
             await shot('21-info', { features: ['session info'],
-              expect: `A box with no heading, opened from the "ℹ" button under the message box and drawn above it, with Session, Folder, OpenCode ("${runs.version}, acp process <n>"), Session database (a path ending ${path.basename(runs.db)}) and Token mode (All features), and a Copy all button.`,
+              expect: `A box with no heading, about 400 pixels wide, opened from the "ℹ" button under the message box and drawn 6 pixels above it, with Session, Process (a number), Project, Transcripts (a path ending ${path.basename(runs.db)}) and Token mode (All features), each a grey label and its value; no Copy all button.`,
               part: '#workbench\\.parts\\.editor' });
             await chat.press('#input', 'Escape');
 
@@ -3471,6 +3489,7 @@ async function main() {
       else console.log('  note  host-detach runs on Windows and macOS; agent-host checks with its reloads that the host outlives the extension host here');
     }
     if (!real && step('sidebar')) await require('./lib/sidebar').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris });
+    if (!real && step('next-conversation')) await require('./lib/next-conversation').run({ page, call, ext, check, shot, until, sleep, chatUris });
     if (!real && step('codex-own')) await require('./lib/codex-own').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('group-chat')) await require('./lib/group-chat').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });

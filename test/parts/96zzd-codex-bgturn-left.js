@@ -143,6 +143,9 @@ module.exports = async ({ eq, tmp, root }) => {
     clock += 1000;
     await part.engine.scanLeftRunning();
     await flush();
+    clock += bg.BATCH_QUIET_MS;
+    await part.engine.scanLeftRunning();
+    await flush();
     const told = (notices.get(T) || []).filter((n) => n.includes('claude --bg'));
     eq(told.map((n) => n.split('\n')), [[`${NOTICE_HEAD} news of a \`claude --bg\` session this conversation started.`,
       '- "fix the tests" (0a1b2c3d) finished at 2026-12-11 15:40 UTC. Its result: All 40 tests pass.',
@@ -152,6 +155,9 @@ module.exports = async ({ eq, tmp, root }) => {
     drop(FP(122));
     fs.rmSync(path.join(claudeHome, 'sessions', `${FP(122)}.json`), { force: true });
     clock += 3 * 60e3;
+    await part.engine.scanLeftRunning();
+    await flush();
+    clock += bg.BATCH_QUIET_MS;
     await part.engine.scanLeftRunning();
     await flush();
     eq(((notices.get(T) || []).filter((n) => n.includes('claude --bg')).pop() || '').split('\n')[1], '- "docs" (0c3d4e5f) stopped running before it finished: its process is gone',
@@ -167,6 +173,9 @@ module.exports = async ({ eq, tmp, root }) => {
     open.set(U, u);
     part.conversation(u);
     await flush();
+    await flush();
+    clock += bg.BATCH_QUIET_MS;
+    await part.engine.scanLeftRunning();
     await flush();
     eq((notices.get(U) || []).map((n) => n.split('\n')[0]), [`${NOTICE_HEAD} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`],
       'a detached command of a conversation not open here that ends is written down, and the conversation is told once it is opened');

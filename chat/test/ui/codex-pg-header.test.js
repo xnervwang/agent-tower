@@ -21,8 +21,8 @@ const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 
 const tick = () => new Promise((r) => setImmediate(r));
 
-test("the header's buttons hover and read out as Codex's: More for Chat actions, Chat history for Recent chats, no hover on the title", () => {
-  assert.deepEqual(CH.HEAD_WORDS.more, { tip: 'More', label: 'Chat actions' });
+test("the header's buttons hover and read out as Codex's: no hover on Chat actions, Chat history for Recent chats, no hover on the title", () => {
+  assert.deepEqual(CH.HEAD_WORDS.more, { tip: '', label: 'Chat actions' });
   assert.deepEqual(CH.HEAD_WORDS.recent, { tip: 'Chat history', label: 'Recent chats' });
   assert.equal(CH.recentLabel(0), 'Recent chats. 0 in progress');
   assert.equal(CH.recentLabel(2), 'Recent chats. 2 in progress');

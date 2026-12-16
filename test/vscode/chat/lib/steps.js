@@ -60,6 +60,7 @@ const NEEDS = {
   'host-supervisor': [],
   'host-detach': [],
   sidebar: [],
+  'next-conversation': [],
   'codex-own': [],
   'group-chat': [],
   'codex-route': [],

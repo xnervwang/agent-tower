@@ -389,11 +389,11 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], log: () => {}, env: {}, home: tempHome });
     const cc = regs.find((x) => x.id === 'claude-code');
     const { capsOf } = require(path.join(root, 'src', 'session-list.js'));
-    eq([cc.features.includes('temporary'), capsOf(cc).temporary], [true, ['tab', 'sidebar']],
-      'the Claude Code source starts temporary conversations too, and the list offers its hourglass where it starts conversations');
+    eq([cc.features.includes('temporary'), capsOf(cc).temporary], [true, ['tab']],
+      'the Claude Code source starts temporary conversations too, and the list offers its hourglass, for a tab only as Claude Code Plus has it');
     const made = (await cc.runSessionAction('create', [], { where: 'sidebar', temporary: true })).results[0];
-    eq([made.outcome, created, answered], ['done', [['claude', 'sidebar', { temporary: true }]], ['c1a0d000-1111-4222-8333-444455557003']],
-      'one starts as temporary and is registered once its id is known');
+    eq([made.outcome, created, answered], ['done', [['claude', 'tab', { temporary: true }]], ['c1a0d000-1111-4222-8333-444455557003']],
+      'one asked for the sidebar starts as temporary in a tab, and is registered once its id is known');
     const early = (await cc.runSessionAction('delete', [TEMP], { temporary: true })).results[0];
     eq([early.outcome, early.reason], ['refused', 'Not deleted: Claude Code has not started in this window yet.'], 'before its engine runs here, the refusal names Claude Code');
     up = true;

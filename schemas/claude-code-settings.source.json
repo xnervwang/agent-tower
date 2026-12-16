@@ -1,0 +1,12 @@
+{
+  "file": "claude-code-settings.json",
+  "repository": "https://github.com/SchemaStore/schemastore",
+  "path": "src/schemas/json/claude-code-settings.json",
+  "commit": "5e3e9063eb6dc7aec2bbe2cbbf851533610af7b7",
+  "committed": "2026-11-28T14:26:56Z",
+  "sha256": "1fb7d5722628b31c608ca5c2f86a43ffb092cfee32a9b873bfa780c6e0b8693d",
+  "changes": "none",
+  "license": "Apache-2.0",
+  "licenseFile": "LICENSE.txt",
+  "noticeFile": "NOTICE.txt"
+}

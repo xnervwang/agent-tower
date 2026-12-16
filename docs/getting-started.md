@@ -19,7 +19,7 @@ If you install from `.vsix` files, start with Agent Tower, then the extension th
 
 ## What you see after installing
 
-Agent Tower adds two activity bar icons, two tabs in the bottom panel and two status bar entries.
+Agent Tower adds two activity bar icons, two tabs in the bottom panel and three status bar entries.
 
 | Where | What | Chapter |
 | --- | --- | --- |
@@ -29,6 +29,7 @@ Agent Tower adds two activity bar icons, two tabs in the bottom panel and two st
 | Bottom panel | The **Supervisor** tab, where you choose the conversations a supervisor manages | [Supervisor panel](supervisor.md) |
 | Status bar | `Conversations 2` (running conversations), or `1 conversation needs you` | [Notifications and the status bar](notifications.md) |
 | Status bar | The token mode, for example `All` | [Token costs](token-costs.md) |
+| Status bar | **Agent Tower**, which runs **Open**: back to the chat tab you used last, or to the chat sidebar while `agentTower.chat.preferredLocation` is `sidebar` | [Chat pages](chat.md#commands) |
 | Above the message box of each chat page | The plan bar | [Plan bar](plan-bar.md) |
 
 On first start, you may see two or three notices. One asks you to [choose a token mode](token-costs.md#the-first-time). The other asks whether to [raise VS Code's request limit](request-limit.md). If you used the extensions Agent Tower replaces, a third says what it [copied from them](#moving-from-claude-code-plus-codex-plus-and-opencode-agent-plus).
@@ -44,6 +45,10 @@ The first time Agent Tower starts on a machine where the old extensions left dat
 The copy runs in a separate process at a lower priority, so you can keep using the window. Agent Tower does not change or delete the old extensions' own folders. The old extensions keep working while they are installed.
 
 When the copy finishes, one notice tells you what Agent Tower copied and where it saved the backup. For example, it might report that it copied work plans for 2 Claude Code conversations and 1 Codex conversation.
+
+OpenCode Agent Plus keeps its files in `~/.opencode-agent-plus` unless you set `OPENCODE_AGENT_PLUS_HOME` to another folder. Agent Tower copies OpenCode Agent Plus's work plans and the files its conversations saved from that folder, and it uses the copy of OpenCode that OpenCode Agent Plus downloaded there.
+
+Agent Tower keeps its own chat page files in a separate folder because the two extensions use the same names for the OpenCode work plan plugin, locks and window records and would overwrite each other's files while both are installed. Agent Tower copies the files into its chat folder, `~/.agent-tower-chat` by default; to keep them outside your home folder too, set `AGENT_TOWER_CHAT_HOME` to the folder you want.
 
 ### Choose whether to keep the old extensions
 

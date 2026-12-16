@@ -1,0 +1,453 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Focus view's words and rows, on every agent's page. The page loads it as window.FocusView before chat.js; the tests
+ * require it.
+ *
+ * A turn whose calls Focus view hides gets one row in their place, worded as the Claude Code panel words its folded
+ * row: while a call runs, what it does ("Running a command…"), and the number of calls once there is more than that
+ * one; once none runs, what they did ("Read 2 files, ran a command" and the lines an edit added and removed), then
+ * how many failed, were declined or were stopped. A click shows the turn's calls under it, and a Collapse row after
+ * them folds them again. While a call that can move to the background runs, a Run in background button stays under
+ * the row, as the panel keeps one there.
+ *
+ * The working line's right end says which call runs and since when, as Claude Code Plus writes it beside the panel's
+ * spinner (clockWords), and the Focus button says what is on screen and what a click does, in Claude Code Plus's
+ * words (buttonLabel).
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.FocusView = api;
+}(typeof self !== 'undefined' ? self : this, () => {
+  /* What a call did, as the panel names it: the verb once done (`did`), while it runs (`does`) and when it did not get
+     through (`tried`), what it worked on, one and many, and its place in the row (`rank`, lowest first). */
+  const KINDS = Object.freeze({
+    read: { did: 'read', does: 'Reading', tried: 'tried to read', one: 'a file', many: 'files', rank: 3 },
+    code: { did: 'searched', does: 'Searching', one: 'code', rank: 5 },
+    web: { did: 'searched', does: 'Searching', one: 'the web', rank: 6 },
+    fetch: { did: 'fetched', does: 'Fetching', tried: 'tried to fetch', one: 'a page', many: 'pages', rank: 7 },
+    command: { did: 'ran', does: 'Running', tried: 'tried to run', one: 'a command', many: 'commands', rank: 2 },
+    agent: { did: 'ran', does: 'Running', one: 'an agent', many: 'agents', rank: 4 },
+    question: { did: 'asked', one: 'a question', many: 'questions', rank: 9 },
+    planMode: { did: 'entered', does: 'Entering', one: 'plan mode', rank: 10 },
+    plan: { did: 'proposed', does: 'Proposing', one: 'a plan', rank: 8 },
+    tool: { did: 'used', one: 'a tool', many: 'tools', rank: Infinity },
+    created: { did: 'created', one: 'a file', many: 'files', rank: 1 },
+    edited: { did: 'edited', does: 'Editing', tried: 'tried to edit', one: 'a file', many: 'files', rank: 0 },
+    changed: { did: 'changed', one: 'a file', many: 'files', rank: 0 },
+  });
+  /* The order the kinds are written in. */
+  const ORDER = Object.freeze(['read', 'code', 'web', 'fetch', 'command', 'agent', 'question', 'planMode', 'plan', 'tool', 'created', 'edited', 'changed']);
+  /* At most this many kinds are named; past it the rest are counted as tools used. */
+  const KINDS_NAMED = 4;
+  const SHELLS = /^(bash|shell|exec_command|local_shell|run_terminal_cmd|terminal|command|exec|powershell)$/i;
+  const NAMES = Object.freeze({
+    read: 'read', readcoalesced: 'read', view: 'read', notebookread: 'read',
+    grep: 'code', glob: 'code', list: 'code', ls: 'code', codesearch: 'code',
+    websearch: 'web', web_search: 'web',
+    webfetch: 'fetch', web_fetch: 'fetch', fetch: 'fetch',
+    agent: 'agent', task: 'agent',
+    askuserquestion: 'question', question: 'question',
+    enterplanmode: 'planMode', exitplanmode: 'plan',
+    edit: 'edited', multiedit: 'edited', notebookedit: 'edited', apply_patch: 'edited', patch: 'edited', write: 'edited',
+  });
+  const TODOS = /^todo_?write$/i;
+  const WRITES = /^write$/i;
+  /* The file Claude Code keeps a plan in: writing it is not an edit the row counts. */
+  const PLAN_FILE = /[\\/]\.claude[\\/]plans[\\/][^\\/]+\.md$/;
+
+  const str = (v) => (typeof v === 'string' ? v : '');
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
+  const counted = (n) => n.toLocaleString('en-US');
+
+  /* The kind of call `it` is (a key of KINDS), or '' for one the row leaves out: a todo list's. A command Codex read as
+     reading files is a read, and one it read as searching or listing them a search. */
+  function kindOf(it) {
+    const name = str(it && it.name);
+    if (TODOS.test(name)) return '';
+    if (SHELLS.test(name)) {
+      const acts = Array.isArray(it.actions) ? it.actions : [];
+      if (acts.length && acts.every((a) => a && a.type === 'read')) return 'read';
+      if (acts.length && acts.every((a) => a && (a.type === 'search' || a.type === 'listFiles'))) return 'code';
+      return 'command';
+    }
+    return NAMES[name.toLowerCase()] || 'tool';
+  }
+  /* What a call of kind `kind` worked on, which the row counts once however many calls worked on it: a file, a page, or
+     else the call itself. */
+  function targetsOf(it, kind) {
+    const k = KINDS[kind];
+    if (k && k.one === 'a file') {
+      if (kind === 'read' && Array.isArray(it.actions) && it.actions.length) return it.actions.map((a, i) => str(a.path) || `${it.id}:${i}`);
+      const p = (it.file && str(it.file.path)) || (it.change && str(it.change.path));
+      if (p) return [p];
+    }
+    if (kind === 'fetch') {
+      try {
+        const v = JSON.parse(str(it.input) || '{}');
+        if (v && typeof v.url === 'string' && v.url) return [v.url];
+      } catch (_) { /* not JSON */ }
+    }
+    return [String(it.id)];
+  }
+  /* An MCP tool's name as the panel writes it, the tool then its server: "search (Docs Server)". */
+  function mcpName(it) {
+    const m = it && it.mcp;
+    if (m && (m.tool || m.toolTitle)) return `${m.toolTitle || m.tool}${m.serverTitle || m.server ? ` (${m.serverTitle || m.server})` : ''}`;
+    const parts = /^mcp__([^_]+(?:_[^_]+)*?)__(.+)$/.exec(str(it && it.name));
+    if (!parts) return '';
+    const server = parts[1].split('_').map((w) => cap(w)).join(' ');
+    return `${parts[2]} (${server})`;
+  }
+  /* A tool's own name as a phrase: words run together in its name are split ("TaskCreate" is "Task create"). */
+  function toolPhrase(it) {
+    const m = mcpName(it);
+    if (m) return m;
+    const name = str(it && it.name) || 'tool';
+    if (!/^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/.test(name)) return name;
+    return cap(name.split(/(?=[A-Z])/).map((w) => w.toLowerCase()).join(' '));
+  }
+  /* What a running call does, in the panel's words: "Running a command…", "Reading a file…", "Writing a file…",
+     "Update todos…", "Running Skill…". */
+  function liveWords(it) {
+    const name = str(it && it.name);
+    if (TODOS.test(name)) return 'Update todos…';
+    if (WRITES.test(name)) return 'Writing a file…';
+    const kind = kindOf(it);
+    const k = KINDS[kind];
+    if (k && k.does) return `${k.does} ${k.one}…`;
+    return `Running ${toolPhrase(it)}…`;
+  }
+
+  /* How a call that ended went: '' when it went through, else 'failed', 'declined' or 'stopped'. `declined(it)` says
+     whether you declined it. */
+  function outcome(it, declined) {
+    if (it.state === 'aborted' || it.outcome === 'interrupted') return 'stopped';
+    if (it.outcome === 'declined' || (declined && declined(it))) return 'declined';
+    if (it.state === 'error') return 'failed';
+    return '';
+  }
+  /* The ended calls' failures, declines and stops, as [count, word] in the panel's order, for those there are. */
+  function statesOf(calls, declined) {
+    const n = { failed: 0, declined: 0, stopped: 0 };
+    for (const it of calls) {
+      if (it.state === 'running') continue;
+      const o = outcome(it, declined);
+      if (o) n[o] += 1;
+    }
+    return ['failed', 'declined', 'stopped'].filter((w) => n[w] > 0).map((w) => [n[w], w]);
+  }
+  /* The lines `change` adds and removes, or null when it does not say. */
+  function linesOf(change) {
+    if (!change || typeof change !== 'object') return null;
+    const count = (k) => (Array.isArray(change.rows) ? change.rows.filter((r) => r && r.k === k).length : 0);
+    const added = Number.isInteger(change.added) ? change.added : count('+');
+    const removed = Number.isInteger(change.removed) ? change.removed : count('-');
+    return { added, removed };
+  }
+  /* The lines an edit added and removed as a screen reader hears them. */
+  const spokenLines = ({ added, removed }) => `${counted(added)} ${plural(added, 'line')} added, ${counted(removed)} removed`;
+
+  /*
+   * What a turn's ended calls did, as the panel words its folded row: { parts, lines }, `parts` the phrases in order,
+   * the first capitalised ("Read 2 files", "ran a command"), `lines` the lines its edits added and removed, or null
+   * when no edit says. Each kind counts what it worked on: two reads of one file read a file. A call that did not get
+   * through is a try ("tried to run a command") where the kind has one, and is left out where it has not; a command
+   * that ran and failed with an exit code ran. Past four kinds, the three first in rank are named and the rest counted
+   * as tools used. null when none of the calls says anything, for the count of calls in its place.
+   *
+   * `opts.declined(it)` says whether you declined a call, `opts.exitCode(it)` whether a failed command gave an exit
+   * code.
+   */
+  function foldWords(calls, opts = {}) {
+    const did = new Map();
+    const tried = new Map();
+    let lines = { added: 0, removed: 0 };
+    let anyLines = false;
+    for (const it of calls || []) {
+      if (!it || it.state === 'running') continue;
+      let kind = kindOf(it);
+      if (!kind) continue;
+      if (kind === 'edited' && PLAN_FILE.test((it.file && str(it.file.path)) || '')) continue;
+      if (kind === 'agent') lines = null;
+      const o = outcome(it, opts.declined);
+      if (o === 'stopped' && kind === 'command') continue;
+      const notFetched = kind === 'fetch' && it.fetched === false;
+      const through = o === '' ? !notFetched
+        : o === 'failed' && kind === 'command' ? !!(opts.exitCode && opts.exitCode(it))
+          : o === 'declined' && (kind === 'question' || kind === 'plan');
+      const targets = targetsOf(it, kind);
+      if (!through) {
+        const t = tried.get(kind) || new Set();
+        tried.set(kind, t);
+        targets.forEach((x) => t.add(x));
+        continue;
+      }
+      /* A write that made its file, and a later change to a file the turn made, are a file created; a file edited
+         before stays edited. */
+      if (kind === 'edited') {
+        const has = (k) => did.has(k) && did.get(k).targets.has(targets[0]);
+        const made = WRITES.test(str(it.name)) && /\bcreated\b/i.test(str(it.result));
+        if ((made || has('created')) && !has('edited')) kind = 'created';
+      }
+      const d = did.get(kind) || { targets: new Set(), tools: new Set() };
+      did.set(kind, d);
+      targets.forEach((x) => d.targets.add(x));
+      d.tools.add(str(it.name));
+      if (kind === 'edited' || kind === 'created') {
+        const l = linesOf(it.change);
+        if (lines && l) { lines = { added: lines.added + l.added, removed: lines.removed + l.removed }; anyLines = true; }
+      }
+    }
+    if (did.has('created')) tried.delete('edited');
+    const listed = (k) => did.has(k) || (!!KINDS[k].tried && tried.has(k));
+    const files = ['created', 'edited'].filter((k) => did.has(k));
+    if (files.length > 1 && ORDER.filter(listed).length > KINDS_NAMED) {
+      const all = new Set(files.flatMap((k) => [...did.get(k).targets]));
+      did.delete('created');
+      did.delete('edited');
+      tried.delete('edited');
+      did.set('changed', { targets: all, tools: new Set() });
+    }
+    const ranked = ORDER.filter((k) => k !== 'tool' && listed(k)).sort((a, b) => KINDS[a].rank - KINDS[b].rank);
+    const shown = ORDER.filter(listed).filter((k, i, all) => all.length <= KINDS_NAMED || did.has(k) || ranked.indexOf(k) < KINDS_NAMED - 1);
+    const named = ranked.filter((k) => shown.includes(k)).slice(0, shown.length > KINDS_NAMED ? KINDS_NAMED - 1 : undefined);
+    const others = shown.filter((k) => !named.includes(k)).reduce((n, k) => n + (did.has(k) ? did.get(k).tools.size : 0), 0);
+    const parts = ORDER.flatMap((k) => {
+      const g = KINDS[k];
+      const v = did.has(k) ? did.get(k).targets.size : 0;
+      const x = k === 'tool' ? others : named.includes(k) ? v || (tried.has(k) ? tried.get(k).size : 0) : 0;
+      if (!x) return [];
+      return [`${k === 'tool' || v ? g.did : g.tried} ${x > 1 && g.many ? `${counted(x)} ${g.many}` : g.one}`];
+    });
+    if (!parts.length) return null;
+    const l = lines && anyLines && (lines.added || lines.removed) ? { ...lines, spoken: spokenLines(lines) } : null;
+    return { parts: parts.map((p, i) => (i === 0 ? cap(p) : p)), lines: l };
+  }
+
+  /*
+   * The words of a turn's row for its calls `calls` (the turn's own, a subagent's left out), in parts:
+   *   live    what the call running now does ("Running a command…", "Waiting for permission…"), or '' with none running;
+   *   rest    after `live`, the number of calls and how many failed, once there is more than the one call running;
+   *   words   with none running, what they did (foldWords), or null;
+   *   lines   the lines its edits added and removed, or null;
+   *   states  [count, word] of the calls that failed, were declined or were stopped, each written after the words with
+   *           " · ": the word alone for a turn of one call that did, else the count and the word;
+   *   count   the number of calls, the row's words when there are no others;
+   *   state   'running', 'error' or 'done', for the row's dot, and `waiting` while the call waits for you;
+   *   collapse the Collapse row's name for a screen reader;
+   *   text    the whole row as one string.
+   */
+  function lineWords(calls, opts = {}) {
+    const list = (calls || []).filter(Boolean);
+    const n = list.length;
+    const count = `${counted(n)} ${plural(n, 'tool call')}`;
+    const states = statesOf(list, opts.declined);
+    const running = list.filter((it) => it.state === 'running');
+    const failed = states.some(([, w]) => w === 'failed');
+    const state = running.length ? 'running' : failed ? 'error' : 'done';
+    const statesText = (sep, alone) => states.map(([a, w]) => `${sep}${alone && n === 1 && a === 1 ? w : `${counted(a)} ${w}`}`).join('');
+    if (running.length) {
+      const now = running.reduce((a, b) => (Number(b.at) >= Number(a.at) ? b : a));
+      const waiting = running.some((it) => it.permissionItem);
+      const live = waiting ? (running.length === 1 && kindOf(running[0]) === 'plan' ? 'Waiting for your review…' : 'Waiting for permission…')
+        : kindOf(now) === 'question' ? 'Waiting for your answer…' : liveWords(now);
+      const rest = n === 1 && !states.length ? '' : `${count}${statesText(' · ', false)}`;
+      return { live, rest, words: null, lines: null, states, count, state, waiting: live.startsWith('Waiting'), collapse: `Collapse ${count}${statesText(' · ', false)}`, text: rest ? `${live} ${rest}` : live };
+    }
+    const fw = foldWords(list, opts);
+    if (!fw) {
+      const text = `${count}${statesText(' · ', false)}`;
+      return { live: '', rest: '', words: null, lines: null, states, count, state, waiting: false, collapse: `Collapse ${text}`, text };
+    }
+    const said = fw.parts.join(', ');
+    const lineText = fw.lines ? `${fw.lines.added ? ` +${counted(fw.lines.added)}` : ''}${fw.lines.removed ? ` \u2212${counted(fw.lines.removed)}` : ''}` : '';
+    const spoken = [fw.parts.join(', '), ...(fw.lines ? [fw.lines.spoken] : [])].join(', ').toLowerCase();
+    return { live: '', rest: '', words: fw.parts, lines: fw.lines, states, count, state, waiting: false,
+      collapse: `Collapse ${spoken}${statesText(' · ', true)}`, text: `${said}${lineText}${statesText(' · ', true)}` };
+  }
+
+  /*
+   * The working line's right end in Focus view, as Claude Code Plus writes it beside the panel's spinner: the call
+   * running, or how many, how long and since when; else the last call and how long ago it ended; else that the turn has
+   * made none yet. { long, short }: the short for a line with no room for the long. `calls` are the turn's own calls,
+   * `turnAt` when your message went, `dur` writes a span of milliseconds, `clock` a time of day, `nameOf` a call's name.
+   */
+  function clockWords(calls, turnAt, now, dur, clock, nameOf = (it) => str(it.name) || 'tool') {
+    const list = (calls || []).filter((it) => it && Number(it.at) > 0);
+    const ago = (t) => dur(Math.max(0, now - t)) || '0s';
+    const open = list.filter((it) => it.state === 'running');
+    if (open.length) {
+      const from = Math.min(...open.map((it) => Number(it.at)));
+      const what = open.length > 1 ? `${open.length} tools` : nameOf(open[0]);
+      return { long: `${what} running for ${ago(from)} (since ${clock(from)})`, short: `${what} ${ago(from)}` };
+    }
+    if (list.length) {
+      const latest = list.reduce((a, b) => (Number(b.at) >= Number(a.at) ? b : a));
+      const last = Math.max(...list.map((it) => Math.max(Number(it.at) || 0, Number(it.doneAt) || 0)));
+      return { long: `last tool ${nameOf(latest)} finished ${ago(last)} ago (${clock(last)})`, short: `last tool ${ago(last)} ago` };
+    }
+    return { long: `no tool call yet this turn${turnAt > 0 ? ` (${ago(turnAt)} since your message)` : ''}`, short: 'no tool yet' };
+  }
+
+  /* The Focus button's name and hover, as Claude Code Plus words them: what is on screen, then what a click does. */
+  const BUTTON = Object.freeze({
+    off: 'Showing thinking and tool calls - click for Focus view: only your messages and the replies',
+    on: 'Focus view is on: only your messages and the replies - click to show thinking and tool calls',
+    opened: 'Focus view is on, with tool calls you opened - click to fold them again',
+  });
+  const buttonLabel = (on, opened) => (!on ? BUTTON.off : opened ? BUTTON.opened : BUTTON.on);
+
+  /*
+   * The rows Focus view puts in the log for the turns whose calls it hides. `doc` makes elements, `entry(id)` gives a
+   * row's { el, item } by its item's id, `isOpen(turn)` whether a turn's calls are shown, `toggle(turn)` shows or folds
+   * them, `post(message)` sends the host a message; `declined` and `exitCode` as foldWords takes them.
+   *
+   * place(lines) puts each turn's row in front of the first row it hides, a Run in background row under it while
+   * folded, and a Collapse row after the last row it hides while open; lines are the page's focusLines(), by turn:
+   * { before, last, ids }, `ids` the turn's own calls. paint(turn) words a turn's row again from its calls as they
+   * are now, for a call that changed. clear() takes them all out.
+   */
+  function rows({ doc, entry, isOpen, toggle, post, declined, exitCode }) {
+    const byTurn = new Map();
+    const make = (tag, cls, text) => {
+      const e = doc.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    };
+    const press = (target, fn) => {
+      target.addEventListener('click', fn);
+      target.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
+    };
+    function row(turn) {
+      const r = { turn, ids: [], before: null, last: null, key: '' };
+      r.el = make('div', 'focus-line tl');
+      r.el.setAttribute('role', 'button');
+      r.el.tabIndex = 0;
+      r.label = make('label', 'focus-words');
+      r.rest = make('span', 'focus-rest');
+      r.chev = make('span', 'chev');
+      r.chev.setAttribute('aria-hidden', 'true');
+      r.el.append(r.label, r.rest, r.chev);
+      press(r.el, () => toggle(turn));
+      r.bg = make('div', 'focus-bg tl');
+      r.bgBtn = make('button', 'focus-bg-btn', 'Run in background');
+      r.bgBtn.type = 'button';
+      r.bg.append(r.bgBtn);
+      r.bgBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const ids = movable(r).map((it) => it.toolId).filter(Boolean);
+        if (!ids.length || r.bgBtn.disabled) return;
+        r.bgFor = ids.join('\n');
+        r.bgBtn.disabled = true;
+        for (const toolId of ids) post({ type: 'runInBackground', toolId });
+      });
+      r.end = make('div', 'focus-end tl');
+      r.end.setAttribute('role', 'button');
+      r.end.setAttribute('aria-expanded', 'true');
+      r.end.tabIndex = 0;
+      r.endChev = make('span', 'chev');
+      r.endChev.setAttribute('aria-hidden', 'true');
+      r.end.append(make('label', 'focus-words', 'Collapse'), r.endChev);
+      press(r.end, () => toggle(turn));
+      return r;
+    }
+    const calls = (r) => r.ids.map((id) => entry(id)).filter((e) => e && e.item && e.item.kind === 'tool').map((e) => e.item);
+    const movable = (r) => calls(r).filter((it) => it.state === 'running' && it.movable === true);
+    function paint(r) {
+      const list = calls(r);
+      const w = lineWords(list, { declined, exitCode });
+      const open = isOpen(r.turn);
+      const cls = `focus-line tl state-${w.state}${w.waiting ? ' waiting' : ''}${open ? ' open' : ''}${w.live ? ' live' : ''}`;
+      if (r.el.className !== cls) r.el.className = cls;
+      const key = JSON.stringify([w.live, w.rest, w.words, w.lines, w.states, w.count]);
+      if (r.key !== key) {
+        r.key = key;
+        r.label.textContent = '';
+        r.label.classList.toggle('focus-live', !!w.live);
+        if (w.live) r.label.textContent = w.live;
+        else {
+          /* A phrase does not break across lines; the row breaks between phrases. */
+          r.label.append(doc.createTextNode(w.words ? w.words.map((p) => p.replace(/ /g, '\u00a0')).join(', ') : w.count));
+          if (w.lines) {
+            const lines = make('i', 'focus-lines');
+            lines.setAttribute('role', 'img');
+            lines.setAttribute('aria-label', `, ${w.lines.spoken}`);
+            if (w.lines.added) lines.append(make('i', 'focus-added', `\u00a0+${counted(w.lines.added)}`));
+            if (w.lines.removed) lines.append(make('i', 'focus-removed', `\u00a0\u2212${counted(w.lines.removed)}`));
+            r.label.append(lines);
+          }
+          const alone = !!w.words && list.length === 1;
+          for (const [a, word] of w.states) {
+            r.label.append(doc.createTextNode(w.words ? '\u00a0· ' : ' · '));
+            r.label.append(make('i', `focus-state ${word}`, alone && a === 1 ? word : `${counted(a)} ${word}`));
+          }
+        }
+        r.rest.textContent = w.rest;
+        r.rest.hidden = !w.rest;
+      }
+      r.el.setAttribute('aria-expanded', open ? 'true' : 'false');
+      r.end.setAttribute('aria-label', w.collapse);
+      const endCls = `focus-end tl state-${w.state}`;
+      if (r.end.className !== endCls) r.end.className = endCls;
+      const can = movable(r);
+      const canKey = can.map((it) => it.toolId).join('\n');
+      if (r.bgFor && r.bgFor !== canKey) { r.bgFor = ''; r.bgBtn.disabled = false; }
+      r.bg.hidden = open || !can.length;
+    }
+    function place(lines) {
+      for (const [turn, r] of byTurn) {
+        if (lines.has(turn)) continue;
+        r.el.remove();
+        r.bg.remove();
+        r.end.remove();
+        byTurn.delete(turn);
+      }
+      for (const [turn, line] of lines) {
+        const anchor = entry(line.before);
+        if (!anchor || !anchor.el.parentNode) continue;
+        let r = byTurn.get(turn);
+        if (!r) { r = row(turn); byTurn.set(turn, r); }
+        r.ids = line.ids || [];
+        r.before = line.before;
+        r.last = line.last;
+        paint(r);
+        /* Moved only when out of place: a row taken out and put back loses the keyboard's focus. */
+        if (r.bg.nextElementSibling !== anchor.el) anchor.el.before(r.bg);
+        if (r.bg.previousElementSibling !== r.el) r.bg.before(r.el);
+        const last = isOpen(turn) ? entry(line.last) : null;
+        if (last && last.el.parentNode) { if (last.el.nextElementSibling !== r.end) last.el.after(r.end); } else if (r.end.parentNode) r.end.remove();
+      }
+    }
+    return {
+      place,
+      paint(turn) { const r = byTurn.get(turn); if (r) paint(r); },
+      clear() {
+        for (const r of byTurn.values()) { r.el.remove(); r.bg.remove(); r.end.remove(); }
+        byTurn.clear();
+      },
+    };
+  }
+
+  /* The working line's right end (`box`, holding a long and a short span): the long words where they fit between
+     `floor` (the right edge of the line's words, plus room) and the line's right edge `right`, else the short, else
+     nothing, as Claude Code Plus places its clock. */
+  function fitClock(box, long, short, floor, right) {
+    long.hidden = false;
+    short.hidden = false;
+    box.hidden = false;
+    const widths = [long.offsetWidth, short.offsetWidth];
+    const pick = widths.findIndex((w) => right - w >= floor);
+    long.hidden = pick !== 0;
+    short.hidden = pick !== 1;
+    box.hidden = pick < 0;
+  }
+
+  return { KINDS, ORDER, kindOf, liveWords, foldWords, lineWords, statesOf, spokenLines, clockWords, BUTTON, buttonLabel, rows, fitClock };
+}));

@@ -31,7 +31,7 @@ The uninstall script only removes the work plan plugins from Claude Code and Cod
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | `~/.agent-tower-chat/` (or the folder `AGENT_TOWER_CHAT_HOME` names) | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
 | `~/.agent-tower-chat/scratch/` | Images and other files the model saved for each OpenCode conversation |
-| `~/.agent-tower-chat/opencode/2.4.1/` | The OpenCode you downloaded with **Download OpenCode 2.4.1** |
+| `~/.agent-tower-chat/opencode/2.4.1/` | The OpenCode you downloaded with **Download OpenCode 2.4.1**, or the copy Agent Tower made of the one OpenCode Agent Plus downloaded ([Install OpenCode](chat.md#install-opencode)) |
 | `~/.agent-tower/` | The background conversation process: copies of its scripts and of Node, its log, and while it runs its socket and state. Stop the process first with **Stop Background Conversations** |
 | `scratch/<project>/<session id>/` in Claude Code's folder, and `$CODEX_HOME/scratch/<folder>/<session id>/` (`~/.codex` when `CODEX_HOME` is unset) | Images and other files the model saved for each Claude Code and Codex conversation |
 | `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/` | The plans of Agent Tower's work plan plugin for Codex. When removing the plugin from Codex fails, its entries in `config.toml` and Codex's copy of the plugin stay as well; see [Remove what is left](#remove-what-is-left) |
