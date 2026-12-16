@@ -2137,6 +2137,7 @@
       if (!dialog) return;
       if (dialog.plugins && dialog.plugins.pendingTimer) clearInterval(dialog.plugins.pendingTimer);
       if (dialog.mcpv) mcpStopTimers(dialog.mcpv);
+      if (dialog.readerWatch) dialog.readerWatch.disconnect();
       /* Report a problem keeps what was typed and not sent, for the next time it opens. */
       if (dialog.feedback) feedbackDraft = dialog.feedback.text;
       dialog.cover.remove();
@@ -2375,11 +2376,12 @@
       if (title) s.append(el('h3', 'cl-section-title', title));
       return s;
     };
+    const readerOn = () => document.body.classList.contains('vscode-using-screen-reader');
     /* A Status value in `dd` with an invisible place to break between its pieces (statusPieces), for the eye alone; with
        VS Code's screen reader mode on it is written whole, as the panel writes it then. */
     const statusValue = (dd, value) => {
       const pieces = statusPieces(value);
-      if (pieces.length < 2 || document.body.classList.contains('vscode-using-screen-reader')) { dd.textContent = pieces.join(''); return dd; }
+      if (pieces.length < 2 || readerOn()) { dd.textContent = pieces.join(''); return dd; }
       pieces.forEach((p, i) => {
         if (i > 0) { const w = el('wbr'); w.setAttribute('aria-hidden', 'true'); dd.append(w); }
         dd.append(document.createTextNode(p));
@@ -2418,8 +2420,22 @@
       return p;
     };
 
+    /* The open Status dialog draws its values again once VS Code's screen reader mode is turned on or off, as the
+       panel's does; closeDialog stops the watch. */
+    function watchReader() {
+      if (!dialog || dialog.readerWatch || typeof MutationObserver !== 'function') return;
+      const box = dialog;
+      let was = readerOn();
+      box.readerWatch = new MutationObserver(() => {
+        if (dialog !== box || readerOn() === was) return;
+        was = readerOn();
+        paintDialog();
+      });
+      box.readerWatch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
     function drawStatus(d) {
       if (dialog && dialog.mcp) return drawMcp(d);
+      watchReader();
       const out = [];
       if (dialog && dialog.mcpResult) out.push(statusLine(dialog.mcpResult.text, `cl-done${dialog.mcpResult.warn ? ' warn' : ''}`));
       for (const s of statusSections(d)) {

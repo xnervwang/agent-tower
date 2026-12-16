@@ -7,8 +7,9 @@
  * A long value in a Claude Code page's Status dialog breaks where the Claude Code panel's new look breaks it: after a
  * slash, backslash or @ inside a word and after ://, through a <wbr aria-hidden="true"> between the pieces, so that
  * the words are the same and only their lines change; with VS Code's screen reader mode on the value is written whole,
- * as the panel writes it then (media/claude-extras.js statusPieces, the Status dialog's rows). The labels, the other
- * dialogs' rows and a Codex page are left as they were.
+ * as the panel writes it then, and the open dialog draws its values again as the mode is turned on or off
+ * (media/claude-extras.js statusPieces, the Status dialog's rows). The labels, the other dialogs' rows and a Codex page
+ * are left as they were.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -157,6 +158,41 @@ test("with VS Code's screen reader mode on, the Status dialog writes each value 
   assert.equal(box.querySelectorAll('wbr').length, 0);
   assert.deepEqual(values.map((dd) => [dd.childNodes.length, dd.textContent]), [[0, '2.1.347'], [0, '/work/demo-project'], [0, LONG], [0, 'someone@example.com'],
     [0, 'Failed · spawn /opt/tools/docs ENOENT'], [0, 'Expected an array at hooks/PreToolUse']]);
+});
+
+test("the open Status dialog draws its values again as VS Code's screen reader mode is turned on and off, and stops watching once closed", () => {
+  const watches = [];
+  global.MutationObserver = class {
+    constructor(fn) { this.fn = fn; this.on = null; this.stopped = false; watches.push(this); }
+    observe(node, how) { this.on = { node, how }; }
+    disconnect() { this.stopped = true; }
+  };
+  try {
+    const box = statusOf(DATA);
+    const body = global.document.body;
+    const mine = watches.filter((w) => w.on && w.on.node === body);
+    assert.equal(mine.length, 1, 'one watch of the page');
+    assert.deepEqual(mine[0].on.how, { attributes: true, attributeFilter: ['class'] }, 'of its classes alone');
+    const long = () => box.querySelectorAll('dd').find((dd) => dd.textContent === LONG);
+    assert.equal(long().querySelectorAll('wbr').length, 2);
+    body.classList.add('vscode-using-screen-reader');
+    mine[0].fn([]);
+    assert.equal(long().querySelectorAll('wbr').length, 0, 'written whole once the mode is on');
+    assert.equal(long().textContent, LONG);
+    body.classList.add('vscode-dark');
+    mine[0].fn([]);
+    assert.equal(long().querySelectorAll('wbr').length, 0, 'another class leaves it as it is');
+    body.classList.remove('vscode-using-screen-reader');
+    mine[0].fn([]);
+    assert.equal(long().querySelectorAll('wbr').length, 2, 'its places to break back once the mode is off');
+    assert.equal(watches.filter((w) => w.on && w.on.node === body).length, 1, 'drawing it again starts no second watch');
+    const close = box.querySelector('.cl-icon-btn');
+    for (const fn of close.listeners.click || []) fn({ preventDefault() {}, stopPropagation() {} });
+    assert.equal(body.querySelector('.cl-dialog-box'), null, 'closed');
+    assert.equal(mine[0].stopped, true, 'the watch stops with it');
+  } finally {
+    delete global.MutationObserver;
+  }
 });
 
 test("the Status dialog's MCP servers with their buttons break their values the same way, the buttons after them", () => {
