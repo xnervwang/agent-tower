@@ -17,9 +17,11 @@
  * the eight themes it was measured in: the wordmark's name and Recent sessions in the inks, sizes and box the panel's
  * new look gives its own, worked out here from the theme's colours and the colour shown under the page as the panel
  * works them out, the same on the three agents' pages, and the wordmark at the height the panel puts its own at, which
- * a taller message box does not change; then the same page with its first message answered, in a dark, a light and
- * a high contrast theme: its rows, its header's title and its message box 16px from the page's sides, as the panel
- * keeps its chat at that width.
+ * a taller message box does not change; on shorter pages the words giving way as the panel's do, Recent sessions cut
+ * away whole once it has no room, and the message box with sixteen lines no taller than the panel lets its own grow;
+ * on a Claude Code or OpenCode page the send button with nothing to send dashed in the two high contrast themes, as the
+ * panel's; then the same page with its first message answered, in a dark, a light and a high contrast theme: its rows,
+ * its header's title and its message box 16px from the page's sides, as the panel keeps its chat at that width.
  */
 const fs = require('fs');
 const path = require('path');
@@ -199,6 +201,68 @@ function placeOff(v) {
   if (Math.abs(v.welcome.y - v.headBottom - v.above) > 0.6) off.push(`${v.above}px between the header and the log, but the log at ${v.welcome.y} under a header ending at ${v.headBottom}`);
   return off;
 }
+/* What a short empty page shows: its size, the log's part from the header to the message box, the wordmark, the list
+   (its box, and whether it is drawn: it is not once it is pushed past the side of the words' block, or of the empty
+   page where there is no such block), the figure's cell, the box's words, and the send button with nothing to send. */
+function readShort() {
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const box = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { x: r1(b.x), y: r1(b.y), w: r1(b.width), h: r1(b.height), bottom: r1(b.bottom), right: r1(b.right) }; };
+  const welcome = document.getElementById('welcome'), words = welcome && welcome.querySelector('.welcome-words');
+  const recent = document.getElementById('recent'), input = document.getElementById('input'), send = document.getElementById('send');
+  const root = getComputedStyle(document.documentElement);
+  const px = (e, k) => (e ? parseFloat(getComputedStyle(e).getPropertyValue(k)) || 0 : 0);
+  const list = recent && !recent.hidden ? box(recent) : null;
+  const sc = send ? getComputedStyle(send) : null;
+  const probe = document.createElement('span');
+  document.body.appendChild(probe);
+  probe.style.color = 'var(--vscode-contrastBorder)';
+  const contrast = getComputedStyle(probe).color;
+  probe.remove();
+  return { agent: document.body.dataset.agent || '', body: document.body.className, vw: document.documentElement.clientWidth, vh: window.innerHeight,
+    chatFs: parseFloat(root.getPropertyValue('--vscode-chat-font-size')) || 13, cell: px(welcome, '--cell'), above: px(welcome, '--above-start'), late: px(welcome, '--late-offer'),
+    welcome: box(welcome), words: box(words), wordmark: box(welcome && welcome.querySelector('.wordmark')), list,
+    listShown: !!list && list.x < (box(words) || box(welcome)).right, formTop: r1(document.getElementById('composer').getBoundingClientRect().top),
+    input: input ? { h: r1(input.getBoundingClientRect().height), scroll: input.scrollHeight, lh: parseFloat(getComputedStyle(input).lineHeight) || 0, pad: parseFloat(getComputedStyle(input).paddingTop) + parseFloat(getComputedStyle(input).paddingBottom) } : null,
+    send: sc ? { empty: send.classList.contains('empty'), style: sc.borderTopStyle, edge: sc.borderTopColor, width: sc.borderTopWidth, fill: sc.backgroundColor, opacity: sc.opacity } : null, contrast };
+}
+
+/*
+ * Where the Claude Code panel's new look puts its empty page's wordmark, and whether its list shows, on a page `vh`
+ * high and `vw` wide whose log's part starts at `top` and whose message box starts at `boxTop`, as measured on the
+ * panel: its column ends at the box's top, or 8px over it once the box has `moved` 8px lower, as it does on a page at
+ * most 350px high (a Codex page's does not), and is 8px in at each end; in it the room over the words (panelWordmarkTop's) gives way first, then the words, then
+ * the room at the foot for its pixel figure, 8 cells of `cell` less 4px on a page narrower than 52 times the text size.
+ * The words are the wordmark, 1.6 times the text size high (at most 11% of the page's width) with 14px under it, the
+ * list `list` px high 10px under that, and a 1px end: a list with no room left goes, and the wordmark then stands in the
+ * middle of what is left; with no room for the wordmark's row either, it goes too. Returns the wordmark's top and
+ * whether it and the list show.
+ */
+function panelShortLayout({ top, boxTop, vh, vw, chatFs, above, late, cell = 3, list, moved = vh <= 350 }) {
+  const content = boxTop - (moved ? 8 : 0) - top - 16;
+  const basis = Math.max(1.5 * chatFs, 0.45 * vh - 7.5 * chatFs - above - late);
+  const mark = Math.min(1.6 * chatFs, 0.11 * vw) + 14;
+  const words = mark + (list ? 10 + list : 0) + 1;
+  const room = vw < 52 * chatFs ? 8 * cell - 4 : 0;
+  if (basis + words + room <= content) return { top: top + 8 + basis, list: !!list, mark: true };
+  if (words + room <= content) return { top: top + 8 + content - words - room, list: !!list, mark: true };
+  const h = Math.max(0, content - room);
+  if (list && h >= words - 1) return { top: top + 8 + (h - (words - 1)) / 2, list: true, mark: true };
+  return { top: top + 8 + (h - mark) / 2, list: false, mark: h + 0.01 >= mark };
+}
+/* How a short empty page's wordmark and list differ from the panel's, as lines; none when they do not. */
+function shortOff(v) {
+  if (!v || !v.wordmark || !v.welcome) return ['no wordmark'];
+  const want = panelShortLayout({ top: v.welcome.y, boxTop: v.formTop, vh: v.vh, vw: v.vw, chatFs: v.chatFs, above: v.above, late: v.late, cell: v.cell || 3,
+    list: v.list ? v.list.h : 0, moved: v.vh <= 350 && v.agent !== 'Codex' });
+  const off = [];
+  const markShown = v.wordmark.x >= 0 && v.wordmark.right <= v.vw;
+  if (markShown !== want.mark) off.push(`the wordmark at ${v.wordmark.x} to ${v.wordmark.right}, ${markShown ? 'on' : 'off'} the page; the panel's ${want.mark ? 'on' : 'off'} it`);
+  else if (want.mark && Math.abs(v.wordmark.y - want.top) > 0.6) off.push(`the wordmark's top at ${v.wordmark.y}, the panel's ${Math.round(want.top * 100) / 100}`);
+  if (v.listShown !== want.list) off.push(`Recent sessions ${v.listShown ? 'drawn' : 'not drawn'}, the panel's ${want.list ? 'drawn' : 'not drawn'}`);
+  if (v.listShown && v.list.bottom > v.formTop) off.push(`Recent sessions ends at ${v.list.bottom}, under the message box at ${v.formTop}`);
+  return off;
+}
+
 /* How a look's colours, sizes and boxes differ from the Claude Code panel's, as lines; none when they do not. */
 function lookOff(v, which) {
   if (!v || !v.name || !v.head || !v.row || !v.row.title || !v.row.meta || !v.list || !v.welcome || v.rows.length < 2) return ['no wordmark, or no Recent sessions with two rows'];
@@ -592,6 +656,106 @@ async function run(t) {
         { box: before && tall && [before.formTop, tall.formTop], wordmark: before && tall && [before.wordmark, tall.wordmark] });
       await f.fill('#input', '').catch(() => {});
 
+      // AL7b. The same page in Dark 2026 on shorter pages, its group split under it: the words give way as the Claude
+      // Code panel's do, Recent sessions cut away whole once it has no room (shortOff); with sixteen lines the box
+      // grows as far as the panel lets its own (Codex's on a Codex page), its words then scrolling, and the words over
+      // it give way as the panel's do; on a Claude Code or OpenCode page, the send button with nothing to send has a
+      // dashed edge in the theme's contrast border and no fill in the two high contrast themes, as the panel's, and a
+      // Codex page's keeps its own.
+      await lookTheme(LOOK_THEMES[0]);
+      const split = (left, part) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg[0], groups: [{ size: arg[1] }, { size: 1 - arg[1] }] }, { size: 1 - arg[0] }] }); return true;', [left, part]);
+      /* The chat's group `wantW` by `wantH` pixels of page, the share of the editor area for each set again from what it took. */
+      const fit = async (wantW, wantH) => {
+        let left = await share(wantW), part = Math.min(0.95, wantH / 900);
+        for (let tries = 0; tries < 10; tries++) {
+          await split(left, part);
+          const g = await pageOf(id);
+          const d = g ? await until(() => g.evaluate(() => [document.documentElement.clientWidth, window.innerHeight]).catch(() => null), 5000) : null;
+          if (!d) return null;
+          if (Math.abs(d[0] - wantW) <= LOOK_SLACK && Math.abs(d[1] - wantH) <= 1) return g;
+          left = Math.min(0.8, Math.max(0.1, left * wantW / d[0]));
+          part = Math.min(0.98, Math.max(0.05, part * wantH / d[1]));
+        }
+        return null;
+      };
+      /* The top left editor group, the chat's, marked for its pictures. */
+      const markTopLeft = () => page.evaluate(() => {
+        const groups = [...document.querySelectorAll('#workbench\\.parts\\.editor .editor-group-container')];
+        for (const g of groups) g.removeAttribute('data-test-look');
+        const at = (g) => g.getBoundingClientRect();
+        const first = groups.sort((a, b) => at(a).x - at(b).x || at(a).y - at(b).y)[0];
+        if (first) first.setAttribute('data-test-look', '');
+        return !!first;
+      });
+      const shortSay = (v) => v && `${v.vw}x${v.vh}px: log ${v.welcome && v.welcome.y} to ${v.welcome && v.welcome.bottom}, box at ${v.formTop}; wordmark at ${v.wordmark && v.wordmark.y}; `
+        + `Recent sessions ${v.list ? `${v.list.h} high at ${v.list.x},${v.list.y}` : 'none'}, ${v.listShown ? 'drawn' : 'not drawn'}; words ${v.words && v.words.h} high; cell ${v.cell}px`;
+      for (const [w0, h0] of [[LOOK_WIDTH, 425], [LOOK_WIDTH, 384], [LOOK_WIDTH, 300], [LOOK_WIDTH, 217], [541, 384]]) {
+        const g = await fit(w0, h0);
+        if (!check(!!g, `short empty page: the ${NAMES[agent]} page about ${w0} by ${h0} pixels`)) continue;
+        const ready = await until(async () => { const v = await g.evaluate(readShort).catch(() => null); return v && !shortOff(v).length ? v : null; }, 8000);
+        const seen = ready || await g.evaluate(readShort).catch(() => null);
+        const off = shortOff(seen);
+        if (seen) console.log(`  note  short empty page, ${agent} ${shortSay(seen)}`);
+        check(!off.length, `short empty page, a ${NAMES[agent]} page ${seen ? `${seen.vw} by ${seen.vh}` : '?'} pixels: the words give way as the Claude Code panel's do, the wordmark where the panel's goes and Recent sessions ${seen && !seen.listShown ? 'cut away whole' : 'whole over the message box'}`,
+          { off, seen });
+        if (agent !== 'claude' || w0 !== LOOK_WIDTH || h0 === 384) continue;
+        await page.mouse.move(5, 5);
+        await clear();
+        await markTopLeft();
+        const opts = { on: page, part: '[data-test-look]', features: ['short empty page'] };
+        if (h0 === 425) {
+          await shot('agent-logos-31-short-claude-425', { ...opts, expect: 'A new Claude Code conversation\'s chat tab in the Dark 2026 theme, a little under 400 pixels wide and a little over 400 high, empty. The wordmark, Claude Code\'s orange starburst and "Claude Code" in large serif letters, centred across the page well above its middle; under it "Recent sessions" and three rows of the latest conversations, the last row ending a little under 30 pixels over the message box, which is at the bottom; no row is behind the box.' });
+        } else if (h0 === 300) {
+          await shot('agent-logos-32-short-claude-300', { ...opts, expect: 'The same chat tab 300 pixels high, with a lower header: only the wordmark, centred across the page in the room between the header and the message box, a little over it; no "Recent sessions" and no rows anywhere, none behind the box.' });
+        } else {
+          await shot('agent-logos-33-short-claude-217', { ...opts, expect: 'The same chat tab about 217 pixels high: the header, the wordmark right under it, centred across the page, and the message box at the bottom with its words a single short line; nothing else, and nothing behind the box.' });
+        }
+      }
+      {
+        await layout(await share(LOOK_WIDTH));
+        const g = (await pageOf(id)) || f;
+        await g.fill('#input', Array.from({ length: 16 }, (_, i) => `line ${i + 1}`).join('\n')).catch(() => {});
+        const grown = await until(async () => { const v = await g.evaluate(readShort).catch(() => null); return v && v.input && v.input.scroll > v.input.h + 10 && !shortOff(v).length ? v : null; }, 6000);
+        const v = grown || await g.evaluate(readShort).catch(() => null);
+        const most = v && v.input ? (agent === 'codex' ? Math.min(0.25 * v.vh, Math.max(v.input.lh, Math.floor(0.25 * v.vh / v.input.lh) * v.input.lh)) : 0.36 * v.vh) + v.input.pad : 0;
+        if (v && v.input) console.log(`  note  sixteen lines, ${agent} ${v.vw}x${v.vh}px: the box's words ${v.input.h} high of ${v.input.scroll}, at most ${Math.round(most * 10) / 10}; ${shortSay(v)}`);
+        check(!!v && !!v.input && v.input.scroll > most && Math.abs(v.input.h - most) <= 0.6,
+          `sixteen lines: a ${NAMES[agent]} page's message box grows to ${agent === 'codex' ? 'a quarter of the page\'s height in whole lines, as Codex\'s' : '36% of the page\'s height, as the Claude Code panel\'s'}, and its words scroll past that`, v && { input: v.input, vh: v.vh, most });
+        const off = shortOff(v);
+        check(!off.length, `sixteen lines: the words over a ${NAMES[agent]} page's taller message box give way as the Claude Code panel's do`, { off, seen: v });
+        if (agent === 'claude') {
+          await page.mouse.move(5, 5);
+          await clear();
+          await markGroup();
+          await shot('agent-logos-34-tall-box-claude', { on: page, part: '[data-test-look]', features: ['message box height'],
+            expect: 'A new Claude Code conversation\'s chat tab in the Dark 2026 theme, a little under 400 pixels wide, with sixteen lines "line 1" to "line 16" typed in the message box. The box\'s words take a little over a third of the page\'s height and show a scroll bar at their right, the last lines in view; over the box the wordmark and Recent sessions, moved up from where they stand over an empty box, the last row a little under 30 pixels over the box.' });
+        }
+        await g.fill('#input', '').catch(() => {});
+        for (const th of LOOK_THEMES.filter((x) => x.kind === 'hc')) {
+          await lookTheme(th);
+          const ready = await until(async () => { const x = await g.evaluate(readShort).catch(() => null); return x && x.body.split(' ').includes(th.body) && x.send && x.send.empty ? x : null; }, 10000);
+          const x = ready || await g.evaluate(readShort).catch(() => null);
+          const s = x && x.send;
+          if (s) console.log(`  note  send button, ${agent} ${th.name}: ${s.width} ${s.style} rgb ${s.edge} (contrast border ${x.contrast}), fill ${s.fill}, opacity ${s.opacity}`);
+          if (agent === 'codex') {
+            check(!!s && s.empty && s.style !== 'dashed', `send button, ${th.name}: a Codex page's send button with nothing to send keeps its own edge`, x && x.send);
+            continue;
+          }
+          check(!!s && s.empty && s.style === 'dashed' && s.width === '1px' && s.edge === x.contrast && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.fill) && s.opacity === '1',
+            `send button, ${th.name}: a ${NAMES[agent]} page's send button with nothing to send has a 1px dashed edge in the theme's contrast border and no fill, as the Claude Code panel's`, x && { send: s, contrast: x.contrast });
+          if (agent !== 'claude') continue;
+          await page.mouse.move(5, 5);
+          await clear();
+          await markGroup();
+          const light = th.body === 'vscode-high-contrast-light';
+          const ring = light ? 'dark blue' : 'light blue';
+          const pic = { on: page, part: '[data-test-look]', features: ['send button high contrast'],
+            expect: `A new Claude Code conversation's chat tab in the ${th.name} theme, empty, the message box at the bottom with nothing typed. At the right end of its row of buttons the send button: a small square with rounded corners, its edge a ${ring} dashed line, nothing filling it, its upward arrow a dim grey; it is not a solid square or a filled block.` };
+          if (light) await shot('agent-logos-36-send-hc-light-claude', pic);
+          else await shot('agent-logos-35-send-hc-claude', pic);
+        }
+      }
+
       // AL8. The same page with its first message answered: the log's rows, the header's title and the message box
       // 16px from the page's sides, as the Claude Code panel's new look keeps its chat (16px, or the column centred in a
       // page wider than it), in a dark, a light and a high contrast theme. A new Codex conversation takes the id of the
@@ -653,4 +817,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, settings, WANT };
+module.exports = { run, settings, WANT, panelShortLayout };

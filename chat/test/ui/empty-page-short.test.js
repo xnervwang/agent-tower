@@ -119,3 +119,20 @@ test("on a page at most 350px high a Claude Code or OpenCode page's header and m
   assert.match(rows, /\nbody:not\(\[data-agent="Codex"\]\) #input \{\n\s*padding-top: 12px;/);
   assert.equal(declsOf('#pageHead').height, '35px');
 });
+
+test("the window test's account of where the Claude Code panel puts its empty page's wordmark gives what the panel showed", () => {
+  const { panelShortLayout } = require('../../../test/vscode/chat/lib/agent-logos.js');
+  /* Measured on the Claude Code panel's new look, Dark 2026, its chat text 13px, three recent sessions (a list 109.6px
+     high), with nothing over its column: the page's size, the column's top, the message box's top, then the wordmark's
+     top and whether the list showed. The last has sixteen lines in the box. */
+  const seen = [[393, 799, 35, 707.5, 305.0, true], [393, 467, 35, 375.5, 155.6, true], [393, 425, 35, 333.5, 136.8, true], [393, 384, 35, 292.5, 109.1, true],
+    [393, 300, 31, 224.5, 96.3, false], [393, 217, 31, 141.5, 54.8, false], [541, 384, 35, 292.5, 109.1, true], [393, 799, 35, 439.4, 256.0, true]];
+  for (const [vw, vh, top, boxTop, mark, list] of seen) {
+    const got = panelShortLayout({ top, boxTop, vh, vw, chatFs: 13, above: 0, late: 0, cell: 3, list: 109.6 });
+    assert.ok(Math.abs(got.top - mark) <= 0.1, `${vw}x${vh}, box at ${boxTop}: ${got.top}, the panel's ${mark}`);
+    assert.equal(got.list, list, `${vw}x${vh}: the list`);
+    assert.equal(got.mark, true, `${vw}x${vh}: the wordmark`);
+  }
+  /* A page so short that the wordmark's row has no room either: it goes too, as the panel's flex lines have it. */
+  assert.deepEqual([34, 34.8, 36].map((h) => panelShortLayout({ top: 31, boxTop: 31 + 16 + 20 + h + 8, vh: 217, vw: 393, chatFs: 13, above: 0, late: 0, list: 109.6 }).mark), [false, true, true]);
+});
