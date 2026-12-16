@@ -125,9 +125,9 @@ function drawnAs(check, r, what, tag, empty) {
     `${tag}: the left cell of each of ${what}'s pairs, whatever it holds, casts a 1px shadow into the gap`, lefts.map((x) => `${x.kind}: ${x.raw}`));
   check(lefts.every((x) => x.s && sameInk(x.s.color, r.want.hairline)), `${tag}: in the panel's hairline, ${r.want.hairline}`, lefts.map((x) => x.s && x.s.color));
   /* A cell of a line added or removed has that line's left edge (claude-card-diff.css): 2px and clear, the 3px bar in a
-     high contrast theme. */
+     high contrast theme, each drawn on whole screen pixels (screen-px.js). */
   const edgeOf = (c) => (c.kind === 'add' || c.kind === 'del'
-    ? (r.theme === 'hc' ? c.border === 3 && c.borderStyle === 'solid' : c.border === 2 && c.borderColor === 'rgba(0, 0, 0, 0)')
+    ? (r.theme === 'hc' ? SP.isEdge(c.border, 3, PX) && c.borderStyle === 'solid' : SP.isEdge(c.border, 2, PX) && c.borderColor === 'rgba(0, 0, 0, 0)')
     : c.border === 0);
   check(r.pairs.every((p) => p.cells[1].shadow === 'none' && edgeOf(p.cells[1])),
     `${tag}: no right cell of ${what} has a shadow, and none a left border but the edge of a line added or removed`,
@@ -228,11 +228,11 @@ async function run(t) {
         const cells = r.pairs.flatMap((p) => p.cells);
         check(cells.every((c) => c.shadow === 'none' && c.image === 'none'), `forced colours: no cell of ${what} has a shadow or stripes`, cells.map((c) => [c.kind, c.shadow, c.image]));
         const same = r.pairs.filter((p) => p.cells[0].kind === 'ctx' && p.cells[1].kind === 'ctx');
-        check(same.length > 0 && same.every((p) => p.cells[1].border === 1 && p.cells[1].borderStyle === 'solid' && p.cells[0].border === 0),
+        check(same.length > 0 && same.every((p) => SP.isEdge(p.cells[1].border, 1, PX) && p.cells[1].borderStyle === 'solid' && p.cells[0].border === 0),
           `forced colours: the right cell of each of ${what}'s unchanged lines has a 1px solid left edge`, same.map((p) => [p.cells[0].border, p.cells[1].border, p.cells[1].borderStyle]));
         check(r.pairs.filter((p) => p.cells[1].kind === 'none').every((p) => p.cells[1].border === 0), `forced colours: an empty right cell of ${what} has none`,
           r.pairs.map((p) => [p.cells[1].kind, p.cells[1].border]));
-        check(cells.filter((c) => c.kind === 'add' || c.kind === 'del').every((c) => c.border === 2 && c.borderStyle === 'solid'),
+        check(cells.filter((c) => c.kind === 'add' || c.kind === 'del').every((c) => SP.isEdge(c.border, 2, PX) && c.borderStyle === 'solid'),
           `forced colours: each cell of a line ${what} adds or removes has its 2px edge, which forced colours draw in the text colour as the panel's`,
           cells.map((c) => [c.kind, c.border, c.borderStyle]));
       }
